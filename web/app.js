@@ -445,7 +445,7 @@
       h('div', { class: 'thead' }, b.type === 'tmz' ? h('span', { class: 'tmzb' }, 'PLAYOUT') : null,
         h('input', { class: 'time', value: b.time, placeholder: 'čas', title: 'Čas (voliteľné), napr. 16:00', oninput: (e) => { b.time = e.target.value.trim(); commit(b); } }),
         title(b.type === 'tmz' ? 'ČO SA HRÁ Z PLAYOUTU' : 'NÁZOV SCÉNY'), crewBadge),
-      rt(b.text, (v) => { b.text = v; commit(b, { side: false }); }, b.type === 'tmz' ? 'Čo púšťame z playoutu a kedy…' : 'Čo sa v scéne deje – priebeh, repliky, otázky…'),
+      (() => { const t = rt(b.text, (v) => { b.text = v; commit(b, { side: false }); }, b.type === 'tmz' ? 'Čo púšťame z playoutu a kedy…' : 'Čo sa v scéne deje – priebeh, repliky, otázky…'); t.classList.add('scenetext'); return t; })(),
       subFields(d, b),
       mediaEl(d, b, true));
     const R = h('div', { class: 'R' });

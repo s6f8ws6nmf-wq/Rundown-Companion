@@ -540,3 +540,9 @@ body.remote #btnImport,body.remote #btnArc,body.remote #btnClaude,body.remote #b
 #top .acts button.btn-exp{background:var(--acc);border-color:var(--acc);color:#fff}
 #top .acts button.btn-exp:hover{background:var(--acc-d)}
 body.remote #btnExport{border-radius:10px!important}
+/* bigger "Čo sa v scéne deje" and more room before Poznámka / vlastné polia */
+.blk.act .rt.scenetext{min-height:220px;padding:8px 10px;margin:4px 0 0;border:1px solid var(--line);background:var(--surface)}
+.blk.act .rt.scenetext:focus{border-color:var(--acc-t)}
+.blk.act .subs{margin-top:18px;gap:12px;padding-top:12px;border-top:1px dashed var(--line)}
+.blk.act .sub .rt.small{min-height:2.4em;padding:5px 8px;margin:2px 0 0;border:1px solid var(--line2);background:var(--soft)}
+.blk.act .subadd{margin-top:4px}

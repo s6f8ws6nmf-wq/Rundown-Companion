@@ -1,3 +1,6 @@
+Verzia 1.2 (build 10)
+• Väčšie pole „Čo sa v scéne deje“
+
 Verzia 1.2 (build 9)
 • O aplikácii: vývojár a kontakt
 
