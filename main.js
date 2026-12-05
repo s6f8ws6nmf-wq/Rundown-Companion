@@ -1,0 +1,291 @@
+// Rundown Companion – Mac app (Electron 32: runs on macOS 11 Big Sur).
+// One window = one scenario file (.rundown, JSON). Projects live in iCloud Drive › Rundown Companion.
+'use strict';
+const { app, BrowserWindow, ipcMain, dialog, Menu, shell, clipboard, net, nativeTheme } = require('electron');
+const path = require('path');
+const fs = require('fs');
+const os = require('os');
+const crypto = require('crypto');
+const RD = require('./web/model.js');
+
+app.commandLine.appendSwitch('use-mock-keychain');   // ad-hoc signed app: never touch the keychain
+const PKG = require('./package.json');
+const UPDATE_URL = 'https://raw.githubusercontent.com/s6f8ws6nmf-wq/Rundown-Companion/main/version.json';
+const RELEASES = 'https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest';
+
+// ---------- folders ----------
+const ICLOUD = path.join(os.homedir(), 'Library', 'Mobile Documents', 'com~apple~CloudDocs');
+function projectsDir() {
+  const base = process.env.RDC_DIR || (fs.existsSync(ICLOUD) ? path.join(ICLOUD, 'Rundown Companion') : path.join(app.getPath('documents'), 'Rundown Companion'));
+  try { fs.mkdirSync(base, { recursive: true }); } catch (_) {}
+  return base;
+}
+const inICloud = (f) => !!f && f.startsWith(ICLOUD);
+
+// ---------- prefs (API keys encrypted with a local key, not the keychain) ----------
+const prefsFile = () => path.join(app.getPath('userData'), 'prefs.json');
+let prefs = {};
+try { prefs = JSON.parse(fs.readFileSync(prefsFile(), 'utf8')) || {}; } catch (_) {}
+const savePrefs = () => { try { fs.mkdirSync(path.dirname(prefsFile()), { recursive: true }); fs.writeFileSync(prefsFile(), JSON.stringify(prefs, null, 1)); } catch (_) {} };
+let localKey = null;
+function key() {
+  if (localKey) return localKey;
+  const f = path.join(app.getPath('userData'), 'rd.key');
+  try { localKey = Buffer.from(fs.readFileSync(f, 'utf8').trim(), 'base64'); } catch (_) {}
+  if (!localKey || localKey.length !== 32) { localKey = crypto.randomBytes(32); try { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, localKey.toString('base64'), { mode: 0o600 }); } catch (_) {} }
+  return localKey;
+}
+const enc = (s) => { const iv = crypto.randomBytes(12), c = crypto.createCipheriv('aes-256-gcm', key(), iv); const ct = Buffer.concat([c.update(s, 'utf8'), c.final()]); return 'k:' + Buffer.concat([iv, ct, c.getAuthTag()]).toString('base64'); };
+const dec = (v) => { try { const b = Buffer.from(v.slice(2), 'base64'); const d = crypto.createDecipheriv('aes-256-gcm', key(), b.subarray(0, 12)); d.setAuthTag(b.subarray(b.length - 16)); return Buffer.concat([d.update(b.subarray(12, b.length - 16)), d.final()]).toString('utf8'); } catch (_) { return ''; } };
+
+// ---------- windows ----------
+const wins = new Map();          // webContents.id → { win, file, lastWrite, watching }
+function addRecent(f) { prefs.recent = [f].concat((prefs.recent || []).filter((x) => x !== f)).slice(0, 12); prefs.last = f; savePrefs(); buildMenu(); }
+
+function createWindow(file, opts) {
+  opts = opts || {};
+  const win = new BrowserWindow({
+    width: 1180, height: 820, minWidth: 520, minHeight: 420, title: 'Rundown Companion', backgroundColor: nativeTheme.shouldUseDarkColors ? '#0b0d12' : '#f5f6f8',
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, spellcheck: true },
+  });
+  const st = { win, file: file || null, lastWrite: 0, isNew: !!opts.isNew };
+  wins.set(win.webContents.id, st);
+  win.webContents.session.setSpellCheckerLanguages(['sk', 'en-US']);
+  win.loadFile(path.join(__dirname, 'web', 'index.html'));
+  win.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:/.test(url)) shell.openExternal(url); return { action: 'deny' }; });
+  win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('file:')) { e.preventDefault(); shell.openExternal(url); } });
+  win.webContents.on('context-menu', (e, p) => {
+    const items = [];
+    for (const s of (p.dictionarySuggestions || []).slice(0, 5)) items.push({ label: s, click: () => win.webContents.replaceMisspelling(s) });
+    if (items.length) items.push({ type: 'separator' });
+    items.push({ role: 'cut', label: 'Vystrihnúť' }, { role: 'copy', label: 'Kopírovať' }, { role: 'paste', label: 'Vložiť' });
+    Menu.buildFromTemplate(items).popup();
+  });
+  win.on('closed', () => { if (st.file) fs.unwatchFile(st.file); wins.delete(win.webContents.id); });
+  if (file) { watch(st); win.setRepresentedFilename(file); }
+  return win;
+}
+function watch(st) {
+  if (!st.file || st.watching === st.file) return;
+  st.watching = st.file;
+  fs.watchFile(st.file, { interval: 2000 }, (cur) => {
+    if (!cur.mtimeMs || Math.abs(cur.mtimeMs - st.lastWrite) < 1500) return;      // our own write
+    try { const text = fs.readFileSync(st.file, 'utf8'); JSON.parse(text); st.win.webContents.send('rd:event', 'external', text); } catch (_) {}
+  });
+}
+const stOf = (e) => wins.get(e.sender.id);
+
+function writeAtomic(file, data) {
+  const tmp = file + '.tmp-' + process.pid;
+  fs.writeFileSync(tmp, data);
+  try { if (fs.existsSync(file)) fs.copyFileSync(file, file + '.bak'); } catch (_) {}
+  fs.renameSync(tmp, file);
+}
+function uniqueFile(dir, base, ext) {
+  let f = path.join(dir, base + ext), n = 2;
+  while (fs.existsSync(f)) f = path.join(dir, `${base} ${n++}${ext}`);
+  return f;
+}
+
+// ---------- IPC (the editor's Host bridge) ----------
+ipcMain.handle('rd:load', (e) => {
+  const st = stOf(e);
+  if (!st || !st.file) return st && st.isNew ? { text: '', isNew: true } : null;
+  return { text: fs.readFileSync(st.file, 'utf8'), name: path.basename(st.file), path: st.file };
+});
+ipcMain.handle('rd:save', (e, { text, base }) => {
+  const st = stOf(e); if (!st) return false;
+  if (!st.file) {   // first save of a new scenario → iCloud Drive › Rundown Companion
+    const short = String(base || 'Scenar').replace(/_\d{8}_\d{4}$/, '');
+    st.file = uniqueFile(projectsDir(), short, '.rundown');
+    st.win.setRepresentedFilename(st.file); watch(st); addRecent(st.file);
+  }
+  writeAtomic(st.file, text);
+  st.lastWrite = Date.now();
+  try { st.lastWrite = fs.statSync(st.file).mtimeMs; } catch (_) {}
+  st.win.setTitle(path.basename(st.file, '.rundown') + ' — Rundown Companion');
+  return true;
+});
+ipcMain.handle('rd:exportFile', async (e, { name, base64, text }) => {
+  const st = stOf(e);
+  const def = path.join(st && st.file ? path.dirname(st.file) : projectsDir(), name);
+  const r = process.env.RDC_EXPORT_DIR ? { filePath: path.join(process.env.RDC_EXPORT_DIR, name) } : await dialog.showSaveDialog(st.win, { defaultPath: def, title: 'Uložiť' });
+  if (r.canceled || !r.filePath) return false;
+  fs.writeFileSync(r.filePath, text != null ? text : Buffer.from(base64, 'base64'));
+  if (!process.env.RDC_EXPORT_DIR) shell.showItemInFolder(r.filePath);
+  return true;
+});
+ipcMain.handle('rd:exportPdf', async (e, { html, name, watermark }) => {
+  const st = stOf(e);
+  const tmp = path.join(os.tmpdir(), 'rdc-print-' + Date.now() + '.html');
+  fs.writeFileSync(tmp, html);
+  const pw = new BrowserWindow({ show: false, webPreferences: { offscreen: false } });
+  try {
+    await pw.loadFile(tmp);
+    await new Promise((r) => setTimeout(r, 400));
+    const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;');
+    const pdf = await pw.webContents.printToPDF({
+      pageSize: 'A4', printBackground: true, displayHeaderFooter: true, preferCSSPageSize: false,
+      margins: { top: 0.55, bottom: 0.55, left: 0.39, right: 0.39 },
+      headerTemplate: `<div style="width:100%;font-family:Arial,Helvetica;font-size:8px;font-weight:bold;color:#B01C1C;padding-left:10mm">${esc(watermark)}</div>`,
+      footerTemplate: '<div style="width:100%;font-family:Arial,Helvetica;font-size:8px;color:#888;padding-left:10mm">STRANA <span class="pageNumber"></span> z <span class="totalPages"></span></div>',
+    });
+    const def = path.join(st && st.file ? path.dirname(st.file) : projectsDir(), name);
+    const r = process.env.RDC_EXPORT_DIR ? { filePath: path.join(process.env.RDC_EXPORT_DIR, name) } : await dialog.showSaveDialog(st.win, { defaultPath: def, title: 'Uložiť PDF', filters: [{ name: 'PDF', extensions: ['pdf'] }] });
+    if (r.canceled || !r.filePath) return false;
+    fs.writeFileSync(r.filePath, pdf);
+    if (!process.env.RDC_EXPORT_DIR) shell.openPath(r.filePath);
+    return true;
+  } finally { pw.destroy(); fs.unlink(tmp, () => {}); }
+});
+ipcMain.handle('rd:http', async (e, { url, method, headers, body, base64 }) => {
+  const r = await net.fetch(url, { method: method || 'GET', headers: headers || {}, body: base64 ? Buffer.from(base64, 'base64') : body });
+  const buf = Buffer.from(await r.arrayBuffer());
+  return { status: r.status, text: buf.toString('utf8'), base64: buf.toString('base64'), type: r.headers.get('content-type') || '' };
+});
+ipcMain.handle('rd:openUrl', (e, { url }) => { if (/^(https?|mailto):/i.test(url)) shell.openExternal(url); });
+ipcMain.handle('rd:prefGet', (e, { key: k }) => { const v = (prefs.web || {})[k]; if (v && typeof v === 'object' && typeof v.key === 'string' && v.key.startsWith('k:')) return Object.assign({}, v, { key: dec(v.key) }); return v == null ? null : v; });
+ipcMain.handle('rd:prefSet', (e, { key: k, value }) => { prefs.web = prefs.web || {}; const v = value && typeof value === 'object' && typeof value.key === 'string' && value.key ? Object.assign({}, value, { key: enc(value.key) }) : value; prefs.web[k] = v; savePrefs(); if (k === 'theme') applyNativeTheme(); });
+function applyNativeTheme() { const t = (prefs.web || {}).theme; nativeTheme.themeSource = t === 'light' || t === 'dark' ? t : 'system'; }
+ipcMain.handle('rd:copy', (e, { text }) => { clipboard.writeText(text); });
+ipcMain.handle('rd:paste', () => clipboard.readText());
+
+// ---------- archive: every scenario in the iCloud folder (and its subfolders, e.g. „Archív“) ----------
+const ARCHIVE = 'Archív';
+function rundownFiles(dir, depth) {
+  let out = [];
+  let list = []; try { list = fs.readdirSync(dir, { withFileTypes: true }); } catch (_) { return out; }
+  for (const x of list) {
+    if (x.name.startsWith('.')) continue;
+    const f = path.join(dir, x.name);
+    if (x.isDirectory() && depth < 2) out = out.concat(rundownFiles(f, depth + 1));
+    else if (x.isFile() && /\.rundown$/i.test(x.name)) out.push(f);
+  }
+  return out;
+}
+const inProjects = (f) => { const r = path.relative(projectsDir(), path.resolve(String(f || ''))); return !!r && !r.startsWith('..') && !path.isAbsolute(r); };
+ipcMain.handle('rd:archiveList', (e) => {
+  const st = stOf(e);
+  return rundownFiles(projectsDir(), 0).map((f) => {
+    try {
+      const p = RD.normalize(fs.readFileSync(f, 'utf8'));
+      return { path: f, name: path.basename(f, '.rundown'), folder: path.relative(projectsDir(), path.dirname(f)), mtime: fs.statSync(f).mtimeMs, id: p.id, show: p.show, title: p.title,
+        current: !!(st && st.file === f), logs: p.days.some((d) => d.blocks.some((b) => b.log && b.log.length)),
+        days: p.days.map((d) => ({ id: d.id, label: d.label, title: d.title, date: d.date, scenes: d.blocks.filter((b) => b.type === 'scene' || b.type === 'tmz').length })) };
+    } catch (_) { return null; }
+  }).filter(Boolean).sort((a, b) => b.mtime - a.mtime);
+});
+ipcMain.handle('rd:archiveRead', (e, { path: f }) => { if (!inProjects(f)) throw new Error('Súbor nie je v priečinku projektov.'); return fs.readFileSync(f, 'utf8'); });
+ipcMain.handle('rd:archiveSave', (e, { name, text }) => {
+  const dir = path.join(projectsDir(), ARCHIVE); fs.mkdirSync(dir, { recursive: true });
+  const f = uniqueFile(dir, String(name || 'Scenar').replace(/[\/\\:*?"<>|]/g, '-'), '.rundown');
+  writeAtomic(f, text); buildMenu(); return { path: f };
+});
+ipcMain.handle('rd:archiveOpen', (e, { path: f }) => { if (inProjects(f)) openFile(f); });
+
+// ---------- files ----------
+async function openDialog(win) {
+  const r = await dialog.showOpenDialog(win, { defaultPath: projectsDir(), properties: ['openFile', 'multiSelections'], filters: [{ name: 'Scenár (.rundown)', extensions: ['rundown', 'json', 'txt'] }] });
+  if (!r.canceled) for (const f of r.filePaths) openFile(f);
+}
+function openFile(f) {
+  for (const st of wins.values()) if (st.file === f) { st.win.show(); st.win.focus(); return; }
+  if (/\.txt$/i.test(f)) {                // text from Claude → new scenario
+    try {
+      const p = RD.fromText(fs.readFileSync(f, 'utf8')).project;
+      const out = uniqueFile(projectsDir(), RD.fileBase(p).replace(/_\d{8}_\d{4}$/, ''), '.rundown');
+      fs.writeFileSync(out, RD.serialize(p)); f = out;
+    } catch (e) { dialog.showErrorBox('Súbor sa nedá otvoriť', e.message); return; }
+  } else {
+    try { RD.normalize(fs.readFileSync(f, 'utf8')); } catch (e) { dialog.showErrorBox('Súbor sa nedá otvoriť', e.message); return; }
+  }
+  // replace an empty, never-saved window
+  for (const st of wins.values()) if (!st.file && st.isNew && !st.touched) { st.win.close(); break; }
+  addRecent(f);
+  createWindow(f);
+}
+function newWindow() { createWindow(null, { isNew: true }); }
+async function saveAs(win) {
+  const st = wins.get(win.webContents.id); if (!st) return;
+  const r = await dialog.showSaveDialog(win, { defaultPath: st.file || path.join(projectsDir(), 'Scenar.rundown'), filters: [{ name: 'Scenár', extensions: ['rundown'] }] });
+  if (r.canceled || !r.filePath) return;
+  if (st.file) { fs.unwatchFile(st.file); st.watching = null; fs.copyFileSync(st.file, r.filePath); }
+  st.file = r.filePath; win.setRepresentedFilename(st.file); watch(st); addRecent(st.file);
+  win.webContents.send('rd:event', 'menu', 'save');
+}
+const projects = () => { try { return fs.readdirSync(projectsDir()).filter((f) => f.endsWith('.rundown')).map((f) => path.join(projectsDir(), f)).sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs).slice(0, 30); } catch (_) { return []; } };
+
+// ---------- menu ----------
+function send(cmd) { const w = BrowserWindow.getFocusedWindow(); if (w) w.webContents.send('rd:event', 'menu', cmd); }
+function buildMenu() {
+  const recent = (prefs.recent || []).filter((f) => fs.existsSync(f));
+  const tpl = [
+    { label: 'Rundown Companion', submenu: [
+      { label: 'O aplikácii Rundown Companion', click: about }, { label: 'Skontrolovať aktualizácie…', click: () => checkUpdate(true) },
+      { type: 'separator' }, { label: 'Nastavenia…', accelerator: 'Cmd+,', click: () => send('settings') },
+      { type: 'separator' }, { role: 'hide', label: 'Skryť Rundown Companion' }, { role: 'hideOthers', label: 'Skryť ostatné' }, { role: 'unhide', label: 'Zobraziť všetko' },
+      { type: 'separator' }, { role: 'quit', label: 'Ukončiť Rundown Companion' }] },
+    { label: 'Súbor', submenu: [
+      { label: 'Nový scenár', accelerator: 'Cmd+N', click: newWindow },
+      { label: 'Otvoriť…', accelerator: 'Cmd+O', click: () => openDialog(BrowserWindow.getFocusedWindow()) },
+      { label: 'Projekty v iCloude', submenu: projects().length ? projects().map((f) => ({ label: path.basename(f, '.rundown'), click: () => openFile(f) })) : [{ label: '(zatiaľ žiadne)', enabled: false }] },
+      { label: 'Otvoriť nedávne', submenu: recent.length ? recent.map((f) => ({ label: path.basename(f, '.rundown'), click: () => openFile(f) })) : [{ label: '(prázdne)', enabled: false }] },
+      { type: 'separator' },
+      { label: 'Uložiť', accelerator: 'Cmd+S', click: () => send('save') },
+      { label: 'Uložiť ako…', accelerator: 'Shift+Cmd+S', click: () => { const w = BrowserWindow.getFocusedWindow(); if (w) saveAs(w); } },
+      { type: 'separator' },
+      { label: 'Export PDF…', accelerator: 'Cmd+P', click: () => send('pdf') },
+      { label: 'Export Word / Pages (.docx)…', accelerator: 'Shift+Cmd+E', click: () => send('docx') },
+      { label: 'Export…', accelerator: 'Cmd+E', click: () => send('export') },
+      { type: 'separator' },
+      { label: 'Zobraziť vo Finderi', click: () => { const w = BrowserWindow.getFocusedWindow(); const st = w && wins.get(w.webContents.id); if (st && st.file) shell.showItemInFolder(st.file); } },
+      { label: 'Otvoriť priečinok projektov (iCloud)', click: () => shell.openPath(projectsDir()) },
+      { type: 'separator' },
+      { label: 'Importovať dokument (PDF, Word, Pages)…', accelerator: 'Shift+Cmd+I', click: () => send('import') },
+      { label: 'Archív relácií', accelerator: 'Cmd+3', click: () => send('archive') },
+      { type: 'separator' }, { role: 'close', label: 'Zavrieť okno' }] },
+    { label: 'Upraviť', submenu: [
+      { label: 'Späť', accelerator: 'Cmd+Z', click: () => send('undoSmart') }, { role: 'redo', label: 'Znova' }, { type: 'separator' },
+      { role: 'cut', label: 'Vystrihnúť' }, { role: 'copy', label: 'Kopírovať' }, { role: 'paste', label: 'Vložiť' }, { role: 'pasteAndMatchStyle', label: 'Vložiť ako čistý text' },
+      { role: 'selectAll', label: 'Vybrať všetko' }] },
+    { label: 'Scenár', submenu: [
+      { label: 'Úvod a hlavička', accelerator: 'Cmd+1', click: () => send('head') }, { label: 'Postavy', accelerator: 'Cmd+2', click: () => send('people') },
+      { type: 'separator' }, { label: 'Pridať scénu', accelerator: 'Cmd+Enter', click: () => send('addScene') }, { label: 'Pridať deň', click: () => send('addDay') },
+      { type: 'separator' }, { label: 'Kontrola scenára…', accelerator: 'Cmd+K', click: () => send('check') }, { label: 'Claude – poslať / vložiť…', accelerator: 'Cmd+J', click: () => send('claude') }] },
+    { label: 'Zobraziť', submenu: [{ role: 'zoomIn', label: 'Zväčšiť' }, { role: 'zoomOut', label: 'Zmenšiť' }, { role: 'resetZoom', label: 'Skutočná veľkosť' }, { type: 'separator' }, { role: 'togglefullscreen', label: 'Celá obrazovka' }, { role: 'toggleDevTools', label: 'Vývojárske nástroje' }] },
+    { role: 'windowMenu', label: 'Okno' },
+    { role: 'help', label: 'Pomoc', submenu: [{ label: 'Stránka aplikácie (GitHub)', click: () => shell.openExternal('https://github.com/s6f8ws6nmf-wq/Rundown-Companion') }] },
+  ];
+  Menu.setApplicationMenu(Menu.buildFromTemplate(tpl));
+}
+function about() {
+  dialog.showMessageBox({ message: 'Rundown Companion', detail: `Verzia ${PKG.version}\nPísanie scenárov pre reality TV – spolupracuje s Timecode Loggerom.\nProjekty: ${projectsDir()}\n© 2026 CREATIVISION s. r. o.` });
+}
+async function checkUpdate(manual) {
+  try {
+    const r = await net.fetch(UPDATE_URL + '?t=' + Date.now()); const v = await r.json();
+    const newer = String(v.version).split('.').map(Number).some((n, i, a) => { const o = PKG.version.split('.').map(Number); for (let k = 0; k < a.length; k++) { if ((a[k] || 0) !== (o[k] || 0)) return (a[k] || 0) > (o[k] || 0); } return false; });
+    if (newer) {
+      const b = await dialog.showMessageBox({ message: `Je dostupná nová verzia ${v.version}`, detail: (v.notes || '') + '\n\nStiahnite DMG pre svoj Mac (Intel alebo Apple Silicon) a nahraďte appku v Aplikáciách.', buttons: ['Stiahnuť', 'Neskôr'], defaultId: 0 });
+      if (b.response === 0) shell.openExternal(RELEASES);
+    } else if (manual) dialog.showMessageBox({ message: 'Máte najnovšiu verziu.', detail: PKG.version });
+  } catch (e) { if (manual) dialog.showMessageBox({ message: 'Aktualizácie sa nepodarilo overiť.', detail: e.message }); }
+}
+
+// ---------- app ----------
+let pending = [];
+app.on('open-file', (e, f) => { e.preventDefault(); if (app.isReady()) openFile(f); else pending.push(f); });
+app.whenReady().then(() => {
+  applyNativeTheme();
+  buildMenu();
+  const argFiles = process.argv.slice(1).filter((a) => /\.(rundown|txt)$/i.test(a) && fs.existsSync(a));
+  const files = pending.concat(argFiles);
+  if (files.length) files.forEach(openFile);
+  else if (prefs.last && fs.existsSync(prefs.last)) createWindow(prefs.last);
+  else newWindow();
+  app.on('browser-window-focus', buildMenu);
+  setTimeout(() => checkUpdate(false), 5000);
+});
+app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) newWindow(); });
+app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
+ipcMain.on('rd:touched', (e) => { const st = stOf(e); if (st) st.touched = true; });

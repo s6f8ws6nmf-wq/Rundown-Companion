@@ -1,0 +1,353 @@
+{
+ "format": "rundown-companion",
+ "version": 1,
+ "id": "rmxamhmok2ugcz",
+ "created": "2026-12-05T16:24:23.060Z",
+ "m": 1796487863067,
+ "show": "NA NOŽE",
+ "title": "REŠTAURÁCIA U LIPY",
+ "tagline": "ĽUDIA, KTORÍ ROBIA VŠETKO SPRÁVNE – A PREDSA NEVEDIA ÍSŤ DOPREDU",
+ "watermark": "NETLAČIŤ – POUŽÍVAŤ IBA ELEKTRONICKÚ VERZIU",
+ "logo": "",
+ "qr": "",
+ "header": [
+  {
+   "label": "MIESTO",
+   "value": "DOLNÁ LÚKA (bývalá reštaurácia a penzión Lipa)"
+  },
+  {
+   "label": "VÝROBA",
+   "value": "**DEŇ 0**: 27. 11. 2026 (piatok) / **HLAVNÁ VÝROBA**: 30. 11. – 2. 12. 2026 (pondelok – streda)"
+  },
+  {
+   "label": "PREZENTÁCIA",
+   "value": "https://cloud.example.com/s/UKAZKA"
+  },
+  {
+   "label": "VŠETKY FOTKY",
+   "value": "https://cloud.example.com/s/UKAZKA"
+  },
+  {
+   "label": "360° KAMERY",
+   "value": ""
+  }
+ ],
+ "intro": "<div><b>TÉMA 1: Robia všetko správne – a predsa krachujú.</b></div><div>Zuzana a Tomáš z Zvolena prevzali reštauráciu bez skúseností, ale s obrovským nadšením.</div><div><br></div><div><b>TÉMA 2: Veľké rozhodnutie – zatvoriť, alebo nemáme peniaze.</b></div><div>Každý mesiac niekto dopláca na prevádzku.</div><div><br></div><div><b>RIEŠENIE:</b> Nie koliba. <b>Moderná tradičná reštaurácia.</b></div>",
+ "place": {
+  "title": "KDE SME",
+  "photos": [],
+  "text": ""
+ },
+ "people": [
+  {
+   "id": "pmxamhmonzvrhk",
+   "name": "Zuzana",
+   "age": "32",
+   "role": "majiteľka",
+   "desc": "Kedysi vlastnila kvetinárstvo so svadobným salónom.",
+   "story": "",
+   "photo": "",
+   "absent": false
+  },
+  {
+   "id": "pmxamhmonxcfiq",
+   "name": "Tomáš",
+   "age": "32",
+   "role": "majiteľ",
+   "desc": "Učiteľ matematiky.",
+   "story": "",
+   "photo": "",
+   "absent": false
+  },
+  {
+   "id": "pmxamhmon9vews",
+   "name": "Lenka",
+   "age": "29",
+   "role": "čašníčka",
+   "desc": "",
+   "story": "",
+   "photo": "",
+   "absent": false
+  },
+  {
+   "id": "pmxamhmon5skjd",
+   "name": "Martin",
+   "age": "48",
+   "role": "kuchár",
+   "desc": "",
+   "story": "",
+   "photo": "",
+   "absent": false
+  },
+  {
+   "id": "pmxamhmoncgzsr",
+   "name": "Fero",
+   "age": "54",
+   "role": "kuchár",
+   "desc": "",
+   "story": "",
+   "photo": "",
+   "absent": true
+  }
+ ],
+ "peopleNote": "",
+ "nextcloud": {
+  "url": "",
+  "password": ""
+ },
+ "lists": {
+  "cameras": [
+   "CAM A",
+   "CAM B",
+   "CAM C",
+   "CAM D",
+   "PTZ",
+   "GO PRO",
+   "360°",
+   "PRENOSÁK",
+   "CUPRA RIG"
+  ],
+  "sound": [
+   "ZVUK A",
+   "ZVUK B",
+   "MIKROPORTY",
+   "IBA ZVUK"
+  ],
+  "locations": [
+   "Reštaurácia – sála",
+   "Reštaurácia – kuchyňa",
+   "Parkovisko pri parku, Zvolen",
+   "Auto",
+   "Doma u Tomáša a Zuzany"
+  ]
+ },
+ "days": [
+  {
+   "id": "dmxamhmol57teq",
+   "label": "DEŇ 0",
+   "title": "",
+   "date": "2026-11-27",
+   "blocks": [
+    {
+     "id": "bmxamhmoneecqp",
+     "type": "scene",
+     "title": "RÁNO – ZAKÚRENIE V PECI",
+     "text": "<div>Tomáš a Zuzana prichádzajú, odomykajú, rozsvecujú. Prvé, čo urobia, je zakúriť v peci pri vstupe.</div><div><br></div><div>Tomáš pozerá na tabule pred vchodom – <i>Toto nechápem nikto sa nezastaví…</i></div>",
+     "notes": "<div>GO PRO – časozber ext</div>",
+     "goal": "hneď na začiatku musí byť jasné, že títo ľudia svoje miesto milujú",
+     "time": "",
+     "location": "Reštaurácia – sála",
+     "cams": [
+      "GO PRO"
+     ],
+     "camCount": 1,
+     "sound": [
+      "ZVUK B"
+     ],
+     "crew": "",
+     "media": [],
+     "m": 1796487863063
+    },
+    {
+     "id": "bmxamhmoq0tia6",
+     "type": "scene",
+     "title": "KUCHYŇA PRED OBEDOM",
+     "text": "<div>Varia kuchár Martin a Jano. V podstate sa iba potulujú po kuchyni.</div>",
+     "notes": "",
+     "goal": "",
+     "time": "",
+     "location": "Reštaurácia – kuchyňa",
+     "cams": [],
+     "camCount": 2,
+     "sound": [
+      "ZVUK B"
+     ],
+     "crew": "",
+     "media": [],
+     "m": 1796487863066
+    },
+    {
+     "id": "bmxamhmoqpz6ny",
+     "type": "band",
+     "title": "STOPTRIK",
+     "text": "",
+     "notes": "",
+     "goal": "",
+     "time": "",
+     "location": "",
+     "cams": [],
+     "camCount": 0,
+     "sound": [],
+     "crew": "",
+     "media": [],
+     "m": 1796487863066,
+     "color": "red"
+    }
+   ],
+   "m": 1796487863063
+  },
+  {
+   "id": "dmxamhmoq33jq6",
+   "label": "DEŇ 1",
+   "title": "„VŠETKO SPRÁVNE – A PREDSA NIČ“",
+   "date": "2026-11-30",
+   "blocks": [
+    {
+     "id": "bmxamhmoq3izer",
+     "type": "split",
+     "title": "DELENIE ŠTÁBU",
+     "text": "",
+     "notes": "",
+     "goal": "",
+     "time": "",
+     "location": "",
+     "cams": [],
+     "camCount": 0,
+     "sound": [],
+     "crew": "",
+     "media": [],
+     "m": 1796487863066,
+     "crews": [
+      {
+       "id": "A",
+       "who": "Maťo, Lenka – CUPRA RIG"
+      },
+      {
+       "id": "B",
+       "who": "Tomáš, Zuzana – prenosový voz"
+      }
+     ]
+    },
+    {
+     "id": "bmxamhmoq5r5j1",
+     "type": "scene",
+     "title": "ÚVOD – MAŤO PRICHÁDZA",
+     "text": "<div>Maťo stojí v parku v Zvolene, ide sa stretnúť s Lenkou.</div><div><i>Dnes idem do Dolnej Lúky …</i></div>",
+     "notes": "",
+     "goal": "",
+     "time": "",
+     "location": "Parkovisko pri parku, Zvolen",
+     "cams": [
+      "CAM A",
+      "CAM B"
+     ],
+     "camCount": 0,
+     "sound": [
+      "ZVUK B"
+     ],
+     "crew": "A",
+     "media": [],
+     "m": 1796487863066
+    },
+    {
+     "id": "bmxamhmoqunzib",
+     "type": "scene",
+     "title": "POKOJNÉ RÁNO V REŠTAURÁCII",
+     "text": "<div>V reštaurácii je zatiaľ absolútny kľud … všetci si robia svoje … ale hostia nikde</div>",
+     "notes": "",
+     "goal": "",
+     "time": "",
+     "location": "Reštaurácia – sála",
+     "cams": [
+      "CAM C",
+      "CAM D"
+     ],
+     "camCount": 0,
+     "sound": [
+      "ZVUK A"
+     ],
+     "crew": "B",
+     "media": [],
+     "m": 1796487863066
+    },
+    {
+     "id": "bmxamhmoqgvnuj",
+     "type": "tmz",
+     "title": "VIDEO OD LENKY – PROSBA O POMOC",
+     "text": "<div>Maťo si v aute pustí video, ktoré mu Lenka poslala.</div>",
+     "notes": "",
+     "goal": "",
+     "time": "",
+     "location": "",
+     "cams": [],
+     "camCount": 0,
+     "sound": [],
+     "crew": "A",
+     "media": [],
+     "m": 1796487863066,
+     "tmz": {
+      "source": "https://cloud.example.com/s/UKAZKA",
+      "dur": "0:45"
+     }
+    },
+    {
+     "id": "bmxamhmoqzgvsj",
+     "type": "scene",
+     "title": "CESTA DO REŠTAURÁCIE",
+     "text": "<div>Maťo ide s Lenkou v aute … bavia sa o tom, ako sa reštaurácii darí</div><ul><li><b><i>Koľko ste napríklad včera zarobili?</i></b> – prišli 3 stoly …</li><li><b><i>Koľko?</i></b> – to je u nás bežné…</li></ul><div><span class=\"r\">NATOČIŤ Z AUTA VŠETKY TIE KOLIBY</span>!!!</div>",
+     "notes": "",
+     "goal": "ukázať konkurenciu",
+     "time": "",
+     "location": "Auto",
+     "cams": [
+      "CAM A",
+      "CAM B"
+     ],
+     "camCount": 0,
+     "sound": [
+      "ZVUK B"
+     ],
+     "crew": "A",
+     "media": [
+      {
+       "id": "mmxamhmor3uzvp",
+       "kind": "link",
+       "url": "https://cloud.example.com/s/UKAZKA",
+       "title": ""
+      }
+     ],
+     "m": 1796487863066
+    },
+    {
+     "id": "bmxamhmor36fan",
+     "type": "merge",
+     "title": "ZLÚČENIE ŠTÁBU",
+     "text": "",
+     "notes": "",
+     "goal": "",
+     "time": "",
+     "location": "",
+     "cams": [],
+     "camCount": 0,
+     "sound": [],
+     "crew": "",
+     "media": [],
+     "m": 1796487863067
+    },
+    {
+     "id": "bmxamhmorrfzsc",
+     "type": "scene",
+     "title": "PRÍCHOD",
+     "text": "<div>Tomáš a Zuzana Maťa s Lenkou nadšene vítajú, ukazujú mu reštauráciu.</div>",
+     "notes": "<div>natočiť priestor, ihrisko, zoo</div>",
+     "goal": "",
+     "time": "10:30",
+     "location": "Reštaurácia – sála",
+     "cams": [
+      "CAM A",
+      "CAM B",
+      "PTZ"
+     ],
+     "camCount": 2,
+     "sound": [
+      "ZVUK B"
+     ],
+     "crew": "",
+     "media": [],
+     "m": 1796487863067
+    }
+   ],
+   "m": 1796487863066
+  }
+ ]
+}

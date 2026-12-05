@@ -1,0 +1,82 @@
+name: Build – Mac (DMG) + iPhone/iPad (.ipa)
+
+on:
+  push:
+    branches: [main]
+    paths: ['web/**', 'ios/**', 'main.js', 'preload.js', 'package.json', 'build/**', 'scripts/**', '.github/workflows/release.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: true
+
+jobs:
+  mac:
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: npm install --no-audit --no-fund
+      - run: node scripts/pack.js x64,arm64
+      - name: Sign (ad-hoc), DMG + ZIP
+        run: |
+          set -e
+          mkdir -p out
+          for pair in "arm64:AppleSilicon" "x64:Intel"; do
+            a=${pair%%:*}; n=${pair##*:}
+            app="dist/Rundown Companion-darwin-$a/Rundown Companion.app"
+            codesign --force --deep -s - "$app"
+            st="stage-$a"; rm -rf "$st"; mkdir "$st"; cp -R "$app" "$st/"; ln -s /Applications "$st/Applications"
+            hdiutil create -volname "Rundown Companion" -srcfolder "$st" -ov -format UDZO "out/Rundown-Companion-$n.dmg"
+            ditto -c -k --keepParent "$app" "out/Rundown-Companion-$n.zip"
+          done
+          ls -la out
+      - uses: actions/upload-artifact@v4
+        with: { name: mac, path: out/* }
+
+  ios:
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v4
+      - run: xcodebuild -version
+      - name: Generate Xcode project
+        run: |
+          brew install xcodegen
+          cd ios && xcodegen generate
+      - name: Build (unsigned)
+        run: |
+          cd ios
+          set -o pipefail
+          xcodebuild -project RundownCompanion.xcodeproj -scheme RundownCompanion -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build | tail -n 120
+      - name: Package .ipa
+        run: |
+          cd ios
+          rm -rf Payload && mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/RundownCompanion.app Payload/
+          ls Payload/RundownCompanion.app/web | head
+          zip -qry ../Rundown-Companion.ipa Payload
+          ls -la ../Rundown-Companion.ipa
+      - uses: actions/upload-artifact@v4
+        with: { name: ios, path: Rundown-Companion.ipa }
+
+  release:
+    needs: [mac, ios]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: art }
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VER=$(node -p "require('./package.json').version")
+          TAG="v$VER-${GITHUB_SHA::7}"
+          NOTES=$(node -p "require('./version.json').notes")
+          gh release create "$TAG" art/mac/* art/ios/Rundown-Companion.ipa --title "Rundown Companion $VER (${GITHUB_SHA::7})" --notes "$NOTES" --latest

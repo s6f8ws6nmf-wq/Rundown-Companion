@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="sk" data-theme="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Rundown Companion</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="top">
+  <button class="ib" id="btnSide" title="Dni a scény"><i data-i="side"></i></button>
+  <div class="ttl"><div id="docShow"></div><div id="docTitle">Rundown Companion</div></div>
+  <span id="saveState"></span>
+  <div class="acts">
+    <button id="btnImport" title="Importovať dokument – PDF, Word, Pages (AI z neho urobí scenár)"><i data-i="import"></i><span>Import</span></button>
+    <button id="btnCheck" title="Kontrola scenára (aj cez Groq)"><i data-i="check"></i><span>Kontrola</span></button>
+    <button id="btnClaude" title="Claude – kopírovať / vložiť text"><i data-i="spark"></i><span>Claude</span></button>
+    <button id="btnExport" title="Export PDF, Word, súbor pre TC Logger"><i data-i="export"></i><span>Export</span></button>
+    <button class="ib" id="btnSettings" title="Nastavenia"><i data-i="gear"></i></button>
+  </div>
+</header>
+<div id="fmt" hidden>
+  <button data-c="bold" title="Tučné (⌘B)"><b>B</b></button>
+  <button data-c="italic" title="Kurzíva (⌘I)"><i>I</i></button>
+  <button data-c="underline" title="Podčiarknuté (⌘U)"><u>U</u></button>
+  <button data-c="strikeThrough" title="Prečiarknuté"><s>S</s></button>
+  <button data-c="red" title="Červené – dôležité"><span class="redA">A</span></button>
+  <button data-c="insertUnorderedList" title="Odrážky"><i data-i="list"></i></button>
+  <button data-c="link" title="Odkaz"><i data-i="link"></i></button>
+  <button data-c="removeFormat" title="Zrušiť formát"><i data-i="clear"></i></button>
+</div>
+<div id="wrap">
+  <nav id="side"></nav>
+  <main id="main"></main>
+</div>
+<div id="dlg" hidden><div class="dlg-box"><div class="dlg-head"><b id="dlgTitle"></b><button class="ib" id="dlgClose" title="Zavrieť"><i data-i="x"></i></button></div><div id="dlgBody"></div></div></div>
+<div id="toast" hidden></div>
+<input type="file" id="filePick" accept="image/*" hidden>
+<script src="vendor/qrcode.js"></script>
+<script src="model.js"></script>
+<script src="host.js"></script>
+<script src="print.js"></script>
+<script src="docx.js"></script>
+<script src="ai.js"></script>
+<script src="importer.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

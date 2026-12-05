@@ -1,0 +1,150 @@
+// AI helpers without the Claude API:
+//  • Claude: the project is copied as text with instructions; Claude's answer is pasted back (RD.fromText).
+//  • Groq (optional, API key in settings): checks the script for nonsense and contradictions.
+'use strict';
+(function (root) {
+  const RD = root.RD;
+
+  const CLAUDE_RULES = `Si scenárista reality TV (slovenčina). Pracuješ vo formáte RUNDOWN COMPANION – odpovedz IBA textom v tomto formáte (bez úvodu a záveru), aby sa dal vložiť späť do aplikácie.
+
+PRAVIDLÁ FORMÁTU
+- "# DEŇ X – NÁZOV DŇA | RRRR-MM-DD" začína deň. Deň, ktorý pošleš, nahradí v aplikácii celý ten deň (posielaj ho celý).
+- "## SCÉNA: NÁZOV {id}" – scéna. "## TMZ: NÁZOV {id}" – záznam, ktorý prehrávame. "## DELENIE ŠTÁBU {id}" + riadky "A: kto…", "B: kto…". "## ZLÚČENIE ŠTÁBU {id}". "## PÁS: STOPTRIK" – červený pás. "## POZNÁMKA: …" – text cez celú šírku.
+- {id} na konci nadpisu NIKDY nemeň ani nemaž (pri nových scénach ho vynechaj) – podľa neho sa zachovajú fotky a logy.
+- Pod nadpisom voliteľne: "čas:", "štáb: A|B", "lokácia:", "počet kamier:", "kamery: CAM A, CAM B, PTZ…", "zvuk: ZVUK B", "zdroj:" a "dĺžka:" (TMZ), "cieľ:", "fotky: url", "odkazy: [názov](url)".
+- Potom "text:" (čo sa deje – ľavý stĺpec) a "poznámky:" (produkčné poznámky – pravý stĺpec).
+- Formátovanie: **tučné**, *kurzíva* (repliky a otázky moderátora), !!červené!! (dôležité POZOR), "- " odrážky.
+- Scény so štábom A/B patria medzi DELENIE ŠTÁBU a ZLÚČENIE ŠTÁBU. Ten istý človek ani tá istá kamera nemôžu byť naraz v dvoch štáboch.
+- Používaj iba kamery, zvuk a lokácie zo zoznamov nižšie (nové lokácie môžeš pridať). Nič nevymýšľaj o číslach a faktoch – nechaj DOPLNIŤ / OVERIŤ.
+`;
+
+  // a past episode from the archive as a model ("postup z minulej relácie") – structure, rhythm, technique, what happened on the shoot
+  function refText(ref, max) {
+    if (!ref) return '';
+    let t = RD.toText(ref, { logs: true });
+    if (max && t.length > max) t = outline(ref).slice(0, max);
+    return `\n\nVZOR – POSTUP Z MINULEJ RELÁCIE „${ref.title}“ (použi štruktúru dní, rytmus scén, delenie štábu, techniku a skúsenosti z výroby; NEKOPÍRUJ mená, fakty, čísla ani konkrétne miesta – patria inej reštaurácii):\n${t}`;
+  }
+  // short outline of a scenario: days, scene titles, technique, first line of the text
+  function outline(p) {
+    const L = [];
+    for (const d of p.days) {
+      L.push(`# ${d.label}${d.title ? ' – ' + d.title : ''}`);
+      for (const b of d.blocks) {
+        const first = RD.htmlToText(b.text || '').split('\n').map((x) => x.trim()).filter(Boolean)[0] || '';
+        L.push(`## ${RD.BLOCK_TYPES[b.type].short}${b.title ? ': ' + b.title : ''}${b.crew ? ' [štáb ' + b.crew + ']' : ''}${b.location ? ' | ' + b.location : ''}${RD.techSummary(b) ? ' | ' + RD.techSummary(b) : ''}${first ? ' — ' + first.slice(0, 140) : ''}`);
+      }
+    }
+    return L.join('\n');
+  }
+  function claudePrompt(p, opts) {
+    opts = opts || {};
+    let task = opts.task || 'Prečítaj scenár a navrhni lepšie scény, repliky a produkčné poznámky. Vráť upravené dni celé.';
+    return `${CLAUDE_RULES}\nÚLOHA: ${task}${refText(opts.ref)}\n\nAKTUÁLNY SCENÁR:\n${RD.toText(p, { day: opts.day, logs: true })}`;
+  }
+  // a document (PDF / Word / Pages) for Claude: Claude rewrites it into the format
+  function importPrompt(p, docText, name, opts) {
+    opts = opts || {};
+    const task = opts.task || `Previeď tento dokument „${name}“ do formátu RUNDOWN COMPANION. Zachovaj obsah, poradie a dni; scény rozpoznaj podľa nadpisov, techniku (kamery, zvuk, lokácia, štáb) daj do kľúčových riadkov, produkčné poznámky do „poznámky:“. Ak dokument obsahuje postavy a úvod, vráť aj hlavičku (RELÁCIA, NÁZOV, ÚVOD:, POSTAVY:).`;
+    return `${CLAUDE_RULES}\nÚLOHA: ${task}${refText(opts.ref)}\n\nZOZNAMY V APLIKÁCII:\nKAMERY: ${p.lists.cameras.join(', ')}\nZVUK: ${p.lists.sound.join(', ')}\n\nDOKUMENT:\n${docText}`;
+  }
+
+  // ---------- Groq ----------
+  const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
+  const DEFAULT_MODEL = 'llama-3.3-70b-versatile';
+  const SYS = `Si skúsený produkčný a dramaturg reality TV. Kontroluješ scenár (slovenčina) a hľadáš:
+- nezmysly, logické chyby, veci, ktoré sa bijú (ten istý človek na dvoch miestach naraz, postava, ktorá neúčinkuje, ale vystupuje; scéna po tom, čo sa už niečo uzavrelo; časová postupnosť),
+- delenie štábu: kto je v ktorom štábe, či sa štáby spoja, či štáb A a B nepoužívajú tú istú kameru/zvuk alebo človeka,
+- chýbajúcu techniku, lokáciu, nejasné ciele, rozpory medzi témou/riešením a scénami, opakovanie,
+- faktické tvrdenia, ktoré treba overiť.
+Odpovedz IBA JSON objektom: {"issues":[{"id":"id scény z {…} alebo prázdne","level":"error|warn|info","msg":"krátko po slovensky, čo je zle a ako to opraviť"}]}. Ak je všetko v poriadku, vráť {"issues":[]}. Maximálne 25 položiek, najdôležitejšie prvé.`;
+
+  async function groqCheck(p, key, model) {
+    if (!key) throw new Error('Chýba Groq API kľúč – zadajte ho v Nastaveniach.');
+    const local = RD.checks(p).map((c) => `- [${c.level}] ${c.where}: ${c.msg}`).join('\n');
+    const body = {
+      model: model || DEFAULT_MODEL, temperature: 0.2, response_format: { type: 'json_object' },
+      messages: [{ role: 'system', content: SYS }, { role: 'user', content: `Automatická kontrola už našla:\n${local || '(nič)'}\n\nNeopakuj ich. SCENÁR:\n\n${RD.toText(p, { logs: false })}` }],
+    };
+    const r = await Host.http({ url: GROQ_URL, method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify(body) });
+    if (r.status === 401) throw new Error('Groq odmietol API kľúč (401).');
+    if (r.status === 429) throw new Error('Groq: prekročený limit – skúste o chvíľu.');
+    if (r.status >= 400) { let m = ''; try { m = JSON.parse(r.text).error.message; } catch (_) {} throw new Error(`Groq chyba ${r.status}${m ? ': ' + m : ''}`); }
+    const j = JSON.parse(r.text);
+    let out; try { out = JSON.parse(j.choices[0].message.content); } catch (_) { throw new Error('Groq vrátil nečitateľnú odpoveď.'); }
+    const ids = new Map(); for (const d of p.days) for (const b of d.blocks) ids.set(b.id, { d, b });
+    return (out.issues || []).filter((x) => x && x.msg).map((x) => {
+      const hit = ids.get(String(x.id || '').replace(/[{}]/g, ''));
+      return { level: /^(error|warn|info)$/.test(x.level) ? x.level : 'warn', msg: String(x.msg), day: hit ? hit.d.id : '', block: hit ? hit.b.id : '', where: hit ? `${hit.d.label} › ${hit.b.title}` : '', src: 'Groq' };
+    });
+  }
+  async function groqModels(key) {
+    const r = await Host.http({ url: 'https://api.groq.com/openai/v1/models', headers: { Authorization: 'Bearer ' + key } });
+    if (r.status >= 400) return [];
+    try { return JSON.parse(r.text).data.map((m) => m.id).filter((id) => !/whisper|tts|guard|distil/i.test(id)).sort(); } catch (_) { return []; }
+  }
+
+  // ---------- Groq: plain text answer, waits and retries when the free limit is hit ----------
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  async function groqText(key, model, system, user, opts) {
+    opts = opts || {};
+    if (!key) throw new Error('Chýba Groq API kľúč – zadajte ho v Nastaveniach.');
+    const body = { model: model || DEFAULT_MODEL, temperature: 0.2, max_tokens: opts.max || 6000, messages: [{ role: 'system', content: system }, { role: 'user', content: user }] };
+    for (let attempt = 0; attempt < 6; attempt++) {
+      const r = await Host.http({ url: GROQ_URL, method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify(body) });
+      if (r.status === 200) { const j = JSON.parse(r.text); return String(j.choices[0].message.content || ''); }
+      let m = ''; try { m = JSON.parse(r.text).error.message; } catch (_) {}
+      if (r.status === 401) throw new Error('Groq odmietol API kľúč (401).');
+      if (r.status === 429 || r.status >= 500) {
+        const w = /try again in (?:(\d+)m)?([\d.]+)s/i.exec(m);
+        const ms = w ? ((Number(w[1] || 0) * 60) + Number(w[2])) * 1000 + 500 : 8000 * (attempt + 1);
+        if (ms > 120000) throw new Error('Groq: denný limit je vyčerpaný – skúste neskôr alebo pošlite dokument Claudovi.');
+        if (opts.onWait) opts.onWait(Math.ceil(ms / 1000));
+        await sleep(ms); continue;
+      }
+      if (r.status === 413 || /too large|context|tokens/i.test(m)) { const e = new Error('Časť dokumentu je pre Groq príliš dlhá.'); e.tooLong = true; throw e; }
+      throw new Error(`Groq chyba ${r.status}${m ? ': ' + m : ''}`);
+    }
+    throw new Error('Groq neodpovedá – skúste o chvíľu.');
+  }
+  // split a long document on paragraph boundaries
+  function chunks(text, size) {
+    const out = []; let cur = '';
+    for (const para of String(text).split(/\n(?=\s*\n)|\n(?=--- strana)/)) {
+      if (cur.length + para.length > size && cur) { out.push(cur); cur = ''; }
+      if (para.length > size) { for (let i = 0; i < para.length; i += size) out.push(para.slice(i, i + size)); continue; }
+      cur += (cur ? '\n' : '') + para;
+    }
+    if (cur.trim()) out.push(cur);
+    return out;
+  }
+  const strip = (t) => String(t).replace(/^```[a-z]*\s*|```\s*$/gim, '').trim();
+  // document text → scenario text format (Groq, in parts); the result goes through RD.fromText
+  async function groqConvert(p, docText, key, model, opts) {
+    opts = opts || {};
+    const sys = `${CLAUDE_RULES}\nZOZNAMY V APLIKÁCII:\nKAMERY: ${p.lists.cameras.join(', ')}\nZVUK: ${p.lists.sound.join(', ')}${p.lists.locations.length ? '\nLOKÁCIE: ' + p.lists.locations.join(' | ') : ''}${refText(opts.ref, 2500)}
+Dostaneš časť dokumentu (scenár, podklady alebo poznámky). Prepíš ju do formátu RUNDOWN COMPANION. Nič nevymýšľaj a nič nevynechaj – každá scéna a poznámka z dokumentu musí byť vo výsledku. Text scény patrí pod "text:", produkčné poznámky (technika, upozornenia) pod "poznámky:". Odpovedz IBA textom vo formáte, bez vysvetlení a bez \`\`\`.`;
+    let size = opts.size || 6500, parts = chunks(docText, size), out = [], lastDay = '';
+    for (let i = 0; i < parts.length; i++) {
+      if (opts.onProgress) opts.onProgress(i + 1, parts.length);
+      const head = i === 0 ? 'Toto je ZAČIATOK dokumentu – ak obsahuje názov relácie, úvod a postavy, vráť aj hlavičku (RELÁCIA:, NÁZOV:, ÚVOD:, POSTAVY:).' : `Toto je POKRAČOVANIE (časť ${i + 1} z ${parts.length}). Posledný deň predtým bol „${lastDay || 'DEŇ 1'}“ – ak časť pokračuje v tom istom dni, začni riadkom "# ${lastDay || 'DEŇ 1'}" a pokračuj scénami. Hlavičku už nevracaj.`;
+      let t;
+      try { t = strip(await groqText(opts.key || key, model, sys, `${head}\n\nČASŤ DOKUMENTU:\n${parts[i]}`, { onWait: opts.onWait })); }
+      catch (e) {
+        if (e.tooLong && size > 2000) { size = Math.floor(size / 2); const rest = parts.slice(i).join('\n'); parts = parts.slice(0, i).concat(chunks(rest, size)); i--; continue; }
+        throw e;
+      }
+      const days = [...t.matchAll(/^#\s+([^#\n|–-]+)/gm)]; if (days.length) lastDay = days[days.length - 1][1].trim();
+      out.push(t);
+    }
+    return out.join('\n\n');
+  }
+  // adapt a day from a past episode to the current one (people, place, themes) – keeps structure and technique
+  async function groqAdapt(p, refDayText, key, model) {
+    const sys = `${CLAUDE_RULES}\nDostaneš deň z minulej relácie ako VZOR a podklady aktuálnej relácie. Napíš ten deň pre AKTUÁLNU reláciu: zachovaj štruktúru, poradie typov scén, delenie štábu, techniku a produkčné skúsenosti; mená, miesta, témy a fakty vezmi IBA z aktuálnej relácie. Čo nevieš, označ DOPLNIŤ. Vráť jeden deň vo formáte, bez {id}.`;
+    const cur = RD.toText(Object.assign({}, p, { days: [] }), {});
+    return strip(await groqText(key, model, sys, `AKTUÁLNA RELÁCIA:\n${cur}\n\nVZOR (deň z minulej relácie):\n${refDayText}`, {}));
+  }
+
+  root.RDAI = { CLAUDE_RULES, claudePrompt, importPrompt, refText, outline, groqCheck, groqModels, groqText, groqConvert, groqAdapt, DEFAULT_MODEL };
+})(typeof self !== 'undefined' ? self : this);

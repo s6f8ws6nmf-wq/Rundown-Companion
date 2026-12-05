@@ -1,0 +1,7 @@
+• Prvá verzia Rundown Companion pre iPhone a iPad
+• Scenáre z iCloud Drive, scény, TMZ, delenie a zlúčenie štábu
+• Lokácie, kamery a zvuk na zaklikávanie, fotky (Nextcloud) a odkazy
+• Import PDF, Word a Pages – AI (Groq alebo Claude) z nich urobí scenár
+• Archív relácií – vzor z minulej relácie pre nový scenár
+• Export PDF a Word (Pages), kontrola cez Groq, Claude cez kopírovať/vložiť
+• Svetlý, tmavý a automatický vzhľad

@@ -1,0 +1,107 @@
+=== RUNDOWN COMPANION ===
+RELÁCIA: NA NOŽE
+NÁZOV: REŠTAURÁCIA U LIPY
+PODTITUL: ĽUDIA, KTORÍ ROBIA VŠETKO SPRÁVNE – A PREDSA NEVEDIA ÍSŤ DOPREDU
+@MIESTO: DOLNÁ LÚKA (bývalá reštaurácia a penzión Lipa)
+@VÝROBA: **DEŇ 0**: 27. 11. 2026 (piatok) / **HLAVNÁ VÝROBA**: 30. 11. – 2. 12. 2026 (pondelok – streda)
+@PREZENTÁCIA: https://cloud.example.com/s/UKAZKA
+@VŠETKY FOTKY: https://cloud.example.com/s/UKAZKA
+KAMERY: CAM A, CAM B, CAM C, CAM D, PTZ, GO PRO, 360°, PRENOSÁK, CUPRA RIG
+ZVUK: ZVUK A, ZVUK B, MIKROPORTY, IBA ZVUK
+LOKÁCIE: Reštaurácia – sála | Reštaurácia – kuchyňa | Parkovisko pri parku, Zvolen | Auto | Doma u Tomáša a Zuzany
+
+ÚVOD:
+**TÉMA 1: Robia všetko správne – a predsa krachujú.**
+Zuzana a Tomáš z Zvolena prevzali reštauráciu bez skúseností, ale s obrovským nadšením.
+
+**TÉMA 2: Veľké rozhodnutie – zatvoriť, alebo nemáme peniaze.**
+Každý mesiac niekto dopláca na prevádzku.
+
+**RIEŠENIE:** Nie koliba. **Moderná tradičná reštaurácia.**
+
+POSTAVY:
+- Zuzana (32) – majiteľka: Kedysi vlastnila kvetinárstvo so svadobným salónom.
+- Tomáš (32) – majiteľ: Učiteľ matematiky.
+- Lenka (29) – čašníčka
+- Martin (48) – kuchár
+- Fero (54) – kuchár – NEÚČINKUJE
+
+# DEŇ 0 | 2026-11-27
+
+## SCÉNA: RÁNO – ZAKÚRENIE V PECI
+lokácia: Reštaurácia – sála
+počet kamier: 1
+kamery: GO PRO
+zvuk: ZVUK B
+cieľ: hneď na začiatku musí byť jasné, že títo ľudia svoje miesto milujú
+text:
+Tomáš a Zuzana prichádzajú, odomykajú, rozsvecujú. Prvé, čo urobia, je zakúriť v peci pri vstupe.
+
+Tomáš pozerá na tabule pred vchodom – *Toto nechápem nikto sa nezastaví…*
+poznámky:
+GO PRO – časozber ext
+
+## SCÉNA: KUCHYŇA PRED OBEDOM
+lokácia: Reštaurácia – kuchyňa
+počet kamier: 2
+zvuk: ZVUK B
+text:
+Varia kuchár Martin a Jano. V podstate sa iba potulujú po kuchyni.
+
+## PÁS: STOPTRIK
+
+# DEŇ 1 – „VŠETKO SPRÁVNE – A PREDSA NIČ“ | 2026-11-30
+
+## DELENIE ŠTÁBU
+A: Maťo, Lenka – CUPRA RIG
+B: Tomáš, Zuzana – prenosový voz
+
+## SCÉNA: ÚVOD – MAŤO PRICHÁDZA
+štáb: A
+lokácia: Parkovisko pri parku, Zvolen
+kamery: CAM A, CAM B
+zvuk: ZVUK B
+text:
+Maťo stojí v parku v Zvolene, ide sa stretnúť s Lenkou.
+*Dnes idem do Dolnej Lúky …*
+
+## SCÉNA: POKOJNÉ RÁNO V REŠTAURÁCII
+štáb: B
+lokácia: Reštaurácia – sála
+kamery: CAM C, CAM D
+zvuk: ZVUK A
+text:
+V reštaurácii je zatiaľ absolútny kľud … všetci si robia svoje … ale hostia nikde
+
+## TMZ: VIDEO OD LENKY – PROSBA O POMOC
+štáb: A
+zdroj: https://cloud.example.com/s/UKAZKA
+dĺžka: 0:45
+text:
+Maťo si v aute pustí video, ktoré mu Lenka poslala.
+
+## SCÉNA: CESTA DO REŠTAURÁCIE
+štáb: A
+lokácia: Auto
+kamery: CAM A, CAM B
+zvuk: ZVUK B
+cieľ: ukázať konkurenciu
+odkazy: [fotky kolíb](https://cloud.example.com/s/UKAZKA
+text:
+Maťo ide s Lenkou v aute … bavia sa o tom, ako sa reštaurácii darí
+- ***Koľko ste napríklad včera zarobili?*** – prišli 3 stoly …
+- ***Koľko?*** – to je u nás bežné…
+!!NATOČIŤ Z AUTA VŠETKY TIE KOLIBY!!!!!
+
+## ZLÚČENIE ŠTÁBU
+
+## SCÉNA: PRÍCHOD
+čas: 10:30
+lokácia: Reštaurácia – sála
+počet kamier: 2
+kamery: CAM A, CAM B, PTZ
+zvuk: ZVUK B
+text:
+Tomáš a Zuzana Maťa s Lenkou nadšene vítajú, ukazujú mu reštauráciu.
+poznámky:
+natočiť priestor, ihrisko, zoo

@@ -1,0 +1,13 @@
+// Bridge for the shared editor (web/host.js picks up window.rdHost).
+'use strict';
+const { contextBridge, ipcRenderer } = require('electron');
+const listeners = {};
+ipcRenderer.on('rd:event', (e, ev, data) => { for (const fn of listeners[ev] || []) fn(data); });
+const call = (name) => (a) => ipcRenderer.invoke('rd:' + name, a || {});
+contextBridge.exposeInMainWorld('rdHost', {
+  load: call('load'), save: (a) => { ipcRenderer.send('rd:touched'); return ipcRenderer.invoke('rd:save', a); },
+  exportFile: call('exportFile'), exportPdf: call('exportPdf'), http: call('http'), openUrl: call('openUrl'),
+  prefGet: call('prefGet'), prefSet: call('prefSet'), copy: call('copy'), paste: call('paste'),
+  archiveList: call('archiveList'), archiveRead: call('archiveRead'), archiveSave: call('archiveSave'), archiveOpen: call('archiveOpen'),
+  on: (ev, fn) => { (listeners[ev] = listeners[ev] || []).push(fn); },
+});
