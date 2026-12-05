@@ -1147,5 +1147,14 @@
     let data = null;
     try { data = await Host.load(); } catch (e) { toast('Načítanie zlyhalo: ' + e.message); }
     start(data);
+    // iPhone/iPad: tell about a new version (installed with Sideloadly); the Mac app updates itself
+    if (Host.kind === 'ios' && window.RD_APP) setTimeout(async () => {
+      try {
+        const r = await Host.http({ url: 'https://raw.githubusercontent.com/s6f8ws6nmf-wq/Rundown-Companion/main/version.json?t=' + Date.now() });
+        const v = JSON.parse(r.text).ios;
+        if (v && Number(v.build) > Number(window.RD_APP.build) && localStorage.getItem('rd.iosSkip') !== String(v.build))
+          toast(`Nová verzia pre iPhone/iPad (${v.version} · ${v.build}). ${v.notes || ''}`, { label: 'Stiahnuť', fn: () => { localStorage.setItem('rd.iosSkip', String(v.build)); Host.openUrl({ url: v.url }); } });
+      } catch (_) {}
+    }, 4000);
   })();
 })();

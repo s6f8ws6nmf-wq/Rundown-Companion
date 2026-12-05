@@ -14,6 +14,9 @@ struct WebEditor: UIViewRepresentable {
     func makeUIView(context: Context) -> WKWebView {
         let cfg = WKWebViewConfiguration()
         cfg.userContentController.add(WeakHandler(context.coordinator), name: "host")
+        let ver = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
+        let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "0"
+        cfg.userContentController.addUserScript(WKUserScript(source: "window.RD_APP = {version: '\(ver)', build: \(Int(build) ?? 0)};", injectionTime: .atDocumentStart, forMainFrameOnly: true))
         cfg.dataDetectorTypes = []
         let web = WKWebView(frame: .zero, configuration: cfg)
         web.isOpaque = false

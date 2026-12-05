@@ -222,6 +222,7 @@ function buildMenu() {
   const tpl = [
     { label: 'Rundown Companion', submenu: [
       { label: 'O aplikácii Rundown Companion', click: about }, { label: 'Skontrolovať aktualizácie…', click: () => checkUpdate(true) },
+      { label: 'Automatické aktualizácie', type: 'checkbox', checked: autoUpdate(), click: (it) => { prefs.autoUpdate = it.checked; savePrefs(); if (it.checked) checkUpdate(false); } },
       { type: 'separator' }, { label: 'Nastavenia…', accelerator: 'Cmd+,', click: () => send('settings') },
       { type: 'separator' }, { role: 'hide', label: 'Skryť Rundown Companion' }, { role: 'hideOthers', label: 'Skryť ostatné' }, { role: 'unhide', label: 'Zobraziť všetko' },
       { type: 'separator' }, { role: 'quit', label: 'Ukončiť Rundown Companion' }] },
@@ -261,31 +262,45 @@ function buildMenu() {
 function about() {
   dialog.showMessageBox({ message: 'Rundown Companion', detail: `Verzia ${PKG.version}\nPísanie scenárov pre reality TV – spolupracuje s Timecode Loggerom.\nProjekty: ${projectsDir()}\n© 2026 CREATIVISION s. r. o.` });
 }
+// ---------- automatic updates: check at start and every 6 h, download in the background, install on restart / quit ----------
+let update = null;            // { version, script } when a new version is downloaded and ready
+let updating = false;
+const autoUpdate = () => prefs.autoUpdate !== false;
 async function checkUpdate(manual) {
+  if (updating) { if (manual) dialog.showMessageBox({ message: 'Aktualizácia sa práve sťahuje…' }); return; }
+  if (update) { if (manual) askRestart(); return; }
   try {
     const r = await net.fetch(UPDATE_URL + '?t=' + Date.now()); const v = await r.json();
-    const newer = String(v.version).split('.').map(Number).some((n, i, a) => { const o = PKG.version.split('.').map(Number); for (let k = 0; k < a.length; k++) { if ((a[k] || 0) !== (o[k] || 0)) return (a[k] || 0) > (o[k] || 0); } return false; });
-    if (newer) {
-      const b = await dialog.showMessageBox({ message: `Je dostupná nová verzia ${v.version}`, detail: (v.notes || '') + '\n\nAplikácia sa sama stiahne, nainštaluje a znova spustí – bez upozornenia na neovereného vývojára.', buttons: ['Aktualizovať teraz', 'Neskôr'], defaultId: 0, cancelId: 1 });
-      if (b.response === 0) installUpdate(v).catch((e) => {
-        dialog.showMessageBox({ type: 'warning', message: 'Aktualizácia zlyhala.', detail: e.message + '\n\nMôžete stiahnuť novú verziu ručne.', buttons: ['Otvoriť stránku', 'Zavrieť'] }).then((x) => { if (x.response === 0) shell.openExternal(RELEASES); });
-      });
-    } else if (manual) dialog.showMessageBox({ message: 'Máte najnovšiu verziu.', detail: PKG.version });
-  } catch (e) { if (manual) dialog.showMessageBox({ message: 'Aktualizácie sa nepodarilo overiť.', detail: e.message }); }
+    const newer = (() => { const a = String(v.version).split('.').map(Number), o = PKG.version.split('.').map(Number); for (let k = 0; k < Math.max(a.length, o.length); k++) { if ((a[k] || 0) !== (o[k] || 0)) return (a[k] || 0) > (o[k] || 0); } return false; })();
+    if (!newer) { if (manual) dialog.showMessageBox({ message: 'Máte najnovšiu verziu.', detail: PKG.version }); return; }
+    if (!manual && !autoUpdate()) return;
+    if (manual && !autoUpdate()) {
+      const b = await dialog.showMessageBox({ message: `Je dostupná nová verzia ${v.version}`, detail: v.notes || '', buttons: ['Aktualizovať', 'Neskôr'], defaultId: 0, cancelId: 1 });
+      if (b.response !== 0) return;
+    }
+    updating = true;
+    try { update = await prepareUpdate(v); } finally { updating = false; }
+    askRestart();
+  } catch (e) {
+    if (manual) dialog.showMessageBox({ type: 'warning', message: 'Aktualizácia zlyhala.', detail: e.message + '\n\nNovú verziu môžete stiahnuť aj ručne.', buttons: ['Otvoriť stránku', 'Zavrieť'] }).then((x) => { if (x.response === 0) shell.openExternal(RELEASES); });
+  }
 }
-// download the ZIP (files written by the app have no quarantine flag), replace the .app after quitting, start the new one
-async function installUpdate(v) {
-  const { execFile, spawn } = require('child_process');
+async function askRestart() {
+  if (!update) return;
+  const b = await dialog.showMessageBox({ type: 'info', message: `Nová verzia ${update.version} je pripravená`, detail: (update.notes || '') + '\n\nScenáre sa ukladajú priebežne, nič sa nestratí.', buttons: ['Reštartovať teraz', 'Pri ukončení'], defaultId: 0, cancelId: 1 });
+  if (b.response === 0) { update.relaunch = true; for (const w of BrowserWindow.getAllWindows()) w.webContents.send('rd:event', 'menu', 'save'); setTimeout(() => app.quit(), 1200); }
+}
+// download the ZIP (files written by the app get no quarantine flag → no Gatekeeper warning), unpack, prepare the swap script
+async function prepareUpdate(v) {
+  const { execFile } = require('child_process');
   const run = (cmd, args) => new Promise((res, rej) => execFile(cmd, args, (e, so, se) => (e ? rej(new Error(se || e.message)) : res(so))));
   const appPath = path.resolve(app.getPath('exe'), '..', '..', '..');
   if (process.platform !== 'darwin' || !appPath.endsWith('.app')) throw new Error('Aplikácia nebeží z balíka .app.');
   if (appPath.startsWith('/Volumes/')) throw new Error('Aplikácia beží priamo z DMG – najprv ju presuňte do priečinka Aplikácie.');
   fs.accessSync(path.dirname(appPath), fs.constants.W_OK);
-  for (const w of BrowserWindow.getAllWindows()) w.webContents.send('rd:event', 'menu', 'save');
   const url = `https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion-${process.arch === 'arm64' ? 'AppleSilicon' : 'Intel'}.zip`;
   const work = fs.mkdtempSync(path.join(app.getPath('temp'), 'rdc-update-'));
   const zip = path.join(work, 'update.zip');
-  const w0 = BrowserWindow.getAllWindows()[0];
   const res = await net.fetch(url);
   if (!res.ok || !res.body) throw new Error('Sťahovanie zlyhalo (HTTP ' + res.status + ').');
   const total = Number(res.headers.get('content-length')) || 0;
@@ -295,26 +310,29 @@ async function installUpdate(v) {
     const { done, value } = await reader.read(); if (done) break;
     got += value.length;
     if (!out.write(Buffer.from(value))) await new Promise((r) => out.once('drain', r));
-    if (total && w0 && !w0.isDestroyed()) w0.setProgressBar(got / total);
   }
   await new Promise((r) => out.end(r));
   if (total && got < total) throw new Error('Sťahovanie sa prerušilo.');
   const dest = path.join(work, 'new'); fs.mkdirSync(dest);
   await run('/usr/bin/ditto', ['-x', '-k', zip, dest]);
+  fs.unlinkSync(zip);
   const newApp = path.join(dest, 'Rundown Companion.app');
   if (!fs.existsSync(path.join(newApp, 'Contents', 'MacOS'))) throw new Error('Stiahnutý balík je neúplný.');
   await run('/usr/bin/xattr', ['-cr', newApp]).catch(() => {});
-  if (w0 && !w0.isDestroyed()) w0.setProgressBar(-1);
   const q = (p) => "'" + p.replace(/'/g, "'\\''") + "'";
   const script = path.join(work, 'install.sh');
-  fs.writeFileSync(script, ['#!/bin/sh', `while kill -0 ${process.pid} 2>/dev/null; do sleep 0.3; done`, `rm -rf ${q(appPath + '.old')}`,
+  fs.writeFileSync(script, ['#!/bin/sh', 'PID="$1"; RELAUNCH="$2"', 'while kill -0 "$PID" 2>/dev/null; do sleep 0.3; done', `rm -rf ${q(appPath + '.old')}`,
     `if mv ${q(appPath)} ${q(appPath + '.old')} && mv ${q(newApp)} ${q(appPath)}; then rm -rf ${q(appPath + '.old')}; else [ -d ${q(appPath)} ] || mv ${q(appPath + '.old')} ${q(appPath)}; fi`,
-    `open ${q(appPath)}`, `rm -rf ${q(work)}`].join('\n') + '\n', { mode: 0o755 });
-  await new Promise((r) => setTimeout(r, 1200));          // let the editors save
-  await dialog.showMessageBox({ type: 'info', buttons: ['Reštartovať'], message: `Verzia ${v.version} je pripravená.`, detail: 'Aplikácia sa zavrie a o chvíľu sa spustí nová verzia.' });
-  spawn('/bin/sh', [script], { detached: true, stdio: 'ignore' }).unref();
-  app.quit();
+    `[ "$RELAUNCH" = 1 ] && open ${q(appPath)}`, `rm -rf ${q(work)}`].join('\n') + '\n', { mode: 0o755 });
+  return { version: v.version, notes: v.notes || '', script };
 }
+// the swap runs after the app has quit (restart now, or simply when the user quits)
+app.on('will-quit', () => {
+  if (!update) return;
+  const { spawn } = require('child_process');
+  spawn('/bin/sh', [update.script, String(process.pid), update.relaunch ? '1' : '0'], { detached: true, stdio: 'ignore' }).unref();
+  update = null;
+});
 
 // ---------- app ----------
 let pending = [];
@@ -329,6 +347,7 @@ app.whenReady().then(() => {
   else newWindow();
   app.on('browser-window-focus', buildMenu);
   setTimeout(() => checkUpdate(false), 5000);
+  setInterval(() => checkUpdate(false), 6 * 3600 * 1000);
 });
 app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) newWindow(); });
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });

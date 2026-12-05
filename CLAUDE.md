@@ -25,4 +25,8 @@ macOS 11.7 Big Sur → Electron 32.3.3. iPhone/iPad iOS 16+, sideload cez Sidelo
 - Názvy exportov `NANOZE_<Nazov>_RRRRMMDD_HHMM` (`RD.fileBase`).
 - `window.prompt` v Electrone neexistuje → `ask()`.
 - Testy: `RDC_DIR` (priečinok projektov), `RDC_EXPORT_DIR` (exporty bez dialógov); Electron pod xvfb + CDP 9333.
+- Aktualizácie: Mac sa aktualizuje sám (version.json `version` > package.json → ZIP z releases/latest na pozadí, výmena
+  .app po ukončení cez skript, bez karantény → bez Gatekeepera; menu Automatické aktualizácie). Pri vydaní zvýš `version`
+  v package.json aj version.json. iOS: `version.json.ios.build` > CFBundleVersion → toast „Stiahnuť“ (.ipa, Sideloadly) –
+  zvýš `CURRENT_PROJECT_VERSION` v ios/project.yml aj `ios.build`. Inštalácia bez Gatekeepera: `install.sh` (curl).
 - Vydanie: push na main → `.github/workflows/release.yml` (DMG x64/arm64, .ipa, GitHub Release).
