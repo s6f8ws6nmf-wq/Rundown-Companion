@@ -300,6 +300,7 @@
     // DELENIE ŠTÁBU → a scene for crew A, one for crew B and ZLÚČENIE ŠTÁBU right away
     if (type === 'split') d.blocks.splice(i + 1, 0, applySceneDefaults(RD.newBlock('scene', { crew: 'A' })), applySceneDefaults(RD.newBlock('scene', { crew: 'B' })), RD.newBlock('merge'));
     if (type === 'band' && !d.blocks.some((x) => x.type === 'band' && x !== b)) b.title = 'STOPTRIK';
+    if (type === 'sync') b.items = RD.syncItems(doc, b).map((it) => Object.assign({}, it, { id: RD.rid('s') }));
     commit(b); active = b.id; renderMain();
     setTimeout(() => { const el = document.querySelector(`.blk[data-id="${b.id}"]`); if (el) { el.scrollIntoView({ block: 'center' }); const t = el.querySelector('input.title'); if (t && type !== 'merge') { t.focus(); t.select(); } } }, 30);
   }
@@ -589,14 +590,16 @@
             h('input', { class: 'sname', value: it.name, list: 'ppl-' + b.id, placeholder: 'MENO', oninput: (e) => { it.name = e.target.value; const p = doc.people.find((x) => x.name.toLowerCase() === it.name.trim().toLowerCase()); it.person = p ? p.id : ''; commit(b, { side: false }); } }),
             h('input', { class: 'ssub', value: it.sub, placeholder: '– samostatne a potom spolu', oninput: (e) => { it.sub = e.target.value; commit(b, { side: false }); } }),
             h('button', { class: 'x', title: 'Odstrániť', onclick: () => { const c = b.items.splice(k, 1)[0]; commit(b); draw(); toast(`Odstránené: ${c.name}`, { label: 'Vrátiť', fn: () => { b.items.splice(k, 0, c); commit(b); draw(); } }); } }, '×')),
-          rt(it.text || '<ul><li><br></li></ul>', (v) => { it.text = v; commit(b, { side: false }); }, 'otázky, témy…')));
+          q ? h('div', { class: 'synclink' }, ico('user'), 'Potrebujeme počuť – rovnaký text ako pri postave') : null,
+          rt((q && RD.htmlToText(q.hear || '').trim() ? q.hear : it.text) || '<ul><li><br></li></ul>', (v) => { it.text = v; if (q) { q.hear = v; commit(q, { side: false }); } commit(b, { side: false }); }, 'otázky, témy…')));
       });
       grid.append(h('datalist', { id: 'ppl-' + b.id }, doc.people.map((q) => h('option', { value: q.name }))));
     };
     draw();
+    if (!b.items.length) grid.append(h('p', { class: 'note-s' }, 'Prázdne – v exporte sa sem dajú všetky postavy s vyplneným „Potrebujeme počuť“. Tlačidlom Všetky postavy ich pridáte sem a môžete upravovať poradie aj podnadpis.'));
     box.append(grid, h('div', { class: 'mbtns ed' },
       h('button', { onclick: () => { b.items.push({ id: RD.rid('s'), name: '', sub: '', text: '', person: '' }); commit(b); draw(); } }, ico('plus', 'Postava')),
-      h('button', { title: 'Pridá všetky postavy, ktoré tu ešte nie sú', onclick: () => { for (const q of doc.people) if (q.name && !q.absent && !b.items.some((x) => x.person === q.id)) b.items.push({ id: RD.rid('s'), name: q.name, sub: '', text: '', person: q.id }); commit(b); draw(); } }, ico('user', 'Všetky postavy'))));
+      h('button', { title: 'Pridá všetky postavy, ktoré tu ešte nie sú', onclick: () => { for (const q of doc.people) if (q.name && !q.absent && !b.items.some((x) => x.person === q.id)) b.items.push({ id: RD.rid('s'), name: q.name, sub: '', text: q.hear || '', person: q.id }); commit(b); draw(); } }, ico('user', 'Všetky postavy'))));
     return box;
   }
   const rerender = (d, b) => { const el = document.querySelector(`.blk[data-id="${b.id}"]`); if (!el) return renderMain(); const map = RD.crewMap(d); const n = blockEl(d, b, map.get(b.id)); el.replaceWith(n); icons(n); };
@@ -1116,6 +1119,8 @@
           h('input', { value: q.role, placeholder: 'rola – majiteľka, kuchár…', oninput: (e) => { q.role = e.target.value; ch(); } }),
           rt(q.desc, (v) => { q.desc = v; ch(); }, 'Kto to je, príbeh, POZOR…'),
           h('input', { value: q.story, placeholder: 'Pozícia v príbehu („chceme pokračovať“)', style: 'color:#B01C1C;font-weight:bold', oninput: (e) => { q.story = e.target.value; ch(); } }),
+          h('div', { class: 'hear' }, h('div', { class: 'lab' }, 'Potrebujeme počuť'),
+            rt(q.hear || '<ul><li><br></li></ul>', (v) => { q.hear = v; ch(); }, 'otázky – odrážky')),
           vids,
           h('label', { class: 'chk', title: 'Moderátor sa zapamätá aj s fotkou a objaví sa v každom novom scenári tejto relácie' }, h('input', { type: 'checkbox', checked: q.host, onchange: (e) => { q.host = e.target.checked; commit(doc); saveHosts(); renderMain(); toast(q.host ? `${q.name || 'Moderátor'} sa objaví v každom novom scenári relácie ${doc.show}.` : 'Už sa nebude pridávať do nových scenárov.'); } }), 'MODERÁTOR – zapamätať pre ďalšie scenáre'),
           h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: q.absent, onchange: (e) => { q.absent = e.target.checked; commit(doc); renderMain(); } }), 'NEÚČINKUJE'),

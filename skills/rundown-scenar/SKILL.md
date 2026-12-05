@@ -47,6 +47,10 @@ POSTAVY:
 - Peter (45) – majiteľ: bývalý vodič autobusu, …
 - Fero (54) – kuchár – NEÚČINKUJE
 - Maťo – MODERÁTOR
+- Patrícia (35) – majiteľka
+  potrebujeme počuť:        (otázky pre synchróny – odrážky odsadené)
+    - kaviareň – jej sen; prečo reštaurácia
+    - vianočný večierok – **vytiahnuť z nej emóciu**
 
 # DEŇ 0 – NÁZOV DŇA | 2026-12-11
 
@@ -95,7 +99,7 @@ B kamery: CAM B
 ## PÁS: STOPTRIK            (červený pás cez celú šírku; aj PREDTÝM – POTOM, PRERÁBKA)
 fotky: https://…/pred.jpg, https://…/po.jpg   (voliteľné – fotky pod pásom)
 
-## SYNCHRÓNY: SYNCHRÓNY      (otázky pre postavy – box pre každú postavu)
+## SYNCHRÓNY: SYNCHRÓNY      (box pre každú postavu; prázdny blok = všetky postavy s „potrebujeme počuť“)
 ### BARBORA – majiteľka
 - ako sa dostali k reštaurácii
 ### MICHAL

@@ -396,7 +396,7 @@
     }
     if (p.peopleNote) p.peopleNote = RD.mdToHtml(p.peopleNote);
     p.people = people.map((q) => ({ id: RD.rid('p'), name: q.name, age: q.age, role: q.role || '', desc: RD.mdToHtml(q.desc.join(' ')), story: q.story || '', photo: '', absent: !!q.absent, host: false, videos: [] }));
-    for (const d of p.days) for (const b of d.blocks) if (b.type === 'sync') for (const it of b.items) { const q = p.people.find((x) => x.name.toLowerCase() === it.name.toLowerCase()); if (q) it.person = q.id; }
+    for (const d of p.days) for (const b of d.blocks) if (b.type === 'sync') for (const it of b.items) { const q = p.people.find((x) => x.name.toLowerCase() === it.name.toLowerCase()); if (q) { it.person = q.id; if (!q.hear) q.hear = it.text; } }
     if (!p.title) p.title = String(name || '').replace(/\.[a-z0-9]+$/i, '').replace(/[_-]+/g, ' ');
     if (!p.days.length) p.days.push(RD.newDay('DEŇ 0'));
     return p;

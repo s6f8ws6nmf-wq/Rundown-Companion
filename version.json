@@ -1,6 +1,6 @@
 {
- "version": "1.2.1",
- "notes": "• Opravená aktualizácia: ponúkne sa až vtedy, keď je nová verzia naozaj pripravená na stiahnutie (už sa nebude pýtať stále dookola)\n• Zdieľanie: odkaz pre iPhone a prehliadač – celý scenár (aj s úpravami), iba deň alebo iba scéna; Wi‑Fi aj internet, QR kód, zmeny naživo\n• Nextcloud v Nastaveniach, obľúbené priečinky (hviezdička)\n• Export: kamery, zvuk a postavy s fotkami ako štítky\n• Nastavenia › Nová scéna: zakliknuté vopred",
+ "version": "1.2.2",
+ "notes": "• Postavy: pole „Potrebujeme počuť“ – otázky pre synchróny; blok SYNCHRÓNY ich preberá automaticky (box pre každú postavu)\n• Opravená aktualizácia: ponúkne sa až vtedy, keď je nová verzia naozaj pripravená na stiahnutie (už sa nebude pýtať stále dookola)\n• Zdieľanie: odkaz pre iPhone a prehliadač – celý scenár (aj s úpravami), iba deň alebo iba scéna; Wi‑Fi aj internet, QR kód, zmeny naživo\n• Nextcloud v Nastaveniach, obľúbené priečinky (hviezdička)\n• Export: kamery, zvuk a postavy s fotkami ako štítky\n• Nastavenia › Nová scéna: zakliknuté vopred",
  "ios": {
   "version": "1.2",
   "build": 5,

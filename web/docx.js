@@ -202,11 +202,11 @@
           rows.push(row(pics), row(names));
         }
         body.push(table([cw, cw, cw, cw, cw], rows));
-        const withDesc = p.people.filter((q) => q.desc || q.story || q.absent);
+        const withDesc = p.people.filter((q) => q.desc || q.story || q.absent || q.hear);
         if (withDesc.length) {
           const half = Math.ceil(withDesc.length / 2), cw2 = Math.floor(W / 2);
           const col = (list) => list.map((q) => para(run(q.name.toUpperCase() + (q.age ? ` (${q.age})` : '') + (q.role ? ' – ' + q.role : ''), { b: true, s: q.absent }), { after: 20, keepNext: true }) +
-            rich(q.desc, { s: q.absent, sz: 18 }) + (q.story ? para(run(`Pozícia v príbehu: „${q.story}“.`, { red: true, b: true, sz: 18 }), { after: 120 }) : '') + (q.absent ? para(run('NEBUDE ÚČINKOVAŤ', { red: true, b: true, sz: 18 }), { after: 120 }) : para('', { after: 80 }))).join('');
+            rich(q.desc, { s: q.absent, sz: 18 }) + (q.story ? para(run(`Pozícia v príbehu: „${q.story}“.`, { red: true, b: true, sz: 18 }), { after: 120 }) : '') + (q.hear && RD.htmlToText(q.hear).trim() ? para(run('POTREBUJEME POČUŤ:', { b: true, sz: 15, color: NAVY }), { before: 40, after: 0, keepNext: true }) + rich(q.hear, { sz: 17 }) : '') + (q.absent ? para(run('NEBUDE ÚČINKOVAŤ', { red: true, b: true, sz: 18 }), { after: 120 }) : para('', { after: 80 }))).join('');
           body.push(table([cw2, W - cw2], [row([cell(cw2, col(withDesc.slice(0, half)), { fill: 'F4F5F7' }), cell(W - cw2, col(withDesc.slice(half)) || para(''), { fill: 'F4F5F7' })])]));
         }
       }
@@ -279,9 +279,9 @@
         }
         if (b.type === 'sync') {
           rows.push(row([cell(W, para(run(b.title || 'SYNCHRÓNY', { b: true, color: 'FFFFFF', sz: 30 }), { after: 0 }), { span: 2, fill: NAVY })]));
-          const cw = Math.floor(W / 2);
-          for (let i = 0; i < b.items.length; i += 2) {
-            const cs = [0, 1].map((k) => { const it = b.items[i + k]; return cell(cw, it ? para(run((it.name || '').toUpperCase(), { b: true, color: NAVY, sz: 22 }) + (it.sub ? run(' - ' + it.sub, { b: true, color: NAVY, sz: 22 }) : ''), { after: 40, keepNext: true }) + rich(it.text) : para(''), { fill: it ? 'EEF0F3' : null }); });
+          const cw = Math.floor(W / 2), items = RD.syncItems(p, b);
+          for (let i = 0; i < items.length; i += 2) {
+            const cs = [0, 1].map((k) => { const it = items[i + k]; return cell(cw, it ? para(run((it.name || '').toUpperCase(), { b: true, color: NAVY, sz: 22 }) + (it.sub ? run(' - ' + it.sub, { b: true, color: NAVY, sz: 22 }) : ''), { after: 40, keepNext: true }) + rich(it.text) : para(''), { fill: it ? 'EEF0F3' : null }); });
             rows.push(row([cell(W, table([cw, W - cw], [row(cs)]) + para('', { after: 0, line: 20 }), { span: 2 })]));
           }
           continue;
