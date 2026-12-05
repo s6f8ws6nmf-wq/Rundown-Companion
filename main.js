@@ -11,6 +11,7 @@ const RD = require('./web/model.js');
 app.commandLine.appendSwitch('use-mock-keychain');   // ad-hoc signed app: never touch the keychain
 const PKG = require('./package.json');
 const UPDATE_URL = 'https://raw.githubusercontent.com/s6f8ws6nmf-wq/Rundown-Companion/main/version.json';
+const RELEASE_API = 'https://api.github.com/repos/s6f8ws6nmf-wq/Rundown-Companion/releases/latest';
 
 // ---------- folders ----------
 const ICLOUD = path.join(os.homedir(), 'Library', 'Mobile Documents', 'com~apple~CloudDocs');
@@ -352,9 +353,15 @@ async function checkUpdate(manual) {
   if (updating) { if (manual) box({ message: 'Aktualizácia sa práve sťahuje…' }); return; }
   let v;
   try {
-    const r = await net.fetch(UPDATE_URL + '?t=' + Date.now(), { cache: 'no-store' });
-    if (!r.ok) throw new Error('HTTP ' + r.status);
-    v = await r.json();
+    // the version offered = the version of the published release (its ZIP exists), not version.json alone:
+    // version.json changes on push, the release is built minutes later → otherwise the old ZIP gets installed again
+    const rr = await net.fetch(RELEASE_API + '?t=' + Date.now(), { cache: 'no-store', headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'Rundown-Companion' } });
+    if (!rr.ok) throw new Error('HTTP ' + rr.status);
+    const rel = await rr.json();
+    const m = /^v?(\d+\.\d+\.\d+)/.exec(rel.tag_name || ''); if (!m) throw new Error('bez verzie');
+    const asset = (rel.assets || []).find((a) => a.name === `Rundown-Companion-${process.arch === 'arm64' ? 'AppleSilicon' : 'Intel'}.zip`);
+    v = { version: m[1], url: asset ? asset.browser_download_url : '', notes: '' };
+    try { const r = await net.fetch(UPDATE_URL + '?t=' + Date.now(), { cache: 'no-store' }); const j = await r.json(); if (j.version === v.version) v.notes = j.notes || ''; } catch (_) {}
   } catch (e) {
     if (manual) box({ type: 'warning', message: 'Aktualizácie sa nepodarilo skontrolovať.', detail: 'Skontrolujte pripojenie na internet a skúste to znova.' });
     return;
@@ -380,7 +387,7 @@ async function installUpdate(v) {
   try { fs.accessSync(path.dirname(appPath), fs.constants.W_OK); } catch (_) { throw new Error(`Nemám oprávnenie zapisovať do ${path.dirname(appPath)}.`); }
   updating = true;
   sendStatus(`Sťahujem verziu ${v.version}…`, 0);
-  const url = `https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion-${process.arch === 'arm64' ? 'AppleSilicon' : 'Intel'}.zip`;
+  const url = v.url || `https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion-${process.arch === 'arm64' ? 'AppleSilicon' : 'Intel'}.zip`;
   const work = fs.mkdtempSync(path.join(app.getPath('temp'), 'rdc-update-'));
   const zip = path.join(work, 'update.zip');
   const res = await net.fetch(url + '?v=' + encodeURIComponent(v.version), { cache: 'no-store' });
@@ -402,12 +409,19 @@ async function installUpdate(v) {
   try { fs.unlinkSync(zip); } catch (_) {}
   const newApp = path.join(dest, 'Rundown Companion.app');
   if (!fs.existsSync(path.join(newApp, 'Contents', 'MacOS'))) throw new Error('Stiahnutý balík je neúplný.');
+  // never install the same / an older version (would ask again after the restart)
+  let got2 = '';
+  try { got2 = JSON.parse(fs.readFileSync(path.join(newApp, 'Contents', 'Resources', 'app', 'package.json'), 'utf8')).version; } catch (_) {}
+  if (got2 && !isNewer(got2, PKG.version)) throw new Error(`Na stiahnutie je zatiaľ iba verzia ${got2} – nová sa ešte pripravuje. Skúste to o pár minút.`);
   await run('/usr/bin/xattr', ['-cr', newApp]).catch(() => {});
   const q = (p) => "'" + p.replace(/'/g, "'\\''") + "'";
   const script = path.join(work, 'install.sh');
-  fs.writeFileSync(script, ['#!/bin/sh', `while kill -0 ${process.pid} 2>/dev/null; do sleep 0.3; done`, `rm -rf ${q(appPath + '.old')}`,
-    `if mv ${q(appPath)} ${q(appPath + '.old')} && mv ${q(newApp)} ${q(appPath)}; then rm -rf ${q(appPath + '.old')}; else [ -d ${q(appPath)} ] || mv ${q(appPath + '.old')} ${q(appPath)}; fi`,
+  const logf = path.join(app.getPath('userData'), 'update.log');
+  fs.writeFileSync(script, ['#!/bin/sh', `exec >${q(logf)} 2>&1`, 'date', `echo "${PKG.version} -> ${got2 || v.version}: ${appPath}"`,
+    `n=0; while kill -0 ${process.pid} 2>/dev/null; do sleep 0.3; n=$((n+1)); [ $n -gt 200 ] && kill -9 ${process.pid}; done`, `rm -rf ${q(appPath + '.old')}`,
+    `if mv ${q(appPath)} ${q(appPath + '.old')} && mv ${q(newApp)} ${q(appPath)}; then rm -rf ${q(appPath + '.old')}; echo OK; else echo FAILED; [ -d ${q(appPath)} ] || mv ${q(appPath + '.old')} ${q(appPath)}; fi`,
     `open ${q(appPath)}`, `rm -rf ${q(work)}`].join('\n') + '\n', { mode: 0o755 });
+  prefs.updateTo = got2 || v.version; savePrefs();
   sendStatus('', -1);
   await box({ type: 'info', buttons: ['Reštartovať'], message: `Verzia ${v.version} je pripravená.`, detail: 'Scenáre sa uložia, aplikácia sa zavrie a o chvíľu sa spustí nová verzia.' });
   for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send('rd:event', 'menu', 'save');
@@ -447,6 +461,17 @@ app.whenReady().then(() => {
   else if (prefs.last && fs.existsSync(prefs.last)) createWindow(prefs.last);
   else newWindow();
   app.on('browser-window-focus', buildMenu);
+  // the previous update did not replace the app → say why instead of asking again and again
+  if (prefs.updateTo) {
+    const to = prefs.updateTo; delete prefs.updateTo; savePrefs();
+    if (isNewer(to, PKG.version)) {
+      let tail = ''; try { tail = fs.readFileSync(path.join(app.getPath('userData'), 'update.log'), 'utf8').trim().split('\n').slice(-4).join('\n'); } catch (_) {}
+      updateAsked = to;
+      setTimeout(() => box({ type: 'warning', message: `Aktualizácia na verziu ${to} sa nedokončila.`, buttons: ['Stiahnuť DMG', 'Zavrieť'], defaultId: 0, cancelId: 1,
+        detail: `Stále beží verzia ${PKG.version}. Stiahnite DMG a appku presuňte do priečinka Aplikácie (nahraďte starú).` + (tail ? '\n\n' + tail : '') })
+        .then((r) => { if (r.response === 0) shell.openExternal(`https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion-${process.arch === 'arm64' ? 'AppleSilicon' : 'Intel'}.dmg`); }), 2500);
+    }
+  }
   setTimeout(() => checkUpdate(false), 5000);
   // links shared earlier keep working on Wi‑Fi after a restart
   try { if (JSON.parse(fs.readFileSync(path.join(app.getPath('userData'), 'shares.json'), 'utf8')).length) getShare().start(); } catch (_) {}

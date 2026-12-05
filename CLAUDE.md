@@ -39,6 +39,9 @@ macOS 11.7 Big Sur → Electron 32.3.3. iPhone/iPad iOS 16+, sideload cez Sidelo
 - Názvy exportov `NANOZE_<Nazov>_RRRRMMDD_HHMM` (`RD.fileBase`).
 - `window.prompt` v Electrone neexistuje → `ask()`.
 - Testy: `RDC_DIR` (priečinok projektov), `RDC_EXPORT_DIR` (exporty bez dialógov); Electron pod xvfb + CDP 9333.
+- Aktualizácie: ponúknutá verzia = tag posledného GitHub Release (api.github.com …/releases/latest), nie iba version.json
+  (ten sa zmení hneď po pushi, ZIP až o 3–5 min → inak sa nainštalovala stará verzia a appka sa pýtala dookola).
+  Pred výmenou sa overí verzia v stiahnutom balíku; skript píše `userData/update.log`, nedokončená aktualizácia (`prefs.updateTo`) sa ohlási pri štarte.
 - Aktualizácie (ako TC Logger): dialóg „Aktualizovať teraz“ → ZIP sa stiahne v appke s priebehom (`#updBox`), reštart; nikdy neotvárať prehliadač.
   Pôvodne: Mac sa aktualizuje sám (version.json `version` > package.json → ZIP z releases/latest na pozadí, výmena
   .app po ukončení cez skript, bez karantény → bez Gatekeepera; menu Automatické aktualizácie). Pri vydaní zvýš `version`
