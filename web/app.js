@@ -1755,7 +1755,6 @@
   $('btnClaude').addEventListener('click', () => openClaude(curDay() ? curDay().id : ''));
   $('btnExport').addEventListener('click', openExport);
   $('btnImport').addEventListener('click', () => openImport());
-  $('btnArc').addEventListener('click', () => toggleArc());
   // drop a document anywhere on the window
   document.addEventListener('dragover', (e) => { if (e.dataTransfer && [...e.dataTransfer.types].includes('Files')) e.preventDefault(); });
   document.addEventListener('drop', (e) => { const f = e.dataTransfer && e.dataTransfer.files[0]; if (!f || e.target.closest('.drop')) return; e.preventDefault(); if (/\.(pdf|docx|pages|txt|md|rtf|rundown|json)$/i.test(f.name)) openImport(f); });

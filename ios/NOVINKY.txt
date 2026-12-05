@@ -1,3 +1,6 @@
+Verzia 1.2 (build 8)
+• Upravená horná lišta: Import a Export spolu, Archív v paneli vľavo
+
 Verzia 1.2 (build 7)
 • Farba hlavičky scenára podľa výberu
 
