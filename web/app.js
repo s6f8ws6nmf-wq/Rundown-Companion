@@ -53,6 +53,28 @@
     $('docTitle').textContent = doc.title || 'Bez názvu';
     document.title = (doc.title || 'Rundown Companion') + ' — Rundown Companion';
   }
+  // show names used before (NA NOŽE, HOTEL SK, …) – the last one is the default for a new scenario
+  function knownShows() { let l = []; try { l = JSON.parse(localStorage.getItem('rd.shows') || '[]'); } catch (_) {} for (const x of ['NA NOŽE', 'HOTEL SK']) if (!l.includes(x)) l.push(x); return l; }
+  function rememberShow(v) {
+    v = String(v || '').trim(); if (!v) return;
+    try { const l = knownShows().filter((x) => x !== v); l.unshift(v); localStorage.setItem('rd.shows', JSON.stringify(l.slice(0, 12))); localStorage.setItem('rd.show', v); } catch (_) {}
+    Host.prefSet({ key: 'show', value: v }).catch(() => {});
+  }
+  // click the show or the title in the top bar = edit it right there
+  function editInline(el, key, ph) {
+    if (el.isContentEditable) return;
+    el.contentEditable = 'true'; el.classList.add('editing'); el.textContent = doc[key] || '';
+    el.focus(); document.getSelection().selectAllChildren(el);
+    const done = (save) => {
+      el.removeEventListener('keydown', kd); el.contentEditable = 'false'; el.classList.remove('editing');
+      const v = el.textContent.replace(/\s+/g, ' ').trim();
+      if (save && v && v !== doc[key]) { snapshot(); doc[key] = v; if (key === 'show') rememberShow(v); commit(doc); if (view === 'head') renderMain(); }
+      setTitle();
+    };
+    const kd = (e) => { if (e.key === 'Enter') { e.preventDefault(); el.blur(); } if (e.key === 'Escape') { e.preventDefault(); done(false); el.blur(); } };
+    el.addEventListener('keydown', kd);
+    el.addEventListener('blur', () => done(true), { once: true });
+  }
   function findBlock(id) { for (const d of doc.days) { const i = d.blocks.findIndex((b) => b.id === id); if (i >= 0) return { d, b: d.blocks[i], i }; } return null; }
   const curDay = () => doc.days.find((d) => d.id === view) || null;
 
@@ -686,8 +708,9 @@
     page.append(h('div', { class: 'card' }, h('h3', {}, 'Relácia'),
       h('div', { style: 'display:flex;gap:12px;flex-wrap:wrap' }, logo,
         h('div', { class: 'grid2', style: 'flex:1;min-width:260px' },
-          h('label', {}, 'Relácia'), inp(p, 'show', 'NA NOŽE'),
-          h('label', {}, 'Názov'), inp(p, 'title', 'REŠTAURÁCIA PRI PIECKE'),
+          h('label', {}, 'Relácia'), inp(p, 'show', 'NA NOŽE, HOTEL SK…', { list: 'showList', onchange: () => rememberShow(p.show) }),
+          h('datalist', { id: 'showList' }, knownShows().map((x) => h('option', { value: x }))),
+          h('label', {}, 'Názov'), inp(p, 'title', 'REŠTAURÁCIA U LIPY'),
           h('label', {}, 'Podtitul'), inp(p, 'tagline', 'ĽUDIA, KTORÍ…'),
           h('label', {}, 'Pás hore'), inp(p, 'watermark', 'NETLAČIŤ – POUŽÍVAŤ IBA ELEKTRONICKÚ VERZIU')))));
     const rows = h('div', {});
@@ -1095,6 +1118,8 @@
     if (innerWidth <= 900) { document.body.classList.remove('noside'); document.body.classList.toggle('side-open'); }
     else document.body.classList.toggle('noside');
   });
+  $('docShow').addEventListener('click', (e) => { e.stopPropagation(); editInline($('docShow'), 'show'); });
+  $('docTitle').addEventListener('click', (e) => { e.stopPropagation(); editInline($('docTitle'), 'title'); });
   document.querySelector('#top .ttl').addEventListener('click', () => go('head'));
   $('btnCheck').addEventListener('click', openCheck);
   $('btnClaude').addEventListener('click', () => openClaude(curDay() ? curDay().id : ''));
@@ -1131,6 +1156,7 @@
     try { doc = data && data.text ? (data.text.trim().startsWith('{') ? RD.normalize(data.text) : RD.fromText(data.text).project) : RD.newProject(); }
     catch (e) { toast('Súbor sa nedá otvoriť: ' + e.message); doc = RD.newProject(); }
     if (data && data.isNew && data.title && !/^(untitled|bez n|nov)/i.test(data.title)) doc.title = data.title;
+    if (!data || !data.text) { let sh = ''; try { sh = localStorage.getItem('rd.show') || ''; } catch (_) {} if (sh) doc.show = sh; }
     hist.length = 0; lastSnap = JSON.stringify(doc);
     view = doc.days.some((d) => d.blocks.length) ? doc.days[0].id : 'head';
     if (innerWidth <= 900) document.body.classList.add('noside');

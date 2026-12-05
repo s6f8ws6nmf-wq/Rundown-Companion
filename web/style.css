@@ -357,3 +357,8 @@ body.noside #side{display:none}
 .nc-chk{position:absolute;top:8px;left:8px;width:22px;height:22px;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:transparent;display:flex;align-items:center;justify-content:center;font-size:12px}
 .nc-it.dir.on .nc-chk{display:none}
 .nc-foot{align-items:center}
+
+#docShow,#docTitle{cursor:text;border-radius:5px;padding:0 3px;margin:0 -3px}
+#docShow:hover,#docTitle:hover{background:var(--acc-s)}
+#docShow.editing,#docTitle.editing{outline:2px solid var(--acc);background:var(--surface);white-space:normal;text-overflow:clip}
+#docShow:empty::before{content:"RELÁCIA";opacity:.5}

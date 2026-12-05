@@ -1,9 +1,9 @@
 {
-  "version": "1.0.1",
-  "notes": "• Automatické aktualizácie – nová verzia sa stiahne na pozadí a nainštaluje pri reštarte, bez upozornenia na neovereného vývojára\n• Prehliadač Nextcloudu, import PDF/Word/Pages cez AI, archív relácií",
+  "version": "1.0.2",
+  "notes": "• Názov relácie (NA NOŽE, HOTEL SK…) aj scenára upravíte kliknutím priamo v hornej lište\n• Nový scenár si pamätá naposledy použitú reláciu",
   "ios": {
     "version": "1.0",
-    "build": 2,
+    "build": 3,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
     "notes": "Nová verzia pre iPhone/iPad – nainštalujte ju cez Sideloadly."
   }
