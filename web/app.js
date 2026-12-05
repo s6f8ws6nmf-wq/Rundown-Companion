@@ -10,7 +10,7 @@
     export: 'M12 3v12M7 8l5-5 5 5M5 15v4h14v-4', gear: 'M12 9a3 3 0 100 6 3 3 0 000-6zM19 12l2-1-1-3-2 .3-1.4-1.4.3-2-3-1-1 2h-2l-1-2-3 1 .3 2L5.3 7.3 3.3 7l-1 3 2 1v2l-2 1 1 3 2-.3 1.4 1.4-.3 2 3 1 1-2h2l1 2 3-1-.3-2 1.4-1.4 2 .3 1-3-2-1z',
     list: 'M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01', link: 'M10 14a4 4 0 005.6 0l3-3a4 4 0 00-5.6-5.6l-1 1M14 10a4 4 0 00-5.6 0l-3 3a4 4 0 005.6 5.6l1-1',
     clear: 'M6 6l12 12M4 20h8M9 4h10M14 4l-4 12', x: 'M6 6l12 12M18 6L6 18', up: 'M12 19V5M6 11l6-6 6 6', down: 'M12 5v14M6 13l6 6 6-6',
-    copy: 'M8 8h11v11H8zM5 16V5h11', trash: 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3', plus: 'M12 5v14M5 12h14', photo: 'M4 6h16v12H4zM4 15l4-4 4 4 3-3 5 5M15 9h.01',
+    copy: 'M8 8h11v11H8zM5 16V5h11', trash: 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3', plus: 'M12 5v14M5 12h14', photo: 'M4 6h16v12H4zM4 15l4-4 4 4 3-3 5 5M15 9h.01', crop: 'M7 2v15h15M2 7h15v15',
     cloud: 'M7 18h10a4 4 0 00.5-8 6 6 0 00-11.5 1.5A3.5 3.5 0 007 18z', user: 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21a8 8 0 0116 0', doc: 'M6 3h9l4 4v14H6zM14 3v5h5',
     film: 'M4 5h16v14H4zM8 5v14M16 5v14M4 9h4M4 15h4M16 9h4M16 15h4', more: 'M5 12h.01M12 12h.01M19 12h.01', open: 'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6', folder: 'M3 6h6l2 2h10v11H3z',
     import: 'M12 15V3M7 10l5 5 5-5M5 15v4h14v-4', archive: 'M3 5h18v4H3zM5 9v10h14V9M10 13h4',
@@ -643,6 +643,68 @@
     if (m.url) lb.append(h('button', { style: 'position:fixed;top:14px;right:14px', onclick: (e) => { e.stopPropagation(); Host.openUrl({ url: m.url }); } }, ico('open', 'Originál')));
     document.body.append(lb); icons(lb);
   }
+  // a photo as it will be cut in the export (RD.cropOf: own setting or automatic)
+  function cropThumb(m, count, onclick) {
+    const c = RD.cropOf(m, count), src = m.thumb || m.url;
+    if (!c.r) return h('img', { class: 'whole', src, loading: 'lazy', draggable: 'false', onclick });
+    const pos = `${(c.x * 100).toFixed(1)}% ${(c.y * 100).toFixed(1)}%`;
+    return h('div', { class: 'cropbox', style: `aspect-ratio:${c.r}`, onclick },
+      h('img', { src, loading: 'lazy', draggable: 'false', style: `object-position:${pos};transform-origin:${pos};transform:scale(${c.z})` }));
+  }
+  const CROPS = [['auto', 'Automaticky'], [0, 'Celá fotka'], [3 / 2, 'Na šírku 3:2'], [4 / 3, '4:3'], [16 / 9, '16:9'], [1, 'Štvorec'], [3 / 4, 'Na výšku 3:4']];
+  // Orezať: whole photo or a frame – ratio, drag the picture, zoom
+  function openCrop(m, count, done) {
+    let auto = !m.crop;
+    const c = Object.assign({}, RD.cropOf(m, count));
+    const img = h('img', { src: m.thumb || m.url, draggable: 'false' });
+    const frame = h('div', { class: 'cropframe' }, img);
+    const zoom = h('input', { type: 'range', min: '1', max: '4', step: '0.01', value: String(c.z) });
+    const zoomRow = h('label', { class: 'croprow' }, 'Priblíženie ', zoom);
+    const seg = h('div', { class: 'seg cropseg' });
+    const hint = h('div', { class: 'note-s' });
+    let nw = 0, nh = 0;
+    const draw = () => {
+      [...seg.children].forEach((x) => x.classList.toggle('on', x.dataset.v === (auto ? 'auto' : String(c.r))));
+      const max = Math.min(520, window.innerWidth - 80), maxH = 340;
+      if (!c.r) {
+        frame.className = 'cropframe whole'; frame.style.width = ''; frame.style.height = '';
+        img.style.cssText = `max-width:${max}px;max-height:${maxH}px`;
+      } else {
+        let fw = max, fh = fw / c.r; if (fh > maxH) { fh = maxH; fw = fh * c.r; }
+        frame.className = 'cropframe'; frame.style.width = fw + 'px'; frame.style.height = fh + 'px';
+        const pos = `${(c.x * 100).toFixed(2)}% ${(c.y * 100).toFixed(2)}%`;
+        img.style.cssText = `width:100%;height:100%;object-fit:cover;object-position:${pos};transform-origin:${pos};transform:scale(${c.z})`;
+      }
+      zoomRow.hidden = !c.r; zoom.value = String(c.z);
+      hint.textContent = auto ? (count === 1 ? 'Automaticky: jedna fotka v scéne sa neoreže; viac fotiek má rovnaký tvar.' : 'Automaticky: všetky fotky v scéne majú rovnaký tvar, výrez zo stredu.')
+        : c.r ? 'Potiahnite fotku myšou (prstom) na miesto, ktoré má ostať. Priblíženie posuvníkom alebo kolieskom.' : 'Fotka sa v PDF aj vo Worde ukáže celá, bez orezania.';
+    };
+    for (const [v, label] of CROPS) seg.append(h('button', { 'data-v': String(v), onclick: () => {
+      if (v === 'auto') { auto = true; Object.assign(c, RD.cropOf({}, count)); }
+      else { auto = false; if (c.r !== v) { c.r = v; c.x = 0.5; c.y = 0.5; c.z = 1; } }
+      draw();
+    } }, label));
+    zoom.addEventListener('input', () => { c.z = Number(zoom.value); auto = false; draw(); });
+    frame.addEventListener('wheel', (e) => { if (!c.r) return; e.preventDefault(); c.z = Math.min(4, Math.max(1, c.z * (e.deltaY < 0 ? 1.06 : 1 / 1.06))); auto = false; draw(); }, { passive: false });
+    let drag = null;
+    frame.addEventListener('pointerdown', (e) => { if (!c.r || !nw) return; drag = { px: e.clientX, py: e.clientY, x: c.x, y: c.y }; frame.setPointerCapture(e.pointerId); frame.classList.add('grab'); });
+    frame.addEventListener('pointermove', (e) => {
+      if (!drag) return;
+      const r = RD.cropRect(nw, nh, c), fw = frame.clientWidth;
+      const k = r.sw / fw;                                   // source px per frame px
+      if (nw - r.sw > 0.5) c.x = Math.min(1, Math.max(0, drag.x - (e.clientX - drag.px) * k / (nw - r.sw)));
+      if (nh - r.sh > 0.5) c.y = Math.min(1, Math.max(0, drag.y - (e.clientY - drag.py) * k / (nh - r.sh)));
+      auto = false; draw();
+    });
+    const up = () => { drag = null; frame.classList.remove('grab'); };
+    frame.addEventListener('pointerup', up); frame.addEventListener('pointercancel', up);
+    img.onload = () => { nw = img.naturalWidth; nh = img.naturalHeight; };
+    dialog('Orezať fotku', h('div', { class: 'cropdlg' }, seg, h('div', { class: 'cropstage' }, frame), zoomRow, hint,
+      h('div', { class: 'btns' },
+        h('button', { class: 'pri', onclick: () => { if (auto) delete m.crop; else m.crop = { r: c.r, x: +c.x.toFixed(4), y: +c.y.toFixed(4), z: +c.z.toFixed(3) }; closeDialog(); done(); } }, 'Použiť'),
+        h('button', { onclick: closeDialog }, 'Zrušiť'))), true);
+    draw();
+  }
   function mediaEl(d, b, photos) {
     const box = h('div', {});
     if (photos) {
@@ -663,9 +725,10 @@
             b.media.splice(b.media.findIndex((x) => x.id === m.id) + (after ? 1 : 0), 0, mv);
             commit(b); rerender(d, b);
           } },
-          h('img', { src: m.thumb || m.url, loading: 'lazy', draggable: 'false', onclick: () => lightbox(m) }),
+          cropThumb(m, list.length, () => lightbox(m)),
           h('input', { value: m.title, placeholder: 'popis', oninput: (e) => { m.title = e.target.value; commit(b, { side: false }); } }),
-          h('button', { class: 'x', title: 'Odstrániť fotku', onclick: () => { b.media.splice(b.media.indexOf(m), 1); commit(b); rerender(d, b); } }, '×')));
+          h('button', { class: 'x', title: 'Odstrániť fotku', onclick: () => { b.media.splice(b.media.indexOf(m), 1); commit(b); rerender(d, b); } }, '×'),
+          h('button', { class: 'cropbtn', title: 'Orezať – celá fotka, pomer strán a výrez', onclick: () => openCrop(m, list.length, () => { commit(b); rerender(d, b); }) }, ico('crop'))));
         box.append(g);
       }
       return box;

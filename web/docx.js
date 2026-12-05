@@ -52,7 +52,8 @@
     try {
       const img = await loadImg(src);
       let sw = img.naturalWidth, sh = img.naturalHeight, sx = 0, sy = 0;
-      if (aspect) { if (sw / sh > aspect) { const nw = sh * aspect; sx = (sw - nw) / 2; sw = nw; } else { const nh = sw / aspect; sy = (sh - nh) / 2; sh = nh; } }
+      if (aspect && typeof aspect === 'object') ({ sx, sy, sw, sh } = RD.cropRect(sw, sh, aspect));   // the cut chosen in the app
+      else if (aspect) { if (sw / sh > aspect) { const nw = sh * aspect; sx = (sw - nw) / 2; sw = nw; } else { const nh = sw / aspect; sy = (sh - nh) / 2; sh = nh; } }
       const s = Math.min(1, 1400 / Math.max(sw, sh));
       const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(sw * s)); c.height = Math.max(1, Math.round(sh * s));
       const g = c.getContext('2d'); if (!png) { g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); }
@@ -245,7 +246,7 @@
           const per = Math.min(3, photos.length);
           const each = photos.length === 1 ? Math.round(width * 0.6) : Math.floor(width / per) - 160;
           const ims = [];
-          for (const m of photos) { const im = await prepImage(await srcOf(m), photos.length === 1 ? 0 : 110 / 76); if (im) ims.push(im); }   // one photo = not cropped
+          for (const m of photos) { const im = await prepImage(await srcOf(m), RD.cropOf(m, photos.length)); if (im) ims.push(im); }   // as cut in the app (one photo = whole)
           if (!ims.length) return '';
           if (!captions) return para(ims.map((im) => drawing(im, each, ims.length === 1 ? 6000 : 9999) + run('  ')).join(''), { before: 60, after: 60 });
           const cw = Math.floor(width / per), rws = [];

@@ -428,9 +428,7 @@ input.sublab:focus{box-shadow:none;background:var(--acc-s)}
 .syncw .mbtns{padding:0 12px}
 .bandph{background:var(--surface);border-radius:0 0 11px 11px;padding:0 10px 10px}
 .blk.band .bandph .media{margin-top:0;padding-top:10px}
-.blk.band .bandph .media .ph,.blk.band .bandph .media .ph img{width:180px}
-.blk.band .bandph .media .ph img{height:124px}
-.blk.band .bandph .media .ph input{width:180px;text-align:center}
+.blk.band .bandph .media .ph input{text-align:center}
 .epw{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .epw .ep{width:130px !important}
 .epcode{font-size:13px;letter-spacing:.5px;color:var(--acc)}
@@ -546,4 +544,26 @@ body.remote #btnExport{border-radius:10px!important}
 .blk.act .subs{margin-top:18px;gap:12px;padding-top:12px;border-top:1px dashed var(--line)}
 .blk.act .sub .rt.small{min-height:2.4em;padding:5px 8px;margin:2px 0 0;border:1px solid var(--line2);background:var(--soft)}
 .blk.act .subadd{margin-top:4px}
-.media.one .ph img{width:auto;height:auto;max-width:220px;max-height:160px;object-fit:contain}
+.media .ph{width:min-content;min-width:76px}
+.media .ph input{width:0;min-width:100%}
+.media .ph .cropbox{height:76px;overflow:hidden;border-radius:9px;box-shadow:0 0 0 1px var(--line);cursor:zoom-in;max-width:240px}
+.media .ph .cropbox img{width:100%;height:100%;object-fit:cover;display:block;border-radius:0;box-shadow:none}
+.media .ph img.whole{width:auto;height:76px;max-width:240px;object-fit:contain}
+.media.one .ph .cropbox{height:140px;max-width:320px}
+.media.one .ph img.whole{height:auto;max-height:160px;max-width:240px}
+.blk.band .bandph .media .ph .cropbox,.blk.band .bandph .media .ph img.whole{height:124px;width:auto}
+.blk.band .bandph .media .ph{width:min-content}
+.blk.band .bandph .media .ph input{width:0;min-width:100%}
+.media .cropbtn{position:absolute;top:-7px;left:-7px;padding:2px 4px;border-radius:20px;line-height:0;display:none;box-shadow:0 2px 6px rgba(0,0,0,.2)}
+.media .cropbtn svg{width:13px;height:13px}
+.blk.act .media .cropbtn,.page.head .media .cropbtn{display:block}
+.cropdlg{display:flex;flex-direction:column;gap:12px;align-items:center}
+.cropseg{flex-wrap:wrap;justify-content:center}
+.cropstage{background:repeating-conic-gradient(var(--soft) 0 25%,var(--surface) 0 50%) 0 0/16px 16px;padding:14px;border-radius:12px;display:flex;justify-content:center;width:100%;box-sizing:border-box}
+.cropframe{overflow:hidden;border-radius:4px;box-shadow:0 0 0 2px var(--acc);cursor:grab;touch-action:none;user-select:none}
+.cropframe.grab{cursor:grabbing}
+.cropframe.whole{cursor:default;box-shadow:none;line-height:0}
+.cropframe img{display:block;pointer-events:none}
+.croprow{display:flex;align-items:center;gap:10px;width:min(420px,100%)}
+.croprow input{flex:1}
+.cropdlg .note-s{text-align:center}

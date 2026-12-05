@@ -1,3 +1,6 @@
+Verzia 1.2 (build 12)
+• Orezanie fotky: celá fotka alebo vlastný výrez (pomer strán, posun, priblíženie)
+
 Verzia 1.2 (build 11)
 • Jedna fotka v scéne sa neoreže
 
