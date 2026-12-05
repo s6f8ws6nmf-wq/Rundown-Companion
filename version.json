@@ -1,10 +1,10 @@
 {
-  "version": "1.0.2",
-  "notes": "• Názov relácie (NA NOŽE, HOTEL SK…) aj scenára upravíte kliknutím priamo v hornej lište\n• Nový scenár si pamätá naposledy použitú reláciu",
-  "ios": {
-    "version": "1.0",
-    "build": 3,
-    "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Nová verzia pre iPhone/iPad – nainštalujte ju cez Sideloadly."
-  }
+ "version": "1.0.3",
+ "notes": "• Opravená chyba „Object has been destroyed“ pri zatváraní okna\n• Aktualizácia ako v TC Loggeri: stiahne sa priamo v aplikácii s priebehom a reštartuje sa",
+ "ios": {
+  "version": "1.0",
+  "build": 3,
+  "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
+  "notes": "Nová verzia pre iPhone/iPad – nainštalujte ju cez Sideloadly."
+ }
 }

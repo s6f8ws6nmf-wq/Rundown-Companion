@@ -1151,6 +1151,8 @@
     catch (_) {}
   });
   Host.on('open', (data) => start(data));
+  // Mac: download of a new version (progress from main.js)
+  Host.on('update', (u) => { const b = $('updBox'); if (!u || u.pct < 0 || !u.text) { b.hidden = true; return; } b.hidden = false; $('updText').textContent = u.text; $('updBar').style.width = Math.max(2, Math.min(100, u.pct)) + '%'; });
 
   function start(data) {
     try { doc = data && data.text ? (data.text.trim().startsWith('{') ? RD.normalize(data.text) : RD.fromText(data.text).project) : RD.newProject(); }
