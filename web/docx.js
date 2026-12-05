@@ -46,7 +46,7 @@
     return '';
   }
   // → { bytes, w, h } as JPEG/PNG, optionally center-cropped to an aspect ratio (Pages ignores crop attributes)
-  async function prepImage(src, aspect, png) {
+  async function prepImage(src, aspect, png, round) {
     if (!src) return null;
     try {
       const img = await loadImg(src);
@@ -55,6 +55,7 @@
       const s = Math.min(1, 1400 / Math.max(sw, sh));
       const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(sw * s)); c.height = Math.max(1, Math.round(sh * s));
       const g = c.getContext('2d'); if (!png) { g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); }
+      if (round) { g.beginPath(); g.arc(c.width / 2, c.height / 2, Math.min(c.width, c.height) / 2, 0, Math.PI * 2); g.clip(); }
       g.drawImage(img, sx, sy, sw, sh, 0, 0, c.width, c.height);
       const url = c.toDataURL(png ? 'image/png' : 'image/jpeg', 0.85);
       const bin = atob(url.split(',')[1]); const bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
@@ -84,6 +85,7 @@
       if (color) pr += `<w:color w:val="${color}"/>`;
       if (f.sz) pr += `<w:sz w:val="${f.sz}"/><w:szCs w:val="${f.sz}"/>`;
       if (f.u || f.link) pr += '<w:u w:val="single"/>';
+      if (f.chip) pr += '<w:bdr w:val="single" w:sz="4" w:space="0" w:color="B9C0CC"/><w:shd w:val="clear" w:color="auto" w:fill="FFFFFF"/>';
       const pieces = String(text).split('\n');
       return pieces.map((t, k) => `<w:r>${pr ? `<w:rPr>${pr}</w:rPr>` : ''}${k ? '<w:br/>' : ''}<w:t xml:space="preserve">${x(t)}</w:t></w:r>`).join('');
     }
@@ -221,6 +223,20 @@
       const map = RD.crewMap(d);
       for (const b of d.blocks) {
         const info = map.get(b.id);
+        // chips like in the app: ticked cameras / sound, people with a small round photo
+        const chipsXml = async (xb) => {
+          const sp = run('  ', { sz: 15 });
+          let r = '';
+          if (xb.camCount && !(xb.cams || []).length) r += run(` ${xb.camCount}× CAM `, { b: true, sz: 15, chip: true }) + sp;
+          for (const c of (xb.cams || []).concat(xb.sound || [])) r += run(` ${c} `, { b: true, sz: 15, chip: true }) + sp;
+          let ppl = '';
+          for (const id of xb.people || []) {
+            const q = p.people.find((z) => z.id === id); if (!q) continue;
+            const im = q.photo ? await prepImage(q.photo, 1, true, true) : null;
+            ppl += (im ? drawing(im, 230, 230) : '') + run(` ${q.name.toUpperCase()} `, { b: true, sz: 15, chip: true }) + sp;
+          }
+          return (r ? para(r, { after: 40, line: 300 }) : '') + (ppl ? para(ppl, { after: 40, line: 300 }) : '');
+        };
         // photos cut to the same shape as in the app, 3 in a row (1 = wider, 2 = half each)
         const picRow = async (photos, width, captions) => {
           if (!photos.length) return '';
@@ -243,11 +259,10 @@
           const cr = b.crews.filter((c) => c.who || c.name || c.cams.length || c.sound.length || c.people.length || c.notes);
           if (cr.length) {
             const cw = Math.floor(W / cr.length);
-            const inner = table(Array(cr.length).fill(cw), [row(cr.map((c) => {
-              const tech = RD.techSummary({ cams: c.cams, sound: c.sound });
-              const ppl = c.people.map((id) => (p.people.find((q) => q.id === id) || {}).name).filter(Boolean);
+            const cx = []; for (const c of cr) cx.push(await chipsXml(c));
+            const inner = table(Array(cr.length).fill(cw), [row(cr.map((c, ci) => {
               return cell(cw, para(run(RD.crewLabel(c.id) + (c.name ? ' – ' + c.name.toUpperCase() : ''), { b: true, sz: 17 }), { after: 40, shd: CREW[c.id] || 'DDDDDD' })
-                + (tech ? para(run(tech, { sz: 16 }), { after: 20 }) : '') + (ppl.length ? para(run('Postavy: ', { b: true, sz: 16, color: NAVY }) + run(ppl.join(', '), { sz: 16 }), { after: 20 }) : '')
+                + cx[ci]
                 + (c.who ? para(run(c.who, { sz: 16, color: '444444' }), { after: 20 }) : '') + (c.notes ? rich(c.notes, { sz: 16 }) : ''), { fill: 'FAFAFA' });
             }))]);
             rows.push(row([cell(W, inner + para('', { after: 0, line: 20 }), { span: 2 })]));
@@ -282,8 +297,7 @@
         const left = para(titleRuns, { after: 60, keepNext: true }) + rich(b.text) + subs + picsXml;
         let right = '';
         if (b.location) right += para(run(b.location.toUpperCase(), { sz: 16, color: '444444' }), { after: 20 });
-        const tech = RD.techSummary(b); if (tech) right += para(run(tech, { sz: 16, color: '444444' }), { after: 40 });
-        const pn = RD.peopleNames(p, b); if (pn.length) right += para(run('Postavy: ', { b: true, sz: 16, color: NAVY }) + run(pn.join(', '), { sz: 16 }), { after: 40 });
+        right += await chipsXml(b);
         if (b.type === 'tmz' && b.tmz) { if (b.tmz.source) right += para(/^https?:/.test(b.tmz.source) ? `<w:hyperlink r:id="${relLink(b.tmz.source)}">${run('Súbor: ' + b.tmz.source, { sz: 16, link: true })}</w:hyperlink>` : run('Súbor: ' + b.tmz.source, { sz: 16 })); if (b.tmz.dur) right += para(run('Dĺžka: ' + b.tmz.dur, { sz: 16 })); }
         if (b.notes) right += rich(b.notes, { sz: 16 });
         if (b.goal) right += para(run('CIEĽ: ' + b.goal, { b: true, red: true, sz: 16 }), { before: 60 });
