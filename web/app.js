@@ -12,7 +12,7 @@
     clear: 'M6 6l12 12M4 20h8M9 4h10M14 4l-4 12', x: 'M6 6l12 12M18 6L6 18', up: 'M12 19V5M6 11l6-6 6 6', down: 'M12 5v14M6 13l6 6 6-6',
     copy: 'M8 8h11v11H8zM5 16V5h11', trash: 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3', plus: 'M12 5v14M5 12h14', photo: 'M4 6h16v12H4zM4 15l4-4 4 4 3-3 5 5M15 9h.01',
     cloud: 'M7 18h10a4 4 0 00.5-8 6 6 0 00-11.5 1.5A3.5 3.5 0 007 18z', user: 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21a8 8 0 0116 0', doc: 'M6 3h9l4 4v14H6zM14 3v5h5',
-    film: 'M4 5h16v14H4zM8 5v14M16 5v14M4 9h4M4 15h4M16 9h4M16 15h4', more: 'M5 12h.01M12 12h.01M19 12h.01', open: 'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6',
+    film: 'M4 5h16v14H4zM8 5v14M16 5v14M4 9h4M4 15h4M16 9h4M16 15h4', more: 'M5 12h.01M12 12h.01M19 12h.01', open: 'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6', folder: 'M3 6h6l2 2h10v11H3z',
     import: 'M12 15V3M7 10l5 5 5-5M5 15v4h14v-4', archive: 'M3 5h18v4H3zM5 9v10h14V9M10 13h4',
   };
   const svg = (n) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${P[n] || ''}"/></svg>`;
@@ -445,7 +445,8 @@
     box.append(h('div', { class: 'mbtns ed' },
       h('button', { onclick: () => pickPhotos((list) => { b.media.push(...list); commit(b); rerender(d, b); }, `${d.label}_${b.title}`) }, ico('photo', 'Fotka')),
       h('button', { onclick: async () => { const r = await ask('Odkaz', [{ label: 'Adresa', ph: 'https://…' }, { label: 'Názov (voliteľné)', ph: 'napr. fotky jedál prvého kuchára' }]); if (!r || !r[0]) return; b.media.push({ id: RD.rid('m'), kind: 'link', url: /^https?:/i.test(r[0]) ? r[0] : 'https://' + r[0], title: r[1] }); commit(b); rerender(d, b); } }, ico('link', 'Odkaz')),
-      doc.nextcloud.url ? h('button', { title: 'Otvoriť priečinok projektu v Nextcloude', onclick: () => Host.openUrl({ url: doc.nextcloud.url }) }, ico('cloud', 'Nextcloud')) : null));
+      h('button', { title: 'Prehliadať Nextcloud projektu – pridať fotky a odkazy, nahrať súbory', onclick: () => openNextcloud({ name: `${d.label}_${b.title}`,
+        onPhotos: (list) => { b.media.push(...list); commit(b); rerender(d, b); }, onLinks: (list) => { b.media.push(...list); commit(b); rerender(d, b); } }) }, ico('cloud', 'Nextcloud'))));
     return box;
   }
 
@@ -506,6 +507,175 @@
     return `${base}/index.php/s/${token}/download?path=%2F&files=${encodeURIComponent(name)}`;
   }
 
+  // ---------- Nextcloud browser (public share of the project): folders, photo previews, pick photos / links, upload ----------
+  let ncMode = '';                       // 'dav' (Nextcloud 29+) or 'webdav' (older), found on the first call
+  const ncAuth = () => { const { token } = ncParts(); return 'Basic ' + btoa(token + ':' + (doc.nextcloud.password || '')); };
+  const ncEnc = (p) => p.split('/').map(encodeURIComponent).join('/');
+  async function ncReq(path, method, opts) {
+    opts = opts || {};
+    const { base, token } = ncParts();
+    const hdr = Object.assign({ 'X-Requested-With': 'XMLHttpRequest' }, opts.headers || {});
+    const tryOne = async (mode) => {
+      const url = mode === 'dav' ? `${base}/public.php/dav/files/${token}${ncEnc(path)}` : `${base}/public.php/webdav${ncEnc(path)}`;
+      const h2 = mode === 'webdav' || doc.nextcloud.password ? Object.assign({ Authorization: ncAuth() }, hdr) : hdr;
+      return Host.http({ url, method, headers: h2, body: opts.body, base64: opts.base64 });
+    };
+    let r;
+    if (ncMode) return tryOne(ncMode);
+    r = await tryOne('dav'); if (r.status >= 200 && r.status < 300) { ncMode = 'dav'; return r; }
+    const r2 = await tryOne('webdav'); if (r2.status >= 200 && r2.status < 300) { ncMode = 'webdav'; return r2; }
+    return r2.status === 404 ? r : r2;
+  }
+  const PROPFIND = '<?xml version="1.0"?><d:propfind xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns"><d:prop><d:getcontenttype/><d:getcontentlength/><d:getlastmodified/><d:resourcetype/></d:prop></d:propfind>';
+  async function ncList(dir) {
+    const r = await ncReq(dir.endsWith('/') ? dir : dir + '/', 'PROPFIND', { headers: { Depth: '1', 'Content-Type': 'application/xml' }, body: PROPFIND });
+    if (r.status === 401 || r.status === 403) throw new Error('Nextcloud odmietol prístup – skontrolujte heslo zdieľania v Úvode › Nextcloud.');
+    if (r.status === 404) throw new Error('Priečinok sa nenašiel – skontrolujte odkaz na zdieľanie.');
+    if (r.status !== 207) throw new Error('Nextcloud neodpovedá (' + r.status + ').');
+    const xml = new DOMParser().parseFromString(r.text, 'application/xml');
+    const D = 'DAV:', out = [];
+    const tag = (el, n) => { const x = el.getElementsByTagNameNS(D, n)[0]; return x ? x.textContent : ''; };
+    const resps = [...xml.getElementsByTagNameNS(D, 'response')];
+    const hrefs = resps.map((x) => decodeURIComponent(tag(x, 'href')));
+    const self = hrefs.reduce((a, b) => (a.length <= b.length ? a : b), hrefs[0] || '');   // the folder itself = shortest href
+    resps.forEach((x, i) => {
+      const href = hrefs[i]; if (href === self) return;
+      const name = href.replace(/\/$/, '').split('/').pop();
+      const folder = x.getElementsByTagNameNS(D, 'collection').length > 0;
+      out.push({ name, folder, path: (dir.replace(/\/$/, '') + '/' + name), type: tag(x, 'getcontenttype'), size: Number(tag(x, 'getcontentlength')) || 0, mtime: Date.parse(tag(x, 'getlastmodified')) || 0 });
+    });
+    return out.sort((a, b) => (b.folder - a.folder) || a.name.localeCompare(b.name, 'sk', { numeric: true }));
+  }
+  const ncIsImg = (it) => /^image\//.test(it.type) || /\.(jpe?g|png|gif|webp|heic|heif)$/i.test(it.name);
+  function ncLink(it, download) {
+    const { base, token } = ncParts();
+    const dir = it.folder ? it.path : it.path.slice(0, it.path.lastIndexOf('/')) || '/';
+    if (it.folder) return `${base}/index.php/s/${token}?path=${encodeURIComponent(dir)}`;
+    return download ? `${base}/index.php/s/${token}/download?path=${encodeURIComponent(dir)}&files=${encodeURIComponent(it.name)}`
+      : `${base}/index.php/s/${token}?path=${encodeURIComponent(dir)}&openfile=true&scrollto=${encodeURIComponent(it.name)}`;
+  }
+  const b64ToBlob = (b64, type) => new Blob([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], { type: type || 'application/octet-stream' });
+  // preview image: Nextcloud's public preview first (small), the file itself as fallback
+  const ncThumbs = new Map();
+  async function ncPreview(it, size) {
+    const k = it.path + '|' + size; if (ncThumbs.has(k)) return ncThumbs.get(k);
+    const { base, token } = ncParts();
+    const p = (async () => {
+      try {
+        const r = await Host.http({ url: `${base}/index.php/apps/files_sharing/publicpreview/${token}?file=${encodeURIComponent(it.path)}&x=${size}&y=${size}&a=1`, headers: doc.nextcloud.password ? { Authorization: ncAuth() } : {} });
+        if (r.status === 200 && /^image\//.test(r.type)) return (await shrink(b64ToBlob(r.base64, r.type), size)).data;
+      } catch (_) {}
+      if (it.size > 25e6) return '';
+      const r = await ncReq(it.path, 'GET');
+      if (r.status !== 200) return '';
+      try { return (await shrink(b64ToBlob(r.base64, it.type || r.type), size)).data; } catch (_) { return ''; }
+    })();
+    ncThumbs.set(k, p);
+    return p;
+  }
+  // a few downloads at a time
+  function limiter(n) { let act = 0; const q = []; const next = () => { if (act >= n || !q.length) return; act++; const [fn, res, rej] = q.shift(); fn().then(res, rej).finally(() => { act--; next(); }); }; return (fn) => new Promise((res, rej) => { q.push([fn, res, rej]); next(); }); }
+  const ncLimit = limiter(4);
+
+  function ncSetup(after) {
+    const url = h('input', { value: doc.nextcloud.url, placeholder: 'https://cloud…/index.php/s/KÓD', style: 'width:100%' });
+    const pw = h('input', { type: 'password', value: doc.nextcloud.password, placeholder: 'heslo zdieľania (ak je)', style: 'width:100%' });
+    dialog('Nextcloud projektu', h('div', {},
+      h('p', { class: 'note-s' }, 'Vložte odkaz na zdieľaný priečinok projektu v Nextcloude (Zdieľať › Odkaz). Pre nahrávanie zapnite „Povoliť nahrávanie a úpravy“.'),
+      h('div', { class: 'grid2' }, h('label', {}, 'Odkaz'), url, h('label', {}, 'Heslo'), pw),
+      h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: () => { doc.nextcloud.url = url.value.trim(); doc.nextcloud.password = pw.value; ncMode = ''; ncThumbs.clear(); commit(doc); after(); } }, 'Pokračovať'), h('button', { onclick: closeDialog }, 'Zrušiť'))));
+  }
+
+  // opts.onPhotos(list of media), opts.onLinks(list of media), opts.name = hint for uploaded file names
+  function openNextcloud(opts) {
+    if (!doc.nextcloud.url) { ncSetup(() => openNextcloud(opts)); return; }
+    try { ncParts(); } catch (e) { toast(e.message); ncSetup(() => openNextcloud(opts)); return; }
+    let dir = localStorage.getItem('rd.nc.dir.' + doc.id) || '/';
+    const sel = new Map();
+    const crumbs = h('div', { class: 'nc-crumbs' });
+    const grid = h('div', { class: 'nc-grid' });
+    const status = h('span', { class: 'note-s' });
+    const upl = h('input', { type: 'file', multiple: true, hidden: true });
+    const addPhotos = h('button', { class: 'pri', disabled: true }, 'Pridať fotky');
+    const addLinks = h('button', { disabled: true }, 'Pridať ako odkaz');
+    const curLink = h('button', { title: 'Pridá odkaz na tento priečinok' }, ico('link', 'Odkaz na priečinok'));
+    const upBtn = h('button', { title: 'Nahrať súbory do tohto priečinka', onclick: () => { upl.value = ''; upl.click(); } }, ico('import', 'Nahrať sem'));
+    const web = h('button', { title: 'Otvoriť v prehliadači', onclick: () => Host.openUrl({ url: ncLink({ folder: true, path: dir }) }) }, ico('open'));
+    const gear = h('button', { title: 'Odkaz a heslo zdieľania', onclick: () => ncSetup(() => openNextcloud(opts)) }, ico('gear'));
+    const upd = () => {
+      const ph = [...sel.values()].filter((x) => !x.folder && ncIsImg(x)).length;
+      addPhotos.disabled = !ph || !opts.onPhotos; addPhotos.textContent = ph ? `Pridať ${ph} ${ph === 1 ? 'fotku' : ph < 5 ? 'fotky' : 'fotiek'}` : 'Pridať fotky';
+      addLinks.disabled = !sel.size || !opts.onLinks; addLinks.textContent = sel.size ? `Pridať ${sel.size} ako ${sel.size === 1 ? 'odkaz' : 'odkazy'}` : 'Pridať ako odkaz';
+    };
+    async function load(d) {
+      dir = d || '/'; sel.clear(); upd();
+      try { localStorage.setItem('rd.nc.dir.' + doc.id, dir); } catch (_) {}
+      crumbs.innerHTML = '';
+      const parts = dir.split('/').filter(Boolean);
+      crumbs.append(h('button', { onclick: () => load('/') }, ico('cloud', 'Projekt')));
+      parts.forEach((p, i) => crumbs.append(h('span', {}, '›'), h('button', { onclick: () => load('/' + parts.slice(0, i + 1).join('/')) }, p)));
+      grid.innerHTML = ''; grid.append(h('p', { class: 'note-s' }, 'Načítavam…'));
+      let items;
+      try { items = await ncList(dir); } catch (e) { grid.innerHTML = ''; grid.append(h('p', { class: 'err' }, e.message)); return; }
+      grid.innerHTML = '';
+      if (!items.length) grid.append(h('p', { class: 'note-s' }, 'Priečinok je prázdny – nahrajte sem fotky tlačidlom Nahrať sem.'));
+      const io = new IntersectionObserver((ents) => { for (const en of ents) if (en.isIntersecting) { io.unobserve(en.target); en.target._load(); } }, { root: grid, rootMargin: '200px' });
+      for (const it of items) {
+        const img = ncIsImg(it);
+        const cell = h('div', { class: 'nc-it' + (it.folder ? ' dir' : img ? ' img' : ' file'), title: it.name });
+        const pic = h('div', { class: 'nc-pic' }, it.folder ? ico('folder') : img ? h('span', { class: 'ld' }) : ico('doc'));
+        cell.append(pic, h('div', { class: 'nc-n' }, it.name));
+        if (img) { cell._load = () => ncLimit(() => ncPreview(it, 320)).then((src) => { pic.innerHTML = ''; if (src) pic.append(h('img', { src })); else pic.append(ico('photo')); icons(pic); }); io.observe(cell); }
+        cell.addEventListener('click', (e) => {
+          if (it.folder && !e.metaKey && !e.shiftKey && !e.target.closest('.nc-chk')) { load(it.path); return; }
+          if (sel.has(it.path)) sel.delete(it.path); else sel.set(it.path, it);
+          cell.classList.toggle('on', sel.has(it.path)); upd();
+        });
+        if (it.folder) cell.append(h('span', { class: 'nc-chk', title: 'Označiť priečinok (pre odkaz)' }, '✓'));
+        if (img) cell.addEventListener('dblclick', () => { sel.clear(); sel.set(it.path, it); addPhotos.click(); });
+        grid.append(cell);
+      }
+      icons(grid);
+    }
+    addPhotos.addEventListener('click', async () => {
+      const list = [...sel.values()].filter((x) => !x.folder && ncIsImg(x)); if (!list.length) return;
+      addPhotos.disabled = true; const out = [];
+      for (let i = 0; i < list.length; i++) {
+        const it = list[i]; status.textContent = `Pripravujem fotku ${i + 1} z ${list.length}…`;
+        let thumb = '';
+        try { const r = await ncReq(it.path, 'GET'); if (r.status === 200) thumb = (await shrink(b64ToBlob(r.base64, it.type || r.type), 1400)).data; } catch (_) {}
+        if (!thumb) thumb = await ncPreview(it, 1024).catch(() => '');      // e.g. HEIC – Nextcloud's preview
+        out.push({ id: RD.rid('m'), kind: 'photo', url: ncLink(it, true), title: it.name.replace(/\.[^.]+$/, ''), thumb });
+      }
+      status.textContent = ''; closeDialog(); opts.onPhotos(out);
+      toast(`Pridané ${out.length} ${out.length === 1 ? 'fotka' : out.length < 5 ? 'fotky' : 'fotiek'} z Nextcloudu.`);
+    });
+    addLinks.addEventListener('click', () => {
+      const out = [...sel.values()].map((it) => ({ id: RD.rid('m'), kind: 'link', url: ncLink(it, false), title: it.folder ? 'Nextcloud › ' + it.name : it.name }));
+      closeDialog(); opts.onLinks(out); toast('Odkazy pridané.');
+    });
+    curLink.addEventListener('click', () => { const nm = dir === '/' ? 'Nextcloud – priečinok projektu' : 'Nextcloud › ' + dir.split('/').filter(Boolean).pop(); closeDialog(); opts.onLinks([{ id: RD.rid('m'), kind: 'link', url: ncLink({ folder: true, path: dir }), title: nm }]); toast('Odkaz na priečinok pridaný.'); });
+    upl.addEventListener('change', async () => {
+      const files = [...upl.files]; if (!files.length) return;
+      for (let i = 0; i < files.length; i++) {
+        status.textContent = `Nahrávam ${i + 1} z ${files.length}…`;
+        try {
+          const r = await ncReq(dir.replace(/\/$/, '') + '/' + files[i].name, 'PUT', { headers: { 'Content-Type': files[i].type || 'application/octet-stream' }, base64: Host.b64(new Uint8Array(await files[i].arrayBuffer())) });
+          if (r.status === 401 || r.status === 403) throw new Error('zdieľanie nepovoľuje nahrávanie (zapnite „Povoliť nahrávanie a úpravy“)');
+          if (!(r.status >= 200 && r.status < 300)) throw new Error('chyba ' + r.status);
+        } catch (e) { toast(`${files[i].name}: ${e.message}`); }
+      }
+      status.textContent = ''; ncThumbs.clear(); load(dir);
+    });
+    if (!opts.onLinks) curLink.hidden = true;
+    dialog('Nextcloud', h('div', { class: 'nc' },
+      h('div', { class: 'nc-bar' }, crumbs, h('span', { class: 'grow' }), upBtn, curLink, web, gear),
+      grid, upl,
+      h('div', { class: 'btns nc-foot' }, addPhotos, opts.onLinks ? addLinks : null, status, h('span', { class: 'grow' }),
+        h('span', { class: 'note-s' }, 'Klik = označiť · priečinok otvoríte klikom'))), true);
+    load(dir);
+  }
+
   // ---------- header page ----------
   function viewHead() {
     const p = doc;
@@ -541,7 +711,8 @@
       h('button', { class: 'x', onclick: () => { place.photos.splice(place.photos.indexOf(m), 1); commit(p); renderMain(); } }, '×')));
     page.append(h('div', { class: 'card' }, h('h3', {}, 'Kde sme'),
       h('div', { class: 'grid2' }, h('label', {}, 'Nadpis'), inp(place, 'title', 'KDE SME – Reštaurácia…')), pl,
-      h('div', { class: 'mbtns' }, h('button', { onclick: () => pickPhotos((l) => { place.photos.push(...l); commit(p); renderMain(); }, 'kde_sme') }, ico('photo', 'Pridať fotky'))),
+      h('div', { class: 'mbtns' }, h('button', { onclick: () => pickPhotos((l) => { place.photos.push(...l); commit(p); renderMain(); }, 'kde_sme') }, ico('photo', 'Pridať fotky')),
+        h('button', { onclick: () => openNextcloud({ onPhotos: (l) => { place.photos.push(...l); commit(p); renderMain(); } }) }, ico('cloud', 'Z Nextcloudu'))),
       h('div', { style: 'margin-top:8px' }, rt(place.text, (v) => { place.text = v; commit(p, { side: false }); }, 'Text o mieste (voliteľné)…', 'box'))));
     page.append(h('div', { class: 'card' }, h('h3', {}, 'Nextcloud – fotky a súbory projektu'),
       h('p', { class: 'note-s' }, 'Vložte odkaz na zdieľaný priečinok projektu (v Nextcloude: Zdieľať › Odkaz › „Povoliť nahrávanie a úpravy“). Fotky pridané do scén sa nahrajú sem a v scenári ostane odkaz aj náhľad.'),

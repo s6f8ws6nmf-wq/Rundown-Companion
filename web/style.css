@@ -334,3 +334,26 @@ body.noside #side{display:none}
 .arc-day .btns{margin:0}
 .arc-acts{padding:0 16px 12px;margin:0}
 .arc .btns{display:flex;flex-wrap:wrap;gap:8px}
+
+/* Nextcloud browser */
+.nc-bar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.nc-bar .grow,.nc-foot .grow{flex:1}
+.nc-crumbs{display:flex;align-items:center;gap:2px;flex-wrap:wrap;min-width:0}
+.nc-crumbs button{border:0;background:transparent;padding:4px 6px;font-weight:600}
+.nc-crumbs button:hover{background:var(--soft)}
+.nc-crumbs span{color:var(--mut)}
+.nc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:10px;height:min(56vh,520px);overflow:auto;align-content:start;padding:2px}
+.nc-it{position:relative;border:1px solid var(--line);border-radius:12px;padding:6px;cursor:pointer;background:var(--surface);user-select:none}
+.nc-it:hover{border-color:var(--acc-t)}
+.nc-it.on{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc)}
+.nc-it.on::after{content:"✓";position:absolute;top:8px;right:8px;width:22px;height:22px;border-radius:50%;background:var(--acc);color:#fff;font-size:13px;display:flex;align-items:center;justify-content:center}
+.nc-pic{aspect-ratio:4/3;border-radius:8px;background:var(--soft);display:flex;align-items:center;justify-content:center;overflow:hidden;color:var(--mut)}
+.nc-pic img{width:100%;height:100%;object-fit:cover}
+.nc-pic svg{width:34px;height:34px}
+.nc-it.dir .nc-pic{color:var(--acc)}
+.nc-pic .ld{width:18px;height:18px;border:2px solid var(--line);border-top-color:var(--acc);border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.nc-n{font-size:11.5px;margin-top:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nc-chk{position:absolute;top:8px;left:8px;width:22px;height:22px;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:transparent;display:flex;align-items:center;justify-content:center;font-size:12px}
+.nc-it.dir.on .nc-chk{display:none}
+.nc-foot{align-items:center}

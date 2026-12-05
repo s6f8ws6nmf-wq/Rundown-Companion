@@ -5,7 +5,7 @@ Scenár sa natiahne do **Timecode Loggera**, kde sa počas natáčania loguje po
 scenár s logmi z výroby (PDF s tretím stĺpcom LOG).
 
 - Scény, TMZ, delenie a zlúčenie štábu (A–D), pásy (STOPTRIK), poznámky; lokácie, kamery a zvuk na zaklikávanie.
-- Dva stĺpce ako v scenári: čo sa deje / produkčné poznámky. Fotky a odkazy (aj nahrávanie na Nextcloud).
+- Dva stĺpce ako v scenári: čo sa deje / produkčné poznámky. Fotky a odkazy – vstavaný prehliadač Nextcloudu (náhľady, výber, nahrávanie).
 - Projekty v iCloud Drive › Rundown Companion – dostupné na Macu aj v iPhone.
 - **Import** PDF / Word / Pages / TXT – Groq (zadarmo) alebo Claude (kopírovať/vložiť) z nich urobí scenár.
 - **Archív relácií** – minulé scenáre (aj s logmi); deň zo vzoru, „prispôsobiť cez AI“, vzor pre Clauda.
