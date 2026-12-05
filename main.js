@@ -124,7 +124,7 @@ ipcMain.handle('rd:exportFile', async (e, { name, base64, text }) => {
   if (!process.env.RDC_EXPORT_DIR) shell.showItemInFolder(r.filePath);
   return true;
 });
-ipcMain.handle('rd:exportPdf', async (e, { html, name, watermark }) => {
+ipcMain.handle('rd:exportPdf', async (e, { html, name, watermark, footer }) => {
   const st = stOf(e);
   const tmp = path.join(os.tmpdir(), 'rdc-print-' + Date.now() + '.html');
   fs.writeFileSync(tmp, html);
@@ -137,7 +137,7 @@ ipcMain.handle('rd:exportPdf', async (e, { html, name, watermark }) => {
       pageSize: 'A4', printBackground: true, displayHeaderFooter: true, preferCSSPageSize: false,
       margins: { top: 0.55, bottom: 0.55, left: 0.39, right: 0.39 },
       headerTemplate: `<div style="width:100%;font-family:Arial,Helvetica;font-size:8px;font-weight:bold;color:#B01C1C;padding-left:10mm">${esc(watermark)}</div>`,
-      footerTemplate: '<div style="width:100%;font-family:Arial,Helvetica;font-size:8px;color:#888;padding-left:10mm">STRANA <span class="pageNumber"></span> z <span class="totalPages"></span></div>',
+      footerTemplate: `<div style="width:100%;font-family:Arial,Helvetica;font-size:8px;color:#888;padding:0 10mm;display:flex;justify-content:space-between;gap:10mm"><span>${esc(footer)}</span><span style="white-space:nowrap">STRANA <span class="pageNumber"></span> z <span class="totalPages"></span></span></div>`,
     });
     const def = path.join(st && st.file ? path.dirname(st.file) : projectsDir(), name);
     const r = process.env.RDC_EXPORT_DIR ? { filePath: path.join(process.env.RDC_EXPORT_DIR, name) } : await dialog.showSaveDialog(st.win, { defaultPath: def, title: 'Uložiť PDF', filters: [{ name: 'PDF', extensions: ['pdf'] }] });

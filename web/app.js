@@ -1090,7 +1090,8 @@
           h('label', {}, 'Séria / epizóda'), h('div', { class: 'epw' }, inp(p, 'season', 'séria (napr. 3)', { class: 'ep', oninput: (e) => { p.season = e.target.value.trim(); commit(p); epPrev.textContent = RD.epCode(p); } }),
             inp(p, 'episode', 'epizóda (napr. 5)', { class: 'ep', oninput: (e) => { p.episode = e.target.value.trim(); commit(p); epPrev.textContent = RD.epCode(p); } }), epPrev),
           h('label', {}, 'Podtitul'), inp(p, 'tagline', 'ĽUDIA, KTORÍ…'),
-          h('label', {}, 'Pás hore'), inp(p, 'watermark', 'NETLAČIŤ – POUŽÍVAŤ IBA ELEKTRONICKÚ VERZIU'),
+          h('label', {}, 'Záhlavie'), inp(p, 'watermark', 'text hore na každej strane (prázdne = nič)'),
+          h('label', {}, 'Päta'), inp(p, 'footer', 'text dole na každej strane (prázdne = názov dokumentu)'),
           h('label', {}, 'Farba hlavičky'), colorPicker(p)))));
     const rows = h('div', {});
     const drawRows = () => {
@@ -1633,12 +1634,14 @@
   }
   async function exportPdf(opts) {
     toast('Pripravujem PDF…');
-    try { await Host.exportPdf({ html: window.RDPrint.html(doc, opts || {}), name: RD.fileBase(doc) + '.pdf', watermark: doc.watermark || '' }); }
+    const base = RD.fileBase(doc);
+    try { await Host.exportPdf({ html: window.RDPrint.html(doc, opts || {}), name: base + '.pdf', watermark: doc.watermark || '', footer: RD.footerText(doc, base) }); }
     catch (e) { toast('PDF zlyhalo: ' + e.message); }
   }
   async function exportDocx(opts) {
     toast('Pripravujem Word…');
-    try { const u8 = await window.RDDocx.build(doc, opts || {}); await Host.exportFile({ name: RD.fileBase(doc) + '.docx', base64: Host.b64(u8), mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }); }
+    const base = RD.fileBase(doc);
+    try { const u8 = await window.RDDocx.build(doc, Object.assign({ footer: RD.footerText(doc, base) }, opts || {})); await Host.exportFile({ name: base + '.docx', base64: Host.b64(u8), mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }); }
     catch (e) { console.error(e); toast('Word zlyhal: ' + e.message); }
   }
 

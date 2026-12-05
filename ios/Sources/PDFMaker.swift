@@ -5,10 +5,11 @@ import WebKit
 final class PDFMaker: NSObject, WKNavigationDelegate {
     private let html: String
     private let watermark: String
+    private let footer: String
     private var web: WKWebView?
     private var done: ((Data?) -> Void)?
 
-    init(html: String, watermark: String) { self.html = html; self.watermark = watermark }
+    init(html: String, watermark: String, footer: String) { self.html = html; self.watermark = watermark; self.footer = footer }
 
     func make(_ completion: @escaping (Data?) -> Void) {
         done = completion
@@ -27,7 +28,7 @@ final class PDFMaker: NSObject, WKNavigationDelegate {
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) { finish(nil) }
 
     private func render(_ webView: WKWebView) {
-        let r = PageRenderer(watermark: watermark)
+        let r = PageRenderer(watermark: watermark, footer: footer)
         r.addPrintFormatter(webView.viewPrintFormatter(), startingAtPageAt: 0)
         let page = CGRect(x: 0, y: 0, width: 595.2, height: 841.8)                  // A4 in points
         r.setValue(NSValue(cgRect: page), forKey: "paperRect")
@@ -49,9 +50,11 @@ final class PDFMaker: NSObject, WKNavigationDelegate {
 
 final class PageRenderer: UIPrintPageRenderer {
     let watermark: String
+    let footer: String
     var total = 0
-    init(watermark: String) {
+    init(watermark: String, footer: String) {
         self.watermark = watermark
+        self.footer = footer
         super.init()
         headerHeight = 18
         footerHeight = 18
@@ -63,6 +66,12 @@ final class PageRenderer: UIPrintPageRenderer {
     }
     override func drawFooterForPage(at pageIndex: Int, in footerRect: CGRect) {
         let a: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: 6.5), .foregroundColor: UIColor.gray]
-        ("STRANA \(pageIndex + 1) z \(max(total, numberOfPages))" as NSString).draw(at: CGPoint(x: 28.3, y: footerRect.minY + 4), withAttributes: a)
+        let page = "STRANA \(pageIndex + 1) z \(max(total, numberOfPages))" as NSString
+        let pw = page.size(withAttributes: a).width
+        page.draw(at: CGPoint(x: footerRect.maxX - 28.3 - pw, y: footerRect.minY + 4), withAttributes: a)
+        if !footer.isEmpty {
+            (footer as NSString).draw(with: CGRect(x: 28.3, y: footerRect.minY + 4, width: max(10, footerRect.width - 56.6 - pw - 14), height: 10),
+                                      options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine], attributes: a, context: nil)
+        }
     }
 }

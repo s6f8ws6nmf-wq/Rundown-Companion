@@ -38,7 +38,8 @@ macOS 11.7 Big Sur → Electron 32.3.3. iPhone/iPad iOS 16+, sideload cez Sidelo
 - Po zatvorení okna nepristupovať k `win.webContents` (pád „Object has been destroyed“) – id si uložiť vopred, watchFile odhlásiť (`unwatch`).
 - App vyzerá moderne (nie ako scenár); ako scenár vyzerajú iba exporty. Svetlý/tmavý/auto.
 - Claude nie cez API (iba kopírovať/vložiť a skill `skills/rundown-scenar`); Groq áno (kľúč šifrovaný lokálne, bez kľúčenky).
-- Názvy exportov `NANOZE_<Nazov>_RRRRMMDD_HHMM` (`RD.fileBase`).
+- Názvy exportov `NANOZE_<Nazov>_RRRRMMDD_HHMM` (`RD.fileBase`). Záhlavie = `p.watermark`, päta = `p.footer`
+  (prázdna = názov dokumentu, `RD.footerText`), vpravo STRANA x z y – main.js footerTemplate, docx footer, iOS PDFMaker.
 - `window.prompt` v Electrone neexistuje → `ask()`.
 - Testy: `RDC_DIR` (priečinok projektov), `RDC_EXPORT_DIR` (exporty bez dialógov); Electron pod xvfb + CDP 9333.
 - Aktualizácie: ponúknutá verzia = tag posledného GitHub Release (api.github.com …/releases/latest), nie iba version.json

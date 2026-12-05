@@ -1,3 +1,6 @@
+Verzia 1.3 (build 13)
+• Záhlavie a päta dokumentu – vlastný text hore a dole na každej strane PDF aj Wordu
+
 Verzia 1.2 (build 12)
 • Orezanie fotky: celá fotka alebo vlastný výrez (pomer strán, posun, priblíženie)
 

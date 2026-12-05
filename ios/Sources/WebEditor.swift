@@ -69,7 +69,7 @@ struct WebEditor: UIViewRepresentable {
                 if let t = a["text"] as? String { data = Data(t.utf8) } else if let b = a["base64"] as? String, let d = Data(base64Encoded: b) { data = d }
                 share(name: name, data: data); done(true, true)
             case "exportPdf":
-                let maker = PDFMaker(html: a["html"] as? String ?? "", watermark: a["watermark"] as? String ?? "")
+                let maker = PDFMaker(html: a["html"] as? String ?? "", watermark: a["watermark"] as? String ?? "", footer: a["footer"] as? String ?? "")
                 pdf = maker
                 maker.make { [weak self] data in
                     guard let self = self else { return }
