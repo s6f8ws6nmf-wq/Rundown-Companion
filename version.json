@@ -1,10 +1,10 @@
 {
- "version": "1.2.2",
- "notes": "• Postavy: pole „Potrebujeme počuť“ – otázky pre synchróny; blok SYNCHRÓNY ich preberá automaticky (box pre každú postavu)\n• Opravená aktualizácia: ponúkne sa až vtedy, keď je nová verzia naozaj pripravená na stiahnutie (už sa nebude pýtať stále dookola)\n• Zdieľanie: odkaz pre iPhone a prehliadač – celý scenár (aj s úpravami), iba deň alebo iba scéna; Wi‑Fi aj internet, QR kód, zmeny naživo\n• Nextcloud v Nastaveniach, obľúbené priečinky (hviezdička)\n• Export: kamery, zvuk a postavy s fotkami ako štítky\n• Nastavenia › Nová scéna: zakliknuté vopred",
+ "version": "1.2.3",
+ "notes": "• iPhone/iPad: Nastavenia › Skontrolovať aktualizácie\n• Postavy: pole „Potrebujeme počuť“ – otázky pre synchróny; blok SYNCHRÓNY ich preberá automaticky (box pre každú postavu)\n• Opravená aktualizácia: ponúkne sa až vtedy, keď je nová verzia naozaj pripravená na stiahnutie (už sa nebude pýtať stále dookola)\n• Zdieľanie: odkaz pre iPhone a prehliadač – celý scenár (aj s úpravami), iba deň alebo iba scéna; Wi‑Fi aj internet, QR kód, zmeny naživo\n• Nextcloud v Nastaveniach, obľúbené priečinky (hviezdička)\n• Export: kamery, zvuk a postavy s fotkami ako štítky\n• Nastavenia › Nová scéna: zakliknuté vopred",
  "ios": {
   "version": "1.2",
-  "build": 5,
+  "build": 6,
   "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-  "notes": "Verzia 1.1 – knižnice, delenie štábu, synchróny, Playout, import PDF bez AI. Nainštalujte cez Sideloadly."
+  "notes": "Postavy s poľom „Potrebujeme počuť“ prepojeným so synchrónmi, Nextcloud a obľúbené priečinky v Nastaveniach, export so štítkami a fotkami postáv, Nastavenia › Skontrolovať aktualizácie."
  }
 }

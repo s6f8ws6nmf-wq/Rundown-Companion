@@ -1650,6 +1650,31 @@
     Host.on('share', (s) => { if (!document.body.contains(box)) return; Object.assign(st, s); drawNet(); drawList(); });
   }
 
+  // iPhone/iPad update: version.json of the PUBLISHED release (its .ipa exists), not of main (changes minutes earlier)
+  async function iosCheckUpdate(manual) {
+    const cur = window.RD_APP || { version: '?', build: 0 };
+    try {
+      const rr = await Host.http({ url: 'https://api.github.com/repos/s6f8ws6nmf-wq/Rundown-Companion/releases/latest', headers: { Accept: 'application/vnd.github+json' } });
+      if (rr.status !== 200) throw new Error('GitHub neodpovedá (' + rr.status + ')');
+      const rel = JSON.parse(rr.text);
+      const ipa = (rel.assets || []).find((a) => /\.ipa$/i.test(a.name));
+      const vr = await Host.http({ url: `https://raw.githubusercontent.com/s6f8ws6nmf-wq/Rundown-Companion/${encodeURIComponent(rel.tag_name)}/version.json` });
+      const v = JSON.parse(vr.text).ios || {};
+      const newer = ipa && Number(v.build) > Number(cur.build);
+      if (!newer) { if (manual) toast(`Máte najnovšiu verziu ${cur.version} (build ${cur.build}).`); return; }
+      if (!manual && localStorage.getItem('rd.iosSkip') === String(v.build)) return;
+      const url = ipa.browser_download_url;
+      dialog('Nová verzia pre iPhone a iPad', h('div', {},
+        h('p', {}, h('b', {}, `Verzia ${v.version} (build ${v.build})`), ` · máte ${cur.version} (build ${cur.build})`),
+        v.notes ? h('p', { class: 'note-s' }, v.notes) : null,
+        h('p', { class: 'note-s' }, 'Stiahnite súbor .ipa (uloží sa do Súborov) a nainštalujte ho cez Sideloadly na Macu alebo PC – rovnako ako prvýkrát. Scenáre ostanú, sú v iCloud Drive.'),
+        h('div', { class: 'btns' },
+          h('button', { class: 'pri', onclick: () => { Host.openUrl({ url }); closeDialog(); } }, ico('import', 'Stiahnuť .ipa')),
+          h('button', { onclick: () => { Host.copy({ text: url }).then(() => toast('Odkaz skopírovaný – pošlite si ho na Mac.')); } }, ico('copy', 'Kopírovať odkaz')),
+          h('button', { onclick: () => { localStorage.setItem('rd.iosSkip', String(v.build)); closeDialog(); } }, 'Neskôr'))));
+    } catch (e) { if (manual) toast('Aktualizácie sa nepodarilo skontrolovať: ' + e.message); }
+  }
+
   async function openSettings() {
     const key = h('input', { type: 'password', value: prefs.groqKey, placeholder: 'gsk_…', style: 'width:100%' });
     const model = h('select', { style: 'width:100%' }, h('option', { value: prefs.groqModel }, prefs.groqModel));
@@ -1695,7 +1720,8 @@
           h('button', { class: 'pri', onclick: async () => { prefs.groqKey = key.value.trim(); prefs.groqModel = model.value || window.RDAI.DEFAULT_MODEL; await Host.prefSet({ key: 'groq', value: { key: prefs.groqKey, model: prefs.groqModel } }); toast('Uložené.'); closeDialog(); } }, 'Uložiť'))),
       h('div', { class: 'card' }, h('h3', {}, 'Claude'),
         h('p', { class: 'note-s' }, 'Claude sa nepripája cez API (nič neplatíte). Tlačidlo Claude skopíruje scenár s pokynmi; odpoveď vložíte späť. So skillom „rundown-scenar“ vám Claude pripraví rovno súbor .rundown.')),
-      h('div', { class: 'card' }, h('h3', {}, 'O aplikácii'), h('p', { class: 'note-s' }, `Rundown Companion · formát ${RD.FORMAT} v${RD.VERSION} · ${Host.kind === 'mac' ? 'Mac' : Host.kind === 'ios' ? 'iPhone/iPad' : 'prehliadač'}`))));
+      h('div', { class: 'card' }, h('h3', {}, 'O aplikácii'), h('p', { class: 'note-s' }, `Rundown Companion${window.RD_APP ? ' ' + window.RD_APP.version + ' (build ' + window.RD_APP.build + ')' : ''} · formát ${RD.FORMAT} v${RD.VERSION} · ${Host.kind === 'mac' ? 'Mac' : Host.kind === 'ios' ? 'iPhone/iPad' : 'prehliadač'}`),
+        Host.kind === 'ios' ? h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: (e) => { e.currentTarget.disabled = true; iosCheckUpdate(true).finally(() => { e.currentTarget && (e.currentTarget.disabled = false); }); } }, ico('import', 'Skontrolovať aktualizácie'))) : null)));
     loadModels();
   }
 
@@ -1769,13 +1795,6 @@
     try { data = await Host.load(); } catch (e) { toast('Načítanie zlyhalo: ' + e.message); }
     start(data);
     // iPhone/iPad: tell about a new version (installed with Sideloadly); the Mac app updates itself
-    if (Host.kind === 'ios' && window.RD_APP) setTimeout(async () => {
-      try {
-        const r = await Host.http({ url: 'https://raw.githubusercontent.com/s6f8ws6nmf-wq/Rundown-Companion/main/version.json?t=' + Date.now() });
-        const v = JSON.parse(r.text).ios;
-        if (v && Number(v.build) > Number(window.RD_APP.build) && localStorage.getItem('rd.iosSkip') !== String(v.build))
-          toast(`Nová verzia pre iPhone/iPad (${v.version} · ${v.build}). ${v.notes || ''}`, { label: 'Stiahnuť', fn: () => { localStorage.setItem('rd.iosSkip', String(v.build)); Host.openUrl({ url: v.url }); } });
-      } catch (_) {}
-    }, 4000);
+    if (Host.kind === 'ios' && window.RD_APP) setTimeout(() => iosCheckUpdate(false), 4000);
   })();
 })();

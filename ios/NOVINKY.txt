@@ -1,3 +1,7 @@
+Verzia 1.2 (build 6)
+• Nastavenia › Skontrolovať aktualizácie
+• Postavy: Potrebujeme počuť (prepojené so synchrónmi)
+
 Verzia 1.2
 • Export so štítkami a fotkami postáv
 • Nextcloud v Nastaveniach, obľúbené priečinky
