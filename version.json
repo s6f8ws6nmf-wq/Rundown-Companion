@@ -1,6 +1,6 @@
 {
- "version": "1.1.1",
- "notes": "• Každý deň v exporte vždy začína na novej strane\n• Knižnice (relácie) a prehliadač projektov (⇧⌘O)\n• Archív ako panel vpravo, výpis starých scenárov\n• Import PDF scenára bez AI (s priebehom)\n• Delenie štábu: kamery, zvuk, postavy, scény pre štáby A/B, zlúčenie automaticky\n• Synchróny, PREDTÝM/POTOM, Playout (namiesto TMZ) s odkazom na súbor\n• Poznámka a vlastné polia v scéne, postavy v scéne, editovateľné štítky, produkčná poznámka\n• Moderátor zapamätaný pre ďalšie scenáre, videá postáv\n• Séria a epizóda (SxxExx), B/I/U/S\n• Fotky cez ⌘V a pretiahnutím, preusporiadanie, rovnaký orez v exporte\n• Nextcloud: prihlásenie menom a heslom, prehliadač fotiek",
+ "version": "1.1.2",
+ "notes": "• Nastavenia › Nová scéna: kamery, zvuk, lokácia a moderátor zakliknuté vopred v každej novej scéne\n• Odstránené tlačidlo „počet“ kamier v scéne\n• Každý deň v exporte vždy začína na novej strane\n• Knižnice (relácie) a prehliadač projektov (⇧⌘O)\n• Archív ako panel vpravo, výpis starých scenárov\n• Import PDF scenára bez AI (s priebehom)\n• Delenie štábu: kamery, zvuk, postavy, scény pre štáby A/B, zlúčenie automaticky\n• Synchróny, PREDTÝM/POTOM, Playout (namiesto TMZ) s odkazom na súbor\n• Poznámka a vlastné polia v scéne, postavy v scéne, editovateľné štítky, produkčná poznámka\n• Moderátor zapamätaný pre ďalšie scenáre, videá postáv\n• Séria a epizóda (SxxExx), B/I/U/S\n• Fotky cez ⌘V a pretiahnutím, preusporiadanie, rovnaký orez v exporte\n• Nextcloud: prihlásenie menom a heslom, prehliadač fotiek",
  "ios": {
   "version": "1.1",
   "build": 4,

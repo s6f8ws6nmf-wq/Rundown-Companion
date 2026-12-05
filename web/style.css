@@ -495,3 +495,6 @@ body.arc-on #arcPanel{display:block}
 .pbar{height:100%;width:0;background:var(--acc,#3B6BD6);border-radius:3px;transition:width .2s}
 .prog.ind .pbar{width:30%;position:absolute;animation:pind 1.2s ease-in-out infinite}
 @keyframes pind{0%{left:-30%}100%{left:100%}}
+.card label.chk{display:flex;gap:8px;align-items:center;font-size:13px;margin-top:8px}
+.card .row{display:grid;grid-template-columns:90px 1fr;gap:8px;align-items:start;margin:6px 0}
+.card .row .lab{padding-top:5px}

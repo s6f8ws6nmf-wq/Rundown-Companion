@@ -41,7 +41,7 @@
   let active = '';
   let saveT = null, histT = null, dirty = false;
   const hist = []; let lastSnap = '';
-  const prefs = { groqKey: '', groqModel: window.RDAI.DEFAULT_MODEL, theme: 'auto' };
+  const prefs = { groqKey: '', groqModel: window.RDAI.DEFAULT_MODEL, theme: 'auto', sceneDef: { cams: [], sound: [], location: '', host: false } };
 
   function applyTheme(t) {
     t = /^(light|dark|auto)$/.test(t) ? t : 'auto';
@@ -233,7 +233,7 @@
     const m = last && /(\d+)/.exec(last.label);
     const d = RD.newDay(m ? last.label.replace(/\d+/, Number(m[1]) + 1) : 'DEŇ ' + n);
     if (last && last.date) { const t = new Date(last.date + 'T12:00:00'); t.setDate(t.getDate() + 1); d.date = t.toISOString().slice(0, 10); }
-    d.blocks.push(RD.newBlock('scene'));
+    d.blocks.push(applySceneDefaults(RD.newBlock('scene')));
     doc.days.push(d); commit(d); go(d.id);
   }
 
@@ -281,8 +281,16 @@
   function insLine(d, i) {
     return h('div', { class: 'ins' }, h('button', { title: 'Vložiť sem', onclick: (e) => menu(e, Object.keys(RD.BLOCK_TYPES).map((t) => ({ label: RD.BLOCK_TYPES[t].name, fn: () => insertBlock(d, i, t) }))) }, '+'));
   }
+  // Settings › Nová scéna: chips ticked in advance in every new scene
+  function applySceneDefaults(b) {
+    const sd = prefs.sceneDef; if (!sd || b.type !== 'scene') return b;
+    for (const k of ['cams', 'sound']) for (const v of sd[k] || []) if (!b[k].includes(v)) b[k].push(v);
+    if (sd.location && !b.location) b.location = sd.location;
+    if (sd.host) for (const q of doc.people) if (q.host && !b.people.includes(q.id)) b.people.push(q.id);
+    return b;
+  }
   function insertBlock(d, i, type) {
-    const b = RD.newBlock(type);
+    const b = applySceneDefaults(RD.newBlock(type));
     if (type === 'scene' || type === 'tmz') {
       const tmp = { blocks: d.blocks.slice(0, i).concat([b]) };
       const info = RD.crewMap(tmp).get(b.id);
@@ -290,7 +298,7 @@
     }
     d.blocks.splice(i, 0, b);
     // DELENIE ŠTÁBU → a scene for crew A, one for crew B and ZLÚČENIE ŠTÁBU right away
-    if (type === 'split') d.blocks.splice(i + 1, 0, RD.newBlock('scene', { crew: 'A' }), RD.newBlock('scene', { crew: 'B' }), RD.newBlock('merge'));
+    if (type === 'split') d.blocks.splice(i + 1, 0, applySceneDefaults(RD.newBlock('scene', { crew: 'A' })), applySceneDefaults(RD.newBlock('scene', { crew: 'B' })), RD.newBlock('merge'));
     if (type === 'band' && !d.blocks.some((x) => x.type === 'band' && x !== b)) b.title = 'STOPTRIK';
     commit(b); active = b.id; renderMain();
     setTimeout(() => { const el = document.querySelector(`.blk[data-id="${b.id}"]`); if (el) { el.scrollIntoView({ block: 'center' }); const t = el.querySelector('input.title'); if (t && type !== 'merge') { t.focus(); t.select(); } } }, 30);
@@ -457,10 +465,7 @@
       h('input', { class: 'loc', list: locId, value: b.location, placeholder: 'Vyberte alebo napíšte…', oninput: (e) => { b.location = e.target.value; commit(b, { side: false }); drawSum(); },
         onchange: (e) => { const v = e.target.value.trim(); if (v && !doc.lists.locations.includes(v)) { doc.lists.locations.push(v); commit(null, { side: false }); } } }),
       h('datalist', { id: locId }, doc.lists.locations.map((l) => h('option', { value: l })))));
-    const cnt = h('span', { class: 'count', title: 'Počet kamier (keď ešte nie je jasné, ktoré)' });
-    const drawCnt = () => { cnt.innerHTML = ''; cnt.append(h('button', { onclick: () => { b.camCount = Math.max(0, (b.camCount || 0) - 1); commit(b, { side: false }); drawCnt(); drawSum(); } }, '−'), h('b', {}, b.camCount ? b.camCount + '× cam' : 'počet'), h('button', { onclick: () => { b.camCount = Math.min(12, (b.camCount || 0) + 1); commit(b, { side: false }); drawCnt(); drawSum(); } }, '+')); };
-    drawCnt();
-    ed.append(h('div', { class: 'row' }, h('div', { class: 'lab' }, 'Kamery'), chipEditor(b, 'cams', 'cameras', { label: 'kamery', extra: cnt, onChange: drawSum })));
+    ed.append(h('div', { class: 'row' }, h('div', { class: 'lab' }, 'Kamery'), chipEditor(b, 'cams', 'cameras', { label: 'kamery', onChange: () => { if (b.cams.length) b.camCount = 0; drawSum(); } })));
     ed.append(h('div', { class: 'row' }, h('div', { class: 'lab' }, 'Zvuk'), chipEditor(b, 'sound', 'sound', { label: 'zvuk', onChange: drawSum })));
     ed.append(h('div', { class: 'row' }, h('div', { class: 'lab' }, 'Postavy v scéne'), peopleEditor(b, 'people', () => { commit(b, { side: false }); drawSum(); })));
     if (inside) {
@@ -1536,7 +1541,19 @@
     for (const [v, n] of [['light', 'Svetlý'], ['dark', 'Tmavý'], ['auto', 'Automaticky']]) seg.append(h('button', { class: prefs.theme === v ? 'on' : '', onclick: (e) => {
       applyTheme(v); Host.prefSet({ key: 'theme', value: v }); [...seg.children].forEach((b) => b.classList.toggle('on', b === e.currentTarget));
     } }, n));
+    // new scene defaults: same chip editor as in a scene, on a scratch object
+    const sd = { cams: [...prefs.sceneDef.cams], sound: [...prefs.sceneDef.sound] };
+    const saveSd = () => { prefs.sceneDef = Object.assign({}, prefs.sceneDef, { cams: [...sd.cams], sound: [...sd.sound] }); Host.prefSet({ key: 'sceneDef', value: prefs.sceneDef }); };
+    const sdLoc = h('input', { value: prefs.sceneDef.location || '', placeholder: 'žiadna', list: 'sdLocs', oninput: (e) => { prefs.sceneDef.location = e.target.value.trim(); saveSd(); } });
+    const sdHost = h('input', { type: 'checkbox', checked: !!prefs.sceneDef.host, onchange: (e) => { prefs.sceneDef.host = e.target.checked; saveSd(); } });
+    const sdCard = h('div', { class: 'card' }, h('h3', {}, 'Nová scéna – zakliknuté vopred'),
+      h('p', { class: 'note-s' }, 'Čo tu zakliknete, bude zakliknuté v každej novej scéne (v scéne to potom môžete zmeniť). Platí pre všetky scenáre na tomto zariadení.'),
+      h('div', { class: 'row' }, h('div', { class: 'lab' }, 'Kamery'), chipEditor(sd, 'cams', 'cameras', { label: 'kamery', onChange: saveSd })),
+      h('div', { class: 'row' }, h('div', { class: 'lab' }, 'Zvuk'), chipEditor(sd, 'sound', 'sound', { label: 'zvuk', onChange: saveSd })),
+      h('div', { class: 'row' }, h('div', { class: 'lab' }, 'Lokácia'), sdLoc), h('datalist', { id: 'sdLocs' }, doc.lists.locations.map((l) => h('option', { value: l }))),
+      h('label', { class: 'chk' }, sdHost, ' Moderátor v každej scéne (postavy označené ako MODERÁTOR)'));
     dialog('Nastavenia', h('div', {},
+      sdCard,
       h('div', { class: 'card' }, h('h3', {}, 'Vzhľad'), seg, h('p', { class: 'note-s', style: 'margin-top:8px' }, 'Automaticky = podľa nastavenia systému (deň svetlý, noc tmavý). Exporty PDF a Word vyzerajú vždy ako tlačený scenár.')),
       h('div', { class: 'card' }, h('h3', {}, 'Groq – kontrola scenára'),
         h('p', { class: 'note-s' }, 'Bezplatný kľúč získate na console.groq.com › API Keys. Kľúč ostáva iba v tomto zariadení.'),
@@ -1607,6 +1624,7 @@
   window.App = { get doc() { return doc; }, cmd: (n) => CMD[n] && CMD[n](), start, render };
   icons();
   (async () => {
+    try { const sd = await Host.prefGet({ key: 'sceneDef' }); if (sd) prefs.sceneDef = Object.assign(prefs.sceneDef, sd); } catch (_) {}
     try { const g = await Host.prefGet({ key: 'groq' }); if (g) { prefs.groqKey = g.key || ''; prefs.groqModel = g.model || prefs.groqModel; } } catch (_) {}
     try { const t = await Host.prefGet({ key: 'theme' }); if (t) applyTheme(t); } catch (_) {}
     try { if (localStorage.getItem('rd.arcOn') && innerWidth > 1100) toggleArc(true); } catch (_) {}
