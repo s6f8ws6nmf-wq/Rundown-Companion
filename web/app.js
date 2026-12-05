@@ -6,7 +6,7 @@
 
   // ---------- icons (monochrome SVG, no emoji) ----------
   const P = {
-    side: 'M3 5h18M3 12h18M3 19h18', check: 'M4 12l5 5L20 6', spark: 'M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6',
+    side: 'M3 5h18M3 12h18M3 19h18', star: 'M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z', check: 'M4 12l5 5L20 6', spark: 'M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6',
     export: 'M12 3v12M7 8l5-5 5 5M5 15v4h14v-4', gear: 'M12 9a3 3 0 100 6 3 3 0 000-6zM19 12l2-1-1-3-2 .3-1.4-1.4.3-2-3-1-1 2h-2l-1-2-3 1 .3 2L5.3 7.3 3.3 7l-1 3 2 1v2l-2 1 1 3 2-.3 1.4 1.4-.3 2 3 1 1-2h2l1 2 3-1-.3-2 1.4-1.4 2 .3 1-3-2-1z',
     list: 'M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01', link: 'M10 14a4 4 0 005.6 0l3-3a4 4 0 00-5.6-5.6l-1 1M14 10a4 4 0 00-5.6 0l-3 3a4 4 0 005.6 5.6l1-1',
     clear: 'M6 6l12 12M4 20h8M9 4h10M14 4l-4 12', x: 'M6 6l12 12M18 6L6 18', up: 'M12 19V5M6 11l6-6 6 6', down: 'M12 5v14M6 13l6 6 6-6',
@@ -745,6 +745,10 @@
   //    → the whole Nextcloud, links /f/<fileid> for the team, previews, uploads to the project folder
   // 2) public share of the project folder (…/s/KÓD) – the older way, still works
   let ncAcc = { server: '', user: '', key: '' };
+  // favourite Nextcloud folders (e.g. one folder per scenario), remembered on this device
+  let ncFav = [];
+  const ncFavSave = () => Host.prefSet({ key: 'ncFav', value: ncFav }).catch(() => {});
+  const ncFavName = (path) => path.split('/').filter(Boolean).pop() || 'Nextcloud';
   const ncUserMode = () => !!(ncAcc.server && ncAcc.user && ncAcc.key);
   const ncServer = () => ncAcc.server.trim().replace(/\/+$/, '').replace(/\/index\.php$/, '');
   const ncReady = () => (ncUserMode() && !!doc.nextcloud.dir) || !!doc.nextcloud.url;
@@ -907,6 +911,25 @@
     const projBtn = ncUserMode() ? h('button', { title: 'Sem sa budú nahrávať fotky pridané do scenára a tu sa prehliadač otvorí', onclick: () => { doc.nextcloud.dir = dir; commit(doc); projBtn.classList.add('on'); toast('Priečinok projektu: ' + dir); } }, ico('folder', 'Priečinok projektu')) : null;
     const web = h('button', { title: 'Otvoriť v prehliadači', onclick: () => Host.openUrl({ url: ncLink({ folder: true, path: dir, name: '' }) }) }, ico('open'));
     const gear = h('button', { title: 'Prihlásenie do Nextcloudu', onclick: () => ncSetup(() => openNextcloud(opts)) }, ico('gear'));
+    const favs = h('div', { class: 'nc-favs' });
+    const drawFavs = () => {
+      favs.innerHTML = ''; if (!ncUserMode()) { favs.hidden = true; return; }
+      const list = ncFav.slice(); if (doc.nextcloud.dir && !list.some((f) => f.path === doc.nextcloud.dir)) list.unshift({ path: doc.nextcloud.dir, name: ncFavName(doc.nextcloud.dir), proj: true });
+      favs.hidden = !list.length;
+      favs.append(h('span', { class: 'lab' }, ico('star'), 'Obľúbené'));
+      for (const f of list) {
+        const c = h('span', { class: 'chip' + (f.path === dir ? ' on' : ''), role: 'button', title: f.path + (f.proj ? ' – priečinok tohto scenára' : ''), onclick: (e) => { if (!e.target.classList.contains('cx')) load(f.path); } }, (f.proj ? '◆ ' : '') + f.name);
+        if (!f.proj) c.append(h('span', { class: 'cx', title: 'Odobrať z obľúbených', onclick: () => { ncFav = ncFav.filter((x) => x.path !== f.path); ncFavSave(); drawFavs(); upFav(); } }, '×'));
+        favs.append(c);
+      }
+      icons(favs);
+    };
+    const favBtn = ncUserMode() ? h('button', { title: 'Pridať tento priečinok do obľúbených / odobrať', onclick: () => {
+      const i = ncFav.findIndex((f) => f.path === dir);
+      if (i >= 0) ncFav.splice(i, 1); else ncFav.push({ path: dir, name: ncFavName(dir) });
+      ncFavSave(); drawFavs(); upFav(); toast(i >= 0 ? 'Odobraté z obľúbených.' : 'Pridané do obľúbených: ' + ncFavName(dir));
+    } }, ico('star')) : null;
+    const upFav = () => { if (favBtn) favBtn.classList.toggle('on', ncFav.some((f) => f.path === dir)); };
     const upd = () => {
       const ph = [...sel.values()].filter((x) => !x.folder && ncIsImg(x)).length;
       addPhotos.disabled = !ph || !opts.onPhotos; addPhotos.textContent = ph ? `Pridať ${ph} ${ph === 1 ? 'fotku' : ph < 5 ? 'fotky' : 'fotiek'}` : 'Pridať fotky';
@@ -916,6 +939,7 @@
       dir = d || '/'; sel.clear(); upd();
       try { localStorage.setItem(key, dir); } catch (_) {}
       if (projBtn) projBtn.classList.toggle('on', doc.nextcloud.dir === dir);
+      upFav(); drawFavs();
       crumbs.innerHTML = '';
       const parts = dir.split('/').filter(Boolean);
       crumbs.append(h('button', { onclick: () => load('/') }, ico('cloud', ncUserMode() ? 'Nextcloud' : 'Projekt')));
@@ -976,8 +1000,8 @@
     });
     if (!opts.onLinks || opts.pickOne) curLink.hidden = true;
     dialog('Nextcloud', h('div', { class: 'nc' },
-      h('div', { class: 'nc-bar' }, crumbs, h('span', { class: 'grow' }), projBtn, upBtn, curLink, web, gear),
-      grid, upl,
+      h('div', { class: 'nc-bar' }, crumbs, h('span', { class: 'grow' }), favBtn, projBtn, upBtn, curLink, web, gear),
+      favs, grid, upl,
       h('div', { class: 'btns nc-foot' }, opts.onPhotos ? addPhotos : null, opts.onLinks ? addLinks : null, status, h('span', { class: 'grow' }),
         h('span', { class: 'note-s' }, 'Klik = označiť · priečinok otvoríte klikom'), h('button', { onclick: closeDialog }, 'Zavrieť'))), true);
     load(dir);
@@ -1552,8 +1576,24 @@
       h('div', { class: 'row' }, h('div', { class: 'lab' }, 'Zvuk'), chipEditor(sd, 'sound', 'sound', { label: 'zvuk', onChange: saveSd })),
       h('div', { class: 'row' }, h('div', { class: 'lab' }, 'Lokácia'), sdLoc), h('datalist', { id: 'sdLocs' }, doc.lists.locations.map((l) => h('option', { value: l }))),
       h('label', { class: 'chk' }, sdHost, ' Moderátor v každej scéne (postavy označené ako MODERÁTOR)'));
+    const ncCard = h('div', { class: 'card' });
+    const drawNc = () => {
+      ncCard.innerHTML = '';
+      ncCard.append(h('h3', {}, 'Nextcloud'),
+        h('p', { class: 'note-s' }, ncAcc.server && ncAcc.user ? `Prihlásený: ${ncAcc.user} · ${ncAcc.server.replace(/^https?:\/\//, '')}` : 'Nie ste prihlásený. Zadajte adresu servera, meno a heslo – potom vyberáte fotky a súbory priamo z Nextcloudu.'),
+        h('div', { class: 'btns' },
+          h('button', { class: ncAcc.server ? '' : 'pri', onclick: () => ncSetup(() => openSettings()) }, ico('gear', ncAcc.server ? 'Zmeniť prihlásenie' : 'Prihlásiť')),
+          ncAcc.server ? h('button', { onclick: () => openNextcloud({}) }, ico('cloud', 'Prehliadať')) : null));
+      if (ncFav.length) {
+        const fl = h('div', { class: 'chips', style: 'margin-top:8px' });
+        for (const f of ncFav) fl.append(h('span', { class: 'chip on', title: f.path }, f.name, h('span', { class: 'cx', title: 'Odobrať z obľúbených', onclick: () => { ncFav = ncFav.filter((x) => x.path !== f.path); ncFavSave(); drawNc(); } }, '×')));
+        ncCard.append(h('div', { class: 'lab', style: 'margin-top:10px' }, 'Obľúbené priečinky'), fl);
+      } else ncCard.append(h('p', { class: 'note-s', style: 'margin-top:8px' }, 'Obľúbené priečinky pridáte hviezdičkou v prehliadači Nextcloudu (napr. priečinok každého scenára).'));
+      icons(ncCard);
+    };
+    drawNc();
     dialog('Nastavenia', h('div', {},
-      sdCard,
+      sdCard, ncCard,
       h('div', { class: 'card' }, h('h3', {}, 'Vzhľad'), seg, h('p', { class: 'note-s', style: 'margin-top:8px' }, 'Automaticky = podľa nastavenia systému (deň svetlý, noc tmavý). Exporty PDF a Word vyzerajú vždy ako tlačený scenár.')),
       h('div', { class: 'card' }, h('h3', {}, 'Groq – kontrola scenára'),
         h('p', { class: 'note-s' }, 'Bezplatný kľúč získate na console.groq.com › API Keys. Kľúč ostáva iba v tomto zariadení.'),
@@ -1624,6 +1664,7 @@
   window.App = { get doc() { return doc; }, cmd: (n) => CMD[n] && CMD[n](), start, render };
   icons();
   (async () => {
+    try { const f = await Host.prefGet({ key: 'ncFav' }); if (Array.isArray(f)) ncFav = f; } catch (_) {}
     try { const sd = await Host.prefGet({ key: 'sceneDef' }); if (sd) prefs.sceneDef = Object.assign(prefs.sceneDef, sd); } catch (_) {}
     try { const g = await Host.prefGet({ key: 'groq' }); if (g) { prefs.groqKey = g.key || ''; prefs.groqModel = g.model || prefs.groqModel; } } catch (_) {}
     try { const t = await Host.prefGet({ key: 'theme' }); if (t) applyTheme(t); } catch (_) {}

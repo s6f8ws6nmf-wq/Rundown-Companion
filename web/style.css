@@ -498,3 +498,7 @@ body.arc-on #arcPanel{display:block}
 .card label.chk{display:flex;gap:8px;align-items:center;font-size:13px;margin-top:8px}
 .card .row{display:grid;grid-template-columns:90px 1fr;gap:8px;align-items:start;margin:6px 0}
 .card .row .lab{padding-top:5px}
+.nc-favs{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:-2px 0 10px}
+.nc-favs .lab{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:600;color:var(--mut);margin-right:2px}
+.nc-favs .lab svg{width:14px;height:14px}
+.nc-bar button.on svg{fill:currentColor}
