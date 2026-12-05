@@ -648,7 +648,7 @@
     if (photos) {
       const list = b.media.filter((m) => m.kind === 'photo');
       if (list.length) {
-        const g = h('div', { class: 'media' });
+        const g = h('div', { class: 'media' + (list.length === 1 ? ' one' : '') });
         for (const m of list) g.append(h('div', { class: 'ph', draggable: 'true', 'data-mid': m.id,
           ondragstart: (e) => { e.dataTransfer.setData('text/x-rd-photo', b.id + '|' + m.id); e.dataTransfer.effectAllowed = 'move'; e.currentTarget.classList.add('drag'); },
           ondragend: (e) => e.currentTarget.classList.remove('drag'),

@@ -1,10 +1,10 @@
 {
- "version": "1.2.7",
- "notes": "• Scéna: väčšie pole „Čo sa v scéne deje“, Poznámka a vlastné polia oddelené – lepšie sa do nich kliká\n• O aplikácii: vývojár CREATIVISION s.r.o. a kontakt domansky@creativision.sk\n• Horná lišta: Import a Export spolu (Export farebne), Archív iba v paneli vľavo\n• Farba hlavičky scenára (Úvod a hlavička): modrá, hnedá, bordová… alebo vlastná; platí pre PDF aj Word a zapamätá sa pre reláciu\n• iPhone/iPad: Nastavenia › Skontrolovať aktualizácie\n• Postavy: pole „Potrebujeme počuť“ – otázky pre synchróny; blok SYNCHRÓNY ich preberá automaticky (box pre každú postavu)\n• Opravená aktualizácia: ponúkne sa až vtedy, keď je nová verzia naozaj pripravená na stiahnutie (už sa nebude pýtať stále dookola)\n• Zdieľanie: odkaz pre iPhone a prehliadač – celý scenár (aj s úpravami), iba deň alebo iba scéna; Wi‑Fi aj internet, QR kód, zmeny naživo\n• Nextcloud v Nastaveniach, obľúbené priečinky (hviezdička)\n• Export: kamery, zvuk a postavy s fotkami ako štítky\n• Nastavenia › Nová scéna: zakliknuté vopred",
+ "version": "1.2.8",
+ "notes": "• Jedna fotka v scéne sa už neoreže – v appke aj v exporte (PDF, Word)\n• Scéna: väčšie pole „Čo sa v scéne deje“, Poznámka a vlastné polia oddelené – lepšie sa do nich kliká\n• O aplikácii: vývojár CREATIVISION s.r.o. a kontakt domansky@creativision.sk\n• Horná lišta: Import a Export spolu (Export farebne), Archív iba v paneli vľavo\n• Farba hlavičky scenára (Úvod a hlavička): modrá, hnedá, bordová… alebo vlastná; platí pre PDF aj Word a zapamätá sa pre reláciu\n• iPhone/iPad: Nastavenia › Skontrolovať aktualizácie\n• Postavy: pole „Potrebujeme počuť“ – otázky pre synchróny; blok SYNCHRÓNY ich preberá automaticky (box pre každú postavu)\n• Opravená aktualizácia: ponúkne sa až vtedy, keď je nová verzia naozaj pripravená na stiahnutie (už sa nebude pýtať stále dookola)\n• Zdieľanie: odkaz pre iPhone a prehliadač – celý scenár (aj s úpravami), iba deň alebo iba scéna; Wi‑Fi aj internet, QR kód, zmeny naživo\n• Nextcloud v Nastaveniach, obľúbené priečinky (hviezdička)\n• Export: kamery, zvuk a postavy s fotkami ako štítky\n• Nastavenia › Nová scéna: zakliknuté vopred",
  "ios": {
   "version": "1.2",
-  "build": 10,
+  "build": 11,
   "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-  "notes": "Farba hlavičky scenára podľa výberu, Potrebujeme počuť pri postavách, Skontrolovať aktualizácie v Nastaveniach."
+  "notes": "Jedna fotka v scéne sa neoreže, väčšie pole „Čo sa v scéne deje“."
  }
 }

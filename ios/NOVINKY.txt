@@ -1,3 +1,6 @@
+Verzia 1.2 (build 11)
+• Jedna fotka v scéne sa neoreže
+
 Verzia 1.2 (build 10)
 • Väčšie pole „Čo sa v scéne deje“
 

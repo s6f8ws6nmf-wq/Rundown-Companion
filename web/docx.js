@@ -245,9 +245,9 @@
           const per = Math.min(3, photos.length);
           const each = photos.length === 1 ? Math.round(width * 0.6) : Math.floor(width / per) - 160;
           const ims = [];
-          for (const m of photos) { const im = await prepImage(await srcOf(m), 110 / 76); if (im) ims.push(im); }
+          for (const m of photos) { const im = await prepImage(await srcOf(m), photos.length === 1 ? 0 : 110 / 76); if (im) ims.push(im); }   // one photo = not cropped
           if (!ims.length) return '';
-          if (!captions) return para(ims.map((im) => drawing(im, each, 9999) + run('  ')).join(''), { before: 60, after: 60 });
+          if (!captions) return para(ims.map((im) => drawing(im, each, ims.length === 1 ? 6000 : 9999) + run('  ')).join(''), { before: 60, after: 60 });
           const cw = Math.floor(width / per), rws = [];
           for (let i = 0; i < ims.length; i += per) {
             const cs = [];

@@ -546,3 +546,4 @@ body.remote #btnExport{border-radius:10px!important}
 .blk.act .subs{margin-top:18px;gap:12px;padding-top:12px;border-top:1px dashed var(--line)}
 .blk.act .sub .rt.small{min-height:2.4em;padding:5px 8px;margin:2px 0 0;border:1px solid var(--line2);background:var(--soft)}
 .blk.act .subadd{margin-top:4px}
+.media.one .ph img{width:auto;height:auto;max-width:220px;max-height:160px;object-fit:contain}
