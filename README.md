@@ -13,10 +13,19 @@ scenár s logmi z výroby (PDF s tretím stĺpcom LOG).
 - Export PDF a Word (.docx pre Pages) vo vzhľade scenára NA NOŽE, `.rundown` pre TC Logger, text pre Clauda.
 - Svetlý, tmavý a automatický vzhľad.
 
-## Stiahnutie
-- Mac: https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest (DMG Intel / Apple Silicon).
-  Prvé spustenie: pravý klik › Otvoriť (ak „je poškodená“: `xattr -cr "/Applications/Rundown Companion.app"`).
-- iPhone/iPad: `.ipa` z rovnakej stránky, inštalácia cez Sideloadly.
+## Inštalácia na Mac (bez upozornenia „neoverený vývojár“)
+Otvorte Terminál a vložte:
+```bash
+bash -c "$(curl -fsSL https://raw.githubusercontent.com/s6f8ws6nmf-wq/Rundown-Companion/main/install.sh)"
+```
+Skript stiahne správnu verziu (Intel / Apple Silicon), dá ju do Aplikácií a spustí. Rovnako Timecode Logger:
+```bash
+bash -c "$(curl -fsSL https://raw.githubusercontent.com/s6f8ws6nmf-wq/Rundown-Companion/main/install.sh)" _ tc
+```
+Ďalšie verzie sa nainštalujú samy z aplikácie (Aktualizovať teraz).
+Ručne: DMG z https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest – prvé spustenie pravý klik › Otvoriť.
+
+iPhone/iPad: `Rundown-Companion.ipa` z tej istej stránky, inštalácia cez Sideloadly.
 
 ## Claude
 Claude sa nepripája cez API. V appke tlačidlo **Claude** skopíruje scenár s pokynmi, odpoveď sa vloží späť.

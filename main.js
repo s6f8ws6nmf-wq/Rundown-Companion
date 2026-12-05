@@ -266,10 +266,54 @@ async function checkUpdate(manual) {
     const r = await net.fetch(UPDATE_URL + '?t=' + Date.now()); const v = await r.json();
     const newer = String(v.version).split('.').map(Number).some((n, i, a) => { const o = PKG.version.split('.').map(Number); for (let k = 0; k < a.length; k++) { if ((a[k] || 0) !== (o[k] || 0)) return (a[k] || 0) > (o[k] || 0); } return false; });
     if (newer) {
-      const b = await dialog.showMessageBox({ message: `Je dostupná nová verzia ${v.version}`, detail: (v.notes || '') + '\n\nStiahnite DMG pre svoj Mac (Intel alebo Apple Silicon) a nahraďte appku v Aplikáciách.', buttons: ['Stiahnuť', 'Neskôr'], defaultId: 0 });
-      if (b.response === 0) shell.openExternal(RELEASES);
+      const b = await dialog.showMessageBox({ message: `Je dostupná nová verzia ${v.version}`, detail: (v.notes || '') + '\n\nAplikácia sa sama stiahne, nainštaluje a znova spustí – bez upozornenia na neovereného vývojára.', buttons: ['Aktualizovať teraz', 'Neskôr'], defaultId: 0, cancelId: 1 });
+      if (b.response === 0) installUpdate(v).catch((e) => {
+        dialog.showMessageBox({ type: 'warning', message: 'Aktualizácia zlyhala.', detail: e.message + '\n\nMôžete stiahnuť novú verziu ručne.', buttons: ['Otvoriť stránku', 'Zavrieť'] }).then((x) => { if (x.response === 0) shell.openExternal(RELEASES); });
+      });
     } else if (manual) dialog.showMessageBox({ message: 'Máte najnovšiu verziu.', detail: PKG.version });
   } catch (e) { if (manual) dialog.showMessageBox({ message: 'Aktualizácie sa nepodarilo overiť.', detail: e.message }); }
+}
+// download the ZIP (files written by the app have no quarantine flag), replace the .app after quitting, start the new one
+async function installUpdate(v) {
+  const { execFile, spawn } = require('child_process');
+  const run = (cmd, args) => new Promise((res, rej) => execFile(cmd, args, (e, so, se) => (e ? rej(new Error(se || e.message)) : res(so))));
+  const appPath = path.resolve(app.getPath('exe'), '..', '..', '..');
+  if (process.platform !== 'darwin' || !appPath.endsWith('.app')) throw new Error('Aplikácia nebeží z balíka .app.');
+  if (appPath.startsWith('/Volumes/')) throw new Error('Aplikácia beží priamo z DMG – najprv ju presuňte do priečinka Aplikácie.');
+  fs.accessSync(path.dirname(appPath), fs.constants.W_OK);
+  for (const w of BrowserWindow.getAllWindows()) w.webContents.send('rd:event', 'menu', 'save');
+  const url = `https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion-${process.arch === 'arm64' ? 'AppleSilicon' : 'Intel'}.zip`;
+  const work = fs.mkdtempSync(path.join(app.getPath('temp'), 'rdc-update-'));
+  const zip = path.join(work, 'update.zip');
+  const w0 = BrowserWindow.getAllWindows()[0];
+  const res = await net.fetch(url);
+  if (!res.ok || !res.body) throw new Error('Sťahovanie zlyhalo (HTTP ' + res.status + ').');
+  const total = Number(res.headers.get('content-length')) || 0;
+  const out = fs.createWriteStream(zip); let got = 0;
+  const reader = res.body.getReader();
+  for (;;) {
+    const { done, value } = await reader.read(); if (done) break;
+    got += value.length;
+    if (!out.write(Buffer.from(value))) await new Promise((r) => out.once('drain', r));
+    if (total && w0 && !w0.isDestroyed()) w0.setProgressBar(got / total);
+  }
+  await new Promise((r) => out.end(r));
+  if (total && got < total) throw new Error('Sťahovanie sa prerušilo.');
+  const dest = path.join(work, 'new'); fs.mkdirSync(dest);
+  await run('/usr/bin/ditto', ['-x', '-k', zip, dest]);
+  const newApp = path.join(dest, 'Rundown Companion.app');
+  if (!fs.existsSync(path.join(newApp, 'Contents', 'MacOS'))) throw new Error('Stiahnutý balík je neúplný.');
+  await run('/usr/bin/xattr', ['-cr', newApp]).catch(() => {});
+  if (w0 && !w0.isDestroyed()) w0.setProgressBar(-1);
+  const q = (p) => "'" + p.replace(/'/g, "'\\''") + "'";
+  const script = path.join(work, 'install.sh');
+  fs.writeFileSync(script, ['#!/bin/sh', `while kill -0 ${process.pid} 2>/dev/null; do sleep 0.3; done`, `rm -rf ${q(appPath + '.old')}`,
+    `if mv ${q(appPath)} ${q(appPath + '.old')} && mv ${q(newApp)} ${q(appPath)}; then rm -rf ${q(appPath + '.old')}; else [ -d ${q(appPath)} ] || mv ${q(appPath + '.old')} ${q(appPath)}; fi`,
+    `open ${q(appPath)}`, `rm -rf ${q(work)}`].join('\n') + '\n', { mode: 0o755 });
+  await new Promise((r) => setTimeout(r, 1200));          // let the editors save
+  await dialog.showMessageBox({ type: 'info', buttons: ['Reštartovať'], message: `Verzia ${v.version} je pripravená.`, detail: 'Aplikácia sa zavrie a o chvíľu sa spustí nová verzia.' });
+  spawn('/bin/sh', [script], { detached: true, stdio: 'ignore' }).unref();
+  app.quit();
 }
 
 // ---------- app ----------
