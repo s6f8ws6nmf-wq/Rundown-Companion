@@ -48,6 +48,7 @@ POSTAVY:
 - Peter (45) – majiteľ: bývalý vodič autobusu, …
 - Fero (54) – kuchár – NEÚČINKUJE
 - Maťo – MODERÁTOR
+- ČAŠNÍČKA – VEDĽAJŠIA: príde iba na večeru   (vedľajšia postava: bez fotky, iba názov a popis)
 - Patrícia (35) – majiteľka
   potrebujeme počuť:        (otázky pre synchróny – odrážky odsadené)
     - kaviareň – jej sen; prečo reštaurácia

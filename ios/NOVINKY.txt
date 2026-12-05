@@ -1,3 +1,9 @@
+Verzia 1.4 (build 15)
+• Dispozície (zraz, presuny s km, program, ubytovanie; PDF a Excel)
+• Rekvizity
+• Delenie štábu zo scény, vedľajšie postavy, avatar, video ako ikona Play
+• Opravené okná na zadanie textu a mazanie dní
+
 Verzia 1.3 (build 14)
 • Import a Export medzi Zdieľať a Nastaveniami
 

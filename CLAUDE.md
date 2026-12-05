@@ -13,6 +13,12 @@ macOS 11.7 Big Sur → Electron 32.3.3. iPhone/iPad iOS 16+, sideload cez Sidelo
   **Kópia je v Timecode Loggeri (`src/rundown-model.js`) – pri zmene formátu skopírovať.**
 - Fotky: `media[].crop = {r (pomer, 0 = celá), x, y (0–1 posun), z (priblíženie)}`, bez `crop` = automaticky (`RD.cropOf`: 1 fotka celá,
   viac = 110:76 zo stredu). `RD.cropRect` = výrez v pixeloch (docx canvas); v appke/PDF CSS cover + object-position + scale (rovnaký výsledok).
+- Dispozície: `web/disp.js` (`RDDisp`) – `p.dispo` (`normDispo` v model.js): hlavička, kontakty, základňa, dni (`dayId` = deň scenára
+  alebo vlastný deň), odchody (zraz = príchod − jazda, príchod = začiatok výroby − rezerva), vlastné riadky (`after` = id scény/''/'end'),
+  návrat, ubytovanie (ďalší deň vyráža z neho). Trasy: Nominatim (1 req/s, User-Agent) + OSRM, cache v localStorage `rd.geo`/`rd.route`;
+  v cloude sú tieto hosty blokované → testovať s mock `Host.http`. Export `html()` (PDF) a `xlsx()` (cez `RDDocx.zip`).
+- Rekvizity `p.props[{name,qty,block,who,note,done}]` (`RD.propsList`), vedľajšie postavy `q.minor`, avatar `RD.photoOf`.
+  Zmazané dni/bloky v `p.gone` (inak ich `merge` so staršou kópiou vráti).
 - `web/print.js` – PDF vzhľad scenára; s `logs:true` tretí stĺpec LOG Z VÝROBY. Kópia v TC Loggeri `src/rundown-print.js`.
 - `web/docx.js` – Word (OOXML ručne, poradie elementov rPr/pPr je dôležité). `web/ai.js` – Claude prompt, Groq (kontrola,
   `groqConvert` po častiach s čakaním na limit 429, `groqAdapt`), vzor z archívu `refText`.

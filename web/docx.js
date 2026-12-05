@@ -188,31 +188,33 @@
       if (p.place.text) body.push(rich(p.place.text));
     }
     const pageBreak = () => body.push('<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="auto"/></w:pPr><w:r><w:rPr><w:sz w:val="2"/></w:rPr><w:br w:type="page"/></w:r></w:p>');
-    // ----- POSTAVY -----
-    if (p.people.length || p.peopleNote) {
+    // ----- POSTAVY ----- (vedľajšie postavy without photos in a short list)
+    const mainP = p.people.filter((q) => !q.minor), minorP = p.people.filter((q) => q.minor && q.name);
+    if (mainP.length || p.peopleNote || minorP.length) {
       pageBreak();
       body.push(para(run('POSTAVY', { b: true, color: 'FFFFFF', sz: 24 }), { shd: NAVY, after: 120, keepNext: true }));
-      if (p.people.length) {
+      if (mainP.length) {
         const cw = Math.floor(W / 5), rows = [];
-        for (let i = 0; i < p.people.length; i += 5) {
+        for (let i = 0; i < mainP.length; i += 5) {
           const pics = [], names = [];
           for (let k = 0; k < 5; k++) {
-            const q = p.people[i + k];
-            const im = q && q.photo ? await prepImage(q.photo, 4 / 5) : null;
+            const q = mainP[i + k];
+            const im = q ? await prepImage(RD.photoOf(q), 4 / 5) : null;
             pics.push(cell(cw, para(im ? drawing(im, cw - 260, 2300) : '', { align: 'center', after: 0 }), { vAlign: 'center' }));
-            names.push(q ? cell(cw, para(run(q.name.toUpperCase() + (q.age ? ` (${q.age})` : ''), { b: true, color: 'FFFFFF', sz: 18, s: q.absent }), { align: 'center', after: 0 }) + para(run(q.absent ? 'NEÚČINKUJE' : q.role || '', { color: 'DFE5EF', sz: 14 }), { align: 'center', after: 0 }), { fill: NAVY }) : cell(cw, para('')));
+            names.push(q ? cell(cw, para(run(q.name.toUpperCase() + (q.age ? ` (${q.age})` : ''), { b: true, color: 'FFFFFF', sz: 18, s: q.absent }), { align: 'center', after: 0 }) + para(run(q.absent ? 'NEÚČINKUJE' : q.role || '', { color: 'DFE5EF', sz: 14 }), { align: 'center', after: 0 }) + ((q.videos || []).length ? para(q.videos.map((v, vi) => `<w:hyperlink r:id="${relLink(v.url)}">${run('▶ VIDEO' + (q.videos.length > 1 ? ' ' + (vi + 1) : ''), { b: true, color: 'FF4D5E', sz: 15 })}</w:hyperlink>`).join(run('  ', { sz: 15 })), { align: 'center', after: 0 }) : ''), { fill: NAVY }) : cell(cw, para('')));
           }
           rows.push(row(pics), row(names));
         }
         body.push(table([cw, cw, cw, cw, cw], rows));
-        const withDesc = p.people.filter((q) => q.desc || q.story || q.absent || q.hear);
+        const withDesc = mainP.filter((q) => q.desc || q.story || q.absent || q.hear);
         if (withDesc.length) {
           const half = Math.ceil(withDesc.length / 2), cw2 = Math.floor(W / 2);
           const col = (list) => list.map((q) => para(run(q.name.toUpperCase() + (q.age ? ` (${q.age})` : '') + (q.role ? ' – ' + q.role : ''), { b: true, s: q.absent }), { after: 20, keepNext: true }) +
-            rich(q.desc, { s: q.absent, sz: 18 }) + (q.story ? para(run(`Pozícia v príbehu: „${q.story}“.`, { red: true, b: true, sz: 18 }), { after: 120 }) : '') + (q.hear && RD.htmlToText(q.hear).trim() ? para(run('POTREBUJEME POČUŤ:', { b: true, sz: 15, color: NAVY }), { before: 40, after: 0, keepNext: true }) + rich(q.hear, { sz: 17 }) : '') + (q.absent ? para(run('NEBUDE ÚČINKOVAŤ', { red: true, b: true, sz: 18 }), { after: 120 }) : para('', { after: 80 }))).join('');
+            rich(q.desc, { s: q.absent, sz: 18 }) + (q.story ? para(run('POZNÁMKA: ', { red: true, b: true, sz: 18 }) + run(q.story, { red: true, b: true, sz: 18 }), { after: 120 }) : '') + (q.hear && RD.htmlToText(q.hear).trim() ? para(run('POTREBUJEME POČUŤ:', { b: true, sz: 15, color: NAVY }), { before: 40, after: 0, keepNext: true }) + rich(q.hear, { sz: 17 }) : '') + (q.absent ? para(run('NEBUDE ÚČINKOVAŤ', { red: true, b: true, sz: 18 }), { after: 120 }) : para('', { after: 80 }))).join('');
           body.push(table([cw2, W - cw2], [row([cell(cw2, col(withDesc.slice(0, half)), { fill: 'F4F5F7' }), cell(W - cw2, col(withDesc.slice(half)) || para(''), { fill: 'F4F5F7' })])]));
         }
       }
+      if (minorP.length) body.push(table([W], [row([cell(W, para(run('VEDĽAJŠIE POSTAVY', { b: true, color: NAVY, sz: 16 }), { after: 20 }) + minorP.map((q) => para(run(q.name.toUpperCase(), { b: true, sz: 18, s: q.absent }) + (RD.htmlToText(q.desc || '').trim() ? run(' – ' + RD.htmlToText(q.desc).replace(/\s+/g, ' ').trim(), { sz: 18, s: q.absent }) : ''), { after: 20 })).join(''))])]));
       if (p.peopleNote) body.push(table([W], [row([cell(W, rich(p.peopleNote, { sz: 18 }))])]));
     }
     // ----- days -----
@@ -222,7 +224,7 @@
       if (!d.blocks.length && !opts.day) continue;
       pageBreak();
       const rows = [];
-      rows.push(row([cell(W, para(run(d.label + (d.title ? ' – ' + d.title : ''), { b: true, color: 'FFFFFF', sz: 34 }), { after: 0, keepNext: true }) + (d.date ? para(run(RD.fmtDate(d.date), { b: true, color: LIGHT, sz: 18 }), { after: 0 }) : ''), { span: 2, fill: NAVY })]));
+      rows.push(row([cell(W, para(run(d.label + (d.title ? ' – ' + d.title : ''), { b: true, color: 'FFFFFF', sz: 24 }), { after: 0, keepNext: true }) + (d.date ? para(run(RD.fmtDate(d.date), { b: true, color: LIGHT, sz: 18 }), { after: 0 }) : ''), { span: 2, fill: NAVY })]));
       const map = RD.crewMap(d);
       for (const b of d.blocks) {
         const info = map.get(b.id);
@@ -235,7 +237,7 @@
           let ppl = '';
           for (const id of xb.people || []) {
             const q = p.people.find((z) => z.id === id); if (!q) continue;
-            const im = q.photo ? await prepImage(q.photo, 1, true, true) : null;
+            const im = await prepImage(RD.photoOf(q), 1, true, true);
             ppl += (im ? drawing(im, 230, 230) : '') + run(` ${q.name.toUpperCase()} `, { b: true, sz: 15, chip: true }) + sp;
           }
           return (r ? para(r, { after: 40, line: 300 }) : '') + (ppl ? para(ppl, { after: 40, line: 300 }) : '');
@@ -284,7 +286,7 @@
           rows.push(row([cell(W, para(run(b.title || 'SYNCHRÓNY', { b: true, color: 'FFFFFF', sz: 30 }), { after: 0 }), { span: 2, fill: NAVY })]));
           const cw = Math.floor(W / 2), items = RD.syncItems(p, b);
           for (let i = 0; i < items.length; i += 2) {
-            const cs = [0, 1].map((k) => { const it = items[i + k]; return cell(cw, it ? para(run((it.name || '').toUpperCase(), { b: true, color: NAVY, sz: 22 }) + (it.sub ? run(' - ' + it.sub, { b: true, color: NAVY, sz: 22 }) : ''), { after: 40, keepNext: true }) + rich(it.text) : para(''), { fill: it ? 'EEF0F3' : null }); });
+            const cs = [0, 1].map((k) => { const it = items[i + k]; return cell(cw, it ? para(run((it.name || '').toUpperCase(), { b: true, color: NAVY, sz: 20 }) + (it.sub ? run(' - ' + it.sub, { b: true, color: NAVY, sz: 20 }) : ''), { after: 40, keepNext: true }) + rich(it.text) : para(''), { fill: it ? 'EEF0F3' : null }); });
             rows.push(row([cell(W, table([cw, W - cw], [row(cs)]) + para('', { after: 0, line: 20 }), { span: 2 })]));
           }
           continue;
@@ -293,17 +295,17 @@
         const picsXml = await picRow(photos, b.type === 'note' ? W : L, false);
         if (b.type === 'note') { rows.push(row([cell(W, (b.title ? para(run(b.title, { b: true })) : '') + rich(b.text) + picsXml, { span: 2 })])); continue; }
         const fill = info && info.inside && b.crew ? CREW[b.crew] : b.type === 'tmz' ? 'E9E3F4' : null;
-        const titleRuns = (b.type === 'tmz' ? run('PLAYOUT  ', { b: true, color: '6B4FA0', sz: 20 }) : '') + (b.time ? run(b.time + ' – ', { b: true, color: NAVY, sz: 24 }) : '') + run(b.title.toUpperCase(), { b: true, sz: 24 }) + (info && info.inside && b.crew ? run('   ' + RD.crewLabel(b.crew), { b: true, sz: 15, color: '555555' }) : '');
+        const titleRuns = (b.type === 'tmz' ? run('PLAYOUT  ', { b: true, color: '6B4FA0', sz: 20 }) : '') + (b.time ? run(b.time + ' – ', { b: true, color: NAVY, sz: 20 }) : '') + run(b.title.toUpperCase(), { b: true, sz: 20 }) + (info && info.inside && b.crew ? run('   ' + RD.crewLabel(b.crew), { b: true, sz: 15, color: '555555' }) : '');
         let subs = '';
         if (b.note) subs += para(run('POZNÁMKA', { b: true, sz: 14, color: '9CA3AF' }), { before: 80, after: 0, keepNext: true }) + rich(b.note, { sz: 16, color: '6B7280' });
         for (const f of b.fields || []) if (f.text || f.label) subs += para(run((f.label || 'POZNÁMKA').toUpperCase(), { b: true, sz: 14, color: '9CA3AF' }), { before: 80, after: 0, keepNext: true }) + rich(f.text, { sz: 16, color: '6B7280' });
         const left = para(titleRuns, { after: 60, keepNext: true }) + rich(b.text) + subs + picsXml;
         let right = '';
-        if (b.location) right += para(run(b.location.toUpperCase(), { sz: 16, color: '444444' }), { after: 20 });
+        if (b.location) right += para(run(b.location.toUpperCase(), { sz: 18, color: '444444' }), { after: 20 });
         right += await chipsXml(b);
         if (b.type === 'tmz' && b.tmz) { if (b.tmz.source) right += para(/^https?:/.test(b.tmz.source) ? `<w:hyperlink r:id="${relLink(b.tmz.source)}">${run('Súbor: ' + b.tmz.source, { sz: 16, link: true })}</w:hyperlink>` : run('Súbor: ' + b.tmz.source, { sz: 16 })); if (b.tmz.dur) right += para(run('Dĺžka: ' + b.tmz.dur, { sz: 16 })); }
-        if (b.notes) right += rich(b.notes, { sz: 16 });
-        if (b.goal) right += para(run('CIEĽ: ' + b.goal, { b: true, red: true, sz: 16 }), { before: 60 });
+        if (b.notes) right += rich(b.notes, { sz: 18 });
+        if (b.goal) right += para(run('CIEĽ: ' + b.goal, { b: true, red: true, sz: 18 }), { before: 60 });
         for (const l of links) right += para(`<w:hyperlink r:id="${relLink(l.url)}">${run(l.title || l.url, { sz: 16, link: true })}</w:hyperlink>`, { before: 40 });
         if (opts.logs) {
           if (b.status === 'shot') right += para(run('✓ NATOČENÉ', { b: true, color: '2B7A3D', sz: 16 }), { before: 60 });
@@ -314,13 +316,21 @@
       }
       body.push(table([L, R], rows));
     }
+    const pr = opts.day ? [] : RD.propsList(p);
+    if (pr.length) {
+      body.push(para(run('REKVIZITY', { b: true, color: 'FFFFFF', sz: 20 }), { shd: NAVY, before: 240, after: 80, keepNext: true }));
+      const cw = [400, 2900, 700, 2700, 1800, W - 400 - 2900 - 700 - 2700 - 1800];
+      const hd = ['', 'Rekvizita', 'Počet', 'Kedy', 'Kto zabezpečí', 'Poznámka'];
+      body.push(table(cw, [row(hd.map((t, k) => cell(cw[k], para(run(t, { b: true, sz: 16 }), { after: 0 }), { fill: GREY })))].concat(pr.map((r) =>
+        row([r.done ? '✓' : '☐', r.name, r.qty, r.when, r.who, r.note].map((t, k) => cell(cw[k], para(run(t || '', { sz: 18, b: k === 1 }), { after: 0 }))))))));
+    }
 
     const NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"';
     const sect = `<w:sectPr><w:headerReference w:type="default" r:id="rId1"/><w:footerReference w:type="default" r:id="rId2"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="900" w:right="567" w:bottom="850" w:left="567" w:header="340" w:footer="340" w:gutter="0"/></w:sectPr>`;
     const docXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ${NS}><w:body>${body.join('')}${para('')}${sect}</w:body></w:document>`;
     const headerXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:hdr ${NS}>${para(run(p.watermark || '', { b: true, red: true, sz: 15 }), { after: 0 })}</w:hdr>`;
     const footerXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:ftr ${NS}><w:p><w:pPr><w:tabs><w:tab w:val="right" w:pos="10772"/></w:tabs><w:spacing w:after="0"/></w:pPr>${run(opts.footer == null ? RD.footerText(p) : opts.footer, { sz: 15, color: '888888' })}<w:r><w:tab/></w:r>${run('STRANA ', { sz: 15, color: '888888' })}<w:fldSimple w:instr=" PAGE "><w:r><w:rPr><w:sz w:val="15"/><w:color w:val="888888"/></w:rPr><w:t>1</w:t></w:r></w:fldSimple>${run(' z ', { sz: 15, color: '888888' })}<w:fldSimple w:instr=" NUMPAGES "><w:r><w:rPr><w:sz w:val="15"/><w:color w:val="888888"/></w:rPr><w:t>1</w:t></w:r></w:fldSimple></w:p></w:ftr>`;
-    const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:eastAsia="Arial" w:cs="Arial"/><w:sz w:val="19"/><w:szCs w:val="19"/><w:lang w:val="sk-SK"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="40" w:line="252" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style><w:style w:type="table" w:default="1" w:styleId="TableNormal"><w:name w:val="Normal Table"/><w:tblPr><w:tblCellMar><w:left w:w="108" w:type="dxa"/><w:right w:w="108" w:type="dxa"/></w:tblCellMar></w:tblPr></w:style></w:styles>`;
+    const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:eastAsia="Arial" w:cs="Arial"/><w:sz w:val="18"/><w:szCs w:val="18"/><w:lang w:val="sk-SK"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="40" w:line="252" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style><w:style w:type="table" w:default="1" w:styleId="TableNormal"><w:name w:val="Normal Table"/><w:tblPr><w:tblCellMar><w:left w:w="108" w:type="dxa"/><w:right w:w="108" w:type="dxa"/></w:tblCellMar></w:tblPr></w:style></w:styles>`;
     const docRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/header" Target="header1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rId4" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/settings" Target="settings.xml"/>${rels.join('')}</Relationships>`;
     const settings = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:settings xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:updateFields w:val="true"/><w:defaultTabStop w:val="200"/></w:settings>`;
     const types = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="jpeg" ContentType="image/jpeg"/><Default Extension="png" ContentType="image/png"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/word/settings.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml"/><Override PartName="/word/header1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/><Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>`;

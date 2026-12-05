@@ -337,7 +337,7 @@
             const pm = s.bold && /^([A-ZÁČĎÉÍĹĽŇÓÔŔŠŤÚÝŽ][A-ZÁČĎÉÍĹĽŇÓÔŔŠŤÚÝŽ ]+?)(?:\s*\((\d+)\))?\s*(?:[–-]\s*(.*))?$/.exec(t);
             if (pm) { let q = people.find((x) => x.name === pm[1].trim() && (!pm[2] || !x.age || x.age === pm[2]) && !x.desc.length); if (!q) { q = { name: pm[1].trim(), age: pm[2] || '', role: '', desc: [] }; people.push(q); } if (pm[3]) q.role = pm[3].trim(); personCur[col] = q; continue; }
             const q = personCur[col];
-            if (q) { if (/^Pozícia v príbehu/i.test(t)) q.story = t.replace(/^Pozícia v príbehu:\s*/i, '').replace(/^[„"]|[“".]+$/g, ''); else q.desc.push(md(s)); continue; }
+            if (q) { if (/^(Pozícia v príbehu|POZNÁMKA)\s*:/i.test(t)) q.story = t.replace(/^(Pozícia v príbehu|POZNÁMKA)\s*:\s*/i, '').replace(/^[„"]|[“".]+$/g, ''); else q.desc.push(md(s)); continue; }
             if (!isNavy(s.bg)) p.peopleNote += (p.peopleNote ? '\n' : '') + md(s);
             continue;
           }

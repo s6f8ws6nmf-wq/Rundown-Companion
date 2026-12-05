@@ -1,0 +1,314 @@
+// Dispozície (call sheet) – the production plan of every shooting day, built from the scenario:
+// departures (ZRAZ where and when, PRESUN km / time computed from the addresses), the program (scenes, crew split…),
+// own rows (OBED ŠTÁB…), the end of the day, return to the base and lodging. Exports: PDF (HTML) and Excel (.xlsx).
+'use strict';
+(function (root) {
+  const RD = root.RD;
+  const esc = RD.esc;
+
+  // ---------- time ----------
+  const toMin = (t) => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(t || '').trim()); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
+  const fmt = (n) => (n == null ? '' : (() => { n = ((Math.round(n) % 1440) + 1440) % 1440; return `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`; })());
+  const dur = (min) => { min = Math.max(5, Math.ceil(min / 5) * 5); const h = Math.floor(min / 60), m = min % 60; return h ? `${h} h${m ? ` ${m} min` : ''}` : `${m} min`; };
+  const travel = (r) => (r ? `${r.km} km, ${dur(r.min)}` : '');
+  const norm = (a) => String(a || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  const routeKey = (a, b) => norm(a) + ' → ' + norm(b);
+  const plain = (html) => RD.htmlToText ? RD.htmlToText(html || '') : String(html || '');
+
+  // ---------- keep the days in step with the scenario ----------
+  function placeFromHeader(p) {
+    const r = (p.header || []).find((x) => /^MIESTO/i.test(x.label || ''));
+    return r ? plain(RD.mdToHtml ? RD.mdToHtml(r.value) : r.value).replace(/\s+/g, ' ').trim() : '';
+  }
+  function ensure(p, defaults) {
+    if (!p.dispo) {
+      p.dispo = RD.newDispo();
+      p.dispo.placeName = p.title || '';
+      p.dispo.placeAddr = placeFromHeader(p);
+      if (defaults) for (const k of ['client', 'baseName', 'base', 'notice', 'reserve', 'contacts']) if (defaults[k] != null) p.dispo[k] = JSON.parse(JSON.stringify(defaults[k]));
+    }
+    return sync(p);
+  }
+  function newDay(sd) {
+    return { id: RD.rid('x'), dayId: sd ? sd.id : '', label: sd ? '' : 'INŠTALÁCIA TECHNIKY', date: '', start: '', end: '',
+      departs: [{ id: RD.rid('g'), time: '', who: '', vehicle: '', fromName: '', from: '', toName: '', to: '', arrive: '', route: null }],
+      ret: null, retName: '', retTo: '', retRoute: null, rows: [], who: {}, hide: [], lodging: [], m: 0 };
+  }
+  // every scenario day with scenes gets its own dispozície day (in the scenario order); own days (installation…) stay where they are
+  function sync(p) {
+    const D = p.dispo; let changed = false;
+    const alive = new Set(p.days.map((d) => d.id));
+    const before = D.days.length;
+    D.days = D.days.filter((x) => !x.dayId || alive.has(x.dayId));
+    if (D.days.length !== before) changed = true;
+    let at = -1;
+    for (const d of p.days) {
+      if (!d.blocks.length) continue;
+      let i = D.days.findIndex((x) => x.dayId === d.id);
+      if (i < 0) { i = at + 1; while (i < D.days.length && !D.days[i].dayId) i++; D.days.splice(i, 0, newDay(d)); changed = true; }
+      at = Math.max(at, i);
+    }
+    return changed;
+  }
+
+  // ---------- the plan (what is shown and exported) ----------
+  const SKIP = { band: 1, note: 1, tmz: 1 };
+  function programOf(p, x, sd) {
+    const out = [];
+    if (!sd) return out;
+    const map = RD.crewMap(sd);
+    for (const b of sd.blocks) {
+      if (SKIP[b.type]) continue;
+      const info = map.get(b.id) || {};
+      let text = '', sub = '';
+      if (b.type === 'split') {
+        text = 'DELENIE ŠTÁBU';
+        sub = (b.crews || []).map((c) => `ŠTÁB ${c.id}${c.name ? ' – ' + c.name : ''}${c.who ? ': ' + c.who : ''}`).join('\n');
+      } else if (b.type === 'merge') text = 'ZLÚČENIE ŠTÁBU';
+      else if (b.type === 'sync') { text = b.title || 'SYNCHRÓNY'; const n = RD.syncItems(p, b).map((i) => i.name).filter(Boolean); if (n.length) sub = n.join(', '); }
+      else {
+        text = (info.inside && b.crew ? `ŠTÁB ${b.crew} – ` : '') + (b.title || '(scéna bez názvu)');
+        if (b.location) sub = b.location;
+      }
+      const auto = b.type === 'split' ? '' : info.inside && b.crew && info.split ? ((info.split.crews || []).find((c) => c.id === b.crew) || {}).who || '' : '';
+      out.push({ kind: 'scene', id: b.id, block: b, time: b.time || '', text, sub, who: x.who[b.id] != null ? x.who[b.id] : auto, hidden: x.hide.includes(b.id), crew: info.inside ? b.crew : '' });
+    }
+    return out;
+  }
+  function plan(p) {
+    const D = p.dispo; const days = [];
+    D.days.forEach((x, i) => {
+      const sd = x.dayId ? p.days.find((d) => d.id === x.dayId) : null;
+      const prev = D.days[i - 1];
+      const lod = prev && prev.lodging.find((l) => l.addr || l.name);
+      const prog = programOf(p, x, sd);
+      const firstT = prog.filter((r) => !r.hidden).map((r) => toMin(r.time)).find((v) => v != null);
+      const start = toMin(x.start) != null ? toMin(x.start) : firstT != null ? firstT : null;
+      const departs = x.departs.map((g) => {
+        const auto = !g.from;
+        const from = g.from || (lod && lod.addr ? lod.addr : D.base), fromName = g.fromName || (auto ? (lod && lod.addr ? lod.name : D.baseName) : '');
+        const to = g.to || D.placeAddr, toName = g.toName || (g.to ? '' : D.placeName);
+        const key = routeKey(from, to), same = !!from && norm(from) === norm(to);
+        const route = g.route && (g.route.manual || g.route.key === key) ? g.route : null;
+        const arrive = toMin(g.arrive) != null ? toMin(g.arrive) : start != null ? start - (D.reserve || 0) : null;
+        const own = toMin(g.time);
+        const zraz = own != null ? own : arrive != null ? (same ? arrive : route ? Math.floor((arrive - route.min) / 5) * 5 : null) : null;
+        return { g, from, fromName, to, toName, key, same, route, arrive, zraz, ownTime: own != null, needsRoute: !same && !!from && !!to && !route, fromLodging: auto && !!(lod && lod.addr) };
+      });
+      const ret = x.ret != null ? x.ret : !x.lodging.some((l) => l.addr || l.name);
+      const retFrom = (departs[0] && departs[0].to) || D.placeAddr;
+      const retTo = x.retTo || D.base, retName = x.retName || (x.retTo ? '' : D.baseName);
+      const retKey = routeKey(retFrom, retTo);
+      const retRoute = x.retRoute && (x.retRoute.manual || x.retRoute.key === retKey) ? x.retRoute : null;
+      const end = toMin(x.end);
+
+      // rows in order: departures, own rows at the start, program (+ own rows after a scene), own rows at the end, end, return
+      const rows = [];
+      const own = (after) => x.rows.filter((r) => r.after === after).map((r) => ({ kind: 'own', id: r.id, row: r, time: r.time, text: r.text, who: r.who, shade: r.shade }));
+      for (const dp of departs) {
+        const place = [dp.fromName, dp.from].filter(Boolean).join(', ');
+        if (dp.same) { rows.push({ kind: 'zraz', dp, time: fmt(dp.zraz), text: `ZRAZ – ${place || 'miesto natáčania'}`, sub: dp.g.vehicle, who: dp.g.who }); continue; }
+        rows.push({ kind: 'zraz', dp, time: fmt(dp.zraz), text: `ZRAZ – ${place || 'DOPLNIŤ odkiaľ sa vyráža'}`, sub: dp.g.vehicle, who: dp.g.who });
+        rows.push({ kind: 'travel', dp, time: '', text: `PRESUN${dp.toName ? ' – ' + dp.toName : ''}${dp.route ? ' ' + travel(dp.route) : ''}`, sub: dp.route ? '' : (dp.from && dp.to ? 'trasa ešte nie je vypočítaná' : 'DOPLNIŤ adresu') });
+        if (dp.arrive != null) rows.push({ kind: 'arrive', dp, time: fmt(dp.arrive), text: `Príchod – ${dp.toName || dp.to || 'miesto natáčania'}`, sub: dp.toName && dp.to ? dp.to : '' });
+      }
+      rows.push(...own(''));
+      const ids = new Set(prog.map((r) => r.id));
+      for (const r of prog) { rows.push(r); rows.push(...own(r.id)); }
+      rows.push(...x.rows.filter((r) => r.after && r.after !== 'end' && !ids.has(r.after)).map((r) => ({ kind: 'own', id: r.id, row: r, time: r.time, text: r.text, who: r.who, shade: r.shade })));
+      rows.push(...own('end'));
+      if (end != null) rows.push({ kind: 'end', time: fmt(end), text: 'Koniec výroby' });
+      if (ret) {
+        const sameRet = norm(retFrom) === norm(retTo);
+        if (!sameRet) {
+          rows.push({ kind: 'return', time: '', text: `PRESUN – ${retName || retTo || 'DOPLNIŤ kam'}${retRoute ? ' ' + travel(retRoute) : ''}`, sub: retRoute ? '' : 'trasa ešte nie je vypočítaná' });
+          if (end != null && retRoute) rows.push({ kind: 'arrive', time: fmt(Math.ceil((end + retRoute.min) / 5) * 5), text: `Príchod – ${retName || retTo}` });
+        }
+      }
+      days.push({ x, sd, label: x.label || (sd ? sd.label : 'DEŇ'), title: sd ? sd.title : '', date: sd ? sd.date : x.date, start, departs, rows, ret, retFrom, retTo, retName, retKey, retRoute, needsRet: ret && !retRoute && !!retFrom && !!retTo && norm(retFrom) !== norm(retTo), lodging: x.lodging.filter((l) => l.name || l.addr || l.who) });
+    });
+    return days;
+  }
+  function terms(p) {
+    const D = p.dispo;
+    if (D.terms.trim()) return D.terms.trim();
+    return plan(p).filter((d) => d.date).map((d) => `${RD.fmtDate(d.date)} – ${d.label}${d.title ? ' (' + d.title.replace(/^[„"]|[“"]$/g, '') + ')' : ''}`).join('\n');
+  }
+  function title(p) {
+    const s = Number(p.season), e = Number(p.episode);
+    return { a: `DISPOZÍCIE „${(p.show || '').toUpperCase()}“${p.season ? ' S' + (isFinite(s) ? String(s).padStart(2, '0') : p.season) : ''}`,
+      b: [p.episode ? (isFinite(e) ? String(e).padStart(2, '0') : p.episode) : '', p.dispo.placeName || p.title].filter(Boolean).join(' / ') };
+  }
+  function fileBase(p) { return RD.fileBase(p).replace(/_(\d{8}_\d{4})$/, '_DISPOZICIE_$1'); }
+
+  // ---------- routes: OpenStreetMap (Nominatim) for addresses, OSRM for driving distance and time; free, no key ----------
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const store = (k) => { try { return JSON.parse(localStorage.getItem(k) || '{}'); } catch (_) { return {}; } };
+  const keep = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} };
+  let lastGeo = 0;
+  async function geocode(addr) {
+    const k = norm(addr); if (!k) return null;
+    const cache = store('rd.geo'); if (cache[k]) return cache[k];
+    const tries = [...new Set([addr, addr.replace(/\b\d{3}\s?\d{2}\b/g, ' ').replace(/\s+,/g, ',').replace(/\s+/g, ' ').trim(), addr.split(',').slice(-2).join(',').replace(/\b\d{3}\s?\d{2}\b/g, ' ').trim(), addr.split(',').slice(-1)[0].replace(/\b\d{3}\s?\d{2}\b/g, ' ').trim()])].filter((q) => q.length > 2);
+    for (const q of tries) {
+      const wait = 1100 - (Date.now() - lastGeo); if (wait > 0) await sleep(wait);       // Nominatim: at most 1 request per second
+      lastGeo = Date.now();
+      const r = await Host.http({ url: `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=sk&q=${encodeURIComponent(q)}`, headers: { 'User-Agent': 'RundownCompanion/1 (scenario editor)', Accept: 'application/json' } });
+      if (r.status === 200) {
+        let j = []; try { j = JSON.parse(r.text); } catch (_) {}
+        if (j[0]) { const g = { lat: Number(j[0].lat), lon: Number(j[0].lon), name: j[0].display_name || '', approx: q !== addr }; cache[k] = g; keep('rd.geo', cache); return g; }
+      } else if (r.status === 429 || r.status === 403) throw new Error('Mapová služba OpenStreetMap je preťažená – skúste o chvíľu.');
+    }
+    return null;
+  }
+  async function route(from, to) {
+    const ck = routeKey(from, to), cache = store('rd.route');
+    if (cache[ck]) return cache[ck];
+    const a = await geocode(from); if (!a) throw new Error(`Adresu „${from}“ sa nepodarilo nájsť na mape.`);
+    const b = await geocode(to); if (!b) throw new Error(`Adresu „${to}“ sa nepodarilo nájsť na mape.`);
+    const r = await Host.http({ url: `https://router.project-osrm.org/route/v1/driving/${a.lon},${a.lat};${b.lon},${b.lat}?overview=false&alternatives=false` });
+    let j = {}; try { j = JSON.parse(r.text); } catch (_) {}
+    if (j.code !== 'Ok' || !j.routes || !j.routes[0]) throw new Error(`Trasu ${from} → ${to} sa nepodarilo vypočítať.`);
+    const out = { km: Math.round(j.routes[0].distance / 1000), min: Math.ceil(j.routes[0].duration / 60), approx: !!(a.approx || b.approx) };
+    cache[ck] = out; keep('rd.route', cache);
+    return out;
+  }
+  // compute every missing route; returns { done, errors, approx }
+  async function updateRoutes(p, onStep, force) {
+    const res = { done: 0, errors: [], approx: [] };
+    const jobs = [];
+    for (const d of plan(p)) {
+      for (const dp of d.departs) if (!dp.same && dp.from && dp.to && (force ? !(dp.g.route && dp.g.route.manual) : dp.needsRoute)) jobs.push({ from: dp.from, to: dp.to, set: (r) => { dp.g.route = r; } });
+      if (d.ret && d.retFrom && d.retTo && norm(d.retFrom) !== norm(d.retTo) && (force ? !(d.x.retRoute && d.x.retRoute.manual) : d.needsRet)) jobs.push({ from: d.retFrom, to: d.retTo, set: (r) => { d.x.retRoute = r; } });
+    }
+    if (force) { const c = store('rd.route'); for (const j of jobs) delete c[routeKey(j.from, j.to)]; keep('rd.route', c); }
+    for (const [i, j] of jobs.entries()) {
+      if (onStep) onStep(i, jobs.length, j);
+      try { const r = await route(j.from, j.to); j.set({ key: routeKey(j.from, j.to), km: r.km, min: r.min, manual: false }); res.done++; if (r.approx) res.approx.push(`${j.from} → ${j.to}`); }
+      catch (e) { res.errors.push(e.message); }
+    }
+    return res;
+  }
+
+  // ---------- PDF (HTML) ----------
+  const nl = (s) => esc(s || '').replace(/\n/g, '<br>');
+  const CSS = `
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Calibri,Carlito,Arial,"Liberation Sans",sans-serif;font-size:9.5pt;color:#111;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  table{border-collapse:collapse;width:100%}
+  .ttl{border:2px solid #111;background:#D9D9D9;text-align:center;font-weight:bold;font-size:15pt;padding:4px 6px;line-height:1.3}
+  .info{border:2px solid #111;border-top:0;margin-bottom:14px}
+  .info td{border:1px solid #111;padding:2px 5px;vertical-align:middle}
+  .info td.l{font-weight:bold;width:90px}
+  .info td.c{text-align:center}
+  .notice{color:#C00000;font-weight:bold;text-align:center;font-size:9pt;margin:16px 30px;white-space:pre-line}
+  .day{break-before:page;page-break-before:always}
+  h2{text-align:center;font-size:10pt;margin:0 0 4px}
+  .t{border:2px solid #111}
+  .t th{border:2px solid #111;font-size:12pt;padding:2px 4px}
+  .t th small{display:block;font-size:11pt}
+  .t td{border-left:2px solid #111;border-right:2px solid #111;padding:5px 5px;vertical-align:top;line-height:1.35}
+  .t td.d{text-align:center;font-weight:bold;width:15%}
+  .t td.tm{text-align:center;width:10%}
+  .t td.w{width:28%}
+  .t tr.zraz td.v{font-weight:bold}
+  .t tr.shade td{background:#D9D9D9}
+  .t tr.lod td{background:#D9D9D9;border-top:1px solid #111;border-bottom:1px solid #111}
+  .t tr.lod td.tm{font-size:8.5pt}
+  .t .sub{color:#333}
+  .t .addr{font-style:italic}
+  .t .crewA{color:#1E6E8C}.t .crewB{color:#B4580F}
+  .end td{border-top:1px solid #111}`;
+  function html(p) {
+    const D = p.dispo, T = title(p), days = plan(p);
+    let h = `<!DOCTYPE html><html lang="sk"><head><meta charset="utf-8"><style>${CSS}</style></head><body>`;
+    h += `<div class="ttl">${esc(T.a)}<br>${esc(T.b)}</div><table class="info">`;
+    h += `<tr><td class="l">Klient:</td><td colspan="3">${esc(D.client)}</td></tr>`;
+    h += `<tr><td class="l">Termín</td><td colspan="3"><b>${nl(terms(p))}</b></td></tr>`;
+    h += `<tr><td class="l">Miesto:</td><td colspan="3"><b>${esc(D.placeName)}</b>${D.placeAddr ? ', ' + esc(D.placeAddr) : ''}${D.placeNote ? '<br>' + nl(D.placeNote) : ''}</td></tr>`;
+    if (D.baseName || D.base) h += `<tr><td class="l">Odchod z:</td><td colspan="3">${esc([D.baseName, D.base].filter(Boolean).join(', '))}</td></tr>`;
+    let lastRole = null;
+    for (const c of D.contacts.filter((c) => c.name || c.phone || c.email)) {
+      h += `<tr><td class="l">${c.role && c.role !== lastRole ? esc(c.role) + ':' : ''}</td><td class="c">${esc(c.name)}</td><td class="c">${esc(c.phone)}</td><td>${c.email ? `<a href="mailto:${esc(c.email)}">${esc(c.email)}</a>` : ''}</td></tr>`;
+      lastRole = c.role;
+    }
+    h += `</table>`;
+    if (D.notice.trim()) h += `<div class="notice">${esc(D.notice.trim())}</div>`;
+    for (const d of days) {
+      h += `<div class="day"><h2>${esc(d.label)}${d.title ? ' – ' + esc(d.title) : ''}</h2><table class="t"><thead><tr><th colspan="2">Kedy<small>dátum&nbsp;&nbsp;&nbsp;&nbsp;čas</small></th><th>Výkon</th><th>Zodpovedný</th></tr></thead><tbody>`;
+      const rows = d.rows.filter((r) => !r.hidden);
+      const dl = d.date ? RD.fmtDate(d.date).split(' ') : [];
+      const dateCell = d.date ? `${dl.slice(1).join(' ').replace(/ /g, '&nbsp;')}<br><br>${esc(dl[0])}` : '';
+      rows.forEach((r, i) => {
+        const cls = [r.kind, r.shade ? 'shade' : '', r.kind === 'end' ? 'end' : ''].filter(Boolean).join(' ');
+        const txt = `${r.crew ? `<span class="crew${esc(r.crew)}">` : ''}${nl(r.text)}${r.crew ? '</span>' : ''}${r.sub ? `<div class="sub">${nl(r.sub)}</div>` : ''}`;
+        h += `<tr class="${cls}"><td class="d">${i === 0 ? dateCell : ''}</td><td class="tm">${esc(r.time || '')}</td><td class="v">${txt}</td><td class="w">${nl(r.who || '')}</td></tr>`;
+      });
+      for (const l of d.lodging) h += `<tr class="lod"><td class="d"></td><td class="tm">${nl(l.who)}</td><td class="v"><b>${esc(l.name)}</b>${l.addr ? `<div class="addr">${esc(l.addr)}</div>` : ''}</td><td class="w"></td></tr>`;
+      h += `</tbody></table></div>`;
+    }
+    return h + '</body></html>';
+  }
+
+  // ---------- Excel (.xlsx) ----------
+  function xlsx(p) {
+    const D = p.dispo, T = title(p), days = plan(p);
+    const x = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const rows = [], merges = [], heights = {};
+    let r = 0;
+    const cell = (col, v, st) => `<c r="${col}${r}" s="${st || 0}" t="inlineStr"><is><t xml:space="preserve">${x(v)}</t></is></c>`;
+    const put = (cells, ht) => { r++; rows.push(`<row r="${r}"${ht ? ` ht="${ht}" customHeight="1"` : ''}>${cells(r)}</row>`); };
+    const full = (v, st, ht) => { put(() => cell('A', v, st) + cell('B', '', st) + cell('C', '', st) + cell('D', '', st), ht); merges.push(`A${r}:D${r}`); };
+    const lines = (s) => Math.max(1, String(s || '').split('\n').length);
+    // styles: 1 title, 2 label, 3 text, 4 notice, 5 head, 6 date, 7 time, 8 výkon, 9 bold výkon, 10 shade, 11 day title, 12 italic shade, 13 text center
+    full(T.a, 1, 22); full(T.b, 1, 22);
+    put(() => cell('A', 'Klient:', 2) + cell('B', D.client, 3) + cell('C', '', 3) + cell('D', '', 3)); merges.push(`B${r}:D${r}`);
+    const tm = terms(p); put(() => cell('A', 'Termín', 2) + cell('B', tm, 3) + cell('C', '', 3) + cell('D', '', 3), 15 * lines(tm)); merges.push(`B${r}:D${r}`);
+    const pl = [D.placeName, D.placeAddr].filter(Boolean).join(', ') + (D.placeNote ? '\n' + D.placeNote : '');
+    put(() => cell('A', 'Miesto:', 2) + cell('B', pl, 3) + cell('C', '', 3) + cell('D', '', 3), 15 * lines(pl)); merges.push(`B${r}:D${r}`);
+    if (D.baseName || D.base) { put(() => cell('A', 'Odchod z:', 2) + cell('B', [D.baseName, D.base].filter(Boolean).join(', '), 3) + cell('C', '', 3) + cell('D', '', 3)); merges.push(`B${r}:D${r}`); }
+    let lastRole = null;
+    for (const c of D.contacts.filter((c) => c.name || c.phone || c.email)) { put(() => cell('A', c.role && c.role !== lastRole ? c.role + ':' : '', 2) + cell('B', c.name, 13) + cell('C', c.phone, 13) + cell('D', c.email, 3)); lastRole = c.role; }
+    if (D.notice.trim()) { put(() => ''); full(D.notice.trim(), 4, 15 * Math.ceil(D.notice.length / 95 + 1)); }
+    for (const d of days) {
+      put(() => ''); full(d.label + (d.title ? ' – ' + d.title : ''), 11, 18);
+      put(() => cell('A', 'dátum', 5) + cell('B', 'čas', 5) + cell('C', 'Výkon', 5) + cell('D', 'Zodpovedný', 5));
+      d.rows.filter((q) => !q.hidden).forEach((q, i) => {
+        const v = q.text + (q.sub ? '\n' + q.sub : '');
+        const shade = q.shade;
+        put(() => cell('A', i === 0 && d.date ? RD.fmtDate(d.date) : '', shade ? 10 : 6) + cell('B', q.time || '', shade ? 10 : 7) + cell('C', v, shade ? 10 : q.kind === 'zraz' ? 9 : 8) + cell('D', q.who || '', shade ? 10 : 8), 15 * Math.max(lines(v), lines(q.who)) + 3);
+      });
+      for (const l of d.lodging) put(() => cell('A', '', 10) + cell('B', l.who, 10) + cell('C', l.name + (l.addr ? '\n' + l.addr : ''), 12) + cell('D', '', 10), 32);
+    }
+    const sheet = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0" showGridLines="0"/></sheetViews><sheetFormatPr defaultRowHeight="15"/><cols><col min="1" max="1" width="21" customWidth="1"/><col min="2" max="2" width="10" customWidth="1"/><col min="3" max="3" width="52" customWidth="1"/><col min="4" max="4" width="34" customWidth="1"/></cols><sheetData>${rows.join('')}</sheetData>${merges.length ? `<mergeCells count="${merges.length}">${merges.map((m) => `<mergeCell ref="${m}"/>`).join('')}</mergeCells>` : ''}<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="portrait" fitToWidth="1" fitToHeight="0"/></worksheet>`;
+    const B = '<border><left style="thin"/><right style="thin"/><top style="thin"/><bottom style="thin"/><diagonal/></border>';
+    const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+<fonts count="5"><font><sz val="10"/><name val="Calibri"/></font><font><b/><sz val="14"/><name val="Calibri"/></font><font><b/><sz val="10"/><name val="Calibri"/></font><font><b/><sz val="10"/><color rgb="FFC00000"/><name val="Calibri"/></font><font><i/><sz val="10"/><name val="Calibri"/></font></fonts>
+<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFD9D9D9"/><bgColor indexed="64"/></patternFill></fill></fills>
+<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border>${B}</borders>
+<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
+<cellXfs count="14"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
+<xf fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+<xf fontId="2" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment vertical="center"/></xf>
+<xf fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf>
+<xf fontId="3" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
+<xf fontId="2" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+<xf fontId="2" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="top" wrapText="1"/></xf>
+<xf fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="top"/></xf>
+<xf fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>
+<xf fontId="2" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>
+<xf fontId="0" fillId="2" borderId="1" xfId="0" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>
+<xf fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+<xf fontId="4" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>
+<xf fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf></cellXfs>
+<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+    const wb = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Dispozície" sheetId="1" r:id="rId1"/></sheets></workbook>`;
+    const wbRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`;
+    const rootRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`;
+    const types = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`;
+    return root.RDDocx.zip([{ name: '[Content_Types].xml', data: types }, { name: '_rels/.rels', data: rootRels }, { name: 'xl/workbook.xml', data: wb },
+      { name: 'xl/_rels/workbook.xml.rels', data: wbRels }, { name: 'xl/styles.xml', data: styles }, { name: 'xl/worksheets/sheet1.xml', data: sheet }]);
+  }
+
+  root.RDDisp = { ensure, sync, plan, terms, title, fileBase, html, xlsx, geocode, route, updateRoutes, routeKey, toMin, fmt, dur, travel };
+})(typeof window !== 'undefined' ? window : globalThis);
