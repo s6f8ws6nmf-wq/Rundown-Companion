@@ -4,7 +4,8 @@
 (function (root) {
   const RD = root.RD;
   const W = 10772;                    // A4 width minus 2 × 10 mm (twips)
-  const NAVY = '3B4D6B', RED = 'B01C1C', GREY = 'F1F2F4', DARK = '4A4E57', LINE = 'CFD3DA';
+  let NAVY = '3B4D6B', LIGHT = 'C9D3E3';
+  const RED = 'B01C1C', GREY = 'F1F2F4', DARK = '4A4E57', LINE = 'CFD3DA';
   const CREW = { A: 'A5D4E3', B: 'F9C9A4', C: 'C6E2B0', D: 'E3C9F0' };
   const x = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '');
 
@@ -65,6 +66,7 @@
 
   async function build(p, opts) {
     opts = opts || {};
+    NAVY = RD.themeColor(p).slice(1).toUpperCase(); LIGHT = RD.tint('#' + NAVY, 0.72).slice(1);
     const rels = [], media = [];
     let rid = 10, pic = 1;
     const relLink = (url) => { const id = 'rId' + rid++; rels.push(`<Relationship Id="${id}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="${x(url)}" TargetMode="External"/>`); return id; };
@@ -150,7 +152,7 @@
     const logo = p.logo ? await prepImage(p.logo, 0, true) : null;
     const hrows = [];
     hrows.push(row([cell(C1, para(logo ? drawing(logo, C1 - 240, 1300) : '', { align: 'center', after: 0 }), { fill: NAVY, vAlign: 'center' }),
-      cell(C2 + C3, para(run(p.show, { b: true, color: 'C9D3E3', sz: 30 }) + run('   ' + RD.epCode(p), { b: true, color: 'C9D3E3', sz: 20 }), { align: 'center', after: 0 }) + para(run(p.title, { b: true, color: 'FFFFFF', sz: 46 }), { align: 'center', after: 0, line: 240 }), { span: 2, fill: NAVY, vAlign: 'center' })]));
+      cell(C2 + C3, para(run(p.show, { b: true, color: LIGHT, sz: 30 }) + run('   ' + RD.epCode(p), { b: true, color: LIGHT, sz: 20 }), { align: 'center', after: 0 }) + para(run(p.title, { b: true, color: 'FFFFFF', sz: 46 }), { align: 'center', after: 0, line: 240 }), { span: 2, fill: NAVY, vAlign: 'center' })]));
     if (p.tagline) hrows.push(row([cell(W, para(run(p.tagline, { b: true, sz: 22 }), { align: 'center', after: 0 }), { span: 3 })]));
     const main = p.header.filter((r) => !/360/.test(r.label)), wide = p.header.filter((r) => /360/.test(r.label));
     const qrUrl = p.qr || ((p.header.find((r) => /PREZENT/i.test(r.label)) || {}).value || '').trim();
@@ -219,7 +221,7 @@
       if (!d.blocks.length && !opts.day) continue;
       pageBreak();
       const rows = [];
-      rows.push(row([cell(W, para(run(d.label + (d.title ? ' – ' + d.title : ''), { b: true, color: 'FFFFFF', sz: 34 }), { after: 0, keepNext: true }) + (d.date ? para(run(RD.fmtDate(d.date), { b: true, color: 'C9D3E3', sz: 18 }), { after: 0 }) : ''), { span: 2, fill: NAVY })]));
+      rows.push(row([cell(W, para(run(d.label + (d.title ? ' – ' + d.title : ''), { b: true, color: 'FFFFFF', sz: 34 }), { after: 0, keepNext: true }) + (d.date ? para(run(RD.fmtDate(d.date), { b: true, color: LIGHT, sz: 18 }), { after: 0 }) : ''), { span: 2, fill: NAVY })]));
       const map = RD.crewMap(d);
       for (const b of d.blocks) {
         const info = map.get(b.id);

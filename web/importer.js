@@ -229,7 +229,8 @@
     return pages;
   }
   const near = (c, t, d) => !!c && Math.abs(c[0] - t[0]) <= (d || 26) && Math.abs(c[1] - t[1]) <= (d || 26) && Math.abs(c[2] - t[2]) <= (d || 26);
-  const isNavy = (c) => near(c, [59, 77, 107], 30);
+  let THEME = [59, 77, 107];
+  const isNavy = (c) => near(c, [59, 77, 107], 30) || near(c, THEME, 14);
   const isDark = (c) => near(c, [74, 79, 87], 24) || near(c, [51, 65, 85], 20);
   // PDF line wraps → one paragraph: join a line to a long previous line unless it starts a list item
   const unwrap = (txt, min = 60) => txt.split('\n').reduce((out, ln) => {
@@ -252,6 +253,11 @@
 
   function layoutToProject(pages, RD, name) {
     const p = RD.newProject(); p.days = []; p.title = '';
+    THEME = [59, 77, 107];
+    const big = pages[0] && pages[0].segs.filter((s) => s.bg).sort((a, b) => b.size - a.size)[0];
+    if (big && !near(big.bg, [59, 77, 107], 30) && Math.max(...big.bg) - Math.min(...big.bg) > 25 && Math.max(...big.bg) < 220) {
+      THEME = big.bg; p.color = '#' + big.bg.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('').toUpperCase();
+    }
     let day = null, blk = null, mode = 'head', split = null;
     // the right (grey) column of day tables starts at …
     const lefts = new Map();

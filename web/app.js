@@ -1027,7 +1027,8 @@
           h('label', {}, 'Séria / epizóda'), h('div', { class: 'epw' }, inp(p, 'season', 'séria (napr. 3)', { class: 'ep', oninput: (e) => { p.season = e.target.value.trim(); commit(p); epPrev.textContent = RD.epCode(p); } }),
             inp(p, 'episode', 'epizóda (napr. 5)', { class: 'ep', oninput: (e) => { p.episode = e.target.value.trim(); commit(p); epPrev.textContent = RD.epCode(p); } }), epPrev),
           h('label', {}, 'Podtitul'), inp(p, 'tagline', 'ĽUDIA, KTORÍ…'),
-          h('label', {}, 'Pás hore'), inp(p, 'watermark', 'NETLAČIŤ – POUŽÍVAŤ IBA ELEKTRONICKÚ VERZIU')))));
+          h('label', {}, 'Pás hore'), inp(p, 'watermark', 'NETLAČIŤ – POUŽÍVAŤ IBA ELEKTRONICKÚ VERZIU'),
+          h('label', {}, 'Farba hlavičky'), colorPicker(p)))));
     const rows = h('div', {});
     const drawRows = () => {
       rows.innerHTML = '';
@@ -1075,6 +1076,23 @@
   }
   let hostT = null; const saveHostsSoon = () => { clearTimeout(hostT); hostT = setTimeout(saveHosts, 600); };
   // a new scenario: remembered hosts, or one empty MODERÁTOR to fill in
+  // colour of the script header / day bars / SYNCHRÓNY in PDF and Word; remembered per show for new scenarios
+  const COLORS = [['#3B4D6B', 'Modrá'], ['#1F2937', 'Čierna'], ['#6B4A2E', 'Hnedá'], ['#7A1F2B', 'Bordová'], ['#B01C1C', 'Červená'], ['#2F5D3A', 'Zelená'], ['#0F6E73', 'Tyrkysová'], ['#5B3E8C', 'Fialová'], ['#C2571A', 'Oranžová']];
+  const colorKey = (show) => 'rd.color.' + (show || '').toUpperCase();
+  function colorPicker(p) {
+    const wrap = h('div', { class: 'colors' });
+    const set = (c) => { p.color = c.toUpperCase(); commit(p); try { localStorage.setItem(colorKey(p.show), p.color); } catch (_) {} draw(); };
+    const draw = () => {
+      wrap.innerHTML = '';
+      const cur = RD.themeColor(p).toUpperCase();
+      for (const [c, n] of COLORS) wrap.append(h('button', { class: 'sw' + (cur === c ? ' on' : ''), title: n, style: `background:${c}`, onclick: () => set(c) }));
+      const custom = h('input', { type: 'color', value: cur.toLowerCase(), title: 'Vlastná farba', onchange: (e) => set(e.target.value) });
+      wrap.append(h('label', { class: 'sw cust' + (COLORS.some(([c]) => c === cur) ? '' : ' on'), title: 'Vlastná farba', style: COLORS.some(([c]) => c === cur) ? '' : `background:${cur}` }, custom, '+'),
+        h('span', { class: 'prev', style: `background:${cur}` }, h('b', {}, p.show || 'RELÁCIA'), h('span', { style: `color:${RD.tint(cur, 0.72)}` }, ' ukážka')));
+    };
+    draw();
+    return wrap;
+  }
   function addDefaultHosts(p) {
     if (p.people.length) return;
     const l = rememberedHosts();
@@ -1773,7 +1791,7 @@
     try { doc = data && data.text ? (data.text.trim().startsWith('{') ? RD.normalize(data.text) : RD.fromText(data.text).project) : RD.newProject(); }
     catch (e) { toast('Súbor sa nedá otvoriť: ' + e.message); doc = RD.newProject(); }
     if (data && data.isNew && data.title && !/^(untitled|bez n|nov)/i.test(data.title)) doc.title = data.title;
-    if (!data || !data.text) { let sh = (data && data.show) || ''; try { sh = sh || localStorage.getItem('rd.show') || ''; } catch (_) {} if (sh) doc.show = sh; addDefaultHosts(doc); }
+    if (!data || !data.text) { let sh = (data && data.show) || ''; try { sh = sh || localStorage.getItem('rd.show') || ''; } catch (_) {} if (sh) doc.show = sh; addDefaultHosts(doc); try { const c = localStorage.getItem(colorKey(doc.show)); if (c) doc.color = c; } catch (_) {} }
     hist.length = 0; lastSnap = JSON.stringify(doc);
     view = doc.days.some((d) => d.blocks.length) ? doc.days[0].id : 'head';
     if (innerWidth <= 900) document.body.classList.add('noside');

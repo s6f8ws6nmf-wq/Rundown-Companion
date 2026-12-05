@@ -1,3 +1,6 @@
+Verzia 1.2 (build 7)
+• Farba hlavičky scenára podľa výberu
+
 Verzia 1.2 (build 6)
 • Nastavenia › Skontrolovať aktualizácie
 • Postavy: Potrebujeme počuť (prepojené so synchrónmi)

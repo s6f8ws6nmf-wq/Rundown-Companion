@@ -30,6 +30,7 @@ RELÁCIA: NA NOŽE
 NÁZOV: PENZIÓN POD LESOM
 SÉRIA: 3                  (voliteľné; v hlavičke S03E05, inak SxxExx)
 EPIZÓDA: 5
+FARBA: #3B4D6B              (voliteľné – farba hlavičky a pruhov v exporte)
 PODTITUL: JEDLO JE DOBRÉ – VŠETKO OSTATNÉ NIE
 @MIESTO: Horná Ves
 @VÝROBA: **DEŇ 0**: 11. 12. 2026 (piatok) / **HLAVNÁ VÝROBA**: 14. – 16. 12. 2026
