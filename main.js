@@ -334,7 +334,9 @@ function buildMenu() {
   Menu.setApplicationMenu(Menu.buildFromTemplate(tpl));
 }
 function about() {
-  dialog.showMessageBox({ message: 'Rundown Companion', detail: `Verzia ${PKG.version}\nPísanie scenárov pre reality TV – spolupracuje s Timecode Loggerom.\nProjekty: ${projectsDir()}\n© 2026 CREATIVISION s. r. o.` });
+  dialog.showMessageBox({ message: 'Rundown Companion', buttons: ['OK', 'Napísať vývojárovi'], defaultId: 0, cancelId: 0,
+    detail: `Verzia ${PKG.version}\nPísanie scenárov pre reality TV – spolupracuje s Timecode Loggerom.\n\nVývojár: CREATIVISION s.r.o.\nKontakt: domansky@creativision.sk\n\nProjekty: ${projectsDir()}\n© 2026 CREATIVISION s.r.o.` })
+    .then((r) => { if (r.response === 1) shell.openExternal('mailto:domansky@creativision.sk?subject=' + encodeURIComponent('Rundown Companion ' + PKG.version)); });
 }
 // ---------- updates (like TC Logger): check at start and every 6 h → ask → download with progress inside the app → restart ----------
 // the ZIP is downloaded by the app itself (no quarantine flag → no Gatekeeper warning), nothing opens in the browser

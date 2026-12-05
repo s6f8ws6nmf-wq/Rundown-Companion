@@ -1,3 +1,6 @@
+Verzia 1.2 (build 9)
+• O aplikácii: vývojár a kontakt
+
 Verzia 1.2 (build 8)
 • Upravená horná lišta: Import a Export spolu, Archív v paneli vľavo
 
