@@ -254,7 +254,7 @@
 
   function html(p, opts) {
     opts = Object.assign({}, opts || {}, { p });
-    let body = header(p) + people(p);
+    let body = opts.only ? '' : header(p) + people(p);
     for (const d of p.days) if ((!opts.day || opts.day === d.id) && (d.blocks.length || opts.day)) body += day(d, opts);
     return `<!DOCTYPE html><html lang="sk"><head><meta charset="utf-8"><title>${esc(RD.fileBase(p))}</title><style>@page{size:A4}${CSS}</style></head><body>${body}</body></html>`;
   }

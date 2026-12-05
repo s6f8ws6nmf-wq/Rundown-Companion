@@ -211,7 +211,9 @@ ipcMain.handle('rd:moveToLibrary', (e, { show }) => {
   const dir = libDir(show); if (path.dirname(st.file) === dir) return st.file;
   fs.mkdirSync(dir, { recursive: true });
   const to = uniqueFile(dir, path.basename(st.file, '.rundown'), '.rundown');
+  const from = st.file;
   unwatch(st); fs.renameSync(st.file, to); st.file = to; watch(st); st.win.setRepresentedFilename(to); addRecent(to);
+  if (shareSrv) shareSrv.moved(from, to);
   return to;
 });
 ipcMain.handle('rd:pickFile', async (e, { title }) => {
@@ -415,6 +417,25 @@ async function installUpdate(v) {
 }
 
 // ---------- app ----------
+// ---------- sharing (Wi‑Fi + Cloudflare quick tunnel), see share.js ----------
+let shareSrv = null;
+function getShare() {
+  if (!shareSrv) shareSrv = require('./share.js').createShare({
+    webDir: path.join(__dirname, 'web'), dataFile: path.join(app.getPath('userData'), 'shares.json'),
+    resourcesPath: process.resourcesPath, devVendorDir: path.join(__dirname, 'vendor', 'cloudflared'), RD, writeAtomic,
+    onStatus: (s) => { for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send('rd:event', 'share', s); },
+  });
+  return shareSrv;
+}
+ipcMain.handle('rd:shareStatus', (e) => { const st = stOf(e); const sh = getShare(); return Object.assign(sh.status(), { shares: st && st.file ? sh.list(st.file) : [], saved: !!(st && st.file) }); });
+ipcMain.handle('rd:shareCreate', async (e, a) => {
+  const st = stOf(e); if (!st || !st.file) throw new Error('Scenár ešte nie je uložený – urobte v ňom zmenu a skúste znova.');
+  return getShare().create(Object.assign({}, a, { file: st.file }));
+});
+ipcMain.handle('rd:shareRevoke', (e, { token }) => getShare().revoke(token));
+ipcMain.handle('rd:shareTunnel', async (e, { on }) => { const sh = getShare(); await sh.start(); return on ? sh.tunnelStart() : sh.tunnelStop(); });
+app.on('will-quit', () => { if (shareSrv) shareSrv.stop(); });
+
 let pending = [];
 app.on('open-file', (e, f) => { e.preventDefault(); if (app.isReady()) openFile(f); else pending.push(f); });
 app.whenReady().then(() => {
@@ -427,6 +448,8 @@ app.whenReady().then(() => {
   else newWindow();
   app.on('browser-window-focus', buildMenu);
   setTimeout(() => checkUpdate(false), 5000);
+  // links shared earlier keep working on Wi‑Fi after a restart
+  try { if (JSON.parse(fs.readFileSync(path.join(app.getPath('userData'), 'shares.json'), 'utf8')).length) getShare().start(); } catch (_) {}
   setInterval(() => checkUpdate(false), 6 * 3600 * 1000);
 });
 app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) newWindow(); });

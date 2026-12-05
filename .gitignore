@@ -5,3 +5,4 @@ ios/*.xcodeproj
 ios/Payload/
 .DS_Store
 *.tmp-*
+vendor/

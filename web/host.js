@@ -61,8 +61,32 @@
     on() {},
   };
 
+  // a shared link opened in Safari / Chrome (served by the Mac, share.js): the editor works on the Mac's file
+  const tok = !mac && !ios && /^https?:$/.test(location.protocol) && new URLSearchParams(location.search).get('t');
+  function remote() {
+    const listeners = {}; let lastM = 0;
+    const api = (q) => '/api/' + q + (q.includes('?') ? '&' : '?') + 't=' + encodeURIComponent(tok);
+    const get = async () => { const r = await fetch(api('doc'), { cache: 'no-store' }); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'Mac neodpovedá'); return j; };
+    const es = new EventSource(api('events'));
+    es.addEventListener('change', async () => {
+      try { const j = await get(); const m = (JSON.parse(j.text).m) || 0; if (m && m === lastM) return; for (const fn of listeners.external || []) fn(j.text); } catch (_) {}
+    });
+    return Object.assign({}, browser, {
+      kind: 'remote',
+      async load() { const j = await get(); return { text: j.text, name: j.title || 'scenár' }; },
+      async save({ text }) {
+        try { lastM = JSON.parse(text).m || 0; } catch (_) {}
+        const r = await fetch(api('doc'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: text });
+        if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.error || 'Uloženie na Mac zlyhalo'); }
+        return true;
+      },
+      on(ev, fn) { (listeners[ev] = listeners[ev] || []).push(fn); },
+    });
+  }
+
   let Host;
-  if (mac) Host = Object.assign({}, browser, window.rdHost, { kind: 'mac' });
+  if (tok) Host = remote();
+  else if (mac) Host = Object.assign({}, browser, window.rdHost, { kind: 'mac' });
   else if (ios) {
     Host = { kind: 'ios' };
     for (const k of ['load', 'save', 'exportFile', 'exportPdf', 'http', 'openUrl', 'prefGet', 'prefSet', 'copy', 'paste', 'close', 'archiveList', 'archiveRead', 'archiveSave', 'archivePick']) Host[k] = (a) => iosCall(k, a || {});

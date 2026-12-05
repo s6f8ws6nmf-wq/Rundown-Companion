@@ -1,3 +1,8 @@
+Verzia 1.2
+• Export so štítkami a fotkami postáv
+• Nextcloud v Nastaveniach, obľúbené priečinky
+• Predvolené štítky pre novú scénu
+
 Verzia 1.1
 • Knižnice a prehliadač projektov, archív ako panel vpravo
 • Delenie štábu so scénami pre štáby, synchróny, Playout

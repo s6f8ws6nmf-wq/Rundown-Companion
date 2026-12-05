@@ -502,3 +502,20 @@ body.arc-on #arcPanel{display:block}
 .nc-favs .lab{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:600;color:var(--mut);margin-right:2px}
 .nc-favs .lab svg{width:14px;height:14px}
 .nc-bar button.on svg{fill:currentColor}
+/* share dialog */
+.share-new{display:flex;flex-direction:column;gap:10px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--soft);margin:10px 0}
+.share-new select{width:100%}
+.share-new label.chk{display:flex;gap:8px;align-items:center;font-size:13px}
+.share-net{display:flex;align-items:center;gap:12px;justify-content:space-between;padding:10px 12px;border:1px solid var(--line);border-radius:12px;margin-bottom:12px}
+.share-net p{margin:2px 0 0}
+.share-list{display:flex;flex-direction:column;gap:8px}
+.share-it{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--surface)}
+.share-h{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.share-k{font-size:10.5px;font-weight:700;letter-spacing:.06em;color:var(--acc)}
+.share-h .btns{margin:0}
+.share-qr{margin-top:10px;text-align:center}
+.share-qr svg{width:180px;height:180px;background:#fff;border-radius:8px}
+.share-qr .note-s{word-break:break-all;margin-top:6px}
+[hidden]{display:none!important}
+/* editor opened from a shared link (iPhone / browser): only what works there */
+body.remote #btnImport,body.remote #btnArc,body.remote #btnClaude,body.remote #btnShare{display:none!important}

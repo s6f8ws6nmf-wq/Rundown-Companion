@@ -6,7 +6,7 @@
 
   // ---------- icons (monochrome SVG, no emoji) ----------
   const P = {
-    side: 'M3 5h18M3 12h18M3 19h18', star: 'M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z', check: 'M4 12l5 5L20 6', spark: 'M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6',
+    side: 'M3 5h18M3 12h18M3 19h18', share: 'M18 8a3 3 0 100-6 3 3 0 000 6zM6 15a3 3 0 100-6 3 3 0 000 6zM18 22a3 3 0 100-6 3 3 0 000 6zM8.6 13.5l6.8 4M15.4 6.5l-6.8 4', star: 'M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z', check: 'M4 12l5 5L20 6', spark: 'M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6',
     export: 'M12 3v12M7 8l5-5 5 5M5 15v4h14v-4', gear: 'M12 9a3 3 0 100 6 3 3 0 000-6zM19 12l2-1-1-3-2 .3-1.4-1.4.3-2-3-1-1 2h-2l-1-2-3 1 .3 2L5.3 7.3 3.3 7l-1 3 2 1v2l-2 1 1 3 2-.3 1.4 1.4-.3 2 3 1 1-2h2l1 2 3-1-.3-2 1.4-1.4 2 .3 1-3-2-1z',
     list: 'M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01', link: 'M10 14a4 4 0 005.6 0l3-3a4 4 0 00-5.6-5.6l-1 1M14 10a4 4 0 00-5.6 0l-3 3a4 4 0 005.6 5.6l1-1',
     clear: 'M6 6l12 12M4 20h8M9 4h10M14 4l-4 12', x: 'M6 6l12 12M18 6L6 18', up: 'M12 19V5M6 11l6-6 6 6', down: 'M12 5v14M6 13l6 6 6-6',
@@ -1557,6 +1557,94 @@
   }
 
   // ---------- settings ----------
+  // ---------- sharing: Wi‑Fi link / internet link (Cloudflare), whole scenario (editable or not), one day, one scene ----------
+  let shareOpen = false;
+  async function openShare(pre) {
+    pre = pre || {};
+    let st;
+    try { st = await Host.shareStatus(); } catch (e) { toast(e.message); return; }
+    const box = h('div', { class: 'share' });
+    const cd = curDay();
+    let scope = pre.scope || (active && cd ? 'scene' : cd ? 'day' : 'all');
+    const seg = h('div', { class: 'seg' });
+    const daySel = h('select', {}, doc.days.map((d) => h('option', { value: d.id, selected: cd && cd.id === d.id }, d.label + (d.title ? ' – ' + d.title : ''))));
+    const sceneSel = h('select', {}, doc.days.map((d) => h('optgroup', { label: d.label }, d.blocks.filter((b) => b.type === 'scene' || b.type === 'tmz' || b.type === 'sync').map((b) => h('option', { value: b.id, selected: b.id === active }, (b.time ? b.time + ' ' : '') + (b.title || '(bez názvu)'))))));
+    const edit = h('input', { type: 'checkbox', checked: pre.edit !== false });
+    const editRow = h('label', { class: 'chk' }, edit, ' Povoliť úpravy (celý editor v Safari / na iPhone – zmeny sa hneď uložia na Macu)');
+    const pickRow = h('div', {});
+    const drawPick = () => {
+      [...seg.children].forEach((x) => x.classList.toggle('on', x.dataset.v === scope));
+      pickRow.innerHTML = '';
+      if (scope === 'day') pickRow.append(daySel);
+      if (scope === 'scene') pickRow.append(sceneSel);
+      editRow.hidden = scope !== 'all';
+    };
+    for (const [v, n] of [['all', 'Celý scenár'], ['day', 'Deň'], ['scene', 'Scéna']]) seg.append(h('button', { 'data-v': v, onclick: () => { scope = v; drawPick(); } }, n));
+    const titleOf = (sc, id) => {
+      if (sc === 'day') { const d = doc.days.find((x) => x.id === id); return d ? d.label + (d.title ? ' – ' + d.title : '') : ''; }
+      if (sc === 'scene') { for (const d of doc.days) { const b = d.blocks.find((x) => x.id === id); if (b) return d.label + ' · ' + (b.title || 'scéna'); } return ''; }
+      return doc.title;
+    };
+    const list = h('div', { class: 'share-list' });
+    const net = h('div', { class: 'share-net' });
+    const best = (sh) => (st.tunnel.state === 'online' && st.tunnel.url ? st.tunnel.url : (st.lan[0] || '')) + '/s/' + sh.token;
+    const drawNet = () => {
+      net.innerHTML = '';
+      const tn = st.tunnel, on = tn.state === 'online' || tn.state === 'connecting' || tn.state === 'starting';
+      net.append(h('div', {},
+        h('b', {}, 'Cez internet'),
+        h('p', { class: 'note-s' }, tn.state === 'online' ? 'Zapnuté – odkazy fungujú odkiaľkoľvek, kým je Mac zapnutý a appka otvorená.' : tn.state === 'starting' || tn.state === 'connecting' ? 'Pripájam…' : tn.state === 'error' ? tn.error : 'Vypnuté – odkazy fungujú iba na rovnakej Wi‑Fi ako Mac.')),
+        h('button', { class: on ? '' : 'pri', disabled: tn.available === false && !on, onclick: async () => { try { st.tunnel = (await Host.shareTunnel({ on: !on })).tunnel; drawNet(); drawList(); } catch (e) { toast(e.message); } } }, on ? 'Vypnúť' : 'Zapnúť'));
+    };
+    const drawList = () => {
+      list.innerHTML = '';
+      if (!st.shares.length) { list.append(h('p', { class: 'note-s' }, 'Zatiaľ žiadne odkazy pre tento scenár.')); return; }
+      for (const sh of st.shares.slice().reverse()) {
+        const qr = h('div', { class: 'share-qr', hidden: true });
+        const lan = st.lan[0] ? st.lan[0] + '/s/' + sh.token : '';
+        const www = st.tunnel.state === 'online' && st.tunnel.url ? st.tunnel.url + '/s/' + sh.token : '';
+        const copy = (u, what) => Host.copy({ text: u }).then(() => toast(`Odkaz (${what}) skopírovaný.`));
+        list.append(h('div', { class: 'share-it' },
+          h('div', { class: 'share-h' },
+            h('div', {}, h('div', { class: 'share-k' }, sh.scope === 'all' ? (sh.edit ? 'CELÝ SCENÁR · ÚPRAVY' : 'CELÝ SCENÁR · IBA ČÍTANIE') : sh.scope === 'day' ? 'DEŇ' : 'SCÉNA'), h('b', {}, titleOf(sh.scope, sh.id) || sh.title || '—')),
+            h('div', { class: 'btns' },
+              www ? h('button', { class: 'pri', onclick: () => copy(www, 'internet') }, ico('copy', 'Internet')) : null,
+              lan ? h('button', { class: www ? '' : 'pri', onclick: () => copy(lan, 'Wi‑Fi') }, ico('copy', 'Wi‑Fi')) : null,
+              h('button', { title: 'QR kód – naskenujte iPhonom', onclick: () => {
+                qr.hidden = !qr.hidden; if (qr.hidden) return;
+                const u = best(sh); qr.innerHTML = '';
+                try { const q = qrcode(0, 'M'); q.addData(unescape(encodeURIComponent(u))); q.make(); qr.innerHTML = q.createSvgTag({ cellSize: 5, margin: 2, scalable: true }); } catch (_) {}
+                qr.append(h('div', { class: 'note-s' }, u));
+              } }, 'QR'),
+              h('button', { class: 'dng', title: 'Zrušiť odkaz – prestane fungovať', onclick: async () => { await Host.shareRevoke({ token: sh.token }); st.shares = st.shares.filter((x) => x.token !== sh.token); drawList(); toast('Odkaz zrušený.'); } }, ico('x')))),
+          qr));
+      }
+      icons(list);
+    };
+    const create = h('button', { class: 'pri', onclick: async () => {
+      const id = scope === 'day' ? daySel.value : scope === 'scene' ? sceneSel.value : '';
+      if (scope !== 'all' && !id) { toast('Vyberte, čo zdieľať.'); return; }
+      try {
+        if (dirty) await save();
+        const sh = await Host.shareCreate({ scope, id, edit: scope === 'all' && edit.checked, title: titleOf(scope, id) });
+        st = await Host.shareStatus(); drawList(); drawNet();
+        const u = best(sh); await Host.copy({ text: u }).catch(() => {});
+        toast('Odkaz vytvorený a skopírovaný.');
+        const first = list.querySelector('.share-it button[title^="QR"]'); if (first) first.click();
+      } catch (e) { toast(e.message); }
+    } }, ico('share', 'Vytvoriť odkaz'));
+    if (!st.saved) box.append(h('p', { class: 'err' }, 'Scenár ešte nie je uložený v knižnici – urobte v ňom zmenu a otvorte Zdieľať znova.'));
+    box.append(
+      h('p', { class: 'note-s' }, 'Odkaz otvoríte v Safari na iPhone/iPade alebo v ľubovoľnom prehliadači – bez inštalácie. Deň a scéna sa zdieľajú iba na čítanie a menia sa naživo podľa scenára na Macu.'),
+      h('div', { class: 'share-new' }, seg, pickRow, editRow, h('div', { class: 'btns' }, create)),
+      net, h('h3', {}, 'Odkazy tohto scenára'), list);
+    drawPick(); drawNet(); drawList();
+    shareOpen = true;
+    dialog('Zdieľať scenár', box, true);
+    const off = setInterval(() => { if ($('dlg').hidden || !document.body.contains(box)) { shareOpen = false; clearInterval(off); } }, 1000);
+    Host.on('share', (s) => { if (!document.body.contains(box)) return; Object.assign(st, s); drawNet(); drawList(); });
+  }
+
   async function openSettings() {
     const key = h('input', { type: 'password', value: prefs.groqKey, placeholder: 'gsk_…', style: 'width:100%' });
     const model = h('select', { style: 'width:100%' }, h('option', { value: prefs.groqModel }, prefs.groqModel));
@@ -1623,6 +1711,8 @@
   document.addEventListener('dragover', (e) => { if (e.dataTransfer && [...e.dataTransfer.types].includes('Files')) e.preventDefault(); });
   document.addEventListener('drop', (e) => { const f = e.dataTransfer && e.dataTransfer.files[0]; if (!f || e.target.closest('.drop')) return; e.preventDefault(); if (/\.(pdf|docx|pages|txt|md|rtf|rundown|json)$/i.test(f.name)) openImport(f); });
   $('btnSettings').addEventListener('click', openSettings);
+  if (Host.kind === 'remote') document.body.classList.add('remote');
+  if (Host.shareCreate) { $('btnShare').hidden = false; $('btnShare').addEventListener('click', () => openShare()); }
   $('dlgClose').addEventListener('click', closeDialog);
   $('dlg').addEventListener('mousedown', (e) => { if (e.target.id === 'dlg') closeDialog(); });
   document.addEventListener('keydown', (e) => {

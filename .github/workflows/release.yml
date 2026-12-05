@@ -3,7 +3,7 @@ name: Build – Mac (DMG) + iPhone/iPad (.ipa)
 on:
   push:
     branches: [main]
-    paths: ['web/**', 'ios/**', 'main.js', 'preload.js', 'package.json', 'build/**', 'scripts/**', '.github/workflows/release.yml']
+    paths: ['web/**', 'ios/**', 'main.js', 'preload.js', 'share.js', 'package.json', 'build/**', 'scripts/**', '.github/workflows/release.yml']
   workflow_dispatch:
 
 permissions:
@@ -21,6 +21,16 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 20 }
       - run: npm install --no-audit --no-fund
+      - name: cloudflared (zdieľanie cez internet)
+        run: |
+          set -e
+          mkdir -p vendor/cloudflared
+          for pair in "amd64:x64" "arm64:arm64"; do
+            s=${pair%%:*}; d=${pair##*:}
+            curl -fsSL -o cf.tgz "https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-darwin-$s.tgz"
+            tar xzf cf.tgz && mv cloudflared "vendor/cloudflared/cloudflared-$d" && chmod +x "vendor/cloudflared/cloudflared-$d"
+          done
+          file vendor/cloudflared/*
       - run: node scripts/pack.js x64,arm64
       - name: Sign (ad-hoc), DMG + ZIP
         run: |

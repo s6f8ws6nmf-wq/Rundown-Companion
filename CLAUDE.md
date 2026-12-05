@@ -22,6 +22,11 @@ macOS 11.7 Big Sur → Electron 32.3.3. iPhone/iPad iOS 16+, sideload cez Sidelo
   (`viewProjects`, ⇧⌘O), ipc `rd:libTree/libCreate/openHere/newHere/moveToLibrary`. Archív = pravý vysúvací panel (`toggleArc`).
 - Nextcloud: prihlásenie server + meno + heslo (WebDAV `remote.php/dav/files/<user>`, heslo šifrované v prefs `nc`), aj verejný odkaz.
   Do repozitára nedávať skutočné adresy serverov ani mená (repo je verejné).
+- Zdieľanie (skill `share-server`): `share.js` – HTTP server v Macu (port 8790) + cloudflared quick tunnel (binárka
+  sa sťahuje v release.yml do `vendor/cloudflared`, pribalí `scripts/pack.js`). Odkazy `/s/<token>` v `userData/shares.json`:
+  celý scenár (úpravy → editor s `Host.kind='remote'`, POST + `RD.merge`) / deň / scéna (iba čítanie, `web/share.html`,
+  `viewer.js`, živo cez SSE). UI `openShare()` (tlačidlo Zdieľať). Nastavenia: predvolené štítky novej scény (`sceneDef`),
+  Nextcloud + obľúbené priečinky (`ncFav`).
 - Archív: Mac = všetky `.rundown` v iCloud priečinku a podpriečinkoch (`Archív/`), iOS = priečinok vybraný raz
   (security-scoped bookmark) + Documents, prehliadač localStorage. `archiveList/Read/Save(/Open/Pick)`.
 - iOS: `ios/` (XcodeGen, DocumentGroup + WKWebView, `PDFMaker` cez UIPrintPageRenderer). Swift sa lokálne nekompiluje –
