@@ -9,5 +9,6 @@ contextBridge.exposeInMainWorld('rdHost', {
   exportFile: call('exportFile'), exportPdf: call('exportPdf'), http: call('http'), openUrl: call('openUrl'),
   prefGet: call('prefGet'), prefSet: call('prefSet'), copy: call('copy'), paste: call('paste'),
   archiveList: call('archiveList'), archiveRead: call('archiveRead'), archiveSave: call('archiveSave'), archiveOpen: call('archiveOpen'),
+  libTree: call('libTree'), libCreate: call('libCreate'), libReveal: call('libReveal'), openHere: call('openHere'), newHere: call('newHere'), moveToLibrary: call('moveToLibrary'), pickFile: call('pickFile'),
   on: (ev, fn) => { (listeners[ev] = listeners[ev] || []).push(fn); },
 });

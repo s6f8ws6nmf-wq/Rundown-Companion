@@ -6,14 +6,22 @@ macOS 11.7 Big Sur → Electron 32.3.3. iPhone/iPad iOS 16+, sideload cez Sidelo
 ## Architektúra
 - `web/` = jeden editor pre všetko (Electron okno, WKWebView v iOS, prehliadač). Platforma cez most `Host` (`web/host.js`):
   Mac `window.rdHost` (preload.js → ipc `rd:*` v main.js), iOS `webkit.messageHandlers.host` → `Host._reply`, prehliadač localStorage.
-- `web/model.js` (UMD) – formát `.rundown` (JSON, `format: rundown-companion`, `version 1`), bloky scene/tmz/split/merge/band/note,
+- `web/model.js` (UMD) – formát `.rundown` (JSON, `format: rundown-companion`, `version 1`), bloky scene/tmz(=PLAYOUT)/split/merge/band/sync/note,
+  scéna má aj `note`, `fields[{label,text}]`, `people` (id postáv); split má `crews[{id,name,who,cams,sound,people,notes}]`;
+  projekt `season`/`episode` (`epCode` → S03E05 / SxxExx), postavy `host` (moderátor, pamätá sa v localStorage `rd.hosts.<RELÁCIA>`), `videos`,
   `m` na zlučovanie (novší vyhráva), `toText`/`fromText` (textový formát pre Clauda/Groq), `checks`.
   **Kópia je v Timecode Loggeri (`src/rundown-model.js`) – pri zmene formátu skopírovať.**
 - `web/print.js` – PDF vzhľad scenára; s `logs:true` tretí stĺpec LOG Z VÝROBY. Kópia v TC Loggeri `src/rundown-print.js`.
 - `web/docx.js` – Word (OOXML ručne, poradie elementov rPr/pPr je dôležité). `web/ai.js` – Claude prompt, Groq (kontrola,
   `groqConvert` po častiach s čakaním na limit 429, `groqAdapt`), vzor z archívu `refText`.
-- `web/importer.js` – PDF (pdf.js v `web/vendor/pdfjs`, načíta sa až pri potrebe), DOCX (vlastný ZIP + DecompressionStream),
+- `web/importer.js` – PDF (pdf.js v `web/vendor/pdfjs`, načíta sa až pri potrebe); `pdfLayout` + `layoutToProject` = import
+  scenára z PDF bez AI podľa farieb (navy 3B4D6B, tmavý pás 4A4E57, červená B01C1C, štáb A/B, sivý pravý stĺpec) a stĺpcov,
+  sleduje CTM (Chromium PDF z appky má transformácie) – funguje pre staré scenáre aj PDF exporty z appky; DOCX (vlastný ZIP + DecompressionStream),
   Pages (IWA/snappy – iba text, best effort), TXT/RTF.
+- Knižnice: Mac `iCloud/Rundown Companion/<RELÁCIA>/` (relácia = knižnica, ako strom v TC Loggeri), prehliadač projektov
+  (`viewProjects`, ⇧⌘O), ipc `rd:libTree/libCreate/openHere/newHere/moveToLibrary`. Archív = pravý vysúvací panel (`toggleArc`).
+- Nextcloud: prihlásenie server + meno + heslo (WebDAV `remote.php/dav/files/<user>`, heslo šifrované v prefs `nc`), aj verejný odkaz.
+  Do repozitára nedávať skutočné adresy serverov ani mená (repo je verejné).
 - Archív: Mac = všetky `.rundown` v iCloud priečinku a podpriečinkoch (`Archív/`), iOS = priečinok vybraný raz
   (security-scoped bookmark) + Documents, prehliadač localStorage. `archiveList/Read/Save(/Open/Pick)`.
 - iOS: `ios/` (XcodeGen, DocumentGroup + WKWebView, `PDFMaker` cez UIPrintPageRenderer). Swift sa lokálne nekompiluje –

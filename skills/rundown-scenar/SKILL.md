@@ -28,6 +28,8 @@ tlačidlo Claude › Vložiť od Clauda). Claude sa s appkou nespája cez API �
 === RUNDOWN COMPANION ===
 RELÁCIA: NA NOŽE
 NÁZOV: PENZIÓN POD LESOM
+SÉRIA: 3                  (voliteľné; v hlavičke S03E05, inak SxxExx)
+EPIZÓDA: 5
 PODTITUL: JEDLO JE DOBRÉ – VŠETKO OSTATNÉ NIE
 @MIESTO: Horná Ves
 @VÝROBA: **DEŇ 0**: 11. 12. 2026 (piatok) / **HLAVNÁ VÝROBA**: 14. – 16. 12. 2026
@@ -44,11 +46,13 @@ LOKÁCIE: Reštaurácia – sála | Reštaurácia – kuchyňa | Auto
 POSTAVY:
 - Peter (45) – majiteľ: bývalý vodič autobusu, …
 - Fero (54) – kuchár – NEÚČINKUJE
+- Maťo – MODERÁTOR
 
 # DEŇ 0 – NÁZOV DŇA | 2026-12-11
 
-## SCÉNA: PRÍCHOD MAŤA {b123}
+## SCÉNA: PRÍCHOD MAŤA {b123}      (názov scény vždy VEĽKÝMI písmenami)
 čas: 9:00
+postavy: Peter, Maťo
 lokácia: Reštaurácia – sála
 počet kamier: 2
 kamery: CAM A, CAM B, GO PRO
@@ -59,18 +63,28 @@ odkazy: [Prezentácia](https://…)
 text:
 Čo sa deje (ľavý stĺpec). *Repliky a otázky moderátora kurzívou.*
 - odrážky
+poznámka:
+Menšia sivá poznámka pod textom scény.
+pole HUDBA:
+Vlastné pole – názov po „pole“, text pod ním (tiež menším sivým písmom).
 poznámky:
 Produkčné poznámky (pravý sivý stĺpec). !!POZOR – červené upozornenie!!
 
-## TMZ: VIDEO OD LENKY
-zdroj: https://… (alebo popis)
+## PLAYOUT: VIDEO OD LENKY       (čo sa hrá z playoutu; staré „TMZ“ sa načíta tiež)
+súbor: https://… (odkaz na súbor)
+zdroj: popis
 dĺžka: 0:45
 text:
 Maťo si v aute pustí video …
 
 ## DELENIE ŠTÁBU
 A: Maťo, Lenka – CUPRA RIG
+A kamery: CAM A, CUPRA RIG
+A zvuk: ZVUK A
+A postavy: Maťo
+A poznámka: …
 B: Tomáš, Zuzana – prenosový voz
+B kamery: CAM B
 
 ## SCÉNA: CESTA DO REŠTAURÁCIE
 štáb: A
@@ -79,12 +93,20 @@ B: Tomáš, Zuzana – prenosový voz
 ## ZLÚČENIE ŠTÁBU
 
 ## PÁS: STOPTRIK            (červený pás cez celú šírku; aj PREDTÝM – POTOM, PRERÁBKA)
+fotky: https://…/pred.jpg, https://…/po.jpg   (voliteľné – fotky pod pásom)
+
+## SYNCHRÓNY: SYNCHRÓNY      (otázky pre postavy – box pre každú postavu)
+### BARBORA – majiteľka
+- ako sa dostali k reštaurácii
+### MICHAL
+- čo nevie (variť)
 ## POZNÁMKA: OTVORENÉ OTÁZKY  (text cez celú šírku)
 ```
-- Typy blokov: `SCÉNA`, `TMZ` (záznam, ktorý sa prehráva), `DELENIE ŠTÁBU` (riadky `A: kto…`, `B: …`, max. A–D),
-  `ZLÚČENIE ŠTÁBU`, `PÁS`, `POZNÁMKA`.
-- Kľúče pod nadpisom (všetky voliteľné): `čas`, `štáb`, `lokácia`, `počet kamier`, `kamery`, `zvuk`, `zdroj`, `dĺžka`,
-  `cieľ`, `fotky`, `odkazy`. Potom `text:` a `poznámky:` (viac riadkov). `z výroby:` píše iba TC Logger – nevypĺňaj.
+- Typy blokov: `SCÉNA`, `PLAYOUT` (čo sa hrá z playoutu; `TMZ` = to isté), `DELENIE ŠTÁBU` (riadky `A: kto…`,
+  `A kamery:`, `A zvuk:`, `A postavy:`, `A poznámka:`, max. A–D), `ZLÚČENIE ŠTÁBU` (iba oddeľovač), `PÁS`,
+  `SYNCHRÓNY` (`### MENO – rola` + odrážky), `POZNÁMKA`.
+- Kľúče pod nadpisom (všetky voliteľné): `čas`, `štáb`, `lokácia`, `počet kamier`, `kamery`, `zvuk`, `postavy`, `súbor`,
+  `zdroj`, `dĺžka`, `cieľ`, `fotky`, `odkazy`. Potom `text:`, `poznámka:`, `pole NÁZOV:` a `poznámky:` (viac riadkov). `z výroby:` píše iba TC Logger – nevypĺňaj.
 - Formátovanie: `**tučné**`, `*kurzíva*`, `!!červené!!`, `~~prečiarknuté~~`, odrážky `- `.
 - Deň v texte nahradí v appke celý deň s rovnakým názvom – pri úprave posielaj deň celý.
 

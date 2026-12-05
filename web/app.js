@@ -39,7 +39,7 @@
   let doc = RD.newProject();
   let view = 'head';
   let active = '';
-  let saveT = null, histT = null;
+  let saveT = null, histT = null, dirty = false;
   const hist = []; let lastSnap = '';
   const prefs = { groqKey: '', groqModel: window.RDAI.DEFAULT_MODEL, theme: 'auto' };
 
@@ -50,6 +50,7 @@
   }
   function setTitle() {
     $('docShow').textContent = doc.show || '';
+    $('docEp').textContent = RD.epCode(doc);
     $('docTitle').textContent = doc.title || 'Bez názvu';
     document.title = (doc.title || 'Rundown Companion') + ' — Rundown Companion';
   }
@@ -59,6 +60,8 @@
     v = String(v || '').trim(); if (!v) return;
     try { const l = knownShows().filter((x) => x !== v); l.unshift(v); localStorage.setItem('rd.shows', JSON.stringify(l.slice(0, 12))); localStorage.setItem('rd.show', v); } catch (_) {}
     Host.prefSet({ key: 'show', value: v }).catch(() => {});
+    // the scenario belongs to the library of its show → move the file there
+    if (Host.moveToLibrary) setTimeout(() => Host.moveToLibrary({ show: v }).then((f) => { if (f) toast(`Scenár je v knižnici ${v}.`); }).catch(() => {}), 900);
   }
   // click the show or the title in the top bar = edit it right there
   function editInline(el, key, ph) {
@@ -83,7 +86,7 @@
     const t = Date.now();
     if (obj) obj.m = t;
     doc.m = t;
-    $('saveState').textContent = 'Neuložené';
+    $('saveState').textContent = 'Neuložené'; dirty = true;
     clearTimeout(saveT); saveT = setTimeout(save, 700);
     clearTimeout(histT); histT = setTimeout(snapshot, 500);
     if (!opts || opts.side !== false) renderSideSoon();
@@ -100,7 +103,7 @@
   function commitSave() { doc.m = Date.now(); clearTimeout(saveT); saveT = setTimeout(save, 300); }
   async function save() {
     $('saveState').textContent = 'Ukladám…';
-    try { await Host.save({ text: RD.serialize(doc), title: doc.title, base: RD.fileBase(doc) }); $('saveState').textContent = 'Uložené'; }
+    try { await Host.save({ text: RD.serialize(doc), title: doc.title, base: RD.fileBase(doc), show: doc.show }); $('saveState').textContent = 'Uložené'; dirty = false; }
     catch (e) { $('saveState').textContent = 'Neuložené!'; toast('Uloženie zlyhalo: ' + e.message); }
   }
 
@@ -151,6 +154,7 @@
     const el = e.target.closest && e.target.closest('.rt');
     fmtEl = el || null;
     $('fmt').hidden = !el; document.body.classList.toggle('fmt-on', !!el);
+    placeFmt();
     const blk = e.target.closest && e.target.closest('.blk');
     if (blk) setActive(blk.dataset.id);
   });
@@ -158,6 +162,16 @@
     const a = document.activeElement;
     if (!(a && a.closest && a.closest('.rt'))) { $('fmt').hidden = true; document.body.classList.remove('fmt-on'); }
   }, 150));
+  // the B I U S bar sits right above the text you write in
+  function placeFmt() {
+    const f = $('fmt'); if (!fmtEl || f.hidden) return;
+    const r = fmtEl.getBoundingClientRect(), top0 = $('top').getBoundingClientRect().bottom + 6;
+    let y = r.top - f.offsetHeight - 6; if (y < top0) y = Math.min(r.bottom + 6, innerHeight - f.offsetHeight - 6);
+    f.style.top = Math.max(top0, y) + 'px';
+    f.style.left = Math.max(6, Math.min(r.right - f.offsetWidth, innerWidth - f.offsetWidth - 6)) + 'px';
+  }
+  $('main').addEventListener('scroll', placeFmt, { passive: true });
+  window.addEventListener('resize', placeFmt);
   $('fmt').addEventListener('mousedown', (e) => e.preventDefault());
   $('fmt').addEventListener('click', async (e) => {
     const b = e.target.closest('button'); if (!b || !fmtEl) return;
@@ -187,9 +201,11 @@
   const renderSideSoon = () => { clearTimeout(sideT); sideT = setTimeout(renderSide, 250); };
   function renderSide() {
     const s = $('side'); const top = s.scrollTop; s.innerHTML = '';
+    if (Host.libTree) s.append(h('button', { class: 'libline' + (view === 'projects' ? ' on' : ''), title: 'Prehliadač projektov – knižnice (relácie) a ich scenáre', onclick: () => go('projects') },
+      ico('archive'), h('span', { class: 'ln' }, h('small', {}, 'KNIŽNICA'), h('b', {}, doc.show || 'Bez relácie')), h('span', { class: 'ep' }, RD.epCode(doc))));
     s.append(h('button', { class: 'sv' + (view === 'head' ? ' on' : ''), onclick: () => go('head') }, ico('doc', 'Úvod a hlavička')));
     s.append(h('button', { class: 'sv' + (view === 'people' ? ' on' : ''), onclick: () => go('people') }, ico('user', `Postavy (${doc.people.length})`)));
-    s.append(h('button', { class: 'sv' + (view === 'archive' ? ' on' : ''), onclick: () => go('archive') }, ico('archive', 'Archív relácií')));
+    s.append(h('button', { class: 'sv' + (document.body.classList.contains('arc-on') ? ' on' : ''), onclick: () => toggleArc() }, ico('archive', 'Archív relácií')));
     const days = h('div', { class: 'sdays' });
     for (const d of doc.days) {
       const map = RD.crewMap(d);
@@ -227,7 +243,7 @@
     const m = $('main'); m.innerHTML = '';
     if (view === 'head') m.append(viewHead());
     else if (view === 'people') m.append(viewPeople());
-    else if (view === 'archive') m.append(viewArchive());
+    else if (view === 'projects') m.append(viewProjects());
     else { const d = curDay(); if (!d) { view = 'head'; m.append(viewHead()); } else m.append(viewDay(d)); }
     icons(m);
   }
@@ -258,7 +274,7 @@
     if (!d.blocks.length) box.append(h('div', { class: 'empty' }, 'Deň je prázdny – pridajte prvú scénu.'));
     page.append(box);
     const add = h('div', { class: 'addrow' });
-    for (const t of ['scene', 'tmz', 'split', 'merge', 'band', 'note']) add.append(h('button', { onclick: () => insertBlock(d, d.blocks.length, t) }, ico('plus', RD.BLOCK_TYPES[t].short)));
+    for (const t of ['scene', 'tmz', 'split', 'merge', 'band', 'sync', 'note']) add.append(h('button', { onclick: () => insertBlock(d, d.blocks.length, t) }, ico('plus', RD.BLOCK_TYPES[t].short)));
     page.append(add);
     return page;
   }
@@ -272,8 +288,10 @@
       const info = RD.crewMap(tmp).get(b.id);
       if (info && info.inside) { const prev = d.blocks[i - 1]; b.crew = prev && prev.crew ? prev.crew : (info.split.crews[0] || {}).id || 'A'; }
     }
-    if (type === 'split') b.crews = [{ id: 'A', who: '' }, { id: 'B', who: '' }];
     d.blocks.splice(i, 0, b);
+    // DELENIE ŠTÁBU → a scene for crew A, one for crew B and ZLÚČENIE ŠTÁBU right away
+    if (type === 'split') d.blocks.splice(i + 1, 0, RD.newBlock('scene', { crew: 'A' }), RD.newBlock('scene', { crew: 'B' }), RD.newBlock('merge'));
+    if (type === 'band' && !d.blocks.some((x) => x.type === 'band' && x !== b)) b.title = 'STOPTRIK';
     commit(b); active = b.id; renderMain();
     setTimeout(() => { const el = document.querySelector(`.blk[data-id="${b.id}"]`); if (el) { el.scrollIntoView({ block: 'center' }); const t = el.querySelector('input.title'); if (t && type !== 'merge') { t.focus(); t.select(); } } }, 30);
   }
@@ -305,6 +323,87 @@
   }
 
   // ----- one block -----
+  // chips you can add to / remove from right in the scene (the lists are shared by the whole scenario)
+  function chipEditor(b, key, listKey, opts) {
+    opts = opts || {};
+    const chips = h('div', { class: 'chips' });
+    const draw = () => {
+      chips.innerHTML = '';
+      const list = doc.lists[listKey];
+      const all = list.concat(b[key].filter((c) => !list.includes(c)));
+      for (const c of all) {
+        const on = b[key].includes(c);
+        const chip = h('span', { class: 'chip' + (on ? ' on' : ''), role: 'button', title: 'Klik = zakliknúť · × = odstrániť zo zoznamu' }, c);
+        chip.addEventListener('click', (e) => {
+          if (e.target.classList.contains('cx')) return;
+          const i = b[key].indexOf(c); if (i >= 0) b[key].splice(i, 1); else b[key].push(c);
+          b[key].sort((x, y) => all.indexOf(x) - all.indexOf(y));
+          commit(b, { side: false }); draw(); if (opts.onChange) opts.onChange();
+        });
+        chip.append(h('span', { class: 'cx', title: 'Odstrániť štítok zo zoznamu', onclick: () => {
+          const li = list.indexOf(c); const was = b[key].includes(c);
+          if (li >= 0) list.splice(li, 1);
+          const bi = b[key].indexOf(c); if (bi >= 0) b[key].splice(bi, 1);
+          commit(b, { side: false }); draw(); if (opts.onChange) opts.onChange();
+          toast(`Štítok „${c}“ odstránený.`, { label: 'Vrátiť', fn: () => { if (li >= 0) list.splice(li, 0, c); if (was) b[key].push(c); commit(b, { side: false }); draw(); if (opts.onChange) opts.onChange(); } });
+        } }, '×'));
+        chips.append(chip);
+      }
+      if (opts.extra) chips.append(opts.extra);
+      chips.append(h('span', { class: 'chip add', role: 'button', title: 'Pridať nový štítok', onclick: async () => {
+        const r = await ask('Nový štítok – ' + (opts.label || ''), [{ label: 'Názov', ph: listKey === 'cameras' ? 'napr. DRON' : 'napr. ZVUK C' }]);
+        const v = r && r[0] && r[0].toUpperCase(); if (!v) return;
+        if (!list.includes(v)) list.push(v);
+        if (!b[key].includes(v)) b[key].push(v);
+        commit(b, { side: false }); draw(); if (opts.onChange) opts.onChange();
+      } }, '+'));
+    };
+    draw();
+    return chips;
+  }
+  // characters in the scene – tick who is there
+  function peopleEditor(obj, key, onChange) {
+    const chips = h('div', { class: 'chips' });
+    const draw = () => {
+      chips.innerHTML = '';
+      for (const q of doc.people) {
+        if (!q.name) continue;
+        const on = obj[key].includes(q.id);
+        chips.append(h('span', { class: 'chip person-chip' + (on ? ' on' : '') + (q.absent ? ' abs' : ''), role: 'button', title: q.role || '', onclick: () => {
+          const i = obj[key].indexOf(q.id); if (i >= 0) obj[key].splice(i, 1); else obj[key].push(q.id);
+          obj[key].sort((x, y) => doc.people.findIndex((p) => p.id === x) - doc.people.findIndex((p) => p.id === y));
+          onChange(); draw();
+        } }, q.photo ? h('img', { src: q.photo }) : null, q.name));
+      }
+      chips.append(h('span', { class: 'chip add', role: 'button', title: 'Nová postava', onclick: async () => {
+        const r = await ask('Nová postava', [{ label: 'Meno', ph: 'napr. PATRÍCIA' }, { label: 'Rola (voliteľné)', ph: 'majiteľka' }]);
+        if (!r || !r[0]) return;
+        const q = newPerson({ name: r[0].toUpperCase(), role: r[1] || '' }); doc.people.push(q); obj[key].push(q.id); onChange(); draw();
+      } }, '+'));
+    };
+    draw();
+    return chips;
+  }
+  const newPerson = (x) => Object.assign({ id: RD.rid('p'), name: '', age: '', role: '', desc: '', story: '', photo: '', absent: false, host: false, videos: [] }, x || {});
+
+  // small grey fields under the scene text: "Poznámka" + own fields with your own name
+  function subFields(d, b) {
+    const box = h('div', { class: 'subs' });
+    const draw = () => {
+      box.innerHTML = '';
+      box.append(h('div', { class: 'sub' + (b.note ? '' : ' emptysub') }, h('div', { class: 'sublab' }, 'Poznámka'),
+        rt(b.note, (v) => { b.note = v; commit(b, { side: false }); }, 'Poznámka…', 'small')));
+      b.fields.forEach((f, k) => box.append(h('div', { class: 'sub' },
+        h('div', { class: 'subhead' }, h('input', { class: 'sublab', value: f.label, placeholder: 'NÁZOV POĽA', oninput: (e) => { f.label = e.target.value; commit(b, { side: false }); } }),
+          h('button', { class: 'x', title: 'Odstrániť pole', onclick: () => { const c = b.fields.splice(k, 1)[0]; commit(b); draw(); toast(`Pole „${c.label || 'bez názvu'}“ odstránené.`, { label: 'Vrátiť', fn: () => { b.fields.splice(k, 0, c); commit(b); draw(); } }); } }, '×')),
+        rt(f.text, (v) => { f.text = v; commit(b, { side: false }); }, 'Text…', 'small'))));
+      box.append(h('div', { class: 'ed subadd' }, h('button', { onclick: () => { b.fields.push({ id: RD.rid('f'), label: '', text: '' }); commit(b); draw(); setTimeout(() => { const l = box.querySelectorAll('input.sublab'); l[l.length - 1].focus(); }, 20); } }, ico('plus', 'Vlastné pole'))));
+      icons(box);
+    };
+    draw();
+    return box;
+  }
+
   function blockEl(d, b, info) {
     const inside = !!(info && info.inside);
     const cls = ['blk', b.type];
@@ -313,38 +412,32 @@
     if (active === b.id) cls.push('act');
     const el = h('div', { class: cls.join(' '), 'data-id': b.id, onmousedown: () => setActive(b.id) });
     el.append(tools(d, b));
-    const title = (ph) => h('input', { class: 'title', value: b.title, placeholder: ph, spellcheck: 'true', oninput: (e) => { b.title = e.target.value; commit(b); } });
+    const title = (ph) => h('input', { class: 'title', value: b.title, placeholder: ph, spellcheck: 'true', oninput: (e) => {
+      const t = e.target; if (b.type === 'scene' || b.type === 'tmz' || b.type === 'band') { const c = t.selectionStart; t.value = t.value.toLocaleUpperCase('sk'); t.setSelectionRange(c, c); }
+      b.title = t.value; commit(b);
+    } });
 
-    if (b.type === 'split') {
-      el.append(h('div', { class: 'bar' }, title('DELENIE ŠTÁBU')));
-      const defs = h('div', { class: 'crewdef' });
-      const draw = () => {
-        defs.innerHTML = '';
-        b.crews.forEach((c, k) => {
-          defs.append(h('div', { class: 'cd' },
-            h('span', { class: 'sw', style: `background:${RD.CREW_COLORS[c.id] || '#ddd'}` }, RD.crewLabel(c.id)),
-            h('input', { value: c.who, placeholder: 'Kto ide so štábom ' + c.id + ' – ľudia, kamery, auto…', oninput: (e) => { c.who = e.target.value; commit(b); } }),
-            b.crews.length > 2 ? h('button', { class: 'ib', title: 'Odstrániť štáb', onclick: () => { b.crews.splice(k, 1); commit(b); draw(); } }, ico('x')) : null));
-        });
-        if (b.crews.length < 4) defs.append(h('div', {}, h('button', { onclick: () => { const id = 'ABCD'[b.crews.length]; b.crews.push({ id, who: '' }); commit(b); draw(); } }, ico('plus', 'Pridať štáb'))));
-        icons(defs);
-      };
-      draw(); el.append(defs);
+    if (b.type === 'split') { el.append(splitEl(d, b)); return el; }
+    if (b.type === 'merge') { el.append(h('div', { class: 'bar' }, h('span', { class: 'mergelab' }, 'ZLÚČENIE ŠTÁBU'))); return el; }
+    if (b.type === 'band') {
+      el.append(h('div', { class: 'L' }, title('STOPTRIK')));
+      const ph = b.media.filter((m) => m.kind === 'photo');
+      if (ph.length || active === b.id) el.append(h('div', { class: 'bandph' }, mediaEl(d, b, true), h('div', { class: 'ed' }, photoBtns(d, b))));
       return el;
     }
-    if (b.type === 'merge') { el.append(h('div', { class: 'bar' }, title('ZLÚČENIE ŠTÁBU'))); return el; }
-    if (b.type === 'band') { el.append(h('div', { class: 'L' }, title('STOPTRIK'))); return el; }
+    if (b.type === 'sync') { el.append(syncEl(d, b)); return el; }
     if (b.type === 'note') {
       el.append(h('div', { class: 'L' }, title('Poznámka (nadpis voliteľný)'), rt(b.text, (v) => { b.text = v; commit(b, { side: false }); }, 'Text cez celú šírku…'), mediaEl(d, b, true)));
       return el;
     }
-    // scene / tmz
-    const crewBadge = inside && b.crew ? h('span', { class: 'crewbadge' }, RD.crewLabel(b.crew)) : null;
+    // scene / playout
+    const crewBadge = inside && b.crew ? h('span', { class: 'crewbadge' }, RD.crewLabel(b.crew) + (crewOf(info, b.crew) && crewOf(info, b.crew).name ? ' · ' + crewOf(info, b.crew).name : '')) : null;
     const L = h('div', { class: 'L' },
-      h('div', { class: 'thead' }, b.type === 'tmz' ? h('span', { class: 'tmzb' }, 'TMZ') : null,
+      h('div', { class: 'thead' }, b.type === 'tmz' ? h('span', { class: 'tmzb' }, 'PLAYOUT') : null,
         h('input', { class: 'time', value: b.time, placeholder: 'čas', title: 'Čas (voliteľné), napr. 16:00', oninput: (e) => { b.time = e.target.value.trim(); commit(b); } }),
-        title(b.type === 'tmz' ? 'NÁZOV ZÁZNAMU' : 'NÁZOV SCÉNY'), crewBadge),
-      rt(b.text, (v) => { b.text = v; commit(b, { side: false }); }, b.type === 'tmz' ? 'Čo prehrávame a prečo…' : 'Čo sa v scéne deje – priebeh, repliky, otázky…'),
+        title(b.type === 'tmz' ? 'ČO SA HRÁ Z PLAYOUTU' : 'NÁZOV SCÉNY'), crewBadge),
+      rt(b.text, (v) => { b.text = v; commit(b, { side: false }); }, b.type === 'tmz' ? 'Čo púšťame z playoutu a kedy…' : 'Čo sa v scéne deje – priebeh, repliky, otázky…'),
+      subFields(d, b),
       mediaEl(d, b, true));
     const R = h('div', { class: 'R' });
     // summary (visible when the block is not active)
@@ -352,8 +445,9 @@
     const drawSum = () => {
       sum.innerHTML = '';
       if (b.location) sum.append(h('div', { class: 'loc' }, b.location));
-      const t = RD.techSummary(b); sum.append(h('div', { class: t ? 'tech' : 'muted' }, t || 'kamery, zvuk, lokácia – kliknite'));
-      if (b.type === 'tmz' && b.tmz && b.tmz.source) sum.append(h('div', { class: 'links' }, 'Záznam: ', h('a', { href: b.tmz.source, onclick: openLink }, b.tmz.source)));
+      const t = RD.techSummary(b); sum.append(h('div', { class: t ? 'tech' : 'muted' }, t || 'kamery, zvuk, postavy – kliknite'));
+      const pn = RD.peopleNames(doc, b); if (pn.length) sum.append(h('div', { class: 'ppl-s' }, pn.join(', ')));
+      if (b.type === 'tmz' && b.tmz && b.tmz.source) sum.append(h('div', { class: 'links' }, 'Súbor: ', h('a', { href: b.tmz.source, onclick: openLink }, fileLabel(b.tmz.source))));
       if (b.goal) sum.append(h('div', { class: 'goal' }, 'CIEĽ: ' + b.goal));
     };
     drawSum();
@@ -363,38 +457,32 @@
       h('input', { class: 'loc', list: locId, value: b.location, placeholder: 'Vyberte alebo napíšte…', oninput: (e) => { b.location = e.target.value; commit(b, { side: false }); drawSum(); },
         onchange: (e) => { const v = e.target.value.trim(); if (v && !doc.lists.locations.includes(v)) { doc.lists.locations.push(v); commit(null, { side: false }); } } }),
       h('datalist', { id: locId }, doc.lists.locations.map((l) => h('option', { value: l })))));
-    const chipRow = (label, list, key, extra) => {
-      const row = h('div', { class: 'row' }, h('div', { class: 'lab' }, label));
-      const chips = h('div', { class: 'chips' });
-      for (const c of list) {
-        const on = b[key].includes(c);
-        chips.append(h('span', { class: 'chip' + (on ? ' on' : ''), role: 'button', onclick: (e) => {
-          const i = b[key].indexOf(c); if (i >= 0) b[key].splice(i, 1); else b[key].push(c);
-          b[key].sort((x, y) => list.indexOf(x) - list.indexOf(y));
-          e.target.classList.toggle('on', i < 0); commit(b, { side: false }); drawSum();
-        } }, c));
-      }
-      if (extra) chips.append(extra);
-      row.append(chips); return row;
-    };
     const cnt = h('span', { class: 'count', title: 'Počet kamier (keď ešte nie je jasné, ktoré)' });
     const drawCnt = () => { cnt.innerHTML = ''; cnt.append(h('button', { onclick: () => { b.camCount = Math.max(0, (b.camCount || 0) - 1); commit(b, { side: false }); drawCnt(); drawSum(); } }, '−'), h('b', {}, b.camCount ? b.camCount + '× cam' : 'počet'), h('button', { onclick: () => { b.camCount = Math.min(12, (b.camCount || 0) + 1); commit(b, { side: false }); drawCnt(); drawSum(); } }, '+')); };
     drawCnt();
-    ed.append(chipRow('Kamery', doc.lists.cameras, 'cams', cnt));
-    ed.append(chipRow('Zvuk', doc.lists.sound, 'sound'));
+    ed.append(h('div', { class: 'row' }, h('div', { class: 'lab' }, 'Kamery'), chipEditor(b, 'cams', 'cameras', { label: 'kamery', extra: cnt, onChange: drawSum })));
+    ed.append(h('div', { class: 'row' }, h('div', { class: 'lab' }, 'Zvuk'), chipEditor(b, 'sound', 'sound', { label: 'zvuk', onChange: drawSum })));
+    ed.append(h('div', { class: 'row' }, h('div', { class: 'lab' }, 'Postavy v scéne'), peopleEditor(b, 'people', () => { commit(b, { side: false }); drawSum(); })));
     if (inside) {
       const row = h('div', { class: 'row' }, h('div', { class: 'lab' }, 'Štáb'));
       const chips = h('div', { class: 'chips' });
-      for (const c of info.split.crews) chips.append(h('span', { class: `chip c${c.id}` + (b.crew === c.id ? ' on' : ''), role: 'button', onclick: () => { b.crew = b.crew === c.id ? '' : c.id; commit(b); rerender(d, b); } }, RD.crewLabel(c.id)));
+      for (const c of info.split.crews) chips.append(h('span', { class: `chip c${c.id}` + (b.crew === c.id ? ' on' : ''), role: 'button', onclick: () => setCrew(d, b, c.id) }, RD.crewLabel(c.id) + (c.name ? ' · ' + c.name : '')));
+      chips.append(h('span', { class: 'chip' + (!b.crew ? ' on' : ''), role: 'button', title: 'Scéna je už so spojeným štábom – pred ňu sa dá ZLÚČENIE ŠTÁBU', onclick: () => setCrew(d, b, '') }, 'spolu (zlúčiť)'));
       row.append(chips); ed.append(row);
     }
     if (b.type === 'tmz') {
-      ed.append(h('div', { class: 'row' }, h('div', { class: 'lab' }, 'Záznam (súbor / odkaz)'), h('input', { class: 'src', value: b.tmz.source, placeholder: 'https://… alebo názov súboru', oninput: (e) => { b.tmz.source = e.target.value; commit(b, { side: false }); drawSum(); } })));
+      const src = h('input', { class: 'src', value: b.tmz.source, placeholder: 'https://… alebo cesta k súboru', oninput: (e) => { b.tmz.source = e.target.value; commit(b, { side: false }); drawSum(); } });
+      const setSrc = (v) => { b.tmz.source = v; src.value = v; commit(b, { side: false }); drawSum(); };
+      ed.append(h('div', { class: 'row' }, h('div', { class: 'lab' }, 'Súbor na playout (odkaz)'), src,
+        h('div', { class: 'mbtns' },
+          Host.pickFile ? h('button', { onclick: async () => { const f = await Host.pickFile({ title: 'Súbor na playout' }); if (f) setSrc(f); } }, ico('folder', 'Súbor…')) : null,
+          h('button', { onclick: () => openNextcloud({ name: `${d.label}_${b.title}`, onLinks: (l) => setSrc(l[0].url), pickOne: true }) }, ico('cloud', 'Nextcloud')),
+          b.tmz.source ? h('button', { onclick: () => Host.openUrl({ url: b.tmz.source }) }, ico('open', 'Otvoriť')) : null)));
       ed.append(h('div', { class: 'row' }, h('div', { class: 'lab' }, 'Dĺžka'), h('input', { value: b.tmz.dur, placeholder: '0:45', style: 'width:90px', oninput: (e) => { b.tmz.dur = e.target.value; commit(b, { side: false }); } })));
     }
     ed.append(h('div', { class: 'row' }, h('div', { class: 'lab' }, 'Cieľ'), h('input', { class: 'goal', value: b.goal, placeholder: 'CIEĽ scény (červeno)', oninput: (e) => { b.goal = e.target.value; commit(b, { side: false }); drawSum(); } })));
-    R.append(sum, ed, h('div', { class: 'lab', style: 'margin-top:6px' }, 'Produkčné poznámky'),
-      rt(b.notes, (v) => { b.notes = v; commit(b, { side: false }); }, 'Poznámky pre produkciu…'), mediaEl(d, b, false));
+    R.append(sum, ed, h('div', { class: 'lab', style: 'margin-top:6px' }, 'Produkčná poznámka'),
+      rt(b.notes, (v) => { b.notes = v; commit(b, { side: false }); }, 'Produkčná poznámka…'), mediaEl(d, b, false));
     if (b.log && b.log.length || b.prod || b.status) {
       const lb = h('div', { class: 'logbox' }, h('b', {}, 'Z VÝROBY (TC Logger)'));
       if (b.status === 'shot') lb.append(h('div', { style: 'color:#2b7a3d;font-weight:bold' }, 'NATOČENÉ'));
@@ -403,7 +491,108 @@
       R.append(lb);
     }
     el.append(L, R);
+    // drop photos straight onto the scene
+    el.addEventListener('dragover', (e) => { if (hasImageFiles(e.dataTransfer)) { e.preventDefault(); el.classList.add('dropping'); } });
+    el.addEventListener('dragleave', () => el.classList.remove('dropping'));
+    el.addEventListener('drop', (e) => { el.classList.remove('dropping'); const f = imageFiles(e.dataTransfer); if (!f.length) return; e.preventDefault(); e.stopPropagation(); addPhotoFiles(f, `${d.label}_${b.title}`, (l) => { b.media.push(...l); commit(b); rerender(d, b); }); });
     return el;
+  }
+  const crewOf = (info, id) => info && info.split ? info.split.crews.find((c) => c.id === id) : null;
+  const fileLabel = (u) => { try { if (/^file:/i.test(u) || u.startsWith('/')) return decodeURIComponent(u.split('/').pop()); const x = new URL(u); return decodeURIComponent((x.searchParams.get('files') || x.pathname.split('/').pop() || x.host)); } catch (_) { return u; } };
+
+  // a scene in a split gets a crew; "spolu" = the crews are together again → ZLÚČENIE ŠTÁBU goes right before it
+  function setCrew(d, b, id) {
+    const info = RD.crewMap(d).get(b.id);
+    b.crew = id;
+    if (!id && info && info.inside) {
+      const [st, en] = splitRange(d, info.split);
+      const hadMerge = d.blocks[en] && d.blocks[en].type === 'merge';
+      const merge = hadMerge ? d.blocks[en] : RD.newBlock('merge');
+      const seg = d.blocks.slice(st + 1, en);
+      const crewed = seg.filter((x) => x.crew), rest = seg.filter((x) => !x.crew);
+      d.blocks.splice(st + 1, en - st - 1 + (hadMerge ? 1 : 0), ...crewed, merge, ...rest);
+      toast('Štáb je spolu – pred scénu som dal ZLÚČENIE ŠTÁBU.');
+    }
+    // the crew's cameras and sound when the scene has none yet
+    const c = info && info.split && info.split.crews.find((x) => x.id === id);
+    if (c && !b.cams.length && !b.sound.length) { b.cams = c.cams.slice(); b.sound = c.sound.slice(); }
+    commit(b); renderMain();
+  }
+
+  // ----- crew split: who goes with which crew (cameras, sound, people, notes) + scenes for each crew -----
+  function splitEl(d, b) {
+    const box = h('div', {});
+    box.append(h('div', { class: 'bar' }, h('span', { class: 'mergelab' }, 'DELENIE ŠTÁBU'),
+      h('input', { class: 'title subt', value: b.title === 'DELENIE ŠTÁBU' ? '' : b.title, placeholder: 'poznámka k deleniu (voliteľné)', oninput: (e) => { b.title = e.target.value.trim() || 'DELENIE ŠTÁBU'; commit(b); } })));
+    const defs = h('div', { class: 'crewdef' });
+    const draw = () => {
+      defs.innerHTML = '';
+      b.crews.forEach((c, k) => {
+        const scenes = scenesOfCrew(d, b, c.id);
+        defs.append(h('div', { class: 'cd c' + c.id },
+          h('div', { class: 'cdh' }, h('span', { class: 'sw' }, RD.crewLabel(c.id)),
+            h('input', { class: 'cname', value: c.name, placeholder: 'typ štábu – napr. KUCHYŇA, MAŤO, VONKU', oninput: (e) => { c.name = e.target.value; commit(b); } }),
+            b.crews.length > 2 ? h('button', { class: 'ib', title: 'Odstrániť štáb', onclick: () => { b.crews.splice(k, 1); commit(b); draw(); } }, ico('x')) : null),
+          h('div', { class: 'row' }, h('div', { class: 'lab' }, 'Kamery'), chipEditor(c, 'cams', 'cameras', { label: 'kamery' })),
+          h('div', { class: 'row' }, h('div', { class: 'lab' }, 'Zvuk'), chipEditor(c, 'sound', 'sound', { label: 'zvuk' })),
+          h('div', { class: 'row' }, h('div', { class: 'lab' }, 'Postavy'), peopleEditor(c, 'people', () => commit(b, { side: false }))),
+          h('div', { class: 'row' }, h('div', { class: 'lab' }, 'Kto ide (štáb, auto…)'), h('input', { value: c.who, placeholder: 'réžia, kameraman, zvukár, auto…', oninput: (e) => { c.who = e.target.value; commit(b, { side: false }); } })),
+          h('div', { class: 'row' }, h('div', { class: 'lab' }, 'Poznámka'), rt(c.notes, (v) => { c.notes = v; commit(b, { side: false }); }, 'Produkčná poznámka pre štáb ' + c.id + '…', 'small box')),
+          h('div', { class: 'cdscenes' }, scenes.length ? h('small', {}, 'Scény: ' + scenes.map((x) => x.title || '(bez názvu)').join(' · ')) : h('small', {}, 'Zatiaľ bez scén'),
+            h('button', { onclick: () => addCrewScene(d, b, c.id) }, ico('plus', 'Scéna pre štáb ' + c.id)))));
+      });
+      if (b.crews.length < 4) defs.append(h('div', {}, h('button', { onclick: () => { const id = 'ABCD'[b.crews.length]; b.crews.push(RD.newCrew(id)); commit(b); draw(); } }, ico('plus', 'Pridať štáb'))));
+      icons(defs);
+    };
+    draw(); box.append(defs);
+    return box;
+  }
+  function splitRange(d, split) {
+    const s = d.blocks.indexOf(split);
+    let e = d.blocks.findIndex((x, i) => i > s && (x.type === 'merge' || x.type === 'split'));
+    if (e < 0) e = d.blocks.length;
+    return [s, e];
+  }
+  const scenesOfCrew = (d, split, id) => { const [s, e] = splitRange(d, split); return d.blocks.slice(s + 1, e).filter((x) => x.crew === id); };
+  function addCrewScene(d, split, id) {
+    const [s, e] = splitRange(d, split);
+    const c = split.crews.find((x) => x.id === id) || {};
+    // after the last scene of this crew (or at the end of the split)
+    const mine = d.blocks.slice(s + 1, e).map((x, i) => (x.crew === id ? s + 1 + i : -1)).filter((i) => i >= 0);
+    const at = mine.length ? mine[mine.length - 1] + 1 : e;
+    const nb = RD.newBlock('scene', { crew: id, cams: (c.cams || []).slice(), sound: (c.sound || []).slice(), people: (c.people || []).slice() });
+    d.blocks.splice(at, 0, nb);
+    if (!d.blocks.some((x, i) => i > at && x.type === 'merge' && i <= splitRange(d, split)[1])) {
+      const [, e2] = splitRange(d, split); if (!d.blocks[e2] || d.blocks[e2].type !== 'merge') d.blocks.splice(e2, 0, RD.newBlock('merge'));
+    }
+    commit(nb); active = nb.id; renderMain();
+    setTimeout(() => { const el = document.querySelector(`.blk[data-id="${nb.id}"]`); if (el) { el.scrollIntoView({ block: 'center' }); const t = el.querySelector('input.title'); if (t) t.focus(); } }, 30);
+  }
+
+  // ----- SYNCHRÓNY: a box for each character with the questions -----
+  function syncEl(d, b) {
+    const box = h('div', { class: 'syncw' });
+    box.append(h('div', { class: 'syncbar' }, h('input', { class: 'title', value: b.title, placeholder: 'SYNCHRÓNY', oninput: (e) => { b.title = e.target.value; commit(b); } })));
+    const grid = h('div', { class: 'syncgrid' });
+    const draw = () => {
+      grid.innerHTML = '';
+      b.items.forEach((it, k) => {
+        const q = doc.people.find((x) => x.id === it.person);
+        grid.append(h('div', { class: 'syncit' },
+          h('div', { class: 'synch' },
+            q && q.photo ? h('img', { src: q.photo }) : null,
+            h('input', { class: 'sname', value: it.name, list: 'ppl-' + b.id, placeholder: 'MENO', oninput: (e) => { it.name = e.target.value; const p = doc.people.find((x) => x.name.toLowerCase() === it.name.trim().toLowerCase()); it.person = p ? p.id : ''; commit(b, { side: false }); } }),
+            h('input', { class: 'ssub', value: it.sub, placeholder: '– samostatne a potom spolu', oninput: (e) => { it.sub = e.target.value; commit(b, { side: false }); } }),
+            h('button', { class: 'x', title: 'Odstrániť', onclick: () => { const c = b.items.splice(k, 1)[0]; commit(b); draw(); toast(`Odstránené: ${c.name}`, { label: 'Vrátiť', fn: () => { b.items.splice(k, 0, c); commit(b); draw(); } }); } }, '×')),
+          rt(it.text || '<ul><li><br></li></ul>', (v) => { it.text = v; commit(b, { side: false }); }, 'otázky, témy…')));
+      });
+      grid.append(h('datalist', { id: 'ppl-' + b.id }, doc.people.map((q) => h('option', { value: q.name }))));
+    };
+    draw();
+    box.append(grid, h('div', { class: 'mbtns ed' },
+      h('button', { onclick: () => { b.items.push({ id: RD.rid('s'), name: '', sub: '', text: '', person: '' }); commit(b); draw(); } }, ico('plus', 'Postava')),
+      h('button', { title: 'Pridá všetky postavy, ktoré tu ešte nie sú', onclick: () => { for (const q of doc.people) if (q.name && !q.absent && !b.items.some((x) => x.person === q.id)) b.items.push({ id: RD.rid('s'), name: q.name, sub: '', text: '', person: q.id }); commit(b); draw(); } }, ico('user', 'Všetky postavy'))));
+    return box;
   }
   const rerender = (d, b) => { const el = document.querySelector(`.blk[data-id="${b.id}"]`); if (!el) return renderMain(); const map = RD.crewMap(d); const n = blockEl(d, b, map.get(b.id)); el.replaceWith(n); icons(n); };
 
@@ -413,7 +602,8 @@
     const sel = h('select', { title: 'Typ', onchange: (e) => {
       b.type = e.target.value;
       if (b.type === 'tmz' && !b.tmz) b.tmz = { source: '', dur: '' };
-      if (b.type === 'split' && !b.crews) b.crews = [{ id: 'A', who: '' }, { id: 'B', who: '' }];
+      if (b.type === 'split' && !b.crews) b.crews = [RD.newCrew('A'), RD.newCrew('B')];
+      if (b.type === 'sync' && !b.items) b.items = [];
       commit(b); renderMain();
     } }, Object.keys(RD.BLOCK_TYPES).map((t) => h('option', { value: t, selected: t === b.type }, RD.BLOCK_TYPES[t].short)));
     const box = h('div', { class: 'tools' }, sel,
@@ -451,7 +641,21 @@
       const list = b.media.filter((m) => m.kind === 'photo');
       if (list.length) {
         const g = h('div', { class: 'media' });
-        for (const m of list) g.append(h('div', { class: 'ph' }, h('img', { src: m.thumb || m.url, loading: 'lazy', onclick: () => lightbox(m) }),
+        for (const m of list) g.append(h('div', { class: 'ph', draggable: 'true', 'data-mid': m.id,
+          ondragstart: (e) => { e.dataTransfer.setData('text/x-rd-photo', b.id + '|' + m.id); e.dataTransfer.effectAllowed = 'move'; e.currentTarget.classList.add('drag'); },
+          ondragend: (e) => e.currentTarget.classList.remove('drag'),
+          ondragover: (e) => { if ([...e.dataTransfer.types].includes('text/x-rd-photo')) { e.preventDefault(); e.stopPropagation(); e.currentTarget.classList.add('dropto'); } },
+          ondragleave: (e) => e.currentTarget.classList.remove('dropto'),
+          ondrop: (e) => {
+            const v = e.dataTransfer.getData('text/x-rd-photo'); e.currentTarget.classList.remove('dropto'); if (!v) return;
+            e.preventDefault(); e.stopPropagation();
+            const [bid, mid] = v.split('|'); if (bid !== b.id || mid === m.id) return;
+            const from = b.media.findIndex((x) => x.id === mid); const mv = b.media.splice(from, 1)[0];
+            const r = e.currentTarget.getBoundingClientRect(); const after = e.clientX > r.left + r.width / 2;
+            b.media.splice(b.media.findIndex((x) => x.id === m.id) + (after ? 1 : 0), 0, mv);
+            commit(b); rerender(d, b);
+          } },
+          h('img', { src: m.thumb || m.url, loading: 'lazy', draggable: 'false', onclick: () => lightbox(m) }),
           h('input', { value: m.title, placeholder: 'popis', oninput: (e) => { m.title = e.target.value; commit(b, { side: false }); } }),
           h('button', { class: 'x', title: 'Odstrániť fotku', onclick: () => { b.media.splice(b.media.indexOf(m), 1); commit(b); rerender(d, b); } }, '×')));
         box.append(g);
@@ -464,13 +668,49 @@
       for (const m of links) l.append(h('div', {}, h('a', { href: m.url, onclick: openLink }, m.title || m.url), h('button', { class: 'x', title: 'Odstrániť odkaz', onclick: () => { b.media.splice(b.media.indexOf(m), 1); commit(b); rerender(d, b); } }, '×')));
       box.append(l);
     }
-    box.append(h('div', { class: 'mbtns ed' },
-      h('button', { onclick: () => pickPhotos((list) => { b.media.push(...list); commit(b); rerender(d, b); }, `${d.label}_${b.title}`) }, ico('photo', 'Fotka')),
-      h('button', { onclick: async () => { const r = await ask('Odkaz', [{ label: 'Adresa', ph: 'https://…' }, { label: 'Názov (voliteľné)', ph: 'napr. fotky jedál prvého kuchára' }]); if (!r || !r[0]) return; b.media.push({ id: RD.rid('m'), kind: 'link', url: /^https?:/i.test(r[0]) ? r[0] : 'https://' + r[0], title: r[1] }); commit(b); rerender(d, b); } }, ico('link', 'Odkaz')),
-      h('button', { title: 'Prehliadať Nextcloud projektu – pridať fotky a odkazy, nahrať súbory', onclick: () => openNextcloud({ name: `${d.label}_${b.title}`,
-        onPhotos: (list) => { b.media.push(...list); commit(b); rerender(d, b); }, onLinks: (list) => { b.media.push(...list); commit(b); rerender(d, b); } }) }, ico('cloud', 'Nextcloud'))));
+    box.append(h('div', { class: 'mbtns ed' }, photoBtns(d, b),
+      h('button', { onclick: async () => { const r = await ask('Odkaz', [{ label: 'Adresa', ph: 'https://…' }, { label: 'Názov (voliteľné)', ph: 'napr. fotky jedál prvého kuchára' }]); if (!r || !r[0]) return; b.media.push({ id: RD.rid('m'), kind: 'link', url: /^https?:/i.test(r[0]) ? r[0] : 'https://' + r[0], title: r[1] }); commit(b); rerender(d, b); } }, ico('link', 'Odkaz'))));
     return box;
   }
+
+  function photoBtns(d, b) {
+    const add = (list) => { b.media.push(...list); commit(b); rerender(d, b); };
+    return h('span', { class: 'mbtns', style: 'margin:0' },
+      h('button', { title: 'Fotku môžete aj pretiahnuť na scénu alebo vložiť ⌘V', onclick: () => pickPhotos(add, `${d.label}_${b.title}`) }, ico('photo', 'Fotka')),
+      h('button', { title: 'Vybrať fotky a odkazy z Nextcloudu', onclick: () => openNextcloud({ name: `${d.label}_${b.title}`, onPhotos: add, onLinks: add }) }, ico('cloud', 'Nextcloud')));
+  }
+  const hasImageFiles = (dt) => !!dt && [...(dt.items || [])].some((i) => i.kind === 'file' && /^image\//.test(i.type));
+  const imageFiles = (dt) => (dt ? [...dt.files].filter((f) => /^image\//.test(f.type) || /\.(jpe?g|png|gif|webp|heic)$/i.test(f.name)) : []);
+  async function addPhotoFiles(files, name, cb) {
+    const out = [];
+    for (const [k, f] of files.entries()) {
+      try {
+        const { data, w, hgt } = await shrink(f, 1400);
+        const m = { id: RD.rid('m'), kind: 'photo', url: '', title: '', thumb: data, w, h: hgt };
+        if (ncReady()) { toast(`Nahrávam do Nextcloudu ${k + 1}/${files.length}…`); try { m.url = await ncUpload(f, name); } catch (err) { toast('Nextcloud: ' + err.message + ' – fotka je uložená v scenári.'); } }
+        out.push(m);
+      } catch (err) { toast('Fotku sa nepodarilo načítať: ' + err.message); }
+    }
+    if (out.length) { cb(out); toast(out.length === 1 ? 'Fotka pridaná.' : `Pridané ${out.length} fotky.`); }
+  }
+  // ⌘V of a photo: into the scene (or the character) where the cursor is
+  document.addEventListener('paste', (e) => {
+    const files = imageFiles(e.clipboardData); if (!files.length) return;
+    const blk = e.target.closest && e.target.closest('.blk'), per = e.target.closest && e.target.closest('.person');
+    if (blk) { const f = findBlock(blk.dataset.id); if (!f) return; e.preventDefault(); e.stopImmediatePropagation(); addPhotoFiles(files, `${f.d.label}_${f.b.title}`, (l) => { f.b.media.push(...l); commit(f.b); rerender(f.d, f.b); }); return; }
+    if (per) { const q = doc.people.find((x) => x.id === per.dataset.id); if (!q) return; e.preventDefault(); e.stopImmediatePropagation(); addPhotoFiles(files.slice(0, 1), 'postava_' + q.name, (l) => { q.photo = l[0].thumb; commit(doc); renderMain(); }); }
+  }, true);
+  document.addEventListener('keydown', (e) => {   // ⌘V on a selected (active) scene that has no cursor in a text field
+    if (!((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'v') || !active) return;
+    const t = e.target; if (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) return;
+    if (!navigator.clipboard || !navigator.clipboard.read) return;
+    navigator.clipboard.read().then(async (items) => {
+      const files = [];
+      for (const it of items) { const ty = it.types.find((x) => /^image\//.test(x)); if (ty) files.push(new File([await it.getType(ty)], 'foto.' + ty.split('/')[1], { type: ty })); }
+      const f = findBlock(active); if (!files.length || !f) return;
+      addPhotoFiles(files, `${f.d.label}_${f.b.title}`, (l) => { f.b.media.push(...l); commit(f.b); rerender(f.d, f.b); });
+    }).catch(() => {});
+  });
 
   // photo → resized copy in the project (works offline, in PDF and Word) + original to Nextcloud (if set)
   let pickCb = null, pickName = '';
@@ -478,19 +718,7 @@
   $('filePick').addEventListener('change', async (e) => {
     const files = [...e.target.files]; if (!files.length || !pickCb) return;
     const cb = pickCb; pickCb = null;
-    const out = [];
-    for (const [k, f] of files.entries()) {
-      try {
-        const { data, w, hgt } = await shrink(f, 1400);
-        const m = { id: RD.rid('m'), kind: 'photo', url: '', title: '', thumb: data, w, h: hgt };
-        if (doc.nextcloud.url) {
-          toast(`Nahrávam do Nextcloudu ${k + 1}/${files.length}…`);
-          try { m.url = await ncUpload(f, pickName); } catch (err) { toast('Nextcloud: ' + err.message + ' – fotka je uložená v projekte.'); }
-        }
-        out.push(m);
-      } catch (err) { toast('Fotku sa nepodarilo načítať: ' + err.message); }
-    }
-    if (out.length) { cb(out); if (doc.nextcloud.url && out.every((m) => m.url)) toast('Fotky sú v Nextcloude aj v scenári.'); }
+    addPhotoFiles(files, pickName, cb);
   });
   function shrink(file, max) {
     return new Promise((resolve, reject) => {
@@ -507,85 +735,96 @@
       img.src = url;
     });
   }
-  // Nextcloud public share with "allow upload": https://host/index.php/s/TOKEN (or /s/TOKEN)
+  // ---------- Nextcloud ----------
+  // 1) account (recommended): server + user name + password (app password), remembered on this device (encrypted on the Mac)
+  //    → the whole Nextcloud, links /f/<fileid> for the team, previews, uploads to the project folder
+  // 2) public share of the project folder (…/s/KÓD) – the older way, still works
+  let ncAcc = { server: '', user: '', key: '' };
+  const ncUserMode = () => !!(ncAcc.server && ncAcc.user && ncAcc.key);
+  const ncServer = () => ncAcc.server.trim().replace(/\/+$/, '').replace(/\/index\.php$/, '');
+  const ncReady = () => (ncUserMode() && !!doc.nextcloud.dir) || !!doc.nextcloud.url;
   function ncParts() {
-    const m = /^(https?:\/\/[^/]+(?:\/[^/]+)*?)\/(?:index\.php\/)?s\/([A-Za-z0-9]+)/.exec(doc.nextcloud.url.trim());
+    const m = /^(https?:\/\/[^/]+(?:\/[^/]+)*?)\/(?:index\.php\/)?s\/([A-Za-z0-9]+)/.exec((doc.nextcloud.url || '').trim());
     if (!m) throw new Error('Odkaz na Nextcloud nemá tvar https://…/s/KÓD');
     return { base: m[1], token: m[2] };
   }
-  async function ncUpload(file, nameHint) {
-    const { base, token } = ncParts();
-    const ext = (/\.([a-z0-9]+)$/i.exec(file.name) || [, 'jpg'])[1].toLowerCase();
-    const stamp = new Date().toISOString().replace(/\D/g, '').slice(0, 14);
-    const safe = (nameHint + '_' + stamp).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 80);
-    const name = `${safe}.${ext}`;
-    const b64 = Host.b64(new Uint8Array(await file.arrayBuffer()));
-    const auth = 'Basic ' + btoa(token + ':' + (doc.nextcloud.password || ''));
-    const hdr = { 'X-Requested-With': 'XMLHttpRequest', 'Content-Type': file.type || 'application/octet-stream' };
-    let r = await Host.http({ url: `${base}/public.php/dav/files/${token}/${encodeURIComponent(name)}`, method: 'PUT', headers: doc.nextcloud.password ? Object.assign({ Authorization: auth }, hdr) : hdr, base64: b64 });
-    if (!(r.status >= 200 && r.status < 300)) r = await Host.http({ url: `${base}/public.php/webdav/${encodeURIComponent(name)}`, method: 'PUT', headers: Object.assign({ Authorization: auth }, hdr), base64: b64 });
-    if (r.status === 401 || r.status === 403) throw new Error('zdieľanie nepovoľuje nahrávanie (v Nextcloude zapnite „Povoliť nahrávanie a úpravy“)');
-    if (!(r.status >= 200 && r.status < 300)) throw new Error('nahrávanie zlyhalo (' + r.status + ')');
-    return `${base}/index.php/s/${token}/download?path=%2F&files=${encodeURIComponent(name)}`;
-  }
-
-  // ---------- Nextcloud browser (public share of the project): folders, photo previews, pick photos / links, upload ----------
-  let ncMode = '';                       // 'dav' (Nextcloud 29+) or 'webdav' (older), found on the first call
-  const ncAuth = () => { const { token } = ncParts(); return 'Basic ' + btoa(token + ':' + (doc.nextcloud.password || '')); };
   const ncEnc = (p) => p.split('/').map(encodeURIComponent).join('/');
+  let ncMode = '';                       // public share: 'dav' (Nextcloud 29+) or 'webdav' (older)
+  const ncAuth = () => {
+    if (ncUserMode()) return 'Basic ' + btoa(unescape(encodeURIComponent(ncAcc.user + ':' + ncAcc.key)));
+    const { token } = ncParts(); return 'Basic ' + btoa(token + ':' + (doc.nextcloud.password || ''));
+  };
   async function ncReq(path, method, opts) {
     opts = opts || {};
+    const hdr = Object.assign({ 'X-Requested-With': 'XMLHttpRequest', 'OCS-APIRequest': 'true' }, opts.headers || {});
+    if (ncUserMode()) {
+      return Host.http({ url: `${ncServer()}/remote.php/dav/files/${encodeURIComponent(ncAcc.user)}${ncEnc(path)}`, method, headers: Object.assign({ Authorization: ncAuth() }, hdr), body: opts.body, base64: opts.base64 });
+    }
     const { base, token } = ncParts();
-    const hdr = Object.assign({ 'X-Requested-With': 'XMLHttpRequest' }, opts.headers || {});
     const tryOne = async (mode) => {
       const url = mode === 'dav' ? `${base}/public.php/dav/files/${token}${ncEnc(path)}` : `${base}/public.php/webdav${ncEnc(path)}`;
       const h2 = mode === 'webdav' || doc.nextcloud.password ? Object.assign({ Authorization: ncAuth() }, hdr) : hdr;
       return Host.http({ url, method, headers: h2, body: opts.body, base64: opts.base64 });
     };
-    let r;
     if (ncMode) return tryOne(ncMode);
-    r = await tryOne('dav'); if (r.status >= 200 && r.status < 300) { ncMode = 'dav'; return r; }
+    const r = await tryOne('dav'); if (r.status >= 200 && r.status < 300) { ncMode = 'dav'; return r; }
     const r2 = await tryOne('webdav'); if (r2.status >= 200 && r2.status < 300) { ncMode = 'webdav'; return r2; }
     return r2.status === 404 ? r : r2;
   }
-  const PROPFIND = '<?xml version="1.0"?><d:propfind xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns"><d:prop><d:getcontenttype/><d:getcontentlength/><d:getlastmodified/><d:resourcetype/></d:prop></d:propfind>';
-  async function ncList(dir) {
-    const r = await ncReq(dir.endsWith('/') ? dir : dir + '/', 'PROPFIND', { headers: { Depth: '1', 'Content-Type': 'application/xml' }, body: PROPFIND });
-    if (r.status === 401 || r.status === 403) throw new Error('Nextcloud odmietol prístup – skontrolujte heslo zdieľania v Úvode › Nextcloud.');
-    if (r.status === 404) throw new Error('Priečinok sa nenašiel – skontrolujte odkaz na zdieľanie.');
-    if (r.status !== 207) throw new Error('Nextcloud neodpovedá (' + r.status + ').');
-    const xml = new DOMParser().parseFromString(r.text, 'application/xml');
-    const D = 'DAV:', out = [];
-    const tag = (el, n) => { const x = el.getElementsByTagNameNS(D, n)[0]; return x ? x.textContent : ''; };
+  const PROPFIND = '<?xml version="1.0"?><d:propfind xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns"><d:prop><d:getcontenttype/><d:getcontentlength/><d:getlastmodified/><d:resourcetype/><oc:fileid/></d:prop></d:propfind>';
+  function ncParse(text, dir, self0) {
+    const xml = new DOMParser().parseFromString(text, 'application/xml');
+    const D = 'DAV:', OC = 'http://owncloud.org/ns', out = [];
+    const tag = (el, n, ns) => { const x = el.getElementsByTagNameNS(ns || D, n)[0]; return x ? x.textContent : ''; };
     const resps = [...xml.getElementsByTagNameNS(D, 'response')];
     const hrefs = resps.map((x) => decodeURIComponent(tag(x, 'href')));
-    const self = hrefs.reduce((a, b) => (a.length <= b.length ? a : b), hrefs[0] || '');   // the folder itself = shortest href
+    const self = self0 ? '' : hrefs.reduce((a, b) => (a.length <= b.length ? a : b), hrefs[0] || '');
     resps.forEach((x, i) => {
       const href = hrefs[i]; if (href === self) return;
       const name = href.replace(/\/$/, '').split('/').pop();
       const folder = x.getElementsByTagNameNS(D, 'collection').length > 0;
-      out.push({ name, folder, path: (dir.replace(/\/$/, '') + '/' + name), type: tag(x, 'getcontenttype'), size: Number(tag(x, 'getcontentlength')) || 0, mtime: Date.parse(tag(x, 'getlastmodified')) || 0 });
+      out.push({ name, folder, path: self0 ? dir : (dir.replace(/\/$/, '') + '/' + name), type: tag(x, 'getcontenttype'), size: Number(tag(x, 'getcontentlength')) || 0, mtime: Date.parse(tag(x, 'getlastmodified')) || 0, fileid: tag(x, 'fileid', OC) });
     });
-    return out.sort((a, b) => (b.folder - a.folder) || a.name.localeCompare(b.name, 'sk', { numeric: true }));
+    return out;
+  }
+  async function ncList(dir) {
+    const r = await ncReq(dir.endsWith('/') ? dir : dir + '/', 'PROPFIND', { headers: { Depth: '1', 'Content-Type': 'application/xml' }, body: PROPFIND });
+    if (r.status === 401 || r.status === 403) throw new Error(ncUserMode() ? 'Nextcloud odmietol prihlásenie – skontrolujte meno a heslo (pri dvojstupňovom overení použite heslo aplikácie).' : 'Nextcloud odmietol prístup – skontrolujte heslo zdieľania.');
+    if (r.status === 404) throw new Error('Priečinok sa nenašiel.');
+    if (r.status !== 207) throw new Error('Nextcloud neodpovedá (' + r.status + ') – skontrolujte adresu servera.');
+    return ncParse(r.text, dir).sort((a, b) => (b.folder - a.folder) || a.name.localeCompare(b.name, 'sk', { numeric: true }));
+  }
+  async function ncStat(path) {
+    const r = await ncReq(path, 'PROPFIND', { headers: { Depth: '0', 'Content-Type': 'application/xml' }, body: PROPFIND });
+    return r.status === 207 ? ncParse(r.text, path, true)[0] || null : null;
   }
   const ncIsImg = (it) => /^image\//.test(it.type) || /\.(jpe?g|png|gif|webp|heic|heif)$/i.test(it.name);
+  const ncDirOf = (it) => (it.folder ? it.path : it.path.slice(0, it.path.lastIndexOf('/')) || '/');
   function ncLink(it, download) {
+    if (ncUserMode()) {
+      if (it.fileid) return `${ncServer()}/f/${it.fileid}`;
+      return `${ncServer()}/apps/files/?dir=${encodeURIComponent(ncDirOf(it))}${it.folder ? '' : '&scrollto=' + encodeURIComponent(it.name)}`;
+    }
     const { base, token } = ncParts();
-    const dir = it.folder ? it.path : it.path.slice(0, it.path.lastIndexOf('/')) || '/';
+    const dir = ncDirOf(it);
     if (it.folder) return `${base}/index.php/s/${token}?path=${encodeURIComponent(dir)}`;
     return download ? `${base}/index.php/s/${token}/download?path=${encodeURIComponent(dir)}&files=${encodeURIComponent(it.name)}`
       : `${base}/index.php/s/${token}?path=${encodeURIComponent(dir)}&openfile=true&scrollto=${encodeURIComponent(it.name)}`;
   }
   const b64ToBlob = (b64, type) => new Blob([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], { type: type || 'application/octet-stream' });
-  // preview image: Nextcloud's public preview first (small), the file itself as fallback
+  // preview image: Nextcloud's own preview first (small), the file itself as fallback
   const ncThumbs = new Map();
   async function ncPreview(it, size) {
     const k = it.path + '|' + size; if (ncThumbs.has(k)) return ncThumbs.get(k);
-    const { base, token } = ncParts();
     const p = (async () => {
       try {
-        const r = await Host.http({ url: `${base}/index.php/apps/files_sharing/publicpreview/${token}?file=${encodeURIComponent(it.path)}&x=${size}&y=${size}&a=1`, headers: doc.nextcloud.password ? { Authorization: ncAuth() } : {} });
-        if (r.status === 200 && /^image\//.test(r.type)) return (await shrink(b64ToBlob(r.base64, r.type), size)).data;
+        let url, hdr = { Authorization: ncAuth() };
+        if (ncUserMode()) url = `${ncServer()}/index.php/core/preview?fileId=${it.fileid}&x=${size}&y=${size}&a=1`;
+        else { const { base, token } = ncParts(); url = `${base}/index.php/apps/files_sharing/publicpreview/${token}?file=${encodeURIComponent(it.path)}&x=${size}&y=${size}&a=1`; if (!doc.nextcloud.password) hdr = {}; }
+        if (!ncUserMode() || it.fileid) {
+          const r = await Host.http({ url, headers: hdr });
+          if (r.status === 200 && /^image\//.test(r.type)) return (await shrink(b64ToBlob(r.base64, r.type), size)).data;
+        }
       } catch (_) {}
       if (it.size > 25e6) return '';
       const r = await ncReq(it.path, 'GET');
@@ -598,21 +837,59 @@
   // a few downloads at a time
   function limiter(n) { let act = 0; const q = []; const next = () => { if (act >= n || !q.length) return; act++; const [fn, res, rej] = q.shift(); fn().then(res, rej).finally(() => { act--; next(); }); }; return (fn) => new Promise((res, rej) => { q.push([fn, res, rej]); next(); }); }
   const ncLimit = limiter(4);
-
-  function ncSetup(after) {
-    const url = h('input', { value: doc.nextcloud.url, placeholder: 'https://cloud…/index.php/s/KÓD', style: 'width:100%' });
-    const pw = h('input', { type: 'password', value: doc.nextcloud.password, placeholder: 'heslo zdieľania (ak je)', style: 'width:100%' });
-    dialog('Nextcloud projektu', h('div', {},
-      h('p', { class: 'note-s' }, 'Vložte odkaz na zdieľaný priečinok projektu v Nextcloude (Zdieľať › Odkaz). Pre nahrávanie zapnite „Povoliť nahrávanie a úpravy“.'),
-      h('div', { class: 'grid2' }, h('label', {}, 'Odkaz'), url, h('label', {}, 'Heslo'), pw),
-      h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: () => { doc.nextcloud.url = url.value.trim(); doc.nextcloud.password = pw.value; ncMode = ''; ncThumbs.clear(); commit(doc); after(); } }, 'Pokračovať'), h('button', { onclick: closeDialog }, 'Zrušiť'))));
+  // upload a photo / video into the project folder, returns the link for the scenario
+  async function ncUpload(file, nameHint) {
+    const ext = (/\.([a-z0-9]+)$/i.exec(file.name) || [, 'jpg'])[1].toLowerCase();
+    const stamp = new Date().toISOString().replace(/\D/g, '').slice(0, 14);
+    const safe = (nameHint + '_' + stamp).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 80);
+    const dir = ncUserMode() ? (doc.nextcloud.dir || '/') : '/';
+    const path = dir.replace(/\/$/, '') + '/' + `${safe}.${ext}`;
+    const r = await ncReq(path, 'PUT', { headers: { 'Content-Type': file.type || 'application/octet-stream' }, base64: Host.b64(new Uint8Array(await file.arrayBuffer())) });
+    if (r.status === 401 || r.status === 403) throw new Error(ncUserMode() ? 'nemáte právo zapisovať do priečinka projektu' : 'zdieľanie nepovoľuje nahrávanie (v Nextcloude zapnite „Povoliť nahrávanie a úpravy“)');
+    if (!(r.status >= 200 && r.status < 300)) throw new Error('nahrávanie zlyhalo (' + r.status + ')');
+    const it = { name: path.split('/').pop(), path, folder: false };
+    if (ncUserMode()) { const s = await ncStat(path).catch(() => null); if (s) it.fileid = s.fileid; }
+    return ncLink(it, true);
   }
 
-  // opts.onPhotos(list of media), opts.onLinks(list of media), opts.name = hint for uploaded file names
+  // login: server, user, password – remembered on this device
+  function ncSetup(after) {
+    const srv = h('input', { value: ncAcc.server, placeholder: 'https://cloud.vasa-firma.sk', style: 'width:100%' });
+    const usr = h('input', { value: ncAcc.user, placeholder: 'prihlasovacie meno', style: 'width:100%', autocapitalize: 'off', spellcheck: 'false' });
+    const pw = h('input', { type: 'password', value: ncAcc.key, placeholder: 'heslo (alebo heslo aplikácie)', style: 'width:100%' });
+    const shr = h('input', { value: doc.nextcloud.url, placeholder: 'https://…/s/KÓD (nepovinné)', style: 'width:100%' });
+    const spw = h('input', { type: 'password', value: doc.nextcloud.password, placeholder: 'heslo zdieľania (ak je)', style: 'width:100%' });
+    const msg = h('p', { class: 'note-s' });
+    const save = async (test) => {
+      ncAcc = { server: srv.value.trim().replace(/\/+$/, ''), user: usr.value.trim(), key: pw.value };
+      if (ncAcc.server && !/^https?:\/\//i.test(ncAcc.server)) ncAcc.server = 'https://' + ncAcc.server;
+      doc.nextcloud.url = shr.value.trim(); doc.nextcloud.password = spw.value; ncMode = ''; ncThumbs.clear();
+      if (test && (ncUserMode() || doc.nextcloud.url)) {
+        msg.textContent = 'Overujem…'; msg.className = 'note-s';
+        try { await ncList('/'); } catch (e) { msg.textContent = e.message; msg.className = 'err'; return false; }
+      }
+      await Host.prefSet({ key: 'nc', value: { server: ncAcc.server, user: ncAcc.user, key: ncAcc.key } }).catch(() => {});
+      commit(doc); return true;
+    };
+    dialog('Nextcloud – prihlásenie', h('div', {},
+      h('p', { class: 'note-s' }, 'Zadajte adresu vášho Nextcloudu, meno a heslo. Aplikácia si ich zapamätá v tomto zariadení (heslo je zašifrované) a potom si fotky a súbory vyberáte priamo z Nextcloudu. Ak máte zapnuté dvojstupňové overenie, v Nextcloude si vytvorte heslo aplikácie (Nastavenia › Zabezpečenie).'),
+      h('div', { class: 'grid2' }, h('label', {}, 'Adresa servera'), srv, h('label', {}, 'Meno'), usr, h('label', {}, 'Heslo'), pw),
+      h('details', { style: 'margin-top:12px' }, h('summary', { class: 'note-s', style: 'cursor:pointer' }, 'Alebo iba zdieľaný odkaz na priečinok projektu (bez prihlásenia)'),
+        h('div', { class: 'grid2', style: 'margin-top:8px' }, h('label', {}, 'Odkaz'), shr, h('label', {}, 'Heslo zdieľania'), spw)),
+      msg,
+      h('div', { class: 'btns' },
+        h('button', { class: 'pri', onclick: async () => { if (await save(true)) { closeDialog(); toast('Nextcloud je pripojený.'); if (after) after(); } } }, 'Prihlásiť a pokračovať'),
+        ncAcc.server ? h('button', { class: 'dng', onclick: async () => { ncAcc = { server: '', user: '', key: '' }; await Host.prefSet({ key: 'nc', value: null }).catch(() => {}); closeDialog(); toast('Odhlásené z Nextcloudu.'); } }, 'Odhlásiť') : null,
+        h('button', { onclick: closeDialog }, 'Zrušiť'))));
+    setTimeout(() => (ncAcc.server ? pw : srv).focus(), 50);
+  }
+
+  // the browser. opts.onPhotos(list of media), opts.onLinks(list of media), opts.name = hint for uploaded file names, opts.pickOne
   function openNextcloud(opts) {
-    if (!doc.nextcloud.url) { ncSetup(() => openNextcloud(opts)); return; }
-    try { ncParts(); } catch (e) { toast(e.message); ncSetup(() => openNextcloud(opts)); return; }
-    let dir = localStorage.getItem('rd.nc.dir.' + doc.id) || '/';
+    if (!ncUserMode() && !doc.nextcloud.url) { ncSetup(() => openNextcloud(opts)); return; }
+    if (!ncUserMode()) { try { ncParts(); } catch (e) { toast(e.message); ncSetup(() => openNextcloud(opts)); return; } }
+    const key = 'rd.nc.dir.' + (ncUserMode() ? 'u.' : '') + doc.id;
+    let dir = (ncUserMode() && doc.nextcloud.dir) || localStorage.getItem(key) || '/';
     const sel = new Map();
     const crumbs = h('div', { class: 'nc-crumbs' });
     const grid = h('div', { class: 'nc-grid' });
@@ -622,39 +899,42 @@
     const addLinks = h('button', { disabled: true }, 'Pridať ako odkaz');
     const curLink = h('button', { title: 'Pridá odkaz na tento priečinok' }, ico('link', 'Odkaz na priečinok'));
     const upBtn = h('button', { title: 'Nahrať súbory do tohto priečinka', onclick: () => { upl.value = ''; upl.click(); } }, ico('import', 'Nahrať sem'));
-    const web = h('button', { title: 'Otvoriť v prehliadači', onclick: () => Host.openUrl({ url: ncLink({ folder: true, path: dir }) }) }, ico('open'));
-    const gear = h('button', { title: 'Odkaz a heslo zdieľania', onclick: () => ncSetup(() => openNextcloud(opts)) }, ico('gear'));
+    const projBtn = ncUserMode() ? h('button', { title: 'Sem sa budú nahrávať fotky pridané do scenára a tu sa prehliadač otvorí', onclick: () => { doc.nextcloud.dir = dir; commit(doc); projBtn.classList.add('on'); toast('Priečinok projektu: ' + dir); } }, ico('folder', 'Priečinok projektu')) : null;
+    const web = h('button', { title: 'Otvoriť v prehliadači', onclick: () => Host.openUrl({ url: ncLink({ folder: true, path: dir, name: '' }) }) }, ico('open'));
+    const gear = h('button', { title: 'Prihlásenie do Nextcloudu', onclick: () => ncSetup(() => openNextcloud(opts)) }, ico('gear'));
     const upd = () => {
       const ph = [...sel.values()].filter((x) => !x.folder && ncIsImg(x)).length;
       addPhotos.disabled = !ph || !opts.onPhotos; addPhotos.textContent = ph ? `Pridať ${ph} ${ph === 1 ? 'fotku' : ph < 5 ? 'fotky' : 'fotiek'}` : 'Pridať fotky';
-      addLinks.disabled = !sel.size || !opts.onLinks; addLinks.textContent = sel.size ? `Pridať ${sel.size} ako ${sel.size === 1 ? 'odkaz' : 'odkazy'}` : 'Pridať ako odkaz';
+      addLinks.disabled = !sel.size || !opts.onLinks; addLinks.textContent = opts.pickOne ? 'Vybrať' : sel.size ? `Pridať ${sel.size} ako ${sel.size === 1 ? 'odkaz' : 'odkazy'}` : 'Pridať ako odkaz';
     };
     async function load(d) {
       dir = d || '/'; sel.clear(); upd();
-      try { localStorage.setItem('rd.nc.dir.' + doc.id, dir); } catch (_) {}
+      try { localStorage.setItem(key, dir); } catch (_) {}
+      if (projBtn) projBtn.classList.toggle('on', doc.nextcloud.dir === dir);
       crumbs.innerHTML = '';
       const parts = dir.split('/').filter(Boolean);
-      crumbs.append(h('button', { onclick: () => load('/') }, ico('cloud', 'Projekt')));
+      crumbs.append(h('button', { onclick: () => load('/') }, ico('cloud', ncUserMode() ? 'Nextcloud' : 'Projekt')));
       parts.forEach((p, i) => crumbs.append(h('span', {}, '›'), h('button', { onclick: () => load('/' + parts.slice(0, i + 1).join('/')) }, p)));
       grid.innerHTML = ''; grid.append(h('p', { class: 'note-s' }, 'Načítavam…'));
       let items;
-      try { items = await ncList(dir); } catch (e) { grid.innerHTML = ''; grid.append(h('p', { class: 'err' }, e.message)); return; }
+      try { items = await ncList(dir); } catch (e) { grid.innerHTML = ''; grid.append(h('p', { class: 'err' }, e.message), h('button', { onclick: () => ncSetup(() => openNextcloud(opts)) }, 'Prihlásenie…')); return; }
       grid.innerHTML = '';
-      if (!items.length) grid.append(h('p', { class: 'note-s' }, 'Priečinok je prázdny – nahrajte sem fotky tlačidlom Nahrať sem.'));
+      if (!items.length) grid.append(h('p', { class: 'note-s' }, 'Priečinok je prázdny – nahrajte sem súbory tlačidlom Nahrať sem.'));
       const io = new IntersectionObserver((ents) => { for (const en of ents) if (en.isIntersecting) { io.unobserve(en.target); en.target._load(); } }, { root: grid, rootMargin: '200px' });
       for (const it of items) {
         const img = ncIsImg(it);
         const cell = h('div', { class: 'nc-it' + (it.folder ? ' dir' : img ? ' img' : ' file'), title: it.name });
-        const pic = h('div', { class: 'nc-pic' }, it.folder ? ico('folder') : img ? h('span', { class: 'ld' }) : ico('doc'));
+        const pic = h('div', { class: 'nc-pic' }, it.folder ? ico('folder') : img ? h('span', { class: 'ld' }) : ico(/\.(mp4|mov|m4v|mxf|avi)$/i.test(it.name) ? 'film' : 'doc'));
         cell.append(pic, h('div', { class: 'nc-n' }, it.name));
         if (img) { cell._load = () => ncLimit(() => ncPreview(it, 320)).then((src) => { pic.innerHTML = ''; if (src) pic.append(h('img', { src })); else pic.append(ico('photo')); icons(pic); }); io.observe(cell); }
         cell.addEventListener('click', (e) => {
           if (it.folder && !e.metaKey && !e.shiftKey && !e.target.closest('.nc-chk')) { load(it.path); return; }
+          if (opts.pickOne) { sel.clear(); grid.querySelectorAll('.nc-it.on').forEach((x) => x.classList.remove('on')); }
           if (sel.has(it.path)) sel.delete(it.path); else sel.set(it.path, it);
           cell.classList.toggle('on', sel.has(it.path)); upd();
         });
         if (it.folder) cell.append(h('span', { class: 'nc-chk', title: 'Označiť priečinok (pre odkaz)' }, '✓'));
-        if (img) cell.addEventListener('dblclick', () => { sel.clear(); sel.set(it.path, it); addPhotos.click(); });
+        if (img && opts.onPhotos) cell.addEventListener('dblclick', () => { sel.clear(); sel.set(it.path, it); addPhotos.click(); });
         grid.append(cell);
       }
       icons(grid);
@@ -674,27 +954,27 @@
     });
     addLinks.addEventListener('click', () => {
       const out = [...sel.values()].map((it) => ({ id: RD.rid('m'), kind: 'link', url: ncLink(it, false), title: it.folder ? 'Nextcloud › ' + it.name : it.name }));
-      closeDialog(); opts.onLinks(out); toast('Odkazy pridané.');
+      closeDialog(); opts.onLinks(out); if (!opts.pickOne) toast('Odkazy pridané.');
     });
-    curLink.addEventListener('click', () => { const nm = dir === '/' ? 'Nextcloud – priečinok projektu' : 'Nextcloud › ' + dir.split('/').filter(Boolean).pop(); closeDialog(); opts.onLinks([{ id: RD.rid('m'), kind: 'link', url: ncLink({ folder: true, path: dir }), title: nm }]); toast('Odkaz na priečinok pridaný.'); });
+    curLink.addEventListener('click', () => { const nm = dir === '/' ? 'Nextcloud' : 'Nextcloud › ' + dir.split('/').filter(Boolean).pop(); ncStat(dir).catch(() => null).then((s) => { closeDialog(); opts.onLinks([{ id: RD.rid('m'), kind: 'link', url: ncLink(Object.assign({ folder: true, path: dir, name: '' }, s ? { fileid: s.fileid } : {})), title: nm }]); toast('Odkaz na priečinok pridaný.'); }); });
     upl.addEventListener('change', async () => {
       const files = [...upl.files]; if (!files.length) return;
       for (let i = 0; i < files.length; i++) {
         status.textContent = `Nahrávam ${i + 1} z ${files.length}…`;
         try {
           const r = await ncReq(dir.replace(/\/$/, '') + '/' + files[i].name, 'PUT', { headers: { 'Content-Type': files[i].type || 'application/octet-stream' }, base64: Host.b64(new Uint8Array(await files[i].arrayBuffer())) });
-          if (r.status === 401 || r.status === 403) throw new Error('zdieľanie nepovoľuje nahrávanie (zapnite „Povoliť nahrávanie a úpravy“)');
+          if (r.status === 401 || r.status === 403) throw new Error('nemáte právo nahrávať do tohto priečinka');
           if (!(r.status >= 200 && r.status < 300)) throw new Error('chyba ' + r.status);
         } catch (e) { toast(`${files[i].name}: ${e.message}`); }
       }
       status.textContent = ''; ncThumbs.clear(); load(dir);
     });
-    if (!opts.onLinks) curLink.hidden = true;
+    if (!opts.onLinks || opts.pickOne) curLink.hidden = true;
     dialog('Nextcloud', h('div', { class: 'nc' },
-      h('div', { class: 'nc-bar' }, crumbs, h('span', { class: 'grow' }), upBtn, curLink, web, gear),
+      h('div', { class: 'nc-bar' }, crumbs, h('span', { class: 'grow' }), projBtn, upBtn, curLink, web, gear),
       grid, upl,
-      h('div', { class: 'btns nc-foot' }, addPhotos, opts.onLinks ? addLinks : null, status, h('span', { class: 'grow' }),
-        h('span', { class: 'note-s' }, 'Klik = označiť · priečinok otvoríte klikom'))), true);
+      h('div', { class: 'btns nc-foot' }, opts.onPhotos ? addPhotos : null, opts.onLinks ? addLinks : null, status, h('span', { class: 'grow' }),
+        h('span', { class: 'note-s' }, 'Klik = označiť · priečinok otvoríte klikom'), h('button', { onclick: closeDialog }, 'Zavrieť'))), true);
     load(dir);
   }
 
@@ -703,6 +983,7 @@
     const p = doc;
     const page = h('div', { class: 'page head' });
     const inp = (obj, key, ph, extra) => h('input', Object.assign({ value: obj[key] || '', placeholder: ph || '', style: 'width:100%', oninput: (e) => { obj[key] = e.target.value; commit(p); } }, extra || {}));
+    const epPrev = h('b', { class: 'epcode' }, RD.epCode(p));
     const logo = h('div', { class: 'logo-prev', title: 'Kliknite pre logo relácie', onclick: () => pickPhotos((l) => { p.logo = l[0].thumb; commit(p); renderMain(); }, 'logo') });
     if (p.logo) logo.append(h('img', { src: p.logo })); else logo.append('Logo relácie');
     page.append(h('div', { class: 'card' }, h('h3', {}, 'Relácia'),
@@ -711,6 +992,8 @@
           h('label', {}, 'Relácia'), inp(p, 'show', 'NA NOŽE, HOTEL SK…', { list: 'showList', onchange: () => rememberShow(p.show) }),
           h('datalist', { id: 'showList' }, knownShows().map((x) => h('option', { value: x }))),
           h('label', {}, 'Názov'), inp(p, 'title', 'REŠTAURÁCIA U LIPY'),
+          h('label', {}, 'Séria / epizóda'), h('div', { class: 'epw' }, inp(p, 'season', 'séria (napr. 3)', { class: 'ep', oninput: (e) => { p.season = e.target.value.trim(); commit(p); epPrev.textContent = RD.epCode(p); } }),
+            inp(p, 'episode', 'epizóda (napr. 5)', { class: 'ep', oninput: (e) => { p.episode = e.target.value.trim(); commit(p); epPrev.textContent = RD.epCode(p); } }), epPrev),
           h('label', {}, 'Podtitul'), inp(p, 'tagline', 'ĽUDIA, KTORÍ…'),
           h('label', {}, 'Pás hore'), inp(p, 'watermark', 'NETLAČIŤ – POUŽÍVAŤ IBA ELEKTRONICKÚ VERZIU')))));
     const rows = h('div', {});
@@ -738,10 +1021,10 @@
         h('button', { onclick: () => openNextcloud({ onPhotos: (l) => { place.photos.push(...l); commit(p); renderMain(); } }) }, ico('cloud', 'Z Nextcloudu'))),
       h('div', { style: 'margin-top:8px' }, rt(place.text, (v) => { place.text = v; commit(p, { side: false }); }, 'Text o mieste (voliteľné)…', 'box'))));
     page.append(h('div', { class: 'card' }, h('h3', {}, 'Nextcloud – fotky a súbory projektu'),
-      h('p', { class: 'note-s' }, 'Vložte odkaz na zdieľaný priečinok projektu (v Nextcloude: Zdieľať › Odkaz › „Povoliť nahrávanie a úpravy“). Fotky pridané do scén sa nahrajú sem a v scenári ostane odkaz aj náhľad.'),
-      h('div', { class: 'grid2' }, h('label', {}, 'Odkaz'), inp(p.nextcloud, 'url', 'https://cloud.vasa-firma.sk/index.php/s/…'),
-        h('label', {}, 'Heslo zdieľania'), inp(p.nextcloud, 'password', 'ak je zdieľanie chránené heslom', { type: 'password' })),
-      h('div', { class: 'mbtns' }, h('button', { onclick: () => p.nextcloud.url ? Host.openUrl({ url: p.nextcloud.url }) : toast('Najprv vložte odkaz.') }, ico('cloud', 'Otvoriť v prehliadači')))));
+      h('p', { class: 'note-s' }, ncUserMode() ? `Prihlásený: ${ncAcc.user} @ ${ncServer().replace(/^https?:\/\//, '')}` + (doc.nextcloud.dir ? ` · priečinok projektu ${doc.nextcloud.dir}` : ' · priečinok projektu ešte nie je vybraný (v prehliadači: Priečinok projektu)')
+        : doc.nextcloud.url ? 'Zdieľaný odkaz na priečinok projektu.' : 'Prihláste sa do Nextcloudu (adresa servera, meno, heslo) – potom si fotky a súbory vyberáte priamo v aplikácii.'),
+      h('div', { class: 'mbtns' }, h('button', { class: 'pri', onclick: () => ncSetup(() => renderMain()) }, ico('gear', ncUserMode() ? 'Prihlásenie…' : 'Prihlásiť sa…')),
+        h('button', { onclick: () => openNextcloud({}) }, ico('cloud', 'Prehliadať')))));
     const listArea = (key, label, sep) => h('div', { class: 'listedit' }, h('div', { class: 'note-s' }, label),
       h('textarea', { value: p.lists[key].join('\n'), oninput: (e) => { p.lists[key] = e.target.value.split('\n').map((s) => s.trim()).filter(Boolean); commit(p, { side: false }); } }));
     page.append(h('div', { class: 'card' }, h('h3', {}, 'Zoznamy na zaklikávanie (ako v TC Loggeri)'),
@@ -751,26 +1034,70 @@
   }
 
   // ---------- people ----------
+  // remembered hosts (MODERÁTOR) per show – they come into every new scenario with photo and description
+  const hostKey = () => 'rd.hosts.' + String(doc.show || '').toUpperCase();
+  function rememberedHosts() { try { return JSON.parse(localStorage.getItem(hostKey()) || 'null'); } catch (_) { return null; } }
+  function saveHosts() {
+    const list = doc.people.filter((q) => q.host).map((q) => ({ id: q.id, name: q.name, age: q.age, role: q.role, desc: q.desc, story: q.story, photo: q.photo, host: true, videos: q.videos || [] }));
+    try { localStorage.setItem(hostKey(), JSON.stringify(list)); } catch (_) { toast('Moderátora sa nepodarilo zapamätať (veľká fotka?).'); }
+  }
+  let hostT = null; const saveHostsSoon = () => { clearTimeout(hostT); hostT = setTimeout(saveHosts, 600); };
+  // a new scenario: remembered hosts, or one empty MODERÁTOR to fill in
+  function addDefaultHosts(p) {
+    if (p.people.length) return;
+    const l = rememberedHosts();
+    p.people = l && l.length ? l.map((q) => Object.assign(newPerson(), q, { id: RD.rid('p') })) : [newPerson({ name: 'MODERÁTOR', role: 'moderátor', host: true })];
+  }
   function viewPeople() {
     const page = h('div', { class: 'page head' });
     const grid = h('div', { class: 'ppl' });
     doc.people.forEach((q, i) => {
-      const ph = h('div', { class: 'ph', title: 'Kliknite pre fotku', onclick: () => pickPhotos((l) => { q.photo = l[0].thumb; commit(doc); renderMain(); }, 'postava_' + q.name) });
+      const ch = () => { commit(doc, { side: false }); if (q.host) saveHostsSoon(); };
+      const ph = h('div', { class: 'ph', title: 'Kliknite pre fotku – alebo ju sem pretiahnite / vložte ⌘V', onclick: () => pickPhotos((l) => { q.photo = l[0].thumb; commit(doc); if (q.host) saveHosts(); renderMain(); }, 'postava_' + q.name) });
       if (q.photo) ph.append(h('img', { src: q.photo })); else ph.append('fotka');
-      grid.append(h('div', { class: 'person' + (q.absent ? ' abs' : '') }, ph,
-        h('div', { class: 'nm' }, h('input', { class: 'n', value: q.name, placeholder: 'MENO', oninput: (e) => { q.name = e.target.value; commit(doc); } }),
-          h('input', { class: 'a', value: q.age, placeholder: 'vek', oninput: (e) => { q.age = e.target.value; commit(doc, { side: false }); } })),
+      ph.addEventListener('dragover', (e) => { if (hasImageFiles(e.dataTransfer)) { e.preventDefault(); ph.classList.add('dropping'); } });
+      ph.addEventListener('dragleave', () => ph.classList.remove('dropping'));
+      ph.addEventListener('drop', (e) => { const f = imageFiles(e.dataTransfer); if (!f.length) return; e.preventDefault(); e.stopPropagation(); addPhotoFiles(f.slice(0, 1), 'postava_' + q.name, (l) => { q.photo = l[0].thumb; commit(doc); if (q.host) saveHosts(); renderMain(); }); });
+      q.videos = q.videos || [];
+      const vids = h('div', { class: 'vids' });
+      const drawVids = () => {
+        vids.innerHTML = '';
+        q.videos.forEach((v, k) => vids.append(h('div', { class: 'vid' }, ico('film'), h('a', { href: v.url, onclick: openLink, title: v.url }, v.title || fileLabel(v.url)),
+          h('button', { class: 'x', title: 'Odstrániť video', onclick: () => { q.videos.splice(k, 1); ch(); drawVids(); } }, '×'))));
+        const addV = (list) => { for (const m of list) q.videos.push({ id: RD.rid('m'), kind: 'video', url: m.url, title: m.title || '' }); ch(); drawVids(); };
+        const vf = h('input', { type: 'file', accept: 'video/*', hidden: true, onchange: async () => {
+          const f = vf.files[0]; if (!f) return;
+          if (!ncReady()) { toast('Video sa nahrá do Nextcloudu – najprv sa prihláste a vyberte priečinok projektu.'); ncSetup(); return; }
+          toast(`Nahrávam video ${f.name} do Nextcloudu…`);
+          try { const url = await ncUpload(f, 'video_' + q.name); addV([{ url, title: f.name.replace(/\.[^.]+$/, '') }]); toast('Video je v Nextcloude a pri postave.'); } catch (e) { toast('Video: ' + e.message); }
+        } });
+        vids.append(vf, h('div', { class: 'mbtns', style: 'margin-top:4px' },
+          h('button', { onclick: (e) => menu(e, [
+            { label: 'Odkaz na video (YouTube, Vimeo, Nextcloud…)', fn: async () => { const r = await ask('Video – ' + (q.name || 'postava'), [{ label: 'Adresa', ph: 'https://…' }, { label: 'Názov (voliteľné)', ph: 'napr. ukážka z kuchyne' }]); if (r && r[0]) addV([{ url: /^https?:/i.test(r[0]) ? r[0] : 'https://' + r[0], title: r[1] }]); } },
+            { label: 'Z Nextcloudu…', fn: () => openNextcloud({ name: 'video_' + q.name, onLinks: addV }) },
+            { label: 'Nahrať video do Nextcloudu…', fn: () => vf.click() },
+          ]) }, ico('film', 'Video'))));
+        icons(vids);
+      };
+      drawVids();
+      grid.append(h('div', { class: 'person' + (q.absent ? ' abs' : '') + (q.host ? ' host' : ''), 'data-id': q.id }, ph,
+        h('div', { class: 'nm' }, h('input', { class: 'n', value: q.name, placeholder: 'MENO', oninput: (e) => { q.name = e.target.value; commit(doc); if (q.host) saveHostsSoon(); } }),
+          h('input', { class: 'a', value: q.age, placeholder: 'vek', oninput: (e) => { q.age = e.target.value; ch(); } })),
         h('div', { class: 'body' },
-          h('input', { value: q.role, placeholder: 'rola – majiteľka, kuchár…', oninput: (e) => { q.role = e.target.value; commit(doc, { side: false }); } }),
-          rt(q.desc, (v) => { q.desc = v; commit(doc, { side: false }); }, 'Kto to je, príbeh, POZOR…'),
-          h('input', { value: q.story, placeholder: 'Pozícia v príbehu („chceme pokračovať“)', style: 'color:#B01C1C;font-weight:bold', oninput: (e) => { q.story = e.target.value; commit(doc, { side: false }); } }),
+          h('input', { value: q.role, placeholder: 'rola – majiteľka, kuchár…', oninput: (e) => { q.role = e.target.value; ch(); } }),
+          rt(q.desc, (v) => { q.desc = v; ch(); }, 'Kto to je, príbeh, POZOR…'),
+          h('input', { value: q.story, placeholder: 'Pozícia v príbehu („chceme pokračovať“)', style: 'color:#B01C1C;font-weight:bold', oninput: (e) => { q.story = e.target.value; ch(); } }),
+          vids,
+          h('label', { class: 'chk', title: 'Moderátor sa zapamätá aj s fotkou a objaví sa v každom novom scenári tejto relácie' }, h('input', { type: 'checkbox', checked: q.host, onchange: (e) => { q.host = e.target.checked; commit(doc); saveHosts(); renderMain(); toast(q.host ? `${q.name || 'Moderátor'} sa objaví v každom novom scenári relácie ${doc.show}.` : 'Už sa nebude pridávať do nových scenárov.'); } }), 'MODERÁTOR – zapamätať pre ďalšie scenáre'),
           h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: q.absent, onchange: (e) => { q.absent = e.target.checked; commit(doc); renderMain(); } }), 'NEÚČINKUJE'),
           h('div', { style: 'display:flex;gap:4px' },
             h('button', { title: 'Doľava', onclick: () => { if (i > 0) { doc.people.splice(i - 1, 0, doc.people.splice(i, 1)[0]); commit(doc); renderMain(); } } }, ico('up')),
-            h('button', { class: 'dng', title: 'Vymazať postavu', onclick: () => { const c = doc.people.splice(i, 1)[0]; commit(doc); renderMain(); toast(`Vymazaná postava ${c.name}`, { label: 'Vrátiť', fn: () => { doc.people.splice(i, 0, c); commit(doc); renderMain(); } }); } }, ico('trash'))))));
+            h('button', { class: 'dng', title: 'Vymazať postavu', onclick: () => { const c = doc.people.splice(i, 1)[0]; commit(doc); if (c.host) saveHosts(); renderMain(); toast(`Vymazaná postava ${c.name}`, { label: 'Vrátiť', fn: () => { doc.people.splice(i, 0, c); commit(doc); if (c.host) saveHosts(); renderMain(); } }); } }, ico('trash'))))));
     });
     page.append(h('div', { class: 'card' }, h('h3', {}, 'Postavy'), grid,
-      h('div', { class: 'mbtns' }, h('button', { class: 'pri', onclick: () => { doc.people.push({ id: RD.rid('p'), name: '', age: '', role: '', desc: '', story: '', photo: '', absent: false }); commit(doc); renderMain(); setTimeout(() => { const l = document.querySelectorAll('.person .n'); l[l.length - 1].focus(); }, 20); } }, ico('plus', 'Pridať postavu')))));
+      h('div', { class: 'mbtns' },
+        h('button', { class: 'pri', onclick: () => { doc.people.push(newPerson()); commit(doc); renderMain(); setTimeout(() => { const l = document.querySelectorAll('.person .n'); l[l.length - 1].focus(); }, 20); } }, ico('plus', 'Pridať postavu')),
+        h('button', { onclick: () => { doc.people.push(newPerson({ name: 'MODERÁTOR', role: 'moderátor', host: true })); commit(doc); saveHosts(); renderMain(); } }, ico('user', 'Pridať moderátora')))));
     page.append(h('div', { class: 'card' }, h('h3', {}, 'Ďalšie postavy (hostia, experti, novinári…)'), rt(doc.peopleNote, (v) => { doc.peopleNote = v; commit(doc, { side: false }); }, 'NAĎA KAČERA – marketingový špecialista Deň 2 …', 'box')));
     return page;
   }
@@ -915,6 +1242,11 @@
   }
   const refSel = { path: '', p: null };
 
+  function progress(text) {
+    const t = h('span', {}, text), bar = h('div', { class: 'pbar' }), el = h('div', { class: 'prog' }, t, h('div', { class: 'ptrack' }, bar));
+    const set = (txt, f) => { if (txt != null) t.textContent = txt; if (f != null) bar.style.width = Math.round(Math.max(0, Math.min(1, f)) * 100) + '%'; el.classList.toggle('ind', f == null); };
+    set(text); return { el, set };
+  }
   function openImport(file, target) {
     const box = h('div', {});
     const pick = h('input', { type: 'file', accept: '.pdf,.docx,.pages,.txt,.md,.rtf,.rundown,.json', hidden: true });
@@ -926,9 +1258,9 @@
     box.append(h('p', { class: 'note-s' }, 'Aplikácia z dokumentu vytiahne text a AI z neho urobí scenár – scény, technika, produkčné poznámky. Starý scenár môžete uložiť aj do archívu a pri písaní nového použiť ako vzor.'), drop, pick);
     dialog('Import dokumentu', box, true);
     async function read(f) {
-      box.innerHTML = ''; box.append(h('p', {}, `Čítam ${f.name}…`));
+      box.innerHTML = ''; const pb = progress(`Čítam ${f.name}…`); box.append(pb.el);
       let r;
-      try { r = await window.RDImport.read(f, (i, n) => { box.firstChild.textContent = `Čítam ${f.name} – strana ${i} z ${n}…`; }); }
+      try { r = await window.RDImport.read(f, (i, n) => pb.set(`Čítam ${f.name} – strana ${i} z ${n}…`, i / n)); }
       catch (e) { box.innerHTML = ''; box.append(h('p', { class: 'err' }, e.message), drop, pick); icons(box); return; }
       step(r);
     }
@@ -941,7 +1273,7 @@
         h('option', { value: 'replace' }, 'Do tohto scenára – nahradiť dni s rovnakým názvom'),
         h('option', { value: 'archive', selected: target === 'archive' }, 'Do archívu – minulá relácia (vzor pre ďalšie scenáre)'));
       const ref = refPicker();
-      const prog = h('p', { class: 'note-s' }, '');
+      const pb = progress(''); pb.el.hidden = true; const prog = { set textContent(v) { pb.el.hidden = !v; pb.set(v); } };
       const base = r.name.replace(/\.[a-z0-9]+$/i, '');
       const apply = (text) => {
         let imp;
@@ -950,7 +1282,7 @@
           if (!imp.title || /^(bez n|n[áa]zov$)/i.test(imp.title)) imp.title = base;
           if (r.json) imp.id = RD.rid('p');
           Host.archiveSave({ name: RD.fileBase(imp).replace(/_\d{8}_\d{4}$/, ''), text: RD.serialize(imp) })
-            .then(() => { closeDialog(); toast(`Uložené do archívu: ${imp.title} (${imp.days.length} dní).`); if (view === 'archive') renderMain(); })
+            .then(() => { closeDialog(); toast(`Uložené do archívu: ${imp.title} (${imp.days.length} dní).`); toggleArc(true); })
             .catch((e) => toast('Archív: ' + e.message));
           return;
         }
@@ -966,15 +1298,21 @@
         const info = h('p', { class: 'note-s' });
         const sum = () => { try { const p = RD.fromText(out.value, blankLike()).project; info.textContent = `${from}: ${p.days.length} dní, ${p.days.reduce((a, d) => a + d.blocks.length, 0)} blokov, ${p.people.length} postáv. Text môžete pred vložením upraviť.`; } catch (e) { info.textContent = e.message; } };
         out.addEventListener('input', sum); sum();
-        box.append(h('div', { class: 'grid2' }, h('label', {}, 'Kam'), tgt), info, out,
-          h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: () => apply(out.value) }, 'Vložiť'), h('button', { onclick: () => step(r) }, 'Späť')));
+        const toArc = tgt.value === 'archive', mode = toArc ? 'add' : tgt.value;
+        const go2 = (v) => { tgt.value = v; apply(out.value); };
+        box.append(info, out,
+          h('div', { class: 'btns' },
+            h('button', { class: 'pri', onclick: () => go2(toArc ? 'archive' : mode) }, ico('check', toArc ? 'Uložiť do archívu' : 'Vložiť do scenára')),
+            h('button', { onclick: () => go2(toArc ? mode : 'archive') }, ico(toArc ? 'plus' : 'archive', toArc ? 'Vložiť do scenára' : 'Uložiť do archívu')),
+            h('button', { onclick: () => step(r) }, 'Späť'), h('button', { onclick: closeDialog }, 'Zrušiť')));
+        icons(box);
       };
       const groq = h('button', { class: 'pri', onclick: async () => {
         if (!prefs.groqKey) { toast('Najprv zadajte Groq kľúč (zadarmo na console.groq.com).'); openSettings(); return; }
         groq.disabled = true;
         try {
           const t = await window.RDAI.groqConvert(doc, ta.value, prefs.groqKey, prefs.groqModel, { ref: refSel.p,
-            onProgress: (i, n) => { prog.textContent = `Groq spracúva časť ${i} z ${n}…`; }, onWait: (s) => { prog.textContent = `Groq: bezplatný limit – čakám ${s} s a pokračujem…`; } });
+            onProgress: (i, n) => { pb.el.hidden = false; pb.set(`Groq spracúva časť ${i} z ${n}…`, (i - 1) / n); }, onWait: (s) => { prog.textContent = `Groq: bezplatný limit – čakám ${s} s a pokračujem…`; } });
           review(t, 'Groq pripravil');
         } catch (e) { prog.textContent = ''; toast(e.message); groq.disabled = false; }
       } }, ico('spark', 'Spracovať cez Groq'));
@@ -983,6 +1321,15 @@
         toast('Skopírované – vložte do Clauda, jeho odpoveď vložte sem.');
         review('', 'Odpoveď od Clauda');
       } }, ico('copy', 'Poslať Claudovi'));
+      const layout = r.buf ? h('button', { class: 'pri', onclick: async () => {
+        layout.disabled = true; pb.el.hidden = false;
+        try {
+          const pages = await window.RDImport.pdfLayout(r.buf.slice(0), (i, n) => pb.set(`Čítam rozloženie – strana ${i} z ${n}…`, i / n));
+          pb.set('Skladám scenár…', 1);
+          const p = window.RDImport.layoutToProject(pages, RD, r.name);
+          review(RD.toText(p), 'Prečítané z PDF bez AI');
+        } catch (e) { pb.el.hidden = true; layout.disabled = false; toast('PDF sa nedá rozložiť: ' + e.message); }
+      } }, ico('doc', 'Prečítať bez AI')) : null;
       const raw = h('button', { onclick: () => {
         if (ready) return review(r.text, 'Dokument je už vo formáte');
         const d = curDay() || doc.days[0];
@@ -991,38 +1338,126 @@
       } }, ready ? 'Vložiť priamo' : 'Vložiť bez AI ako poznámku');
       box.append(h('p', {}, h('b', {}, r.name), ` · ${r.kind}${r.pages ? ' · ' + r.pages + ' strán' : ''} · ${r.text.length.toLocaleString('sk')} znakov${r.images ? ' · ' + r.images + ' obrázkov (neprenášajú sa)' : ''}`),
         h('div', { class: 'grid2' }, h('label', {}, 'Kam'), tgt, h('label', {}, 'Vzor z archívu'), ref), ta, prog,
-        h('div', { class: 'btns' }, ready ? null : groq, ready ? null : claude, raw),
-        h('p', { class: 'note-s' }, ready ? 'Súbor je už scenár Rundown Companion – vloží sa bez AI.' : 'Groq je zadarmo, dlhý dokument spracuje po častiach. Claude (bez API) dostane text s pokynmi – jeho odpoveď vložíte späť.'));
+        h('div', { class: 'btns' }, ready ? null : layout, ready ? null : groq, ready ? null : claude, raw),
+        h('p', { class: 'note-s' }, ready ? 'Súbor je už scenár Rundown Companion – vloží sa bez AI.' : (r.buf ? 'Prečítať bez AI: scenár v PDF (z tejto appky alebo starý scenár) sa rozloží podľa farieb a stĺpcov – dni, scény, štáby, technika, ciele. ' : '') + 'Groq je zadarmo, dlhý dokument spracuje po častiach. Claude (bez API) dostane text s pokynmi – jeho odpoveď vložíte späť.'));
+      if (layout) groq.classList.remove('pri');
       icons(box);
       if (r.json && tgt.value === 'archive') { /* json goes straight */ }
     }
     if (file) read(file);
   }
 
-  // ---------- archive of past episodes ----------
-  let arcQuery = '';
-  function viewArchive() {
-    const page = h('div', { class: 'page arc' });
-    const q = h('input', { type: 'search', placeholder: 'Hľadať v archíve – reštaurácia, relácia…', value: arcQuery, oninput: (e) => { arcQuery = e.target.value; draw(); } });
-    page.append(h('div', { class: 'arc-head' }, h('div', {}, h('h2', {}, 'Archív relácií'), h('p', { class: 'note-s' }, 'Minulé scenáre (aj s logmi z výroby). Vložte z nich deň, alebo ich dajte Claudovi či Groqu ako vzor – použije postup, nie fakty.')),
+  // ---------- project browser: libraries (a show = a library) → scenarios (episodes) ----------
+  let libSel = '', projQuery = '';
+  function viewProjects() {
+    const page = h('div', { class: 'page proj' });
+    const libs = h('div', { class: 'proj-libs' }), files = h('div', { class: 'proj-files' });
+    const q = h('input', { type: 'search', placeholder: 'Hľadať scenár…', value: projQuery, oninput: (e) => { projQuery = e.target.value; drawFiles(); } });
+    page.append(h('div', { class: 'arc-head' }, h('div', {}, h('h2', {}, 'Projekty'), h('p', { class: 'note-s' }, 'Knižnica = relácia (NA NOŽE, HOTEL SK…), v nej scenáre jednotlivých epizód. Všetko je v iCloude v priečinku Rundown Companion.')),
       h('div', { class: 'btns' },
-        h('button', { onclick: () => openImport(null, 'archive') }, ico('import', 'Pridať starý scenár (PDF, Word, Pages)')),
-        h('button', { onclick: async () => { const c = JSON.parse(RD.serialize(doc)); c.id = RD.rid('p'); try { await Host.archiveSave({ name: RD.fileBase(c).replace(/_\d{8}_\d{4}$/, ''), text: JSON.stringify(c, null, 1) }); toast('Kópia scenára je v archíve.'); draw(); } catch (e) { toast('Archív: ' + e.message); } } }, ico('archive', 'Archivovať kópiu tohto scenára')),
-        Host.archivePick ? h('button', { onclick: async () => { const n = await Host.archivePick(); if (n) { toast('Priečinok archívu: ' + n); draw(); } } }, ico('cloud', 'Priečinok so scenármi…')) : null)), q);
+        h('button', { onclick: async () => { const r = await ask('Nová knižnica (relácia)', [{ label: 'Názov relácie', ph: 'napr. HOTEL SK' }]); if (!r || !r[0]) return; try { await Host.libCreate({ name: r[0].toUpperCase() }); libSel = r[0].toUpperCase(); load(); } catch (e) { toast(e.message); } } }, ico('plus', 'Nová knižnica')),
+        h('button', { onclick: () => Host.libReveal({}) }, ico('folder', 'Vo Finderi')))),
+      h('div', { class: 'proj-wrap' }, libs, h('div', { class: 'proj-right' }, q, files)));
+    let tree = [];
+    const f = (x) => String(x || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+    const drawLibs = () => {
+      libs.innerHTML = '';
+      for (const l of tree) libs.append(h('button', { class: 'sv' + (l.name === libSel ? ' on' : ''), onclick: () => { libSel = l.name; drawLibs(); drawFiles(); } }, ico('archive'), h('span', { style: 'flex:1;text-align:left' }, l.name), h('small', {}, String(l.files.length))));
+      if (!tree.length) libs.append(h('p', { class: 'note-s' }, 'Zatiaľ žiadne knižnice.'));
+      icons(libs);
+    };
+    const drawFiles = () => {
+      files.innerHTML = '';
+      const l = tree.find((x) => x.name === libSel);
+      if (!l) { files.append(h('div', { class: 'empty' }, 'Vyberte knižnicu vľavo.')); return; }
+      files.append(h('div', { class: 'proj-libh' }, h('h3', {}, l.name),
+        h('button', { class: 'pri', onclick: () => newScenario(l.name) }, ico('plus', 'Nový scenár')),
+        l.path ? h('button', { onclick: () => Host.libReveal({ path: l.path }) }, ico('folder')) : null));
+      const shown = l.files.filter((it) => !projQuery || f([it.title, it.name, it.ep].join(' ')).includes(f(projQuery)));
+      if (!shown.length) files.append(h('div', { class: 'empty' }, l.files.length ? 'Nič sa nenašlo.' : 'Knižnica je prázdna – založte nový scenár.'));
+      for (const it of shown) files.append(h('div', { class: 'proj-card' + (it.current ? ' cur' : ''), onclick: () => openScenario(it) },
+        h('div', { class: 'pc-ep' }, it.ep || ''),
+        h('div', { class: 'pc-t' }, h('b', {}, it.title || it.name), h('small', {}, `${it.days} dní · ${it.scenes} scén · ${new Date(it.mtime).toLocaleDateString('sk-SK')}${it.logs ? ' · logy z výroby' : ''}`)),
+        it.current ? h('span', { class: 'arc-log', style: 'background:var(--acc)' }, 'otvorený') : h('button', { onclick: (e) => { e.stopPropagation(); openScenario(it); } }, 'Otvoriť')));
+      icons(files);
+    };
+    const load = async () => {
+      try { tree = await Host.libTree(); } catch (e) { files.append(h('p', { class: 'err' }, e.message)); return; }
+      if (!libSel || !tree.some((x) => x.name === libSel)) libSel = (tree.find((x) => x.name.toLowerCase() === String(doc.show || '').toLowerCase()) || tree[0] || {}).name || '';
+      drawLibs(); drawFiles();
+    };
+    load();
+    return page;
+  }
+  async function openScenario(it) {
+    if (it.current) { go(doc.days.some((d) => d.blocks.length) ? doc.days[0].id : 'head'); return; }
+    clearTimeout(saveT); if (dirty) await save();
+    try { const r = await Host.openHere({ path: it.path }); if (r && r.text) { start(r); toast('Otvorené: ' + (it.title || it.name)); } } catch (e) { toast(e.message); }
+  }
+  async function newScenario(show) {
+    clearTimeout(saveT); if (dirty) await save();
+    if (Host.newHere) await Host.newHere();
+    start({ text: '', isNew: true, show });
+    rememberShow(show);
+    go('head'); toast(`Nový scenár v knižnici ${show}.`);
+  }
+
+  // ---------- archive of past episodes: a panel on the right, always at hand ----------
+  let arcQuery = '', arcItems = null, arcShow = null;
+  function toggleArc(force) {
+    const on = force == null ? !document.body.classList.contains('arc-on') : force;
+    document.body.classList.toggle('arc-on', on);
+    try { localStorage.setItem('rd.arcOn', on ? '1' : ''); } catch (_) {}
+    if (on) { arcItems = null; arcShow = null; renderArc(); }
+    renderSide();
+  }
+  async function renderArc() {
+    const pn = $('arcPanel'); pn.innerHTML = '';
+    const head = h('div', { class: 'arc-ph' }, h('b', {}, 'Archív relácií'), h('button', { class: 'ib', title: 'Zavrieť archív', onclick: () => toggleArc(false) }, ico('x')));
+    pn.append(head);
+    if (arcShow) { pn.append(await arcPreview(arcShow)); icons(pn); return; }
+    const q = h('input', { type: 'search', placeholder: 'Hľadať – reštaurácia, relácia…', value: arcQuery, oninput: (e) => { arcQuery = e.target.value; draw(); } });
+    pn.append(h('div', { class: 'arc-tools' },
+      h('button', { class: 'pri', onclick: () => openImport(null, 'archive') }, ico('import', 'Pridať starý scenár')),
+      h('button', { title: 'Uloží kópiu otvoreného scenára do archívu', onclick: async () => { const c = JSON.parse(RD.serialize(doc)); c.id = RD.rid('p'); try { await Host.archiveSave({ name: RD.fileBase(c).replace(/_\d{8}_\d{4}$/, ''), text: JSON.stringify(c, null, 1) }); toast('Kópia scenára je v archíve.'); arcItems = null; draw(); } catch (e) { toast('Archív: ' + e.message); } } }, ico('archive', 'Archivovať tento')),
+      Host.archivePick ? h('button', { onclick: async () => { const n = await Host.archivePick(); if (n) { toast('Priečinok archívu: ' + n); arcItems = null; draw(); } } }, ico('cloud', 'Priečinok…')) : null), q);
     const list = h('div', { class: 'arc-list' }, h('p', { class: 'note-s' }, 'Načítavam…'));
-    page.append(list);
-    let items = null;
+    pn.append(list);
     const draw = async () => {
-      if (!items) { try { items = await archiveList(); } catch (e) { list.innerHTML = ''; list.append(h('p', { class: 'err' }, e.message)); return; } }
+      if (!arcItems) { try { arcItems = await archiveList(); } catch (e) { list.innerHTML = ''; list.append(h('p', { class: 'err' }, e.message)); return; } }
       list.innerHTML = '';
-      const f = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
-      const shown = items.filter((it) => !arcQuery || f([it.title, it.show, it.name].join(' ')).includes(f(arcQuery)));
-      if (!shown.length) list.append(h('div', { class: 'empty' }, items.length ? 'Nič sa nenašlo.' : (Host.kind === 'ios' ? 'Archív je prázdny. Vyberte priečinok so scenármi (napr. iCloud Drive › Rundown Companion) alebo pridajte starý scenár.' : 'Archív je prázdny. Pridajte starý scenár (PDF, Word, Pages) – AI ho prevedie – alebo archivujte tento.')));
+      const f = (x) => String(x || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+      const shown = arcItems.filter((it) => !arcQuery || f([it.title, it.show, it.name].join(' ')).includes(f(arcQuery)));
+      if (!shown.length) list.append(h('div', { class: 'empty' }, arcItems.length ? 'Nič sa nenašlo.' : 'Archív je prázdny. Pridajte starý scenár (PDF, Word, Pages) alebo archivujte tento.'));
       for (const it of shown) list.append(arcCard(it));
       icons(list);
     };
-    draw();
-    return page;
+    draw(); icons(pn);
+  }
+  // read-only listing of an archived scenario – to look at it any time
+  async function arcPreview(it) {
+    const box = h('div', { class: 'arc-prev' }, h('button', { onclick: () => { arcShow = null; renderArc(); } }, ico('up', 'Späť na zoznam')));
+    let p; try { p = await archiveLoad(it); } catch (e) { box.append(h('p', { class: 'err' }, e.message)); return box; }
+    box.append(h('div', { class: 'arc-t', style: 'margin:10px 0' }, h('small', {}, (p.show || '') + ' · ' + RD.epCode(p)), h('b', {}, p.title)));
+    for (const d of p.days) {
+      if (!d.blocks.length) continue;
+      const dd = h('div', { class: 'ap-day' }, h('div', { class: 'ap-dh' }, h('b', {}, d.label + (d.title ? ' – ' + d.title : '')),
+        h('button', { title: 'Vložiť deň do otvoreného scenára', onclick: () => insertDay(it, d.id, false) }, ico('plus', 'Vložiť'))));
+      const map = RD.crewMap(d);
+      for (const b of d.blocks) {
+        const info = map.get(b.id);
+        if (b.type === 'split' || b.type === 'merge' || b.type === 'band') { dd.append(h('div', { class: 'ap-bar ' + b.type }, b.type === 'band' ? b.title : RD.BLOCK_TYPES[b.type].short)); continue; }
+        const el = h('div', { class: 'ap-b' + (info && info.inside && b.crew ? ' crew-' + b.crew : '') },
+          h('div', { class: 'ap-t' }, (b.time ? b.time + ' ' : '') + (b.type === 'tmz' ? 'PLAYOUT: ' : b.type === 'sync' ? '' : '') + (b.title || '').toUpperCase()),
+          b.type === 'sync' ? h('div', { class: 'ap-x' }, b.items.map((x) => x.name).join(', ')) : h('div', { class: 'ap-x', html: b.text || '' }),
+          b.notes ? h('div', { class: 'ap-n', html: b.notes }) : null,
+          (b.log && b.log.length) ? h('div', { class: 'ap-n' }, `${b.log.length} zápisov z výroby`) : null);
+        el.addEventListener('click', () => el.classList.toggle('open'));
+        dd.append(el);
+      }
+      box.append(dd);
+    }
+    return box;
   }
   function arcCard(it) {
     const scenes = it.days.reduce((a, d) => a + d.scenes, 0);
@@ -1041,6 +1476,7 @@
       h('div', { class: 'arc-m' }, `${it.days.length} dní · ${scenes} scén`, it.logs ? h('span', { class: 'arc-log' }, 'logy z výroby') : null, h('small', {}, new Date(it.mtime).toLocaleDateString('sk-SK') + (it.folder ? ' · ' + it.folder : '')))),
       body,
       h('div', { class: 'btns arc-acts' },
+        h('button', { class: 'pri', onclick: () => { arcShow = it; renderArc(); } }, ico('list', 'Zobraziť')),
         h('button', { onclick: async () => { try { refSel.p = await archiveLoad(it); refSel.path = it.path; openClaude(curDay() ? curDay().id : ''); } catch (e) { toast(e.message); } } }, ico('spark', 'Vzor pre Clauda')),
         Host.archiveOpen ? h('button', { onclick: () => Host.archiveOpen({ path: it.path }) }, ico('open', 'Otvoriť')) : null));
     return card;
@@ -1125,6 +1561,7 @@
   $('btnClaude').addEventListener('click', () => openClaude(curDay() ? curDay().id : ''));
   $('btnExport').addEventListener('click', openExport);
   $('btnImport').addEventListener('click', () => openImport());
+  $('btnArc').addEventListener('click', () => toggleArc());
   // drop a document anywhere on the window
   document.addEventListener('dragover', (e) => { if (e.dataTransfer && [...e.dataTransfer.types].includes('Files')) e.preventDefault(); });
   document.addEventListener('drop', (e) => { const f = e.dataTransfer && e.dataTransfer.files[0]; if (!f || e.target.closest('.drop')) return; e.preventDefault(); if (/\.(pdf|docx|pages|txt|md|rtf|rundown|json)$/i.test(f.name)) openImport(f); });
@@ -1141,7 +1578,7 @@
 
   // commands from the native menu (Mac) / toolbar (iOS)
   const CMD = { check: openCheck, claude: () => openClaude(curDay() ? curDay().id : ''), export: openExport, pdf: () => exportPdf({ logs: hasLogs() }), docx: () => exportDocx({ logs: hasLogs() }),
-    settings: openSettings, undo, addDay, import: () => openImport(), archive: () => go('archive'),
+    settings: openSettings, undo, addDay, import: () => openImport(), archive: () => toggleArc(true), projects: () => go('projects'),
     undoSmart: () => { const a = document.activeElement; if (a && (a.isContentEditable || /^(INPUT|TEXTAREA)$/.test(a.tagName))) document.execCommand('undo'); else undo(); }, head: () => go('head'), people: () => go('people'), save,
     addScene: () => { const d = curDay() || doc.days[0]; go(d.id); insertBlock(d, d.blocks.length, 'scene'); } };
   Host.on('menu', (name) => { if (CMD[name]) CMD[name](); });
@@ -1158,7 +1595,7 @@
     try { doc = data && data.text ? (data.text.trim().startsWith('{') ? RD.normalize(data.text) : RD.fromText(data.text).project) : RD.newProject(); }
     catch (e) { toast('Súbor sa nedá otvoriť: ' + e.message); doc = RD.newProject(); }
     if (data && data.isNew && data.title && !/^(untitled|bez n|nov)/i.test(data.title)) doc.title = data.title;
-    if (!data || !data.text) { let sh = ''; try { sh = localStorage.getItem('rd.show') || ''; } catch (_) {} if (sh) doc.show = sh; }
+    if (!data || !data.text) { let sh = (data && data.show) || ''; try { sh = sh || localStorage.getItem('rd.show') || ''; } catch (_) {} if (sh) doc.show = sh; addDefaultHosts(doc); }
     hist.length = 0; lastSnap = JSON.stringify(doc);
     view = doc.days.some((d) => d.blocks.length) ? doc.days[0].id : 'head';
     if (innerWidth <= 900) document.body.classList.add('noside');
@@ -1172,6 +1609,8 @@
   (async () => {
     try { const g = await Host.prefGet({ key: 'groq' }); if (g) { prefs.groqKey = g.key || ''; prefs.groqModel = g.model || prefs.groqModel; } } catch (_) {}
     try { const t = await Host.prefGet({ key: 'theme' }); if (t) applyTheme(t); } catch (_) {}
+    try { if (localStorage.getItem('rd.arcOn') && innerWidth > 1100) toggleArc(true); } catch (_) {}
+    try { const n = await Host.prefGet({ key: 'nc' }); if (n && n.server) ncAcc = { server: n.server, user: n.user || '', key: n.key || '' }; } catch (_) {}
     let data = null;
     try { data = await Host.load(); } catch (e) { toast('Načítanie zlyhalo: ' + e.message); }
     start(data);

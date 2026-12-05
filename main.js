@@ -100,11 +100,12 @@ ipcMain.handle('rd:load', (e) => {
   if (!st || !st.file) return st && st.isNew ? { text: '', isNew: true } : null;
   return { text: fs.readFileSync(st.file, 'utf8'), name: path.basename(st.file), path: st.file };
 });
-ipcMain.handle('rd:save', (e, { text, base }) => {
+ipcMain.handle('rd:save', (e, { text, base, show }) => {
   const st = stOf(e); if (!st) return false;
-  if (!st.file) {   // first save of a new scenario → iCloud Drive › Rundown Companion
+  if (!st.file) {   // first save of a new scenario → iCloud Drive › Rundown Companion › <library = show>
     const short = String(base || 'Scenar').replace(/_\d{8}_\d{4}$/, '');
-    st.file = uniqueFile(projectsDir(), short, '.rundown');
+    const dir = libDir(show); fs.mkdirSync(dir, { recursive: true });
+    st.file = uniqueFile(dir, short, '.rundown');
     st.win.setRepresentedFilename(st.file); watch(st); addRecent(st.file);
   }
   writeAtomic(st.file, text);
@@ -150,12 +151,74 @@ ipcMain.handle('rd:http', async (e, { url, method, headers, body, base64 }) => {
   const buf = Buffer.from(await r.arrayBuffer());
   return { status: r.status, text: buf.toString('utf8'), base64: buf.toString('base64'), type: r.headers.get('content-type') || '' };
 });
-ipcMain.handle('rd:openUrl', (e, { url }) => { if (/^(https?|mailto):/i.test(url)) shell.openExternal(url); });
+ipcMain.handle('rd:openUrl', (e, { url }) => {
+  if (/^(https?|mailto):/i.test(url)) shell.openExternal(url);
+  else if (/^file:\/\//i.test(url)) { const f = decodeURIComponent(url.replace(/^file:\/\//i, '')); if (fs.existsSync(f)) shell.openPath(f); }
+});
 ipcMain.handle('rd:prefGet', (e, { key: k }) => { const v = (prefs.web || {})[k]; if (v && typeof v === 'object' && typeof v.key === 'string' && v.key.startsWith('k:')) return Object.assign({}, v, { key: dec(v.key) }); return v == null ? null : v; });
 ipcMain.handle('rd:prefSet', (e, { key: k, value }) => { prefs.web = prefs.web || {}; const v = value && typeof value === 'object' && typeof value.key === 'string' && value.key ? Object.assign({}, value, { key: enc(value.key) }) : value; prefs.web[k] = v; savePrefs(); if (k === 'theme') applyNativeTheme(); });
 function applyNativeTheme() { const t = (prefs.web || {}).theme; nativeTheme.themeSource = t === 'light' || t === 'dark' ? t : 'system'; }
 ipcMain.handle('rd:copy', (e, { text }) => { clipboard.writeText(text); });
 ipcMain.handle('rd:paste', () => clipboard.readText());
+
+// ---------- libraries: a folder per show (NA NOŽE, HOTEL SK…) in the iCloud folder, scenarios (episodes) inside ----------
+const safeName = (n) => String(n || '').replace(/[\/\\:*?"<>|]+/g, '-').replace(/^\.+/, '').trim().slice(0, 80);
+function libDir(show) { const n = safeName(show); return n ? path.join(projectsDir(), n) : projectsDir(); }
+function scenarioInfo(f, st) {
+  try {
+    const p = RD.normalize(fs.readFileSync(f, 'utf8'));
+    return { path: f, name: path.basename(f, '.rundown'), mtime: fs.statSync(f).mtimeMs, id: p.id, show: p.show, title: p.title, season: p.season, episode: p.episode, ep: RD.epCode(p),
+      current: !!(st && st.file === f), logs: p.days.some((d) => d.blocks.some((b) => b.log && b.log.length)), days: p.days.filter((d) => d.blocks.length).length,
+      scenes: p.days.reduce((a, d) => a + d.blocks.filter((b) => b.type === 'scene' || b.type === 'tmz').length, 0) };
+  } catch (_) { return null; }
+}
+ipcMain.handle('rd:libTree', (e) => {
+  const st = stOf(e), root = projectsDir();
+  const out = [];
+  let list = []; try { list = fs.readdirSync(root, { withFileTypes: true }); } catch (_) {}
+  const loose = list.filter((x) => x.isFile() && /\.rundown$/i.test(x.name)).map((x) => scenarioInfo(path.join(root, x.name), st)).filter(Boolean);
+  for (const x of list) {
+    if (!x.isDirectory() || x.name.startsWith('.') || x.name === ARCHIVE) continue;
+    const dir = path.join(root, x.name);
+    const files = rundownFiles(dir, 1).map((f) => scenarioInfo(f, st)).filter(Boolean).sort((a, b) => b.mtime - a.mtime);
+    out.push({ name: x.name, path: dir, files });
+  }
+  // scenarios saved before libraries existed: grouped by their show
+  for (const f of loose) {
+    let lib = out.find((l) => l.name.toLowerCase() === safeName(f.show).toLowerCase());
+    if (!lib) { lib = { name: safeName(f.show) || 'Bez relácie', path: '', files: [] }; out.push(lib); }
+    lib.files.push(Object.assign(f, { loose: true }));
+  }
+  for (const l of out) l.files.sort((a, b) => b.mtime - a.mtime);
+  return out.sort((a, b) => a.name.localeCompare(b.name, 'sk'));
+});
+ipcMain.handle('rd:libCreate', (e, { name }) => { const d = libDir(name); if (d === projectsDir()) throw new Error('Zadajte názov knižnice.'); fs.mkdirSync(d, { recursive: true }); buildMenu(); return { path: d }; });
+ipcMain.handle('rd:libReveal', (e, { path: f }) => { const t = f ? path.resolve(f) : projectsDir(); if (t === projectsDir() || inProjects(t)) shell.showItemInFolder(t); });
+// open a scenario in this window (project browser)
+ipcMain.handle('rd:openHere', (e, { path: f }) => {
+  const st = stOf(e); if (!st || !inProjects(f)) throw new Error('Súbor nie je v priečinku projektov.');
+  for (const o of wins.values()) if (o !== st && o.file === f) { o.win.show(); o.win.focus(); return { other: true }; }
+  const text = fs.readFileSync(f, 'utf8'); RD.normalize(text);
+  unwatch(st); st.file = f; st.isNew = false; watch(st); st.win.setRepresentedFilename(f); addRecent(f);
+  st.win.setTitle(path.basename(f, '.rundown') + ' — Rundown Companion');
+  return { text, name: path.basename(f), path: f };
+});
+// new empty scenario in this window, saved into the library on the first edit
+ipcMain.handle('rd:newHere', (e) => { const st = stOf(e); if (!st) return false; unwatch(st); st.file = null; st.isNew = true; st.win.setRepresentedFilename(''); st.win.setTitle('Rundown Companion'); return true; });
+// move the open scenario into the library of its show (after the show name changed)
+ipcMain.handle('rd:moveToLibrary', (e, { show }) => {
+  const st = stOf(e); if (!st || !st.file) return null;
+  const dir = libDir(show); if (path.dirname(st.file) === dir) return st.file;
+  fs.mkdirSync(dir, { recursive: true });
+  const to = uniqueFile(dir, path.basename(st.file, '.rundown'), '.rundown');
+  unwatch(st); fs.renameSync(st.file, to); st.file = to; watch(st); st.win.setRepresentedFilename(to); addRecent(to);
+  return to;
+});
+ipcMain.handle('rd:pickFile', async (e, { title }) => {
+  const st = stOf(e);
+  const r = await dialog.showOpenDialog(st.win, { title: title || 'Vybrať súbor', properties: ['openFile'] });
+  return r.canceled || !r.filePaths[0] ? '' : 'file://' + r.filePaths[0].split('/').map(encodeURIComponent).join('/');
+});
 
 // ---------- archive: every scenario in the iCloud folder (and its subfolders, e.g. „Archív“) ----------
 const ARCHIVE = 'Archív';
@@ -165,7 +228,7 @@ function rundownFiles(dir, depth) {
   for (const x of list) {
     if (x.name.startsWith('.')) continue;
     const f = path.join(dir, x.name);
-    if (x.isDirectory() && depth < 2) out = out.concat(rundownFiles(f, depth + 1));
+    if (x.isDirectory() && depth < 3) out = out.concat(rundownFiles(f, depth + 1));
     else if (x.isFile() && /\.rundown$/i.test(x.name)) out.push(f);
   }
   return out;
@@ -220,7 +283,7 @@ async function saveAs(win) {
   st.file = r.filePath; win.setRepresentedFilename(st.file); watch(st); addRecent(st.file);
   win.webContents.send('rd:event', 'menu', 'save');
 }
-const projects = () => { try { return fs.readdirSync(projectsDir()).filter((f) => f.endsWith('.rundown')).map((f) => path.join(projectsDir(), f)).sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs).slice(0, 30); } catch (_) { return []; } };
+const projects = () => { try { return rundownFiles(projectsDir(), 0).filter((f) => !f.includes(path.sep + ARCHIVE + path.sep)).sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs).slice(0, 30); } catch (_) { return []; } };
 
 // ---------- menu ----------
 function send(cmd) { const w = BrowserWindow.getFocusedWindow(); if (w) w.webContents.send('rd:event', 'menu', cmd); }
@@ -236,6 +299,7 @@ function buildMenu() {
     { label: 'Súbor', submenu: [
       { label: 'Nový scenár', accelerator: 'Cmd+N', click: newWindow },
       { label: 'Otvoriť…', accelerator: 'Cmd+O', click: () => openDialog(BrowserWindow.getFocusedWindow()) },
+      { label: 'Prehliadač projektov', accelerator: 'Shift+Cmd+O', click: () => send('projects') },
       { label: 'Projekty v iCloude', submenu: projects().length ? projects().map((f) => ({ label: path.basename(f, '.rundown'), click: () => openFile(f) })) : [{ label: '(zatiaľ žiadne)', enabled: false }] },
       { label: 'Otvoriť nedávne', submenu: recent.length ? recent.map((f) => ({ label: path.basename(f, '.rundown'), click: () => openFile(f) })) : [{ label: '(prázdne)', enabled: false }] },
       { type: 'separator' },
