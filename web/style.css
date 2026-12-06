@@ -793,3 +793,6 @@ button.pri.danger{background:#D32F2F;border-color:#D32F2F}button.pri.danger:hove
 .season-row{display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid var(--line)}.season-row b{min-width:72px}.season-row small{flex:1;color:var(--ink2)}
 .proj-card .pc-arc{opacity:.55}.proj-card .pc-arc:hover{opacity:1}
 .sv.lib-arc{margin-top:8px;border-top:1px solid var(--line);border-radius:0 0 9px 9px}
+.darc .arc-tools{align-items:center}.darc .arc-tools input{flex:1;min-width:180px}
+.darc-card .arc-top{cursor:default}
+iframe.darc-view{width:100%;height:min(70vh,700px);border:1px solid var(--line);border-radius:10px;background:#fff;margin-top:8px}

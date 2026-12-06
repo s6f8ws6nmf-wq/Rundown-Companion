@@ -1465,6 +1465,7 @@
             D.days.splice(Math.max(1, Math.min(D.days.length, 1)), 0, nd); dcommit(); dispoRedraw(); } }, ico('plus', 'Pridať deň')),
           h('button', { class: doc.dispo.online ? 'on' : '', title: 'Odkaz na dispozície, ktoré sa samé aktualizujú (cez Nextcloud)', onclick: () => openOnline() }, ico('cloud', doc.dispo.online ? 'Online ✓' : 'Online odkaz')),
           h('button', { title: 'Načítať existujúce dispozície z Excelu (.xlsx) alebo PDF a vypísať ich do tabuľky', onclick: () => importDispo() }, ico('import', 'Import')),
+          h('button', { title: 'Archív dispozícií – dispozície archivovaných scenárov (zobraziť, PDF, prevziať štáb a autá)', onclick: () => openDispoArc() }, ico('box', 'Archív')),
           h('button', { title: 'PDF alebo Excel – s výpismi, bez nich alebo iba výpisy', onclick: () => openExport('dispo') }, ico('export', 'Export')))),
       h('p', { class: 'note-s' }, `Dni a program sa berú zo scenára. Pri písaní adresy sa ponúkajú miesta; keď zmeníte adresu odkiaľ alebo kam, km a čas jazdy sa prepočítajú samé (${RDDisp.usesMapy() ? 'Mapy.com' : 'OpenStreetMap; Mapy.com sa dajú zapnúť v Nastaveniach'}) a s nimi aj zraz: začiatok výroby − rezerva − jazda. Ak zadáte zraz ručne, príchod sa vypočíta: zraz + jazda. Všetko sa dá prepísať ručne.`),
       h('div', { class: 'dstatus' }, dispoMsg)));
@@ -2360,6 +2361,8 @@
   async function archiveScenario(it) {
     if (!it || it.current || it.cur) { clearTimeout(saveT); if (dirty) await save(); }
     const name = (it && (it.title || it.name)) || doc.title || 'Scenár';
+    // its dispozície go to the archive of dispozície (separately)
+    try { const src = !it || it.current || it.cur || it.id === doc.id ? doc : RD.normalize(await Host.archiveRead({ path: it.path })); await archiveDispo(src, true); } catch (_) {}
     try {
       if (Host.archiveMove && it && it.path) {
         const r = await Host.archiveMove({ path: it.path });
@@ -2373,6 +2376,68 @@
     arcItems = null;
     if (view === 'projects') renderMain();
     if (document.body.classList.contains('arc-on')) renderArc();
+  }
+  // ---------- archive of dispozície: shared file dispozicie-archiv.json {items:[{id (scenario), show, title, season, episode, at, p}], m}
+  const DARC = 'dispozicie-archiv.json';
+  async function darcLoad() { try { const v = JSON.parse((Host.sharedRead && await Host.sharedRead({ name: DARC })) || 'null'); return v && Array.isArray(v.items) ? v.items : []; } catch (_) { return []; } }
+  async function darcSave(items) { if (Host.sharedWrite) await Host.sharedWrite({ name: DARC, text: JSON.stringify({ items, m: Date.now() }) }); }
+  const hasDispo = (p) => !!(p && p.dispo && (p.dispo.days.length || p.dispo.crew.length || p.dispo.contacts.length || p.dispo.cars.length));
+  // only what the dispozície need (no scene texts, photos) – like a dispozície share link
+  function dispoOnly(p) {
+    const keep = (b) => ({ id: b.id, type: b.type, m: b.m, time: b.time, title: b.title, location: b.location, crew: b.crew, color: b.color, props: b.props, pp: b.pp, people: b.people,
+      crews: (b.crews || []).map((c) => ({ id: c.id, name: c.name, who: c.who, people: c.people })), items: (b.items || []).map((x) => ({ id: x.id, name: x.name, person: x.person })) });
+    const out = Object.assign({}, p, { intro: '', logo: '', themes: [], header: [], place: { text: '', photos: [] }, days: p.days.map((d) => Object.assign({}, d, { blocks: d.blocks.map(keep) })),
+      people: p.people.map((q) => ({ id: q.id, name: q.name, role: q.role, minor: q.minor, host: q.host })) });
+    out.dispo = Object.assign({}, p.dispo, { online: null, imported: null });
+    return JSON.parse(RD.serialize(out));
+  }
+  async function archiveDispo(p, quiet) {
+    if (!hasDispo(p)) { if (!quiet) toast('Tento scenár zatiaľ nemá dispozície.'); return false; }
+    const items = await darcLoad();
+    const it = { id: p.id, show: p.show, title: p.title, season: p.season, episode: p.episode, at: Date.now(), p: dispoOnly(p) };
+    const i = items.findIndex((x) => x.id === p.id); if (i >= 0) items[i] = it; else items.push(it);      // one per scenario – the newest replaces
+    await darcSave(items);
+    if (!quiet) toast(`Dispozície „${p.title || 'scenár'}“ sú v archíve dispozícií.`);
+    return true;
+  }
+  async function openDispoArc() {
+    await seasonsLoad();
+    let q = '';
+    const body = h('div', { class: 'darc' }), list = h('div', { class: 'arc-list' });
+    const draw = async () => {
+      const items = (await darcLoad()).filter((x) => !q || fold([x.show, x.title].join(' ')).includes(fold(q))).sort((a, b) => b.at - a.at);
+      list.innerHTML = '';
+      if (!items.length) list.append(h('div', { class: 'empty' }, q ? 'Nič sa nenašlo.' : 'Archív dispozícií je prázdny. Dispozície sa sem uložia pri archivovaní scenára alebo tlačidlom hore.'));
+      const groups = new Map();
+      for (const x of items) { const sn = seasonOf(x); const k = sn ? sn.id : '-'; if (!groups.has(k)) groups.set(k, { s: sn, items: [] }); groups.get(k).items.push(x); }
+      for (const g of [...groups.values()].sort((a, b) => (b.s ? b.s.num : -1) - (a.s ? a.s.num : -1))) {
+        if (seasons.length) list.append(h('div', { class: 'arc-grp' }, h('b', {}, g.s ? (g.s.year ? g.s.year + ' · ' : '') + g.s.num + '. séria' : 'Nezatriedené'), h('small', {}, String(g.items.length))));
+        for (const x of g.items) {
+          const p = () => RD.normalize(JSON.stringify(x.p));
+          list.append(h('div', { class: 'arc-card darc-card' },
+            h('div', { class: 'arc-top' }, h('div', { class: 'arc-t' }, h('small', {}, (x.show || '') + (x.season || x.episode ? ' · ' + RD.epCode(x) : '')), h('b', {}, x.title || 'Bez názvu')),
+              h('div', { class: 'arc-m' }, `${(x.p.dispo && x.p.dispo.days || []).length} dní · ${(x.p.dispo && x.p.dispo.crew || []).length} ľudí v štábe`, h('small', {}, 'archivované ' + new Date(x.at).toLocaleDateString('sk-SK')))),
+            h('div', { class: 'btns arc-acts' },
+              h('button', { onclick: () => { const fr = h('iframe', { class: 'darc-view' }); fr.srcdoc = RDDisp.html(p()); dialog('Dispozície – ' + (x.title || ''), h('div', {}, h('button', { onclick: openDispoArc }, ico('up', 'Späť')), fr), true); icons($('dlgBody')); } }, ico('eye', 'Zobraziť')),
+              h('button', { onclick: async () => { const pp = p(), base = RDDisp.fileBase(pp); toast('Pripravujem PDF…'); try { await Host.exportPdf({ html: RDDisp.html(pp), name: base + '.pdf', watermark: pp.watermark || '', footer: base }); } catch (e) { toast('PDF zlyhalo: ' + e.message); } } }, ico('export', 'PDF')),
+              h('button', { title: 'Doplní do dispozícií otvoreného scenára štáb, autá, ubytovanie a kontakty z týchto dispozícií (čo tam ešte nie je)', onclick: () => {
+                const src = p().dispo, D = doc.dispo || (doc.dispo = RD.normDispo({})); let n = 0;
+                const add = (k, same) => { for (const c of src[k] || []) if (!D[k].some((o) => same(o, c))) { D[k].push(Object.assign({}, c)); n++; } };
+                add('crew', (o, c) => o.id === c.id || (o.name && o.name === c.name)); add('cars', (o, c) => o.id === c.id || (o.name && o.name === c.name && o.plate === c.plate));
+                add('hotels', (o, c) => o.id === c.id || (o.name && o.name === c.name)); add('contacts', (o, c) => o.name === c.name && o.role === c.role);
+                for (const k of ['client', 'placeName', 'placeAddr']) if (!D[k] && src[k]) { D[k] = src[k]; n++; }
+                snapshot(); dcommit(); closeDialog(); if (view === 'dispo') renderMain(); toast(n ? `Prevzaté: ${n} položiek.` : 'Všetko už v dispozíciách je.', n ? { label: 'Vrátiť', fn: undo } : null);
+              } }, ico('copy', 'Prevziať štáb a autá')),
+              h('button', { class: 'ib', title: 'Odstrániť z archívu dispozícií', onclick: async () => { const all = await darcLoad(); await darcSave(all.filter((y) => y.id !== x.id)); draw(); } }, ico('trash')))));
+        }
+      }
+      icons(list);
+    };
+    body.append(h('div', { class: 'arc-tools' },
+      h('button', { class: 'pri', title: 'Uloží dispozície otvoreného scenára do archívu (nahradí jeho staršiu verziu v archíve)', onclick: async () => { if (await archiveDispo(doc)) draw(); } }, ico('box', 'Archivovať tieto dispozície')),
+      h('input', { type: 'search', placeholder: 'Hľadať reláciu alebo názov…', oninput: (e) => { q = e.target.value; draw(); } })), list);
+    dialog('Archív dispozícií', body, true);
+    draw();
   }
   async function restoreScenario(it) {
     try { await Host.archiveRestore({ path: it.path }); toast(`„${it.title || it.name}“ je späť v knižnici ${it.show || ''}.`); arcItems = null; renderMain(); } catch (e) { toast(e.message); }

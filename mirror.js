@@ -9,7 +9,7 @@ const path = require('path');
 function createMirror({ getDirs, stateFile, trashDir, writeAtomic, mergeText, onStatus, onWrite }) {
   let state = {}; try { state = JSON.parse(fs.readFileSync(stateFile, 'utf8')) || {}; } catch (_) {}
   const saveState = () => { try { writeAtomic(stateFile, JSON.stringify(state)); } catch (_) {} };
-  const isOurs = (n) => /\.rundown$/i.test(n) || n === 'adresar.json' || n === 'serie.json';
+  const isOurs = (n) => /\.rundown$/i.test(n) || n === 'adresar.json' || n === 'serie.json' || n === 'dispozicie-archiv.json';
   let status = { state: 'off', at: 0, msg: '', copied: 0, merged: 0, del: 0 };
   const emit = (s) => { status = Object.assign({}, status, s); if (onStatus) onStatus(status); };
   function list(dir) {

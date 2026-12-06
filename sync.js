@@ -14,7 +14,7 @@ function createSync({ RD, fetch, getConf, getCreds, localRoot, stateFile, trashD
   let status = { state: 'off', at: 0, msg: '', up: 0, down: 0, merged: 0 };
   const emit = (s) => { status = Object.assign({}, status, s); if (onStatus) onStatus(status); };
 
-  const isOurs = (name) => /\.rundown$/i.test(name) || name === 'adresar.json' || name === 'serie.json';
+  const isOurs = (name) => /\.rundown$/i.test(name) || name === 'adresar.json' || name === 'serie.json' || name === 'dispozicie-archiv.json';
   const enc = (p) => p.split('/').map(encodeURIComponent).join('/');
   function dav() {
     const c = getCreds(); if (!c) throw new Error('Najprv sa prihláste do Nextcloudu (Nastavenia › Nextcloud).');
@@ -77,6 +77,11 @@ function createSync({ RD, fetch, getConf, getCreds, localRoot, stateFile, trashD
     }
     const a = JSON.parse(mine), b = JSON.parse(theirs);
     if (/(^|\/)serie\.json$/.test(rel)) return (a.m || 0) >= (b.m || 0) ? mine : theirs;   // seasons: newer list wins
+    if (/(^|\/)dispozicie-archiv\.json$/.test(rel)) {                   // archive of dispozície: union, the newer item wins
+      const map = new Map((a.items || []).map((x) => [x.id, x]));
+      for (const x of b.items || []) { const o = map.get(x.id); if (!o || (x.at || 0) > (o.at || 0)) map.set(x.id, x); }
+      return JSON.stringify({ items: [...map.values()], m: Math.max(a.m || 0, b.m || 0) });
+    }
     const out = Object.assign({}, a, b, { gone: Object.assign({}, a.gone || {}, b.gone || {}) });
     for (const k of ['crew', 'places', 'people']) {
       const map = new Map((a[k] || []).map((x) => [x.id, x]));

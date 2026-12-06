@@ -141,3 +141,6 @@ macOS 11.7 Big Sur → Electron 32.3.3. iPhone/iPad iOS 16+, sideload cez Sidelo
   Bočný panel „Všetky scenáre“ = prehliadač projektov. Archívny panel ukazuje aj otvorený scenár (`archiveList(true)`, štítok otvorený).
 - Série: zdieľaný súbor `serie.json` (sharedRead/Write) {seasons[{id,num,year,eps[]}]}, Nastavenia › Archív (`seasonsCard`, `parseSeasons` – aj riadky z tabuľky Wikipédie).
   `seasonOf`: iná relácia než NA NOŽE / HOTEL SK → Nezatriedené; pole `season` scenára; názov podniku z `eps` v názve/mene súboru; inak najnovšia séria. Zoznam epizód nie je v repozitári (verejné) – používateľ ho vloží.
+- Archív dispozícií: zdieľaný súbor `dispozicie-archiv.json` {items[{id (= id scenára), show, title, season, episode, at, p (`dispoOnly` – bez textov scén a fotiek)}], m};
+  `archiveScenario` uloží aj dispozície (`archiveDispo`, jedna položka na scenár, novšia nahradí). UI `openDispoArc` (Dispozície › Archív): podľa sérií (`seasonOf`), Zobraziť (iframe `RDDisp.html`),
+  PDF, Prevziať štáb a autá (doplní crew/cars/hotels/contacts), Archivovať tieto dispozície. sync.js/mirror.js ho synchronizujú (zjednotenie podľa id, novší `at`).
