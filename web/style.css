@@ -776,3 +776,5 @@ body.rscope #side,body.rscope #btnSide{display:none!important}
 .set-pages .card{margin-bottom:10px}
 .set-box{min-height:min(560px,70vh)}
 .so.band.c-dot{color:var(--dot)}.so.band.c-pred{color:var(--pred)}.so.band.c-navy{color:#3B4D6B}.so.band.c-grey{color:#4A4E57}
+.proj-card .pc-del{opacity:.55}.proj-card .pc-del:hover{opacity:1;color:var(--red)}
+button.pri.danger{background:#D32F2F;border-color:#D32F2F}button.pri.danger:hover{background:#B71C1C}

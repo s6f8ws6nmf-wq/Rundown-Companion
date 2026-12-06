@@ -214,6 +214,14 @@ ipcMain.handle('rd:libTree', (e) => {
   return out.sort((a, b) => a.name.localeCompare(b.name, 'sk'));
 });
 ipcMain.handle('rd:libCreate', (e, { name }) => { const d = libDir(name); if (d === projectsDir()) throw new Error('Zadajte názov knižnice.'); fs.mkdirSync(d, { recursive: true }); buildMenu(); return { path: d }; });
+// delete a scenario from the projects browser = move it to the Trash / Recycle Bin (it can be put back from there)
+ipcMain.handle('rd:trashScenario', async (e, { path: f }) => {
+  const t = path.resolve(String(f || ''));
+  if (!inProjects(t) || !/\.rundown$/i.test(t) || !fs.existsSync(t)) throw new Error('Scenár sa nenašiel.');
+  for (const st of wins.values()) if (st.file && path.resolve(st.file) === t) throw new Error('Scenár je otvorený – najprv ho zatvorte.');
+  await shell.trashItem(t);
+  return true;
+});
 ipcMain.handle('rd:libReveal', (e, { path: f }) => { const t = f ? path.resolve(f) : projectsDir(); if (t === projectsDir() || inProjects(t)) shell.showItemInFolder(t); });
 // open a scenario in this window (project browser)
 ipcMain.handle('rd:openHere', (e, { path: f }) => {

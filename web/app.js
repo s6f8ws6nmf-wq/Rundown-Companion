@@ -2304,6 +2304,11 @@
 
   // ---------- project browser: libraries (a show = a library) → scenarios (episodes) ----------
   let libSel = '', projQuery = '';
+  function trashScenario(it) {
+    dialog('Vymazať scenár?', h('div', {}, h('p', {}, `„${it.title || it.name}“ sa presunie do Koša${WIN ? '' : ' na Macu'}. Odtiaľ ho môžete vrátiť; s Nextcloud synchronizáciou sa zmaže aj tam (do koša Nextcloudu).`),
+      h('div', { class: 'btns' }, h('button', { class: 'pri danger', onclick: async () => { closeDialog(); try { await Host.trashScenario({ path: it.path }); toast('Scenár je v Koši.'); renderMain(); } catch (e) { toast(e.message); } } }, ico('trash', 'Vymazať')),
+        h('button', { onclick: closeDialog }, 'Zrušiť'))));
+  }
   function viewProjects() {
     const page = h('div', { class: 'page proj' });
     const libs = h('div', { class: 'proj-libs' }), files = h('div', { class: 'proj-files' });
@@ -2335,7 +2340,8 @@
       for (const it of shown) files.append(h('div', { class: 'proj-card' + (it.current ? ' cur' : ''), onclick: () => openScenario(it) },
         h('div', { class: 'pc-ep' }, it.ep || ''),
         h('div', { class: 'pc-t' }, h('b', {}, it.title || it.name), h('small', {}, `${it.days} dní · ${it.scenes} scén · ${new Date(it.mtime).toLocaleDateString('sk-SK')}${it.logs ? ' · logy z výroby' : ''}`)),
-        it.current ? h('span', { class: 'arc-log', style: 'background:var(--acc)' }, 'otvorený') : h('button', { onclick: (e) => { e.stopPropagation(); openScenario(it); } }, 'Otvoriť')));
+        it.current ? h('span', { class: 'arc-log', style: 'background:var(--acc)' }, 'otvorený') : h('button', { onclick: (e) => { e.stopPropagation(); openScenario(it); } }, 'Otvoriť'),
+        !it.current && Host.trashScenario ? h('button', { class: 'ib pc-del', title: 'Vymazať scenár (presunie sa do Koša, odkiaľ sa dá vrátiť)', onclick: (e) => { e.stopPropagation(); trashScenario(it); } }, ico('trash')) : ''));
       icons(files);
     };
     const load = async () => {

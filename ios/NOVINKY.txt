@@ -1,3 +1,6 @@
+Verzia 1.4.20 (build 35)
+• Drobné úpravy
+
 Verzia 1.4.19 (build 34)
 • Kontrola cez Groq aj pri dlhom scenári (po častiach)
 
