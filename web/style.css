@@ -739,3 +739,5 @@ a.play.sm svg{width:13px;height:13px}
 /* shared link that edits only one day / scene / dispozície */
 body.rscope #side,body.rscope #btnSide{display:none!important}
 .share-mode{margin-top:8px}.share-mode .note-s{margin:6px 0 0}
+.projdir{display:flex;flex-direction:column;gap:2px;margin:8px 0;padding:8px 10px;border:1px solid var(--line);border-radius:10px}
+.projdir code{font-size:12px;color:var(--mut);word-break:break-all}

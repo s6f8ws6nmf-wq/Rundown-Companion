@@ -1,10 +1,10 @@
 {
- "version": "1.4.10",
- "notes": "• Windows verzia: inštalátor Rundown-Companion-Windows-Setup.exe (Windows 10/11), aktualizuje sa sama; projekty v iCloud pre Windows alebo v Dokumentoch\n• Zdieľať: pri každom odkaze (celý scenár, deň, scéna, dispozície) vyberiete „Iba zobrazenie“ alebo „Aj úpravy“ – odkaz na deň, scénu či dispozície upravuje iba svoju časť\n• Produkcia › Výpisy: rekvizity, PP a postavy so scénami, kde ich treba (klik = skok do scény, Kopírovať)\n• Oprava: dátumy výrobných dní majú rovnakú šírku",
+ "version": "1.4.11",
+ "notes": "• Nastavenia › Priečinok projektov: namiesto iCloudu môžete vybrať priečinok iného cloudu (Nextcloud, OneDrive, Dropbox, Google Drive…) – na Macu aj vo Windows; doterajšie scenáre sa dajú skopírovať (nič sa nemaže), návrat na iCloud jedným klikom",
  "ios": {
-  "version": "1.4.10",
-  "build": 25,
+  "version": "1.4.11",
+  "build": 26,
   "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-  "notes": "Výpisy rekvizít a PP v paneli, oprava šírky dátumov."
+  "notes": "Drobné úpravy textov."
  }
 }

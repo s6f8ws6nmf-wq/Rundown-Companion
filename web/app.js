@@ -21,11 +21,11 @@
   // ---------- tiny DOM helper ----------
   // Windows: the same texts, but Ctrl instead of ⌘, počítač instead of Mac, Prieskumník instead of Finder
   const WIN = !!(window.rdHost && window.rdHost.platform === 'win32');
-  const CLOUD = !(window.rdHost && window.rdHost.icloud === false);
+  let CLOUD = !(window.rdHost && window.rdHost.icloud === false);
   const WT = [[/⌘/g, 'Ctrl+'], [/⇧/g, 'Shift+'], [/na Macu/g, 'v počítači'], [/ako Mac\b/g, 'ako počítač'], [/kým je Mac/g, 'kým je počítač'], [/na Mac\b/g, 'do počítača'],
     [/aplikácii pre Mac/g, 'aplikácii pre Mac/Windows'], [/Vo Finderi/g, 'V Prieskumníkovi'], [/Finder/g, 'Prieskumník']];
   const WT2 = [[/uložené v iCloude/g, 'uložené v priečinku projektov'], [/v iCloude/g, 'v priečinku projektov']];
-  const wtx = (t) => { if (!WIN || typeof t !== 'string') return t; for (const [a, b] of WT) t = t.replace(a, b); if (!CLOUD) for (const [a, b] of WT2) t = t.replace(a, b); return t; };
+  const wtx = (t) => { if (typeof t !== 'string') return t; if (WIN) for (const [a, b] of WT) t = t.replace(a, b); if (!CLOUD) for (const [a, b] of WT2) t = t.replace(a, b); return t; };
   function h(tag, attrs, ...kids) {
     const el = document.createElement(tag);
     for (const k in attrs || {}) {
@@ -2275,7 +2275,7 @@
     const page = h('div', { class: 'page proj' });
     const libs = h('div', { class: 'proj-libs' }), files = h('div', { class: 'proj-files' });
     const q = h('input', { type: 'search', placeholder: 'Hľadať scenár…', value: projQuery, oninput: (e) => { projQuery = e.target.value; drawFiles(); } });
-    page.append(h('div', { class: 'arc-head' }, h('div', {}, h('h2', {}, 'Projekty'), h('p', { class: 'note-s' }, 'Knižnica = relácia (NA NOŽE, HOTEL SK…), v nej scenáre jednotlivých epizód. Všetko je v iCloude v priečinku Rundown Companion.')),
+    page.append(h('div', { class: 'arc-head' }, h('div', {}, h('h2', {}, 'Projekty'), h('p', { class: 'note-s' }, 'Knižnica = relácia (NA NOŽE, HOTEL SK…), v nej scenáre jednotlivých epizód. Všetko je v priečinku projektov (Nastavenia › Priečinok projektov).')),
       h('div', { class: 'btns' },
         h('button', { onclick: async () => { const r = await ask('Nová knižnica (relácia)', [{ label: 'Názov relácie', ph: 'napr. HOTEL SK' }]); if (!r || !r[0]) return; try { await Host.libCreate({ name: r[0].toUpperCase() }); libSel = r[0].toUpperCase(); load(); } catch (e) { toast(e.message); } } }, ico('plus', 'Nová knižnica')),
         h('button', { onclick: () => Host.libReveal({}) }, ico('folder', 'Vo Finderi')))),
@@ -2640,6 +2640,27 @@
     draw();
     return card;
   }
+  // Mac / Windows: where the projects (libraries, archive, adresáre) live – iCloud, Documents or any folder a cloud app syncs
+  function projDirCard() {
+    if (!Host.projDir) return null;
+    const card = h('div', { class: 'card' });
+    const draw = (i) => {
+      card.innerHTML = '';
+      const kind = i.kind === 'custom' ? 'Vlastný priečinok' : i.kind === 'icloud' ? 'iCloud Drive' : 'Dokumenty (bez cloudu)';
+      card.append(h('h3', {}, 'Priečinok projektov'),
+        h('p', { class: 'note-s' }, 'Tu sú knižnice (relácie), scenáre, archív a adresáre štábu a postáv. Namiesto iCloudu môžete vybrať priečinok, ktorý synchronizuje iný cloud – Nextcloud, OneDrive, Dropbox, Google Drive… (ich aplikácia musí bežať v počítači). Na iPhone otvoríte ten istý priečinok v Súboroch cez aplikáciu toho cloudu.'),
+        h('div', { class: 'projdir' }, h('b', {}, kind), h('code', {}, i.path)),
+        h('div', { class: 'btns' },
+          h('button', { class: 'pri', onclick: async () => { try { const r = await Host.projDirPick(); if (r) { draw(r); toast(r.copied ? `Priečinok zmenený, skopírovaných ${r.copied} súborov.` : 'Priečinok projektov zmenený.'); } } catch (e) { toast(e.message); } } }, ico('folder', 'Vybrať priečinok…')),
+          i.custom ? h('button', { onclick: async () => { try { const r = await Host.projDirReset(); if (r) { draw(r); toast(r.icloud ? 'Späť na iCloud Drive.' : 'Späť na Dokumenty.'); } } catch (e) { toast(e.message); } } }, i.icloudAvail ? 'Späť na iCloud' : 'Späť na Dokumenty') : null,
+          h('button', { onclick: () => Host.libReveal({}) }, ico('folder', 'Otvoriť'))),
+        h('p', { class: 'note-s' }, 'Pri zmene sa appka spýta, či má doterajšie scenáre skopírovať. Nič sa nemaže. Ak vyberiete koreň cloudu (napr. „Nextcloud“), vytvorí sa v ňom priečinok „Rundown Companion“.'));
+      icons(card);
+    };
+    card.append(h('p', { class: 'note-s' }, 'Načítavam…'));
+    Host.projDir().then(draw).catch(() => {});
+    return card;
+  }
   async function openSettings() {
     const key = h('input', { type: 'password', value: prefs.groqKey, placeholder: 'gsk_…', style: 'width:100%' });
     const model = h('select', { style: 'width:100%' }, h('option', { value: prefs.groqModel }, prefs.groqModel));
@@ -2694,7 +2715,7 @@
       h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: async () => { prefs.mapyKey = mkey.value.trim(); prefs.mapyUse = mapUse; RDDisp.setMapyKey(mapUse === 'mapy' ? prefs.mapyKey : ''); await Host.prefSet({ key: 'mapy', value: { key: prefs.mapyKey, use: mapUse } });
         toast(mapUse === 'mapy' && !prefs.mapyKey ? 'Bez kľúča sa použije OpenStreetMap – vložte kľúč Mapy.com.' : RDDisp.usesMapy() ? 'Uložené – mapy: Mapy.com.' : 'Uložené – mapy: OpenStreetMap.'); } }, 'Uložiť')));
     dialog('Nastavenia', h('div', {},
-      sdCard, blockColorsCard(), ncCard, mapCard,
+      projDirCard(), sdCard, blockColorsCard(), ncCard, mapCard,
       h('div', { class: 'card' }, h('h3', {}, 'Vzhľad'), seg, h('p', { class: 'note-s', style: 'margin-top:8px' }, 'Automaticky = podľa nastavenia systému (deň svetlý, noc tmavý). Exporty PDF a Word vyzerajú vždy ako tlačený scenár.')),
       h('div', { class: 'card' }, h('h3', {}, 'Groq – kontrola scenára'),
         h('p', { class: 'note-s' }, 'Bezplatný kľúč získate na console.groq.com › API Keys. Kľúč ostáva iba v tomto zariadení.'),
@@ -2749,6 +2770,8 @@
     catch (_) {}
   });
   Host.on('open', (data) => start(data));
+  // the projects folder changed (Nastavenia) – texts (iCloud / priečinok projektov), library and archive follow
+  Host.on('projdir', (i) => { CLOUD = !!(i && i.icloud); renderSide(); if (view === 'projects') renderMain(); });
   // Mac: download of a new version (progress from main.js)
   Host.on('update', (u) => { const b = $('updBox'); if (!u || u.pct < 0 || !u.text) { b.hidden = true; return; } b.hidden = false; $('updText').textContent = u.text; $('updBar').style.width = Math.max(2, Math.min(100, u.pct)) + '%'; });
 

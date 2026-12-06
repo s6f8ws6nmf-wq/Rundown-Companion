@@ -32,6 +32,7 @@ Stiahnite `Rundown-Companion-Windows-Setup.exe` z https://github.com/s6f8ws6nmf-
 a spustite ho (bez práv správcu, inštaluje sa do `%LOCALAPPDATA%\Programs\Rundown Companion`). Inštalátor nie je podpísaný –
 ak Windows ukáže „Windows ochránil váš počítač“, kliknite **Ďalšie informácie › Spustiť aj tak**. Ďalšie verzie sa nainštalujú samé.
 Projekty: ak je nainštalovaný iCloud pre Windows, `iCloudDrive\Rundown Companion` (rovnaké ako na Macu a iPhone), inak `Dokumenty\Rundown Companion`.
+Iný cloud (Nextcloud, OneDrive, Dropbox, Google Drive…): Nastavenia › Priečinok projektov › Vybrať priečinok (na Macu aj vo Windows).
 
 ## Claude
 Claude sa nepripája cez API. V appke tlačidlo **Claude** skopíruje scenár s pokynmi, odpoveď sa vloží späť.

@@ -21,8 +21,13 @@ const ICLOUD = WIN ? ([path.join(os.homedir(), 'iCloudDrive'), path.join(os.home
   : path.join(os.homedir(), 'Library', 'Mobile Documents', 'com~apple~CloudDocs');
 const setRep = (w, f) => { if (MAC) try { w.setRepresentedFilename(f); } catch (_) {} };
 const { pathToFileURL, fileURLToPath } = require('url');
+// projects folder: chosen in Nastavenia (any folder a cloud app syncs – Nextcloud, OneDrive, Dropbox, Google Drive…),
+// otherwise iCloud Drive › Rundown Companion, otherwise Documents › Rundown Companion
+const defaultDir = () => fs.existsSync(ICLOUD) ? path.join(ICLOUD, 'Rundown Companion') : path.join(app.getPath('documents'), 'Rundown Companion');
+const customDir = () => (prefs.projectsDir && fs.existsSync(prefs.projectsDir) ? prefs.projectsDir : '');
+function projDirKind() { const d = projectsDir(); return customDir() && d === customDir() ? 'custom' : d.startsWith(ICLOUD) ? 'icloud' : 'documents'; }
 function projectsDir() {
-  const base = process.env.RDC_DIR || (fs.existsSync(ICLOUD) ? path.join(ICLOUD, 'Rundown Companion') : path.join(app.getPath('documents'), 'Rundown Companion'));
+  const base = process.env.RDC_DIR || customDir() || defaultDir();
   try { fs.mkdirSync(base, { recursive: true }); } catch (_) {}
   return base;
 }
@@ -321,7 +326,7 @@ function buildMenu() {
       { label: 'Nový scenár', accelerator: 'CmdOrCtrl+N', click: newWindow },
       { label: 'Otvoriť…', accelerator: 'CmdOrCtrl+O', click: () => openDialog(BrowserWindow.getFocusedWindow()) },
       { label: 'Prehliadač projektov', accelerator: 'Shift+CmdOrCtrl+O', click: () => send('projects') },
-      { label: 'Projekty v iCloude', submenu: projects().length ? projects().map((f) => ({ label: path.basename(f, '.rundown'), click: () => openFile(f) })) : [{ label: '(zatiaľ žiadne)', enabled: false }] },
+      { label: projDirKind() === 'icloud' ? 'Projekty v iCloude' : 'Projekty', submenu: projects().length ? projects().map((f) => ({ label: path.basename(f, '.rundown'), click: () => openFile(f) })) : [{ label: '(zatiaľ žiadne)', enabled: false }] },
       { label: 'Otvoriť nedávne', submenu: recent.length ? recent.map((f) => ({ label: path.basename(f, '.rundown'), click: () => openFile(f) })) : [{ label: '(prázdne)', enabled: false }] },
       { type: 'separator' },
       { label: 'Uložiť', accelerator: 'CmdOrCtrl+S', click: () => send('save') },
@@ -332,7 +337,7 @@ function buildMenu() {
       { label: 'Export…', accelerator: 'CmdOrCtrl+E', click: () => send('export') },
       { type: 'separator' },
       { label: 'Zobraziť vo Finderi', click: () => { const w = BrowserWindow.getFocusedWindow(); const st = w && wins.get(w.webContents.id); if (st && st.file) shell.showItemInFolder(st.file); } },
-      { label: 'Otvoriť priečinok projektov (iCloud)', click: () => shell.openPath(projectsDir()) },
+      { label: 'Otvoriť priečinok projektov' + (projDirKind() === 'icloud' ? ' (iCloud)' : ''), click: () => shell.openPath(projectsDir()) },
       { type: 'separator' },
       { label: 'Importovať dokument (PDF, Word, Pages)…', accelerator: 'Shift+CmdOrCtrl+I', click: () => send('import') },
       { label: 'Archív relácií', accelerator: 'CmdOrCtrl+3', click: () => send('archive') },
@@ -352,7 +357,7 @@ function buildMenu() {
   if (!MAC) {        // Windows: no app menu – its items go to Súbor and Pomoc, labels for Explorer
     const appMenu = tpl.shift().submenu;
     const file = tpl[0].submenu, help = tpl[tpl.length - 1].submenu;
-    const fix = (it) => { if (it.label) it.label = it.label.replace('vo Finderi', 'v Prieskumníkovi').replace(' (iCloud)', fs.existsSync(ICLOUD) ? ' (iCloud)' : '').replace('Projekty v iCloude', fs.existsSync(ICLOUD) ? 'Projekty v iCloude' : 'Projekty'); return it; };
+    const fix = (it) => { if (it.label) it.label = it.label.replace('vo Finderi', 'v Prieskumníkovi'); return it; };
     file.forEach(fix);
     file.splice(file.length - 1, 1, { label: 'Nastavenia…', accelerator: 'Ctrl+,', click: () => send('settings') }, { type: 'separator' }, { role: 'close', label: 'Zavrieť okno' }, { role: 'quit', label: 'Ukončiť' });
     help.push({ type: 'separator' }, appMenu[1], appMenu[2], { type: 'separator' }, appMenu[0]);
@@ -573,5 +578,49 @@ app.whenReady().then(() => {
 });
 app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) newWindow(); });
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
-ipcMain.on('rd:info', (e) => { e.returnValue = { platform: process.platform, icloud: fs.existsSync(ICLOUD) && projectsDir().startsWith(ICLOUD) }; });
+const projInfo = () => ({ path: projectsDir(), kind: projDirKind(), custom: !!customDir(), icloud: projectsDir().startsWith(ICLOUD), def: defaultDir(), icloudAvail: fs.existsSync(ICLOUD) });
+ipcMain.on('rd:info', (e) => { e.returnValue = { platform: process.platform, icloud: projInfo().icloud }; });
+ipcMain.handle('rd:projDir', () => projInfo());
+// copy the scenarios (and adresar.json files) of the old folder into the new one – never overwrites, never deletes
+function copyMissing(from, to) {
+  let n = 0;
+  const walk = (a, b, depth) => {
+    let list = []; try { list = fs.readdirSync(a, { withFileTypes: true }); } catch (_) { return; }
+    for (const x of list) {
+      if (x.name.startsWith('.')) continue;
+      const fa = path.join(a, x.name), fb = path.join(b, x.name);
+      if (x.isDirectory() && depth < 4) walk(fa, fb, depth + 1);
+      else if (x.isFile() && /\.(rundown|json)$/i.test(x.name) && !fs.existsSync(fb)) { fs.mkdirSync(b, { recursive: true }); fs.copyFileSync(fa, fb); n++; }
+    }
+  };
+  walk(from, to, 0); return n;
+}
+async function setProjDir(e, dir) {
+  const w = BrowserWindow.fromWebContents(e.sender);
+  const old = projectsDir();
+  if (path.resolve(dir || defaultDir()) === path.resolve(old)) return projInfo();
+  if (dir) { try { fs.mkdirSync(dir, { recursive: true }); fs.accessSync(dir, fs.constants.W_OK); } catch (_) { throw new Error('Do tohto priečinka sa nedá zapisovať.'); } }
+  let copied = 0;
+  const hasOld = rundownFiles(old, 0).length;
+  if (hasOld) {
+    const r = process.env.RDC_PICK_DIR ? { response: 0 } : await dialog.showMessageBox(w, { type: 'question', message: 'Skopírovať doterajšie scenáre do nového priečinka?', buttons: ['Skopírovať', 'Nekopírovať', 'Zrušiť'], defaultId: 0, cancelId: 2,
+      detail: `V doterajšom priečinku je ${hasOld} scenárov (aj s knižnicami a adresármi):\n${old}\n\nKopírujú sa iba tie, ktoré v novom priečinku ešte nie sú. Nič sa nemaže – staré súbory ostanú na pôvodnom mieste.` });
+    if (r.response === 2) return projInfo();
+    if (r.response === 0) copied = copyMissing(old, dir || defaultDir());
+  }
+  prefs.projectsDir = dir || ''; savePrefs(); buildMenu();
+  for (const x of BrowserWindow.getAllWindows()) if (!x.isDestroyed()) x.webContents.send('rd:event', 'projdir', projInfo());
+  return Object.assign(projInfo(), { copied });
+}
+ipcMain.handle('rd:projDirPick', async (e) => {
+  const w = BrowserWindow.fromWebContents(e.sender);
+  const r = process.env.RDC_PICK_DIR ? { filePaths: [process.env.RDC_PICK_DIR] } : await dialog.showOpenDialog(w, { title: 'Priečinok projektov', buttonLabel: 'Vybrať', defaultPath: projectsDir(), properties: ['openDirectory', 'createDirectory'],
+    message: 'Vyberte priečinok, ktorý synchronizuje váš cloud (Nextcloud, OneDrive, Dropbox, Google Drive…)' });
+  if (r.canceled || !r.filePaths[0]) return null;
+  // a cloud root (e.g. „Nextcloud“) gets its own subfolder „Rundown Companion“, unless it already holds scenarios
+  let dir = r.filePaths[0];
+  if (path.basename(dir) !== 'Rundown Companion' && !rundownFiles(dir, 1).length) dir = path.join(dir, 'Rundown Companion');
+  return setProjDir(e, dir);
+});
+ipcMain.handle('rd:projDirReset', (e) => setProjDir(e, ''));
 ipcMain.on('rd:touched', (e) => { const st = stOf(e); if (st) st.touched = true; });

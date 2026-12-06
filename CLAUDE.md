@@ -97,3 +97,6 @@ macOS 11.7 Big Sur → Electron 32.3.3. iPhone/iPad iOS 16+, sideload cez Sidelo
 - Zdieľanie s úpravami pre každý rozsah: share.js `writeBack` – deň/scéna/dispozície zapíšu iba svoju časť (+ postavy; pri dispozíciách aj názvy/dátumy dní);
   editor s `data.scope` otvorí rovno deň/scénu/dispozície, `body.rscope` skryje bočný panel.
 - Produkcia › Výpisy (`viewLists`, view 'lists') – rekvizity/PP/postavy z `RD.sceneLists` (scény, playout, pás/poznámka ak sceneLike).
+- Priečinok projektov (Mac/Windows): pref `projectsDir` (Nastavenia › Priečinok projektov, `projDirCard`) > iCloud > Dokumenty; ipc `rd:projDir/projDirPick/projDirReset`,
+  pri zmene `copyMissing` (iba .rundown/.json, neprepisuje, nemaže), koreň cloudu bez scenárov → podpriečinok „Rundown Companion“, udalosť `projdir`
+  → app.js `CLOUD` (texty iCloud → „priečinok projektov“). Test bez dialógov: `RDC_PICK_DIR` (+ automaticky Skopírovať).
