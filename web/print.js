@@ -249,6 +249,8 @@
     let L = `<div class="T">${b.type === 'tmz' ? '<span class="tmzb">PLAYOUT</span>' : ''}${b.time ? `<span class="tm">${esc(b.time)} – </span>` : ''}${esc(b.title)}${b.crew && info && info.inside ? `<span class="crewt" style="background:#fff">${RD.crewLabel(b.crew)}</span>` : ''}</div>`;
     L += `<div class="tx">${b.text || ''}</div>`;
     if (b.note) L += `<div class="sub"><b>POZNÁMKA</b>${b.note}</div>`;
+    if (b.props) L += `<div class="sub"><b>REKVIZITY</b>${b.props}</div>`;
+    if (b.pp) L += `<div class="sub"><b>PP</b>${b.pp}</div>`;
     for (const f of b.fields || []) if (f.text || f.label) L += `<div class="sub"><b>${esc((f.label || 'POZNÁMKA').toUpperCase())}</b>${f.text}</div>`;
     L += pics(photos);
     let R = '';

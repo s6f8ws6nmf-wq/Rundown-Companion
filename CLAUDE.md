@@ -28,7 +28,7 @@ macOS 11.7 Big Sur → Electron 32.3.3. iPhone/iPad iOS 16+, sideload cez Sidelo
   Online dispozície: `D.online {path,url,at}` – `Host.renderPdf` (Mac `makePdf`/ipc rd:renderPdf, iOS PDFMaker → base64) → WebDAV PUT
   do Nextcloudu pod stálym menom, verejný odkaz cez OCS shares (shareType 3); `onlineSoon()` po uložení (20 s, iba pri zmene HTML).
   Vzhľad dispozícií ako scenár: `themed()` nahradí #3B4D6B farbou `RD.themeColor`, Excel fill `XC`. Export `html()` (PDF) a `xlsx()` (cez `RDDocx.zip`).
-- PP a rekvizity = riadky „PP: …“ / „REKVIZITY: …“ v poznámke scény (`RD.noteItems`, `RD.sceneLists` aj postavy zo scén, `RD.usesText`),
+- PP a rekvizity = polia scény `b.props` / `b.pp` (text formát `rekvizity:` / `pp:`; staré riadky „PP:“ v poznámke presunie `moveNoteLists`) (`RD.noteItems`, `RD.sceneLists` aj postavy zo scén, `RD.usesText`),
   výpisy na konci dispozícií (`RDDisp.listsOf`, `D.lists`). Staré `p.props` sa pri načítaní presunú do poznámky scény.
   Termíny: kalendár `termsCalendar()` (Úvod a hlavička aj Dispozície) – zoradené dátumy → dni scenára v poradí.
   Bývalé rekvizity `p.props` (`RD.propsList`), vedľajšie postavy `q.minor`, avatar `RD.photoOf`.
@@ -61,6 +61,7 @@ macOS 11.7 Big Sur → Electron 32.3.3. iPhone/iPad iOS 16+, sideload cez Sidelo
 - Názvy exportov `NANOZE_<Nazov>_RRRRMMDD_HHMM` (`RD.fileBase`). Záhlavie = `p.watermark`, päta = `p.footer`
   (prázdna = názov dokumentu, `RD.footerText`), vpravo STRANA x z y – main.js footerTemplate, docx footer, iOS PDFMaker.
 - `window.prompt` v Electrone neexistuje → `ask()`.
+- Vkladanie medzi bloky `insLine` (hover lišta, na dotyk ťuk na +), presúvanie `startDrag` (pointer events, úchyt `.grip`).
 - Testy: `RDC_DIR` (priečinok projektov), `RDC_EXPORT_DIR` (exporty bez dialógov); Electron pod xvfb + CDP 9333.
 - Aktualizácie: ponúknutá verzia = tag posledného GitHub Release (api.github.com …/releases/latest), nie iba version.json
   (ten sa zmení hneď po pushi, ZIP až o 3–5 min → inak sa nainštalovala stará verzia a appka sa pýtala dookola).

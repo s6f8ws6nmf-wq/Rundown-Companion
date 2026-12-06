@@ -215,10 +215,26 @@ body.noside #side{display:none}
 .blk.note{display:block}
 .blk.note .title{font-size:15px}
 
-.ins{height:0;position:relative;z-index:4;margin:-6px 0}
-.ins button{position:absolute;left:50%;top:0;transform:translate(-50%,-50%);width:26px;height:26px;padding:0;justify-content:center;font-size:16px;line-height:1;border-radius:50%;opacity:0;transition:opacity .15s;color:var(--acc)}
-.ins:hover button,.ins button:focus{opacity:1}
-@media (hover:none){ .ins button{opacity:.6} }
+.ins{height:18px;position:relative;z-index:4;margin:-4px 0;display:flex;align-items:center;justify-content:center}
+.ins:before{content:"";position:absolute;left:8px;right:8px;top:50%;border-top:2px dashed var(--acc-t);opacity:0;transition:opacity .15s}
+.ins .insbar{position:relative;display:flex;gap:4px;align-items:center;background:var(--surface);border:1px solid var(--line3);border-radius:999px;padding:2px 4px;box-shadow:var(--pop);opacity:0;transform:scale(.92);transition:opacity .15s,transform .15s;pointer-events:none}
+.ins .insbar button{height:24px;min-height:0;padding:0 9px;font-size:12px;border:0;border-radius:999px;background:none;color:var(--acc);font-weight:600}
+.ins .insbar button:hover{background:var(--acc-s)}
+.ins .insdot{display:none}
+.ins:hover:before,.ins:focus-within:before{opacity:.8}
+.ins:hover .insbar,.ins:focus-within .insbar{opacity:1;transform:none;pointer-events:auto}
+@media (hover:none){
+  .ins .insbar{opacity:1;transform:none;pointer-events:auto;box-shadow:none;border-color:transparent;background:none}
+  .ins .insbar button{display:none}.ins .insdot{display:inline-flex;width:22px;height:22px;border-radius:50%;align-items:center;justify-content:center;color:var(--acc);border:1px solid var(--line3);background:var(--surface);opacity:.7}
+  .ins:focus-within .insbar{background:var(--surface);border-color:var(--line3);box-shadow:var(--pop)}
+  .ins:focus-within .insbar button{display:inline-flex}.ins:focus-within .insdot{display:none}
+}
+body.dragmode .ins{visibility:hidden}
+.tools .grip{cursor:grab;touch-action:none}
+.blk.dragging{opacity:.35}
+.dropind{height:4px;border-radius:2px;background:var(--acc);margin:4px 8px}
+.dragghost{position:fixed;z-index:4000;pointer-events:none;background:var(--acc);color:#fff;font-weight:700;font-size:12.5px;padding:5px 10px;border-radius:8px;box-shadow:var(--pop);max-width:320px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body.dragmode{user-select:none;-webkit-user-select:none;cursor:grabbing}
 .addrow{display:flex;flex-wrap:wrap;gap:6px;padding:16px 0 0;justify-content:center}
 .addrow button{border-radius:20px;border-style:dashed;color:var(--mut);font-size:12.5px;background:transparent}
 .addrow button:first-child{border-style:solid;background:var(--acc);border-color:var(--acc);color:#fff}
@@ -660,8 +676,6 @@ body.fmt-on .rt:focus{padding-bottom:22px}
 .dispo .keep{white-space:nowrap;font-size:12.5px;margin:0}
 .steps{margin:6px 0 4px 18px;padding:0}.steps li{margin:3px 0}
 .dirdlg .card{margin:10px 0}
-.sublab .subadd{float:right;display:inline-flex;gap:8px}
-.sublab .subadd .lnk{background:none;border:0;padding:0;font-size:11px;font-weight:600;color:var(--acc);cursor:pointer;min-height:0}
 .dispo .lsx{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin:4px 0 8px}
 .dispo .lsxr{display:grid;grid-template-columns:minmax(120px,28%) 1fr;gap:10px;padding:6px 10px;border-top:1px solid var(--line);font-size:13px}
 .dispo .lsxr:first-child{border-top:0}.dispo .lsxw{white-space:pre-line;color:var(--mut)}

@@ -298,6 +298,7 @@
         const titleRuns = (b.type === 'tmz' ? run('PLAYOUT  ', { b: true, color: '6B4FA0', sz: 20 }) : '') + (b.time ? run(b.time + ' – ', { b: true, color: NAVY, sz: 20 }) : '') + run(b.title.toUpperCase(), { b: true, sz: 20 }) + (info && info.inside && b.crew ? run('   ' + RD.crewLabel(b.crew), { b: true, sz: 15, color: '555555' }) : '');
         let subs = '';
         if (b.note) subs += para(run('POZNÁMKA', { b: true, sz: 14, color: '9CA3AF' }), { before: 80, after: 0, keepNext: true }) + rich(b.note, { sz: 16, color: '6B7280' });
+        for (const [k, lab] of [['props', 'REKVIZITY'], ['pp', 'PP']]) if (b[k]) subs += para(run(lab, { b: true, sz: 14, color: '9CA3AF' }), { before: 80, after: 0, keepNext: true }) + rich(b[k], { sz: 16, color: '6B7280' });
         for (const f of b.fields || []) if (f.text || f.label) subs += para(run((f.label || 'POZNÁMKA').toUpperCase(), { b: true, sz: 14, color: '9CA3AF' }), { before: 80, after: 0, keepNext: true }) + rich(f.text, { sz: 16, color: '6B7280' });
         const left = para(titleRuns, { after: 60, keepNext: true }) + rich(b.text) + subs + picsXml;
         let right = '';

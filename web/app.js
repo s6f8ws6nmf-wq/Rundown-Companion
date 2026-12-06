@@ -10,7 +10,7 @@
     export: 'M12 3v12M7 8l5-5 5 5M5 15v4h14v-4', gear: 'M12 9a3 3 0 100 6 3 3 0 000-6zM19 12l2-1-1-3-2 .3-1.4-1.4.3-2-3-1-1 2h-2l-1-2-3 1 .3 2L5.3 7.3 3.3 7l-1 3 2 1v2l-2 1 1 3 2-.3 1.4 1.4-.3 2 3 1 1-2h2l1 2 3-1-.3-2 1.4-1.4 2 .3 1-3-2-1z',
     list: 'M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01', link: 'M10 14a4 4 0 005.6 0l3-3a4 4 0 00-5.6-5.6l-1 1M14 10a4 4 0 00-5.6 0l-3 3a4 4 0 005.6 5.6l1-1',
     clear: 'M6 6l12 12M4 20h8M9 4h10M14 4l-4 12', x: 'M6 6l12 12M18 6L6 18', up: 'M12 19V5M6 11l6-6 6 6', down: 'M12 5v14M6 13l6 6 6-6',
-    copy: 'M8 8h11v11H8zM5 16V5h11', trash: 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3', plus: 'M12 5v14M5 12h14', photo: 'M4 6h16v12H4zM4 15l4-4 4 4 3-3 5 5M15 9h.01', crop: 'M7 2v15h15M2 7h15v15', play: 'M9 7v10l8-5z', box: 'M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10', route: 'M6 21a2 2 0 100-4 2 2 0 000 4zM18 7a2 2 0 100-4 2 2 0 000 4zM6 17V9a4 4 0 014-4h6M18 7v8a4 4 0 01-4 4H8', eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 15a3 3 0 100-6 3 3 0 000 6z', eyeoff: 'M3 3l18 18M10.6 6.1A10 10 0 0112 6c6 0 10 6 10 6a17 17 0 01-3 3.5M6.6 6.6C3.9 8.3 2 12 2 12s4 7 10 7a9.6 9.6 0 004.4-1M9.9 9.9a3 3 0 004.2 4.2', fill: 'M4 4h16v16H4zM4 14h16M4 9h16',
+    copy: 'M8 8h11v11H8zM5 16V5h11', grip: 'M9 5h.01M15 5h.01M9 12h.01M15 12h.01M9 19h.01M15 19h.01', trash: 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3', plus: 'M12 5v14M5 12h14', photo: 'M4 6h16v12H4zM4 15l4-4 4 4 3-3 5 5M15 9h.01', crop: 'M7 2v15h15M2 7h15v15', play: 'M9 7v10l8-5z', box: 'M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10', route: 'M6 21a2 2 0 100-4 2 2 0 000 4zM18 7a2 2 0 100-4 2 2 0 000 4zM6 17V9a4 4 0 014-4h6M18 7v8a4 4 0 01-4 4H8', eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 15a3 3 0 100-6 3 3 0 000 6z', eyeoff: 'M3 3l18 18M10.6 6.1A10 10 0 0112 6c6 0 10 6 10 6a17 17 0 01-3 3.5M6.6 6.6C3.9 8.3 2 12 2 12s4 7 10 7a9.6 9.6 0 004.4-1M9.9 9.9a3 3 0 004.2 4.2', fill: 'M4 4h16v16H4zM4 14h16M4 9h16',
     cloud: 'M7 18h10a4 4 0 00.5-8 6 6 0 00-11.5 1.5A3.5 3.5 0 007 18z', user: 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21a8 8 0 0116 0', doc: 'M6 3h9l4 4v14H6zM14 3v5h5',
     film: 'M4 5h16v14H4zM8 5v14M16 5v14M4 9h4M4 15h4M16 9h4M16 15h4', more: 'M5 12h.01M12 12h.01M19 12h.01', open: 'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6', folder: 'M3 6h6l2 2h10v11H3z',
     import: 'M12 15V3M7 10l5 5 5-5M5 15v4h14v-4', archive: 'M3 5h18v4H3zM5 9v10h14V9M10 13h4',
@@ -284,8 +284,45 @@
     page.append(add);
     return page;
   }
+  // floating „+“ between blocks: hover (or tap on iPad) shows Scéna / Playout / Pás / Poznámka / ďalšie
   function insLine(d, i) {
-    return h('div', { class: 'ins' }, h('button', { title: 'Vložiť sem', onclick: (e) => menu(e, Object.keys(RD.BLOCK_TYPES).filter((t) => t !== 'sync').map((t) => ({ label: RD.BLOCK_TYPES[t].name, fn: () => insertBlock(d, i, t) }))) }, '+'));
+    const more = Object.keys(RD.BLOCK_TYPES).filter((t) => !['sync', 'scene', 'tmz', 'band', 'note'].includes(t));
+    return h('div', { class: 'ins' }, h('div', { class: 'insbar', tabindex: '-1' },
+      h('span', { class: 'insdot' }, '+'),
+      ['scene', 'tmz', 'band', 'note'].map((t) => h('button', { title: 'Vložiť sem: ' + RD.BLOCK_TYPES[t].name, onclick: () => insertBlock(d, i, t) }, '+ ' + RD.BLOCK_TYPES[t].short)),
+      more.length ? h('button', { title: 'Ďalšie', onclick: (e) => menu(e, more.map((t) => ({ label: RD.BLOCK_TYPES[t].name, fn: () => insertBlock(d, i, t) }))) }, '…') : null));
+  }
+  // drag & drop of blocks inside a day (grip in the block's tools; mouse and touch)
+  function startDrag(e, d, b) {
+    const src = document.querySelector(`#main .blk[data-id="${b.id}"]`); if (!src) return;
+    e.preventDefault();
+    const ind = h('div', { class: 'dropind' });
+    const ghost = h('div', { class: 'dragghost' }, (b.time ? b.time + ' ' : '') + (b.title || RD.BLOCK_TYPES[b.type].short));
+    document.body.append(ghost); src.classList.add('dragging'); document.body.classList.add('dragmode');
+    let target = null, scr = null;
+    const m = $('main');
+    const mv = (ev) => {
+      ghost.style.left = ev.clientX + 14 + 'px'; ghost.style.top = ev.clientY + 10 + 'px';
+      const els = [...m.querySelectorAll('.blocks > .blk')].filter((x) => x !== src);
+      target = null;
+      for (const x of els) { const r = x.getBoundingClientRect(); if (ev.clientY < r.top + r.height / 2) { target = { el: x, before: true }; break; } target = { el: x, before: false }; }
+      if (target) { if (target.before) target.el.before(ind); else target.el.after(ind); }
+      const R = m.getBoundingClientRect(); clearInterval(scr);
+      const sp = ev.clientY < R.top + 60 ? -14 : ev.clientY > R.bottom - 60 ? 14 : 0;
+      if (sp) scr = setInterval(() => { m.scrollTop += sp; }, 16);
+    };
+    const up = () => {
+      removeEventListener('pointermove', mv); removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
+      clearInterval(scr); ghost.remove(); ind.remove(); src.classList.remove('dragging'); document.body.classList.remove('dragmode');
+      if (!target) return;
+      const k = d.blocks.indexOf(b); d.blocks.splice(k, 1);
+      let j = d.blocks.findIndex((x) => x.id === target.el.dataset.id); if (j < 0) { d.blocks.splice(k, 0, b); return; }
+      if (!target.before) j++;
+      d.blocks.splice(j, 0, b);
+      if (j !== k) { commit(b); renderMain(); }
+    };
+    addEventListener('pointermove', mv); addEventListener('pointerup', up); addEventListener('pointercancel', up);
+    mv(e);
   }
   // Settings › Nová scéna: chips ticked in advance in every new scene
   function applySceneDefaults(b) {
@@ -413,13 +450,9 @@
     const box = h('div', { class: 'subs' });
     const draw = () => {
       box.innerHTML = '';
-      const noteEd = rt(b.note, (v) => { b.note = v; commit(b, { side: false }); }, 'Poznámka… (PP: …, REKVIZITY: … sa vypíšu v dispozíciách)', 'small');
-      // „PP:“ / „REKVIZITY:“ lines – listed in dispozície (výpis PP, výpis rekvizít) with day, time and scene
-      const addLine = (lab) => { b.note = (b.note || '') + `<div><b>${lab}:</b>&nbsp;</div>`; commit(b, { side: false }); noteEd.innerHTML = b.note; noteEd.focus();
-        const r = document.createRange(); r.selectNodeContents(noteEd); r.collapse(false); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); noteEd.closest('.sub').classList.remove('emptysub'); };
-      box.append(h('div', { class: 'sub' + (b.note ? '' : ' emptysub') }, h('div', { class: 'sublab' }, 'Poznámka',
-        h('span', { class: 'subadd' }, h('button', { class: 'lnk', title: 'Product placement – vypíše sa v dispozíciách', onclick: () => addLine('PP') }, '+ PP'),
-          h('button', { class: 'lnk', title: 'Rekvizity – vypíšu sa v dispozíciách', onclick: () => addLine('REKVIZITY') }, '+ Rekvizity'))), noteEd));
+      // poznámka, rekvizity, PP – the last two go to the výpisy in dispozície (with day, time and scene)
+      for (const [k, lab, ph] of [['note', 'Poznámka', 'Poznámka…'], ['props', 'Rekvizity', 'Rekvizity – oddeľte čiarkou alebo každú na nový riadok (vypíšu sa v dispozíciách)'], ['pp', 'PP', 'Product placement – oddeľte čiarkou (vypíše sa v dispozíciách)']])
+        box.append(h('div', { class: 'sub sub-' + k + (b[k] ? '' : ' emptysub') }, h('div', { class: 'sublab' }, lab), rt(b[k], (v) => { b[k] = v; commit(b, { side: false }); }, ph, 'small')));
       b.fields.forEach((f, k) => box.append(h('div', { class: 'sub' },
         h('div', { class: 'subhead' }, h('input', { class: 'sublab', value: f.label, placeholder: 'NÁZOV POĽA', oninput: (e) => { f.label = e.target.value; commit(b, { side: false }); } }),
           h('button', { class: 'x', title: 'Odstrániť pole', onclick: () => { const c = b.fields.splice(k, 1)[0]; commit(b); draw(); toast(`Pole „${c.label || 'bez názvu'}“ odstránené.`, { label: 'Vrátiť', fn: () => { b.fields.splice(k, 0, c); commit(b); draw(); } }); } }, '×')),
@@ -677,6 +710,7 @@
     const box = h('div', { class: 'tools' }, sel,
       b.type === 'band' ? h('select', { title: 'Farba pásu', onchange: (e) => { b.color = e.target.value; commit(b); rerender(d, b); } },
         [['red', 'červený'], ['navy', 'modrý'], ['grey', 'sivý']].map(([v, n]) => h('option', { value: v, selected: (b.color || 'red') === v }, n))) : null,
+      h('button', { class: 'grip', title: 'Potiahnite a presuňte (alebo šípky)', onpointerdown: (e) => startDrag(e, d, b) }, ico('grip')),
       h('button', { title: 'Vyššie', onclick: () => move(-1) }, ico('up')),
       h('button', { title: 'Nižšie', onclick: () => move(1) }, ico('down')),
       h('button', { title: 'Ďalšie', onclick: (e) => menu(e, [
@@ -1579,8 +1613,8 @@
     {
       const S = RD.sceneLists(doc);
       const card = h('div', { class: 'card' }, h('h3', {}, 'Výpisy'),
-        h('p', { class: 'note-s' }, 'Postavy sa berú zo scén (Postavy v scéne), PP a rekvizity z poznámky pod scénou – riadok „PP: …“ alebo „REKVIZITY: …“ (viac položiek oddeľte čiarkou). Zaškrtnuté sa pridajú na koniec PDF a Excelu.'));
-      for (const [k, t, empty] of [['people', 'Výpis postáv', 'V scénach zatiaľ nie sú vybrané postavy.'], ['pp', 'Výpis PP', 'Zatiaľ žiadne – do poznámky pod scénou napíšte „PP: …“ (tlačidlo + PP).'], ['props', 'Výpis rekvizít', 'Zatiaľ žiadne – do poznámky pod scénou napíšte „REKVIZITY: …“ (tlačidlo + Rekvizity).']]) {
+        h('p', { class: 'note-s' }, 'Postavy sa berú zo scén (Postavy v scéne), rekvizity a PP z polí Rekvizity a PP v scéne (viac položiek oddeľte čiarkou alebo novým riadkom). Zaškrtnuté sa pridajú na koniec PDF a Excelu.'));
+      for (const [k, t, empty] of [['people', 'Výpis postáv', 'V scénach zatiaľ nie sú vybrané postavy.'], ['pp', 'Výpis PP', 'Zatiaľ žiadne – vyplňte pole PP v scéne.'], ['props', 'Výpis rekvizít', 'Zatiaľ žiadne – vyplňte pole Rekvizity v scéne.']]) {
         const L = S[k];
         card.append(h('label', { class: 'chk dsec' }, h('input', { type: 'checkbox', checked: D.lists[k] !== false, onchange: (e) => { D.lists[k] = e.target.checked; dcommit(); } }), ` ${t} (${L.length})`));
         if (!L.length) { card.append(h('p', { class: 'note-s' }, empty)); continue; }

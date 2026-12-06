@@ -1,3 +1,7 @@
+Verzia 1.4.7 (build 22)
+• Rekvizity a PP ako polia scény
+• Vkladanie medzi scény, presúvanie scén potiahnutím
+
 Verzia 1.4.6 (build 21)
 • Dispozície online – odkaz, ktorý sa sám aktualizuje (Nextcloud)
 • Menu Produkcia / Scenár

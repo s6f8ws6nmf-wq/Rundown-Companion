@@ -33,7 +33,7 @@
 
   function newBlock(type, extra) {
     const b = { id: rid('b'), type: type || 'scene', title: '', text: '', notes: '', goal: '', time: '', location: '',
-      cams: [], camCount: 0, sound: [], crew: '', media: [], note: '', fields: [], people: [], m: now() };
+      cams: [], camCount: 0, sound: [], crew: '', media: [], note: '', props: '', pp: '', fields: [], people: [], m: now() };
     if (b.type === 'split') { b.title = 'DELENIE ŠTÁBU'; b.crews = [newCrew('A'), newCrew('B')]; }
     if (b.type === 'sync') { b.title = 'SYNCHRÓNY'; b.items = []; }
     if (b.type === 'merge') b.title = 'ZLÚČENIE ŠTÁBU';
@@ -179,6 +179,8 @@
     if (Array.isArray(x.log)) b.log = x.log.filter((e) => e && e.tc).map((e) => ({ tc: S(e.tc, 11), label: S(e.label, 40), note: S(e.note, 4000), by: S(e.by, 40), day: S(e.day, 40) }));
     if (x.prod) b.prod = S(x.prod);
     b.note = S(x.note);
+    b.props = S(x.props); b.pp = S(x.pp);
+    if (/\b(PP|PRODUCT\s*PLACEMENT|REKVIZIT[AY]?|REKV\.)\s*[:–-]/i.test(htmlToText(b.note))) moveNoteLists(b);
     b.fields = arr(x.fields).filter((f) => f && typeof f === 'object').map((f) => ({ id: S(f.id, 40) || rid('f'), label: S(f.label, 80), text: S(f.text) }));
     b.people = strs(x.people);
     if (type === 'split') b.crews = b.crews.map((c, i) => newCrew(c.id, arr(x.crews).filter((y) => y && y.id)[i]));
@@ -243,7 +245,7 @@
       crew: arr(x.crew).filter((c) => c && typeof c === 'object').map((c) => ({ id: S(c.id, 64) || rid('c'), name: S(c.name, 120), role: S(c.role, 120), phone: S(c.phone, 60), email: S(c.email, 160) })),
       cars: arr(x.cars).filter((c) => c && typeof c === 'object').map((c) => ({ id: S(c.id, 64) || rid('a'), name: S(c.name, 120), plate: S(c.plate, 30), seats: S(String(c.seats == null ? '' : c.seats), 4), driver: S(c.driver, 64) })),
       hotels: arr(x.hotels).filter((c) => c && typeof c === 'object').map((c) => ({ id: S(c.id, 64) || rid('h'), name: S(c.name, 160), addr: S(c.addr, 300), note: S(c.note, 300) })),
-      notice: typeof x.notice === 'string' ? S(x.notice, 4000) : d0.notice, lists: { people: !(x.lists && x.lists.people === false), pp: !(x.lists && x.lists.pp === false), props: !(x.lists && x.lists.props === false) }, baseName: S(x.baseName, 120), base: S(x.base, 300), reserve: x.reserve == null ? 15 : Math.min(240, num(x.reserve)),
+      notice: typeof x.notice === 'string' ? S(x.notice, 4000) : d0.notice, online: x.online && typeof x.online === 'object' && x.online.path ? { path: S(x.online.path, 500), url: S(x.online.url, 500), at: Number(x.online.at) || 0 } : null, lists: { people: !(x.lists && x.lists.people === false), pp: !(x.lists && x.lists.pp === false), props: !(x.lists && x.lists.props === false) }, baseName: S(x.baseName, 120), base: S(x.base, 300), reserve: x.reserve == null ? 15 : Math.min(240, num(x.reserve)),
       days: arr(x.days).filter((d) => d && typeof d === 'object').map((d) => ({
         id: S(d.id, 64) || rid('x'), dayId: S(d.dayId, 64), label: S(d.label, 80), date: S(d.date, 10), start: T(d.start), end: T(d.end),
         departs: arr(d.departs).filter((g) => g && typeof g === 'object').map((g) => ({ id: S(g.id, 64) || rid('g'), time: T(g.time), who: S(g.who, 600), vehicle: S(g.vehicle, 160),
@@ -263,6 +265,8 @@
   const LIST_RX = { pp: /^(?:PP|PRODUCT\s*PLACEMENT)\s*[:–-]\s*(.*)$/i, props: /^(?:REKVIZIT[AY]?|REKV\.)\s*[:–-]\s*(.*)$/i };
   function noteItems(b, kind) {
     const out = [];
+    const own = htmlToText(kind === 'pp' ? b.pp : b.props);
+    for (const ln of own.split('\n')) ln.split(/\s*[;,]\s*(?![^()]*\))/).map((x) => x.replace(/^[-•–]\s*/, '').replace(/[.]$/, '').trim()).filter(Boolean).forEach((x) => out.push(x));
     const src = [b.note, b.notes].concat((b.fields || []).map((f) => (f.label || '') + ': ' + (f.text || ''))).map(htmlToText).join('\n');
     const lines = src.split('\n').map((l) => l.trim());
     for (let i = 0; i < lines.length; i++) {
@@ -272,6 +276,19 @@
       else for (let j = i + 1; j < lines.length && /^[-•–]\s*/.test(lines[j]); j++) add(lines[j]);
     }
     return out;
+  }
+  // older scenarios: „PP: …“ / „REKVIZITY: …“ lines in the scene's note → own fields Rekvizity and PP
+  function moveNoteLists(b) {
+    const lines = htmlToText(b.note).split('\n'), keep = [], got = { pp: [], props: [] };
+    for (let i = 0; i < lines.length; i++) {
+      const t = lines[i].trim().replace(/^[-•–]\s*/, ''); let kind = null, m;
+      for (const k of ['pp', 'props']) if ((m = LIST_RX[k].exec(t))) { kind = k; break; }
+      if (!kind) { keep.push(lines[i]); continue; }
+      if (m[1].trim()) got[kind].push(m[1].trim());
+      else while (i + 1 < lines.length && /^[-•–]\s*/.test(lines[i + 1].trim())) got[kind].push(lines[++i].trim().replace(/^[-•–]\s*/, ''));
+    }
+    for (const k of ['pp', 'props']) if (got[k].length) b[k] = (b[k] ? b[k] : '') + got[k].map((x) => `<div>${esc(x)}</div>`).join('');
+    b.note = keep.join('\n').trim() ? keep.join('\n').trim().split('\n').map((x) => `<div>${esc(x) || '<br>'}</div>`).join('') : '';
   }
   function sceneLists(p) {
     const res = { people: [], pp: [], props: [] }, idx = { people: new Map(), pp: new Map(), props: new Map() };
@@ -502,6 +519,8 @@
         if (links.length) L.push(`odkazy: ${links.map((x) => (x.title && x.title !== x.url ? `[${x.title}](${x.url})` : x.url)).join(' ')}`);
         if (b.text) L.push('text:', htmlToMd(b.text));
         if (b.note) L.push('poznámka:', htmlToMd(b.note));
+        if (b.props) L.push('rekvizity:', htmlToMd(b.props));
+        if (b.pp) L.push('pp:', htmlToMd(b.pp));
         for (const f of b.fields || []) if (f.label || f.text) L.push(`pole ${f.label || 'POZNÁMKA'}:`, htmlToMd(f.text));
         if (b.notes) L.push('poznámky:', htmlToMd(b.notes));
         if (opts.logs && b.log && b.log.length) { L.push('z výroby:'); for (const e of b.log) L.push(`- ${e.tc}${e.label ? ' ' + e.label : ''}${e.note ? ' – ' + e.note : ''}`); }
@@ -524,7 +543,7 @@
       const md = buf.join('\n').replace(/^\n+|\n+$/g, '');
       if (section === 'intro') p.intro = mdToHtml(md);
       else if (section === 'peopleNote') p.peopleNote = mdToHtml(md);
-      else if (block && (section === 'text' || section === 'notes' || section === 'note')) block[section] = mdToHtml(md);
+      else if (block && (section === 'text' || section === 'notes' || section === 'note' || section === 'props' || section === 'pp')) block[section] = mdToHtml(md);
       else if (block && section === 'field') block.fields[block.fields.length - 1].text = mdToHtml(md);
       else if (block && section === 'sync') block.items[block.items.length - 1].text = mdToHtml(md);
       buf = []; section = null;
@@ -617,9 +636,9 @@
       }
       if (block.type === 'sync' && section === 'sync') { buf.push(ln); continue; }
       if ((m = /^pole\s+(.+?)\s*:\s*$/i.exec(ln))) { flush(); block.fields.push({ id: rid('f'), label: m[1].trim(), text: '' }); section = 'field'; continue; }
-      if ((m = /^(text|poznámky|poznamky|poznámka|poznamka|z výroby|z vyroby)\s*:\s*(.*)$/i.exec(ln))) {
+      if ((m = /^(text|poznámky|poznamky|poznámka|poznamka|rekvizity|pp|z výroby|z vyroby)\s*:\s*(.*)$/i.exec(ln))) {
         flush(); const k = fold(m[1]);
-        section = k === 'text' ? 'text' : k === 'poznamky' ? 'notes' : k === 'poznamka' ? 'note' : 'log';
+        section = k === 'text' ? 'text' : k === 'poznamky' ? 'notes' : k === 'poznamka' ? 'note' : k === 'rekvizity' ? 'props' : k === 'pp' ? 'pp' : 'log';
         if (m[2].trim() && section !== 'log') buf.push(m[2]);
         continue;
       }
