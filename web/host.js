@@ -54,6 +54,8 @@
       return Object.keys(a).map((k) => ({ path: k, name: a[k].name, mtime: a[k].mtime, needsRead: true }));
     },
     async archiveRead({ path }) { const a = JSON.parse(localStorage.getItem('rd.archive') || '{}'); if (!a[path]) throw new Error('Nenájdené'); return a[path].text; },
+    async sharedRead({ name }) { return localStorage.getItem('rd.shared.' + name); },
+    async sharedWrite({ name, text }) { localStorage.setItem('rd.shared.' + name, text); return true; },
     async archiveSave({ name, text }) {
       const a = JSON.parse(localStorage.getItem('rd.archive') || '{}'); const k = 'a' + Date.now();
       a[k] = { name, text, mtime: Date.now() }; localStorage.setItem('rd.archive', JSON.stringify(a)); return { path: k };
@@ -89,7 +91,7 @@
   else if (mac) Host = Object.assign({}, browser, window.rdHost, { kind: 'mac' });
   else if (ios) {
     Host = { kind: 'ios' };
-    for (const k of ['load', 'save', 'exportFile', 'exportPdf', 'http', 'openUrl', 'prefGet', 'prefSet', 'copy', 'paste', 'close', 'archiveList', 'archiveRead', 'archiveSave', 'archivePick']) Host[k] = (a) => iosCall(k, a || {});
+    for (const k of ['load', 'save', 'exportFile', 'exportPdf', 'http', 'openUrl', 'prefGet', 'prefSet', 'copy', 'paste', 'close', 'archiveList', 'archiveRead', 'archiveSave', 'archivePick', 'sharedRead', 'sharedWrite']) Host[k] = (a) => iosCall(k, a || {});
     const listeners = {};
     Host.on = (ev, fn) => { (listeners[ev] = listeners[ev] || []).push(fn); };
     Host._emit = (ev, data) => { for (const fn of listeners[ev] || []) fn(data); };

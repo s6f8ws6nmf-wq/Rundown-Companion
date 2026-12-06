@@ -1,3 +1,7 @@
+Verzia 1.4.5 (build 20)
+• Adresár štábu a lokácií v iCloude (vo vybranom priečinku archívu), rovnaký na Macu aj iPhone
+• Dispozície vo farbe scenára
+
 Verzia 1.4.4 (build 19)
 • Našepkávanie adries (OpenStreetMap alebo Mapy.com)
 • E-mail pri členoch štábu

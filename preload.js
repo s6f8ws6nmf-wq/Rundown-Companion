@@ -8,7 +8,7 @@ contextBridge.exposeInMainWorld('rdHost', {
   load: call('load'), save: (a) => { ipcRenderer.send('rd:touched'); return ipcRenderer.invoke('rd:save', a); },
   exportFile: call('exportFile'), exportPdf: call('exportPdf'), http: call('http'), openUrl: call('openUrl'),
   prefGet: call('prefGet'), prefSet: call('prefSet'), copy: call('copy'), paste: call('paste'),
-  archiveList: call('archiveList'), archiveRead: call('archiveRead'), archiveSave: call('archiveSave'), archiveOpen: call('archiveOpen'),
+  archiveList: call('archiveList'), archiveRead: call('archiveRead'), archiveSave: call('archiveSave'), sharedRead: call('sharedRead'), sharedWrite: call('sharedWrite'), archiveOpen: call('archiveOpen'),
   libTree: call('libTree'), libCreate: call('libCreate'), libReveal: call('libReveal'), openHere: call('openHere'), newHere: call('newHere'), moveToLibrary: call('moveToLibrary'), pickFile: call('pickFile'),
   shareStatus: call('shareStatus'), shareCreate: call('shareCreate'), shareRevoke: call('shareRevoke'), shareTunnel: call('shareTunnel'),
   on: (ev, fn) => { (listeners[ev] = listeners[ev] || []).push(fn); },

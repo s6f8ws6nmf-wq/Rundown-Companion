@@ -101,6 +101,10 @@ struct WebEditor: UIViewRepresentable {
                 if let t = Archive.read(a["path"] as? String ?? "") { done(true, t) } else { done(false, "Súbor sa nedá prečítať.") }
             case "archiveSave":
                 if let f = Archive.save(name: a["name"] as? String ?? "Scenar", text: a["text"] as? String ?? "") { done(true, ["path": f]) } else { done(false, "Uloženie do archívu zlyhalo.") }
+            case "sharedRead":
+                done(true, Archive.sharedRead(a["name"] as? String ?? ""))
+            case "sharedWrite":
+                done(Archive.sharedWrite(a["name"] as? String ?? "", text: a["text"] as? String ?? ""), nil)
             case "archivePick":
                 Archive.pick { name in done(true, name) }
             default:
@@ -198,6 +202,31 @@ enum Archive {
         var u = dir.appendingPathComponent(clean + ".rundown"); var n = 2
         while FileManager.default.fileExists(atPath: u.path) { u = dir.appendingPathComponent("\(clean) \(n).rundown"); n += 1 }
         do { try Data(text.utf8).write(to: u, options: .atomic); return u.path } catch { return nil }
+    }
+    /// small shared files (adresár) next to the scenarios: "adresar.json" or "<RELÁCIA>/adresar.json"
+    private static func sharedURL(_ base: URL, _ name: String) -> URL? {
+        let parts = name.split(separator: "/").map { String($0).replacingOccurrences(of: ":", with: "-").trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty && !$0.hasPrefix(".") }
+        if parts.isEmpty { return nil }
+        return parts.reduce(base) { $0.appendingPathComponent($1) }
+    }
+    static func sharedRead(_ name: String) -> String? {
+        let f = folder(); let ok = f?.startAccessingSecurityScopedResource() ?? false
+        defer { if ok { f?.stopAccessingSecurityScopedResource() } }
+        guard let u = sharedURL(ok ? f! : documents, name) else { return nil }
+        let ic = u.deletingLastPathComponent().appendingPathComponent("." + u.lastPathComponent + ".icloud")
+        if FileManager.default.fileExists(atPath: ic.path) { try? FileManager.default.startDownloadingUbiquitousItem(at: u) }
+        var out: String?
+        NSFileCoordinator().coordinate(readingItemAt: u, options: [], error: nil) { x in out = try? String(contentsOf: x, encoding: .utf8) }
+        return out
+    }
+    static func sharedWrite(_ name: String, text: String) -> Bool {
+        let f = folder(); let ok = f?.startAccessingSecurityScopedResource() ?? false
+        defer { if ok { f?.stopAccessingSecurityScopedResource() } }
+        guard let u = sharedURL(ok ? f! : documents, name) else { return false }
+        try? FileManager.default.createDirectory(at: u.deletingLastPathComponent(), withIntermediateDirectories: true)
+        var res = false
+        NSFileCoordinator().coordinate(writingItemAt: u, options: .forReplacing, error: nil) { x in res = (try? Data(text.utf8).write(to: x, options: .atomic)) != nil }
+        return res
     }
     static func pick(_ done: @escaping (String?) -> Void) {
         DispatchQueue.main.async {

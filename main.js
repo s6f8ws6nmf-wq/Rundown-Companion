@@ -254,6 +254,10 @@ ipcMain.handle('rd:archiveSave', (e, { name, text }) => {
   const f = uniqueFile(dir, String(name || 'Scenar').replace(/[\/\\:*?"<>|]/g, '-'), '.rundown');
   writeAtomic(f, text); buildMenu(); return { path: f };
 });
+// shared small files in the iCloud folder (adresár štábu a lokácií): name = "adresar.json" or "<RELÁCIA>/adresar.json"
+const sharedPath = (name) => { const parts = String(name || '').split('/').map(safeName).filter(Boolean); return parts.length ? path.join(projectsDir(), ...parts) : null; };
+ipcMain.handle('rd:sharedRead', (e, { name }) => { const f = sharedPath(name); try { return f && fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : null; } catch (_) { return null; } });
+ipcMain.handle('rd:sharedWrite', (e, { name, text }) => { const f = sharedPath(name); if (!f) return false; fs.mkdirSync(path.dirname(f), { recursive: true }); writeAtomic(f, String(text || '')); return true; });
 ipcMain.handle('rd:archiveOpen', (e, { path: f }) => { if (inProjects(f)) openFile(f); });
 
 // ---------- files ----------

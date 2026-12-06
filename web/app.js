@@ -207,6 +207,7 @@
     s.append(h('button', { class: 'sv dispo-nav' + (view === 'dispo' ? ' on' : ''), title: 'Dispozície – kedy a kde je zraz, presuny, program dňa, ubytovanie', onclick: () => go('dispo') }, ico('route', 'Dispozície')));
     s.append(h('button', { class: 'sv' + (view === 'head' ? ' on' : ''), onclick: () => go('head') }, ico('doc', 'Úvod a hlavička')));
     s.append(h('button', { class: 'sv' + (view === 'people' ? ' on' : ''), onclick: () => go('people') }, ico('user', `Postavy (${doc.people.length})`)));
+    s.append(h('button', { class: 'sv', title: 'Štáb a lokácie knižnice (relácie) – uložené v iCloude', onclick: () => openDir() }, ico('box', 'Adresár štábu')));
     s.append(h('button', { class: 'sv' + (document.body.classList.contains('arc-on') ? ' on' : ''), onclick: () => toggleArc() }, ico('archive', 'Archív relácií')));
     const days = h('div', { class: 'sdays' });
     for (const d of doc.days) {
@@ -1230,29 +1231,70 @@
   function dispoDefaults() { try { return JSON.parse(localStorage.getItem(dispoKey()) || 'null'); } catch (_) { return null; } }
   function rememberDispo() { const D = doc.dispo; try { localStorage.setItem(dispoKey(), JSON.stringify({ client: D.client, baseName: D.baseName, base: D.base, notice: D.notice, reserve: D.reserve, contacts: D.contacts, cars: D.cars })); } catch (_) {} }
   // adresár: štáb (pozícia, meno, telefón) a lokácie (názov, adresa) – pre knižnicu (reláciu); zaškrtnuté „všade“ = pre všetky knižnice a projekty
-  const dir = { show: null, lib: { crew: [], places: [] }, all: { crew: [], places: [] } };
+  // stored in the iCloud folder next to the scenarios: <RELÁCIA>/adresar.json (library) and adresar.json („zapamätať“ = all libraries);
+  // the app prefs keep a copy for offline; items carry m (newer wins), deleted ids go to gone {id: ts}
+  const dir = { show: null, at: 0, lib: { crew: [], places: [], gone: {} }, all: { crew: [], places: [], gone: {} } };
   const dirShow = () => String(doc.show || '').toUpperCase() || '(BEZ RELÁCIE)';
+  const dirFile = (scope) => scope === 'all' ? 'adresar.json' : dirShow().replace(/[\/\\:*?"<>|]+/g, '-').replace(/^\.+/, '').trim().slice(0, 80) + '/adresar.json';
   const normA = (a) => String(a || '').toLowerCase().replace(/\s+/g, ' ').trim();
-  async function dirLoad() {
-    const sh = dirShow(); if (dir.show === sh) return false;
-    const fix = (v) => ({ crew: Array.isArray(v && v.crew) ? v.crew : [], places: Array.isArray(v && v.places) ? v.places : [] });
+  const dirFix = (v) => ({ crew: Array.isArray(v && v.crew) ? v.crew.filter((x) => x && x.id) : [], places: Array.isArray(v && v.places) ? v.places.filter((x) => x && x.id) : [], gone: v && v.gone && typeof v.gone === 'object' ? v.gone : {} });
+  function dirMerge(a, b) {
+    a = dirFix(a); b = dirFix(b);
+    const gone = Object.assign({}, a.gone);
+    for (const [k, t] of Object.entries(b.gone)) gone[k] = Math.max(gone[k] || 0, t);
+    const out = { gone };
+    for (const k of ['crew', 'places']) {
+      const m = new Map();
+      for (const it of a[k].concat(b[k])) { const o = m.get(it.id); if (!o || (it.m || 0) > (o.m || 0)) m.set(it.id, it); }
+      out[k] = [...m.values()].filter((it) => !(gone[it.id] && gone[it.id] >= (it.m || 0)));
+    }
+    return out;
+  }
+  async function dirReadFile(scope) { try { const t = Host.sharedRead ? await Host.sharedRead({ name: dirFile(scope) }) : null; return t ? JSON.parse(t) : null; } catch (_) { return null; } }
+  async function dirLoad(force) {
+    const sh = dirShow(); if (!force && dir.show === sh && Date.now() - dir.at < 20000) return false;
     let lib = null, all = null;
     try { lib = await Host.prefGet({ key: 'dir.' + sh }); } catch (_) {}
     try { all = await Host.prefGet({ key: 'dirAll' }); } catch (_) {}
-    dir.show = sh; dir.lib = fix(lib); dir.all = fix(all);
-    if (!lib) { const old = dispoDefaults(); if (old && Array.isArray(old.crew)) dir.lib.crew = old.crew.filter((c) => c && c.name).map((c) => ({ id: c.id, role: c.role || '', name: c.name, phone: c.phone || '' })); }
-    return true;
+    const before = JSON.stringify([dir.lib, dir.all]);
+    dir.lib = dirMerge(lib, await dirReadFile('lib')); dir.all = dirMerge(all, await dirReadFile('all'));
+    if (!lib && !dir.lib.crew.length) { const old = dispoDefaults(); if (old && Array.isArray(old.crew)) dir.lib.crew = old.crew.filter((c) => c && c.name).map((c) => ({ id: c.id, role: c.role || '', name: c.name, phone: c.phone || '', m: 1 })); }
+    const changed = dir.show !== sh || before !== JSON.stringify([dir.lib, dir.all]);
+    dir.show = sh; dir.at = Date.now();
+    return changed;
   }
-  function dirSave() { Host.prefSet({ key: 'dir.' + dir.show, value: dir.lib }); Host.prefSet({ key: 'dirAll', value: dir.all }); }
+  let dirSaveT = null;
+  function dirSave() {
+    Host.prefSet({ key: 'dir.' + dir.show, value: dir.lib }); Host.prefSet({ key: 'dirAll', value: dir.all });
+    clearTimeout(dirSaveT);
+    dirSaveT = setTimeout(async () => {
+      if (!Host.sharedWrite) return;
+      for (const scope of ['lib', 'all']) {
+        try {
+          const merged = dirMerge(dir[scope], await dirReadFile(scope));        // someone else (other device) may have changed it
+          dir[scope] = merged;
+          await Host.sharedWrite({ name: dirFile(scope), text: JSON.stringify(Object.assign({ format: 'rundown-companion-adresar', version: 1 }, merged), null, 1) });
+        } catch (_) {}
+      }
+    }, 800);
+  }
   const dirList = (k) => { const out = [...dir.lib[k]]; for (const x of dir.all[k]) if (!out.some((y) => y.id === x.id)) out.push(x); return out.map((x) => Object.assign({}, x, { keep: dir.all[k].some((y) => y.id === x.id) })); };
-  // store an edited item into the library directory (and into „všade“ when it is there)
+  const dirClean = (k, it) => k === 'crew' ? { id: it.id, role: it.role || '', name: it.name || '', phone: it.phone || '', email: it.email || '', m: Date.now() } : { id: it.id, name: it.name || '', addr: it.addr || '', m: Date.now() };
+  // store an edited item into the library directory (and into „zapamätať“ when it is there)
   function dirPut(k, it) {
-    const clean = k === 'crew' ? { id: it.id, role: it.role || '', name: it.name || '', phone: it.phone || '', email: it.email || '' } : { id: it.id, name: it.name || '', addr: it.addr || '' };
+    const clean = dirClean(k, it);
     if (k === 'crew' ? !clean.name : !clean.addr) return;
     for (const L of [dir.lib[k], dir.all[k]]) { const i = L.findIndex((y) => y.id === clean.id); if (i >= 0) L[i] = clean; else if (L === dir.lib[k]) L.push(clean); }
+    delete dir.lib.gone[clean.id]; delete dir.all.gone[clean.id];
     dirSave();
   }
-  function dirKeep(k, it, on) { const L = dir.all[k], i = L.findIndex((y) => y.id === it.id); if (on && i < 0) { dirPut(k, it); L.push(k === 'crew' ? { id: it.id, role: it.role || '', name: it.name || '', phone: it.phone || '', email: it.email || '' } : { id: it.id, name: it.name || '', addr: it.addr || '' }); } if (!on && i >= 0) L.splice(i, 1); dirSave(); }
+  function dirKeep(k, it, on) {
+    const L = dir.all[k], i = L.findIndex((y) => y.id === it.id);
+    if (on && i < 0) { dirPut(k, it); L.push(dirClean(k, it)); delete dir.all.gone[it.id]; }
+    if (!on && i >= 0) { L.splice(i, 1); dir.all.gone[it.id] = Date.now(); }
+    dirSave();
+  }
+  function dirDrop(k, id) { dir.lib[k] = dir.lib[k].filter((y) => y.id !== id); dir.all[k] = dir.all[k].filter((y) => y.id !== id); dir.lib.gone[id] = dir.all.gone[id] = Date.now(); dirSave(); }
   function dirPlace(name, addr) {
     if (!normA(addr)) return;
     const hit = dirList('places').find((x) => normA(x.addr) === normA(addr));
@@ -1314,7 +1356,7 @@
   function viewDispo() {
     if (RDDisp.ensure(doc, dispoDefaults())) { doc.dispo.m = Date.now(); commit(doc, { side: false }); }
     const D = doc.dispo;
-    if (dir.show !== dirShow()) dirLoad().then((ch) => { if (ch) dispoRedraw(); });
+    dirLoad().then((ch) => { if (ch) dispoRedraw(); });
     const page = h('div', { class: 'page head dispo' });
     // text field: writes while typing, re-draws the computed plan when left
     const fld = (obj, key, k, ph, o) => {
@@ -1550,7 +1592,7 @@
   }
   // adresár knižnice: štáb a lokácie (úprava, „všade“, mazanie)
   async function openDir() {
-    await dirLoad();
+    await dirLoad(true);
     const body = h('div', { class: 'dispo dirdlg' });
     const draw = () => {
       body.innerHTML = '';
@@ -1560,14 +1602,14 @@
         L.forEach((it) => box.append(h('div', { class: 'drowN', style: `grid-template-columns:${cols.map((c) => c[2]).join(' ')} auto auto` },
           cols.map(([f, ph]) => h('input', { value: it[f] || '', placeholder: ph, oninput: (e) => { it[f] = e.target.value; dirPut(k, it); } })),
           h('label', { class: 'chk keep', title: 'Zapamätať aj do ďalších knižníc a projektov' }, h('input', { type: 'checkbox', checked: it.keep, onchange: (e) => { dirKeep(k, it, e.target.checked); it.keep = e.target.checked; } }), ' zapamätať'),
-          h('button', { class: 'ib', title: 'Odstrániť z adresára', onclick: () => { dir.lib[k] = dir.lib[k].filter((y) => y.id !== it.id); dir.all[k] = dir.all[k].filter((y) => y.id !== it.id); dirSave(); draw(); } }, ico('x')))));
+          h('button', { class: 'ib', title: 'Odstrániť z adresára', onclick: () => { dirDrop(k, it.id); draw(); } }, ico('x')))));
         if (!L.length) box.append(h('p', { class: 'note-s' }, empty));
         body.append(h('div', { class: 'card' }, h('h3', {}, title), box));
       }
       icons(body);
     };
     draw();
-    dialog(`Adresár – ${dir.show}`, h('div', {}, h('p', { class: 'note-s' }, 'Štáb a lokácie tejto knižnice (relácie). Zaškrtnuté „zapamätať“ sa ponúkajú aj v iných knižniciach a projektoch.'), body,
+    dialog(`Adresár – ${dir.show}`, h('div', {}, h('p', { class: 'note-s' }, 'Štáb a lokácie tejto knižnice (relácie) – uložené v iCloude v priečinku relácie (adresar.json), na Macu aj iPhone rovnaké. Zaškrtnuté „zapamätať“ sa ponúkajú aj v iných knižniciach a projektoch.'), body,
       h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: () => { closeDialog(); if (view === 'dispo') dispoRedraw(); } }, 'Hotovo'))));
   }
   async function exportDispoXlsx() {

@@ -22,7 +22,10 @@ macOS 11.7 Big Sur → Electron 32.3.3. iPhone/iPad iOS 16+, sideload cez Sidelo
   Našepkávač adries `RDDisp.suggest` (Mapy.com `/v1/suggest`, bez kľúča Photon photon.komoot.io – OSM, Nominatim na to nesmie) →
   `attachSuggest` pri poliach s `o.place`; `dispoRedraw` počas písania do takého poľa čaká na blur (inak zavrie ponuku).
   Pref `mapy` = {key, use: 'osm'|'mapy'}. Google Mapy nie (vyžadujú kartu). Ručný zraz → príchod = zraz + jazda (`late` = meškanie oproti začiatku − rezerva).
-  Adresár: pref `dir.<RELÁCIA>` {crew[{id,role,name,phone}], places[{id,name,addr}]} + `dirAll` („všade“) – `dirLoad/dirPut/dirKeep/dirPlace`, `openDir()`. Export `html()` (PDF) a `xlsx()` (cez `RDDocx.zip`).
+  Adresár: súbor v iCloud priečinku `<RELÁCIA>/adresar.json` + `adresar.json` („zapamätať“), Host `sharedRead/sharedWrite`
+  (Mac projectsDir, iOS priečinok archívu alebo Documents, prehliadač localStorage); kópia v prefs `dir.<RELÁCIA>`/`dirAll`.
+  {crew[{id,role,name,phone,email,m}], places[{id,name,addr,m}], gone{id:ts}} – `dirMerge` (novší m, tombstones), `dirLoad/dirSave/dirPut/dirKeep/dirDrop`, `openDir()`.
+  Vzhľad dispozícií ako scenár: `themed()` nahradí #3B4D6B farbou `RD.themeColor`, Excel fill `XC`. Export `html()` (PDF) a `xlsx()` (cez `RDDocx.zip`).
 - PP a rekvizity = riadky „PP: …“ / „REKVIZITY: …“ v poznámke scény (`RD.noteItems`, `RD.sceneLists` aj postavy zo scén, `RD.usesText`),
   výpisy na konci dispozícií (`RDDisp.listsOf`, `D.lists`). Staré `p.props` sa pri načítaní presunú do poznámky scény.
   Termíny: kalendár `termsCalendar()` (Úvod a hlavička aj Dispozície) – zoradené dátumy → dni scenára v poradí.
