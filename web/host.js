@@ -75,7 +75,7 @@
     });
     return Object.assign({}, browser, {
       kind: 'remote',
-      async load() { const j = await get(); return { text: j.text, name: j.title || 'scenár' }; },
+      async load() { const j = await get(); return { text: j.text, name: j.title || 'scenár', scope: j.scope, id: j.id }; },
       async save({ text }) {
         try { lastM = JSON.parse(text).m || 0; } catch (_) {}
         const r = await fetch(api('doc'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: text });

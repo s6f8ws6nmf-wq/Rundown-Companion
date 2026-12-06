@@ -1,3 +1,7 @@
+Verzia 1.4.10 (build 25)
+• Produkcia › Výpisy: rekvizity, PP a postavy
+• Oprava šírky dátumov výrobných dní
+
 Verzia 1.4.9 (build 24)
 • Pás a poznámka majú všetky možnosti scény
 • Farby pása, poznámky a playoutu v Nastaveniach

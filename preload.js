@@ -12,4 +12,5 @@ contextBridge.exposeInMainWorld('rdHost', {
   libTree: call('libTree'), libCreate: call('libCreate'), libReveal: call('libReveal'), openHere: call('openHere'), newHere: call('newHere'), moveToLibrary: call('moveToLibrary'), pickFile: call('pickFile'),
   shareStatus: call('shareStatus'), shareCreate: call('shareCreate'), shareRevoke: call('shareRevoke'), shareTunnel: call('shareTunnel'),
   on: (ev, fn) => { (listeners[ev] = listeners[ev] || []).push(fn); },
+  platform: process.platform, icloud: (() => { try { return ipcRenderer.sendSync('rd:info').icloud; } catch (_) { return true; } })(),
 });

@@ -1,4 +1,4 @@
-name: Build – Mac (DMG) + iPhone/iPad (.ipa)
+name: Build – Mac (DMG) + Windows (Setup) + iPhone/iPad (.ipa)
 
 on:
   push:
@@ -48,6 +48,44 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: mac, path: out/* }
 
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: npm install --no-audit --no-fund
+      - name: cloudflared (zdieľanie cez internet)
+        shell: bash
+        run: |
+          mkdir -p vendor/cloudflared
+          curl -fsSL -o vendor/cloudflared/cloudflared-x64.exe "https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-amd64.exe"
+          ls -la vendor/cloudflared
+      - run: node scripts/pack.js x64 win32
+      - name: ZIP (aktualizácie) + inštalátor (Inno Setup)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Force out, stage | Out-Null
+          Copy-Item -Recurse "dist/Rundown Companion-win32-x64" "stage/Rundown Companion"
+          7z a -tzip out/Rundown-Companion-Windows.zip "./stage/Rundown Companion" | Out-Null
+          $inno = "${env:ProgramFiles(x86)}\Inno Setup 6"
+          if (!(Test-Path "$inno\ISCC.exe")) { choco install innosetup -y --no-progress }
+          $ver = node -p "require('./package.json').version"
+          $langs = @()
+          if (Test-Path "$inno\Languages\Slovak.isl") { $langs += "$inno\Languages\Slovak.isl" }
+          try { Invoke-WebRequest -Uri "https://raw.githubusercontent.com/jrsoftware/issrc/main/Files/Languages/Unofficial/Slovak.isl" -OutFile build/Slovak.isl; $langs += (Resolve-Path build/Slovak.isl).Path } catch { }
+          $langs += "compiler:Languages\Czech.isl", "compiler:Default.isl"
+          $ok = $false
+          foreach ($l in $langs) {
+            & "$inno\ISCC.exe" "/DAppVersion=$ver" "/DSrcDir=$PWD\stage\Rundown Companion" "/DOutDir=$PWD\out" "/DLangFile=$l" build\windows.iss
+            if ($LASTEXITCODE -eq 0) { $ok = $true; "Jazyk inštalátora: $l"; break }
+          }
+          if (!$ok) { exit 1 }
+          Get-ChildItem out
+      - uses: actions/upload-artifact@v4
+        with: { name: windows, path: out/* }
+
   ios:
     runs-on: macos-15-intel
     steps:
@@ -76,7 +114,7 @@ jobs:
         with: { name: ios, path: Rundown-Companion.ipa }
 
   release:
-    needs: [mac, ios]
+    needs: [mac, windows, ios]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -89,4 +127,4 @@ jobs:
           VER=$(node -p "require('./package.json').version")
           TAG="v$VER-${GITHUB_SHA::7}"
           NOTES=$(node -p "require('./version.json').notes")
-          gh release create "$TAG" art/mac/* art/ios/Rundown-Companion.ipa --title "Rundown Companion $VER (${GITHUB_SHA::7})" --notes "$NOTES" --latest
+          gh release create "$TAG" art/mac/* art/windows/* art/ios/Rundown-Companion.ipa --title "Rundown Companion $VER (${GITHUB_SHA::7})" --notes "$NOTES" --latest

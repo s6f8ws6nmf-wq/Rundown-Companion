@@ -710,14 +710,14 @@ details.own{margin-top:8px}details.own summary{cursor:pointer}
 .pdays{display:flex;flex-direction:column;gap:6px}
 .pday{display:grid;grid-template-columns:90px 1fr auto auto;gap:6px;align-items:center}
 .pday .plab{font-weight:700;text-transform:uppercase}
-.pday .pdate{white-space:nowrap;min-width:170px;justify-content:flex-start}
+.pday .pdate{white-space:nowrap;width:15.5em;justify-content:flex-start}
 .pday .pdate.nodate{color:var(--mut)}
 .pdays .addsm{align-self:flex-start;margin-top:2px}
 .minical{position:fixed;z-index:60;width:290px;padding:10px;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.18)}
 .minical .cd{min-height:32px}
 .minical .cd.used{background:var(--chip, rgba(120,120,140,.12))}
 .minical .lnk{margin-top:6px}
-@media (max-width:620px){.pday{grid-template-columns:70px 1fr auto}.pday .pdate{grid-column:1/3;min-width:0}}
+@media (max-width:620px){.pday{grid-template-columns:70px 1fr auto}.pday .pdate{grid-column:1/3;width:auto}}
 /* videos of a person: one row each */
 .vrow{display:grid;grid-template-columns:auto 1fr auto;gap:6px;align-items:center;margin:4px 0}
 a.play.sm{width:24px;height:24px;box-shadow:none}
@@ -730,3 +730,12 @@ a.play.sm svg{width:13px;height:13px}
 .bcols{display:flex;flex-wrap:wrap;gap:14px}
 .bcol{display:flex;align-items:center;gap:8px}
 .bcol input[type=color]{width:34px;height:28px;padding:0;border:1px solid var(--line);border-radius:6px;background:none}
+
+/* Produkcia › Výpisy */
+.lists .lsth{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.lists .lsxw{white-space:normal}.lists .lsxd{color:var(--mut)}
+.lists a.lsxa{color:inherit;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:2px}
+.lists a.lsxa:hover{color:var(--acc, #5b5bd6)}
+/* shared link that edits only one day / scene / dispozície */
+body.rscope #side,body.rscope #btnSide{display:none!important}
+.share-mode{margin-top:8px}.share-mode .note-s{margin:6px 0 0}

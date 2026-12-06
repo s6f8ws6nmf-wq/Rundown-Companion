@@ -6,3 +6,6 @@ ios/Payload/
 .DS_Store
 *.tmp-*
 vendor/
+out/
+stage/
+build/Slovak.isl

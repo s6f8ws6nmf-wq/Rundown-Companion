@@ -1,10 +1,10 @@
 {
- "version": "1.4.9",
- "notes": "• Pás (STOPTRIK, PREDTÝM–POTOM…) a Poznámka majú rovnaké možnosti ako scéna – čas, text, poznámka, rekvizity, PP, postavy, technika\n• Farby: Poznámka sivá, Pás červený, Playout fialový – zmeníte ich v Nastavenia › Farby blokov (platí v appke, PDF aj Worde)\n• Zdieľať › Dispozície: odkaz na dispozície pre štáb (iba na čítanie, bez textov scén, mení sa naživo)",
+ "version": "1.4.10",
+ "notes": "• Windows verzia: inštalátor Rundown-Companion-Windows-Setup.exe (Windows 10/11), aktualizuje sa sama; projekty v iCloud pre Windows alebo v Dokumentoch\n• Zdieľať: pri každom odkaze (celý scenár, deň, scéna, dispozície) vyberiete „Iba zobrazenie“ alebo „Aj úpravy“ – odkaz na deň, scénu či dispozície upravuje iba svoju časť\n• Produkcia › Výpisy: rekvizity, PP a postavy so scénami, kde ich treba (klik = skok do scény, Kopírovať)\n• Oprava: dátumy výrobných dní majú rovnakú šírku",
  "ios": {
-  "version": "1.4.9",
-  "build": 24,
+  "version": "1.4.10",
+  "build": 25,
   "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-  "notes": "Pás a poznámka ako scéna, farby blokov v nastaveniach."
+  "notes": "Výpisy rekvizít a PP v paneli, oprava šírky dátumov."
  }
 }

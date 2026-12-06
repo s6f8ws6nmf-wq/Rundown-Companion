@@ -19,7 +19,8 @@ function createShare({ webDir, dataFile, resourcesPath, devVendorDir, RD, writeA
 
   // ---------- tunnel (cloudflared) ----------
   const arch = process.arch === 'arm64' ? 'arm64' : 'x64';
-  const bins = [process.env.RDC_CLOUDFLARED, resourcesPath && path.join(resourcesPath, `cloudflared-${arch}`), devVendorDir && path.join(devVendorDir, `cloudflared-${arch}`)].filter(Boolean);
+  const exe = `cloudflared-${arch}` + (process.platform === 'win32' ? '.exe' : '');
+  const bins = [process.env.RDC_CLOUDFLARED, resourcesPath && path.join(resourcesPath, exe), devVendorDir && path.join(devVendorDir, exe)].filter(Boolean);
   const bin = () => bins.find((p) => { try { fs.accessSync(p, fs.constants.X_OK); return true; } catch (_) { return false; } });
   let proc = null, tunnel = null, tstate = 'off', terr = '';
   const status = () => ({ running: !!server, port, lan: lanUrls(), tunnel: { state: tstate, url: tunnel, error: terr, available: !!bin() } });
@@ -29,7 +30,7 @@ function createShare({ webDir, dataFile, resourcesPath, devVendorDir, RD, writeA
     const b = bin(); if (!b) { tstate = 'error'; terr = 'Program na zdieľanie cez internet (cloudflared) v aplikácii chýba.'; emit(); return status(); }
     tunnel = null; tstate = 'starting'; terr = ''; emit();
     let tail = '';
-    proc = spawn(b, ['tunnel', '--no-autoupdate', '--url', `http://127.0.0.1:${port}`], { stdio: ['ignore', 'pipe', 'pipe'] });
+    proc = spawn(b, ['tunnel', '--no-autoupdate', '--url', `http://127.0.0.1:${port}`], { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
     const onData = (d) => {
       const s = d.toString(); tail = (tail + s).slice(-3000);
       const m = /https:\/\/[a-z0-9-]+\.trycloudflare\.com/.exec(s);
@@ -81,6 +82,27 @@ function createShare({ webDir, dataFile, resourcesPath, devVendorDir, RD, writeA
     out.people = p.people.filter((q) => used.has(q.id));
     return out;
   }
+  // an editable day / scene / dispozície link writes back only its own part (the rest of the scenario stays untouched)
+  function writeBack(sh, mine, theirs) {
+    if (sh.scope === 'all') return RD.merge(mine, theirs);
+    const merged = RD.merge(scoped(sh, mine), theirs);
+    const out = JSON.parse(JSON.stringify(mine));
+    if (sh.scope === 'dispo') {                      // + the production days (name, date) edited in the dispozície header
+      if (merged.dispo) out.dispo = merged.dispo;
+      for (const md of merged.days) { const d = out.days.find((x) => x.id === md.id); if (d) for (const k of ['label', 'title', 'date']) d[k] = md[k]; }
+    }
+    else {
+      out.gone = Object.assign({}, out.gone || {}, merged.gone || {});
+      for (const md of merged.days) {
+        const i = out.days.findIndex((d) => d.id === md.id); if (i < 0) continue;
+        if (sh.scope === 'day') out.days[i] = Object.assign({}, out.days[i], md);
+        else { const nb = md.blocks.find((b) => b.id === sh.id), bi = out.days[i].blocks.findIndex((b) => b.id === sh.id); if (nb && bi >= 0) out.days[i].blocks[bi] = nb; }
+      }
+      for (const q of merged.people) { const i = out.people.findIndex((x) => x.id === q.id); if (i < 0) out.people.push(q); else out.people[i] = Object.assign({}, out.people[i], q); }
+    }
+    out.m = Math.max(mine.m || 0, merged.m || 0);
+    return out;
+  }
   const find = (t) => shares.find((s) => s.token === t);
 
   // ---------- live updates ----------
@@ -112,7 +134,7 @@ function createShare({ webDir, dataFile, resourcesPath, devVendorDir, RD, writeA
     let m;
     if ((m = /^\/s\/([A-Za-z0-9_-]{10,})$/.exec(u.pathname))) {          // the link people get
       const sh = find(m[1]); if (!sh) { res.writeHead(404, { 'Content-Type': 'text/html; charset=utf-8' }); res.end('<meta name="viewport" content="width=device-width"><p style="font:16px -apple-system,sans-serif;padding:24px">Odkaz už neplatí – požiadajte o nový.</p>'); return; }
-      res.writeHead(302, { Location: sh.scope === 'all' && sh.edit ? `/app/index.html?t=${sh.token}` : `/app/share.html?t=${sh.token}` }); res.end(); return;
+      res.writeHead(302, { Location: sh.edit ? `/app/index.html?t=${sh.token}` : `/app/share.html?t=${sh.token}` }); res.end(); return;
     }
     if (u.pathname.startsWith('/app/')) return sendFile(res, u.pathname.slice(5) || 'index.html');
     if (u.pathname === '/api/doc') {
@@ -122,13 +144,13 @@ function createShare({ webDir, dataFile, resourcesPath, devVendorDir, RD, writeA
         return json(res, 200, { scope: sh.scope, id: sh.id, edit: !!sh.edit, title: sh.title, text: RD.serialize(scoped(sh, p)) });
       }
       if (req.method === 'POST') {
-        if (!(sh.scope === 'all' && sh.edit)) return deny(res);
+        if (!sh.edit) return deny(res);
         let body = ''; req.on('data', (c) => { body += c; if (body.length > 60e6) req.destroy(); });
         req.on('end', () => {
           try {
             const theirs = RD.normalize(body); const mine = readProject(sh.file);
             if (theirs.id !== mine.id) return json(res, 409, { error: 'Iný scenár.' });
-            const merged = RD.merge(mine, theirs);
+            const merged = writeBack(sh, mine, theirs);
             writeAtomic(sh.file, RD.serialize(merged));
             json(res, 200, { ok: true });
           } catch (e) { json(res, 400, { error: e.message }); }
@@ -167,7 +189,7 @@ function createShare({ webDir, dataFile, resourcesPath, devVendorDir, RD, writeA
     list: (file) => shares.filter((s) => !file || s.file === file),
     async create({ file, scope, id, edit, title }) {
       await start();
-      const sh = { token: crypto.randomBytes(12).toString('base64url'), file, scope: scope || 'all', id: id || '', edit: !!edit && scope === 'all', title: title || '', created: Date.now() };
+      const sh = { token: crypto.randomBytes(12).toString('base64url'), file, scope: scope || 'all', id: id || '', edit: !!edit, title: title || '', created: Date.now() };
       shares.push(sh); persist(); return sh;
     },
     revoke(token) { shares = shares.filter((s) => s.token !== token); persist(); return true; },

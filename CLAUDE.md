@@ -1,6 +1,6 @@
 # Rundown Companion – poznámky pre vývoj
 
-Používateľ píše po slovensky; odpovedaj po slovensky. Producent reality TV (NA NOŽE, HOTEL SK). Mac: 12" MacBook,
+Používateľ píše po slovensky; odpovedaj po slovensky. Producent reality TV (NA NOŽE, HOTEL SK). Aj Windows verzia (Electron win32 x64). Mac: 12" MacBook,
 macOS 11.7 Big Sur → Electron 32.3.3. iPhone/iPad iOS 16+, sideload cez Sideloadly. Pozri aj skill `.claude/skills/macos-ios-apps`.
 
 ## Architektúra
@@ -86,3 +86,14 @@ macOS 11.7 Big Sur → Electron 32.3.3. iPhone/iPad iOS 16+, sideload cez Sidelo
   `RD.sceneLike(b)` = pás/poznámka s vyplnenými poľami scény → v PDF/Worde riadok ako scéna (bandx/notex), inak starý pruh.
   Farby: `RD.BLOCK_COLORS` {tmz fialová, band červená, note sivá}, `RD.setBlockColors`/`blockColor`, pref `blockColors`,
   v appke CSS premenné `--tmz/--band/--note` (`applyBlockColors`), v PDF `blockCss()` v print.js, vo Worde `BC/BT`.
+- Windows: rovnaký main.js (`WIN`/`MAC`): iCloud = `%USERPROFILE%\iCloudDrive` (iCloud pre Windows), inak Dokumenty; bez app menu
+  (O aplikácii/aktualizácie v Pomoci, Nastavenia v Súbore), `CmdOrCtrl`, `setRep` (setRepresentedFilename iba Mac), single instance
+  + `second-instance` (dvojklik na .rundown), `pickFile`/`openUrl` cez pathToFileURL/fileURLToPath. preload `platform`, `icloud` (ipc `rd:info` sync)
+  → app.js `WIN`/`wtx()` v `h()` prepíše ⌘→Ctrl+, „na Macu“→„v počítači“, Finder→Prieskumník, iCloud→priečinok projektov (keď nie je iCloud).
+  Build: release.yml job `windows` (windows-latest): `node scripts/pack.js x64 win32` (icon.ico, cloudflared-x64.exe), ZIP
+  `Rundown-Companion-Windows.zip` (priečinok „Rundown Companion“, pre aktualizácie) + Inno Setup `build/windows.iss` → `Rundown-Companion-Windows-Setup.exe`
+  (per-user `%LOCALAPPDATA%\Programs`, asociácia .rundown v HKCU, jazyk sk/cs fallback). Aktualizácia `installUpdateWin`: tar/Expand-Archive,
+  PowerShell skript počká na koniec procesu, robocopy /E, spustí exe; log `userData/update.log`. Exe nie je podpísané (SmartScreen).
+- Zdieľanie s úpravami pre každý rozsah: share.js `writeBack` – deň/scéna/dispozície zapíšu iba svoju časť (+ postavy; pri dispozíciách aj názvy/dátumy dní);
+  editor s `data.scope` otvorí rovno deň/scénu/dispozície, `body.rscope` skryje bočný panel.
+- Produkcia › Výpisy (`viewLists`, view 'lists') – rekvizity/PP/postavy z `RD.sceneLists` (scény, playout, pás/poznámka ak sceneLike).

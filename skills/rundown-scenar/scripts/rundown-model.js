@@ -297,7 +297,7 @@
     const res = { people: [], pp: [], props: [] }, idx = { people: new Map(), pp: new Map(), props: new Map() };
     const put = (kind, key, name, use) => { let it = idx[kind].get(key); if (!it) { it = { name, uses: [] }; idx[kind].set(key, it); res[kind].push(it); } it.uses.push(use); };
     for (const d of p.days) for (const b of d.blocks) {
-      if (b.type !== 'scene' && b.type !== 'tmz') continue;
+      if (b.type !== 'scene' && b.type !== 'tmz' && !((b.type === 'band' || b.type === 'note') && sceneLike(b))) continue;
       const use = { day: d.label, dayId: d.id, date: d.date, time: b.time || '', title: (b.title || '(scéna bez názvu)').trim(), id: b.id };
       for (const kind of ['pp', 'props']) for (const t of noteItems(b, kind)) put(kind, t.toLowerCase().replace(/\s+/g, ' '), t, use);
       for (const id of b.people || []) { const q = p.people.find((x) => x.id === id); if (q) put('people', q.id, q.name || '(bez mena)', use); }

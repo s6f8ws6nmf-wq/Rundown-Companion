@@ -19,10 +19,18 @@
   const icons = (root) => (root || document).querySelectorAll('i[data-i]').forEach((i) => { if (!i.firstChild) i.innerHTML = svg(i.dataset.i); });
 
   // ---------- tiny DOM helper ----------
+  // Windows: the same texts, but Ctrl instead of ⌘, počítač instead of Mac, Prieskumník instead of Finder
+  const WIN = !!(window.rdHost && window.rdHost.platform === 'win32');
+  const CLOUD = !(window.rdHost && window.rdHost.icloud === false);
+  const WT = [[/⌘/g, 'Ctrl+'], [/⇧/g, 'Shift+'], [/na Macu/g, 'v počítači'], [/ako Mac\b/g, 'ako počítač'], [/kým je Mac/g, 'kým je počítač'], [/na Mac\b/g, 'do počítača'],
+    [/aplikácii pre Mac/g, 'aplikácii pre Mac/Windows'], [/Vo Finderi/g, 'V Prieskumníkovi'], [/Finder/g, 'Prieskumník']];
+  const WT2 = [[/uložené v iCloude/g, 'uložené v priečinku projektov'], [/v iCloude/g, 'v priečinku projektov']];
+  const wtx = (t) => { if (!WIN || typeof t !== 'string') return t; for (const [a, b] of WT) t = t.replace(a, b); if (!CLOUD) for (const [a, b] of WT2) t = t.replace(a, b); return t; };
   function h(tag, attrs, ...kids) {
     const el = document.createElement(tag);
     for (const k in attrs || {}) {
-      const v = attrs[k];
+      let v = attrs[k];
+      if (WIN && (k === 'title' || k === 'placeholder')) v = wtx(v);
       if (v == null || v === false) continue;
       if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
       else if (k === 'class') el.className = v;
@@ -30,10 +38,10 @@
       else if (k === 'value') el.value = v;
       else el.setAttribute(k, v === true ? '' : v);
     }
-    for (const c of kids.flat(Infinity)) if (c != null && c !== false) el.append(c.nodeType ? c : document.createTextNode(String(c)));
+    for (const c of kids.flat(Infinity)) if (c != null && c !== false) el.append(c.nodeType ? c : document.createTextNode(wtx(String(c))));
     return el;
   }
-  const ico = (n, label) => { const s = h('span', { style: 'display:inline-flex;gap:6px;align-items:center' }); s.innerHTML = `<i data-i="${n}">${svg(n)}</i>`; if (label) s.append(label); return s; };
+  const ico = (n, label) => { const s = h('span', { style: 'display:inline-flex;gap:6px;align-items:center' }); s.innerHTML = `<i data-i="${n}">${svg(n)}</i>`; if (label) s.append(wtx(label)); return s; };
 
   // ---------- state ----------
   let doc = RD.newProject();
@@ -207,6 +215,7 @@
     s.append(h('div', { class: 'sgrp' }, 'Produkcia'));
     s.append(h('button', { class: 'sv dispo-nav' + (view === 'dispo' ? ' on' : ''), title: 'Dispozície – kedy a kde je zraz, presuny, program dňa, ubytovanie', onclick: () => go('dispo') }, ico('route', 'Dispozície')));
     s.append(h('button', { class: 'sv', title: 'Štáb a lokácie knižnice (relácie) – uložené v iCloude', onclick: () => openDir() }, ico('box', 'Adresár štábu')));
+    { const L = RD.sceneLists(doc); s.append(h('button', { class: 'sv' + (view === 'lists' ? ' on' : ''), title: 'Výpisy rekvizít, PP a postáv – kedy (deň, čas, scéna) ich treba', onclick: () => go('lists') }, ico('list', `Výpisy (${L.props.length + L.pp.length})`))); }
     s.append(h('div', { class: 'sgrp' }, 'Scenár'));
     s.append(h('button', { class: 'sv' + (view === 'head' ? ' on' : ''), onclick: () => go('head') }, ico('doc', 'Úvod a hlavička')));
     s.append(h('button', { class: 'sv' + (view === 'people' ? ' on' : ''), onclick: () => go('people') }, ico('user', `Postavy (${doc.people.length})`)));
@@ -250,6 +259,7 @@
     if (view === 'head') m.append(viewHead());
     else if (view === 'people') m.append(viewPeople());
     else if (view === 'dispo') m.append(viewDispo());
+    else if (view === 'lists') m.append(viewLists());
     else if (view === 'projects') m.append(viewProjects());
     else { const d = curDay(); if (!d) { view = 'head'; m.append(viewHead()); } else m.append(viewDay(d)); }
     icons(m);
@@ -1104,7 +1114,7 @@
         cell.append(pic, h('div', { class: 'nc-n' }, it.name));
         if (img) { cell._load = () => ncLimit(() => ncPreview(it, 320)).then((src) => { pic.innerHTML = ''; if (src) pic.append(h('img', { src })); else pic.append(ico('photo')); icons(pic); }); io.observe(cell); }
         cell.addEventListener('click', (e) => {
-          if (it.folder && !e.metaKey && !e.shiftKey && !e.target.closest('.nc-chk')) { load(it.path); return; }
+          if (it.folder && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.target.closest('.nc-chk')) { load(it.path); return; }
           if (opts.pickOne) { sel.clear(); grid.querySelectorAll('.nc-it.on').forEach((x) => x.classList.remove('on')); }
           if (sel.has(it.path)) sel.delete(it.path); else sel.set(it.path, it);
           cell.classList.toggle('on', sel.has(it.path)); upd();
@@ -1634,14 +1644,39 @@
       for (const [k, t, empty] of [['people', 'Výpis postáv', 'V scénach zatiaľ nie sú vybrané postavy.'], ['pp', 'Výpis PP', 'Zatiaľ žiadne – vyplňte pole PP v scéne.'], ['props', 'Výpis rekvizít', 'Zatiaľ žiadne – vyplňte pole Rekvizity v scéne.']]) {
         const L = S[k];
         card.append(h('label', { class: 'chk dsec' }, h('input', { type: 'checkbox', checked: D.lists[k] !== false, onchange: (e) => { D.lists[k] = e.target.checked; dcommit(); } }), ` ${t} (${L.length})`));
-        if (!L.length) { card.append(h('p', { class: 'note-s' }, empty)); continue; }
+        if (!L.length) card.append(h('p', { class: 'note-s' }, empty));
+      }
+      card.append(h('button', { class: 'addsm', onclick: () => go('lists') }, ico('list', 'Zobraziť výpisy')));
+      page.append(card);
+    }
+    dispoAuto();
+    return page;
+  }
+  // ---------- výpisy (Produkcia › Výpisy): rekvizity, PP, postavy – kedy ich treba; klik na scénu = skok do scenára ----------
+  function viewLists() {
+    const page = h('div', { class: 'page head dispo lists' });
+    const S = RD.sceneLists(doc);
+    page.append(h('div', { class: 'card' }, h('h2', {}, 'Výpisy'),
+      h('p', { class: 'note-s' }, 'Rekvizity a PP sa berú z polí Rekvizity a PP v scénach (viac položiek oddeľte čiarkou alebo novým riadkom), postavy z Postáv v scéne. Klik na scénu vás do nej prenesie. Do PDF a Excelu dispozícií sa pridajú výpisy zaškrtnuté v Dispozíciách.')));
+    for (const [k, t, empty] of [['props', 'Rekvizity', 'Zatiaľ žiadne – vyplňte pole Rekvizity v scéne.'], ['pp', 'PP', 'Zatiaľ žiadne – vyplňte pole PP v scéne.'], ['people', 'Postavy', 'V scénach zatiaľ nie sú vybrané postavy.']]) {
+      const L = S[k];
+      const txt = () => L.map((it) => it.name + '\n' + RD.usesText(it.uses)).join('\n\n');
+      const card = h('div', { class: 'card' }, h('div', { class: 'lsth' }, h('h3', {}, `${t} (${L.length})`),
+        L.length ? h('button', { class: 'addsm', title: 'Skopírovať výpis ako text', onclick: () => Host.copy({ text: t.toUpperCase() + '\n\n' + txt() }).then(() => toast('Výpis skopírovaný.')) }, ico('copy', 'Kopírovať')) : null));
+      if (!L.length) card.append(h('p', { class: 'note-s' }, empty));
+      else {
         const tb = h('div', { class: 'lsx' });
-        for (const it of L) tb.append(h('div', { class: 'lsxr' }, h('b', {}, it.name), h('div', { class: 'lsxw' }, RD.usesText(it.uses))));
+        for (const it of L) {
+          const w = h('div', { class: 'lsxw' });
+          const days = [];
+          for (const u of it.uses) { let d = days.find((x) => x.dayId === u.dayId); if (!d) days.push(d = { dayId: u.dayId, head: u.day + (u.date ? ' (' + RD.fmtDate(u.date).replace(/^\S+\s/, '').replace(/\s\d{4}$/, '') + ')' : ''), list: [] }); d.list.push(u); }
+          for (const d of days) w.append(h('div', {}, h('span', { class: 'lsxd' }, d.head + ': '), ...d.list.flatMap((u, i) => [i ? '; ' : '', h('a', { href: '#', class: 'lsxa', onclick: (e) => { e.preventDefault(); go(u.dayId, u.id); } }, (u.time ? u.time + ' ' : '') + u.title)])));
+          tb.append(h('div', { class: 'lsxr' }, h('b', {}, it.name), w));
+        }
         card.append(tb);
       }
       page.append(card);
     }
-    dispoAuto();
     return page;
   }
   // ---------- import of existing dispozície (Excel / PDF) → table + header, štáb, autá, ubytovanie ----------
@@ -2468,8 +2503,16 @@
     const seg = h('div', { class: 'seg' });
     const daySel = h('select', {}, doc.days.map((d) => h('option', { value: d.id, selected: cd && cd.id === d.id }, d.label + (d.title ? ' – ' + d.title : ''))));
     const sceneSel = h('select', {}, doc.days.map((d) => h('optgroup', { label: d.label }, d.blocks.filter((b) => b.type === 'scene' || b.type === 'tmz' || b.type === 'sync').map((b) => h('option', { value: b.id, selected: b.id === active }, (b.time ? b.time + ' ' : '') + (b.title || '(bez názvu)'))))));
-    const edit = h('input', { type: 'checkbox', checked: pre.edit !== false });
-    const editRow = h('label', { class: 'chk' }, edit, ' Povoliť úpravy (celý editor v Safari / na iPhone – zmeny sa hneď uložia na Macu)');
+    let canEdit = pre.edit === true;
+    const editRow = h('div', { class: 'share-mode' });
+    const drawMode = () => {
+      editRow.innerHTML = '';
+      const sg = h('div', { class: 'seg' });
+      for (const [v, n] of [[false, 'Iba zobrazenie'], [true, 'Aj úpravy']]) sg.append(h('button', { class: canEdit === v ? 'on' : '', onclick: () => { canEdit = v; drawMode(); } }, n));
+      editRow.append(sg, h('p', { class: 'note-s' }, canEdit
+        ? (scope === 'all' ? 'Odkaz otvorí celý editor v Safari / na iPhone – zmeny sa hneď uložia na Macu.' : 'Odkaz otvorí editor iba pre ' + (scope === 'day' ? 'tento deň' : scope === 'scene' ? 'túto scénu' : 'dispozície') + ' – zmeny sa hneď uložia na Macu, zvyšok scenára ostane nedotknutý.')
+        : 'Iba na čítanie – mení sa naživo podľa scenára na Macu.'));
+    };
     const pickRow = h('div', {});
     const drawPick = () => {
       [...seg.children].forEach((x) => x.classList.toggle('on', x.dataset.v === scope));
@@ -2477,7 +2520,7 @@
       if (scope === 'day') pickRow.append(daySel);
       if (scope === 'scene') pickRow.append(sceneSel);
       if (scope === 'dispo') pickRow.append(h('p', { class: 'note-s' }, 'Dispozície pre štáb – program dní, štáb, autá, ubytovanie a kontakty. Iba na čítanie, bez textov scén; menia sa naživo.'));
-      editRow.hidden = scope !== 'all';
+      drawMode();
     };
     for (const [v, n] of [['all', 'Celý scenár'], ['day', 'Deň'], ['scene', 'Scéna'], ['dispo', 'Dispozície']]) seg.append(h('button', { 'data-v': v, onclick: () => { scope = v; drawPick(); } }, n));
     const titleOf = (sc, id) => {
@@ -2507,7 +2550,7 @@
         const copy = (u, what) => Host.copy({ text: u }).then(() => toast(`Odkaz (${what}) skopírovaný.`));
         list.append(h('div', { class: 'share-it' },
           h('div', { class: 'share-h' },
-            h('div', {}, h('div', { class: 'share-k' }, sh.scope === 'all' ? (sh.edit ? 'CELÝ SCENÁR · ÚPRAVY' : 'CELÝ SCENÁR · IBA ČÍTANIE') : sh.scope === 'day' ? 'DEŇ' : sh.scope === 'dispo' ? 'DISPOZÍCIE' : 'SCÉNA'), h('b', {}, titleOf(sh.scope, sh.id) || sh.title || '—')),
+            h('div', {}, h('div', { class: 'share-k' }, ({ all: 'CELÝ SCENÁR', day: 'DEŇ', scene: 'SCÉNA', dispo: 'DISPOZÍCIE' }[sh.scope] || '') + (sh.edit ? ' · ÚPRAVY' : ' · IBA ČÍTANIE')), h('b', {}, titleOf(sh.scope, sh.id) || sh.title || '—')),
             h('div', { class: 'btns' },
               www ? h('button', { class: 'pri', onclick: () => copy(www, 'internet') }, ico('copy', 'Internet')) : null,
               lan ? h('button', { class: www ? '' : 'pri', onclick: () => copy(lan, 'Wi‑Fi') }, ico('copy', 'Wi‑Fi')) : null,
@@ -2528,7 +2571,7 @@
       try {
         if (scope === 'dispo' && !doc.dispo) { RDDisp.ensure(doc); dirty = true; }
         if (dirty) await save();
-        const sh = await Host.shareCreate({ scope, id, edit: scope === 'all' && edit.checked, title: titleOf(scope, id) });
+        const sh = await Host.shareCreate({ scope, id, edit: canEdit, title: titleOf(scope, id) });
         st = await Host.shareStatus(); drawList(); drawNet();
         const u = best(sh); await Host.copy({ text: u }).catch(() => {});
         toast('Odkaz vytvorený a skopírovaný.');
@@ -2537,7 +2580,7 @@
     } }, ico('share', 'Vytvoriť odkaz'));
     if (!st.saved) box.append(h('p', { class: 'err' }, 'Scenár ešte nie je uložený v knižnici – urobte v ňom zmenu a otvorte Zdieľať znova.'));
     box.append(
-      h('p', { class: 'note-s' }, 'Odkaz otvoríte v Safari na iPhone/iPade alebo v ľubovoľnom prehliadači – bez inštalácie. Deň, scéna a dispozície sa zdieľajú iba na čítanie a menia sa naživo podľa scenára na Macu.'),
+      h('p', { class: 'note-s' }, 'Odkaz otvoríte v Safari na iPhone/iPade alebo v ľubovoľnom prehliadači – bez inštalácie. Pri každom odkaze zvolíte, či ho možno iba prezerať, alebo aj upravovať.'),
       h('div', { class: 'share-new' }, seg, pickRow, editRow, h('div', { class: 'btns' }, create)),
       net, h('h3', {}, 'Odkazy tohto scenára'), list);
     drawPick(); drawNet(); drawList();
@@ -2660,7 +2703,7 @@
           h('button', { class: 'pri', onclick: async () => { prefs.groqKey = key.value.trim(); prefs.groqModel = model.value || window.RDAI.DEFAULT_MODEL; await Host.prefSet({ key: 'groq', value: { key: prefs.groqKey, model: prefs.groqModel } }); toast('Uložené.'); closeDialog(); } }, 'Uložiť'))),
       h('div', { class: 'card' }, h('h3', {}, 'Claude'),
         h('p', { class: 'note-s' }, 'Claude sa nepripája cez API (nič neplatíte). Tlačidlo Claude skopíruje scenár s pokynmi; odpoveď vložíte späť. So skillom „rundown-scenar“ vám Claude pripraví rovno súbor .rundown.')),
-      h('div', { class: 'card' }, h('h3', {}, 'O aplikácii'), h('p', { class: 'note-s' }, `Rundown Companion${window.RD_APP ? ' ' + window.RD_APP.version + ' (build ' + window.RD_APP.build + ')' : ''} · formát ${RD.FORMAT} v${RD.VERSION} · ${Host.kind === 'mac' ? 'Mac' : Host.kind === 'ios' ? 'iPhone/iPad' : 'prehliadač'}`),
+      h('div', { class: 'card' }, h('h3', {}, 'O aplikácii'), h('p', { class: 'note-s' }, `Rundown Companion${window.RD_APP ? ' ' + window.RD_APP.version + ' (build ' + window.RD_APP.build + ')' : ''} · formát ${RD.FORMAT} v${RD.VERSION} · ${Host.kind === 'mac' ? (WIN ? 'Windows' : 'Mac') : Host.kind === 'ios' ? 'iPhone/iPad' : 'prehliadač'}`),
         h('p', { class: 'note-s' }, 'Vývojár: ', h('b', {}, 'CREATIVISION s.r.o.'), ' · ', h('a', { href: 'mailto:domansky@creativision.sk', onclick: (e) => { e.preventDefault(); Host.openUrl({ url: 'mailto:domansky@creativision.sk?subject=' + encodeURIComponent('Rundown Companion' + (window.RD_APP ? ' ' + window.RD_APP.version : '')) }); } }, 'domansky@creativision.sk')),
         Host.kind === 'ios' ? h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: (e) => { e.currentTarget.disabled = true; iosCheckUpdate(true).finally(() => { e.currentTarget && (e.currentTarget.disabled = false); }); } }, ico('import', 'Skontrolovať aktualizácie'))) : null)));
     loadModels();
@@ -2692,7 +2735,7 @@
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') { e.preventDefault(); save(); }
     if (e.key === 'Escape') { closeDialog(); document.querySelectorAll('.menu,.lightbox').forEach((m) => m.remove()); }
   });
-  document.addEventListener('click', (e) => { const a = e.target.closest && e.target.closest('.rt a, .links a'); if (a && (e.metaKey || !a.closest('.rt'))) { e.preventDefault(); Host.openUrl({ url: a.getAttribute('href') }); } });
+  document.addEventListener('click', (e) => { const a = e.target.closest && e.target.closest('.rt a, .links a'); if (a && (e.metaKey || e.ctrlKey || !a.closest('.rt'))) { e.preventDefault(); Host.openUrl({ url: a.getAttribute('href') }); } });
 
   // commands from the native menu (Mac) / toolbar (iOS)
   const CMD = { check: openCheck, claude: () => openClaude(curDay() ? curDay().id : ''), export: openExport, pdf: () => exportPdf({ logs: hasLogs() }), docx: () => exportDocx({ logs: hasLogs() }),
@@ -2716,12 +2759,19 @@
     if (!data || !data.text) { let sh = (data && data.show) || ''; try { sh = sh || localStorage.getItem('rd.show') || ''; } catch (_) {} if (sh) doc.show = sh; addDefaultHosts(doc); try { const c = localStorage.getItem(colorKey(doc.show)); if (c) doc.color = c; } catch (_) {} }
     hist.length = 0; lastSnap = JSON.stringify(doc);
     view = doc.days.some((d) => d.blocks.length) ? doc.days[0].id : 'head';
-    if (innerWidth <= 900) document.body.classList.add('noside');
+    // a shared link that may edit only one day / scene / the dispozície: open right there, without the rest of the scenario
+    const sc = data && data.scope && data.scope !== 'all' ? data.scope : '';
+    document.body.classList.toggle('rscope', !!sc);
+    if (sc === 'dispo') view = 'dispo';
+    else if (sc && doc.days[0]) view = doc.days[0].id;
+    if (innerWidth <= 900 || sc) document.body.classList.add('noside');
     render();
+    if (sc === 'scene' && data.id) go(view, data.id);
     $('saveState').textContent = data && data.text ? 'Uložené' : '';
   }
 
   try { applyTheme(localStorage.getItem('rd.theme') || 'auto'); } catch (_) {}
+  if (WIN) { document.body.classList.add('win'); for (const el of document.querySelectorAll('[title]')) el.title = wtx(el.title); }
   window.App = { get doc() { return doc; }, cmd: (n) => CMD[n] && CMD[n](), start, render };
   icons();
   (async () => {
