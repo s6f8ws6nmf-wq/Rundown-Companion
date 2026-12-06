@@ -5,8 +5,8 @@
   --line:#e5e7eb; --line2:#eef0f3; --line3:#d6dae1; --bar:rgba(255,255,255,.82);
   --acc:#5b5bd6; --acc-d:#4a4ac4; --acc-s:#eef0ff; --acc-t:#8b8be6;
   --red:#dc2626; --red-s:#fef2f2;
-  --A:#0ea5e9; --B:#f97316; --C:#22c55e; --D:#a855f7; --tmz:#7c3aed; --band:#B01C1C; --note:#6B7280;
-  --A-s:#f0f9ff; --B-s:#fff7ed; --C-s:#f0fdf4; --D-s:#faf5ff; --tmz-s:#f5f3ff; --band-s:rgba(176,28,28,.07); --note-s:rgba(107,114,128,.09);
+  --A:#0ea5e9; --B:#f97316; --C:#22c55e; --D:#a855f7; --tmz:#7c3aed; --band:#B01C1C; --note:#6B7280; --slate:#F5C400;
+  --A-s:#f0f9ff; --B-s:#fff7ed; --C-s:#f0fdf4; --D-s:#faf5ff; --tmz-s:#f5f3ff; --band-s:rgba(176,28,28,.07); --note-s:rgba(107,114,128,.09); --slate-s:rgba(245,196,0,.16);
   --merge:#f1f5f9; --chip-on:#0f172a; --chip-on-ink:#fff; --fmt:#111827; --toast:#0f172a; --logo:#0f172a; --ph:linear-gradient(135deg,#eef0ff,#f8fafc);
   --r:14px; --shadow:0 1px 2px rgba(15,23,42,.04),0 2px 8px rgba(15,23,42,.04); --pop:0 12px 36px rgba(15,23,42,.16);
   --safe-t:env(safe-area-inset-top,0px); --safe-b:env(safe-area-inset-bottom,0px);
@@ -216,6 +216,16 @@ body.noside #side{display:none}
 .blk.note .L{background:linear-gradient(90deg,var(--note-s),transparent 70%)}
 .blk.band .L,.blk.note .L{border-radius:10px 0 0 10px}
 .tmzb.bandb{background:var(--band)} .tmzb.noteb{background:var(--note)}
+/* klapka (yellow, from Timecode Logger KLAPKA logs) – dark text on the yellow badge */
+.blk.slate{border-left:4px solid var(--slate)}
+.blk.slate .L{background:linear-gradient(90deg,var(--slate-s),transparent 70%);border-radius:10px 0 0 10px}
+.tmzb.slateb{background:var(--slate);color:#1a1a1a}
+.blk .time.tc{width:9.5em;font-variant-numeric:tabular-nums}
+.so.slate .dot{background:var(--slate)}
+/* scene cancelled during the shoot (Timecode Logger, status 'cut') – stays, grey */
+.blk.cut{opacity:.55;filter:grayscale(1)}
+.blk.cut .title{text-decoration:line-through}
+.cutb{background:#6B7280;color:#fff;font-size:10.5px;font-weight:700;padding:2px 8px;border-radius:20px;letter-spacing:.5px}
 
 .ins{height:18px;position:relative;z-index:4;margin:-4px 0;display:flex;align-items:center;justify-content:center}
 .ins:before{content:"";position:absolute;left:8px;right:8px;top:50%;border-top:2px dashed var(--acc-t);opacity:0;transition:opacity .15s}

@@ -11,6 +11,10 @@ macOS 11.7 Big Sur → Electron 32.3.3. iPhone/iPad iOS 16+, sideload cez Sidelo
   projekt `season`/`episode` (`epCode` → S03E05 / SxxExx), postavy `host` (moderátor, pamätá sa v localStorage `rd.hosts.<RELÁCIA>`), `videos`,
   `m` na zlučovanie (novší vyhráva), `toText`/`fromText` (textový formát pre Clauda/Groq), `checks`.
   **Kópia je v Timecode Loggeri (`src/rundown-model.js`) – pri zmene formátu skopírovať.**
+- Blok `slate` = KLAPKA (žltá `#F5C400`, Nastavenia › Farby blokov): `tc`, `title`, `cams`, `text` (poznámka), `src` (id zápisu v TC Loggeri),
+  `fromLogger`. Vkladá ho Timecode Logger za scénu, kde sa klapka zalogovala; v PDF/Worde jeden žltý riadok.
+- Z Timecode Loggera: `status 'cut'` = scéna zrušená na výrobe (sivá, prečiarknutá, štítok ZRUŠENÁ – ostáva), pole `fields {id:'tcl-chg',
+  label:'ZMENA NA VÝROBE'}` (čo sa zmenilo), `fromLogger` (nová scéna z výroby), `log`, `prod`. Nikdy nemazať.
 - Fotky: `media[].crop = {r (pomer, 0 = celá), x, y (0–1 posun), z (priblíženie)}`, bez `crop` = automaticky (`RD.cropOf`: 1 fotka celá,
   viac = 110:76 zo stredu). `RD.cropRect` = výrez v pixeloch (docx canvas); v appke/PDF CSS cover + object-position + scale (rovnaký výsledok).
 - Dispozície: `web/disp.js` (`RDDisp`) – `p.dispo` (`normDispo` v model.js): hlavička, kontakty, základňa, dni (`dayId` = deň scenára

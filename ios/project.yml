@@ -17,8 +17,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: sk.creativision.rundown
         PRODUCT_NAME: RundownCompanion
-        MARKETING_VERSION: "1.4.16"
-        CURRENT_PROJECT_VERSION: "31"
+        MARKETING_VERSION: "1.4.17"
+        CURRENT_PROJECT_VERSION: "32"
         TARGETED_DEVICE_FAMILY: "1,2"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         SWIFT_VERSION: "5.0"

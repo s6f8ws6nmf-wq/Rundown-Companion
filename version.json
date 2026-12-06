@@ -1,10 +1,10 @@
 {
- "version": "1.4.16",
- "notes": "• Nové tlačidlo play pri videách postáv – plný červený kruh s veľkým zaobleným trojuholníkom (appka aj PDF)",
+ "version": "1.4.17",
+ "notes": "• Nový blok KLAPKA (žltý, farba v Nastaveniach) – klapky z Timecode Loggera sa samy vložia do scenára\n• Scéna zrušená na výrobe (Timecode Logger) ostáva sivá a prečiarknutá",
  "ios": {
-  "version": "1.4.16",
-  "build": 31,
+  "version": "1.4.17",
+  "build": 32,
   "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-  "notes": "Nové tlačidlo play pri videách postáv (appka aj PDF)."
+  "notes": "Nový blok KLAPKA (žltý) – klapky z Timecode Loggera v scenári. Zrušená scéna ostáva sivá."
  }
 }

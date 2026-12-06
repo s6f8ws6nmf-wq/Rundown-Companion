@@ -279,6 +279,11 @@
         }
         if (b.type === 'merge') { rows.push(row([cell(W, para(run('ZLÚČENIE ŠTÁBU', { b: true, color: 'FFFFFF', sz: 20 }), { after: 0 }), { span: 2, fill: DARK })])); continue; }
         const BC = (k) => RD.blockColor(k).slice(1), BT = (k, f) => RD.tint(RD.blockColor(k), f).slice(1);
+        if (b.type === 'slate') {
+          const tech = RD.techSummary(b), tx = RD.htmlToText(b.text || '').trim();
+          rows.push(row([cell(W, para(run('KLAPKA  ', { b: true, sz: 18 }) + (b.tc ? run(b.tc + '  ', { b: true, sz: 18 }) : '') + (b.title && b.title !== 'KLAPKA' ? run(b.title + '  ', { sz: 18 }) : '') + (tech ? run(tech + '  ', { sz: 16, color: '444444' }) : '') + (tx ? run(tx, { sz: 18 }) : ''), { after: 0 }), { span: 2, fill: BT('slate', 0.82) })]));
+          continue;
+        }
         if (b.type === 'band') {
           rows.push(row([cell(W, para(run(b.title, { b: true, color: 'FFFFFF', sz: 22 }), { align: 'center', after: 0 }), { span: 2, fill: b.color === 'navy' ? NAVY : b.color === 'grey' ? DARK : BC('band') })]));
           const ph = b.media.filter((m) => m.kind === 'photo');

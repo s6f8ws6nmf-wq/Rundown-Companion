@@ -1,7 +1,7 @@
 {
   "name": "rundown-companion",
   "productName": "Rundown Companion",
-  "version": "1.4.16",
+  "version": "1.4.17",
   "description": "Písanie scenárov pre reality TV – companion k Timecode Loggeru",
   "main": "main.js",
   "author": "CREATIVISION s. r. o. <info@creativision.sk>",

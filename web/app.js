@@ -230,7 +230,7 @@
       for (const b of d.blocks) {
         const info = map.get(b.id);
         const dot = h('span', { class: 'dot', style: info && info.inside && b.crew && RD.CREW_COLORS[b.crew] ? `background:${RD.CREW_COLORS[b.crew]}` : '' });
-        const label = b.type === 'split' || b.type === 'merge' ? (b.title || RD.BLOCK_TYPES[b.type].short) : b.type === 'band' ? b.title : (b.time ? b.time + ' ' : '') + (b.title || '(bez názvu)');
+        const label = b.type === 'split' || b.type === 'merge' ? (b.title || RD.BLOCK_TYPES[b.type].short) : b.type === 'band' ? b.title : b.type === 'slate' ? 'KLAPKA' + (b.tc ? ' ' + b.tc : '') : (b.time ? b.time + ' ' : '') + (b.title || '(bez názvu)');
         outs.append(h('div', { class: 'so ' + b.type, title: label, onclick: () => go(d.id, b.id) }, b.type === 'split' || b.type === 'merge' || b.type === 'band' ? null : dot, label));
       }
       days.append(h('div', { class: 'sday' }, h('div', { class: 'sdayh' }, h('button', { class: 'sv' + (view === d.id ? ' on' : ''), onclick: () => go(d.id) }, d.label || 'DEŇ', h('small', {}, d.title ? d.title : '')), h('button', { class: 'ib smore', title: 'Deň – posunúť, vymazať…', onclick: (e) => dayMenu(e, d) }, ico('more'))), outs));
@@ -478,11 +478,12 @@
     const cls = ['blk', b.type];
     if (inside && b.crew && (b.type === 'scene' || b.type === 'tmz')) cls.push('crew-' + b.crew);
     if (b.type === 'band') cls.push('c-' + (b.color || 'red'));
+    if (b.status === 'cut') cls.push('cut');
     if (active === b.id) cls.push('act');
     const el = h('div', { class: cls.join(' '), 'data-id': b.id, onmousedown: () => setActive(b.id) });
     el.append(tools(d, b));
     const title = (ph) => h('input', { class: 'title', value: b.title, placeholder: ph, spellcheck: 'true', oninput: (e) => {
-      const t = e.target; if (b.type === 'scene' || b.type === 'tmz' || b.type === 'band') { const c = t.selectionStart; t.value = t.value.toLocaleUpperCase('sk'); t.setSelectionRange(c, c); }
+      const t = e.target; if (b.type === 'scene' || b.type === 'tmz' || b.type === 'band' || b.type === 'slate') { const c = t.selectionStart; t.value = t.value.toLocaleUpperCase('sk'); t.setSelectionRange(c, c); }
       b.title = t.value; commit(b);
     } });
 
@@ -492,10 +493,12 @@
     // scene / playout / pás (červený) / poznámka (sivá) – all with the same fields; colours in Nastavenia › Farby blokov
     const crewBadge = inside && b.crew ? h('span', { class: 'crewbadge' }, RD.crewLabel(b.crew) + (crewOf(info, b.crew) && crewOf(info, b.crew).name ? ' · ' + crewOf(info, b.crew).name : '')) : null;
     const L = h('div', { class: 'L' },
-      h('div', { class: 'thead' }, b.type === 'tmz' ? h('span', { class: 'tmzb' }, 'PLAYOUT') : b.type === 'band' ? h('span', { class: 'tmzb bandb' }, 'PÁS') : b.type === 'note' ? h('span', { class: 'tmzb noteb' }, 'POZNÁMKA') : null,
+      h('div', { class: 'thead' }, b.type === 'tmz' ? h('span', { class: 'tmzb' }, 'PLAYOUT') : b.type === 'band' ? h('span', { class: 'tmzb bandb' }, 'PÁS') : b.type === 'note' ? h('span', { class: 'tmzb noteb' }, 'POZNÁMKA') : b.type === 'slate' ? h('span', { class: 'tmzb slateb' }, 'KLAPKA') : null,
+        b.status === 'cut' ? h('span', { class: 'cutb', title: 'Scéna bola na výrobe zrušená (Timecode Logger) – ostáva v scenári' }, 'ZRUŠENÁ') : null,
+        b.type === 'slate' ? h('input', { class: 'time tc', value: b.tc || '', placeholder: 'TC', title: 'Timecode klapky', oninput: (e) => { b.tc = e.target.value.trim(); commit(b); } }) : null,
         h('input', { class: 'time', value: b.time, placeholder: 'čas', title: 'Čas (voliteľné), napr. 16:00', oninput: (e) => { b.time = e.target.value.trim(); commit(b); } }),
-        title(b.type === 'tmz' ? 'ČO SA HRÁ Z PLAYOUTU' : b.type === 'band' ? 'STOPTRIK / PREDTÝM – POTOM…' : b.type === 'note' ? 'Nadpis (voliteľný)' : 'NÁZOV SCÉNY'), crewBadge),
-      (() => { const t = rt(b.text, (v) => { b.text = v; commit(b, { side: false }); }, b.type === 'tmz' ? 'Čo púšťame z playoutu a kedy…' : b.type === 'note' ? 'Text poznámky…' : b.type === 'band' ? 'Čo sa deje (voliteľné)…' : 'Čo sa v scéne deje – priebeh, repliky, otázky…'); t.classList.add('scenetext'); return t; })(),
+        title(b.type === 'tmz' ? 'ČO SA HRÁ Z PLAYOUTU' : b.type === 'slate' ? 'KLAPKA' : b.type === 'band' ? 'STOPTRIK / PREDTÝM – POTOM…' : b.type === 'note' ? 'Nadpis (voliteľný)' : 'NÁZOV SCÉNY'), crewBadge),
+      (() => { const t = rt(b.text, (v) => { b.text = v; commit(b, { side: false }); }, b.type === 'tmz' ? 'Čo púšťame z playoutu a kedy…' : b.type === 'note' ? 'Text poznámky…' : b.type === 'slate' ? 'Poznámka ku klapke…' : b.type === 'band' ? 'Čo sa deje (voliteľné)…' : 'Čo sa v scéne deje – priebeh, repliky, otázky…'); t.classList.add('scenetext'); return t; })(),
       subFields(d, b),
       mediaEl(d, b, true));
     const R = h('div', { class: 'R' });
@@ -2647,10 +2650,10 @@
   function applyBlockColors(o) {
     RD.setBlockColors(o);
     const st = document.documentElement.style, rgba = (c, a) => `rgba(${[1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)).join(',')},${a})`;
-    for (const k of ['tmz', 'band', 'note']) {
+    for (const k of ['tmz', 'band', 'note', 'slate']) {
       const c = RD.blockColor(k), def = c === RD.BLOCK_COLORS[k];
       if (def && k === 'tmz') { st.removeProperty('--tmz'); st.removeProperty('--tmz-s'); continue; }
-      st.setProperty('--' + k, c); st.setProperty('--' + k + '-s', rgba(c, k === 'band' ? 0.08 : 0.1));
+      st.setProperty('--' + k, c); st.setProperty('--' + k + '-s', rgba(c, k === 'band' ? 0.08 : k === 'slate' ? 0.16 : 0.1));
     }
   }
   function blockColorsCard() {
@@ -2659,10 +2662,10 @@
       card.innerHTML = '';
       const cur = prefs.blockColors || {};
       const save = (k, v) => { prefs.blockColors = Object.assign({}, prefs.blockColors, { [k]: v }); if (!v) delete prefs.blockColors[k]; Host.prefSet({ key: 'blockColors', value: prefs.blockColors }); applyBlockColors(prefs.blockColors); draw(); if (view !== 'dispo') renderMain(); };
-      card.append(h('h3', {}, 'Farby blokov'), h('p', { class: 'note-s' }, 'Farba PLAYOUTU, PÁSU a POZNÁMKY v scenári – v aplikácii aj v exporte PDF a Word. Platí na tomto zariadení.'),
-        h('div', { class: 'bcols' }, [['tmz', 'Playout'], ['band', 'Pás'], ['note', 'Poznámka']].map(([k, n]) => h('label', { class: 'bcol' },
+      card.append(h('h3', {}, 'Farby blokov'), h('p', { class: 'note-s' }, 'Farba PLAYOUTU, PÁSU, POZNÁMKY a KLAPKY v scenári – v aplikácii aj v exporte PDF a Word. Platí na tomto zariadení.'),
+        h('div', { class: 'bcols' }, [['tmz', 'Playout'], ['band', 'Pás'], ['note', 'Poznámka'], ['slate', 'Klapka']].map(([k, n]) => h('label', { class: 'bcol' },
           h('input', { type: 'color', value: RD.blockColor(k).toLowerCase(), onchange: (e) => save(k, e.target.value) }),
-          h('span', { class: 'tmzb', style: `background:${RD.blockColor(k)}` }, n.toUpperCase()),
+          h('span', { class: 'tmzb', style: `background:${RD.blockColor(k)}` + (k === 'slate' ? ';color:#1a1a1a' : '') }, n.toUpperCase()),
           cur[k] ? h('button', { class: 'lnk', title: 'Pôvodná farba', onclick: (e) => { e.preventDefault(); save(k, ''); } }, 'pôvodná') : null))));
     };
     draw();
