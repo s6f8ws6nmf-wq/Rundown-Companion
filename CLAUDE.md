@@ -100,3 +100,7 @@ macOS 11.7 Big Sur → Electron 32.3.3. iPhone/iPad iOS 16+, sideload cez Sidelo
 - Priečinok projektov (Mac/Windows): pref `projectsDir` (Nastavenia › Priečinok projektov, `projDirCard`) > iCloud > Dokumenty; ipc `rd:projDir/projDirPick/projDirReset`,
   pri zmene `copyMissing` (iba .rundown/.json, neprepisuje, nemaže), koreň cloudu bez scenárov → podpriečinok „Rundown Companion“, udalosť `projdir`
   → app.js `CLOUD` (texty iCloud → „priečinok projektov“). Test bez dialógov: `RDC_PICK_DIR` (+ automaticky Skopírovať).
+- Poslať knižnicu: `.rundownlib` = ZIP (vlastný zipMake/zipRead v main.js cez zlib, UTF-8 mená) s `rundown-library.json` (manifest) + `<RELÁCIA>/…` (.rundown, adresar.json).
+  ipc `rd:libExport` (save dialog, Plocha) / `rd:libImport` (base64) → `importLib`: rovnaké id scenára = `RD.merge`, adresar.json = `mergeDir`, inak nové súbory;
+  dvojklik/argv/open-file → `openLibFile` → udalosť `libImported`. UI: Projekty › Poslať knižnicu / Pridať prijatú knižnicu, drop .rundownlib.
+  Asociácia: Info.extra.plist (UTI sk.creativision.rundownlib), windows.iss (HKCU .rundownlib; súbor s BOM kvôli diakritike). iOS zatiaľ nie.

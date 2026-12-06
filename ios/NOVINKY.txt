@@ -1,3 +1,6 @@
+Verzia 1.4.12 (build 27)
+• Drobné úpravy
+
 Verzia 1.4.11 (build 26)
 • Drobné úpravy textov
 

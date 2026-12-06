@@ -37,3 +37,6 @@ Iný cloud (Nextcloud, OneDrive, Dropbox, Google Drive…): Nastavenia › Prie�
 ## Claude
 Claude sa nepripája cez API. V appke tlačidlo **Claude** skopíruje scenár s pokynmi, odpoveď sa vloží späť.
 Skill `skills/rundown-scenar` (zip v `dist-skill/`) naučí Clauda písať rovno súbor `.rundown`.
+
+## Poslať knižnicu
+Projekty › vyberte knižnicu › **Poslať knižnicu** → súbor `.rundownlib` (celá relácia: scenáre + adresár). Príjemca ho otvorí dvojklikom (Mac aj Windows) alebo Projekty › Pridať prijatú knižnicu.

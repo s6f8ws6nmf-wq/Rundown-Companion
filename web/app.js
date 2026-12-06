@@ -2278,6 +2278,7 @@
     page.append(h('div', { class: 'arc-head' }, h('div', {}, h('h2', {}, 'Projekty'), h('p', { class: 'note-s' }, 'Knižnica = relácia (NA NOŽE, HOTEL SK…), v nej scenáre jednotlivých epizód. Všetko je v priečinku projektov (Nastavenia › Priečinok projektov).')),
       h('div', { class: 'btns' },
         h('button', { onclick: async () => { const r = await ask('Nová knižnica (relácia)', [{ label: 'Názov relácie', ph: 'napr. HOTEL SK' }]); if (!r || !r[0]) return; try { await Host.libCreate({ name: r[0].toUpperCase() }); libSel = r[0].toUpperCase(); load(); } catch (e) { toast(e.message); } } }, ico('plus', 'Nová knižnica')),
+        Host.libImport ? h('button', { title: 'Otvoriť knižnicu, ktorú vám niekto poslal (.rundownlib)', onclick: () => { const p = h('input', { type: 'file', accept: '.rundownlib', hidden: true }); p.addEventListener('change', () => { if (p.files[0]) receiveLibrary(p.files[0]); p.remove(); }); document.body.append(p); p.click(); } }, ico('import', 'Pridať prijatú knižnicu')) : null,
         h('button', { onclick: () => Host.libReveal({}) }, ico('folder', 'Vo Finderi')))),
       h('div', { class: 'proj-wrap' }, libs, h('div', { class: 'proj-right' }, q, files)));
     let tree = [];
@@ -2294,6 +2295,7 @@
       if (!l) { files.append(h('div', { class: 'empty' }, 'Vyberte knižnicu vľavo.')); return; }
       files.append(h('div', { class: 'proj-libh' }, h('h3', {}, l.name),
         h('button', { class: 'pri', onclick: () => newScenario(l.name) }, ico('plus', 'Nový scenár')),
+        l.path && Host.libExport ? h('button', { title: 'Celá knižnica v jednom súbore (.rundownlib) – pošlite ho mailom, AirDropom, cez USB; otvorí sa na Macu aj vo Windows', onclick: () => sendLibrary(l) }, ico('share', 'Poslať knižnicu')) : null,
         l.path ? h('button', { onclick: () => Host.libReveal({ path: l.path }) }, ico('folder')) : null));
       const shown = l.files.filter((it) => !projQuery || f([it.title, it.name, it.ep].join(' ')).includes(f(projQuery)));
       if (!shown.length) files.append(h('div', { class: 'empty' }, l.files.length ? 'Nič sa nenašlo.' : 'Knižnica je prázdna – založte nový scenár.'));
@@ -2469,7 +2471,31 @@
     step1();
   }
   // import: first what and where (scenár do tohto scenára / do archívu, alebo dispozície do tejto relácie)
+  // ---------- a whole library in one file (.rundownlib): send / receive ----------
+  async function sendLibrary(l) {
+    if (dirty) await save();
+    try {
+      const r = await Host.libExport({ path: l.path }); if (!r) return;
+      dialog('Knižnica pripravená na poslanie', h('div', {},
+        h('p', {}, h('b', {}, `${r.name}`), ` – ${r.scenarios} ${r.scenarios === 1 ? 'scenár' : r.scenarios < 5 ? 'scenáre' : 'scenárov'}, ${(r.size / 1e6).toFixed(1).replace('.', ',')} MB`),
+        h('p', { class: 'note-s' }, 'Súbor je označený v priečinku. Pošlite ho mailom, AirDropom, cez WeTransfer alebo USB. Príjemca ho otvorí dvojklikom (Mac aj Windows, Rundown Companion 1.4.12+) alebo cez Import – knižnica sa mu pridá do projektov. Ak ju už má, scenáre sa zlúčia (novšie zmeny vyhrajú), nič sa nezmaže.'),
+        h('code', { class: 'note-s', style: 'word-break:break-all' }, r.path),
+        h('div', { class: 'btns', style: 'margin-top:12px' }, h('button', { onclick: () => Host.copy({ text: r.path }).then(() => toast('Cesta skopírovaná.')) }, ico('copy', 'Kopírovať cestu')), h('button', { class: 'pri', onclick: closeDialog }, 'Hotovo'))));
+    } catch (e) { toast(e.message); }
+  }
+  async function receiveLibrary(file) {
+    if (!Host.libImport) { toast('Knižnicu otvoríte v aplikácii pre Mac alebo Windows.'); return; }
+    try {
+      const r = await Host.libImport({ base64: Host.b64(new Uint8Array(await file.arrayBuffer())) });
+      if (r) libReceived(r);
+    } catch (e) { toast('Knižnicu sa nepodarilo pridať: ' + e.message); }
+  }
+  function libReceived(r) {
+    libSel = r.name; go('projects');
+    toast(`Knižnica „${r.name}“ pridaná: ${r.added} nových scenárov` + (r.merged ? `, ${r.merged} zlúčených` : '') + '.');
+  }
   function askImport(file) {
+    if (file && /\.rundownlib$/i.test(file.name)) { receiveLibrary(file); return; }
     const xl = file && /\.(xlsx|xlsm|xls)$/i.test(file.name);
     const big = (title, sub, fn, off) => h('button', { onclick: fn, disabled: !!off }, h('b', {}, title), h('small', {}, sub));
     dialog('Import – čo a kam importujete?', h('div', {}, file ? h('p', { class: 'note-s' }, `Súbor: ${file.name}`) : null, h('div', { class: 'exp' },
@@ -2744,7 +2770,7 @@
   $('btnImport').addEventListener('click', () => askImport());
   // drop a document anywhere on the window
   document.addEventListener('dragover', (e) => { if (e.dataTransfer && [...e.dataTransfer.types].includes('Files')) e.preventDefault(); });
-  document.addEventListener('drop', (e) => { const f = e.dataTransfer && e.dataTransfer.files[0]; if (!f || e.target.closest('.drop')) return; e.preventDefault(); if (/\.(pdf|docx|pages|txt|md|rtf|rundown|json|xlsx|xlsm)$/i.test(f.name)) askImport(f); });
+  document.addEventListener('drop', (e) => { const f = e.dataTransfer && e.dataTransfer.files[0]; if (!f || e.target.closest('.drop')) return; e.preventDefault(); if (/\.(pdf|docx|pages|txt|md|rtf|rundown|rundownlib|json|xlsx|xlsm)$/i.test(f.name)) askImport(f); });
   $('btnSettings').addEventListener('click', openSettings);
   if (Host.kind === 'remote') document.body.classList.add('remote');
   if (Host.shareCreate) { $('btnShare').hidden = false; $('btnShare').addEventListener('click', () => openShare()); }
@@ -2770,6 +2796,7 @@
     catch (_) {}
   });
   Host.on('open', (data) => start(data));
+  Host.on('libImported', (r) => libReceived(r));
   // the projects folder changed (Nastavenia) – texts (iCloud / priečinok projektov), library and archive follow
   Host.on('projdir', (i) => { CLOUD = !!(i && i.icloud); renderSide(); if (view === 'projects') renderMain(); });
   // Mac: download of a new version (progress from main.js)

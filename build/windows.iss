@@ -1,4 +1,4 @@
-; Rundown Companion – Windows installer (Inno Setup 6). Built by .github/workflows/release.yml:
+﻿; Rundown Companion – Windows installer (Inno Setup 6). Built by .github/workflows/release.yml:
 ;   ISCC /DAppVersion=1.4.10 /DSrcDir=<packaged app> /DOutDir=out /DLangFile=<Slovak.isl or Czech.isl> build\windows.iss
 ; Per-user install (no admin): %LOCALAPPDATA%\Programs\Rundown Companion – the app updates itself there.
 #ifndef AppVersion
@@ -56,6 +56,11 @@ Root: HKCU; Subkey: "Software\Classes\.rundown"; ValueType: string; ValueName: "
 Root: HKCU; Subkey: "Software\Classes\RundownCompanion.Scenar"; ValueType: string; ValueName: ""; ValueData: "Scenár Rundown Companion"; Flags: uninsdeletekey
 Root: HKCU; Subkey: "Software\Classes\RundownCompanion.Scenar\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\Rundown Companion.exe,0"
 Root: HKCU; Subkey: "Software\Classes\RundownCompanion.Scenar\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\Rundown Companion.exe"" ""%1"""
+
+Root: HKCU; Subkey: "Software\Classes\.rundownlib"; ValueType: string; ValueName: ""; ValueData: "RundownCompanion.Kniznica"; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Classes\RundownCompanion.Kniznica"; ValueType: string; ValueName: ""; ValueData: "Knižnica Rundown Companion"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\RundownCompanion.Kniznica\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\Rundown Companion.exe,0"
+Root: HKCU; Subkey: "Software\Classes\RundownCompanion.Kniznica\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\Rundown Companion.exe"" ""%1"""
 
 [Run]
 Filename: "{app}\Rundown Companion.exe"; Description: "Spustiť Rundown Companion"; Flags: nowait postinstall skipifsilent

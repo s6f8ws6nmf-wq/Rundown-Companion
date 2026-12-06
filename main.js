@@ -281,10 +281,11 @@ ipcMain.handle('rd:archiveOpen', (e, { path: f }) => { if (inProjects(f)) openFi
 
 // ---------- files ----------
 async function openDialog(win) {
-  const r = await dialog.showOpenDialog(win, { defaultPath: projectsDir(), properties: ['openFile', 'multiSelections'], filters: [{ name: 'Scenár (.rundown)', extensions: ['rundown', 'json', 'txt'] }] });
+  const r = await dialog.showOpenDialog(win, { defaultPath: projectsDir(), properties: ['openFile', 'multiSelections'], filters: [{ name: 'Scenár alebo knižnica', extensions: ['rundown', 'rundownlib', 'json', 'txt'] }] });
   if (!r.canceled) for (const f of r.filePaths) openFile(f);
 }
 function openFile(f) {
+  if (new RegExp('\\.' + LIBEXT + '$', 'i').test(f)) { if (!BrowserWindow.getAllWindows().length) newWindow(); openLibFile(f); return; }
   for (const st of wins.values()) if (st.file === f) { st.win.show(); st.win.focus(); return; }
   if (/\.txt$/i.test(f)) {                // text from Claude → new scenario
     try {
@@ -540,7 +541,7 @@ ipcMain.handle('rd:shareRevoke', (e, { token }) => getShare().revoke(token));
 ipcMain.handle('rd:shareTunnel', async (e, { on }) => { const sh = getShare(); await sh.start(); return on ? sh.tunnelStart() : sh.tunnelStop(); });
 app.on('will-quit', () => { if (shareSrv) shareSrv.stop(); });
 
-const argFilesOf = (argv) => argv.slice(1).filter((a) => /\.(rundown|txt)$/i.test(a) && fs.existsSync(a));
+const argFilesOf = (argv) => argv.slice(1).filter((a) => /\.(rundown|rundownlib|txt)$/i.test(a) && fs.existsSync(a));
 if (WIN) {
   if (!app.requestSingleInstanceLock()) app.quit();
   app.on('second-instance', (e, argv) => {
@@ -623,4 +624,124 @@ ipcMain.handle('rd:projDirPick', async (e) => {
   return setProjDir(e, dir);
 });
 ipcMain.handle('rd:projDirReset', (e) => setProjDir(e, ''));
+
+// ---------- a whole library (relácia) in one file: <RELÁCIA>.rundownlib = ZIP with the scenarios and adresar.json ----------
+// send it by e-mail / AirDrop / USB; opened on a Mac or PC it is added to the projects (same scenario = merged, newer wins)
+const zlib = require('zlib');
+const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+const crc32 = (b) => { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+function zipMake(entries) {            // [{name, data: Buffer}] → Buffer (deflate, UTF-8 names)
+  const locals = [], cents = []; let off = 0;
+  for (const e of entries) {
+    const name = Buffer.from(e.name, 'utf8'), raw = e.data, comp = zlib.deflateRawSync(raw, { level: 9 }), crc = crc32(raw);
+    const lh = Buffer.alloc(30); lh.writeUInt32LE(0x04034b50, 0); lh.writeUInt16LE(20, 4); lh.writeUInt16LE(0x0800, 6); lh.writeUInt16LE(8, 8);
+    lh.writeUInt32LE(crc, 14); lh.writeUInt32LE(comp.length, 18); lh.writeUInt32LE(raw.length, 22); lh.writeUInt16LE(name.length, 26);
+    const ch = Buffer.alloc(46); ch.writeUInt32LE(0x02014b50, 0); ch.writeUInt16LE(20, 4); ch.writeUInt16LE(20, 6); ch.writeUInt16LE(0x0800, 8); ch.writeUInt16LE(8, 10);
+    ch.writeUInt32LE(crc, 16); ch.writeUInt32LE(comp.length, 20); ch.writeUInt32LE(raw.length, 24); ch.writeUInt16LE(name.length, 28); ch.writeUInt32LE(off, 42);
+    locals.push(lh, name, comp); cents.push(ch, name); off += 30 + name.length + comp.length;
+  }
+  const cd = Buffer.concat(cents), end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(entries.length, 8); end.writeUInt16LE(entries.length, 10); end.writeUInt32LE(cd.length, 12); end.writeUInt32LE(off, 16);
+  return Buffer.concat([...locals, cd, end]);
+}
+function zipRead(buf) {                // → [{name, data}]
+  let e = buf.length - 22; while (e >= 0 && buf.readUInt32LE(e) !== 0x06054b50) e--;
+  if (e < 0) throw new Error('Súbor nie je knižnica Rundown Companion (poškodený ZIP).');
+  const n = buf.readUInt16LE(e + 10); let p = buf.readUInt32LE(e + 16); const out = [];
+  for (let i = 0; i < n; i++) {
+    if (buf.readUInt32LE(p) !== 0x02014b50) break;
+    const method = buf.readUInt16LE(p + 10), csize = buf.readUInt32LE(p + 20), nl = buf.readUInt16LE(p + 28), xl = buf.readUInt16LE(p + 30), cl = buf.readUInt16LE(p + 32), lo = buf.readUInt32LE(p + 42);
+    const name = buf.subarray(p + 46, p + 46 + nl).toString('utf8'); p += 46 + nl + xl + cl;
+    const ds = lo + 30 + buf.readUInt16LE(lo + 26) + buf.readUInt16LE(lo + 28), comp = buf.subarray(ds, ds + csize);
+    if (!name.endsWith('/')) out.push({ name, data: method === 8 ? zlib.inflateRawSync(comp) : Buffer.from(comp) });
+  }
+  return out;
+}
+const LIBEXT = 'rundownlib';
+function libFiles(dir) {                // scenarios + adresar.json of a library (relative paths)
+  const out = [];
+  const walk = (d, rel, depth) => {
+    let list = []; try { list = fs.readdirSync(d, { withFileTypes: true }); } catch (_) { return; }
+    for (const x of list) {
+      if (x.name.startsWith('.')) continue;
+      const f = path.join(d, x.name), r = rel ? rel + '/' + x.name : x.name;
+      if (x.isDirectory() && depth < 3) walk(f, r, depth + 1);
+      else if (x.isFile() && (/\.rundown$/i.test(x.name) || x.name === 'adresar.json')) out.push({ file: f, rel: r });
+    }
+  };
+  walk(dir, '', 0); return out;
+}
+const stamp = () => { const d = new Date(new Date().toLocaleString('en-US', { timeZone: 'Europe/Bratislava' })); const z = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}_${z(d.getHours())}${z(d.getMinutes())}`; };
+ipcMain.handle('rd:libExport', async (e, { path: dir }) => {
+  const w = BrowserWindow.fromWebContents(e.sender);
+  if (!dir || !inProjects(dir)) throw new Error('Knižnica nie je v priečinku projektov.');
+  const name = path.basename(dir), files = libFiles(dir);
+  const scen = files.filter((x) => /\.rundown$/i.test(x.rel)).length;
+  if (!scen) throw new Error('V knižnici zatiaľ nie sú žiadne scenáre.');
+  const manifest = { format: 'rundown-companion-library', version: 1, name, scenarios: scen, created: new Date().toISOString(), app: PKG.version };
+  const zip = zipMake([{ name: 'rundown-library.json', data: Buffer.from(JSON.stringify(manifest, null, 1)) }].concat(files.map((x) => ({ name: name + '/' + x.rel, data: fs.readFileSync(x.file) }))));
+  const fname = `${safeName(name).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, '_')}_${stamp()}.${LIBEXT}`;
+  const r = process.env.RDC_EXPORT_DIR ? { filePath: path.join(process.env.RDC_EXPORT_DIR, fname) }
+    : await dialog.showSaveDialog(w, { title: 'Poslať knižnicu – uložiť súbor', defaultPath: path.join(app.getPath('desktop'), fname), filters: [{ name: 'Knižnica Rundown Companion', extensions: [LIBEXT] }] });
+  if (r.canceled || !r.filePath) return null;
+  fs.writeFileSync(r.filePath, zip);
+  if (!process.env.RDC_EXPORT_DIR) shell.showItemInFolder(r.filePath);
+  return { path: r.filePath, name, scenarios: scen, size: zip.length };
+});
+// adresar.json of the same library on both sides: union by id, newer m wins, deletions (gone) kept
+function mergeDir(a, b) {
+  const out = Object.assign({}, a, { gone: Object.assign({}, a.gone || {}, b.gone || {}) });
+  for (const k of ['crew', 'places', 'people']) {
+    const map = new Map((a[k] || []).map((x) => [x.id, x]));
+    for (const x of b[k] || []) { const o = map.get(x.id); if (!o || (x.m || 0) > (o.m || 0)) map.set(x.id, x); }
+    out[k] = [...map.values()].filter((x) => !out.gone[x.id]);
+  }
+  return out;
+}
+async function importLib(buf, w) {
+  const items = zipRead(buf);
+  let man = {}; const mi = items.find((x) => x.name === 'rundown-library.json'); if (mi) { try { man = JSON.parse(mi.data.toString('utf8')); } catch (_) {} }
+  const files = items.filter((x) => /\.rundown$/i.test(x.name) || /(^|\/)adresar\.json$/.test(x.name));
+  const scen = files.filter((x) => /\.rundown$/i.test(x.name));
+  if (!scen.length) throw new Error('V súbore nie sú žiadne scenáre.');
+  const name = safeName(man.name || files[0].name.split('/')[0]) || 'Knižnica';
+  const dir = libDir(name), exists = fs.existsSync(dir);
+  const r = process.env.RDC_PICK_DIR ? { response: 0 } : await (w ? dialog.showMessageBox(w, o()) : dialog.showMessageBox(o()));
+  function o() { return { type: 'question', buttons: ['Pridať do mojich projektov', 'Zrušiť'], defaultId: 0, cancelId: 1, message: `Knižnica „${name}“ – ${scen.length} ${scen.length === 1 ? 'scenár' : scen.length < 5 ? 'scenáre' : 'scenárov'}`,
+    detail: (exists ? `Knižnicu „${name}“ už máte. Scenáre, ktoré už máte, sa zlúčia (novšie zmeny vyhrajú), nové sa pridajú. Nič sa nezmaže.` : 'Pridá sa ako nová knižnica do priečinka projektov.') + `\n\n${dir}` }; }
+  if (r.response !== 0) return null;
+  fs.mkdirSync(dir, { recursive: true });
+  const byId = new Map();
+  for (const x of libFiles(dir)) if (/\.rundown$/i.test(x.rel)) { try { byId.set(RD.normalize(fs.readFileSync(x.file, 'utf8')).id, x.file); } catch (_) {} }
+  let added = 0, merged = 0;
+  for (const it of files) {
+    const rel = it.name.split('/').slice(1).map(safeName).filter(Boolean);
+    if (!rel.length) continue;
+    const target = path.join(dir, ...rel);
+    if (!path.resolve(target).startsWith(path.resolve(dir) + path.sep)) continue;
+    const text = it.data.toString('utf8');
+    if (/\.rundown$/i.test(target)) {
+      let theirs; try { theirs = RD.normalize(text); } catch (_) { continue; }
+      const have = byId.get(theirs.id);
+      if (have) { const mine = RD.normalize(fs.readFileSync(have, 'utf8')); writeAtomic(have, RD.serialize(RD.merge(mine, theirs))); merged++; for (const st of wins.values()) if (st.file === have) st.lastWrite = 0; }
+      else { fs.mkdirSync(path.dirname(target), { recursive: true }); const f = fs.existsSync(target) ? uniqueFile(path.dirname(target), path.basename(target, '.rundown'), '.rundown') : target; fs.writeFileSync(f, RD.serialize(theirs)); byId.set(theirs.id, f); added++; }
+    } else {
+      let b; try { b = JSON.parse(text); } catch (_) { continue; }
+      fs.mkdirSync(path.dirname(target), { recursive: true });
+      let a = null; try { a = JSON.parse(fs.readFileSync(target, 'utf8')); } catch (_) {}
+      writeAtomic(target, JSON.stringify(a ? mergeDir(a, b) : b, null, 1));
+    }
+  }
+  buildMenu();
+  return { name, path: dir, added, merged };
+}
+ipcMain.handle('rd:libImport', async (e, { base64 }) => importLib(Buffer.from(base64, 'base64'), BrowserWindow.fromWebContents(e.sender)));
+async function openLibFile(f) {
+  const w = mainWin();
+  try {
+    const r = await importLib(fs.readFileSync(f), w);
+    const t = r && (w || BrowserWindow.getAllWindows()[0]);
+    if (t) { const go = () => setTimeout(() => { if (!t.isDestroyed()) t.webContents.send('rd:event', 'libImported', r); }, 1200); if (t.webContents.isLoading()) t.webContents.once('did-finish-load', go); else go(); }
+  } catch (err) { dialog.showErrorBox('Knižnicu sa nepodarilo pridať', err.message); }
+}
 ipcMain.on('rd:touched', (e) => { const st = stOf(e); if (st) st.touched = true; });

@@ -1,9 +1,9 @@
 {
- "version": "1.4.11",
- "notes": "• Nastavenia › Priečinok projektov: namiesto iCloudu môžete vybrať priečinok iného cloudu (Nextcloud, OneDrive, Dropbox, Google Drive…) – na Macu aj vo Windows; doterajšie scenáre sa dajú skopírovať (nič sa nemaže), návrat na iCloud jedným klikom",
+ "version": "1.4.12",
+ "notes": "• Poslať knižnicu: v Projektoch › Poslať knižnicu sa celá knižnica (relácia) uloží do jedného súboru .rundownlib – pošlite ho mailom, AirDropom alebo cez USB; príjemca ho otvorí dvojklikom na Macu aj vo Windows a knižnica sa mu pridá do projektov (scenáre, ktoré už má, sa zlúčia, nič sa nezmaže)\n• Projekty › Pridať prijatú knižnicu",
  "ios": {
-  "version": "1.4.11",
-  "build": 26,
+  "version": "1.4.12",
+  "build": 27,
   "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
   "notes": "Drobné úpravy textov."
  }
