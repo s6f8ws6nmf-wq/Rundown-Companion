@@ -25,7 +25,7 @@
       p.dispo = RD.newDispo();
       p.dispo.placeName = p.title || '';
       p.dispo.placeAddr = placeFromHeader(p);
-      if (defaults) for (const k of ['client', 'baseName', 'base', 'notice', 'reserve', 'contacts']) if (defaults[k] != null) p.dispo[k] = JSON.parse(JSON.stringify(defaults[k]));
+      if (defaults) for (const k of ['client', 'baseName', 'base', 'notice', 'reserve', 'contacts', 'crew', 'cars']) if (defaults[k] != null) p.dispo[k] = JSON.parse(JSON.stringify(defaults[k]));
     }
     return sync(p);
   }
@@ -50,6 +50,16 @@
     }
     return changed;
   }
+
+  // ---------- lodging: every crew member can sleep in a different hotel (day.stay = {crewId: hotelId}) + own rows ----------
+  function lodgingOf(D, x) {
+    if (!x) return [];
+    const by = new Map();
+    for (const c of D.crew) { const hid = x.stay[c.id]; const ht = hid && D.hotels.find((h) => h.id === hid); if (!ht) continue; if (!by.has(ht.id)) by.set(ht.id, { hotel: ht, people: [] }); by.get(ht.id).people.push(c); }
+    const out = [...by.values()].map((g) => ({ who: g.people.map((c) => c.name).filter(Boolean).join(', '), name: g.hotel.name, addr: g.hotel.addr, hotelId: g.hotel.id, crew: g.people.map((c) => c.id) }));
+    return out.concat(x.lodging.filter((l) => l.name || l.addr || l.who));
+  }
+  const crewName = (D, id) => (D.crew.find((c) => c.id === id) || {}).name || '';
 
   // ---------- the plan (what is shown and exported) ----------
   const SKIP = { band: 1, note: 1, tmz: 1 };
@@ -80,22 +90,34 @@
     D.days.forEach((x, i) => {
       const sd = x.dayId ? p.days.find((d) => d.id === x.dayId) : null;
       const prev = D.days[i - 1];
-      const lod = prev && prev.lodging.find((l) => l.addr || l.name);
+      const prevLod = lodgingOf(D, prev);
+      const lod = prevLod.find((l) => l.addr || l.name);
       const prog = programOf(p, x, sd);
       const firstT = prog.filter((r) => !r.hidden).map((r) => toMin(r.time)).find((v) => v != null);
       const start = toMin(x.start) != null ? toMin(x.start) : firstT != null ? firstT : null;
       const departs = x.departs.map((g) => {
         const auto = !g.from;
-        const from = g.from || (lod && lod.addr ? lod.addr : D.base), fromName = g.fromName || (auto ? (lod && lod.addr ? lod.name : D.baseName) : '');
+        // riders of this car: where did they sleep? (one hotel → leave from there; several → warning)
+        const riders = g.crew.length ? g.crew : [];
+        const slept = prev ? [...new Set(riders.map((id) => prev.stay[id]).filter((hid) => hid && D.hotels.some((h) => h.id === hid)))] : [];
+        const fromHotel = slept.length ? D.hotels.find((h) => h.id === slept[0]) : null;
+        const mixed = slept.length > 1 || (slept.length === 1 && riders.some((id) => !prev.stay[id]));
+        const from = g.from || (fromHotel ? fromHotel.addr : lod && lod.addr ? lod.addr : D.base), fromName = g.fromName || (auto ? (fromHotel ? fromHotel.name : lod && lod.addr ? lod.name : D.baseName) : '');
+        const car = D.cars.find((c) => c.id === g.car);
         const to = g.to || D.placeAddr, toName = g.toName || (g.to ? '' : D.placeName);
         const key = routeKey(from, to), same = !!from && norm(from) === norm(to);
         const route = g.route && (g.route.manual || g.route.key === key) ? g.route : null;
         const arrive = toMin(g.arrive) != null ? toMin(g.arrive) : start != null ? start - (D.reserve || 0) : null;
         const own = toMin(g.time);
         const zraz = own != null ? own : arrive != null ? (same ? arrive : route ? Math.floor((arrive - route.min) / 5) * 5 : null) : null;
-        return { g, from, fromName, to, toName, key, same, route, arrive, zraz, ownTime: own != null, needsRoute: !same && !!from && !!to && !route, fromLodging: auto && !!(lod && lod.addr) };
+        const names = riders.map((id) => crewName(D, id)).filter(Boolean);
+        const who = [g.who, names.join(', ')].filter(Boolean).join(g.who && names.length ? ', ' : '');
+        const carTxt = car ? [car.name, car.plate].filter(Boolean).join(' ') + (car.driver ? ' – vodič ' + crewName(D, car.driver) : '') : '';
+        const mixedTxt = mixed ? 'POZOR: ' + slept.map((hid) => `${(D.hotels.find((h) => h.id === hid) || {}).name}: ${riders.filter((id) => prev.stay[id] === hid).map((id) => crewName(D, id)).join(', ')}`).join(' · ') + (riders.some((id) => !prev.stay[id]) ? ' · bez ubytovania: ' + riders.filter((id) => !prev.stay[id]).map((id) => crewName(D, id)).join(', ') : '') : '';
+        return { g, from, fromName, to, toName, key, same, route, arrive, zraz, ownTime: own != null, needsRoute: !same && !!from && !!to && !route, fromLodging: auto && !!(fromHotel || (lod && lod.addr)), who, car, carTxt, mixed, mixedTxt };
       });
-      const ret = x.ret != null ? x.ret : !x.lodging.some((l) => l.addr || l.name);
+      const tonight = lodgingOf(D, x);
+      const ret = x.ret != null ? x.ret : !tonight.length;
       const retFrom = (departs[0] && departs[0].to) || D.placeAddr;
       const retTo = x.retTo || D.base, retName = x.retName || (x.retTo ? '' : D.baseName);
       const retKey = routeKey(retFrom, retTo);
@@ -107,8 +129,9 @@
       const own = (after) => x.rows.filter((r) => r.after === after).map((r) => ({ kind: 'own', id: r.id, row: r, time: r.time, text: r.text, who: r.who, shade: r.shade }));
       for (const dp of departs) {
         const place = [dp.fromName, dp.from].filter(Boolean).join(', ');
-        if (dp.same) { rows.push({ kind: 'zraz', dp, time: fmt(dp.zraz), text: `ZRAZ – ${place || 'miesto natáčania'}`, sub: dp.g.vehicle, who: dp.g.who }); continue; }
-        rows.push({ kind: 'zraz', dp, time: fmt(dp.zraz), text: `ZRAZ – ${place || 'DOPLNIŤ odkiaľ sa vyráža'}`, sub: dp.g.vehicle, who: dp.g.who });
+        const sub = [dp.carTxt, dp.g.vehicle, dp.mixedTxt].filter(Boolean).join('\n');
+        if (dp.same) { rows.push({ kind: 'zraz', dp, time: fmt(dp.zraz), text: `ZRAZ – ${place || 'miesto natáčania'}`, sub, who: dp.who }); continue; }
+        rows.push({ kind: 'zraz', dp, time: fmt(dp.zraz), text: `ZRAZ – ${place || 'DOPLNIŤ odkiaľ sa vyráža'}`, sub, who: dp.who });
         rows.push({ kind: 'travel', dp, time: '', text: `PRESUN${dp.toName ? ' – ' + dp.toName : ''}${dp.route ? ' ' + travel(dp.route) : ''}`, sub: dp.route ? '' : (dp.from && dp.to ? 'trasa ešte nie je vypočítaná' : 'DOPLNIŤ adresu') });
         if (dp.arrive != null) rows.push({ kind: 'arrive', dp, time: fmt(dp.arrive), text: `Príchod – ${dp.toName || dp.to || 'miesto natáčania'}`, sub: dp.toName && dp.to ? dp.to : '' });
       }
@@ -125,7 +148,7 @@
           if (end != null && retRoute) rows.push({ kind: 'arrive', time: fmt(Math.ceil((end + retRoute.min) / 5) * 5), text: `Príchod – ${retName || retTo}` });
         }
       }
-      days.push({ x, sd, label: x.label || (sd ? sd.label : 'DEŇ'), title: sd ? sd.title : '', date: sd ? sd.date : x.date, start, departs, rows, ret, retFrom, retTo, retName, retKey, retRoute, needsRet: ret && !retRoute && !!retFrom && !!retTo && norm(retFrom) !== norm(retTo), lodging: x.lodging.filter((l) => l.name || l.addr || l.who) });
+      days.push({ x, sd, label: x.label || (sd ? sd.label : 'DEŇ'), title: sd ? sd.title : '', date: sd ? sd.date : x.date, start, departs, rows, ret, retFrom, retTo, retName, retKey, retRoute, needsRet: ret && !retRoute && !!retFrom && !!retTo && norm(retFrom) !== norm(retTo), lodging: tonight, prevLod });
     });
     return days;
   }
@@ -201,6 +224,8 @@
   .info td{border:1px solid #111;padding:2px 5px;vertical-align:middle}
   .info td.l{font-weight:bold;width:90px}
   .info td.c{text-align:center}
+  .info.lst{border-top:2px solid #111}
+  .info.lst th{background:#D9D9D9;border:1px solid #111;font-size:9.5pt;padding:2px 5px}
   .notice{color:#C00000;font-weight:bold;text-align:center;font-size:9pt;margin:16px 30px;white-space:pre-line}
   .day{break-before:page;page-break-before:always}
   h2{text-align:center;font-size:10pt;margin:0 0 4px}
@@ -233,6 +258,12 @@
       lastRole = c.role;
     }
     h += `</table>`;
+    const crew = D.crew.filter((c) => c.name);
+    if (crew.length) h += `<table class="info lst"><tr><th colspan="3">ŠTÁB</th></tr>${crew.map((c) => `<tr><td class="c"><b>${esc(c.name)}</b></td><td class="c">${esc(c.role)}</td><td class="c">${esc(c.phone)}</td></tr>`).join('')}</table>`;
+    const cars = D.cars.filter((c) => c.name || c.plate);
+    if (cars.length) h += `<table class="info lst"><tr><th colspan="4">AUTÁ</th></tr>${cars.map((c) => `<tr><td class="c"><b>${esc(c.name)}</b></td><td class="c">${esc(c.plate)}</td><td class="c">${c.seats ? esc(c.seats) + ' miest' : ''}</td><td class="c">${c.driver ? 'vodič: ' + esc(crewName(D, c.driver)) : ''}</td></tr>`).join('')}</table>`;
+    const hotels = D.hotels.filter((x) => x.name || x.addr);
+    if (hotels.length) h += `<table class="info lst"><tr><th colspan="3">UBYTOVANIE</th></tr>${hotels.map((x) => `<tr><td class="c"><b>${esc(x.name)}</b></td><td class="c">${esc(x.addr)}</td><td class="c">${esc(x.note)}</td></tr>`).join('')}</table>`;
     if (D.notice.trim()) h += `<div class="notice">${esc(D.notice.trim())}</div>`;
     for (const d of days) {
       h += `<div class="day"><h2>${esc(d.label)}${d.title ? ' – ' + esc(d.title) : ''}</h2><table class="t"><thead><tr><th colspan="2">Kedy<small>dátum&nbsp;&nbsp;&nbsp;&nbsp;čas</small></th><th>Výkon</th><th>Zodpovedný</th></tr></thead><tbody>`;
@@ -269,6 +300,10 @@
     if (D.baseName || D.base) { put(() => cell('A', 'Odchod z:', 2) + cell('B', [D.baseName, D.base].filter(Boolean).join(', '), 3) + cell('C', '', 3) + cell('D', '', 3)); merges.push(`B${r}:D${r}`); }
     let lastRole = null;
     for (const c of D.contacts.filter((c) => c.name || c.phone || c.email)) { put(() => cell('A', c.role && c.role !== lastRole ? c.role + ':' : '', 2) + cell('B', c.name, 13) + cell('C', c.phone, 13) + cell('D', c.email, 3)); lastRole = c.role; }
+    const crewL = D.crew.filter((c) => c.name), carsL = D.cars.filter((c) => c.name || c.plate), hotL = D.hotels.filter((x) => x.name || x.addr);
+    if (crewL.length) { put(() => ''); full('ŠTÁB', 5); for (const c of crewL) put(() => cell('A', c.name, 9) + cell('B', '', 3) + cell('C', c.role, 3) + cell('D', c.phone, 13)); }
+    if (carsL.length) { put(() => ''); full('AUTÁ', 5); for (const c of carsL) put(() => cell('A', c.name, 9) + cell('B', c.seats ? c.seats + ' miest' : '', 13) + cell('C', c.plate, 3) + cell('D', c.driver ? 'vodič: ' + crewName(D, c.driver) : '', 3)); }
+    if (hotL.length) { put(() => ''); full('UBYTOVANIE', 5); for (const x of hotL) put(() => cell('A', x.name, 9) + cell('B', '', 3) + cell('C', x.addr, 3) + cell('D', x.note, 3)); }
     if (D.notice.trim()) { put(() => ''); full(D.notice.trim(), 4, 15 * Math.ceil(D.notice.length / 95 + 1)); }
     for (const d of days) {
       put(() => ''); full(d.label + (d.title ? ' – ' + d.title : ''), 11, 18);
@@ -310,5 +345,5 @@
       { name: 'xl/_rels/workbook.xml.rels', data: wbRels }, { name: 'xl/styles.xml', data: styles }, { name: 'xl/worksheets/sheet1.xml', data: sheet }]);
   }
 
-  root.RDDisp = { ensure, sync, plan, terms, title, fileBase, html, xlsx, geocode, route, updateRoutes, routeKey, toMin, fmt, dur, travel };
+  root.RDDisp = { lodgingOf, crewName, ensure, sync, plan, terms, title, fileBase, html, xlsx, geocode, route, updateRoutes, routeKey, toMin, fmt, dur, travel };
 })(typeof window !== 'undefined' ? window : globalThis);

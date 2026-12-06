@@ -204,10 +204,10 @@
     const s = $('side'); const top = s.scrollTop; s.innerHTML = '';
     if (Host.libTree) s.append(h('button', { class: 'libline' + (view === 'projects' ? ' on' : ''), title: 'Prehliadač projektov – knižnice (relácie) a ich scenáre', onclick: () => go('projects') },
       ico('archive'), h('span', { class: 'ln' }, h('small', {}, 'KNIŽNICA'), h('b', {}, doc.show || 'Bez relácie')), h('span', { class: 'ep' }, RD.epCode(doc))));
+    s.append(h('button', { class: 'sv dispo-nav' + (view === 'dispo' ? ' on' : ''), title: 'Dispozície – kedy a kde je zraz, presuny, program dňa, ubytovanie', onclick: () => go('dispo') }, ico('route', 'Dispozície')));
     s.append(h('button', { class: 'sv' + (view === 'head' ? ' on' : ''), onclick: () => go('head') }, ico('doc', 'Úvod a hlavička')));
     s.append(h('button', { class: 'sv' + (view === 'people' ? ' on' : ''), onclick: () => go('people') }, ico('user', `Postavy (${doc.people.length})`)));
     s.append(h('button', { class: 'sv' + (view === 'props' ? ' on' : ''), title: 'Rekvizity – čo, koľko, do ktorej scény, kto zabezpečí', onclick: () => go('props') }, ico('box', `Rekvizity${(doc.props || []).length ? ` (${doc.props.length})` : ''}`)));
-    s.append(h('button', { class: 'sv' + (view === 'dispo' ? ' on' : ''), title: 'Dispozície – kedy a kde je zraz, presuny, program dňa, ubytovanie', onclick: () => go('dispo') }, ico('route', 'Dispozície')));
     s.append(h('button', { class: 'sv' + (document.body.classList.contains('arc-on') ? ' on' : ''), onclick: () => toggleArc() }, ico('archive', 'Archív relácií')));
     const days = h('div', { class: 'sdays' });
     for (const d of doc.days) {
@@ -1222,7 +1222,7 @@
   // remembered per show: client, base (where the crew leaves from), contacts, notice, reserve
   const dispoKey = () => 'rd.dispo.' + String(doc.show || '').toUpperCase();
   function dispoDefaults() { try { return JSON.parse(localStorage.getItem(dispoKey()) || 'null'); } catch (_) { return null; } }
-  function rememberDispo() { const D = doc.dispo; try { localStorage.setItem(dispoKey(), JSON.stringify({ client: D.client, baseName: D.baseName, base: D.base, notice: D.notice, reserve: D.reserve, contacts: D.contacts })); } catch (_) {} }
+  function rememberDispo() { const D = doc.dispo; try { localStorage.setItem(dispoKey(), JSON.stringify({ client: D.client, baseName: D.baseName, base: D.base, notice: D.notice, reserve: D.reserve, contacts: D.contacts, crew: D.crew, cars: D.cars })); } catch (_) {} }
   const dcommit = () => { doc.dispo.m = Date.now(); commit(doc, { side: false }); };
   const normTime = (v) => { v = String(v || '').trim().replace('.', ':'); if (/^\d{3,4}$/.test(v)) v = v.slice(0, -2) + ':' + v.slice(-2); const m = /^(\d{1,2}):(\d{2})$/.exec(v); return m && Number(m[1]) < 24 && Number(m[2]) < 60 ? `${Number(m[1])}:${m[2]}` : ''; };
   // re-draw after a change, keep the scroll and the focused field
@@ -1294,6 +1294,23 @@
       h('button', { class: 'ib', title: 'Odstrániť', onclick: () => { D.contacts.splice(i, 1); dcommit(); rememberDispo(); dispoRedraw(); } }, ico('x')))));
     ct.append(h('button', { onclick: () => { D.contacts.push({ role: '', name: '', phone: '', email: '' }); dcommit(); dispoRedraw(); } }, ico('plus', 'Kontakt')));
     page.append(h('div', { class: 'card' }, h('h3', {}, 'Kontakty'), ct));
+    // štáb, autá, hotely – the crew can be split over several hotels night by night (in each day below)
+    const listCard = (title, arrKey, cols, empty, newItem, note) => {
+      const box = h('div', { class: 'dlist' });
+      D[arrKey].forEach((it, i) => box.append(h('div', { class: 'drowN', style: `grid-template-columns:${cols.map((c) => c.w || '1fr').join(' ')} auto` },
+        cols.map((c) => c.render ? c.render(it, i) : fld(it, c.k, arrKey + i + c.k, c.ph, { remember: arrKey !== 'hotels', after: c.after })),
+        h('button', { class: 'ib', title: 'Odstrániť', onclick: () => { D[arrKey].splice(i, 1); dcommit(); rememberDispo(); dispoRedraw(); } }, ico('x')))));
+      box.append(h('button', { onclick: () => { D[arrKey].push(newItem()); dcommit(); dispoRedraw(); setTimeout(() => { const n = document.querySelector(`#main [data-k="${arrKey}${D[arrKey].length - 1}${cols[0].k}"]`); if (n) n.focus(); }, 30); } }, ico('plus', empty)));
+      return h('div', { class: 'card' }, h('h3', {}, title), note ? h('p', { class: 'note-s' }, note) : null, box);
+    };
+    page.append(listCard('Štáb', 'crew', [{ k: 'name', ph: 'meno', w: '1.3fr' }, { k: 'role', ph: 'funkcia (réžia, kamera, zvuk, vodič…)', w: '1.3fr' }, { k: 'phone', ph: 'telefón', w: '1fr' }], 'Člen štábu',
+      () => ({ id: RD.rid('c'), name: '', role: '', phone: '' }), 'Štáb a autá sa pamätajú pre ďalšie scenáre relácie.'));
+    const driverSel = (it) => h('select', { 'data-k': 'carsdrv' + it.id, onchange: (e) => { it.driver = e.target.value; dcommit(); rememberDispo(); dispoRedraw(); } },
+      h('option', { value: '' }, 'vodič…'), D.crew.filter((c) => c.name).map((c) => h('option', { value: c.id, selected: it.driver === c.id }, c.name)));
+    page.append(listCard('Autá', 'cars', [{ k: 'name', ph: 'auto (8-miestne, Cupra…)', w: '1.4fr' }, { k: 'plate', ph: 'ŠPZ', w: '.8fr' }, { k: 'seats', ph: 'miest', w: '70px' }, { k: 'driver', w: '1.1fr', render: driverSel }], 'Auto',
+      () => ({ id: RD.rid('a'), name: '', plate: '', seats: '', driver: '' })));
+    page.append(listCard('Ubytovanie (hotely, penzióny)', 'hotels', [{ k: 'name', ph: 'názov', w: '1.2fr' }, { k: 'addr', ph: 'adresa', w: '1.6fr', after: () => dispoAuto() }, { k: 'note', ph: 'telefón, poznámka', w: '1fr' }], 'Hotel',
+      () => ({ id: RD.rid('h'), name: '', addr: '', note: '' }), 'Kto kde spí, sa nastavuje pri každom dni (Noc). Štáb môže byť v rôznych hoteloch.'));
     page.append(h('div', { class: 'card' }, h('h3', {}, 'Upozornenie (červeným)'), fld(D, 'notice', 'notice', 'napr. systém portovania…', { area: true, remember: true, cls: 'notice' })));
 
     plan.forEach((d, di) => {
@@ -1308,7 +1325,7 @@
         h('label', {}, 'Začiatok výroby'), h('div', {}, tfld(x, 'start', di + 'st', d.start != null && !x.start ? RDDisp.fmt(d.start) : 'hh:mm'), h('small', { class: 'note-s' }, x.start ? '' : d.start != null ? '  podľa prvej scény s časom' : '  doplňte čas (alebo čas pri prvej scéne)')),
         h('label', {}, 'Koniec výroby'), tfld(x, 'end', di + 'end')));
       // departures
-      const prevLod = (D.days[D.days.indexOf(x) - 1] || { lodging: [] }).lodging.filter((l) => l.addr || l.name);
+      const prevLod = d.prevLod.filter((l) => l.addr);
       d.departs.forEach((dp, gi) => {
         const g = dp.g, k = di + 'g' + gi;
         const fromSel = h('select', { 'data-k': k + 'fs', onchange: (e) => {
@@ -1329,8 +1346,15 @@
             h('span', { class: 'zraz' }, dp.zraz != null ? `ZRAZ ${RDDisp.fmt(dp.zraz)}` : 'ZRAZ – čas sa nedá vypočítať', dp.route && !dp.same ? ` · ${RDDisp.travel(dp.route)}` : '', dp.arrive != null ? ` · príchod ${RDDisp.fmt(dp.arrive)}` : ''),
             d.departs.length > 1 ? h('button', { class: 'ib', title: 'Odstrániť odchod', onclick: () => { x.departs.splice(gi, 1); dcommit(); dispoRedraw(); } }, ico('x')) : null),
           h('div', { class: 'grid2' },
-            h('label', {}, 'Kto ide'), fld(g, 'who', k + 'who', 'Vodič 1, réžia, zvuk, kamera… (stĺpec Zodpovedný)'),
-            h('label', {}, 'Auto'), fld(g, 'vehicle', k + 'veh', 'napr. 8-miestne auto, Cupra'),
+            D.cars.length ? h('label', {}, 'Auto') : null, D.cars.length ? h('select', { 'data-k': k + 'car', onchange: (e) => { g.car = e.target.value; dcommit(); dispoRedraw(); } }, h('option', { value: '' }, '—'),
+              D.cars.map((c) => h('option', { value: c.id, selected: g.car === c.id }, [c.name, c.plate].filter(Boolean).join(' ') + (c.seats ? ` (${c.seats} miest)` : '')))) : null,
+            D.crew.length ? h('label', {}, 'Kto ide') : null, D.crew.length ? h('div', { class: 'chips' }, D.crew.filter((c) => c.name).map((c) => {
+              const on = g.crew.includes(c.id), other = d.departs.some((o) => o !== dp && o.g.crew.includes(c.id));
+              return h('span', { class: 'chip' + (on ? ' on' : '') + (other && !on ? ' abs' : ''), role: 'button', title: other && !on ? 'Ide iným autom' : c.role, onclick: () => { const i = g.crew.indexOf(c.id); if (i < 0) g.crew.push(c.id); else g.crew.splice(i, 1); dcommit(); dispoRedraw(); dispoAuto(); } }, c.name);
+            }), h('span', { class: 'chip all', role: 'button', onclick: () => { const free = D.crew.filter((c) => c.name && !d.departs.some((o) => o !== dp && o.g.crew.includes(c.id))).map((c) => c.id); g.crew = g.crew.length === free.length ? [] : free; dcommit(); dispoRedraw(); dispoAuto(); } }, 'VŠETCI')) : null,
+            h('label', {}, D.crew.length ? 'Ďalší / poznámka' : 'Kto ide'), fld(g, 'who', k + 'who', D.crew.length ? 'napr. + asistent zvuku' : 'Vodič 1, réžia, zvuk, kamera… (stĺpec Zodpovedný)'),
+            D.cars.length ? null : h('label', {}, 'Auto'), D.cars.length ? null : fld(g, 'vehicle', k + 'veh', 'napr. 8-miestne auto, Cupra'),
+            dp.mixed ? h('div', { class: 'dwarn', style: 'grid-column:1/-1' }, dp.mixedTxt + ' – pridajte ďalší odchod (iné auto) alebo nastavte Odkiaľ.') : null,
             h('label', {}, 'Odkiaľ'), h('div', { class: 'two' }, fromSel, ownFrom ? fld(g, 'fromName', k + 'fn', 'názov') : null, ownFrom ? fld(g, 'from', k + 'fa', 'adresa', { touch }) : h('span', { class: 'note-s' }, [dp.fromName, dp.from].filter(Boolean).join(', ') || 'doplňte adresu základne hore')),
             h('label', {}, 'Kam'), h('div', { class: 'two' }, fld(g, 'toName', k + 'tn', D.placeName || 'názov'), fld(g, 'to', k + 'ta', D.placeAddr || 'adresa (prázdne = miesto natáčania)', { touch })),
             h('label', {}, 'Príchod'), h('div', {}, tfld(g, 'arrive', k + 'arr', dp.arrive != null && !g.arrive ? RDDisp.fmt(dp.arrive) : 'hh:mm'), h('small', { class: 'note-s' }, g.arrive ? '' : '  automaticky: začiatok výroby − rezerva')),
@@ -1383,11 +1407,21 @@
           h('label', {}, 'Jazda'), h('div', { class: 'two' },
             h('input', { 'data-k': di + 'rkm', class: 'tm', type: 'number', value: d.retRoute ? String(d.retRoute.km) : '', placeholder: 'km', onchange: (e) => { x.retRoute = { key: d.retKey, km: Number(e.target.value) || 0, min: x.retRoute ? x.retRoute.min : 0, manual: true }; dcommit(); dispoRedraw(); } }), h('span', {}, 'km'),
             h('input', { 'data-k': di + 'rmin', class: 'tm', type: 'number', step: '5', value: d.retRoute ? String(d.retRoute.min) : '', placeholder: 'min', onchange: (e) => { x.retRoute = { key: d.retKey, km: x.retRoute ? x.retRoute.km : 0, min: Number(e.target.value) || 0, manual: true }; dcommit(); dispoRedraw(); } }), h('span', {}, 'min'))) : null].filter(Boolean));
+      if (D.crew.some((c) => c.name) && D.hotels.length) {
+        const hotOpt = (sel) => [h('option', { value: '' }, '— nespí tu / domov'), D.hotels.map((ht) => h('option', { value: ht.id, selected: sel === ht.id }, ht.name || ht.addr || 'hotel'))];
+        const grid = h('div', { class: 'staygrid' });
+        for (const c of D.crew.filter((c) => c.name)) grid.append(h('span', {}, c.name, c.role ? h('small', { class: 'note-s' }, ' ' + c.role) : null),
+          h('select', { 'data-k': di + 'stay' + c.id, onchange: (e) => { if (e.target.value) x.stay[c.id] = e.target.value; else delete x.stay[c.id]; dcommit(); dispoRedraw(); dispoAuto(); } }, hotOpt(x.stay[c.id])));
+        card.append(h('div', { class: 'dsec' }, 'Noc – kto kde spí'),
+          h('div', { class: 'two', style: 'margin-bottom:6px' }, h('span', { class: 'note-s' }, 'Všetci do:'), h('select', { onchange: (e) => { for (const c of D.crew) { if (e.target.value) x.stay[c.id] = e.target.value; else delete x.stay[c.id]; } dcommit(); dispoRedraw(); dispoAuto(); } }, h('option', { value: '-' , selected: true }, 'vybrať…'), hotOpt('-').slice(0, 1), hotOpt('-')[1]),
+            D.days.indexOf(x) > 0 ? h('button', { onclick: () => { const pv = D.days[D.days.indexOf(x) - 1]; x.stay = Object.assign({}, pv.stay); dcommit(); dispoRedraw(); } }, 'ako predošlú noc') : null),
+          grid);
+      }
       const lod = h('div', { class: 'dlist' });
       x.lodging.forEach((l, li) => lod.append(h('div', { class: 'drow3' }, fld(l, 'who', di + 'l' + li + 'w', 'kto (napr. štáb BA)'), fld(l, 'name', di + 'l' + li + 'n', 'ubytovanie (názov)'), fld(l, 'addr', di + 'l' + li + 'a', 'adresa'),
         h('button', { class: 'ib', title: 'Odstrániť', onclick: () => { x.lodging.splice(li, 1); dcommit(); dispoRedraw(); dispoAuto(); } }, ico('x')))));
       lod.append(h('button', { class: 'addsm', onclick: () => { x.lodging.push({ who: '', name: '', addr: '' }); dcommit(); dispoRedraw(); } }, ico('plus', 'Ubytovanie na noc')));
-      card.append(h('div', { class: 'dsec' }, 'Ubytovanie'), lod);
+      card.append(h('div', { class: 'dsec' }, D.hotels.length ? 'Iné ubytovanie (mimo zoznamu)' : 'Ubytovanie'), lod);
       if (x.lodging.length) card.append(h('p', { class: 'note-s' }, 'Ďalší deň sa automaticky vyráža z prvého ubytovania.'));
       page.append(card);
     });

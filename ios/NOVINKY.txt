@@ -1,3 +1,7 @@
+Verzia 1.4.1 (build 16)
+• Dispozície pod Knižnicou
+• Štáb, autá, ubytovanie – kto spí v ktorom hoteli, upozornenie pri rôznych hoteloch v jednom aute
+
 Verzia 1.4 (build 15)
 • Dispozície (zraz, presuny s km, program, ubytovanie; PDF a Excel)
 • Rekvizity

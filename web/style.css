@@ -649,3 +649,10 @@ body.fmt-on .rt:focus{padding-bottom:22px}
 .sdayh .smore{opacity:0;padding:3px}
 .sdayh:hover .smore,.sdayh .smore:focus{opacity:1}
 @media (hover:none){.sdayh .smore{opacity:.6}}
+
+.dispo .drowN{display:grid;gap:6px;width:100%;align-items:center}
+.dispo .drowN input,.dispo .drowN select{width:100%;min-width:0}
+.dispo .staygrid{display:grid;grid-template-columns:minmax(120px,1fr) 2fr;gap:5px 10px;align-items:center;max-width:620px}
+.dispo .dwarn{background:#FDECEC;color:#B01C1C;border-radius:8px;padding:6px 9px;font-size:12.5px;font-weight:600}
+.dispo .dep .chips{margin:0}
+#side .dispo-nav{margin-bottom:6px;font-weight:700}

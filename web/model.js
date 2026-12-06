@@ -217,7 +217,7 @@
   }
   // ---------- dispozície (call sheet): per day departures (zraz, presun), program from the scenario, own rows, return, lodging ----------
   const NOTICE = 'ZDÔRAZNIŤ ÚČINKUJÚCIM SYSTÉM PORTOVANIA:\nKEĎ PRÍDU DO PRÁCE – PRÍDU NAJPRV NA URČENÉ MIESTO, KDE DOSTANÚ PORT. TEN MAJÚ NA SEBE AŽ DO MOMENTU, KÝM NEODÍDU. AK BUDÚ CHCIEŤ ODÍSŤ, VŠETKO SI ZBALIA A PRÍDU NA URČENÉ MIESTO, KDE ICH ODPORTUJEME! V REŠTAURÁCII SA MÔŽU POHYBOVAŤ IBA S PORTOM!!! NIKTO SA NEPÝTA, KEDY IM UŽ DÁME PORT DOLE.';
-  function newDispo() { return { client: '', terms: '', placeName: '', placeAddr: '', placeNote: '', contacts: [{ role: 'Plac', name: '', phone: '', email: '' }, { role: 'Produkcia', name: '', phone: '', email: '' }], notice: NOTICE, baseName: '', base: '', reserve: 15, days: [], m: 0 }; }
+  function newDispo() { return { client: '', terms: '', placeName: '', placeAddr: '', placeNote: '', contacts: [{ role: 'Plac', name: '', phone: '', email: '' }, { role: 'Produkcia', name: '', phone: '', email: '' }], crew: [], cars: [], hotels: [], notice: NOTICE, baseName: '', base: '', reserve: 15, days: [], m: 0 }; }
   function normDispo(x) {
     if (!x || typeof x !== 'object') return null;
     const T = (v) => { const m = /^(\d{1,2})[:.](\d{2})$/.exec(S(v).trim()); return m ? `${Number(m[1])}:${m[2]}` : ''; };
@@ -228,14 +228,18 @@
     return {
       client: S(x.client, 200), terms: S(x.terms, 1000), placeName: S(x.placeName, 200), placeAddr: S(x.placeAddr, 300), placeNote: S(x.placeNote, 500),
       contacts: arr(x.contacts).filter((c) => c && typeof c === 'object').map((c) => ({ role: S(c.role, 60), name: S(c.name, 120), phone: S(c.phone, 60), email: S(c.email, 160) })),
+      crew: arr(x.crew).filter((c) => c && typeof c === 'object').map((c) => ({ id: S(c.id, 64) || rid('c'), name: S(c.name, 120), role: S(c.role, 120), phone: S(c.phone, 60) })),
+      cars: arr(x.cars).filter((c) => c && typeof c === 'object').map((c) => ({ id: S(c.id, 64) || rid('a'), name: S(c.name, 120), plate: S(c.plate, 30), seats: S(String(c.seats == null ? '' : c.seats), 4), driver: S(c.driver, 64) })),
+      hotels: arr(x.hotels).filter((c) => c && typeof c === 'object').map((c) => ({ id: S(c.id, 64) || rid('h'), name: S(c.name, 160), addr: S(c.addr, 300), note: S(c.note, 300) })),
       notice: typeof x.notice === 'string' ? S(x.notice, 4000) : d0.notice, baseName: S(x.baseName, 120), base: S(x.base, 300), reserve: x.reserve == null ? 15 : Math.min(240, num(x.reserve)),
       days: arr(x.days).filter((d) => d && typeof d === 'object').map((d) => ({
         id: S(d.id, 64) || rid('x'), dayId: S(d.dayId, 64), label: S(d.label, 80), date: S(d.date, 10), start: T(d.start), end: T(d.end),
         departs: arr(d.departs).filter((g) => g && typeof g === 'object').map((g) => ({ id: S(g.id, 64) || rid('g'), time: T(g.time), who: S(g.who, 600), vehicle: S(g.vehicle, 160),
-          fromName: S(g.fromName, 160), from: S(g.from, 300), toName: S(g.toName, 160), to: S(g.to, 300), arrive: T(g.arrive), route: route(g.route) })),
+          fromName: S(g.fromName, 160), from: S(g.from, 300), toName: S(g.toName, 160), to: S(g.to, 300), arrive: T(g.arrive), route: route(g.route),
+          car: S(g.car, 64), crew: arr(g.crew).filter((v) => typeof v === 'string').map((v) => S(v, 64)) })),
         ret: d.ret === true ? true : d.ret === false ? false : null, retName: S(d.retName, 160), retTo: S(d.retTo, 300), retRoute: route(d.retRoute),
         rows: arr(d.rows).filter((r) => r && typeof r === 'object').map((r) => ({ id: S(r.id, 64) || rid('r'), after: S(r.after, 64), time: T(r.time), text: S(r.text, 1500), who: S(r.who, 600), shade: !!r.shade })),
-        who: strMap(d.who), hide: arr(d.hide).filter((v) => typeof v === 'string').map((v) => S(v, 64)),
+        stay: strMap(d.stay), who: strMap(d.who), hide: arr(d.hide).filter((v) => typeof v === 'string').map((v) => S(v, 64)),
         lodging: arr(d.lodging).filter((l) => l && typeof l === 'object').map((l) => ({ who: S(l.who, 300), name: S(l.name, 200), addr: S(l.addr, 300) })),
         m: Number(d.m) || 0,
       })),

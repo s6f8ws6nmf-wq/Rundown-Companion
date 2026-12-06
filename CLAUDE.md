@@ -15,7 +15,8 @@ macOS 11.7 Big Sur → Electron 32.3.3. iPhone/iPad iOS 16+, sideload cez Sidelo
   viac = 110:76 zo stredu). `RD.cropRect` = výrez v pixeloch (docx canvas); v appke/PDF CSS cover + object-position + scale (rovnaký výsledok).
 - Dispozície: `web/disp.js` (`RDDisp`) – `p.dispo` (`normDispo` v model.js): hlavička, kontakty, základňa, dni (`dayId` = deň scenára
   alebo vlastný deň), odchody (zraz = príchod − jazda, príchod = začiatok výroby − rezerva), vlastné riadky (`after` = id scény/''/'end'),
-  návrat, ubytovanie (ďalší deň vyráža z neho). Trasy: Nominatim (1 req/s, User-Agent) + OSRM, cache v localStorage `rd.geo`/`rd.route`;
+  návrat, ubytovanie (ďalší deň vyráža z neho). `crew`/`cars`/`hotels` (pamätajú sa v `rd.dispo.<RELÁCIA>`), deň `stay{crewId:hotelId}`,
+  odchod `car` + `crew[]` → vyráža sa z hotela, kde spali (rôzne hotely = `mixed` POZOR); `lodgingOf` zoskupí `stay` podľa hotela. Trasy: Nominatim (1 req/s, User-Agent) + OSRM, cache v localStorage `rd.geo`/`rd.route`;
   v cloude sú tieto hosty blokované → testovať s mock `Host.http`. Export `html()` (PDF) a `xlsx()` (cez `RDDocx.zip`).
 - Rekvizity `p.props[{name,qty,block,who,note,done}]` (`RD.propsList`), vedľajšie postavy `q.minor`, avatar `RD.photoOf`.
   Zmazané dni/bloky v `p.gone` (inak ich `merge` so staršou kópiou vráti).
