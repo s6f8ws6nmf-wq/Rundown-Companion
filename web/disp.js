@@ -25,7 +25,7 @@
       p.dispo = RD.newDispo();
       p.dispo.placeName = p.title || '';
       p.dispo.placeAddr = placeFromHeader(p);
-      if (defaults) for (const k of ['client', 'baseName', 'base', 'notice', 'reserve', 'contacts', 'crew', 'cars']) if (defaults[k] != null) p.dispo[k] = JSON.parse(JSON.stringify(defaults[k]));
+      if (defaults) for (const k of ['client', 'baseName', 'base', 'notice', 'reserve', 'contacts', 'cars']) if (defaults[k] != null) p.dispo[k] = JSON.parse(JSON.stringify(defaults[k]));
     }
     return sync(p);
   }
@@ -95,7 +95,10 @@
       const prog = programOf(p, x, sd);
       const firstT = prog.filter((r) => !r.hidden).map((r) => toMin(r.time)).find((v) => v != null);
       const start = toMin(x.start) != null ? toMin(x.start) : firstT != null ? firstT : null;
+      if (!x.stay || typeof x.stay !== "object") x.stay = {};
       const departs = x.departs.map((g) => {
+        if (!Array.isArray(g.crew)) g.crew = [];
+        if (g.car == null) g.car = "";
         const auto = !g.from;
         // riders of this car: where did they sleep? (one hotel → leave from there; several → warning)
         const riders = g.crew.length ? g.crew : [];
@@ -107,14 +110,16 @@
         const to = g.to || D.placeAddr, toName = g.toName || (g.to ? '' : D.placeName);
         const key = routeKey(from, to), same = !!from && norm(from) === norm(to);
         const route = g.route && (g.route.manual || g.route.key === key) ? g.route : null;
-        const arrive = toMin(g.arrive) != null ? toMin(g.arrive) : start != null ? start - (D.reserve || 0) : null;
-        const own = toMin(g.time);
+        const own = toMin(g.time), target = start != null ? start - (D.reserve || 0) : null;
+        // arrival: typed by hand, else (zraz typed by hand) zraz + drive, else start of production − reserve
+        const arrive = toMin(g.arrive) != null ? toMin(g.arrive) : own != null && (route || same) ? own + (same ? 0 : route.min) : target;
+        const late = arrive != null && target != null && toMin(g.arrive) == null && arrive > target ? arrive - target : 0;
         const zraz = own != null ? own : arrive != null ? (same ? arrive : route ? Math.floor((arrive - route.min) / 5) * 5 : null) : null;
         const names = riders.map((id) => crewName(D, id)).filter(Boolean);
         const who = [g.who, names.join(', ')].filter(Boolean).join(g.who && names.length ? ', ' : '');
         const carTxt = car ? [car.name, car.plate].filter(Boolean).join(' ') + (car.driver ? ' – vodič ' + crewName(D, car.driver) : '') : '';
         const mixedTxt = mixed ? 'POZOR: ' + slept.map((hid) => `${(D.hotels.find((h) => h.id === hid) || {}).name}: ${riders.filter((id) => prev.stay[id] === hid).map((id) => crewName(D, id)).join(', ')}`).join(' · ') + (riders.some((id) => !prev.stay[id]) ? ' · bez ubytovania: ' + riders.filter((id) => !prev.stay[id]).map((id) => crewName(D, id)).join(', ') : '') : '';
-        return { g, from, fromName, to, toName, key, same, route, arrive, zraz, ownTime: own != null, needsRoute: !same && !!from && !!to && !route, fromLodging: auto && !!(fromHotel || (lod && lod.addr)), who, car, carTxt, mixed, mixedTxt };
+        return { g, from, fromName, to, toName, key, same, route, arrive, late, zraz, ownTime: own != null, needsRoute: !same && !!from && !!to && !route, fromLodging: auto && !!(fromHotel || (lod && lod.addr)), who, car, carTxt, mixed, mixedTxt };
       });
       const tonight = lodgingOf(D, x);
       const ret = x.ret != null ? x.ret : !tonight.length;
@@ -133,7 +138,7 @@
         if (dp.same) { rows.push({ kind: 'zraz', dp, time: fmt(dp.zraz), text: `ZRAZ – ${place || 'miesto natáčania'}`, sub, who: dp.who }); continue; }
         rows.push({ kind: 'zraz', dp, time: fmt(dp.zraz), text: `ZRAZ – ${place || 'DOPLNIŤ odkiaľ sa vyráža'}`, sub, who: dp.who });
         rows.push({ kind: 'travel', dp, time: '', text: `PRESUN${dp.toName ? ' – ' + dp.toName : ''}${dp.route ? ' ' + travel(dp.route) : ''}`, sub: dp.route ? '' : (dp.from && dp.to ? 'trasa ešte nie je vypočítaná' : 'DOPLNIŤ adresu') });
-        if (dp.arrive != null) rows.push({ kind: 'arrive', dp, time: fmt(dp.arrive), text: `Príchod – ${dp.toName || dp.to || 'miesto natáčania'}`, sub: dp.toName && dp.to ? dp.to : '' });
+        if (dp.arrive != null) rows.push({ kind: 'arrive', dp, time: fmt(dp.arrive), text: `Príchod – ${dp.toName || dp.to || 'miesto natáčania'}`, sub: [dp.toName && dp.to ? dp.to : '', dp.late ? `POZOR: o ${dur(dp.late)} neskôr, ako treba` : ''].filter(Boolean).join('\n') });
       }
       rows.push(...own(''));
       const ids = new Set(prog.map((r) => r.id));
@@ -184,9 +189,40 @@
     }
     return null;
   }
+  // Mapy.com (Seznam) – free API key (Basic tariff, paid use is off unless you turn it on) → precise Slovak addresses;
+  // without a key (or when it fails) OpenStreetMap
+  let mapyKey = '';
+  async function routeMapy(from, to) {
+    const gc = async (q) => {
+      const ck = 'm|' + norm(q), cache = store('rd.geo'); if (cache[ck]) return cache[ck];
+      const r = await Host.http({ url: `https://api.mapy.com/v1/geocode?lang=sk&limit=1&query=${encodeURIComponent(q)}&apikey=${encodeURIComponent(mapyKey)}`, headers: { Accept: 'application/json' } });
+      if (r.status !== 200) throw new Error('Mapy.com: chyba ' + r.status + (r.status === 401 || r.status === 403 ? ' (skontrolujte kľúč v Nastaveniach)' : ''));
+      let j = {}; try { j = JSON.parse(r.text); } catch (_) {}
+      const it = j.items && j.items[0];
+      if (!it || !it.position) return null;
+      const g = { lat: it.position.lat, lon: it.position.lon, name: [it.name, it.location].filter(Boolean).join(', '), approx: !/address|street/i.test(it.type || '') };
+      cache[ck] = g; keep('rd.geo', cache); return g;
+    };
+    const a = await gc(from); if (!a) throw new Error(`Adresu „${from}“ sa nepodarilo nájsť na mape.`);
+    const b = await gc(to); if (!b) throw new Error(`Adresu „${to}“ sa nepodarilo nájsť na mape.`);
+    const r = await Host.http({ url: `https://api.mapy.com/v1/routing/route?routeType=car_fast&lang=sk&start=${a.lon},${a.lat}&end=${b.lon},${b.lat}&apikey=${encodeURIComponent(mapyKey)}`, headers: { Accept: 'application/json' } });
+    let j = {}; try { j = JSON.parse(r.text); } catch (_) {}
+    if (r.status !== 200 || j.length == null) throw new Error(`Mapy.com: trasu ${from} → ${to} sa nepodarilo vypočítať.`);
+    return { km: Math.round(j.length / 1000), min: Math.ceil(j.duration / 60), approx: !!(a.approx || b.approx), src: 'mapy', a, b };
+  }
+  // link to show the route in Mapy.com (no key needed)
+  async function mapsUrl(from, to) {
+    const ga = await geocode(from).catch(() => null), gb = await geocode(to).catch(() => null);
+    if (ga && gb) return `https://mapy.com/fnc/v1/route?mapset=traffic&routeType=car_fast&start=${ga.lon},${ga.lat}&end=${gb.lon},${gb.lat}`;
+    return `https://mapy.com/fnc/v1/search?query=${encodeURIComponent(to || from || '')}`;
+  }
   async function route(from, to) {
-    const ck = routeKey(from, to), cache = store('rd.route');
+    const ck = (mapyKey ? 'm|' : '') + routeKey(from, to), cache = store('rd.route');
     if (cache[ck]) return cache[ck];
+    if (mapyKey) {
+      try { const out = await routeMapy(from, to); delete out.a; delete out.b; cache[ck] = out; keep('rd.route', cache); return out; }
+      catch (e) { if (/nájsť/.test(e.message)) throw e; /* quota or service down → OpenStreetMap */ }
+    }
     const a = await geocode(from); if (!a) throw new Error(`Adresu „${from}“ sa nepodarilo nájsť na mape.`);
     const b = await geocode(to); if (!b) throw new Error(`Adresu „${to}“ sa nepodarilo nájsť na mape.`);
     const r = await Host.http({ url: `https://router.project-osrm.org/route/v1/driving/${a.lon},${a.lat};${b.lon},${b.lat}?overview=false&alternatives=false` });
@@ -204,7 +240,7 @@
       for (const dp of d.departs) if (!dp.same && dp.from && dp.to && (force ? !(dp.g.route && dp.g.route.manual) : dp.needsRoute)) jobs.push({ from: dp.from, to: dp.to, set: (r) => { dp.g.route = r; } });
       if (d.ret && d.retFrom && d.retTo && norm(d.retFrom) !== norm(d.retTo) && (force ? !(d.x.retRoute && d.x.retRoute.manual) : d.needsRet)) jobs.push({ from: d.retFrom, to: d.retTo, set: (r) => { d.x.retRoute = r; } });
     }
-    if (force) { const c = store('rd.route'); for (const j of jobs) delete c[routeKey(j.from, j.to)]; keep('rd.route', c); }
+    if (force) { const c = store('rd.route'); for (const j of jobs) { delete c[routeKey(j.from, j.to)]; delete c['m|' + routeKey(j.from, j.to)]; } keep('rd.route', c); }
     for (const [i, j] of jobs.entries()) {
       if (onStep) onStep(i, jobs.length, j);
       try { const r = await route(j.from, j.to); j.set({ key: routeKey(j.from, j.to), km: r.km, min: r.min, manual: false }); res.done++; if (r.approx) res.approx.push(`${j.from} → ${j.to}`); }
@@ -259,7 +295,7 @@
     }
     h += `</table>`;
     const crew = D.crew.filter((c) => c.name);
-    if (crew.length) h += `<table class="info lst"><tr><th colspan="3">ŠTÁB</th></tr>${crew.map((c) => `<tr><td class="c"><b>${esc(c.name)}</b></td><td class="c">${esc(c.role)}</td><td class="c">${esc(c.phone)}</td></tr>`).join('')}</table>`;
+    if (crew.length) h += `<table class="info lst"><tr><th colspan="3">ŠTÁB</th></tr>${crew.map((c) => `<tr><td class="c">${esc(c.role)}</td><td class="c"><b>${esc(c.name)}</b></td><td class="c">${esc(c.phone)}</td></tr>`).join('')}</table>`;
     const cars = D.cars.filter((c) => c.name || c.plate);
     if (cars.length) h += `<table class="info lst"><tr><th colspan="4">AUTÁ</th></tr>${cars.map((c) => `<tr><td class="c"><b>${esc(c.name)}</b></td><td class="c">${esc(c.plate)}</td><td class="c">${c.seats ? esc(c.seats) + ' miest' : ''}</td><td class="c">${c.driver ? 'vodič: ' + esc(crewName(D, c.driver)) : ''}</td></tr>`).join('')}</table>`;
     const hotels = D.hotels.filter((x) => x.name || x.addr);
@@ -301,7 +337,7 @@
     let lastRole = null;
     for (const c of D.contacts.filter((c) => c.name || c.phone || c.email)) { put(() => cell('A', c.role && c.role !== lastRole ? c.role + ':' : '', 2) + cell('B', c.name, 13) + cell('C', c.phone, 13) + cell('D', c.email, 3)); lastRole = c.role; }
     const crewL = D.crew.filter((c) => c.name), carsL = D.cars.filter((c) => c.name || c.plate), hotL = D.hotels.filter((x) => x.name || x.addr);
-    if (crewL.length) { put(() => ''); full('ŠTÁB', 5); for (const c of crewL) put(() => cell('A', c.name, 9) + cell('B', '', 3) + cell('C', c.role, 3) + cell('D', c.phone, 13)); }
+    if (crewL.length) { put(() => ''); full('ŠTÁB', 5); for (const c of crewL) put(() => cell('A', c.role, 3) + cell('B', '', 3) + cell('C', c.name, 9) + cell('D', c.phone, 13)); }
     if (carsL.length) { put(() => ''); full('AUTÁ', 5); for (const c of carsL) put(() => cell('A', c.name, 9) + cell('B', c.seats ? c.seats + ' miest' : '', 13) + cell('C', c.plate, 3) + cell('D', c.driver ? 'vodič: ' + crewName(D, c.driver) : '', 3)); }
     if (hotL.length) { put(() => ''); full('UBYTOVANIE', 5); for (const x of hotL) put(() => cell('A', x.name, 9) + cell('B', '', 3) + cell('C', x.addr, 3) + cell('D', x.note, 3)); }
     if (D.notice.trim()) { put(() => ''); full(D.notice.trim(), 4, 15 * Math.ceil(D.notice.length / 95 + 1)); }
@@ -345,5 +381,5 @@
       { name: 'xl/_rels/workbook.xml.rels', data: wbRels }, { name: 'xl/styles.xml', data: styles }, { name: 'xl/worksheets/sheet1.xml', data: sheet }]);
   }
 
-  root.RDDisp = { lodgingOf, crewName, ensure, sync, plan, terms, title, fileBase, html, xlsx, geocode, route, updateRoutes, routeKey, toMin, fmt, dur, travel };
+  root.RDDisp = { setMapyKey: (k) => { mapyKey = String(k || '').trim(); }, usesMapy: () => !!mapyKey, mapsUrl, lodgingOf, crewName, ensure, sync, plan, terms, title, fileBase, html, xlsx, geocode, route, updateRoutes, routeKey, toMin, fmt, dur, travel };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -1,3 +1,7 @@
+Verzia 1.4.2 (build 17)
+• Dispozície: adresy odkiaľ/kam, km a čas jazdy sa prepočítajú samé (Mapy.com alebo OpenStreetMap), príchod = zraz + jazda
+• Adresár štábu a lokácií pre knižnicu, „všade“ = pre všetky projekty
+
 Verzia 1.4.1 (build 16)
 • Dispozície pod Knižnicou
 • Štáb, autá, ubytovanie – kto spí v ktorom hoteli, upozornenie pri rôznych hoteloch v jednom aute

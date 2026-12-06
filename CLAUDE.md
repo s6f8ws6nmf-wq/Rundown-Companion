@@ -17,7 +17,10 @@ macOS 11.7 Big Sur → Electron 32.3.3. iPhone/iPad iOS 16+, sideload cez Sidelo
   alebo vlastný deň), odchody (zraz = príchod − jazda, príchod = začiatok výroby − rezerva), vlastné riadky (`after` = id scény/''/'end'),
   návrat, ubytovanie (ďalší deň vyráža z neho). `crew`/`cars`/`hotels` (pamätajú sa v `rd.dispo.<RELÁCIA>`), deň `stay{crewId:hotelId}`,
   odchod `car` + `crew[]` → vyráža sa z hotela, kde spali (rôzne hotely = `mixed` POZOR); `lodgingOf` zoskupí `stay` podľa hotela. Trasy: Nominatim (1 req/s, User-Agent) + OSRM, cache v localStorage `rd.geo`/`rd.route`;
-  v cloude sú tieto hosty blokované → testovať s mock `Host.http`. Export `html()` (PDF) a `xlsx()` (cez `RDDocx.zip`).
+  v cloude sú tieto hosty blokované → testovať s mock `Host.http`.
+  Voliteľne Mapy.com (bezplatný kľúč, pref `mapy`, `RDDisp.setMapyKey`; geocode + routing `api.mapy.com/v1`, pri chybe kvóty späť na OSM).
+  Google Mapy nie (vyžadujú kartu). Ručný zraz → príchod = zraz + jazda (`late` = meškanie oproti začiatku − rezerva).
+  Adresár: pref `dir.<RELÁCIA>` {crew[{id,role,name,phone}], places[{id,name,addr}]} + `dirAll` („všade“) – `dirLoad/dirPut/dirKeep/dirPlace`, `openDir()`. Export `html()` (PDF) a `xlsx()` (cez `RDDocx.zip`).
 - Rekvizity `p.props[{name,qty,block,who,note,done}]` (`RD.propsList`), vedľajšie postavy `q.minor`, avatar `RD.photoOf`.
   Zmazané dni/bloky v `p.gone` (inak ich `merge` so staršou kópiou vráti).
 - `web/print.js` – PDF vzhľad scenára; s `logs:true` tretí stĺpec LOG Z VÝROBY. Kópia v TC Loggeri `src/rundown-print.js`.

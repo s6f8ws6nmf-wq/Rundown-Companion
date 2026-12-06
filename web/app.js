@@ -1222,7 +1222,37 @@
   // remembered per show: client, base (where the crew leaves from), contacts, notice, reserve
   const dispoKey = () => 'rd.dispo.' + String(doc.show || '').toUpperCase();
   function dispoDefaults() { try { return JSON.parse(localStorage.getItem(dispoKey()) || 'null'); } catch (_) { return null; } }
-  function rememberDispo() { const D = doc.dispo; try { localStorage.setItem(dispoKey(), JSON.stringify({ client: D.client, baseName: D.baseName, base: D.base, notice: D.notice, reserve: D.reserve, contacts: D.contacts, crew: D.crew, cars: D.cars })); } catch (_) {} }
+  function rememberDispo() { const D = doc.dispo; try { localStorage.setItem(dispoKey(), JSON.stringify({ client: D.client, baseName: D.baseName, base: D.base, notice: D.notice, reserve: D.reserve, contacts: D.contacts, cars: D.cars })); } catch (_) {} }
+  // adresár: štáb (pozícia, meno, telefón) a lokácie (názov, adresa) – pre knižnicu (reláciu); zaškrtnuté „všade“ = pre všetky knižnice a projekty
+  const dir = { show: null, lib: { crew: [], places: [] }, all: { crew: [], places: [] } };
+  const dirShow = () => String(doc.show || '').toUpperCase() || '(BEZ RELÁCIE)';
+  const normA = (a) => String(a || '').toLowerCase().replace(/\s+/g, ' ').trim();
+  async function dirLoad() {
+    const sh = dirShow(); if (dir.show === sh) return false;
+    const fix = (v) => ({ crew: Array.isArray(v && v.crew) ? v.crew : [], places: Array.isArray(v && v.places) ? v.places : [] });
+    let lib = null, all = null;
+    try { lib = await Host.prefGet({ key: 'dir.' + sh }); } catch (_) {}
+    try { all = await Host.prefGet({ key: 'dirAll' }); } catch (_) {}
+    dir.show = sh; dir.lib = fix(lib); dir.all = fix(all);
+    if (!lib) { const old = dispoDefaults(); if (old && Array.isArray(old.crew)) dir.lib.crew = old.crew.filter((c) => c && c.name).map((c) => ({ id: c.id, role: c.role || '', name: c.name, phone: c.phone || '' })); }
+    return true;
+  }
+  function dirSave() { Host.prefSet({ key: 'dir.' + dir.show, value: dir.lib }); Host.prefSet({ key: 'dirAll', value: dir.all }); }
+  const dirList = (k) => { const out = [...dir.lib[k]]; for (const x of dir.all[k]) if (!out.some((y) => y.id === x.id)) out.push(x); return out.map((x) => Object.assign({}, x, { keep: dir.all[k].some((y) => y.id === x.id) })); };
+  // store an edited item into the library directory (and into „všade“ when it is there)
+  function dirPut(k, it) {
+    const clean = k === 'crew' ? { id: it.id, role: it.role || '', name: it.name || '', phone: it.phone || '' } : { id: it.id, name: it.name || '', addr: it.addr || '' };
+    if (k === 'crew' ? !clean.name : !clean.addr) return;
+    for (const L of [dir.lib[k], dir.all[k]]) { const i = L.findIndex((y) => y.id === clean.id); if (i >= 0) L[i] = clean; else if (L === dir.lib[k]) L.push(clean); }
+    dirSave();
+  }
+  function dirKeep(k, it, on) { const L = dir.all[k], i = L.findIndex((y) => y.id === it.id); if (on && i < 0) { dirPut(k, it); L.push(k === 'crew' ? { id: it.id, role: it.role || '', name: it.name || '', phone: it.phone || '' } : { id: it.id, name: it.name || '', addr: it.addr || '' }); } if (!on && i >= 0) L.splice(i, 1); dirSave(); }
+  function dirPlace(name, addr) {
+    if (!normA(addr)) return;
+    const hit = dirList('places').find((x) => normA(x.addr) === normA(addr));
+    if (hit) { if (name && !hit.name) dirPut('places', Object.assign(hit, { name })); return; }
+    dirPut('places', { id: RD.rid('l'), name: name || '', addr });
+  }
   const dcommit = () => { doc.dispo.m = Date.now(); commit(doc, { side: false }); };
   const normTime = (v) => { v = String(v || '').trim().replace('.', ':'); if (/^\d{3,4}$/.test(v)) v = v.slice(0, -2) + ':' + v.slice(-2); const m = /^(\d{1,2}):(\d{2})$/.exec(v); return m && Number(m[1]) < 24 && Number(m[2]) < 60 ? `${Number(m[1])}:${m[2]}` : ''; };
   // re-draw after a change, keep the scroll and the focused field
@@ -1248,19 +1278,30 @@
   // missing routes are computed by themselves (a moment after an address changes)
   function dispoAuto() {
     clearTimeout(dispoAutoT);
-    dispoAutoT = setTimeout(() => { if (view === 'dispo' && !dispoRouting && RDDisp.plan(doc).some((d) => d.needsRet || d.departs.some((g) => g.needsRoute))) dispoRoutes(false); }, 1200);
+    dispoAutoT = setTimeout(() => { if (view === 'dispo' && !dispoRouting && RDDisp.plan(doc).some((d) => d.needsRet || d.departs.some((g) => g.needsRoute))) dispoRoutes(false); }, 1500);
   }
   function viewDispo() {
     if (RDDisp.ensure(doc, dispoDefaults())) { doc.dispo.m = Date.now(); commit(doc, { side: false }); }
     const D = doc.dispo;
+    if (dir.show !== dirShow()) dirLoad().then((ch) => { if (ch) dispoRedraw(); });
     const page = h('div', { class: 'page head dispo' });
     // text field: writes while typing, re-draws the computed plan when left
     const fld = (obj, key, k, ph, o) => {
       o = o || {};
       const tag = o.area ? 'textarea' : 'input';
       return h(tag, Object.assign({ 'data-k': k, value: obj[key] == null ? '' : String(obj[key]), placeholder: ph || '', class: o.cls || '',
-        oninput: (e) => { obj[key] = o.num ? Number(e.target.value) || 0 : e.target.value; if (o.touch) o.touch(); dcommit(); if (o.remember) rememberDispo(); },
-        onchange: (e) => { if (o.time) { const t = normTime(e.target.value); obj[key] = t; e.target.value = t; if (o.touch) o.touch(); dcommit(); } if (o.after) o.after(); dispoRedraw(); dispoAuto(); } }, o.attrs || {}));
+        oninput: (e) => { obj[key] = o.num ? Number(e.target.value) || 0 : e.target.value; if (o.touch) o.touch(); dcommit(); if (o.remember) rememberDispo(); if (o.place) dispoAuto(); },
+        onchange: (e) => { if (o.time) { const t = normTime(e.target.value); obj[key] = t; e.target.value = t; if (o.touch) o.touch(); dcommit(); } if (o.place) dirPlace(obj[o.place[0]], obj[o.place[1]]); if (o.after) o.after(); dispoRedraw(); dispoAuto(); } }, o.attrs || {}));
+    };
+    // name + address with a pick from the library's locations (adresár); a new address is remembered there
+    const placeFld = (obj, nk, ak, k, phN, phA, o) => {
+      o = o || {};
+      const L = dirList('places').filter((x) => x.addr);
+      const sel = L.length ? h('select', { class: 'dpick', title: 'Vybrať z adresára lokácií', 'data-k': k + 'pick', onchange: (e) => {
+        const it = L[Number(e.target.value)]; if (!it) return; obj[nk] = it.name; obj[ak] = it.addr; if (o.touch) o.touch(); dcommit(); if (o.remember) rememberDispo(); dispoRedraw(); dispoAuto(); } },
+        h('option', { value: '' }, 'adresár…'), L.map((x, i) => h('option', { value: String(i) }, (x.name ? x.name + ' – ' : '') + x.addr))) : null;
+      const po = Object.assign({}, o, { place: [nk, ak] });
+      return h('div', { class: 'two pl' }, fld(obj, nk, k + 'n', phN, po), fld(obj, ak, k + 'a', phA, po), sel);
     };
     const tfld = (obj, key, k, ph, o) => fld(obj, key, k, ph || 'hh:mm', Object.assign({ time: true, cls: 'tm' }, o || {}));
     const plan = RDDisp.plan(doc);
@@ -1268,23 +1309,22 @@
     page.append(h('div', { class: 'card dtop' },
       h('div', { class: 'dbar' }, h('h3', {}, 'Dispozície'),
         h('div', { class: 'mbtns' },
-          h('button', { title: 'Vypočíta km a čas jazdy pre všetky presuny (OpenStreetMap) a podľa nich čas zrazu', onclick: () => dispoRoutes(true), disabled: dispoRouting }, ico('route', 'Prepočítať trasy')),
+          h('button', { title: 'Vypočíta km a čas jazdy pre všetky presuny (Mapy.com alebo OpenStreetMap) a podľa nich čas zrazu a príchodu', onclick: () => dispoRoutes(true), disabled: dispoRouting }, ico('route', 'Prepočítať trasy')),
           h('button', { title: 'Deň, ktorý nie je v scenári – napr. inštalácia techniky', onclick: () => { const nd = { id: RD.rid('x'), dayId: '', label: 'INŠTALÁCIA TECHNIKY', date: '', start: '', end: '', departs: [{ id: RD.rid('g'), time: '', who: '', vehicle: '', fromName: '', from: '', toName: '', to: '', arrive: '', route: null }], ret: null, retName: '', retTo: '', retRoute: null, rows: [], who: {}, hide: [], lodging: [], m: 0 };
             const first = plan.find((d) => d.date); if (first) { const t = new Date(first.date + 'T12:00:00'); t.setDate(t.getDate() + 1); nd.date = t.toISOString().slice(0, 10); }
             D.days.splice(Math.max(1, Math.min(D.days.length, 1)), 0, nd); dcommit(); dispoRedraw(); } }, ico('plus', 'Pridať deň')),
           h('button', { onclick: () => exportDispoPdf() }, ico('export', 'PDF')),
           h('button', { onclick: () => exportDispoXlsx() }, ico('export', 'Excel')))),
-      h('p', { class: 'note-s' }, 'Dni a program sa berú zo scenára. Čas zrazu sa počíta spätne: začiatok výroby − rezerva − čas jazdy (km a čas jazdy podľa adries z OpenStreetMap). Všetko sa dá prepísať ručne.'),
+      h('p', { class: 'note-s' }, `Dni a program sa berú zo scenára. Keď zmeníte adresu odkiaľ alebo kam, km a čas jazdy sa prepočítajú samé (${RDDisp.usesMapy() ? 'Mapy.com' : 'OpenStreetMap – presnejšie Mapy.com zapnete v Nastaveniach'}) a s nimi aj zraz: začiatok výroby − rezerva − jazda. Ak zadáte zraz ručne, príchod sa vypočíta: zraz + jazda. Všetko sa dá prepísať ručne.`),
       h('div', { class: 'dstatus' }, dispoMsg)));
 
     page.append(h('div', { class: 'card' }, h('h3', {}, 'Hlavička'),
       h('div', { class: 'grid2' },
         h('label', {}, 'Klient'), fld(D, 'client', 'client', 'napr. televízia', { remember: true }),
         h('label', {}, 'Termín'), fld(D, 'terms', 'terms', RDDisp.terms(Object.assign({}, doc, { dispo: Object.assign({}, D, { terms: '' }) })) || 'prázdne = podľa dní scenára', { area: true }),
-        h('label', {}, 'Miesto – názov'), fld(D, 'placeName', 'placeName', 'napr. REŠTAURÁCIA PRI PIECKE'),
-        h('label', {}, 'Miesto – adresa'), fld(D, 'placeAddr', 'placeAddr', 'ulica a číslo, PSČ obec – sem sa jazdí'),
+        h('label', {}, 'Miesto natáčania'), placeFld(D, 'placeName', 'placeAddr', 'place', 'názov (napr. REŠTAURÁCIA PRI PIECKE)', 'adresa – ulica a číslo, obec (sem sa jazdí)'),
         h('label', {}, 'Miesto – kontakt'), fld(D, 'placeNote', 'placeNote', 'napr. majiteľka a telefón'),
-        h('label', {}, 'Odkiaľ sa vyráža'), h('div', { class: 'two' }, fld(D, 'baseName', 'baseName', 'názov (napr. základňa)', { remember: true }), fld(D, 'base', 'base', 'adresa základne', { remember: true })),
+        h('label', {}, 'Odkiaľ sa vyráža'), placeFld(D, 'baseName', 'base', 'base', 'názov (napr. základňa)', 'adresa, odkiaľ sa vyráža', { remember: true }),
         h('label', {}, 'Rezerva (min)'), h('div', {}, fld(D, 'reserve', 'reserve', '15', { num: true, remember: true, cls: 'tm', attrs: { type: 'number', min: '0', step: '5' } }), h('small', { class: 'note-s' }, ' príchod na miesto pred začiatkom výroby')))));
 
     const ct = h('div', { class: 'dlist' });
@@ -1298,18 +1338,41 @@
     const listCard = (title, arrKey, cols, empty, newItem, note) => {
       const box = h('div', { class: 'dlist' });
       D[arrKey].forEach((it, i) => box.append(h('div', { class: 'drowN', style: `grid-template-columns:${cols.map((c) => c.w || '1fr').join(' ')} auto` },
-        cols.map((c) => c.render ? c.render(it, i) : fld(it, c.k, arrKey + i + c.k, c.ph, { remember: arrKey !== 'hotels', after: c.after })),
+        cols.map((c) => c.render ? c.render(it, i) : fld(it, c.k, arrKey + i + c.k, c.ph, { remember: arrKey !== 'hotels', after: c.after, place: c.place })),
         h('button', { class: 'ib', title: 'Odstrániť', onclick: () => { D[arrKey].splice(i, 1); dcommit(); rememberDispo(); dispoRedraw(); } }, ico('x')))));
       box.append(h('button', { onclick: () => { D[arrKey].push(newItem()); dcommit(); dispoRedraw(); setTimeout(() => { const n = document.querySelector(`#main [data-k="${arrKey}${D[arrKey].length - 1}${cols[0].k}"]`); if (n) n.focus(); }, 30); } }, ico('plus', empty)));
       return h('div', { class: 'card' }, h('h3', {}, title), note ? h('p', { class: 'note-s' }, note) : null, box);
     };
-    page.append(listCard('Štáb', 'crew', [{ k: 'name', ph: 'meno', w: '1.3fr' }, { k: 'role', ph: 'funkcia (réžia, kamera, zvuk, vodič…)', w: '1.3fr' }, { k: 'phone', ph: 'telefón', w: '1fr' }], 'Člen štábu',
-      () => ({ id: RD.rid('c'), name: '', role: '', phone: '' }), 'Štáb a autá sa pamätajú pre ďalšie scenáre relácie.'));
+    // štáb tohto scenára: pozícia, meno, telefón; každý sa zapíše do adresára knižnice, „všade“ = aj do ďalších knižníc a projektov
+    {
+      const box = h('div', { class: 'dlist' }), roles = [...new Set(['réžia', 'produkcia', 'kamera', 'zvuk', 'svetlo', 'moderátor', 'vodič', 'asistent réžie', 'skriptka'].concat(dirList('crew').map((c) => c.role)).filter(Boolean))];
+      const kept = (c) => dir.all.crew.some((y) => y.id === c.id);
+      D.crew.forEach((c, i) => {
+        const o = { after: () => dirPut('crew', c) };
+        box.append(h('div', { class: 'drowN', style: 'grid-template-columns:1.1fr 1.3fr 1fr auto auto' },
+          fld(c, 'role', 'crew' + i + 'role', 'pozícia', Object.assign({ attrs: { list: 'dRoles' } }, o)), fld(c, 'name', 'crew' + i + 'name', 'meno', o), fld(c, 'phone', 'crew' + i + 'phone', 'telefón', Object.assign({ attrs: { type: 'tel' } }, o)),
+          h('label', { class: 'chk keep', title: 'Zapamätať aj do ďalších scenárov, knižníc a projektov' }, h('input', { type: 'checkbox', checked: kept(c), onchange: (e) => { dirKeep('crew', c, e.target.checked); toast(e.target.checked ? `${c.name || 'Člen štábu'} sa ponúkne vo všetkých knižniciach a projektoch.` : 'Ostáva iba v adresári tejto knižnice.'); } }), ' všade'),
+          h('button', { class: 'ib', title: 'Odstrániť z tohto scenára (v adresári ostáva)', onclick: () => { D.crew.splice(i, 1); dcommit(); dispoRedraw(); } }, ico('x'))));
+      });
+      const free = dirList('crew').filter((c) => c.name && !D.crew.some((y) => y.id === c.id));
+      const addSel = free.length ? h('select', { class: 'dpick', onchange: (e) => {
+        const v = e.target.value; const pick = v === '*' ? free : [free[Number(v)]].filter(Boolean);
+        for (const c of pick) D.crew.push({ id: c.id, role: c.role || '', name: c.name, phone: c.phone || '' });
+        dcommit(); dispoRedraw(); } }, h('option', { value: '' }, `Pridať z adresára (${free.length})…`), free.length > 1 ? h('option', { value: '*' }, 'všetkých') : null,
+        free.map((c, i) => h('option', { value: String(i) }, [c.role, c.name].filter(Boolean).join(' – ') + (c.phone ? '  ' + c.phone : '') + (c.keep ? '  ★' : '')))) : null;
+      box.append(h('div', { class: 'two' }, h('button', { onclick: () => { D.crew.push({ id: RD.rid('c'), name: '', role: '', phone: '' }); dcommit(); dispoRedraw(); setTimeout(() => { const n = document.querySelector(`#main [data-k="crew${D.crew.length - 1}role"]`); if (n) n.focus(); }, 30); } }, ico('plus', 'Nový člen štábu')), addSel),
+        h('datalist', { id: 'dRoles' }, roles.map((r) => h('option', { value: r }))));
+      page.append(h('div', { class: 'card' }, h('div', { class: 'dbar' }, h('h3', {}, 'Štáb'), h('button', { onclick: () => openDir() }, ico('box', 'Adresár'))),
+        h('p', { class: 'note-s' }, `Každý člen sa zapíše do adresára knižnice „${dir.show || dirShow()}“ a v ďalšom scenári ho vyberiete. „Všade“ = ponúkne sa aj v iných knižniciach a projektoch (★).`), box));
+    }
     const driverSel = (it) => h('select', { 'data-k': 'carsdrv' + it.id, onchange: (e) => { it.driver = e.target.value; dcommit(); rememberDispo(); dispoRedraw(); } },
       h('option', { value: '' }, 'vodič…'), D.crew.filter((c) => c.name).map((c) => h('option', { value: c.id, selected: it.driver === c.id }, c.name)));
     page.append(listCard('Autá', 'cars', [{ k: 'name', ph: 'auto (8-miestne, Cupra…)', w: '1.4fr' }, { k: 'plate', ph: 'ŠPZ', w: '.8fr' }, { k: 'seats', ph: 'miest', w: '70px' }, { k: 'driver', w: '1.1fr', render: driverSel }], 'Auto',
       () => ({ id: RD.rid('a'), name: '', plate: '', seats: '', driver: '' })));
-    page.append(listCard('Ubytovanie (hotely, penzióny)', 'hotels', [{ k: 'name', ph: 'názov', w: '1.2fr' }, { k: 'addr', ph: 'adresa', w: '1.6fr', after: () => dispoAuto() }, { k: 'note', ph: 'telefón, poznámka', w: '1fr' }], 'Hotel',
+    page.append(listCard('Ubytovanie (hotely, penzióny)', 'hotels', [{ k: 'name', ph: 'názov', w: '1.2fr', place: ['name', 'addr'] }, { k: 'addr', ph: 'adresa', w: '1.6fr', place: ['name', 'addr'] }, { k: 'note', ph: 'telefón, poznámka', w: '1fr' }, { k: 'pick', w: '110px', render: (it) => {
+        const L = dirList('places').filter((q) => q.addr);
+        return L.length ? h('select', { class: 'dpick', title: 'Vybrať z adresára lokácií', onchange: (e) => { const q = L[Number(e.target.value)]; if (!q) return; it.name = q.name; it.addr = q.addr; dcommit(); dispoRedraw(); dispoAuto(); } }, h('option', { value: '' }, 'adresár…'), L.map((q, i) => h('option', { value: String(i) }, (q.name ? q.name + ' – ' : '') + q.addr))) : h('span');
+      } }], 'Hotel',
       () => ({ id: RD.rid('h'), name: '', addr: '', note: '' }), 'Kto kde spí, sa nastavuje pri každom dni (Noc). Štáb môže byť v rôznych hoteloch.'));
     page.append(h('div', { class: 'card' }, h('h3', {}, 'Upozornenie (červeným)'), fld(D, 'notice', 'notice', 'napr. systém portovania…', { area: true, remember: true, cls: 'notice' })));
 
@@ -1355,9 +1418,10 @@
             h('label', {}, D.crew.length ? 'Ďalší / poznámka' : 'Kto ide'), fld(g, 'who', k + 'who', D.crew.length ? 'napr. + asistent zvuku' : 'Vodič 1, réžia, zvuk, kamera… (stĺpec Zodpovedný)'),
             D.cars.length ? null : h('label', {}, 'Auto'), D.cars.length ? null : fld(g, 'vehicle', k + 'veh', 'napr. 8-miestne auto, Cupra'),
             dp.mixed ? h('div', { class: 'dwarn', style: 'grid-column:1/-1' }, dp.mixedTxt + ' – pridajte ďalší odchod (iné auto) alebo nastavte Odkiaľ.') : null,
-            h('label', {}, 'Odkiaľ'), h('div', { class: 'two' }, fromSel, ownFrom ? fld(g, 'fromName', k + 'fn', 'názov') : null, ownFrom ? fld(g, 'from', k + 'fa', 'adresa', { touch }) : h('span', { class: 'note-s' }, [dp.fromName, dp.from].filter(Boolean).join(', ') || 'doplňte adresu základne hore')),
-            h('label', {}, 'Kam'), h('div', { class: 'two' }, fld(g, 'toName', k + 'tn', D.placeName || 'názov'), fld(g, 'to', k + 'ta', D.placeAddr || 'adresa (prázdne = miesto natáčania)', { touch })),
-            h('label', {}, 'Príchod'), h('div', {}, tfld(g, 'arrive', k + 'arr', dp.arrive != null && !g.arrive ? RDDisp.fmt(dp.arrive) : 'hh:mm'), h('small', { class: 'note-s' }, g.arrive ? '' : '  automaticky: začiatok výroby − rezerva')),
+            h('label', {}, 'Odkiaľ'), h('div', { class: 'two' }, fromSel, ownFrom ? placeFld(g, 'fromName', 'from', k + 'f', 'názov', 'adresa, odkiaľ sa vyráža', { touch }) : h('span', { class: 'note-s' }, [dp.fromName, dp.from].filter(Boolean).join(', ') || 'doplňte adresu základne hore')),
+            h('label', {}, 'Kam'), placeFld(g, 'toName', 'to', k + 't', D.placeName || 'názov', D.placeAddr || 'adresa (prázdne = miesto natáčania)', { touch }),
+            h('label', {}, 'Príchod'), h('div', {}, tfld(g, 'arrive', k + 'arr', dp.arrive != null && !g.arrive ? RDDisp.fmt(dp.arrive) : 'hh:mm'), h('small', { class: 'note-s' }, g.arrive ? '' : g.time ? '  automaticky: zraz + jazda' : '  automaticky: začiatok výroby − rezerva'),
+              dp.late ? h('div', { class: 'dwarn' }, `Príchod o ${RDDisp.dur(dp.late)} neskôr, ako treba (začiatok výroby − rezerva) – posuňte zraz.`) : null),
             h('label', {}, 'Zraz'), h('div', {}, tfld(g, 'time', k + 'z', dp.zraz != null && !g.time ? RDDisp.fmt(dp.zraz) : 'hh:mm'), h('small', { class: 'note-s' }, g.time ? '  zadané ručne' : '  automaticky: príchod − jazda (zaokrúhlené na 5 min)')),
             dp.same ? null : h('label', {}, 'Jazda'), dp.same ? null : h('div', { class: 'two' }, km, h('span', {}, 'km'), mn, h('span', {}, 'min'),
               h('button', { title: 'Vypočítať podľa adries', disabled: dispoRouting || !dp.from || !dp.to, onclick: async () => {
@@ -1365,6 +1429,7 @@
                 try { const rr = await RDDisp.route(dp.from, dp.to); g.route = { key: dp.key, km: rr.km, min: rr.min, manual: false }; dispoMsg = rr.approx ? 'Adresa sa našla iba približne – skontrolujte km.' : ''; dcommit(); }
                 catch (e) { dispoMsg = e.message; }
                 dispoRedraw(); } }, ico('route', 'Vypočítať')),
+              h('button', { title: 'Ukázať trasu v Mapy.com', disabled: !dp.from || !dp.to, onclick: async () => Host.openUrl({ url: await RDDisp.mapsUrl(dp.from, dp.to) }) }, ico('open', 'Mapa')),
               r && r.manual ? h('small', { class: 'note-s' }, 'zadané ručne') : null))));
       });
       card.append(h('button', { class: 'addsm', onclick: () => { x.departs.push({ id: RD.rid('g'), time: '', who: '', vehicle: '', fromName: '', from: '', toName: '', to: '', arrive: '', route: null }); dcommit(); dispoRedraw(); } }, ico('plus', 'Ďalší odchod (napr. iné auto)')));
@@ -1403,7 +1468,7 @@
       const retChk = h('input', { type: 'checkbox', checked: d.ret, onchange: (e) => { x.ret = e.target.checked; dcommit(); dispoRedraw(); dispoAuto(); } });
       card.append(...[h('div', { class: 'dsec' }, 'Koniec dňa'),
         h('label', { class: 'chk' }, retChk, ' Návrat na konci dňa', h('small', { class: 'note-s' }, x.ret == null ? (d.ret ? '  (automaticky – bez ubytovania)' : '  (automaticky nie – štáb spí na mieste)') : '')),
-        d.ret ? h('div', { class: 'grid2' }, h('label', {}, 'Kam'), h('div', { class: 'two' }, fld(x, 'retName', di + 'rn', D.baseName || 'názov'), fld(x, 'retTo', di + 'ra', D.base || 'adresa (prázdne = základňa)', { touch: () => { if (x.retRoute && !x.retRoute.manual) x.retRoute = null; } })),
+        d.ret ? h('div', { class: 'grid2' }, h('label', {}, 'Kam'), placeFld(x, 'retName', 'retTo', di + 'r', D.baseName || 'názov', D.base || 'adresa (prázdne = základňa)', { touch: () => { if (x.retRoute && !x.retRoute.manual) x.retRoute = null; } }),
           h('label', {}, 'Jazda'), h('div', { class: 'two' },
             h('input', { 'data-k': di + 'rkm', class: 'tm', type: 'number', value: d.retRoute ? String(d.retRoute.km) : '', placeholder: 'km', onchange: (e) => { x.retRoute = { key: d.retKey, km: Number(e.target.value) || 0, min: x.retRoute ? x.retRoute.min : 0, manual: true }; dcommit(); dispoRedraw(); } }), h('span', {}, 'km'),
             h('input', { 'data-k': di + 'rmin', class: 'tm', type: 'number', step: '5', value: d.retRoute ? String(d.retRoute.min) : '', placeholder: 'min', onchange: (e) => { x.retRoute = { key: d.retKey, km: x.retRoute ? x.retRoute.km : 0, min: Number(e.target.value) || 0, manual: true }; dcommit(); dispoRedraw(); } }), h('span', {}, 'min'))) : null].filter(Boolean));
@@ -1434,6 +1499,28 @@
     const base = RDDisp.fileBase(doc);
     try { await Host.exportPdf({ html: RDDisp.html(doc), name: base + '.pdf', watermark: doc.watermark || '', footer: (doc.footer || '').trim() || base }); }
     catch (e) { toast('PDF zlyhalo: ' + e.message); }
+  }
+  // adresár knižnice: štáb a lokácie (úprava, „všade“, mazanie)
+  async function openDir() {
+    await dirLoad();
+    const body = h('div', { class: 'dispo dirdlg' });
+    const draw = () => {
+      body.innerHTML = '';
+      for (const [k, title, cols, empty] of [['crew', 'Štáb', [['role', 'pozícia', '1fr'], ['name', 'meno', '1.2fr'], ['phone', 'telefón', '1fr']], 'Adresár štábu je prázdny – členov pridáte v dispozíciách (Štáb).'],
+        ['places', 'Lokácie (adresy)', [['name', 'názov', '1fr'], ['addr', 'adresa', '1.6fr']], 'Zatiaľ žiadne – adresy sa sem zapíšu samé, keď ich vyplníte v dispozíciách.']]) {
+        const L = dirList(k), box = h('div', { class: 'dlist' });
+        L.forEach((it) => box.append(h('div', { class: 'drowN', style: `grid-template-columns:${cols.map((c) => c[2]).join(' ')} auto auto` },
+          cols.map(([f, ph]) => h('input', { value: it[f] || '', placeholder: ph, oninput: (e) => { it[f] = e.target.value; dirPut(k, it); } })),
+          h('label', { class: 'chk keep', title: 'Zapamätať aj do ďalších knižníc a projektov' }, h('input', { type: 'checkbox', checked: it.keep, onchange: (e) => { dirKeep(k, it, e.target.checked); it.keep = e.target.checked; } }), ' všade'),
+          h('button', { class: 'ib', title: 'Odstrániť z adresára', onclick: () => { dir.lib[k] = dir.lib[k].filter((y) => y.id !== it.id); dir.all[k] = dir.all[k].filter((y) => y.id !== it.id); dirSave(); draw(); } }, ico('x')))));
+        if (!L.length) box.append(h('p', { class: 'note-s' }, empty));
+        body.append(h('div', { class: 'card' }, h('h3', {}, title), box));
+      }
+      icons(body);
+    };
+    draw();
+    dialog(`Adresár – ${dir.show}`, h('div', {}, h('p', { class: 'note-s' }, 'Štáb a lokácie tejto knižnice (relácie). Zaškrtnuté „všade“ sa ponúkajú aj v iných knižniciach a projektoch.'), body,
+      h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: () => { closeDialog(); if (view === 'dispo') dispoRedraw(); } }, 'Hotovo'))));
   }
   async function exportDispoXlsx() {
     if (RDDisp.ensure(doc, dispoDefaults())) dcommit();
@@ -2131,8 +2218,21 @@
       icons(ncCard);
     };
     drawNc();
+    const mkey = h('input', { type: 'password', value: prefs.mapyKey || '', placeholder: 'API kľúč z developer.mapy.com', style: 'width:100%' });
+    const step = (t, url) => h('li', {}, t, url ? h('a', { href: url, onclick: (e) => { e.preventDefault(); Host.openUrl({ url }); } }, ' otvoriť') : null);
+    const mapCard = h('div', { class: 'card' }, h('h3', {}, 'Mapy – výpočet trás v dispozíciách'),
+      h('p', { class: 'note-s' }, 'Bez kľúča sa trasy počítajú cez OpenStreetMap (zadarmo, bez registrácie). Presnejšie slovenské adresy dáva Mapy.com – kľúč je zadarmo, bez platobnej karty.'),
+      h('div', { class: 'grid2' }, h('label', {}, 'Mapy.com kľúč'), mkey),
+      h('details', { style: 'margin-top:8px' }, h('summary', {}, 'Ako získať kľúč (zadarmo)'),
+        h('ol', { class: 'note-s steps' },
+          step('Otvorte developer.mapy.com a prihláste sa účtom Seznam (ak ho nemáte, zaregistrujte sa – stačí e-mail).', 'https://developer.mapy.com/'),
+          step('V „Môj účet“ vytvorte nový projekt (napr. Rundown Companion).', 'https://developer.mapy.com/my-account/'),
+          step('V projekte vytvorte API kľúč a skopírujte ho.'),
+          step('Vložte ho sem a kliknite Uložiť.'),
+          step('Tarif Basic je zadarmo (250 000 kreditov mesačne, trasa = 4 kredity). Platená spotreba ostáva vypnutá – keď sa kredity minú, služba sa do konca mesiaca zastaví a appka použije OpenStreetMap. Nič sa nezaplatí.'))),
+      h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: async () => { prefs.mapyKey = mkey.value.trim(); RDDisp.setMapyKey(prefs.mapyKey); await Host.prefSet({ key: 'mapy', value: { key: prefs.mapyKey } }); toast(prefs.mapyKey ? 'Uložené – trasy sa počítajú cez Mapy.com.' : 'Uložené – trasy cez OpenStreetMap.'); } }, 'Uložiť')));
     dialog('Nastavenia', h('div', {},
-      sdCard, ncCard,
+      sdCard, ncCard, mapCard,
       h('div', { class: 'card' }, h('h3', {}, 'Vzhľad'), seg, h('p', { class: 'note-s', style: 'margin-top:8px' }, 'Automaticky = podľa nastavenia systému (deň svetlý, noc tmavý). Exporty PDF a Word vyzerajú vždy ako tlačený scenár.')),
       h('div', { class: 'card' }, h('h3', {}, 'Groq – kontrola scenára'),
         h('p', { class: 'note-s' }, 'Bezplatný kľúč získate na console.groq.com › API Keys. Kľúč ostáva iba v tomto zariadení.'),
@@ -2209,6 +2309,7 @@
     try { const f = await Host.prefGet({ key: 'ncFav' }); if (Array.isArray(f)) ncFav = f; } catch (_) {}
     try { const sd = await Host.prefGet({ key: 'sceneDef' }); if (sd) prefs.sceneDef = Object.assign(prefs.sceneDef, sd); } catch (_) {}
     try { const g = await Host.prefGet({ key: 'groq' }); if (g) { prefs.groqKey = g.key || ''; prefs.groqModel = g.model || prefs.groqModel; } } catch (_) {}
+    try { const g = await Host.prefGet({ key: 'mapy' }); if (g && g.key) { prefs.mapyKey = g.key; RDDisp.setMapyKey(g.key); } } catch (_) {}
     try { const t = await Host.prefGet({ key: 'theme' }); if (t) applyTheme(t); } catch (_) {}
     try { if (localStorage.getItem('rd.arcOn') && innerWidth > 1100) toggleArc(true); } catch (_) {}
     try { const n = await Host.prefGet({ key: 'nc' }); if (n && n.server) ncAcc = { server: n.server, user: n.user || '', key: n.key || '' }; } catch (_) {}
