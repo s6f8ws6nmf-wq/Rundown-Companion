@@ -124,28 +124,36 @@ ipcMain.handle('rd:exportFile', async (e, { name, base64, text }) => {
   if (!process.env.RDC_EXPORT_DIR) shell.showItemInFolder(r.filePath);
   return true;
 });
-ipcMain.handle('rd:exportPdf', async (e, { html, name, watermark, footer }) => {
-  const st = stOf(e);
-  const tmp = path.join(os.tmpdir(), 'rdc-print-' + Date.now() + '.html');
+// A4 PDF from print HTML (header text red on top, footer text + STRANA x z y at the bottom)
+async function makePdf(html, watermark, footer) {
+  const tmp = path.join(os.tmpdir(), 'rdc-print-' + Date.now() + '-' + Math.random().toString(36).slice(2) + '.html');
   fs.writeFileSync(tmp, html);
   const pw = new BrowserWindow({ show: false, webPreferences: { offscreen: false } });
   try {
     await pw.loadFile(tmp);
     await new Promise((r) => setTimeout(r, 400));
     const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;');
-    const pdf = await pw.webContents.printToPDF({
+    return await pw.webContents.printToPDF({
       pageSize: 'A4', printBackground: true, displayHeaderFooter: true, preferCSSPageSize: false,
       margins: { top: 0.55, bottom: 0.55, left: 0.39, right: 0.39 },
       headerTemplate: `<div style="width:100%;font-family:Arial,Helvetica;font-size:8px;font-weight:bold;color:#B01C1C;padding-left:10mm">${esc(watermark)}</div>`,
       footerTemplate: `<div style="width:100%;font-family:Arial,Helvetica;font-size:8px;color:#888;padding:0 10mm;display:flex;justify-content:space-between;gap:10mm"><span>${esc(footer)}</span><span style="white-space:nowrap">STRANA <span class="pageNumber"></span> z <span class="totalPages"></span></span></div>`,
     });
+  } finally { pw.destroy(); fs.unlink(tmp, () => {}); }
+}
+// PDF as base64 without a dialog (online dispozície → Nextcloud)
+ipcMain.handle('rd:renderPdf', async (e, { html, watermark, footer }) => Buffer.from(await makePdf(html, watermark, footer)).toString('base64'));
+ipcMain.handle('rd:exportPdf', async (e, { html, name, watermark, footer }) => {
+  const st = stOf(e);
+  {
+    const pdf = await makePdf(html, watermark, footer);
     const def = path.join(st && st.file ? path.dirname(st.file) : projectsDir(), name);
     const r = process.env.RDC_EXPORT_DIR ? { filePath: path.join(process.env.RDC_EXPORT_DIR, name) } : await dialog.showSaveDialog(st.win, { defaultPath: def, title: 'Uložiť PDF', filters: [{ name: 'PDF', extensions: ['pdf'] }] });
     if (r.canceled || !r.filePath) return false;
     fs.writeFileSync(r.filePath, pdf);
     if (!process.env.RDC_EXPORT_DIR) shell.openPath(r.filePath);
     return true;
-  } finally { pw.destroy(); fs.unlink(tmp, () => {}); }
+  }
 });
 ipcMain.handle('rd:http', async (e, { url, method, headers, body, base64 }) => {
   const r = await net.fetch(url, { method: method || 'GET', headers: headers || {}, body: base64 ? Buffer.from(base64, 'base64') : body });

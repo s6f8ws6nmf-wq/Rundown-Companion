@@ -25,6 +25,8 @@ macOS 11.7 Big Sur → Electron 32.3.3. iPhone/iPad iOS 16+, sideload cez Sidelo
   Adresár: súbor v iCloud priečinku `<RELÁCIA>/adresar.json` + `adresar.json` („zapamätať“), Host `sharedRead/sharedWrite`
   (Mac projectsDir, iOS priečinok archívu alebo Documents, prehliadač localStorage); kópia v prefs `dir.<RELÁCIA>`/`dirAll`.
   {crew[{id,role,name,phone,email,m}], places[{id,name,addr,m}], gone{id:ts}} – `dirMerge` (novší m, tombstones), `dirLoad/dirSave/dirPut/dirKeep/dirDrop`, `openDir()`.
+  Online dispozície: `D.online {path,url,at}` – `Host.renderPdf` (Mac `makePdf`/ipc rd:renderPdf, iOS PDFMaker → base64) → WebDAV PUT
+  do Nextcloudu pod stálym menom, verejný odkaz cez OCS shares (shareType 3); `onlineSoon()` po uložení (20 s, iba pri zmene HTML).
   Vzhľad dispozícií ako scenár: `themed()` nahradí #3B4D6B farbou `RD.themeColor`, Excel fill `XC`. Export `html()` (PDF) a `xlsx()` (cez `RDDocx.zip`).
 - PP a rekvizity = riadky „PP: …“ / „REKVIZITY: …“ v poznámke scény (`RD.noteItems`, `RD.sceneLists` aj postavy zo scén, `RD.usesText`),
   výpisy na konci dispozícií (`RDDisp.listsOf`, `D.lists`). Staré `p.props` sa pri načítaní presunú do poznámky scény.

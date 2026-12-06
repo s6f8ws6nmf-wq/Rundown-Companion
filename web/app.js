@@ -103,7 +103,7 @@
   function commitSave() { doc.m = Date.now(); clearTimeout(saveT); saveT = setTimeout(save, 300); }
   async function save() {
     $('saveState').textContent = 'Ukladám…';
-    try { await Host.save({ text: RD.serialize(doc), title: doc.title, base: RD.fileBase(doc), show: doc.show }); $('saveState').textContent = 'Uložené'; dirty = false; }
+    try { await Host.save({ text: RD.serialize(doc), title: doc.title, base: RD.fileBase(doc), show: doc.show }); $('saveState').textContent = 'Uložené'; dirty = false; onlineSoon(); }
     catch (e) { $('saveState').textContent = 'Neuložené!'; toast('Uloženie zlyhalo: ' + e.message); }
   }
 
@@ -204,10 +204,12 @@
     const s = $('side'); const top = s.scrollTop; s.innerHTML = '';
     if (Host.libTree) s.append(h('button', { class: 'libline' + (view === 'projects' ? ' on' : ''), title: 'Prehliadač projektov – knižnice (relácie) a ich scenáre', onclick: () => go('projects') },
       ico('archive'), h('span', { class: 'ln' }, h('small', {}, 'KNIŽNICA'), h('b', {}, doc.show || 'Bez relácie')), h('span', { class: 'ep' }, RD.epCode(doc))));
+    s.append(h('div', { class: 'sgrp' }, 'Produkcia'));
     s.append(h('button', { class: 'sv dispo-nav' + (view === 'dispo' ? ' on' : ''), title: 'Dispozície – kedy a kde je zraz, presuny, program dňa, ubytovanie', onclick: () => go('dispo') }, ico('route', 'Dispozície')));
+    s.append(h('button', { class: 'sv', title: 'Štáb a lokácie knižnice (relácie) – uložené v iCloude', onclick: () => openDir() }, ico('box', 'Adresár štábu')));
+    s.append(h('div', { class: 'sgrp' }, 'Scenár'));
     s.append(h('button', { class: 'sv' + (view === 'head' ? ' on' : ''), onclick: () => go('head') }, ico('doc', 'Úvod a hlavička')));
     s.append(h('button', { class: 'sv' + (view === 'people' ? ' on' : ''), onclick: () => go('people') }, ico('user', `Postavy (${doc.people.length})`)));
-    s.append(h('button', { class: 'sv', title: 'Štáb a lokácie knižnice (relácie) – uložené v iCloude', onclick: () => openDir() }, ico('box', 'Adresár štábu')));
     s.append(h('button', { class: 'sv' + (document.body.classList.contains('arc-on') ? ' on' : ''), onclick: () => toggleArc() }, ico('archive', 'Archív relácií')));
     const days = h('div', { class: 'sdays' });
     for (const d of doc.days) {
@@ -1387,6 +1389,7 @@
           h('button', { title: 'Deň, ktorý nie je v scenári – napr. inštalácia techniky', onclick: () => { const nd = { id: RD.rid('x'), dayId: '', label: 'INŠTALÁCIA TECHNIKY', date: '', start: '', end: '', departs: [{ id: RD.rid('g'), time: '', who: '', vehicle: '', fromName: '', from: '', toName: '', to: '', arrive: '', route: null }], ret: null, retName: '', retTo: '', retRoute: null, rows: [], who: {}, hide: [], lodging: [], m: 0 };
             const first = plan.find((d) => d.date); if (first) { const t = new Date(first.date + 'T12:00:00'); t.setDate(t.getDate() + 1); nd.date = t.toISOString().slice(0, 10); }
             D.days.splice(Math.max(1, Math.min(D.days.length, 1)), 0, nd); dcommit(); dispoRedraw(); } }, ico('plus', 'Pridať deň')),
+          h('button', { class: doc.dispo.online ? 'on' : '', title: 'Odkaz na dispozície, ktoré sa samé aktualizujú (cez Nextcloud)', onclick: () => openOnline() }, ico('cloud', doc.dispo.online ? 'Online ✓' : 'Online odkaz')),
           h('button', { onclick: () => exportDispoPdf() }, ico('export', 'PDF')),
           h('button', { onclick: () => exportDispoXlsx() }, ico('export', 'Excel')))),
       h('p', { class: 'note-s' }, `Dni a program sa berú zo scenára. Pri písaní adresy sa ponúkajú miesta; keď zmeníte adresu odkiaľ alebo kam, km a čas jazdy sa prepočítajú samé (${RDDisp.usesMapy() ? 'Mapy.com' : 'OpenStreetMap; Mapy.com sa dajú zapnúť v Nastaveniach'}) a s nimi aj zraz: začiatok výroby − rezerva − jazda. Ak zadáte zraz ručne, príchod sa vypočíta: zraz + jazda. Všetko sa dá prepísať ručne.`),
@@ -1460,7 +1463,14 @@
           h('button', { class: 'ib', title: 'Odstrániť deň', onclick: () => { D.days.splice(D.days.indexOf(x), 1); dcommit(); dispoRedraw(); } }, ico('trash')));
       card.append(dayTitle);
       card.append(h('div', { class: 'grid2' },
-        h('label', {}, 'Začiatok výroby'), h('div', {}, tfld(x, 'start', di + 'st', d.start != null && !x.start ? RDDisp.fmt(d.start) : 'hh:mm'), h('small', { class: 'note-s' }, x.start ? '' : d.start != null ? '  podľa prvej scény s časom' : '  doplňte čas (alebo čas pri prvej scéne)')),
+        h('label', {}, 'Začiatok výroby'), (() => {
+          // start of production = time of the first scene of the day – written into the scenario too (both ways)
+          const first = d.sd ? d.sd.blocks.find((b) => (b.type === 'scene' || b.type === 'tmz') && !x.hide.includes(b.id)) : null;
+          const val = x.start || (first && first.time) || '';
+          return h('div', {}, h('input', { 'data-k': di + 'st', class: 'tm', value: val, placeholder: d.start != null ? RDDisp.fmt(d.start) : 'hh:mm',
+            onchange: (e) => { const t = normTime(e.target.value); if (first) { first.time = t; first.m = Date.now(); x.start = ''; commit(first); } else x.start = t; dcommit(); dispoRedraw(); dispoAuto(); } }),
+            h('small', { class: 'note-s' }, first ? `  = čas prvej scény v scenári (${first.title || 'scéna'})` : '  deň nemá scény – čas len pre dispozície'));
+        })(),
         h('label', {}, 'Koniec výroby'), tfld(x, 'end', di + 'end')));
       // departures
       const prevLod = d.prevLod.filter((l) => l.addr);
@@ -1611,6 +1621,89 @@
     draw();
     dialog(`Adresár – ${dir.show}`, h('div', {}, h('p', { class: 'note-s' }, 'Štáb a lokácie tejto knižnice (relácie) – uložené v iCloude v priečinku relácie (adresar.json), na Macu aj iPhone rovnaké. Zaškrtnuté „zapamätať“ sa ponúkajú aj v iných knižniciach a projektoch.'), body,
       h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: () => { closeDialog(); if (view === 'dispo') dispoRedraw(); } }, 'Hotovo'))));
+  }
+  // ---------- online dispozície: PDF in Nextcloud under a fixed name + public link; re-uploaded after changes ----------
+  const onlineName = () => RDDisp.fileBase(doc).replace(/_\d{8}_\d{4}$/, '') + '.pdf';
+  let onlineT = null, onlineBusy = false, onlineLast = '', onlineMsg = '';
+  function onlineSoon(now) {
+    const O = doc.dispo && doc.dispo.online; if (!O || !Host.renderPdf) return;
+    clearTimeout(onlineT); onlineT = setTimeout(() => onlinePush(), now ? 0 : 20000);
+  }
+  async function onlinePush(force) {
+    const O = doc.dispo && doc.dispo.online; if (!O || onlineBusy) return;
+    if (RDDisp.ensure(doc, dispoDefaults())) dcommit();
+    const html = RDDisp.html(doc);
+    const sig = html.length + ':' + [...html].reduce((a, c) => (a * 31 + c.charCodeAt(0)) | 0, 0);
+    if (!force && sig === onlineLast) return;
+    onlineBusy = true; onlineMsg = 'Aktualizujem online dispozície…'; onlineStatus();
+    try {
+      const b64 = await Host.renderPdf({ html, watermark: doc.watermark || '', footer: (doc.footer || '').trim() || RDDisp.fileBase(doc) });
+      const r = await ncReq(O.path, 'PUT', { headers: { 'Content-Type': 'application/pdf' }, base64: b64 });
+      if (!(r.status >= 200 && r.status < 300)) throw new Error('Nextcloud: nahrávanie zlyhalo (' + r.status + ')');
+      onlineLast = sig; O.at = Date.now(); doc.dispo.m = Date.now(); commitQuiet();
+      onlineMsg = 'Online verzia aktualizovaná ' + new Date(O.at).toLocaleTimeString('sk-SK', { hour: '2-digit', minute: '2-digit' }) + '.';
+    } catch (e) { onlineMsg = 'Online dispozície sa nepodarilo aktualizovať: ' + e.message; }
+    onlineBusy = false; onlineStatus();
+  }
+  function commitQuiet() { doc.m = Date.now(); clearTimeout(saveT); saveT = setTimeout(async () => { try { await Host.save({ text: RD.serialize(doc), title: doc.title, base: RD.fileBase(doc), show: doc.show }); $('saveState').textContent = 'Uložené'; dirty = false; } catch (_) {} }, 700); }
+  function onlineStatus() { for (const n of document.querySelectorAll('.onlst')) n.textContent = onlineMsg; }
+  // public link: Nextcloud account → OCS share link (read only); public folder link → the file inside that folder
+  async function onlineLink(path) {
+    if (!ncUserMode()) { const { base, token } = ncParts(); const dir = path.slice(0, path.lastIndexOf('/')) || '/'; return `${base}/index.php/s/${token}?path=${encodeURIComponent(dir)}&openfile=true&scrollto=${encodeURIComponent(path.split('/').pop())}`; }
+    const api = `${ncServer()}/ocs/v2.php/apps/files_sharing/api/v1/shares`;
+    const hdr = { Authorization: ncAuth(), 'OCS-APIRequest': 'true', Accept: 'application/json' };
+    try {
+      const g = await Host.http({ url: `${api}?format=json&reshares=false&path=${encodeURIComponent(path)}`, headers: hdr });
+      const ex = (JSON.parse(g.text).ocs.data || []).find((x) => Number(x.share_type) === 3 && x.url);
+      if (ex) return ex.url;
+    } catch (_) {}
+    const r = await Host.http({ url: `${api}?format=json`, method: 'POST', headers: Object.assign({ 'Content-Type': 'application/x-www-form-urlencoded' }, hdr), body: `path=${encodeURIComponent(path)}&shareType=3&permissions=1` });
+    let j = {}; try { j = JSON.parse(r.text); } catch (_) {}
+    const url = j.ocs && j.ocs.data && j.ocs.data.url;
+    if (!url) throw new Error('Nextcloud nevytvoril verejný odkaz' + (j.ocs && j.ocs.meta && j.ocs.meta.message ? ' – ' + j.ocs.meta.message : ' (' + r.status + ')'));
+    return url;
+  }
+  function openOnline() {
+    if (RDDisp.ensure(doc, dispoDefaults())) dcommit();
+    const D = doc.dispo, body = h('div', {});
+    const draw = () => {
+      body.innerHTML = '';
+      const O = D.online;
+      if (!Host.renderPdf) { body.append(h('p', {}, 'Online dispozície fungujú v aplikácii pre Mac a iPhone/iPad (v prehliadači nie).')); return; }
+      if (!ncReady() && !ncUserMode()) {
+        body.append(h('p', {}, 'Dispozície sa zverejnia cez váš Nextcloud – najprv sa prihláste (Nastavenia › Nextcloud) a vyberte priečinok projektu.'),
+          h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: () => { closeDialog(); ncSetup(() => openOnline()); } }, ico('cloud', 'Prihlásiť do Nextcloudu'))));
+        icons(body); return;
+      }
+      if (!O) {
+        const dir = ncUserMode() ? (doc.nextcloud.dir || '/') : '/';
+        body.append(h('p', {}, 'Dispozície sa uložia do Nextcloudu ako PDF a dostanete odkaz, ktorý môžete poslať komukoľvek. Po každej zmene (v dispozíciách aj v scenári) sa PDF samo aktualizuje – odkaz ostáva rovnaký.'),
+          h('p', { class: 'note-s' }, `Súbor: ${(dir.replace(/\/$/, '') + '/' + onlineName())}`),
+          h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: async (e) => {
+            e.currentTarget.disabled = true; onlineMsg = 'Zverejňujem…'; onlineStatus();
+            const path = dir.replace(/\/$/, '') + '/' + onlineName();
+            try {
+              D.online = { path, url: '', at: 0 }; onlineLast = '';
+              await onlinePush(true);
+              if (!D.online.at) throw new Error(onlineMsg);
+              D.online.url = await onlineLink(path); dcommit(); draw();
+            } catch (err) { D.online = null; dcommit(); toast(err.message.replace(/^Online dispozície sa nepodarilo aktualizovať: /, '')); draw(); }
+          } }, ico('cloud', 'Zverejniť online'))), h('div', { class: 'onlst note-s' }, onlineMsg));
+      } else {
+        const link = h('input', { value: O.url, readonly: true, style: 'width:100%', onfocus: (e) => e.target.select() });
+        body.append(h('p', {}, 'Dispozície sú online. Po každej zmene sa PDF v Nextcloude samo aktualizuje (asi do 20 sekúnd po uložení) – kto má odkaz, vidí vždy poslednú verziu.'),
+          link,
+          h('div', { class: 'btns', style: 'margin-top:8px' },
+            h('button', { class: 'pri', onclick: async () => { await Host.copy({ text: O.url }); toast('Odkaz skopírovaný.'); } }, ico('copy', 'Kopírovať odkaz')),
+            h('button', { onclick: () => Host.openUrl({ url: O.url }) }, ico('open', 'Otvoriť')),
+            h('button', { onclick: () => onlinePush(true) }, ico('route', 'Aktualizovať teraz')),
+            h('button', { onclick: () => { D.online = null; dcommit(); draw(); toast('Automatická aktualizácia vypnutá. PDF a odkaz v Nextcloude ostali – zmažete ich v Nextcloude.'); } }, 'Vypnúť')),
+          h('div', { class: 'onlst note-s', style: 'margin-top:6px' }, onlineMsg || (O.at ? 'Naposledy aktualizované ' + new Date(O.at).toLocaleString('sk-SK') + '.' : '')));
+      }
+      icons(body);
+    };
+    draw();
+    dialog('Dispozície online', body);
   }
   async function exportDispoXlsx() {
     if (RDDisp.ensure(doc, dispoDefaults())) dcommit();

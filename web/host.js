@@ -91,7 +91,7 @@
   else if (mac) Host = Object.assign({}, browser, window.rdHost, { kind: 'mac' });
   else if (ios) {
     Host = { kind: 'ios' };
-    for (const k of ['load', 'save', 'exportFile', 'exportPdf', 'http', 'openUrl', 'prefGet', 'prefSet', 'copy', 'paste', 'close', 'archiveList', 'archiveRead', 'archiveSave', 'archivePick', 'sharedRead', 'sharedWrite']) Host[k] = (a) => iosCall(k, a || {});
+    for (const k of ['load', 'save', 'exportFile', 'exportPdf', 'http', 'openUrl', 'prefGet', 'prefSet', 'copy', 'paste', 'close', 'archiveList', 'archiveRead', 'archiveSave', 'archivePick', 'sharedRead', 'sharedWrite', 'renderPdf']) Host[k] = (a) => iosCall(k, a || {});
     const listeners = {};
     Host.on = (ev, fn) => { (listeners[ev] = listeners[ev] || []).push(fn); };
     Host._emit = (ev, data) => { for (const fn of listeners[ev] || []) fn(data); };

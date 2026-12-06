@@ -39,6 +39,7 @@ struct WebEditor: UIViewRepresentable {
         var parent: WebEditor
         weak var web: WKWebView?
         private var pdf: PDFMaker?
+        private var pdfs: [PDFMaker] = []
 
         init(_ p: WebEditor) { parent = p }
 
@@ -75,6 +76,13 @@ struct WebEditor: UIViewRepresentable {
                     guard let self = self else { return }
                     if let d = data { self.share(name: a["name"] as? String ?? "scenar.pdf", data: d); done(true, true) } else { done(false, "PDF sa nepodarilo vytvoriť.") }
                     self.pdf = nil
+                }
+            case "renderPdf":
+                let maker2 = PDFMaker(html: a["html"] as? String ?? "", watermark: a["watermark"] as? String ?? "", footer: a["footer"] as? String ?? "")
+                pdfs.append(maker2)
+                maker2.make { [weak self] data in
+                    if let d = data { done(true, d.base64EncodedString()) } else { done(false, "PDF sa nepodarilo vytvoriť.") }
+                    self?.pdfs.removeAll { $0 === maker2 }
                 }
             case "http":
                 Net.request(a) { ok, value in done(ok, value) }

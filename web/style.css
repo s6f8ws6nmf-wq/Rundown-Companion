@@ -682,3 +682,4 @@ details.own{margin-top:8px}details.own summary{cursor:pointer}
 .sugg .si:first-child{border-top:0}.sugg .si:hover,.sugg .si.on{background:var(--acc-s)}
 .sugg .si b{font-size:13px}.sugg .si small{font-size:12px;color:var(--mut)}
 .sugg .sfoot{font-size:10.5px;color:var(--faint);text-align:right;padding:3px 8px}
+.sgrp{font-size:10px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:var(--faint);padding:10px 10px 3px}

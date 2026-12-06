@@ -1,3 +1,7 @@
+Verzia 1.4.6 (build 21)
+• Dispozície online – odkaz, ktorý sa sám aktualizuje (Nextcloud)
+• Menu Produkcia / Scenár
+
 Verzia 1.4.5 (build 20)
 • Adresár štábu a lokácií v iCloude (vo vybranom priečinku archívu), rovnaký na Macu aj iPhone
 • Dispozície vo farbe scenára
