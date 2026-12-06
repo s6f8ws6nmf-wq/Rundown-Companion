@@ -131,7 +131,7 @@
 
       // rows in order: departures, own rows at the start, program (+ own rows after a scene), own rows at the end, end, return
       const rows = [];
-      const own = (after) => x.rows.filter((r) => r.after === after).map((r) => ({ kind: 'own', id: r.id, row: r, time: r.time, text: r.text, who: r.who, shade: r.shade }));
+      const own = (after) => x.rows.filter((r) => r.after === after).map((r) => ({ kind: 'own', id: r.id, row: r, time: r.time, text: r.text, who: r.who, shade: r.shade, note: r.kind === 'note' }));
       for (const dp of departs) {
         const place = [dp.fromName, dp.from].filter(Boolean).join(', ');
         const sub = [dp.carTxt, dp.g.vehicle, dp.mixedTxt].filter(Boolean).join('\n');
@@ -143,7 +143,7 @@
       rows.push(...own(''));
       const ids = new Set(prog.map((r) => r.id));
       for (const r of prog) { rows.push(r); rows.push(...own(r.id)); }
-      rows.push(...x.rows.filter((r) => r.after && r.after !== 'end' && !ids.has(r.after)).map((r) => ({ kind: 'own', id: r.id, row: r, time: r.time, text: r.text, who: r.who, shade: r.shade })));
+      rows.push(...x.rows.filter((r) => r.after && r.after !== 'end' && !ids.has(r.after)).map((r) => ({ kind: 'own', id: r.id, row: r, time: r.time, text: r.text, who: r.who, shade: r.shade, note: r.kind === 'note' })));
       rows.push(...own('end'));
       if (end != null) rows.push({ kind: 'end', time: fmt(end), text: 'Koniec výroby' });
       if (ret) {
@@ -163,8 +163,8 @@
     return plan(p).filter((d) => d.date).map((d) => `${RD.fmtDate(d.date)} – ${d.label}${d.title ? ' (' + d.title.replace(/^[„"]|[“"]$/g, '') + ')' : ''}`).join('\n');
   }
   // výpisy at the end: postavy, PP, rekvizity – in which days, scenes and times they are needed
-  function listsOf(p) {
-    const D = p.dispo, l = D.lists || {}, S = RD.sceneLists(p), out = [];
+  function listsOf(p, all) {
+    const D = p.dispo, l = all ? {} : D.lists || {}, S = RD.sceneLists(p), out = [];
     if (l.people !== false && S.people.length) out.push({ key: 'people', title: 'VÝPIS POSTÁV', col: 'Postava', items: S.people });
     if (l.pp !== false && S.pp.length) out.push({ key: 'pp', title: 'VÝPIS PP (PRODUCT PLACEMENT)', col: 'PP', items: S.pp });
     if (l.props !== false && S.props.length) out.push({ key: 'props', title: 'VÝPIS REKVIZÍT', col: 'Rekvizita', items: S.props });
@@ -308,29 +308,29 @@
   // looks like the scenario (print.js): Arial, the header colour of the scenario (#3B4D6B is replaced by RD.themeColor)
   const CSS = `
   *{box-sizing:border-box}
-  body{margin:0;font-family:Arial,"Liberation Sans",Helvetica,sans-serif;font-size:9pt;color:#111;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  body{margin:0;padding:0 1px;font-family:Arial,"Liberation Sans",Helvetica,sans-serif;font-size:7.5pt;color:#111;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   a{color:#1a56c4}
   table{border-collapse:collapse;width:100%}
-  .hdr td{border:1px solid #cfd3da;padding:5px 8px}
-  .hdr .logo{background:#3B4D6B;width:130px;padding:4px;text-align:center;vertical-align:middle}
-  .hdr .logo img{max-width:120px;max-height:70px;display:block;margin:auto}
-  .hdr .ttl{background:#3B4D6B;color:#fff;text-align:center;vertical-align:middle;padding:8px}
-  .hdr .show{color:#C9D3E3;font-size:13pt;font-weight:bold;letter-spacing:.5px}
-  .hdr .name{font-size:19pt;font-weight:bold;line-height:1.15}
-  .info{margin:0 0 14px}
-  .info td{border:1px solid #cfd3da;padding:4px 8px;vertical-align:middle}
-  .info td.l{background:#F1F2F4;font-weight:bold;text-align:right;width:130px}
+  .hdr td{border:1px solid #cfd3da;padding:3px 6px}
+  .hdr .logo{background:#3B4D6B;width:100px;padding:3px;text-align:center;vertical-align:middle}
+  .hdr .logo img{max-width:92px;max-height:52px;display:block;margin:auto}
+  .hdr .ttl{background:#3B4D6B;color:#fff;text-align:center;vertical-align:middle;padding:5px}
+  .hdr .show{color:#C9D3E3;font-size:10.5pt;font-weight:bold;letter-spacing:.5px}
+  .hdr .name{font-size:15pt;font-weight:bold;line-height:1.15}
+  .info{margin:0 0 8px}
+  .info td{border:1px solid #cfd3da;padding:2px 6px;vertical-align:middle}
+  .info td.l{background:#F1F2F4;font-weight:bold;text-align:right;width:100px}
   .info td.c{text-align:center}
-  .info.lst th{background:#3B4D6B;color:#fff;font-size:9.5pt;padding:3px 6px;text-align:left;letter-spacing:.03em}
-  .notice{color:#B01C1C;font-weight:bold;text-align:center;font-size:9pt;margin:16px 30px;white-space:pre-line}
-  .day{break-before:page;page-break-before:always}
-  .dh{margin:0}.dh td{background:#3B4D6B;color:#fff;padding:4px 6px}
-  .dh .l{font-size:12pt;font-weight:bold}
-  .dh .d{font-size:9pt;color:#C9D3E3;font-weight:bold;text-align:right;white-space:nowrap}
+  .info.lst th{background:#3B4D6B;color:#fff;font-size:8pt;padding:2px 6px;text-align:left;letter-spacing:.03em}
+  .notice{color:#B01C1C;font-weight:bold;text-align:center;font-size:7.5pt;margin:8px 30px;white-space:pre-line}
+  .day{margin-top:12px}.day.first{break-before:page;page-break-before:always}.dh{break-after:avoid;page-break-after:avoid}
+  .dh{margin:0}.dh td{background:#3B4D6B;color:#fff;padding:3px 6px}
+  .dh .l{font-size:9.5pt;font-weight:bold}
+  .dh .d{font-size:8pt;color:#C9D3E3;font-weight:bold;text-align:right;white-space:nowrap}
   .t td,.t th{border:1px solid #cfd3da}
-  .t th{background:#F1F2F4;font-size:9pt;padding:3px 5px;text-align:left}
+  .t th{background:#F1F2F4;font-size:7.5pt;padding:2px 5px;text-align:left}
   .t th small{display:block;font-weight:normal;color:#555}
-  .t td{padding:5px 6px;vertical-align:top;line-height:1.35}
+  .t td{padding:2px 5px;vertical-align:top;line-height:1.3}
   .t.lsx td:first-child{width:30%}
   .t td.d{text-align:center;font-weight:bold;width:13%}
   .t td.tm{text-align:center;width:9%;font-weight:bold}
@@ -340,16 +340,20 @@
   .t tr.travel td.v{color:#3B4D6B}
   .t tr.shade td{background:#F4F5F7}
   .t tr.lod td{background:#F4F5F7}
-  .t tr.lod td.tm{font-size:8.5pt;font-weight:normal}
-  .t .sub{color:#555;font-size:8.5pt}
+  .t tr.lod td.tm{font-size:7pt;font-weight:normal}
+  .t .sub{color:#555;font-size:7pt}
   .t .addr{font-style:italic;color:#555}
   .t .crewA{color:#1E6E8C;font-weight:bold}.t .crewB{color:#B4580F;font-weight:bold}
   tr{break-inside:avoid}`;
+  const noteCss = () => { const n = RD.blockColor ? RD.blockColor('note') : '#6B7280'; return `.t tr.dnote td{background:${RD.tint(n, 0.88)}}.t tr.dnote td.v{border-left:3px solid ${n};font-style:italic}`; };
   const themed = (p, out) => { const c = RD.themeColor ? RD.themeColor(p) : '#3B4D6B'; return !c || c.toUpperCase() === '#3B4D6B' ? out : out.replace(/#3B4D6B/gi, c).replace(/#C9D3E3/gi, RD.tint(c, 0.72)); };
-  function html(p) {
-    const D = p.dispo, T = title(p), days = plan(p);
-    let h = `<!DOCTYPE html><html lang="sk"><head><meta charset="utf-8"><style>${CSS}</style></head><body>`;
-    h += `<table class="hdr"><tr>${p.logo ? `<td class="logo"><img src="${esc(p.logo)}"></td>` : ''}<td class="ttl"><div class="show">${esc(T.a)}</div><div class="name">${esc(T.b)}</div></td></tr></table><table class="info">`;
+  // o.lists: 'with' (default) = program + výpisy, 'without' = bez výpisov, 'only' = iba výpisy
+  function html(p, o) {
+    const D = p.dispo, T = title(p), days = plan(p), mode = (o && o.lists) || 'with';
+    let h = `<!DOCTYPE html><html lang="sk"><head><meta charset="utf-8"><style>${CSS}${noteCss()}</style></head><body>`;
+    h += `<table class="hdr"><tr>${p.logo ? `<td class="logo"><img src="${esc(p.logo)}"></td>` : ''}<td class="ttl"><div class="show">${esc(mode === 'only' ? T.a.replace(/^DISPOZÍCIE/, 'VÝPISY') : T.a)}</div><div class="name">${esc(T.b)}</div></td></tr></table>`;
+    if (mode !== 'only') {
+    h += `<table class="info">`;
     h += `<tr><td class="l">Relácia:</td><td colspan="3">${esc(D.client || p.show || '')}</td></tr>`;
     h += `<tr><td class="l">Termín</td><td colspan="3"><b>${nl(terms(p))}</b></td></tr>`;
     h += `<tr><td class="l">Miesto:</td><td colspan="3"><b>${esc(D.placeName)}</b>${D.placeAddr ? ', ' + esc(D.placeAddr) : ''}${D.placeNote ? '<br>' + nl(D.placeNote) : ''}</td></tr>`;
@@ -373,20 +377,21 @@
       const dl = d.date ? RD.fmtDate(d.date).split(' ') : [];
       const dateCell = d.date ? `${dl.slice(1).join(' ').replace(/ /g, '&nbsp;')}<br><br>${esc(dl[0])}` : '';
       rows.forEach((r, i) => {
-        const cls = [r.kind, r.shade ? 'shade' : '', r.kind === 'end' ? 'end' : ''].filter(Boolean).join(' ');
+        const cls = [r.kind, r.shade ? 'shade' : '', r.note ? 'dnote' : '', r.kind === 'end' ? 'end' : ''].filter(Boolean).join(' ');
         const txt = `${r.crew ? `<span class="crew${esc(r.crew)}">` : ''}${nl(r.text)}${r.crew ? '</span>' : ''}${r.sub ? `<div class="sub">${nl(r.sub)}</div>` : ''}`;
         h += `<tr class="${cls}"><td class="d">${i === 0 ? dateCell : ''}</td><td class="tm">${esc(r.time || '')}</td><td class="v">${txt}</td><td class="w">${nl(r.who || '')}</td></tr>`;
       });
       for (const l of d.lodging) h += `<tr class="lod"><td class="d"></td><td class="tm">${nl(l.who)}</td><td class="v"><b>${esc(l.name)}</b>${l.addr ? `<div class="addr">${esc(l.addr)}</div>` : ''}</td><td class="w"></td></tr>`;
       h += `</tbody></table></div>`;
     }
-    for (const L of listsOf(p)) h += `<div class="day"><table class="dh"><tr><td class="l">${esc(L.title)}</td></tr></table><table class="t lsx"><thead><tr><th>${esc(L.col)}</th><th>Kedy – deň, čas, scéna</th></tr></thead><tbody>${L.items.map((it) => `<tr><td class="v"><b>${esc(it.name)}</b></td><td class="v">${nl(RD.usesText(it.uses))}</td></tr>`).join('')}</tbody></table></div>`;
+    }
+    if (mode !== 'without') for (const L of listsOf(p, mode === 'only')) h += `<div class="day"><table class="dh"><tr><td class="l">${esc(L.title)}</td></tr></table><table class="t lsx"><thead><tr><th>${esc(L.col)}</th><th>Kedy – deň, čas, scéna</th></tr></thead><tbody>${L.items.map((it) => `<tr><td class="v"><b>${esc(it.name)}</b></td><td class="v">${nl(RD.usesText(it.uses))}</td></tr>`).join('')}</tbody></table></div>`;
     return themed(p, h + '</body></html>');
   }
 
   // ---------- Excel (.xlsx) ----------
-  function xlsx(p) {
-    const D = p.dispo, T = title(p), days = plan(p);
+  function xlsx(p, o) {
+    const D = p.dispo, T = title(p), mode = (o && o.lists) || 'with', days = mode === 'only' ? [] : plan(p);
     const x = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     const rows = [], merges = [], heights = {};
     let r = 0;
@@ -396,6 +401,7 @@
     const lines = (s) => Math.max(1, String(s || '').split('\n').length);
     // styles: 1 title, 2 label, 3 text, 4 notice, 5 head, 6 date, 7 time, 8 výkon, 9 bold výkon, 10 shade, 11 day title, 12 italic shade, 13 text center
     full(T.a, 1, 22); full(T.b, 1, 22);
+    if (mode !== 'only') {
     put(() => cell('A', 'Relácia:', 2) + cell('B', D.client || p.show || '', 3) + cell('C', '', 3) + cell('D', '', 3)); merges.push(`B${r}:D${r}`);
     const tm = terms(p); put(() => cell('A', 'Termín', 2) + cell('B', tm, 3) + cell('C', '', 3) + cell('D', '', 3), 15 * lines(tm)); merges.push(`B${r}:D${r}`);
     const pl = [D.placeName, D.placeAddr].filter(Boolean).join(', ') + (D.placeNote ? '\n' + D.placeNote : '');
@@ -408,17 +414,18 @@
     if (carsL.length) { put(() => ''); full('AUTÁ', 5); for (const c of carsL) put(() => cell('A', c.name, 9) + cell('B', c.seats ? c.seats + ' miest' : '', 13) + cell('C', c.plate, 3) + cell('D', c.driver ? 'vodič: ' + crewName(D, c.driver) : '', 3)); }
     if (hotL.length) { put(() => ''); full('UBYTOVANIE', 5); for (const x of hotL) put(() => cell('A', x.name, 9) + cell('B', '', 3) + cell('C', x.addr, 3) + cell('D', x.note, 3)); }
     if (D.notice.trim()) { put(() => ''); full(D.notice.trim(), 4, 15 * Math.ceil(D.notice.length / 95 + 1)); }
+    }
     for (const d of days) {
       put(() => ''); full(d.label + (d.title ? ' – ' + d.title : ''), 11, 18);
       put(() => cell('A', 'dátum', 5) + cell('B', 'čas', 5) + cell('C', 'Výkon', 5) + cell('D', 'Zodpovedný', 5));
       d.rows.filter((q) => !q.hidden).forEach((q, i) => {
         const v = q.text + (q.sub ? '\n' + q.sub : '');
-        const shade = q.shade;
+        const shade = q.shade || q.note;
         put(() => cell('A', i === 0 && d.date ? RD.fmtDate(d.date) : '', shade ? 10 : 6) + cell('B', q.time || '', shade ? 10 : 7) + cell('C', v, shade ? 10 : q.kind === 'zraz' ? 9 : 8) + cell('D', q.who || '', shade ? 10 : 8), 15 * Math.max(lines(v), lines(q.who)) + 3);
       });
       for (const l of d.lodging) put(() => cell('A', '', 10) + cell('B', l.who, 10) + cell('C', l.name + (l.addr ? '\n' + l.addr : ''), 12) + cell('D', '', 10), 32);
     }
-    for (const L of listsOf(p)) {
+    if (mode !== 'without') for (const L of listsOf(p, mode === 'only')) {
       put(() => ''); full(L.title, 11, 18);
       put(() => cell('A', L.col, 5) + cell('B', '', 5) + cell('C', 'Kedy – deň, čas, scéna', 5) + cell('D', '', 5)); merges.push(`A${r}:B${r}`, `C${r}:D${r}`);
       for (const it of L.items) { const w = RD.usesText(it.uses); put(() => cell('A', it.name, 9) + cell('B', '', 8) + cell('C', w, 8) + cell('D', '', 8), 15 * lines(w) + 3); merges.push(`A${r}:B${r}`, `C${r}:D${r}`); }

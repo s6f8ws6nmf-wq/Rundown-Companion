@@ -1,3 +1,9 @@
+Verzia 1.4.18 (build 33)
+• Dispozície: menej strán, export s výpismi / bez / iba výpisy, „+“ medzi riadkami
+• Scenár: DOTÁČANIE a PREDTÁČANIE, vedľajšia postava cez „+“
+• Archív: hľadanie podľa slov a cez AI (Groq)
+• Nastavenia so záložkami
+
 Verzia 1.4.17 (build 32)
 • Nový blok KLAPKA (žltý) – klapky z Timecode Loggera
 • Zrušená scéna z výroby ostáva sivá

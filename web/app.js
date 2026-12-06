@@ -133,12 +133,18 @@
   const closeDialog = () => { $('dlg').hidden = true; };
   function ask(title, fields) {     // window.prompt does not exist in Electron
     return new Promise((resolve) => {
-      const inputs = fields.map((f) => h('input', { placeholder: f.ph || '', value: f.value || '', style: 'width:100%;margin-bottom:8px' }));
-      const ok = () => { closeDialog(); resolve(inputs.map((i) => i.value.trim())); };
-      inputs.forEach((i) => i.addEventListener('keydown', (e) => { if (e.key === 'Enter') ok(); }));
+      // f.seg = [[value, label], …] → a segmented choice instead of a text field (value = f.value or the first one)
+      const inputs = fields.map((f) => {
+        if (!f.seg) return h('input', { placeholder: f.ph || '', value: f.value || '', style: 'width:100%;margin-bottom:8px' });
+        const box = h('div', { class: 'seg', style: 'margin-bottom:8px' }); box.value = f.value || f.seg[0][0];
+        const draw = () => { box.innerHTML = ''; for (const [v, n] of f.seg) box.append(h('button', { type: 'button', class: box.value === v ? 'on' : '', onclick: () => { box.value = v; draw(); } }, n)); };
+        draw(); return box;
+      });
+      const ok = () => { closeDialog(); resolve(inputs.map((i) => String(i.value).trim())); };
+      inputs.forEach((i) => { if (i.tagName === 'INPUT') i.addEventListener('keydown', (e) => { if (e.key === 'Enter') ok(); }); });
       dialog(title, h('div', {}, fields.map((f, i) => [h('div', { class: 'note-s' }, f.label), inputs[i]]),
         h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: ok }, 'OK'), h('button', { onclick: () => { closeDialog(); resolve(null); } }, 'Zrušiť'))));
-      setTimeout(() => inputs[0].focus(), 50);
+      setTimeout(() => (inputs.find((i) => i.tagName === 'INPUT') || inputs[0]).focus(), 50);
     });
   }
 
@@ -231,7 +237,7 @@
         const info = map.get(b.id);
         const dot = h('span', { class: 'dot', style: info && info.inside && b.crew && RD.CREW_COLORS[b.crew] ? `background:${RD.CREW_COLORS[b.crew]}` : '' });
         const label = b.type === 'split' || b.type === 'merge' ? (b.title || RD.BLOCK_TYPES[b.type].short) : b.type === 'band' ? b.title : b.type === 'slate' ? 'KLAPKA' + (b.tc ? ' ' + b.tc : '') : (b.time ? b.time + ' ' : '') + (b.title || '(bez názvu)');
-        outs.append(h('div', { class: 'so ' + b.type, title: label, onclick: () => go(d.id, b.id) }, b.type === 'split' || b.type === 'merge' || b.type === 'band' ? null : dot, label));
+        outs.append(h('div', { class: 'so ' + b.type + (b.type === 'band' ? ' c-' + (b.color || 'red') : ''), title: label, onclick: () => go(d.id, b.id) }, b.type === 'split' || b.type === 'merge' || b.type === 'band' ? null : dot, label));
       }
       days.append(h('div', { class: 'sday' }, h('div', { class: 'sdayh' }, h('button', { class: 'sv' + (view === d.id ? ' on' : ''), onclick: () => go(d.id) }, d.label || 'DEŇ', h('small', {}, d.title ? d.title : '')), h('button', { class: 'ib smore', title: 'Deň – posunúť, vymazať…', onclick: (e) => dayMenu(e, d) }, ico('more'))), outs));
     }
@@ -303,6 +309,7 @@
     return h('div', { class: 'ins' }, h('div', { class: 'insbar', tabindex: '-1' },
       h('span', { class: 'insdot' }, '+'),
       ['scene', 'tmz', 'band', 'note'].map((t) => h('button', { title: 'Vložiť sem: ' + RD.BLOCK_TYPES[t].name, onclick: () => insertBlock(d, i, t) }, '+ ' + RD.BLOCK_TYPES[t].short)),
+      Object.keys(RD.BAND_KINDS).map((k) => h('button', { class: 'ins-' + k, title: 'Vložiť sem: ' + RD.BAND_KINDS[k] + ' (pás s vlastnou farbou)', onclick: () => insertBlock(d, i, 'band', k) }, '+ ' + RD.BAND_KINDS[k])),
       more.length ? h('button', { title: 'Ďalšie', onclick: (e) => menu(e, more.map((t) => ({ label: RD.BLOCK_TYPES[t].name, fn: () => insertBlock(d, i, t) }))) }, '…') : null));
   }
   // drag & drop of blocks inside a day (grip in the block's tools; mouse and touch)
@@ -345,7 +352,7 @@
     if (sd.host) for (const q of doc.people) if (q.host && !b.people.includes(q.id)) b.people.push(q.id);
     return b;
   }
-  function insertBlock(d, i, type) {
+  function insertBlock(d, i, type, kind) {
     const b = applySceneDefaults(RD.newBlock(type));
     if (type === 'scene' || type === 'tmz') {
       const tmp = { blocks: d.blocks.slice(0, i).concat([b]) };
@@ -356,6 +363,7 @@
     // DELENIE ŠTÁBU → a scene for crew A, one for crew B and ZLÚČENIE ŠTÁBU right away
     if (type === 'split') d.blocks.splice(i + 1, 0, applySceneDefaults(RD.newBlock('scene', { crew: 'A' })), applySceneDefaults(RD.newBlock('scene', { crew: 'B' })), RD.newBlock('merge'));
     if (type === 'band' && !d.blocks.some((x) => x.type === 'band' && x !== b)) b.title = 'STOPTRIK';
+    if (type === 'band' && kind && RD.BAND_KINDS[kind]) { b.color = kind; b.title = RD.BAND_KINDS[kind]; }
     if (type === 'sync') b.items = RD.syncItems(doc, b).map((it) => Object.assign({}, it, { id: RD.rid('s') }));
     commit(b); active = b.id; renderMain();
     setTimeout(() => { const el = document.querySelector(`.blk[data-id="${b.id}"]`); if (el) { el.scrollIntoView({ block: 'center' }); const t = el.querySelector('input.title'); if (t && type !== 'merge') { t.focus(); t.select(); } } }, 30);
@@ -444,9 +452,10 @@
         onChange(); draw();
       } }, 'VŠETCI'));
       chips.append(h('span', { class: 'chip add', role: 'button', title: 'Nová postava', onclick: async () => {
-        const r = await ask('Nová postava', [{ label: 'Meno', ph: 'napr. PATRÍCIA' }, { label: 'Rola (voliteľné)', ph: 'majiteľka' }]);
-        if (!r || !r[0]) return;
-        const q = newPerson({ name: r[0].toUpperCase(), role: r[1] || '' }); doc.people.push(q); obj[key].push(q.id); onChange(); draw();
+        const r = await ask('Pridať postavu', [{ label: 'Druh', seg: [['minor', 'Vedľajšia postava'], ['main', 'Nová postava (hlavná)']], value: 'minor' }, { label: 'Meno', ph: 'napr. PATRÍCIA' }, { label: 'Rola (voliteľné)', ph: 'majiteľka' }]);
+        if (!r || !r[1]) return;
+        const minor = r[0] === 'minor';
+        const q = newPerson({ name: minor ? r[1] : r[1].toUpperCase(), role: r[2] || '', minor }); doc.people.push(q); obj[key].push(q.id); onChange(); draw();
       } }, '+'));
     };
     draw();
@@ -493,7 +502,7 @@
     // scene / playout / pás (červený) / poznámka (sivá) – all with the same fields; colours in Nastavenia › Farby blokov
     const crewBadge = inside && b.crew ? h('span', { class: 'crewbadge' }, RD.crewLabel(b.crew) + (crewOf(info, b.crew) && crewOf(info, b.crew).name ? ' · ' + crewOf(info, b.crew).name : '')) : null;
     const L = h('div', { class: 'L' },
-      h('div', { class: 'thead' }, b.type === 'tmz' ? h('span', { class: 'tmzb' }, 'PLAYOUT') : b.type === 'band' ? h('span', { class: 'tmzb bandb' }, 'PÁS') : b.type === 'note' ? h('span', { class: 'tmzb noteb' }, 'POZNÁMKA') : b.type === 'slate' ? h('span', { class: 'tmzb slateb' }, 'KLAPKA') : null,
+      h('div', { class: 'thead' }, b.type === 'tmz' ? h('span', { class: 'tmzb' }, 'PLAYOUT') : b.type === 'band' ? h('span', { class: 'tmzb bandb' }, RD.bandLabel(b)) : b.type === 'note' ? h('span', { class: 'tmzb noteb' }, 'POZNÁMKA') : b.type === 'slate' ? h('span', { class: 'tmzb slateb' }, 'KLAPKA') : null,
         b.status === 'cut' ? h('span', { class: 'cutb', title: 'Scéna bola na výrobe zrušená (Timecode Logger) – ostáva v scenári' }, 'ZRUŠENÁ') : null,
         b.type === 'slate' ? h('input', { class: 'time tc', value: b.tc || '', placeholder: 'TC', title: 'Timecode klapky', oninput: (e) => { b.tc = e.target.value.trim(); commit(b); } }) : null,
         h('input', { class: 'time', value: b.time, placeholder: 'čas', title: 'Čas (voliteľné), napr. 16:00', oninput: (e) => { b.time = e.target.value.trim(); commit(b); } }),
@@ -711,7 +720,7 @@
     } }, Object.keys(RD.BLOCK_TYPES).map((t) => h('option', { value: t, selected: t === b.type }, RD.BLOCK_TYPES[t].short)));
     const box = h('div', { class: 'tools' }, sel,
       b.type === 'band' ? h('select', { title: 'Farba pásu', onchange: (e) => { b.color = e.target.value; commit(b); rerender(d, b); } },
-        [['red', 'červený'], ['navy', 'modrý'], ['grey', 'sivý']].map(([v, n]) => h('option', { value: v, selected: (b.color || 'red') === v }, n))) : null,
+        [['red', 'červený'], ['navy', 'modrý'], ['grey', 'sivý'], ['dot', 'DOTÁČANIE'], ['pred', 'PREDTÁČANIE']].map(([v, n]) => h('option', { value: v, selected: (b.color || 'red') === v }, n))) : null,
       h('button', { class: 'grip', title: 'Potiahnite a presuňte (alebo šípky)', onpointerdown: (e) => startDrag(e, d, b) }, ico('grip')),
       h('button', { title: 'Vyššie', onclick: () => move(-1) }, ico('up')),
       h('button', { title: 'Nižšie', onclick: () => move(1) }, ico('down')),
@@ -1273,8 +1282,8 @@
     for (const m of place.photos) pl.append(h('div', { class: 'ph' }, h('img', { src: m.thumb || m.url, onclick: () => lightbox(m) }),
       h('input', { value: m.title, placeholder: 'popis', oninput: (e) => { m.title = e.target.value; commit(p); } }),
       h('button', { class: 'x', onclick: () => { place.photos.splice(place.photos.indexOf(m), 1); commit(p); renderMain(); } }, '×')));
-    page.append(h('div', { class: 'card' }, h('h3', {}, 'Kde sme'),
-      h('div', { class: 'grid2' }, h('label', {}, 'Nadpis'), inp(place, 'title', 'KDE SME – Reštaurácia…')), pl,
+    page.append(h('div', { class: 'card' }, h('h3', {}, 'Doplňujúce informácie'),
+      h('div', { class: 'grid2' }, h('label', {}, 'Nadpis'), inp(place, 'title', 'DOPLŇUJÚCE INFORMÁCIE')), pl,
       h('div', { class: 'mbtns' }, h('button', { onclick: () => pickPhotos((l) => { place.photos.push(...l); commit(p); renderMain(); }, 'kde_sme') }, ico('photo', 'Pridať fotky')),
         h('button', { onclick: () => openNextcloud({ onPhotos: (l) => { place.photos.push(...l); commit(p); renderMain(); } }) }, ico('cloud', 'Z Nextcloudu'))),
       h('div', { style: 'margin-top:8px' }, rt(place.text, (v) => { place.text = v; commit(p, { side: false }); }, 'Text o mieste (voliteľné)…', 'box'))));
@@ -1419,6 +1428,7 @@
     });
     inp.addEventListener('blur', () => setTimeout(close, 150));
   }
+  const DISPO_INS = [['meal', 'RAŇAJKY ŠTÁB', 'Raňajky štáb'], ['meal', 'OBED ŠTÁB', 'Obed štáb'], ['meal', 'VEČERA ŠTÁB', 'Večera štáb'], ['break', 'PRESTÁVKA', 'Prestávka'], ['note', '', 'Poznámka']];
   function viewDispo() {
     if (RDDisp.ensure(doc, dispoDefaults())) { doc.dispo.m = Date.now(); commit(doc, { side: false }); }
     const D = doc.dispo;
@@ -1455,8 +1465,7 @@
             D.days.splice(Math.max(1, Math.min(D.days.length, 1)), 0, nd); dcommit(); dispoRedraw(); } }, ico('plus', 'Pridať deň')),
           h('button', { class: doc.dispo.online ? 'on' : '', title: 'Odkaz na dispozície, ktoré sa samé aktualizujú (cez Nextcloud)', onclick: () => openOnline() }, ico('cloud', doc.dispo.online ? 'Online ✓' : 'Online odkaz')),
           h('button', { title: 'Načítať existujúce dispozície z Excelu (.xlsx) alebo PDF a vypísať ich do tabuľky', onclick: () => importDispo() }, ico('import', 'Import')),
-          h('button', { onclick: () => exportDispoPdf() }, ico('export', 'PDF')),
-          h('button', { onclick: () => exportDispoXlsx() }, ico('export', 'Excel')))),
+          h('button', { title: 'PDF alebo Excel – s výpismi, bez nich alebo iba výpisy', onclick: () => openExport('dispo') }, ico('export', 'Export')))),
       h('p', { class: 'note-s' }, `Dni a program sa berú zo scenára. Pri písaní adresy sa ponúkajú miesta; keď zmeníte adresu odkiaľ alebo kam, km a čas jazdy sa prepočítajú samé (${RDDisp.usesMapy() ? 'Mapy.com' : 'OpenStreetMap; Mapy.com sa dajú zapnúť v Nastaveniach'}) a s nimi aj zraz: začiatok výroby − rezerva − jazda. Ak zadáte zraz ručne, príchod sa vypočíta: zraz + jazda. Všetko sa dá prepísať ručne.`),
       h('div', { class: 'dstatus' }, dispoMsg)));
 
@@ -1588,30 +1597,49 @@
       // program
       const tb = h('table', { class: 'dtab' }, h('thead', {}, h('tr', {}, h('th', {}, 'čas'), h('th', {}, 'Výkon'), h('th', {}, 'Zodpovedný'), h('th', {}))));
       const body = h('tbody', {});
-      const addAfter = (after) => h('button', { class: 'ib', title: 'Pridať riadok sem (napr. OBED ŠTÁB)', onclick: () => { x.rows.push({ id: RD.rid('r'), after, time: '', text: '', who: '', shade: false }); dcommit(); dispoRedraw(); setTimeout(() => { const n = document.querySelector(`#main [data-k="${di}r${x.rows.length - 1}t"]`); if (n) n.focus(); }, 30); } }, ico('plus'));
-      body.append(h('tr', { class: 'addrow' }, h('td', { colspan: '4' }, addAfter(''), h('small', { class: 'note-s' }, ' riadok na začiatok'))));
+      // floating + between rows (like in the scenario): RAŇAJKY / OBED / VEČERA ŠTÁB, PRESTÁVKA, Poznámka
+      const insRow = (after, afterRow) => {
+        const add = (kind, text) => {
+          const nr = { id: RD.rid('r'), after, time: '', text, who: '', shade: kind === 'meal' || kind === 'break', kind };
+          const at = afterRow ? x.rows.indexOf(afterRow) + 1 : after === 'end' ? x.rows.length : (() => { const j = x.rows.findIndex((q) => q.after === after); return j < 0 ? x.rows.length : j; })();
+          x.rows.splice(at, 0, nr); dcommit(); dispoRedraw();
+          setTimeout(() => { const n = document.querySelector(`#main [data-k="${di}r${x.rows.indexOf(nr)}${kind === 'note' ? 'x' : 't'}"]`); if (n) n.focus(); }, 30);
+        };
+        return h('tr', { class: 'insr' }, h('td', { colspan: '4' }, h('div', { class: 'ins' }, h('div', { class: 'insbar', tabindex: '-1' },
+          h('span', { class: 'insdot' }, '+'),
+          DISPO_INS.map(([kind, text, label]) => h('button', { title: 'Vložiť sem: ' + label, onclick: () => add(kind, text) }, '+ ' + label))))));
+      };
+      body.append(insRow(''));
+      const timeIn = (k, val, ph, set) => h('input', { 'data-k': k, class: 'tm', value: val || '', placeholder: ph || 'hh:mm', title: 'Zmeniť čas', onchange: (e) => { const v = e.target.value.trim(); set(v ? normTime(v) || v : ''); dcommit(); dispoRedraw(); } });
       for (const r of d.rows) {
         if (r.kind === 'scene') {
           const b = r.block;
           body.append(h('tr', { class: 'scene' + (r.hidden ? ' hid' : '') + (r.crew ? ' crew' + r.crew : '') },
-            h('td', {}, h('input', { 'data-k': di + 'bt' + b.id, class: 'tm', value: b.time || '', placeholder: 'hh:mm', title: 'Čas scény – je spoločný so scenárom', onchange: (e) => { const t = normTime(e.target.value); b.time = t || e.target.value.trim(); commit(b); dispoRedraw(); } })),
+            h('td', {}, h('input', { 'data-k': di + 'bt' + b.id, class: 'tm', value: b.time || '', placeholder: 'hh:mm', title: 'Čas scény – zmena sa prepíše aj do scenára', onchange: (e) => { const t = normTime(e.target.value); b.time = t || e.target.value.trim(); b.m = Date.now(); commit(b, { side: false }); dispoRedraw(); } })),
             h('td', {}, h('div', { class: 'tx' }, r.text), r.sub ? h('div', { class: 'sub' }, r.sub) : null),
             h('td', {}, h('input', { 'data-k': di + 'bw' + b.id, value: r.who || '', placeholder: '', oninput: (e) => { x.who[b.id] = e.target.value; dcommit(); } })),
-            h('td', { class: 'act' }, h('button', { class: 'ib', title: r.hidden ? 'Zobraziť v dispozíciách' : 'Nezobrazovať v dispozíciách', onclick: () => { const i = x.hide.indexOf(b.id); if (i < 0) x.hide.push(b.id); else x.hide.splice(i, 1); dcommit(); dispoRedraw(); } }, ico(r.hidden ? 'eyeoff' : 'eye')), addAfter(b.id))));
+            h('td', { class: 'act' }, h('button', { class: 'ib', title: r.hidden ? 'Zobraziť v dispozíciách' : 'Nezobrazovať v dispozíciách', onclick: () => { const i = x.hide.indexOf(b.id); if (i < 0) x.hide.push(b.id); else x.hide.splice(i, 1); dcommit(); dispoRedraw(); } }, ico(r.hidden ? 'eyeoff' : 'eye')))));
+          body.append(insRow(b.id));
         } else if (r.kind === 'own') {
           const o = r.row, i = x.rows.indexOf(o);
-          body.append(h('tr', { class: 'own' + (o.shade ? ' shade' : '') },
+          body.append(h('tr', { class: 'own' + (o.shade ? ' shade' : '') + (o.kind === 'note' ? ' dnote' : '') },
             h('td', {}, tfld(o, 'time', di + 'r' + i + 't', 'hh:mm')),
-            h('td', {}, fld(o, 'text', di + 'r' + i + 'x', 'napr. OBED ŠTÁB', { area: true, attrs: { rows: '1' } })),
+            h('td', {}, fld(o, 'text', di + 'r' + i + 'x', o.kind === 'note' ? 'Poznámka' : 'napr. OBED ŠTÁB', { area: true, attrs: { rows: '1' } })),
             h('td', {}, fld(o, 'who', di + 'r' + i + 'w', '')),
             h('td', { class: 'act' },
               h('button', { class: 'ib' + (o.shade ? ' on' : ''), title: 'Sivý riadok (napr. obed)', onclick: () => { o.shade = !o.shade; dcommit(); dispoRedraw(); } }, ico('fill')),
               h('button', { class: 'ib', title: 'Odstrániť riadok', onclick: () => { x.rows.splice(i, 1); dcommit(); dispoRedraw(); } }, ico('x')))));
+          body.append(insRow(o.after, o));
         } else {
-          body.append(h('tr', { class: 'auto ' + r.kind }, h('td', {}, r.time || ''), h('td', {}, h('div', { class: 'tx' }, r.text), r.sub ? h('div', { class: 'sub' }, r.sub) : null), h('td', {}, r.who || ''), h('td', {})));
+          // ZRAZ / Príchod / Koniec výroby: the time can be changed right here (ručne); empty = automatically again
+          let tc = r.time || '';
+          if (r.kind === 'zraz' && r.dp) tc = timeIn(di + 'z' + r.dp.g.id, r.dp.g.time, r.time || 'hh:mm', (v) => { r.dp.g.time = v; });
+          else if (r.kind === 'arrive' && r.dp) tc = timeIn(di + 'a' + r.dp.g.id, r.dp.g.arrive, r.time || 'hh:mm', (v) => { r.dp.g.arrive = v; });
+          else if (r.kind === 'end') tc = timeIn(di + 'endp', x.end, r.time, (v) => { x.end = v; });
+          body.append(h('tr', { class: 'auto ' + r.kind }, h('td', {}, tc), h('td', {}, h('div', { class: 'tx' }, r.text), r.sub ? h('div', { class: 'sub' }, r.sub) : null), h('td', {}, r.who || ''), h('td', {})));
         }
       }
-      body.append(h('tr', { class: 'addrow' }, h('td', { colspan: '4' }, addAfter('end'), h('small', { class: 'note-s' }, ' riadok na koniec'))));
+      body.append(insRow('end'));
       tb.append(body);
       card.append(h('div', { class: 'dsec' }, 'Program'), tb);
 
@@ -1753,11 +1781,11 @@
     if (!I.days.length) card.append(h('p', { class: 'note-s' }, 'V súbore som nenašiel tabuľku programu (čas · výkon · zodpovedný) – načítali sa iba údaje hlavičky a štábu.'));
     return card;
   }
-  async function exportDispoPdf() {
+  async function exportDispoPdf(o) {
     if (RDDisp.ensure(doc, dispoDefaults())) dcommit();
     toast('Pripravujem dispozície (PDF)…');
-    const base = RDDisp.fileBase(doc);
-    try { await Host.exportPdf({ html: RDDisp.html(doc), name: base + '.pdf', watermark: doc.watermark || '', footer: (doc.footer || '').trim() || base }); }
+    const base = RDDisp.fileBase(doc) + (o && o.lists === 'only' ? '_VYPISY' : '');
+    try { await Host.exportPdf({ html: RDDisp.html(doc, o), name: base + '.pdf', watermark: doc.watermark || '', footer: (doc.footer || '').trim() || base }); }
     catch (e) { toast('PDF zlyhalo: ' + e.message); }
   }
   // adresár knižnice: štáb a lokácie (úprava, „všade“, mazanie)
@@ -1886,10 +1914,10 @@
     draw();
     dialog('Dispozície online', body);
   }
-  async function exportDispoXlsx() {
+  async function exportDispoXlsx(o) {
     if (RDDisp.ensure(doc, dispoDefaults())) dcommit();
     toast('Pripravujem dispozície (Excel)…');
-    try { const u8 = await RDDisp.xlsx(doc); await Host.exportFile({ name: RDDisp.fileBase(doc) + '.xlsx', base64: Host.b64(u8), mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }); }
+    try { const u8 = await RDDisp.xlsx(doc, o); await Host.exportFile({ name: RDDisp.fileBase(doc) + (o && o.lists === 'only' ? '_VYPISY' : '') + '.xlsx', base64: Host.b64(u8), mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }); }
     catch (e) { console.error(e); toast('Excel zlyhal: ' + e.message); }
   }
 
@@ -2332,7 +2360,53 @@
   }
 
   // ---------- archive of past episodes: a panel on the right, always at hand ----------
-  let arcQuery = '', arcItems = null, arcShow = null;
+  let arcQuery = '', arcItems = null, arcShow = null, arcAiHits = null, arcBusy = '';
+  // full text of an archived scenario for the keyword search (cached by path + mtime): titles, texts, notes, props, PP, people, places
+  const arcFull = new Map();
+  const fold = (x) => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  async function arcText(it) {
+    const k = it.path + '|' + it.mtime;
+    if (!arcFull.has(k)) {
+      let v = null;
+      try {
+        const p = await archiveLoad(it), T = (x) => RD.htmlToText(x || '');
+        const parts = [], scenes = [];
+        parts.push(p.title, p.show, p.intro && T(p.intro), (p.themes || []).map((t) => [t.title, T(t.text)].join(' ')).join(' '), p.place && T(p.place.text));
+        for (const q of p.people || []) parts.push([q.name, q.role, q.desc, q.story].join(' '));
+        for (const d of p.days) for (const b of d.blocks) {
+          const t = [b.title, T(b.text), T(b.note), T(b.notes), b.props, b.pp, b.location, b.goal, (b.fields || []).map((x) => x.label + ' ' + T(x.text)).join(' '), (b.items || []).map((x) => x.name + ' ' + T(x.text)).join(' '), (b.log || []).map((x) => x.note).join(' ')].filter(Boolean).join(' ');
+          scenes.push({ where: d.label + ' › ' + (b.title || RD.BLOCK_TYPES[b.type].short), txt: fold(t), raw: t });
+        }
+        v = { txt: fold(parts.filter(Boolean).join(' ') + ' ' + scenes.map((x) => x.txt).join(' ')), scenes };
+      } catch (_) {}
+      arcFull.set(k, v);
+    }
+    return arcFull.get(k);
+  }
+  // Groq annotations (problém / riešenie / položky), kept on this device by path + mtime
+  const arcAnn = (() => { try { return JSON.parse(localStorage.getItem('rd.arcAI') || '{}'); } catch (_) { return {}; } })();
+  const annOf = (it) => arcAnn[it.path + '|' + it.mtime] || null;
+  async function arcAiSearch(redraw) {
+    if (!prefs.groqKey) { toast('AI vyhľadávanie potrebuje Groq API kľúč – zadajte ho v Nastaveniach.'); return; }
+    if (!arcItems) arcItems = await archiveList();
+    const todo = arcItems.filter((it) => !annOf(it));
+    try {
+      for (let i = 0; i < todo.length; i++) {
+        arcBusy = `Groq číta scenáre a píše anotácie… ${i + 1} / ${todo.length}`; redraw();
+        const p = await archiveLoad(todo[i]);
+        arcAnn[todo[i].path + '|' + todo[i].mtime] = await window.RDAI.groqAnnotate(p, prefs.groqKey, prefs.groqModel, { onWait: (s) => { arcBusy = `Groq: čakám ${s} s na bezplatný limit… (${i + 1} / ${todo.length})`; redraw(); } });
+        try { localStorage.setItem('rd.arcAI', JSON.stringify(arcAnn)); } catch (_) {}
+      }
+      if (arcQuery.trim()) {
+        arcBusy = 'Groq hľadá súvisiace epizódy…'; redraw();
+        const items = arcItems.filter(annOf).map((it) => ({ it, title: it.title || it.name, show: it.show, a: annOf(it) }));
+        arcAiHits = (await window.RDAI.groqArcSearch(arcQuery.trim(), items, prefs.groqKey, prefs.groqModel)).map((x) => ({ it: x.item.it, why: x.why }));
+      } else arcAiHits = null;
+      arcBusy = '';
+      if (!todo.length && !arcQuery.trim()) toast('Anotácie sú hotové – napíšte, čo hľadáte, a kliknite znova na AI vyhľadávanie.');
+    } catch (e) { arcBusy = ''; toast('Groq: ' + e.message); }
+    redraw();
+  }
   function toggleArc(force) {
     const on = force == null ? !document.body.classList.contains('arc-on') : force;
     document.body.classList.toggle('arc-on', on);
@@ -2345,20 +2419,37 @@
     const head = h('div', { class: 'arc-ph' }, h('b', {}, 'Archív relácií'), h('button', { class: 'ib', title: 'Zavrieť archív', onclick: () => toggleArc(false) }, ico('x')));
     pn.append(head);
     if (arcShow) { pn.append(await arcPreview(arcShow)); icons(pn); return; }
-    const q = h('input', { type: 'search', placeholder: 'Hľadať – reštaurácia, relácia…', value: arcQuery, oninput: (e) => { arcQuery = e.target.value; draw(); } });
+    let qT = null;
+    const q = h('input', { type: 'search', placeholder: 'Hľadať – napr. futbal, kotlík, Rajo, reštaurácia…', value: arcQuery, oninput: (e) => { arcQuery = e.target.value; arcAiHits = null; clearTimeout(qT); qT = setTimeout(draw, 200); }, onkeydown: (e) => { if (e.key === 'Enter' && e.metaKey) arcAiSearch(draw); } });
     pn.append(h('div', { class: 'arc-tools' },
       h('button', { class: 'pri', onclick: () => openImport(null, 'archive') }, ico('import', 'Pridať starý scenár')),
-      h('button', { title: 'Uloží kópiu otvoreného scenára do archívu', onclick: async () => { const c = JSON.parse(RD.serialize(doc)); c.id = RD.rid('p'); try { await Host.archiveSave({ name: RD.fileBase(c).replace(/_\d{8}_\d{4}$/, ''), text: JSON.stringify(c, null, 1) }); toast('Kópia scenára je v archíve.'); arcItems = null; draw(); } catch (e) { toast('Archív: ' + e.message); } } }, ico('archive', 'Archivovať tento')),
+      h('button', { title: 'Groq prečíta všetky scenáre v archíve, ku každému napíše, aký bol problém a ako sme ho riešili, a nájde epizódy podľa významu toho, čo hľadáte', onclick: () => arcAiSearch(draw) }, ico('spark', 'AI vyhľadávanie')),
       Host.archivePick ? h('button', { onclick: async () => { const n = await Host.archivePick(); if (n) { toast('Priečinok archívu: ' + n); arcItems = null; draw(); } } }, ico('cloud', 'Priečinok…')) : null), q);
     const list = h('div', { class: 'arc-list' }, h('p', { class: 'note-s' }, 'Načítavam…'));
     pn.append(list);
     const draw = async () => {
       if (!arcItems) { try { arcItems = await archiveList(); } catch (e) { list.innerHTML = ''; list.append(h('p', { class: 'err' }, e.message)); return; } }
+      const words = fold(arcQuery).split(/[\s,]+/).filter(Boolean);
+      if (words.length && !arcAiHits) await Promise.all(arcItems.map(arcText));   // full text of every scenario (once)
       list.innerHTML = '';
-      const f = (x) => String(x || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
-      const shown = arcItems.filter((it) => !arcQuery || f([it.title, it.show, it.name].join(' ')).includes(f(arcQuery)));
-      if (!shown.length) list.append(h('div', { class: 'empty' }, arcItems.length ? 'Nič sa nenašlo.' : 'Archív je prázdny. Pridajte starý scenár (PDF, Word, Pages) alebo archivujte tento.'));
-      for (const it of shown) list.append(arcCard(it));
+      if (arcBusy) list.append(h('p', { class: 'note-s arc-busy' }, arcBusy));
+      let shown;
+      if (arcAiHits) {
+        list.append(h('p', { class: 'note-s' }, `AI vyhľadávanie „${arcQuery}“ – ${arcAiHits.length} epizód. `, h('button', { class: 'lnk', onclick: () => { arcAiHits = null; draw(); } }, 'Späť na hľadanie slov')));
+        shown = arcAiHits.map((x) => ({ it: x.it, hits: [], why: x.why }));
+      } else {
+        shown = [];
+        for (const it of arcItems) {
+          if (!words.length) { shown.push({ it, hits: [] }); continue; }
+          const F = arcFull.get(it.path + '|' + it.mtime), a = annOf(it);
+          const all = fold([it.title, it.show, it.name, a && [a.sum, a.problem, a.solution, a.keys.join(' ')].join(' ')].join(' ')) + ' ' + (F ? F.txt : '');
+          if (!words.every((w) => all.includes(w))) continue;
+          const hits = F ? F.scenes.filter((x) => words.some((w) => x.txt.includes(w))).slice(0, 4).map((x) => { const i = fold(x.raw).indexOf(words.find((w) => x.txt.includes(w))); return { where: x.where, snip: i < 0 ? '' : (i > 40 ? '…' : '') + x.raw.slice(Math.max(0, i - 40), i + 70).trim() + '…' }; }) : [];
+          shown.push({ it, hits });
+        }
+      }
+      if (!shown.length) list.append(h('div', { class: 'empty' }, arcItems.length ? (words.length ? 'Nič sa nenašlo. Skúste AI vyhľadávanie – hľadá podľa významu.' : 'Nič sa nenašlo.') : 'Archív je prázdny. Pridajte starý scenár (PDF, Word, Pages).'));
+      for (const x of shown) list.append(arcCard(x.it, x));
       icons(list);
     };
     draw(); icons(pn);
@@ -2388,9 +2479,10 @@
     }
     return box;
   }
-  function arcCard(it) {
+  function arcCard(it, m) {
     const scenes = it.days.reduce((a, d) => a + d.scenes, 0);
     const card = h('div', { class: 'arc-card' });
+    const a = annOf(it);
     const body = h('div', { class: 'arc-days' });
     const fill = () => {
       body.innerHTML = '';
@@ -2403,6 +2495,11 @@
     card.append(h('div', { class: 'arc-top', onclick: () => { card.classList.toggle('open'); if (card.classList.contains('open')) fill(); } },
       h('div', { class: 'arc-t' }, h('small', {}, it.show || ''), h('b', {}, it.title || it.name)),
       h('div', { class: 'arc-m' }, `${it.days.length} dní · ${scenes} scén`, it.logs ? h('span', { class: 'arc-log' }, 'logy z výroby') : null, h('small', {}, new Date(it.mtime).toLocaleDateString('sk-SK') + (it.folder ? ' · ' + it.folder : '')))),
+      m && m.why ? h('div', { class: 'arc-why' }, m.why) : '',
+      m && m.hits && m.hits.length ? h('div', { class: 'arc-hits' }, m.hits.map((x) => h('div', {}, h('b', {}, x.where), x.snip ? ' – ' + x.snip : ''))) : '',
+      a && (a.problem || a.solution) ? h('details', { class: 'arc-ann' }, h('summary', {}, 'Problém a riešenie (AI)'),
+        a.sum ? h('p', {}, a.sum) : null, a.problem ? h('p', {}, h('b', {}, 'Problém: '), a.problem) : null, a.solution ? h('p', {}, h('b', {}, 'Riešenie: '), a.solution) : null,
+        a.keys.length ? h('p', { class: 'note-s' }, a.keys.join(' · ')) : null) : '',
       body,
       h('div', { class: 'btns arc-acts' },
         h('button', { class: 'pri', onclick: () => { arcShow = it; renderArc(); } }, ico('list', 'Zobraziť')),
@@ -2434,7 +2531,8 @@
   // ---------- export ----------
   const hasLogs = () => doc.days.some((d) => d.blocks.some((b) => (b.log && b.log.length) || b.prod));
   // export: first what (scenár / jeden deň / dispozície / kópia), then the format
-  function openExport() {
+  let dispoListsMode = 'with';
+  function openExport(start) {
     const logs = h('input', { type: 'checkbox', checked: hasLogs() });
     const opt = (o) => Object.assign({ logs: logs.checked }, o || {});
     const big = (title, sub, fn) => h('button', { onclick: fn }, h('b', {}, title), h('small', {}, sub));
@@ -2460,9 +2558,14 @@
           big('Word (.docx) / Pages', 'Otvoríte v Pages alebo Worde a upravíte', done(() => exportDocx(o())))),
           h('label', { class: 'chk', style: 'display:flex;gap:8px;margin-top:12px' }, logs, 'Pridať logy a poznámky z výroby (z TC Loggera)'));
       } else if (what === 'dispo') {
-        body.append(h('div', { class: 'exp' },
-          big('PDF', 'Dispozície na rozoslanie štábu', done(exportDispoPdf)),
-          big('Excel (.xlsx)', 'Tabuľka na ďalšie úpravy', done(exportDispoXlsx)),
+        const lm = h('div', { class: 'seg' });
+        const drawLm = () => { lm.innerHTML = ''; for (const [v, n] of [['with', 'S výpismi'], ['without', 'Bez výpisov'], ['only', 'Iba výpisy']]) lm.append(h('button', { class: dispoListsMode === v ? 'on' : '', onclick: () => { dispoListsMode = v; drawLm(); } }, n)); };
+        drawLm();
+        const lo = () => ({ lists: dispoListsMode });
+        body.append(h('div', { class: 'share-mode', style: 'margin:0 0 12px' }, h('div', { class: 'note-s', style: 'margin-bottom:6px' }, 'Výpisy postáv, PP a rekvizít'), lm),
+          h('div', { class: 'exp' },
+          big('PDF', 'Dispozície na rozoslanie štábu', done(() => exportDispoPdf(lo()))),
+          big('Excel (.xlsx)', 'Tabuľka na ďalšie úpravy', done(() => exportDispoXlsx(lo()))),
           big('Online odkaz', 'Stále aktuálne PDF cez Nextcloud', done(() => { go('dispo'); setTimeout(openOnline, 50); }))));
       } else {
         body.append(h('div', { class: 'exp' },
@@ -2473,7 +2576,7 @@
       body.append(back());
       dialog({ scenar: 'Export – scenár', den: 'Export – jeden deň', dispo: 'Export – dispozície', subor: 'Export – kópia súboru' }[what], body);
     }
-    step1();
+    if (typeof start === 'string') step2(start); else step1();
   }
   // import: first what and where (scenár do tohto scenára / do archívu, alebo dispozície do tejto relácie)
   // ---------- a whole library in one file (.rundownlib): send / receive ----------
@@ -2650,10 +2753,10 @@
   function applyBlockColors(o) {
     RD.setBlockColors(o);
     const st = document.documentElement.style, rgba = (c, a) => `rgba(${[1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)).join(',')},${a})`;
-    for (const k of ['tmz', 'band', 'note', 'slate']) {
+    for (const k of ['tmz', 'band', 'note', 'slate', 'dot', 'pred']) {
       const c = RD.blockColor(k), def = c === RD.BLOCK_COLORS[k];
       if (def && k === 'tmz') { st.removeProperty('--tmz'); st.removeProperty('--tmz-s'); continue; }
-      st.setProperty('--' + k, c); st.setProperty('--' + k + '-s', rgba(c, k === 'band' ? 0.08 : k === 'slate' ? 0.16 : 0.1));
+      st.setProperty('--' + k, c); st.setProperty('--' + k + '-s', rgba(c, k === 'band' || k === 'dot' || k === 'pred' ? 0.08 : k === 'slate' ? 0.16 : 0.1));
     }
   }
   function blockColorsCard() {
@@ -2662,8 +2765,8 @@
       card.innerHTML = '';
       const cur = prefs.blockColors || {};
       const save = (k, v) => { prefs.blockColors = Object.assign({}, prefs.blockColors, { [k]: v }); if (!v) delete prefs.blockColors[k]; Host.prefSet({ key: 'blockColors', value: prefs.blockColors }); applyBlockColors(prefs.blockColors); draw(); if (view !== 'dispo') renderMain(); };
-      card.append(h('h3', {}, 'Farby blokov'), h('p', { class: 'note-s' }, 'Farba PLAYOUTU, PÁSU, POZNÁMKY a KLAPKY v scenári – v aplikácii aj v exporte PDF a Word. Platí na tomto zariadení.'),
-        h('div', { class: 'bcols' }, [['tmz', 'Playout'], ['band', 'Pás'], ['note', 'Poznámka'], ['slate', 'Klapka']].map(([k, n]) => h('label', { class: 'bcol' },
+      card.append(h('h3', {}, 'Farby blokov'), h('p', { class: 'note-s' }, 'Farba PLAYOUTU, PÁSU, POZNÁMKY, KLAPKY, DOTÁČANIA a PREDTÁČANIA v scenári – v aplikácii aj v exporte PDF a Word. Platí na tomto zariadení.'),
+        h('div', { class: 'bcols' }, [['tmz', 'Playout'], ['band', 'Pás'], ['note', 'Poznámka'], ['slate', 'Klapka'], ['dot', 'Dotáčanie'], ['pred', 'Predtáčanie']].map(([k, n]) => h('label', { class: 'bcol' },
           h('input', { type: 'color', value: RD.blockColor(k).toLowerCase(), onchange: (e) => save(k, e.target.value) }),
           h('span', { class: 'tmzb', style: `background:${RD.blockColor(k)}` + (k === 'slate' ? ';color:#1a1a1a' : '') }, n.toUpperCase()),
           cur[k] ? h('button', { class: 'lnk', title: 'Pôvodná farba', onclick: (e) => { e.preventDefault(); save(k, ''); } }, 'pôvodná') : null))));
@@ -2757,6 +2860,7 @@
     Promise.all([Host.prefGet({ key: 'ncSync' }).catch(() => null), Host.syncStatus().catch(() => null)]).then(([c, st]) => { if (c) conf = Object.assign(conf, c); conf.libs = conf.libs || []; syncSt = st; draw(); });
     return card;
   }
+  let setTab = 'gen';
   async function openSettings() {
     const key = h('input', { type: 'password', value: prefs.groqKey, placeholder: 'gsk_…', style: 'width:100%' });
     const model = h('select', { style: 'width:100%' }, h('option', { value: prefs.groqModel }, prefs.groqModel));
@@ -2810,19 +2914,41 @@
           step('Tarif Basic je zadarmo (250 000 kreditov mesačne, trasa = 4 kredity). Platená spotreba ostáva vypnutá – keď sa kredity minú, služba sa do konca mesiaca zastaví a appka použije OpenStreetMap. Nič sa nezaplatí.'))),
       h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: async () => { prefs.mapyKey = mkey.value.trim(); prefs.mapyUse = mapUse; RDDisp.setMapyKey(mapUse === 'mapy' ? prefs.mapyKey : ''); await Host.prefSet({ key: 'mapy', value: { key: prefs.mapyKey, use: mapUse } });
         toast(mapUse === 'mapy' && !prefs.mapyKey ? 'Bez kľúča sa použije OpenStreetMap – vložte kľúč Mapy.com.' : RDDisp.usesMapy() ? 'Uložené – mapy: Mapy.com.' : 'Uložené – mapy: OpenStreetMap.'); } }, 'Uložiť')));
-    dialog('Nastavenia', h('div', {},
-      projDirCard(), ncSyncCard(), sdCard, blockColorsCard(), ncCard, mapCard,
-      h('div', { class: 'card' }, h('h3', {}, 'Vzhľad'), seg, h('p', { class: 'note-s', style: 'margin-top:8px' }, 'Automaticky = podľa nastavenia systému (deň svetlý, noc tmavý). Exporty PDF a Word vyzerajú vždy ako tlačený scenár.')),
-      h('div', { class: 'card' }, h('h3', {}, 'Groq – kontrola scenára'),
+    // tabs like in Timecode Logger: one topic at a time, the last tab is remembered
+    const looks = h('div', { class: 'card' }, h('h3', {}, 'Vzhľad'), seg, h('p', { class: 'note-s', style: 'margin-top:8px' }, 'Automaticky = podľa nastavenia systému (deň svetlý, noc tmavý). Exporty PDF a Word vyzerajú vždy ako tlačený scenár.'));
+    const startCard = h('div', { class: 'card' }, h('h3', {}, 'Po spustení'), (() => {
+      const sg = h('div', { class: 'seg' });
+      const draw = () => { sg.innerHTML = ''; for (const [v, n] of [['lib', 'Knižnice a projekty'], ['last', 'Posledný otvorený scenár']]) sg.append(h('button', { class: (prefs.start || 'lib') === v ? 'on' : '', onclick: () => { prefs.start = v; Host.prefSet({ key: 'start', value: v }); draw(); } }, n)); };
+      draw(); return sg; })(), h('p', { class: 'note-s', style: 'margin-top:8px' }, 'Čo appka ukáže, keď ju otvoríte.'));
+    const aiCards = [
+      h('div', { class: 'card' }, h('h3', {}, 'Groq – kontrola scenára a AI vyhľadávanie v archíve'),
         h('p', { class: 'note-s' }, 'Bezplatný kľúč získate na console.groq.com › API Keys. Kľúč ostáva iba v tomto zariadení.'),
         h('div', { class: 'grid2' }, h('label', {}, 'API kľúč'), key, h('label', {}, 'Model'), model),
         h('div', { class: 'btns' }, h('button', { onclick: loadModels }, 'Načítať modely'),
           h('button', { class: 'pri', onclick: async () => { prefs.groqKey = key.value.trim(); prefs.groqModel = model.value || window.RDAI.DEFAULT_MODEL; await Host.prefSet({ key: 'groq', value: { key: prefs.groqKey, model: prefs.groqModel } }); toast('Uložené.'); closeDialog(); } }, 'Uložiť'))),
       h('div', { class: 'card' }, h('h3', {}, 'Claude'),
-        h('p', { class: 'note-s' }, 'Claude sa nepripája cez API (nič neplatíte). Tlačidlo Claude skopíruje scenár s pokynmi; odpoveď vložíte späť. So skillom „rundown-scenar“ vám Claude pripraví rovno súbor .rundown.')),
-      h('div', { class: 'card' }, h('h3', {}, 'O aplikácii'), h('p', { class: 'note-s' }, `Rundown Companion${window.RD_APP ? ' ' + window.RD_APP.version + ' (build ' + window.RD_APP.build + ')' : ''} · formát ${RD.FORMAT} v${RD.VERSION} · ${Host.kind === 'mac' ? (WIN ? 'Windows' : 'Mac') : Host.kind === 'ios' ? 'iPhone/iPad' : 'prehliadač'}`),
+        h('p', { class: 'note-s' }, 'Claude sa nepripája cez API (nič neplatíte). Tlačidlo Claude skopíruje scenár s pokynmi; odpoveď vložíte späť. So skillom „rundown-scenar“ vám Claude pripraví rovno súbor .rundown.'))];
+    const about = h('div', { class: 'card' }, h('h3', {}, 'O aplikácii'), h('p', { class: 'note-s' }, `Rundown Companion${window.RD_APP ? ' ' + window.RD_APP.version + ' (build ' + window.RD_APP.build + ')' : ''} · formát ${RD.FORMAT} v${RD.VERSION} · ${Host.kind === 'mac' ? (WIN ? 'Windows' : 'Mac') : Host.kind === 'ios' ? 'iPhone/iPad' : 'prehliadač'}`),
         h('p', { class: 'note-s' }, 'Vývojár: ', h('b', {}, 'CREATIVISION s.r.o.'), ' · ', h('a', { href: 'mailto:domansky@creativision.sk', onclick: (e) => { e.preventDefault(); Host.openUrl({ url: 'mailto:domansky@creativision.sk?subject=' + encodeURIComponent('Rundown Companion' + (window.RD_APP ? ' ' + window.RD_APP.version : '')) }); } }, 'domansky@creativision.sk')),
-        Host.kind === 'ios' ? h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: (e) => { e.currentTarget.disabled = true; iosCheckUpdate(true).finally(() => { e.currentTarget && (e.currentTarget.disabled = false); }); } }, ico('import', 'Skontrolovať aktualizácie'))) : null)));
+        Host.kind === 'ios' ? h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: (e) => { e.currentTarget.disabled = true; iosCheckUpdate(true).finally(() => { e.currentTarget && (e.currentTarget.disabled = false); }); } }, ico('import', 'Skontrolovať aktualizácie'))) : null);
+    const TABS = [
+      ['gen', 'Všeobecné', () => [looks, Host.libTree ? startCard : null, about]],
+      ['scene', 'Scenár', () => [sdCard, blockColorsCard()]],
+      ['files', 'Súbory a cloud', () => [projDirCard(), ncSyncCard(), ncCard]],
+      ['dispo', 'Dispozície', () => [mapCard]],
+      ['ai', 'AI', () => aiCards],
+    ];
+    const tabs = h('div', { class: 'set-tabs' }), pages = h('div', { class: 'set-pages' });
+    const show = (k) => {
+      setTab = k; pages.innerHTML = '';
+      [...tabs.children].forEach((b) => b.classList.toggle('on', b.dataset.tab === k));
+      const t = TABS.find((x) => x[0] === k) || TABS[0];
+      for (const c of t[2]()) if (c) pages.append(c);
+      icons(pages); pages.scrollTop = 0;
+    };
+    for (const [k, n] of TABS) tabs.append(h('button', { 'data-tab': k, onclick: () => show(k) }, n));
+    dialog('Nastavenia', h('div', { class: 'set-box' }, tabs, pages), true);
+    show(TABS.some((x) => x[0] === setTab) ? setTab : 'gen');
     loadModels();
   }
 
@@ -2890,6 +3016,7 @@
     document.body.classList.toggle('rscope', !!sc);
     if (sc === 'dispo') view = 'dispo';
     else if (sc && doc.days[0]) view = doc.days[0].id;
+    if (data && data.browse && Host.libTree && !sc) view = 'projects';
     if (innerWidth <= 900 || sc) document.body.classList.add('noside');
     render();
     if (sc === 'scene' && data.id) go(view, data.id);
@@ -2906,6 +3033,7 @@
     try { const g = await Host.prefGet({ key: 'groq' }); if (g) { prefs.groqKey = g.key || ''; prefs.groqModel = g.model || prefs.groqModel; } } catch (_) {}
     try { const g = await Host.prefGet({ key: 'mapy' }); if (g) { prefs.mapyKey = g.key || ''; prefs.mapyUse = g.use || (g.key ? 'mapy' : 'osm'); RDDisp.setMapyKey(prefs.mapyUse === 'mapy' ? prefs.mapyKey : ''); } } catch (_) {}
     try { const t = await Host.prefGet({ key: 'theme' }); if (t) applyTheme(t); } catch (_) {}
+    try { const t = await Host.prefGet({ key: 'start' }); if (t) prefs.start = t; } catch (_) {}
     try { const c = await Host.prefGet({ key: 'blockColors' }); if (c) { prefs.blockColors = c; applyBlockColors(c); } } catch (_) {}
     try { if (localStorage.getItem('rd.arcOn') && innerWidth > 1100) toggleArc(true); } catch (_) {}
     try { const n = await Host.prefGet({ key: 'nc' }); if (n && n.server) ncAcc = { server: n.server, user: n.user || '', key: n.key || '' }; } catch (_) {}

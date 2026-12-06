@@ -146,5 +146,21 @@ Dostaneš časť dokumentu (scenár, podklady alebo poznámky). Prepíš ju do f
     return strip(await groqText(key, model, sys, `AKTUÁLNA RELÁCIA:\n${cur}\n\nVZOR (deň z minulej relácie):\n${refDayText}`, {}));
   }
 
-  root.RDAI = { CLAUDE_RULES, claudePrompt, importPrompt, refText, outline, groqCheck, groqModels, groqText, groqConvert, groqAdapt, DEFAULT_MODEL };
+  // ---------- archive: annotation of an old scenario (what was the problem, how we solved it) and AI search ----------
+  const jsonOf = (t) => { const m = /\{[\s\S]*\}/.exec(String(t || '')); if (!m) throw new Error('Groq vrátil nečitateľnú odpoveď.'); return JSON.parse(m[0]); };
+  async function groqAnnotate(p, key, model, opts) {
+    const txt = RD.toText(p, { logs: true }).slice(0, 22000);
+    const sys = 'Si skúsený producent reality TV. Dostaneš scenár jednej epizódy (podnik, postavy, scény po dňoch, rekvizity, PP, logy z výroby). '
+      + 'Odpovedz IBA JSON objektom po slovensky: {"zhrnutie":"1–2 vety o čom epizóda je","problem":"hlavné problémy podniku / postáv – stručne","riesenie":"ako sme ich v relácii riešili – kľúčové kroky, scény, kampaň","polozky":["rekvizity, PP, aktivity a témy – max 25 krátkych kľúčových slov, napr. futbal, kotlík, ochutnávka"]}. Nič si nevymýšľaj, ak niečo nevieš, nechaj prázdne.';
+    const out = jsonOf(await groqText(key, model, sys, txt, { max: 1200, onWait: opts && opts.onWait }));
+    return { sum: String(out.zhrnutie || ''), problem: String(out.problem || ''), solution: String(out.riesenie || ''), keys: (Array.isArray(out.polozky) ? out.polozky : []).map(String).slice(0, 30) };
+  }
+  async function groqArcSearch(query, items, key, model, opts) {
+    const list = items.map((it, i) => `[${i}] ${it.title}${it.show ? ' (' + it.show + ')' : ''}\nProblém: ${it.a.problem}\nRiešenie: ${it.a.solution}\nPoložky: ${it.a.keys.join(', ')}`).join('\n\n').slice(0, 24000);
+    const sys = 'Pomáhaš producentovi nájsť v archíve starých epizód tie, ktoré súvisia s otázkou (téma, problém, rekvizita, aktivita). '
+      + 'Odpovedz IBA JSON objektom: {"hits":[{"n":číslo epizódy z [ ],"why":"krátko po slovensky, prečo súvisí"}]} – najrelevantnejšie prvé, max 10, nesúvisiace vynechaj.';
+    const out = jsonOf(await groqText(key, model, sys, `OTÁZKA: ${query}\n\nEPIZÓDY:\n\n${list}`, { max: 1200, onWait: opts && opts.onWait }));
+    return (out.hits || []).filter((x) => x && items[Number(x.n)]).map((x) => ({ item: items[Number(x.n)], why: String(x.why || '') }));
+  }
+  root.RDAI = { groqAnnotate, groqArcSearch, CLAUDE_RULES, claudePrompt, importPrompt, refText, outline, groqCheck, groqModels, groqText, groqConvert, groqAdapt, DEFAULT_MODEL };
 })(typeof self !== 'undefined' ? self : this);

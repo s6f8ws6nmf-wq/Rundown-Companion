@@ -17,6 +17,7 @@
     band: { name: 'Pás (STOPTRIK, PREDTÝM – POTOM …)', short: 'PÁS' },
     note: { name: 'Poznámka cez celú šírku', short: 'POZNÁMKA' },
     sync: { name: 'Synchróny – otázky pre postavy', short: 'SYNCHRÓNY' },
+    slate: { name: 'Klapka (z Timecode Loggera)', short: 'KLAPKA' },
   };
   const CREW_COLORS = { A: '#A5D4E3', B: '#F9C9A4', C: '#C6E2B0', D: '#E3C9F0' };
   const DEFAULT_LISTS = {
@@ -38,6 +39,7 @@
     if (b.type === 'sync') { b.title = 'SYNCHRÓNY'; b.items = []; }
     if (b.type === 'merge') b.title = 'ZLÚČENIE ŠTÁBU';
     if (b.type === 'band') { b.title = 'STOPTRIK'; b.color = 'red'; }
+    if (b.type === 'slate') { b.title = 'KLAPKA'; b.tc = ''; }
     if (b.type === 'tmz') b.tmz = { source: '', dur: '' };
     return Object.assign(b, extra || {});
   }
@@ -62,7 +64,7 @@
       logo: '', qr: '', header: [
         { label: 'MIESTO', value: '' }, { label: 'VÝROBA', value: '' },
         { label: 'PREZENTÁCIA', value: '' }, { label: 'VŠETKY FOTKY', value: '' }, { label: '360° KAMERY', value: '' }],
-      intro: '', place: { title: 'KDE SME', photos: [], text: '' },
+      intro: '', place: { title: 'DOPLŇUJÚCE INFORMÁCIE', photos: [], text: '' },
       people: [], peopleNote: '',
       nextcloud: { url: '', password: '' },
       lists: JSON.parse(JSON.stringify(DEFAULT_LISTS)),
@@ -186,6 +188,7 @@
     if (type === 'split') b.crews = b.crews.map((c, i) => newCrew(c.id, arr(x.crews).filter((y) => y && y.id)[i]));
     if (type === 'sync') b.items = arr(x.items).filter((it) => it && typeof it === 'object').map((it) => ({ id: S(it.id, 40) || rid('s'), name: S(it.name, 80), sub: S(it.sub, 200), text: S(it.text), person: S(it.person, 64) }));
     if (x.fromLogger) b.fromLogger = true;
+    if (type === 'slate') { b.tc = S(x.tc, 20); if (x.src) b.src = S(x.src, 64); }
     return b;
   }
   function normalize(x) {
@@ -199,7 +202,7 @@
     if (typeof x.color === 'string' && /^#[0-9a-f]{6}$/i.test(x.color)) p.color = x.color;
     for (const k of ['season', 'episode']) if (x[k] != null) p[k] = S(String(x[k]), 10);
     if (Array.isArray(x.header)) p.header = x.header.filter((r) => r && typeof r.label === 'string').map((r) => ({ label: S(r.label, 80), value: S(r.value, 2000) }));
-    if (x.place) p.place = { title: S(x.place.title, 120) || 'KDE SME', text: S(x.place.text), photos: arr(x.place.photos).map(normMedia).filter(Boolean) };
+    if (x.place) p.place = { title: (S(x.place.title, 120) || '').replace(/^KDE SME$/i, '') || 'DOPLŇUJÚCE INFORMÁCIE', text: S(x.place.text), photos: arr(x.place.photos).map(normMedia).filter(Boolean) };
     p.people = arr(x.people).filter((q) => q && typeof q === 'object').map((q) => ({ id: S(q.id) || rid('p'), name: S(q.name, 80), age: S(String(q.age == null ? '' : q.age), 10),
       role: S(q.role, 120), desc: S(q.desc), story: S(q.story, 400), hear: S(q.hear), photo: typeof q.photo === 'string' ? q.photo : '', absent: !!q.absent,
       host: !!q.host, minor: !!q.minor, videos: arr(q.videos).map(normMedia).filter(Boolean).map((v) => Object.assign(v, { kind: 'video' })) }));
@@ -252,7 +255,7 @@
           fromName: S(g.fromName, 160), from: S(g.from, 300), toName: S(g.toName, 160), to: S(g.to, 300), arrive: T(g.arrive), route: route(g.route),
           car: S(g.car, 64), crew: arr(g.crew).filter((v) => typeof v === 'string').map((v) => S(v, 64)) })),
         ret: d.ret === true ? true : d.ret === false ? false : null, retName: S(d.retName, 160), retTo: S(d.retTo, 300), retRoute: route(d.retRoute),
-        rows: arr(d.rows).filter((r) => r && typeof r === 'object').map((r) => ({ id: S(r.id, 64) || rid('r'), after: S(r.after, 64), time: T(r.time), text: S(r.text, 1500), who: S(r.who, 600), shade: !!r.shade })),
+        rows: arr(d.rows).filter((r) => r && typeof r === 'object').map((r) => ({ id: S(r.id, 64) || rid('r'), after: S(r.after, 64), time: T(r.time), text: S(r.text, 1500), who: S(r.who, 600), shade: !!r.shade, kind: ['meal', 'break', 'note'].includes(r.kind) ? r.kind : '' })),
         stay: strMap(d.stay), who: strMap(d.who), hide: arr(d.hide).filter((v) => typeof v === 'string').map((v) => S(v, 64)),
         lodging: arr(d.lodging).filter((l) => l && typeof l === 'object').map((l) => ({ who: S(l.who, 300), name: S(l.name, 200), addr: S(l.addr, 300) })),
         m: Number(d.m) || 0,
@@ -374,11 +377,15 @@
   const photoOf = (q) => (q && q.photo) || AVATAR;
   const NAVY = '#3B4D6B';
   const themeColor = (p) => (p && /^#[0-9a-f]{6}$/i.test(p.color || '') ? p.color : NAVY);
-  // colours of PLAYOUT / PÁS / POZNÁMKA (Nastavenia › Farby blokov); used by the app, PDF and Word
-  const BLOCK_COLORS = { tmz: '#6B4FA0', band: '#B01C1C', note: '#6B7280' };
+  // colours of PLAYOUT / PÁS / POZNÁMKA / KLAPKA (Nastavenia › Farby blokov); used by the app, PDF and Word
+  const BLOCK_COLORS = { tmz: '#6B4FA0', band: '#B01C1C', note: '#6B7280', slate: '#F5C400', dot: '#0F766E', pred: '#2563EB' };
   let blockCols = Object.assign({}, BLOCK_COLORS);
   const setBlockColors = (o) => { blockCols = Object.assign({}, BLOCK_COLORS); for (const k of Object.keys(BLOCK_COLORS)) if (o && /^#[0-9a-f]{6}$/i.test(o[k] || '')) blockCols[k] = o[k].toUpperCase(); };
   const blockColor = (k) => blockCols[k] || BLOCK_COLORS[k];
+  // pás colour: červený (Farby blokov › Pás), modrý, sivý, DOTÁČANIE / PREDTÁČANIE (own colours in Farby blokov)
+  const BAND_KINDS = { dot: 'DOTÁČANIE', pred: 'PREDTÁČANIE' };
+  const bandColor = (b) => (b.color === 'navy' ? NAVY : b.color === 'grey' ? '#4A4E57' : BAND_KINDS[b.color] ? blockColor(b.color) : blockColor('band'));
+  const bandLabel = (b) => BAND_KINDS[b.color] || 'PÁS';
   // a block other than a scene that has scene things filled in (time, notes, technique, people…) is drawn like a scene
   const sceneLike = (b) => !!(b && (b.time || b.note || b.props || b.pp || (b.fields || []).some((f) => f.text) || (b.cams || []).length || b.camCount || (b.sound || []).length || (b.people || []).length || b.location || b.notes || b.goal || (b.type === 'band' && b.text && htmlToText(b.text).trim())));
   const tint = (hex, f) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) + (255 - parseInt(hex.slice(i, i + 2), 16)) * f).toString(16).padStart(2, '0')).join('').toUpperCase();
@@ -467,9 +474,9 @@
   const KEY = {
     'lokacia': 'location', 'lokácia': 'location', 'miesto': 'location', 'kamery': 'cams', 'kamera': 'cams', 'zvuk': 'sound',
     'stab': 'crew', 'štáb': 'crew', 'cas': 'time', 'čas': 'time', 'ciel': 'goal', 'cieľ': 'goal', 'pocet kamier': 'camCount', 'počet kamier': 'camCount',
-    'postavy': 'people', 'zdroj': 'source', 'subor': 'source', 'súbor': 'source', 'dlzka': 'dur', 'dĺžka': 'dur', 'fotky': 'photos', 'foto': 'photos', 'odkazy': 'links', 'odkaz': 'links', 'farba': 'color',
+    'postavy': 'people', 'zdroj': 'source', 'subor': 'source', 'súbor': 'source', 'dlzka': 'dur', 'dĺžka': 'dur', 'fotky': 'photos', 'foto': 'photos', 'odkazy': 'links', 'odkaz': 'links', 'farba': 'color', 'tc': 'tc', 'timecode': 'tc',
   };
-  const TYPE_OF = { 'scena': 'scene', 'scéna': 'scene', 'tmz': 'tmz', 'delenie stabu': 'split', 'delenie štábu': 'split', 'zlucenie stabu': 'merge', 'zlúčenie štábu': 'merge', 'pas': 'band', 'pás': 'band', 'poznamka': 'note', 'poznámka': 'note', 'playout': 'tmz', 'synchrony': 'sync', 'synchróny': 'sync' };
+  const TYPE_OF = { 'scena': 'scene', 'scéna': 'scene', 'tmz': 'tmz', 'delenie stabu': 'split', 'delenie štábu': 'split', 'zlucenie stabu': 'merge', 'zlúčenie štábu': 'merge', 'pas': 'band', 'pás': 'band', 'poznamka': 'note', 'poznámka': 'note', 'playout': 'tmz', 'synchrony': 'sync', 'synchróny': 'sync', 'klapka': 'slate' };
   const fold = (s) => S(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
   const FOLD_KEY = {}; for (const k in KEY) FOLD_KEY[fold(k)] = KEY[k];
   const FOLD_TYPE = {}; for (const k in TYPE_OF) FOLD_TYPE[fold(k)] = TYPE_OF[k];
@@ -515,6 +522,7 @@
         if (b.type === 'merge') { if (b.text) L.push(htmlToMd(b.text)); continue; }
         if (b.type === 'band' && b.color && b.color !== 'red') L.push(`farba: ${b.color}`);
         if (b.time) L.push(`čas: ${b.time}`);
+        if (b.tc) L.push(`TC: ${b.tc}`);
         if (b.crew) L.push(`štáb: ${b.crew}`);
         if (b.location) L.push(`lokácia: ${b.location}`);
         if (b.camCount) L.push(`počet kamier: ${b.camCount}`);
@@ -708,5 +716,5 @@
   }
 
   return { epCode, newCrew, peopleNames, FORMAT, VERSION, BLOCK_TYPES, CREW_COLORS, DEFAULT_LISTS, rid, esc, newBlock, newDay, newProject, normalize, serialize, merge, crewMap, crewLabel,
-    techSummary, syncItems, cropOf, cropRect, AUTO_RATIO, themeColor, tint, checks, toText, fromText, cleanHtml, htmlToText, htmlToMd, mdToHtml, fileBase, footerText, fmtDate, headerRows, prodText, BLOCK_COLORS, setBlockColors, blockColor, sceneLike, newDispo, normDispo, propsList, sceneLists, usesText, noteItems, AVATAR, photoOf };
+    techSummary, syncItems, cropOf, cropRect, AUTO_RATIO, themeColor, tint, checks, toText, fromText, cleanHtml, htmlToText, htmlToMd, mdToHtml, fileBase, footerText, fmtDate, headerRows, prodText, BLOCK_COLORS, setBlockColors, blockColor, BAND_KINDS, bandColor, bandLabel, sceneLike, newDispo, normDispo, propsList, sceneLists, usesText, noteItems, AVATAR, photoOf };
 });

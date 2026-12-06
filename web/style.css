@@ -752,3 +752,27 @@ body.rscope #side,body.rscope #btnSide{display:none!important}
 .projdir{display:flex;flex-direction:column;gap:2px;margin:8px 0;padding:8px 10px;border:1px solid var(--line);border-radius:10px}
 .projdir code{font-size:12px;color:var(--mut);word-break:break-all}
 .ncfold{display:flex;flex-direction:column;gap:2px;max-height:50vh;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:4px}
+/* dispozície: floating + between program rows, poznámka in the colour of the scenario note */
+.dispo .dtab tr.insr td{padding:0;border:0;height:0}
+.dispo .dtab tr.insr .ins{margin:-9px 0}
+.dispo .dtab tr.dnote td{background:var(--note-s)}
+.dispo .dtab tr.dnote td:first-child{box-shadow:inset 4px 0 0 var(--note)}
+.dispo .dtab tr.dnote textarea{font-style:italic}
+.dispo .dtab tr.auto input.tm{font-weight:inherit;color:inherit}
+/* DOTÁČANIE / PREDTÁČANIE = pás s vlastnou farbou (Nastavenia › Farby blokov) */
+:root{--dot:#0F766E;--dot-s:rgba(15,118,110,.08);--pred:#2563EB;--pred-s:rgba(37,99,235,.08)}
+.blk.band.c-dot{--band:var(--dot);--band-s:var(--dot-s)} .blk.band.c-pred{--band:var(--pred);--band-s:var(--pred-s)}
+.ins .insbar button.ins-dot{color:var(--dot)} .ins .insbar button.ins-pred{color:var(--pred)}
+/* archív: nájdené miesta, AI anotácie */
+.arc-hits{font-size:12px;color:var(--mut);margin:6px 0 0;display:grid;gap:3px}
+.arc-hits b{color:var(--ink);font-weight:600}
+.arc-why{font-size:12.5px;margin:6px 0 0;color:var(--acc)}
+.arc-ann{font-size:12.5px;margin:6px 0 0}.arc-ann summary{cursor:pointer;color:var(--acc);font-weight:600}.arc-ann p{margin:4px 0}
+.arc-busy{color:var(--acc)}
+/* Nastavenia so záložkami (ako Timecode Logger) */
+.set-tabs{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 12px;border-bottom:1px solid var(--line);padding-bottom:8px;position:sticky;top:-4px;background:var(--surface);z-index:2;padding-top:4px}
+.set-tabs button{font-size:13px;padding:5px 12px;background:transparent;border:1px solid transparent;color:var(--mut);min-height:0}
+.set-tabs button.on{background:var(--soft);border-color:var(--line);color:var(--ink);font-weight:600}
+.set-pages .card{margin-bottom:10px}
+.set-box{min-height:min(560px,70vh)}
+.so.band.c-dot{color:var(--dot)}.so.band.c-pred{color:var(--pred)}.so.band.c-navy{color:#3B4D6B}.so.band.c-grey{color:#4A4E57}

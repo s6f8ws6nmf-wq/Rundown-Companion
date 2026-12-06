@@ -1,10 +1,10 @@
 {
- "version": "1.4.17",
- "notes": "• Nový blok KLAPKA (žltý, farba v Nastaveniach) – klapky z Timecode Loggera sa samy vložia do scenára\n• Scéna zrušená na výrobe (Timecode Logger) ostáva sivá a prečiarknutá",
+ "version": "1.4.18",
+ "notes": "• Dispozície: menšie písmo a tabuľky (menej strán), pravý okraj tabuľky, export s výpismi / bez výpisov / iba výpisy\n• Dispozície: časy zrazu, príchodu a scén sa menia priamo v tabuľke (čas scény aj v scenári); „+“ medzi riadkami – Raňajky, Obed, Večera štáb, Prestávka, Poznámka\n• Scenár: DOTÁČANIE a PREDTÁČANIE v menu „+“ (vlastné farby v Nastaveniach); „+“ pri postavách pridá predvolene vedľajšiu postavu; „Kde sme“ → „Doplňujúce informácie“\n• Archív: hľadanie podľa slov v celých scenároch (napr. futbal) a AI vyhľadávanie cez Groq s anotáciou problém / riešenie\n• Nastavenia so záložkami; appka sa otvára do knižníc a projektov",
  "ios": {
-  "version": "1.4.17",
-  "build": 32,
+  "version": "1.4.18",
+  "build": 33,
   "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-  "notes": "Nový blok KLAPKA (žltý) – klapky z Timecode Loggera v scenári. Zrušená scéna ostáva sivá."
+  "notes": "Dispozície: menej strán, export aj iba výpisov, „+“ medzi riadkami (obed, prestávka, poznámka). Scenár: DOTÁČANIE a PREDTÁČANIE. Archív: hľadanie podľa slov a cez AI. Nastavenia so záložkami."
  }
 }

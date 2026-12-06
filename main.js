@@ -59,7 +59,7 @@ function createWindow(file, opts) {
     width: 1180, height: 820, minWidth: 520, minHeight: 420, title: 'Rundown Companion', backgroundColor: nativeTheme.shouldUseDarkColors ? '#0b0d12' : '#f5f6f8',
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, spellcheck: true },
   });
-  const st = { win, file: file || null, lastWrite: 0, isNew: !!opts.isNew };
+  const st = { win, file: file || null, lastWrite: 0, isNew: !!opts.isNew, browse: !!opts.browse };
   wins.set(win.webContents.id, st);
   win.webContents.session.setSpellCheckerLanguages(['sk', 'en-US']);
   win.loadFile(path.join(__dirname, 'web', 'index.html'));
@@ -109,7 +109,7 @@ function uniqueFile(dir, base, ext) {
 // ---------- IPC (the editor's Host bridge) ----------
 ipcMain.handle('rd:load', (e) => {
   const st = stOf(e);
-  if (!st || !st.file) return st && st.isNew ? { text: '', isNew: true } : null;
+  if (!st || !st.file) { if (!st || !st.isNew) return null; const b = st.browse; st.browse = false; return { text: '', isNew: true, browse: b }; }
   return { text: fs.readFileSync(st.file, 'utf8'), name: path.basename(st.file), path: st.file };
 });
 ipcMain.handle('rd:save', (e, { text, base, show }) => {
@@ -559,8 +559,9 @@ app.whenReady().then(() => {
   const argFiles = argFilesOf(process.argv);
   const files = pending.concat(argFiles);
   if (files.length) files.forEach(openFile);
-  else if (prefs.last && fs.existsSync(prefs.last)) createWindow(prefs.last);
-  else newWindow();
+  // start: the library browser (Knižnice a projekty), or the last scenario when chosen in Nastavenia › Všeobecné › Po spustení
+  else if ((prefs.web || {}).start === 'last' && prefs.last && fs.existsSync(prefs.last)) createWindow(prefs.last);
+  else createWindow(null, { isNew: true, browse: true });
   app.on('browser-window-focus', buildMenu);
   // the previous update did not replace the app → say why instead of asking again and again
   if (prefs.updateTo) {

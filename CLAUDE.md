@@ -116,3 +116,14 @@ macOS 11.7 Big Sur → Electron 32.3.3. iPhone/iPad iOS 16+, sideload cez Sidelo
   Heslo z prefs `nc` (dec). UI `ncSyncCard`, `ncPickFolder` (ipc `rd:ncFolders`), udalosť `ncsync`. Test: mock WebDAV server v Node (PROPFIND/GET/PUT/MKCOL/DELETE, ETag).
 - `RD.merge` – OPRAVENÉ: `other` sa určoval porovnaním kópie (`out === mine` nikdy neplatilo) → keď bola vlastná kópia novšia, zmeny druhej strany sa ignorovali.
   Kópia modelu v TC Loggeri má rovnakú chybu – pri ďalšej synchronizácii skopírovať model.js.
+- Skill `.claude/skills/new-feature` – postup pre nové tlačidlá a funkcie (h/ico, seg, ask so `seg`, plávajúce „+“, typy pásov, export s voľbami, záložky Nastavení, Groq).
+- Dispozície PDF kompaktné (7,5 pt, bez novej strany pre každý deň, `body{padding:0 1px}` = pravý okraj tabuľky). `RDDisp.html/xlsx(p, { lists: 'with'|'without'|'only' })`,
+  voľba v exporte (`openExport('dispo')`, `dispoListsMode`), `listsOf(p, all)`. V programe: čas zrazu/príchodu/konca priamo v tabuľke (`timeIn` → g.time/g.arrive/x.end),
+  čas scény = `b.time` (spoločný so scenárom). Plávajúce „+“ `insRow` (`DISPO_INS`): riadok `kind` meal/break (sivý) / note (farba poznámky scenára, `.dnote`, v PDF `noteCss`).
+- DOTÁČANIE / PREDTÁČANIE = pás `b.color` 'dot'/'pred' (`RD.BAND_KINDS`, `bandColor`, `bandLabel`), farby v Nastaveniach (BLOCK_COLORS dot/pred), v menu „+“ scenára.
+- „+“ pri postavách v scéne: `ask` so segmentom – predvolene vedľajšia postava (`minor`). `place.title` predvolene DOPLŇUJÚCE INFORMÁCIE (staré „KDE SME“ sa premenuje).
+- Archív: hľadanie slov v celom texte scenárov (`arcText`, cache path|mtime, úryvky „DEŇ › scéna“), AI vyhľadávanie (`arcAiSearch`): `RDAI.groqAnnotate`
+  (zhrnutie/problém/riešenie/položky, localStorage `rd.arcAI`) + `RDAI.groqArcSearch`. Tlačidlo „Archivovať tento“ zrušené (na želanie).
+- Nastavenia = záložky (`TABS` v `openSettings`, posledná sa pamätá). Štart bez súboru → prehliadač Projekty (`createWindow(null,{isNew,browse})`, load `browse`),
+  pref `start` = 'last' otvorí posledný scenár.
+

@@ -172,7 +172,7 @@
     // ----- KDE SME -----
     const ph = (p.place && p.place.photos) || [];
     if (ph.length || (p.place && p.place.text)) {
-      body.push(para(run((p.place && p.place.title) || 'KDE SME', { b: true, color: NAVY, sz: 24 }), { before: 300, after: 120, border: NAVY, keepNext: true }));
+      body.push(para(run((p.place && p.place.title) || 'DOPLŇUJÚCE INFORMÁCIE', { b: true, color: NAVY, sz: 24 }), { before: 300, after: 120, border: NAVY, keepNext: true }));
       if (ph.length) {
         const cw = Math.floor(W / 3), rows = [];
         for (let i = 0; i < ph.length; i += 3) {
@@ -285,7 +285,7 @@
           continue;
         }
         if (b.type === 'band') {
-          rows.push(row([cell(W, para(run(b.title, { b: true, color: 'FFFFFF', sz: 22 }), { align: 'center', after: 0 }), { span: 2, fill: b.color === 'navy' ? NAVY : b.color === 'grey' ? DARK : BC('band') })]));
+          rows.push(row([cell(W, para(run(b.title, { b: true, color: 'FFFFFF', sz: 22 }), { align: 'center', after: 0 }), { span: 2, fill: RD.bandColor(b).slice(1) })]));
           const ph = b.media.filter((m) => m.kind === 'photo');
           if (!RD.sceneLike(b)) {
             if (ph.length) rows.push(row([cell(W, (await picRow(ph, W - 200, true)) + para('', { after: 0, line: 20 }), { span: 2 })]));
@@ -305,7 +305,7 @@
         const noteFull = b.type === 'note' && !RD.sceneLike(b);
         const picsXml = await picRow(photos, noteFull ? W : L, false);
         if (noteFull) { rows.push(row([cell(W, (b.title ? para(run(b.title, { b: true })) : '') + rich(b.text) + picsXml, { span: 2, fill: BT('note', 0.9) })])); continue; }
-        const fill = info && info.inside && b.crew ? CREW[b.crew] : b.type === 'tmz' ? BT('tmz', 0.85) : b.type === 'band' ? BT('band', 0.9) : b.type === 'note' ? BT('note', 0.88) : null;
+        const fill = info && info.inside && b.crew ? CREW[b.crew] : b.type === 'tmz' ? BT('tmz', 0.85) : b.type === 'band' ? RD.tint(RD.bandColor(b), 0.9).slice(1) : b.type === 'note' ? BT('note', 0.88) : null;
         const titleRuns = (b.type === 'tmz' ? run('PLAYOUT  ', { b: true, color: BC('tmz'), sz: 20 }) : b.type === 'note' ? run('POZNÁMKA  ', { b: true, color: BC('note'), sz: 20 }) : '') + (b.time ? run(b.time + (b.type === 'band' ? '' : ' – '), { b: true, color: NAVY, sz: 20 }) : '') + run(b.type === 'band' ? '' : b.type === 'note' ? b.title : b.title.toUpperCase(), { b: true, sz: 20 }) + (info && info.inside && b.crew ? run('   ' + RD.crewLabel(b.crew), { b: true, sz: 15, color: '555555' }) : '');
         let subs = '';
         if (b.note) subs += para(run('POZNÁMKA', { b: true, sz: 14, color: '9CA3AF' }), { before: 80, after: 0, keepNext: true }) + rich(b.note, { sz: 16, color: '6B7280' });
