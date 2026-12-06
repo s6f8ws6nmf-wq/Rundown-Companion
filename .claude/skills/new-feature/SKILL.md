@@ -53,6 +53,8 @@ Pred prácou si prečítaj `CLAUDE.md` v repozitári. Repozitár je **verejný**
 - Pomocníci v `web/ai.js`: `groqText(key, model, system, user, { max, onWait })` (čaká na bezplatný limit 429), JSON odpoveď vytiahni `jsonOf`.
 - Výsledky, ktoré stoja čas (napr. anotácie archívu), ukladaj lokálne (localStorage, kľúč podľa cesty + mtime), počas práce ukazuj priebeh („3 / 12“).
 - Bez kľúča: toast „zadajte ho v Nastaveniach“. Nič sa neodošle bez kliknutia.
+- **Bezplatný Groq má limit ~7000 vstupných tokenov za minútu aj na jednu požiadavku** (slovenčina ≈ 2,5 znaku na token). Dlhý text posielaj
+  po častiach (≤ 9000 znakov + krátka hlavička), pri `e.tooLong` (413) časti zmenši, ako `groqCheck`. Celý scenár naraz neposielať.
 
 ## 7. Overenie (bez Macu)
 - Prehliadač: `python3 -m http.server 8777` v `web/`, Playwright: localStorage `rd.doc` = `RD.serialize(projekt)`, sieť cez mock `Host.http`.
