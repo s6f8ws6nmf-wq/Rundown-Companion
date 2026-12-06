@@ -1,10 +1,10 @@
 {
- "version": "1.4.14",
- "notes": "• Tlačidlo play pri videách postáv: väčší, vycentrovaný trojuholník",
+ "version": "1.4.15",
+ "notes": "• Tlačidlo play pri videách postáv: trojuholník presne v strede – v appke aj v exporte PDF",
  "ios": {
-  "version": "1.4.14",
-  "build": 29,
+  "version": "1.4.15",
+  "build": 30,
   "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-  "notes": "Krajšie tlačidlo play pri videách postáv."
+  "notes": "Play pri videách postáv v strede (appka aj PDF)."
  }
 }

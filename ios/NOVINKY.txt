@@ -1,3 +1,6 @@
+Verzia 1.4.15 (build 30)
+• Play pri videách postáv v strede (appka aj PDF)
+
 Verzia 1.4.14 (build 29)
 • Krajšie tlačidlo play pri videách postáv
 
