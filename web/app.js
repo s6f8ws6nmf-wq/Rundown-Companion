@@ -298,15 +298,14 @@
     });
     if (!d.blocks.length) box.append(h('div', { class: 'empty' }, 'Deň je prázdny – pridajte prvú scénu.'));
     page.append(box);
-    const add = h('div', { class: 'addrow' });
-    for (const t of ['scene', 'tmz', 'band', 'note']) add.append(h('button', { onclick: () => insertBlock(d, d.blocks.length, t) }, ico('plus', RD.BLOCK_TYPES[t].short)));
-    page.append(add);
+    // at the end of the day: the same menu as the floating „+“ between blocks, always visible
+    page.append(insLine(d, d.blocks.length, true));
     return page;
   }
   // floating „+“ between blocks: hover (or tap on iPad) shows Scéna / Playout / Pás / Poznámka / ďalšie
-  function insLine(d, i) {
+  function insLine(d, i, always) {
     const more = Object.keys(RD.BLOCK_TYPES).filter((t) => !['sync', 'scene', 'tmz', 'band', 'note'].includes(t));
-    return h('div', { class: 'ins' }, h('div', { class: 'insbar', tabindex: '-1' },
+    return h('div', { class: 'ins' + (always ? ' ins-end' : '') }, h('div', { class: 'insbar', tabindex: '-1' },
       h('span', { class: 'insdot' }, '+'),
       ['scene', 'tmz', 'band', 'note'].map((t) => h('button', { class: 'ins-' + t, title: 'Vložiť sem: ' + RD.BLOCK_TYPES[t].name, onclick: () => insertBlock(d, i, t) }, '+ ' + RD.BLOCK_TYPES[t].short)),
       Object.keys(RD.BAND_KINDS).map((k) => h('button', { class: 'ins-' + k, title: 'Vložiť sem: ' + RD.BAND_KINDS[k] + ' (pás s vlastnou farbou)', onclick: () => insertBlock(d, i, 'band', k) }, '+ ' + RD.BAND_KINDS[k])),

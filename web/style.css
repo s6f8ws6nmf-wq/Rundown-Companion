@@ -779,3 +779,10 @@ body.rscope #side,body.rscope #btnSide{display:none!important}
 .proj-card .pc-del{opacity:.55}.proj-card .pc-del:hover{opacity:1;color:var(--red)}
 button.pri.danger{background:#D32F2F;border-color:#D32F2F}button.pri.danger:hover{background:#B71C1C}
 .ins .insbar button.ins-tmz{color:var(--tmz)} .ins .insbar button.ins-band{color:var(--band)} .ins .insbar button.ins-note{color:var(--note)}
+/* koniec dňa: rovnaké menu ako plávajúce „+“, stále viditeľné */
+.ins.ins-end{margin:16px 0 0;height:auto}
+.ins.ins-end:before{display:none}
+.ins.ins-end .insbar{opacity:1;transform:none;pointer-events:auto;flex-wrap:wrap;justify-content:center}
+.ins.ins-end .insdot{display:none!important}
+.ins.ins-end .insbar button{display:inline-flex!important}
+.ins.ins-end .insbar{background:var(--surface)!important;border:1px solid var(--line3)!important;box-shadow:var(--pop)!important}

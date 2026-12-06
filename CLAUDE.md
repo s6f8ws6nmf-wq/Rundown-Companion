@@ -128,5 +128,6 @@ macOS 11.7 Big Sur → Electron 32.3.3. iPhone/iPad iOS 16+, sideload cez Sidelo
   pref `start` = 'last' otvorí posledný scenár.
 - Groq zadarmo má limit ~7000 vstupných tokenov za minútu aj na jednu požiadavku (413 „Request too large … ITPM“). `groqCheck` posiela hlavičku (max 2500 znakov) + dni po častiach ≤ 9000 znakov,
   pri 413 (`e.tooLong`) časti zmenší na polovicu, 429 čaká (`groqText`). Archív: anotácia max 12000 znakov (pri 413 iba `outline`), vyhľadávanie max 12000. Nové Groq funkcie písať rovnako.
-- Vydávanie: používateľ dovolil vydávať nové verzie samostatne bez potvrdenia (push na main = release). Pred pushom git pull --rebase, počkať, kým dobehne predošlý release (inak ho concurrency zruší).
+- Vydávanie: používateľ najprv dovolil vydávať samostatne, potom (po 1.4.20) povedal „nevydávaj nič, kým ti nepoviem“ → pushovať na main až na jeho pokyn (push na main = release). Pred pushom git pull --rebase, počkať, kým dobehne predošlý release (inak ho concurrency zruší).
 - Projekty: vymazanie scenára = ikona koša na karte (nie pri otvorenom) → dialóg → ipc `rd:trashScenario` (iba .rundown v priečinku projektov, nie otvorený) → `shell.trashItem` (Kôš/Recycle Bin).
+- Koniec dňa v scenári: rovnaké menu ako plávajúce „+“ (`insLine(d, n, true)`, trieda `.ins-end`, stále viditeľné) – farby tlačidiel podľa Farieb blokov (`.ins-tmz/band/note/dot/pred`).
