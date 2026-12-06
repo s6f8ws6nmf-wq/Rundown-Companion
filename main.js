@@ -117,27 +117,39 @@ ipcMain.handle('rd:load', (e) => {
   if (!st || !st.file) { if (!st || !st.isNew) return null; const b = st.browse; st.browse = false; return { text: '', isNew: true, browse: b }; }
   return { text: fs.readFileSync(st.file, 'utf8'), name: path.basename(st.file), path: st.file };
 });
-// versions of a scenario: <projects>/.verzie/<id>/<RRRRMMDD_HHMMSS>.rundown – at most one every 30 min (only when changed), the newest 30 kept;
-// a hidden folder: not in the libraries, the archive or the search, not synced (shown only on click: Verzie…)
-const VERS = '.verzie', VERS_KEEP = 30, VERS_GAP = Number(process.env.RDC_VERS_GAP) || 30 * 60 * 1000;   // RDC_VERS_GAP: tests
+// versions of a scenario: <projects>/.verzie/<id>/<RRRRMMDD_HHMMSS>.rundown – sparingly, not after every change:
+// a version = the state before a new work session (the file was last saved ≥ 2 h ago), during long continuous work at most one per 8 h;
+// kept: everything from the last 14 days, older one per week, at most 40. A hidden folder: not in the libraries, the archive, the search or the sync.
+const VERS = '.verzie', VERS_MAX = 40, DAY = 24 * 3600 * 1000;
+const VERS_PAUSE = Number(process.env.RDC_VERS_GAP) || 2 * 3600 * 1000, VERS_LONG = Number(process.env.RDC_VERS_GAP) * 4 || 8 * 3600 * 1000;   // RDC_VERS_GAP: tests
 const versionDir = (id) => path.join(projectsDir(), VERS, safeName(id) || 'x');
-const vstamp = () => { const d = new Date(), z = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}_${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}`; };
-function keepVersion(text, force) {
+const vstamp = (t) => { const d = new Date(t), z = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}_${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}`; };
+const vtime = (n) => { const m = /^(\d{4})(\d{2})(\d{2})_(\d{2})(\d{2})(\d{2})/.exec(n); return m ? new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]).getTime() : 0; };
+function keepVersion(prev, prevSaved) {
   try {
-    const id = JSON.parse(text).id; if (!id) return;
-    const dir = versionDir(id);
+    const id = JSON.parse(prev).id; if (!id) return;
+    const dir = versionDir(id), now = Date.now();
     let list = []; try { list = fs.readdirSync(dir).filter((n) => /\.rundown$/.test(n)).sort(); } catch (_) {}
-    const last = list[list.length - 1] && path.join(dir, list[list.length - 1]);
-    if (last && fs.readFileSync(last, 'utf8') === text) return;
-    if (!force && last && Date.now() - fs.statSync(last).mtimeMs < VERS_GAP) return;
+    const lastN = list[list.length - 1], lastT = lastN ? vtime(lastN) : 0;
+    const newSession = now - prevSaved >= VERS_PAUSE, longWork = now - lastT >= VERS_LONG;
+    if (lastN && !newSession && !longWork) return;
+    if (lastN && fs.readFileSync(path.join(dir, lastN), 'utf8') === prev) return;
     fs.mkdirSync(dir, { recursive: true });
-    const name = vstamp() + '.rundown'; writeAtomic(path.join(dir, name), text); list.push(name);
-    while (list.length > VERS_KEEP) { try { fs.unlinkSync(path.join(dir, list.shift())); } catch (_) {} }
+    const name = vstamp(prevSaved || now) + '.rundown'; writeAtomic(path.join(dir, name), prev); list.push(name); list.sort();
+    // thin out: last 14 days all, older one per week (the newest of it), at most VERS_MAX
+    const keep = new Set(), weeks = new Set();
+    for (const n of [...list].reverse()) {
+      const t = vtime(n);
+      if (now - t <= 14 * DAY) { keep.add(n); continue; }
+      const w = Math.floor(t / (7 * DAY)); if (!weeks.has(w)) { weeks.add(w); keep.add(n); }
+    }
+    const kept = [...list].reverse().filter((n) => keep.has(n)).slice(0, VERS_MAX);
+    for (const n of list) if (!kept.includes(n)) { try { fs.unlinkSync(path.join(dir, n)); } catch (_) {} }
   } catch (_) {}
 }
 ipcMain.handle('rd:versions', (e, { id }) => {
   const dir = versionDir(id); let list = []; try { list = fs.readdirSync(dir).filter((n) => /\.rundown$/.test(n)); } catch (_) {}
-  return list.map((n) => { const f = path.join(dir, n); const m = /^(\d{4})(\d{2})(\d{2})_(\d{2})(\d{2})(\d{2})/.exec(n); return { path: f, at: m ? new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]).getTime() : fs.statSync(f).mtimeMs, size: fs.statSync(f).size }; }).sort((a, b) => b.at - a.at);
+  return list.map((n) => { const f = path.join(dir, n); return { path: f, at: vtime(n) || fs.statSync(f).mtimeMs, size: fs.statSync(f).size }; }).sort((a, b) => b.at - a.at);
 });
 // an older version as a new scenario (new id, „(verzia …)“ in the title) next to the current one – nothing is overwritten
 ipcMain.handle('rd:versionCopy', (e, { path: f }) => {
@@ -157,7 +169,7 @@ ipcMain.handle('rd:save', (e, { text, base, show }) => {
     st.file = uniqueFile(dir, short, '.rundown');
     setRep(st.win, st.file); watch(st); addRecent(st.file);
   }
-  try { if (fs.existsSync(st.file)) { const prev = fs.readFileSync(st.file, 'utf8'); if (prev !== text) keepVersion(prev); } } catch (_) {}   // the state before this change
+  try { if (fs.existsSync(st.file)) { const prev = fs.readFileSync(st.file, 'utf8'); if (prev !== text) keepVersion(prev, fs.statSync(st.file).mtimeMs); } } catch (_) {}   // the state before this work session
   writeAtomic(st.file, text);
   st.lastWrite = Date.now();
   try { st.lastWrite = fs.statSync(st.file).mtimeMs; } catch (_) {}

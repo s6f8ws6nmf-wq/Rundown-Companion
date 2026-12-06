@@ -12,7 +12,7 @@
     clear: 'M6 6l12 12M4 20h8M9 4h10M14 4l-4 12', x: 'M6 6l12 12M18 6L6 18', up: 'M12 19V5M6 11l6-6 6 6', down: 'M12 5v14M6 13l6 6 6-6',
     copy: 'M8 8h11v11H8zM5 16V5h11', grip: 'M9 5h.01M15 5h.01M9 12h.01M15 12h.01M9 19h.01M15 19h.01', trash: 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3', plus: 'M12 5v14M5 12h14', photo: 'M4 6h16v12H4zM4 15l4-4 4 4 3-3 5 5M15 9h.01', crop: 'M7 2v15h15M2 7h15v15', play: 'M9 7v10l8-5z', box: 'M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10', route: 'M6 21a2 2 0 100-4 2 2 0 000 4zM18 7a2 2 0 100-4 2 2 0 000 4zM6 17V9a4 4 0 014-4h6M18 7v8a4 4 0 01-4 4H8', eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 15a3 3 0 100-6 3 3 0 000 6z', eyeoff: 'M3 3l18 18M10.6 6.1A10 10 0 0112 6c6 0 10 6 10 6a17 17 0 01-3 3.5M6.6 6.6C3.9 8.3 2 12 2 12s4 7 10 7a9.6 9.6 0 004.4-1M9.9 9.9a3 3 0 004.2 4.2', fill: 'M4 4h16v16H4zM4 14h16M4 9h16',
     cloud: 'M7 18h10a4 4 0 00.5-8 6 6 0 00-11.5 1.5A3.5 3.5 0 007 18z', user: 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21a8 8 0 0116 0', doc: 'M6 3h9l4 4v14H6zM14 3v5h5',
-    film: 'M4 5h16v14H4zM8 5v14M16 5v14M4 9h4M4 15h4M16 9h4M16 15h4', more: 'M5 12h.01M12 12h.01M19 12h.01', open: 'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6', folder: 'M3 6h6l2 2h10v11H3z',
+    film: 'M4 5h16v14H4zM8 5v14M16 5v14M4 9h4M4 15h4M16 9h4M16 15h4', more: 'M5 12h.01M12 12h.01M19 12h.01', open: 'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6', folder: 'M3 6h6l2 2h10v11H3z', clock: 'M12 21a9 9 0 100-18 9 9 0 000 18zM12 7v5l3 2',
     calendar: 'M4 6h16v14H4zM4 10h16M8 3v5M16 3v5', import: 'M12 15V3M7 10l5 5 5-5M5 15v4h14v-4', archive: 'M3 5h18v4H3zM5 9v10h14V9M10 13h4',
   };
   const svg = (n) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${P[n] || ''}"/></svg>`;
@@ -224,6 +224,7 @@
     s.append(h('button', { class: 'sv dispo-nav' + (view === 'dispo' ? ' on' : ''), title: 'Dispozície – kedy a kde je zraz, presuny, program dňa, ubytovanie', onclick: () => go('dispo') }, ico('route', 'Dispozície')));
     s.append(h('button', { class: 'sv', title: 'Štáb a lokácie knižnice (relácie) – uložené v iCloude', onclick: () => openDir() }, ico('box', 'Adresár štábu')));
     { const L = RD.sceneLists(doc); s.append(h('button', { class: 'sv' + (view === 'lists' ? ' on' : ''), title: 'Výpisy rekvizít, PP a postáv – kedy (deň, čas, scéna) ich treba', onclick: () => go('lists') }, ico('list', `Výpisy (${L.props.length + L.pp.length})`))); }
+    s.append(h('button', { class: 'sv', title: 'Dispozície archivovaných scenárov – zobraziť, PDF, prevziať štáb a autá', onclick: () => openDispoArc() }, ico('archive', 'Archív dispozícií')));
     s.append(h('div', { class: 'sgrp' }, 'Scenár'));
     s.append(h('button', { class: 'sv' + (view === 'head' ? ' on' : ''), onclick: () => go('head') }, ico('doc', 'Úvod a hlavička')));
     s.append(h('button', { class: 'sv' + (view === 'people' ? ' on' : ''), onclick: () => go('people') }, ico('user', `Postavy (${doc.people.length})`)));
@@ -1467,7 +1468,7 @@
             D.days.splice(Math.max(1, Math.min(D.days.length, 1)), 0, nd); dcommit(); dispoRedraw(); } }, ico('plus', 'Pridať deň')),
           h('button', { class: doc.dispo.online ? 'on' : '', title: 'Odkaz na dispozície, ktoré sa samé aktualizujú (cez Nextcloud)', onclick: () => openOnline() }, ico('cloud', doc.dispo.online ? 'Online ✓' : 'Online odkaz')),
           h('button', { title: 'Načítať existujúce dispozície z Excelu (.xlsx) alebo PDF a vypísať ich do tabuľky', onclick: () => importDispo() }, ico('import', 'Import')),
-          h('button', { title: 'Archív dispozícií – dispozície archivovaných scenárov (zobraziť, PDF, prevziať štáb a autá)', onclick: () => openDispoArc() }, ico('box', 'Archív')),
+          h('button', { title: 'Archív dispozícií – dispozície archivovaných scenárov (zobraziť, PDF, prevziať štáb a autá)', onclick: () => openDispoArc() }, ico('archive', 'Archív')),
           h('button', { title: 'PDF alebo Excel – s výpismi, bez nich alebo iba výpisy', onclick: () => openExport('dispo') }, ico('export', 'Export')))),
       h('p', { class: 'note-s' }, `Dni a program sa berú zo scenára. Pri písaní adresy sa ponúkajú miesta; keď zmeníte adresu odkiaľ alebo kam, km a čas jazdy sa prepočítajú samé (${RDDisp.usesMapy() ? 'Mapy.com' : 'OpenStreetMap; Mapy.com sa dajú zapnúť v Nastaveniach'}) a s nimi aj zraz: začiatok výroby − rezerva − jazda. Ak zadáte zraz ručne, príchod sa vypočíta: zraz + jazda. Všetko sa dá prepísať ručne.`),
       h('div', { class: 'dstatus' }, dispoMsg)));
@@ -2456,7 +2457,7 @@
       icons(list);
     };
     body.append(h('div', { class: 'arc-tools' },
-      h('button', { class: 'pri', title: 'Uloží dispozície otvoreného scenára do archívu (nahradí jeho staršiu verziu v archíve)', onclick: async () => { if (await archiveDispo(doc)) draw(); } }, ico('box', 'Archivovať tieto dispozície')),
+      h('button', { class: 'pri', title: 'Uloží dispozície otvoreného scenára do archívu (nahradí jeho staršiu verziu v archíve)', onclick: async () => { if (await archiveDispo(doc)) draw(); } }, ico('archive', 'Archivovať tieto dispozície')),
       h('input', { type: 'search', placeholder: 'Hľadať reláciu alebo názov…', oninput: (e) => { q = e.target.value; draw(); } })), list);
     dialog('Archív dispozícií', body, true);
     draw();
@@ -2468,7 +2469,7 @@
     let list = []; try { list = await Host.versions({ id: it.id }); } catch (e) { body.innerHTML = ''; body.append(h('p', { class: 'err' }, ipcErr(e))); return; }
     const when = (t) => new Date(t).toLocaleString('sk-SK', { day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' });
     body.innerHTML = '';
-    body.append(h('p', { class: 'note-s' }, 'Appka si pri práci odkladá staršie verzie (najviac raz za 30 minút, posledných 30). Pracujete vždy v aktuálnej verzii – staršie sa dajú pozrieť, vložiť z nich deň alebo obnoviť ako samostatný scenár (nič sa neprepíše).'),
+    body.append(h('p', { class: 'note-s' }, 'Úsporne: verzia = stav scenára pred ďalším sedením (keď ste na ňom nepracovali aspoň 2 hodiny), pri dlhej práci najviac raz za 8 hodín. Posledné 2 týždne sa nechávajú všetky, staršie jedna za týždeň. Pracujete vždy v aktuálnej verzii – staršie sa dajú pozrieť, vložiť z nich deň alebo obnoviť ako samostatný scenár (nič sa neprepíše).'),
       h('div', { class: 'ver-row cur' }, h('span', { class: 'arc-log', style: 'background:var(--acc)' }, 'AKTUÁLNA'), h('b', {}, it.title || it.name), h('small', {}, 'uložené ' + when(it.mtime)),
         it.current || it.cur ? h('small', {}, '– otvorená') : h('button', { onclick: () => { closeDialog(); openScenario(it); } }, 'Otvoriť')),
       h('div', { class: 'dsec' }, `Staršie verzie (${list.length})`));
@@ -2513,9 +2514,9 @@
         h('div', { class: 'pc-ep' }, it.ep || ''),
         h('div', { class: 'pc-t' }, h('b', {}, it.title || it.name), h('small', {}, `${it.days} dní · ${it.scenes} scén · ${new Date(it.mtime).toLocaleDateString('sk-SK')}${it.logs ? ' · logy z výroby' : ''}`)),
         it.current ? h('span', { class: 'arc-log', style: 'background:var(--acc)' }, 'otvorený') : h('button', { onclick: (e) => { e.stopPropagation(); openScenario(it); } }, 'Otvoriť'),
-        Host.versions ? h('button', { class: 'ib pc-arc', title: 'Verzie – aktuálna a staršie', onclick: (e) => { e.stopPropagation(); openVersions(it); } }, ico('time')) : '',
+        Host.versions ? h('button', { class: 'ib pc-arc', title: 'Verzie – aktuálna a staršie', onclick: (e) => { e.stopPropagation(); openVersions(it); } }, ico('clock')) : '',
         Host.archiveMove ? (l.archive ? h('button', { class: 'ib pc-arc', title: 'Vrátiť z archívu do knižnice relácie', onclick: (e) => { e.stopPropagation(); restoreScenario(it); } }, ico('up'))
-          : h('button', { class: 'ib pc-arc', title: 'Archivovať – scenár sa presunie do archívu (zmizne z knižnice, ostane v Archíve relácií; dá sa vrátiť)', onclick: (e) => { e.stopPropagation(); archiveScenario(it); } }, ico('box'))) : '',
+          : h('button', { class: 'ib pc-arc', title: 'Archivovať – scenár sa presunie do archívu (zmizne z knižnice, ostane v Archíve relácií; dá sa vrátiť)', onclick: (e) => { e.stopPropagation(); archiveScenario(it); } }, ico('archive'))) : '',
         !it.current && Host.trashScenario ? h('button', { class: 'ib pc-del', title: 'Vymazať scenár (presunie sa do Koša, odkiaľ sa dá vrátiť)', onclick: (e) => { e.stopPropagation(); trashScenario(it); } }, ico('trash')) : ''));
       icons(files);
     };
@@ -2604,7 +2605,7 @@
     const q = h('input', { type: 'search', placeholder: 'Hľadať – napr. futbal, kotlík, Rajo, reštaurácia…', value: arcQuery, oninput: (e) => { arcQuery = e.target.value; arcAiHits = null; clearTimeout(qT); qT = setTimeout(draw, 200); }, onkeydown: (e) => { if (e.key === 'Enter' && e.metaKey) arcAiSearch(draw); } });
     pn.append(h('div', { class: 'arc-tools' },
       h('button', { class: 'pri', onclick: () => openImport(null, 'archive') }, ico('import', 'Pridať starý scenár')),
-      !Host.libTree ? h('button', { title: 'Uloží kópiu otvoreného scenára do archívu', onclick: () => archiveScenario(null) }, ico('box', 'Archivovať tento')) : null,
+      !Host.libTree ? h('button', { title: 'Uloží kópiu otvoreného scenára do archívu', onclick: () => archiveScenario(null) }, ico('archive', 'Archivovať tento')) : null,
       h('button', { title: 'Groq prečíta všetky scenáre v archíve, ku každému napíše, aký bol problém a ako sme ho riešili, a nájde epizódy podľa významu toho, čo hľadáte', onclick: () => arcAiSearch(draw) }, ico('spark', 'AI vyhľadávanie')),
       Host.archivePick ? h('button', { onclick: async () => { const n = await Host.archivePick(); if (n) { toast('Priečinok archívu: ' + n); arcItems = null; draw(); } } }, ico('cloud', 'Priečinok…')) : null), q);
     const list = h('div', { class: 'arc-list' }, h('p', { class: 'note-s' }, 'Načítavam…'));
@@ -2707,7 +2708,7 @@
       body,
       h('div', { class: 'btns arc-acts' },
         h('button', { class: 'pri', onclick: () => { arcShow = it; renderArc(); } }, ico('list', 'Zobraziť')),
-        Host.versions && it.id ? h('button', { title: 'Verzie – aktuálna a staršie (v hľadaní sa neukazujú)', onclick: () => openVersions(it) }, ico('time', 'Verzie')) : null,
+        Host.versions && it.id ? h('button', { title: 'Verzie – aktuálna a staršie (v hľadaní sa neukazujú)', onclick: () => openVersions(it) }, ico('clock', 'Verzie')) : null,
         h('button', { onclick: async () => { try { refSel.p = await archiveLoad(it); refSel.path = it.path; openClaude(curDay() ? curDay().id : ''); } catch (e) { toast(e.message); } } }, ico('spark', 'Vzor pre Clauda')),
         Host.archiveOpen ? h('button', { onclick: () => Host.archiveOpen({ path: it.path }) }, ico('open', 'Otvoriť')) : null));
     return card;

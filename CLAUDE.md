@@ -144,8 +144,10 @@ macOS 11.7 Big Sur → Electron 32.3.3. iPhone/iPad iOS 16+, sideload cez Sidelo
 - Archív dispozícií: zdieľaný súbor `dispozicie-archiv.json` {items[{id (= id scenára), show, title, season, episode, at, p (`dispoOnly` – bez textov scén a fotiek)}], m};
   `archiveScenario` uloží aj dispozície (`archiveDispo`, jedna položka na scenár, novšia nahradí). UI `openDispoArc` (Dispozície › Archív): podľa sérií (`seasonOf`), Zobraziť (iframe `RDDisp.html`),
   PDF, Prevziať štáb a autá (doplní crew/cars/hotels/contacts), Archivovať tieto dispozície. sync.js/mirror.js ho synchronizujú (zjednotenie podľa id, novší `at`).
-- Verzie (Mac/Windows): pri uložení sa PREDOŠLÝ obsah odloží do `<projekty>/.verzie/<id>/<RRRRMMDD_HHMMSS>.rundown` (najviac raz za 30 min, `RDC_VERS_GAP` pre testy,
-  posledných 30) – skrytý priečinok: nie je v knižniciach, archíve, hľadaní ani v sync/záloh. ipc `rd:versions/versionCopy` (obnoví ako nový scenár s novým id). UI `openVersions`
-  (ikona hodín na karte v Projektoch, tlačidlo Verzie v Archíve) – AKTUÁLNA + STARŠIE, Zobraziť = `arcPreview` so štítkom STARŠIA VERZIA.
+- Verzie (Mac/Windows) ÚSPORNE (používateľ nechce verzie po minútach): pri uložení `keepVersion(prev, prevSaved)` odloží PREDOŠLÝ obsah iba keď bol súbor naposledy uložený
+  pred ≥ 2 h (nové sedenie) alebo posledná verzia je staršia ako 8 h; preriedenie: posledných 14 dní všetky, staršie 1 za týždeň, max 40 (`RDC_VERS_GAP` pre testy).
+  `<projekty>/.verzie/<id>/<RRRRMMDD_HHMMSS>.rundown` (čas = kedy bol ten stav uložený) – skrytý priečinok: nie je v knižniciach, archíve, hľadaní ani v sync/záloh.
+  ipc `rd:versions/versionCopy` (obnoví ako nový scenár s novým id). UI `openVersions` (ikona `clock` na karte v Projektoch, tlačidlo Verzie v Archíve) – AKTUÁLNA + STARŠIE,
+  Zobraziť = `arcPreview` so štítkom STARŠIA VERZIA. Archivovať = ikona `archive` (nie `box`). Bočný panel Produkcia › Archív dispozícií (`openDispoArc`).
 - Automatický archív: `autoArcSoon` po uložení (15 s) – dispozície vždy posledná verzia (`archiveDispo`, ak sa zmenili); iOS/prehliadač aj kópia scenára `archiveSave({replace:true})`
   pod stálym menom (`arcName`, localStorage `rd.arcNames`). `archiveList` zobrazí z rovnakého id iba najnovší súbor.

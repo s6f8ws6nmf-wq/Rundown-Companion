@@ -1,3 +1,6 @@
+Verzia 1.4.26 (build 41)
+• Archív dispozícií v bočnom paneli
+
 Verzia 1.4.25 (build 40)
 • Scenár – všetky dni za sebou v jednom rolovaní
 • Archív: automaticky posledná verzia scenára a dispozícií
