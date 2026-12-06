@@ -373,6 +373,13 @@
   const photoOf = (q) => (q && q.photo) || AVATAR;
   const NAVY = '#3B4D6B';
   const themeColor = (p) => (p && /^#[0-9a-f]{6}$/i.test(p.color || '') ? p.color : NAVY);
+  // colours of PLAYOUT / PÁS / POZNÁMKA (Nastavenia › Farby blokov); used by the app, PDF and Word
+  const BLOCK_COLORS = { tmz: '#6B4FA0', band: '#B01C1C', note: '#6B7280' };
+  let blockCols = Object.assign({}, BLOCK_COLORS);
+  const setBlockColors = (o) => { blockCols = Object.assign({}, BLOCK_COLORS); for (const k of Object.keys(BLOCK_COLORS)) if (o && /^#[0-9a-f]{6}$/i.test(o[k] || '')) blockCols[k] = o[k].toUpperCase(); };
+  const blockColor = (k) => blockCols[k] || BLOCK_COLORS[k];
+  // a block other than a scene that has scene things filled in (time, notes, technique, people…) is drawn like a scene
+  const sceneLike = (b) => !!(b && (b.time || b.note || b.props || b.pp || (b.fields || []).some((f) => f.text) || (b.cams || []).length || b.camCount || (b.sound || []).length || (b.people || []).length || b.location || b.notes || b.goal || (b.type === 'band' && b.text && htmlToText(b.text).trim())));
   const tint = (hex, f) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) + (255 - parseInt(hex.slice(i, i + 2), 16)) * f).toString(16).padStart(2, '0')).join('').toUpperCase();
   const peopleNames = (p, b) => (b.people || []).map((id) => (p.people.find((q) => q.id === id) || {}).name).filter(Boolean);
 
@@ -505,11 +512,7 @@
           continue;
         }
         if (b.type === 'merge') { if (b.text) L.push(htmlToMd(b.text)); continue; }
-        if (b.type === 'band') {
-          if (b.color && b.color !== 'red') L.push(`farba: ${b.color}`);
-          const ph = b.media.filter((x) => x.kind === 'photo' && x.url); if (ph.length) L.push(`fotky: ${ph.map((x) => x.url).join(' ')}`);
-          continue;
-        }
+        if (b.type === 'band' && b.color && b.color !== 'red') L.push(`farba: ${b.color}`);
         if (b.time) L.push(`čas: ${b.time}`);
         if (b.crew) L.push(`štáb: ${b.crew}`);
         if (b.location) L.push(`lokácia: ${b.location}`);
@@ -704,5 +707,5 @@
   }
 
   return { epCode, newCrew, peopleNames, FORMAT, VERSION, BLOCK_TYPES, CREW_COLORS, DEFAULT_LISTS, rid, esc, newBlock, newDay, newProject, normalize, serialize, merge, crewMap, crewLabel,
-    techSummary, syncItems, cropOf, cropRect, AUTO_RATIO, themeColor, tint, checks, toText, fromText, cleanHtml, htmlToText, htmlToMd, mdToHtml, fileBase, footerText, fmtDate, headerRows, prodText, newDispo, normDispo, propsList, sceneLists, usesText, noteItems, AVATAR, photoOf };
+    techSummary, syncItems, cropOf, cropRect, AUTO_RATIO, themeColor, tint, checks, toText, fromText, cleanHtml, htmlToText, htmlToMd, mdToHtml, fileBase, footerText, fmtDate, headerRows, prodText, BLOCK_COLORS, setBlockColors, blockColor, sceneLike, newDispo, normDispo, propsList, sceneLists, usesText, noteItems, AVATAR, photoOf };
 });

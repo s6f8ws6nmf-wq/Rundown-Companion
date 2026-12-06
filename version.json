@@ -1,10 +1,10 @@
 {
- "version": "1.4.8",
- "notes": "• Import dispozícií: Dispozície › Import (alebo Import › Dispozície) – existujúce dispozície z Excelu (.xlsx) alebo PDF sa vypíšu do tabuľky; doplní sa hlavička, kontakty, štáb, autá, ubytovanie; deň sa dá vložiť do dispozícií\n• Export a Import sa najprv pýtajú, čo exportujete/importujete (scenár, jeden deň, dispozície, kópia) a kam\n• Termíny natáčania: zoznam výrobných dní – označenie, pomenovanie a dátum z malého kalendára; dní koľko chcete; v exporte scenára sú v riadku VÝROBA\n• Adresár postáv (ako adresár štábu): postavy aj vedľajšie s fotkou a videami – zapamätať a pridať do ďalšieho scenára\n• Videá pri postave: ľubovoľný počet, každé s názvom; odkazy ostávajú klikateľné v PDF (aj z iPhonu) aj vo Worde\n• Oprava: postavy v scénach sa po zlúčení zmien z iného zariadenia (iCloud) už neodškrtávajú",
+ "version": "1.4.9",
+ "notes": "• Pás (STOPTRIK, PREDTÝM–POTOM…) a Poznámka majú rovnaké možnosti ako scéna – čas, text, poznámka, rekvizity, PP, postavy, technika\n• Farby: Poznámka sivá, Pás červený, Playout fialový – zmeníte ich v Nastavenia › Farby blokov (platí v appke, PDF aj Worde)\n• Zdieľať › Dispozície: odkaz na dispozície pre štáb (iba na čítanie, bez textov scén, mení sa naživo)",
  "ios": {
-  "version": "1.4.8",
-  "build": 23,
+  "version": "1.4.9",
+  "build": 24,
   "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-  "notes": "Rekvizity a PP ako polia scény, vkladanie medzi scény, presúvanie potiahnutím."
+  "notes": "Pás a poznámka ako scéna, farby blokov v nastaveniach."
  }
 }

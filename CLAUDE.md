@@ -56,7 +56,8 @@ macOS 11.7 Big Sur → Electron 32.3.3. iPhone/iPad iOS 16+, sideload cez Sidelo
 - Zdieľanie (skill `share-server`): `share.js` – HTTP server v Macu (port 8790) + cloudflared quick tunnel (binárka
   sa sťahuje v release.yml do `vendor/cloudflared`, pribalí `scripts/pack.js`). Odkazy `/s/<token>` v `userData/shares.json`:
   celý scenár (úpravy → editor s `Host.kind='remote'`, POST + `RD.merge`) / deň / scéna (iba čítanie, `web/share.html`,
-  `viewer.js`, živo cez SSE). UI `openShare()` (tlačidlo Zdieľať). Nastavenia: predvolené štítky novej scény (`sceneDef`),
+  `viewer.js`, živo cez SSE) / dispozície (`scope:'dispo'`, share.js posiela iba polia blokov pre program – bez textov
+  scén a fotiek; viewer kreslí `RDDisp.html`). UI `openShare()` (tlačidlo Zdieľať). Nastavenia: predvolené štítky novej scény (`sceneDef`),
   Nextcloud + obľúbené priečinky (`ncFav`).
 - Archív: Mac = všetky `.rundown` v iCloud priečinku a podpriečinkoch (`Archív/`), iOS = priečinok vybraný raz
   (security-scoped bookmark) + Documents, prehliadač localStorage. `archiveList/Read/Save(/Open/Pick)`.
@@ -81,3 +82,7 @@ macOS 11.7 Big Sur → Electron 32.3.3. iPhone/iPad iOS 16+, sideload cez Sidelo
   v package.json aj version.json. iOS: `version.json.ios.build` > CFBundleVersion → toast „Stiahnuť“ (.ipa, Sideloadly) –
   zvýš `CURRENT_PROJECT_VERSION` v ios/project.yml aj `ios.build`. Inštalácia bez Gatekeepera: `install.sh` (curl).
 - Vydanie: push na main → `.github/workflows/release.yml` (DMG x64/arm64, .ipa, GitHub Release).
+- Pás a Poznámka idú v editore cez rovnakú cestu ako scéna (všetky polia, odznak PÁS/POZNÁMKA, bez riadku štábu).
+  `RD.sceneLike(b)` = pás/poznámka s vyplnenými poľami scény → v PDF/Worde riadok ako scéna (bandx/notex), inak starý pruh.
+  Farby: `RD.BLOCK_COLORS` {tmz fialová, band červená, note sivá}, `RD.setBlockColors`/`blockColor`, pref `blockColors`,
+  v appke CSS premenné `--tmz/--band/--note` (`applyBlockColors`), v PDF `blockCss()` v print.js, vo Worde `BC/BT`.

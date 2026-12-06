@@ -476,24 +476,14 @@
 
     if (b.type === 'split') { el.append(splitEl(d, b)); return el; }
     if (b.type === 'merge') { el.append(h('div', { class: 'bar' }, h('span', { class: 'mergelab' }, 'ZLÚČENIE ŠTÁBU'))); return el; }
-    if (b.type === 'band') {
-      el.append(h('div', { class: 'L' }, title('STOPTRIK')));
-      const ph = b.media.filter((m) => m.kind === 'photo');
-      if (ph.length || active === b.id) el.append(h('div', { class: 'bandph' }, mediaEl(d, b, true), h('div', { class: 'ed' }, photoBtns(d, b))));
-      return el;
-    }
     if (b.type === 'sync') { el.append(syncEl(d, b)); return el; }
-    if (b.type === 'note') {
-      el.append(h('div', { class: 'L' }, title('Poznámka (nadpis voliteľný)'), rt(b.text, (v) => { b.text = v; commit(b, { side: false }); }, 'Text cez celú šírku…'), mediaEl(d, b, true)));
-      return el;
-    }
-    // scene / playout
+    // scene / playout / pás (červený) / poznámka (sivá) – all with the same fields; colours in Nastavenia › Farby blokov
     const crewBadge = inside && b.crew ? h('span', { class: 'crewbadge' }, RD.crewLabel(b.crew) + (crewOf(info, b.crew) && crewOf(info, b.crew).name ? ' · ' + crewOf(info, b.crew).name : '')) : null;
     const L = h('div', { class: 'L' },
-      h('div', { class: 'thead' }, b.type === 'tmz' ? h('span', { class: 'tmzb' }, 'PLAYOUT') : null,
+      h('div', { class: 'thead' }, b.type === 'tmz' ? h('span', { class: 'tmzb' }, 'PLAYOUT') : b.type === 'band' ? h('span', { class: 'tmzb bandb' }, 'PÁS') : b.type === 'note' ? h('span', { class: 'tmzb noteb' }, 'POZNÁMKA') : null,
         h('input', { class: 'time', value: b.time, placeholder: 'čas', title: 'Čas (voliteľné), napr. 16:00', oninput: (e) => { b.time = e.target.value.trim(); commit(b); } }),
-        title(b.type === 'tmz' ? 'ČO SA HRÁ Z PLAYOUTU' : 'NÁZOV SCÉNY'), crewBadge),
-      (() => { const t = rt(b.text, (v) => { b.text = v; commit(b, { side: false }); }, b.type === 'tmz' ? 'Čo púšťame z playoutu a kedy…' : 'Čo sa v scéne deje – priebeh, repliky, otázky…'); t.classList.add('scenetext'); return t; })(),
+        title(b.type === 'tmz' ? 'ČO SA HRÁ Z PLAYOUTU' : b.type === 'band' ? 'STOPTRIK / PREDTÝM – POTOM…' : b.type === 'note' ? 'Nadpis (voliteľný)' : 'NÁZOV SCÉNY'), crewBadge),
+      (() => { const t = rt(b.text, (v) => { b.text = v; commit(b, { side: false }); }, b.type === 'tmz' ? 'Čo púšťame z playoutu a kedy…' : b.type === 'note' ? 'Text poznámky…' : b.type === 'band' ? 'Čo sa deje (voliteľné)…' : 'Čo sa v scéne deje – priebeh, repliky, otázky…'); t.classList.add('scenetext'); return t; })(),
       subFields(d, b),
       mediaEl(d, b, true));
     const R = h('div', { class: 'R' });
@@ -517,7 +507,7 @@
     ed.append(h('div', { class: 'row' }, h('div', { class: 'lab' }, 'Kamery'), chipEditor(b, 'cams', 'cameras', { label: 'kamery', onChange: () => { if (b.cams.length) b.camCount = 0; drawSum(); } })));
     ed.append(h('div', { class: 'row' }, h('div', { class: 'lab' }, 'Zvuk'), chipEditor(b, 'sound', 'sound', { label: 'zvuk', onChange: drawSum })));
     ed.append(h('div', { class: 'row' }, h('div', { class: 'lab' }, 'Postavy v scéne'), peopleEditor(b, 'people', () => { commit(b, { side: false }); drawSum(); })));
-    if (inside) {
+    if (b.type !== 'scene' && b.type !== 'tmz') { /* pás, poznámka: no crew split */ } else if (inside) {
       const row = h('div', { class: 'row' }, h('div', { class: 'lab' }, 'Štáb'));
       const chips = h('div', { class: 'chips' });
       for (const c of info.split.crews) chips.append(h('span', { class: `chip c${c.id}` + (b.crew === c.id ? ' on' : ''), role: 'button', onclick: () => setCrew(d, b, c.id) }, RD.crewLabel(c.id) + (c.name ? ' · ' + c.name : '')));
@@ -2474,7 +2464,7 @@
     try { st = await Host.shareStatus(); } catch (e) { toast(e.message); return; }
     const box = h('div', { class: 'share' });
     const cd = curDay();
-    let scope = pre.scope || (active && cd ? 'scene' : cd ? 'day' : 'all');
+    let scope = pre.scope || (view === 'dispo' ? 'dispo' : active && cd ? 'scene' : cd ? 'day' : 'all');
     const seg = h('div', { class: 'seg' });
     const daySel = h('select', {}, doc.days.map((d) => h('option', { value: d.id, selected: cd && cd.id === d.id }, d.label + (d.title ? ' – ' + d.title : ''))));
     const sceneSel = h('select', {}, doc.days.map((d) => h('optgroup', { label: d.label }, d.blocks.filter((b) => b.type === 'scene' || b.type === 'tmz' || b.type === 'sync').map((b) => h('option', { value: b.id, selected: b.id === active }, (b.time ? b.time + ' ' : '') + (b.title || '(bez názvu)'))))));
@@ -2486,11 +2476,13 @@
       pickRow.innerHTML = '';
       if (scope === 'day') pickRow.append(daySel);
       if (scope === 'scene') pickRow.append(sceneSel);
+      if (scope === 'dispo') pickRow.append(h('p', { class: 'note-s' }, 'Dispozície pre štáb – program dní, štáb, autá, ubytovanie a kontakty. Iba na čítanie, bez textov scén; menia sa naživo.'));
       editRow.hidden = scope !== 'all';
     };
-    for (const [v, n] of [['all', 'Celý scenár'], ['day', 'Deň'], ['scene', 'Scéna']]) seg.append(h('button', { 'data-v': v, onclick: () => { scope = v; drawPick(); } }, n));
+    for (const [v, n] of [['all', 'Celý scenár'], ['day', 'Deň'], ['scene', 'Scéna'], ['dispo', 'Dispozície']]) seg.append(h('button', { 'data-v': v, onclick: () => { scope = v; drawPick(); } }, n));
     const titleOf = (sc, id) => {
       if (sc === 'day') { const d = doc.days.find((x) => x.id === id); return d ? d.label + (d.title ? ' – ' + d.title : '') : ''; }
+      if (sc === 'dispo') return 'Dispozície – ' + (doc.title || '');
       if (sc === 'scene') { for (const d of doc.days) { const b = d.blocks.find((x) => x.id === id); if (b) return d.label + ' · ' + (b.title || 'scéna'); } return ''; }
       return doc.title;
     };
@@ -2515,7 +2507,7 @@
         const copy = (u, what) => Host.copy({ text: u }).then(() => toast(`Odkaz (${what}) skopírovaný.`));
         list.append(h('div', { class: 'share-it' },
           h('div', { class: 'share-h' },
-            h('div', {}, h('div', { class: 'share-k' }, sh.scope === 'all' ? (sh.edit ? 'CELÝ SCENÁR · ÚPRAVY' : 'CELÝ SCENÁR · IBA ČÍTANIE') : sh.scope === 'day' ? 'DEŇ' : 'SCÉNA'), h('b', {}, titleOf(sh.scope, sh.id) || sh.title || '—')),
+            h('div', {}, h('div', { class: 'share-k' }, sh.scope === 'all' ? (sh.edit ? 'CELÝ SCENÁR · ÚPRAVY' : 'CELÝ SCENÁR · IBA ČÍTANIE') : sh.scope === 'day' ? 'DEŇ' : sh.scope === 'dispo' ? 'DISPOZÍCIE' : 'SCÉNA'), h('b', {}, titleOf(sh.scope, sh.id) || sh.title || '—')),
             h('div', { class: 'btns' },
               www ? h('button', { class: 'pri', onclick: () => copy(www, 'internet') }, ico('copy', 'Internet')) : null,
               lan ? h('button', { class: www ? '' : 'pri', onclick: () => copy(lan, 'Wi‑Fi') }, ico('copy', 'Wi‑Fi')) : null,
@@ -2532,8 +2524,9 @@
     };
     const create = h('button', { class: 'pri', onclick: async () => {
       const id = scope === 'day' ? daySel.value : scope === 'scene' ? sceneSel.value : '';
-      if (scope !== 'all' && !id) { toast('Vyberte, čo zdieľať.'); return; }
+      if ((scope === 'day' || scope === 'scene') && !id) { toast('Vyberte, čo zdieľať.'); return; }
       try {
+        if (scope === 'dispo' && !doc.dispo) { RDDisp.ensure(doc); dirty = true; }
         if (dirty) await save();
         const sh = await Host.shareCreate({ scope, id, edit: scope === 'all' && edit.checked, title: titleOf(scope, id) });
         st = await Host.shareStatus(); drawList(); drawNet();
@@ -2544,7 +2537,7 @@
     } }, ico('share', 'Vytvoriť odkaz'));
     if (!st.saved) box.append(h('p', { class: 'err' }, 'Scenár ešte nie je uložený v knižnici – urobte v ňom zmenu a otvorte Zdieľať znova.'));
     box.append(
-      h('p', { class: 'note-s' }, 'Odkaz otvoríte v Safari na iPhone/iPade alebo v ľubovoľnom prehliadači – bez inštalácie. Deň a scéna sa zdieľajú iba na čítanie a menia sa naživo podľa scenára na Macu.'),
+      h('p', { class: 'note-s' }, 'Odkaz otvoríte v Safari na iPhone/iPade alebo v ľubovoľnom prehliadači – bez inštalácie. Deň, scéna a dispozície sa zdieľajú iba na čítanie a menia sa naživo podľa scenára na Macu.'),
       h('div', { class: 'share-new' }, seg, pickRow, editRow, h('div', { class: 'btns' }, create)),
       net, h('h3', {}, 'Odkazy tohto scenára'), list);
     drawPick(); drawNet(); drawList();
@@ -2579,6 +2572,31 @@
     } catch (e) { if (manual) toast('Aktualizácie sa nepodarilo skontrolovať: ' + e.message); }
   }
 
+  // Nastavenia › Farby blokov: PLAYOUT / PÁS / POZNÁMKA (app + PDF + Word)
+  function applyBlockColors(o) {
+    RD.setBlockColors(o);
+    const st = document.documentElement.style, rgba = (c, a) => `rgba(${[1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)).join(',')},${a})`;
+    for (const k of ['tmz', 'band', 'note']) {
+      const c = RD.blockColor(k), def = c === RD.BLOCK_COLORS[k];
+      if (def && k === 'tmz') { st.removeProperty('--tmz'); st.removeProperty('--tmz-s'); continue; }
+      st.setProperty('--' + k, c); st.setProperty('--' + k + '-s', rgba(c, k === 'band' ? 0.08 : 0.1));
+    }
+  }
+  function blockColorsCard() {
+    const card = h('div', { class: 'card' });
+    const draw = () => {
+      card.innerHTML = '';
+      const cur = prefs.blockColors || {};
+      const save = (k, v) => { prefs.blockColors = Object.assign({}, prefs.blockColors, { [k]: v }); if (!v) delete prefs.blockColors[k]; Host.prefSet({ key: 'blockColors', value: prefs.blockColors }); applyBlockColors(prefs.blockColors); draw(); if (view !== 'dispo') renderMain(); };
+      card.append(h('h3', {}, 'Farby blokov'), h('p', { class: 'note-s' }, 'Farba PLAYOUTU, PÁSU a POZNÁMKY v scenári – v aplikácii aj v exporte PDF a Word. Platí na tomto zariadení.'),
+        h('div', { class: 'bcols' }, [['tmz', 'Playout'], ['band', 'Pás'], ['note', 'Poznámka']].map(([k, n]) => h('label', { class: 'bcol' },
+          h('input', { type: 'color', value: RD.blockColor(k).toLowerCase(), onchange: (e) => save(k, e.target.value) }),
+          h('span', { class: 'tmzb', style: `background:${RD.blockColor(k)}` }, n.toUpperCase()),
+          cur[k] ? h('button', { class: 'lnk', title: 'Pôvodná farba', onclick: (e) => { e.preventDefault(); save(k, ''); } }, 'pôvodná') : null))));
+    };
+    draw();
+    return card;
+  }
   async function openSettings() {
     const key = h('input', { type: 'password', value: prefs.groqKey, placeholder: 'gsk_…', style: 'width:100%' });
     const model = h('select', { style: 'width:100%' }, h('option', { value: prefs.groqModel }, prefs.groqModel));
@@ -2633,7 +2651,7 @@
       h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: async () => { prefs.mapyKey = mkey.value.trim(); prefs.mapyUse = mapUse; RDDisp.setMapyKey(mapUse === 'mapy' ? prefs.mapyKey : ''); await Host.prefSet({ key: 'mapy', value: { key: prefs.mapyKey, use: mapUse } });
         toast(mapUse === 'mapy' && !prefs.mapyKey ? 'Bez kľúča sa použije OpenStreetMap – vložte kľúč Mapy.com.' : RDDisp.usesMapy() ? 'Uložené – mapy: Mapy.com.' : 'Uložené – mapy: OpenStreetMap.'); } }, 'Uložiť')));
     dialog('Nastavenia', h('div', {},
-      sdCard, ncCard, mapCard,
+      sdCard, blockColorsCard(), ncCard, mapCard,
       h('div', { class: 'card' }, h('h3', {}, 'Vzhľad'), seg, h('p', { class: 'note-s', style: 'margin-top:8px' }, 'Automaticky = podľa nastavenia systému (deň svetlý, noc tmavý). Exporty PDF a Word vyzerajú vždy ako tlačený scenár.')),
       h('div', { class: 'card' }, h('h3', {}, 'Groq – kontrola scenára'),
         h('p', { class: 'note-s' }, 'Bezplatný kľúč získate na console.groq.com › API Keys. Kľúč ostáva iba v tomto zariadení.'),
@@ -2712,6 +2730,7 @@
     try { const g = await Host.prefGet({ key: 'groq' }); if (g) { prefs.groqKey = g.key || ''; prefs.groqModel = g.model || prefs.groqModel; } } catch (_) {}
     try { const g = await Host.prefGet({ key: 'mapy' }); if (g) { prefs.mapyKey = g.key || ''; prefs.mapyUse = g.use || (g.key ? 'mapy' : 'osm'); RDDisp.setMapyKey(prefs.mapyUse === 'mapy' ? prefs.mapyKey : ''); } } catch (_) {}
     try { const t = await Host.prefGet({ key: 'theme' }); if (t) applyTheme(t); } catch (_) {}
+    try { const c = await Host.prefGet({ key: 'blockColors' }); if (c) { prefs.blockColors = c; applyBlockColors(c); } } catch (_) {}
     try { if (localStorage.getItem('rd.arcOn') && innerWidth > 1100) toggleArc(true); } catch (_) {}
     try { const n = await Host.prefGet({ key: 'nc' }); if (n && n.server) ncAcc = { server: n.server, user: n.user || '', key: n.key || '' }; } catch (_) {}
     let data = null;

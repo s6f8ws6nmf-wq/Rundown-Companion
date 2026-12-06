@@ -7,6 +7,7 @@
   // phone: the two columns of the script go one under another
   const MOBILE = '@media (max-width:640px){body{padding:6px!important}.day table,.day tbody,.day tr,.day td{display:block;width:auto!important}.day td.R{border-top:0}.crews td{display:block}}'
     + 'body{margin:0;padding:14px}.day{break-before:auto!important;page-break-before:auto!important;margin-bottom:16px}';
+  const DISPO = 'body{margin:0;padding:10px}@media (max-width:640px){body{padding:4px;font-size:11px}}';
   async function load() {
     const r = await fetch('/api/doc?t=' + encodeURIComponent(t), { cache: 'no-store' });
     const j = await r.json().catch(() => ({}));
@@ -15,12 +16,13 @@
     let label = 'Celý scenár';
     if (j.scope === 'day') label = 'Deň';
     if (j.scope === 'scene') label = 'Scéna';
+    if (j.scope === 'dispo') label = 'Dispozície';
     $('sc').textContent = `${p.show || ''}${p.season || p.episode ? ' ' + RD.epCode(p) : ''} · ${label}`;
     const d0 = p.days[0];
     const b0 = j.scope === 'scene' && d0 ? d0.blocks[d0.blocks.length - 1] : null;
-    $('tt').textContent = j.scope === 'day' && d0 ? `${d0.label}${d0.title ? ' – ' + d0.title : ''}` : b0 ? b0.title : p.title;
+    $('tt').textContent = j.scope === 'dispo' ? 'Dispozície' : j.scope === 'day' && d0 ? `${d0.label}${d0.title ? ' – ' + d0.title : ''}` : b0 ? b0.title : p.title;
     document.title = $('tt').textContent + ' – ' + p.title;
-    const html = RDPrint.html(p, { only: j.scope !== 'all' }).replace('</style>', MOBILE + '</style>');
+    const html = (j.scope === 'dispo' ? RDDisp.html((RDDisp.ensure(p), p)) : RDPrint.html(p, { only: j.scope !== 'all' })).replace('</style>', (j.scope === 'dispo' ? DISPO : MOBILE) + '</style>');
     const y = scrollY;
     fr.srcdoc = html; fr.hidden = false; $('msg').hidden = true;
     fr.onload = () => {
