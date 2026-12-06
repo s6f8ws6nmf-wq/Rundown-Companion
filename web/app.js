@@ -42,7 +42,7 @@
     return el;
   }
   // play in the red circle: a filled triangle ~half of the button, moved right a little so it looks centred (optical centre of a triangle)
-  const playSvg = () => { const i = document.createElement('i'); i.className = 'pl'; i.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 6.1c0-.9 1-1.4 1.7-.9l9 5.9c.7.4.7 1.4 0 1.8l-9 5.9c-.7.5-1.7 0-1.7-.9z"/></svg>'; return i; };
+  const playSvg = () => { const i = document.createElement('i'); i.className = 'pl'; i.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.9 7.4Q8.9 6 10.08 6.75L17.12 11.25Q18.3 12 17.12 12.75L10.08 17.25Q8.9 18 8.9 16.6Z"/></svg>'; return i; };
   const ico = (n, label) => { const s = h('span', { style: 'display:inline-flex;gap:6px;align-items:center' }); s.innerHTML = `<i data-i="${n}">${svg(n)}</i>`; if (label) s.append(wtx(label)); return s; };
 
   // ---------- state ----------

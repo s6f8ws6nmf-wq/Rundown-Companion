@@ -31,7 +31,7 @@
   .ppl{table-layout:fixed}
   .ppl td{border:1px solid #9aa3b2;padding:0;text-align:center;width:20%}
   .ppl .ph{height:125px;padding:4px;background:#fff;position:relative}
-  .play{position:absolute;right:6px;bottom:6px;width:22px;height:22px;border-radius:50%;background:#E0001B;display:flex;align-items:center;justify-content:center;text-decoration:none}
+  .play{position:absolute;right:6px;bottom:6px;width:22px;height:22px;border-radius:50%;background:#E53935;display:flex;align-items:center;justify-content:center;text-decoration:none}
   .play svg{display:block}
   a.vlink{color:#E0001B;font-weight:bold;text-decoration:none;white-space:nowrap}
   .ppl .ph img{height:117px;max-width:100%;object-fit:cover}
@@ -167,7 +167,7 @@
     return h;
   }
 
-  const PLAY = '<svg viewBox="0 0 24 24" width="17" height="17"><path d="M8.5 6.1c0-.9 1-1.4 1.7-.9l9 5.9c.7.4.7 1.4 0 1.8l-9 5.9c-.7.5-1.7 0-1.7-.9z" fill="#fff"/></svg>';
+  const PLAY = '<svg viewBox="0 0 24 24" width="22" height="22"><path d="M8.9 7.4Q8.9 6 10.08 6.75L17.12 11.25Q18.3 12 17.12 12.75L10.08 17.25Q8.9 18 8.9 16.6Z" fill="#fff"/></svg>';
   function people(p) {
     const minor = p.people.filter((q) => q.minor && q.name);
     p = Object.assign({}, p, { people: p.people.filter((q) => !q.minor) });
