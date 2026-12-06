@@ -657,7 +657,24 @@ body.fmt-on .rt:focus{padding-bottom:22px}
 .dispo .dep .chips{margin:0}
 #side .dispo-nav{margin-bottom:6px;font-weight:700}
 .dispo .two.pl>input:nth-child(2){flex:1.6}.dispo .two>select.dpick{flex:0 0 auto;min-width:0}
-.dispo select.dpick{max-width:170px;color:var(--muted)}
+.dispo select.dpick{max-width:170px;color:var(--mut)}
 .dispo .keep{white-space:nowrap;font-size:12.5px;margin:0}
 .steps{margin:6px 0 4px 18px;padding:0}.steps li{margin:3px 0}
 .dirdlg .card{margin:10px 0}
+.sublab .subadd{float:right;display:inline-flex;gap:8px}
+.sublab .subadd .lnk{background:none;border:0;padding:0;font-size:11px;font-weight:600;color:var(--acc);cursor:pointer;min-height:0}
+.dispo .lsx{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin:4px 0 8px}
+.dispo .lsxr{display:grid;grid-template-columns:minmax(120px,28%) 1fr;gap:10px;padding:6px 10px;border-top:1px solid var(--line);font-size:13px}
+.dispo .lsxr:first-child{border-top:0}.dispo .lsxw{white-space:pre-line;color:var(--mut)}
+.cal{max-width:340px}
+.cal .calh{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.cal .calh b{text-transform:capitalize}
+.cal .calg{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}
+.cal .cw{font-size:11px;color:var(--mut);text-align:center;text-transform:uppercase}
+.cal .cd{min-height:38px;padding:2px 0;border:1px solid var(--line);border-radius:8px;background:var(--surface);font-size:13px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1;cursor:pointer}
+.cal .cd.we{color:var(--mut)}.cal .cd.today{border-color:var(--acc-t)}
+.cal .cd.on{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
+.cal .cd small{font-size:9.5px;font-weight:600;opacity:.9}
+.cal .call{margin-top:8px;font-size:13px;display:flex;flex-direction:column;gap:2px}
+.cal .call .lnk{background:none;border:0;color:var(--mut);cursor:pointer;padding:0 4px;min-height:0}
+details.own{margin-top:8px}details.own summary{cursor:pointer}

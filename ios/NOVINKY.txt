@@ -1,3 +1,7 @@
+Verzia 1.4.3 (build 18)
+• PP a rekvizity v poznámke pod scénou, výpisy postáv/PP/rekvizít v dispozíciách
+• Kalendár termínov natáčania
+
 Verzia 1.4.2 (build 17)
 • Dispozície: adresy odkiaľ/kam, km a čas jazdy sa prepočítajú samé (Mapy.com alebo OpenStreetMap), príchod = zraz + jazda
 • Adresár štábu a lokácií pre knižnicu, „všade“ = pre všetky projekty

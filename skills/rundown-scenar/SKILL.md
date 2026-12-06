@@ -71,6 +71,8 @@ text:
 - odrážky
 poznámka:
 Menšia sivá poznámka pod textom scény.
+PP: Coca-Cola, Tesco poukážky
+REKVIZITY: skrabošky (6), smaltované hrnčeky
 pole HUDBA:
 Vlastné pole – názov po „pole“, text pod ním (tiež menším sivým písmom).
 poznámky:
@@ -106,6 +108,9 @@ fotky: https://…/pred.jpg, https://…/po.jpg   (voliteľné – fotky pod pá
 - ako sa dostali k reštaurácii
 ### MICHAL
 - čo nevie (variť)
+Product placement a rekvizity píš do poznámky pod scénou ako riadky `PP: …` a `REKVIZITY: …` (položky oddelené čiarkou) –
+appka z nich robí výpis PP a výpis rekvizít v dispozíciách (deň, čas, scéna).
+
 ## POZNÁMKA: OTVORENÉ OTÁZKY  (text cez celú šírku)
 ```
 - Typy blokov: `SCÉNA`, `PLAYOUT` (čo sa hrá z playoutu; `TMZ` = to isté), `DELENIE ŠTÁBU` (riadky `A: kto…`,

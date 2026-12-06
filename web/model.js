@@ -210,6 +210,18 @@
     p.days = arr(x.days).map((d) => d && ({ id: S(d.id, 64) || rid('d'), label: S(d.label, 60), title: S(d.title, 300), date: S(d.date, 10), m: Number(d.m) || 0,
       blocks: arr(d.blocks).map(normBlock).filter(Boolean) })).filter(Boolean);
     if (!p.days.length) p.days.push(newDay('DEŇ 0'));
+    // rekvizity are written in the scene's note now („REKVIZITY: …“) – move the old list there once
+    if (p.props.length) {
+      const scenes = p.days.flatMap((d) => d.blocks.filter((b) => b.type === 'scene'));
+      for (const r of p.props) {
+        if (!r.name) continue;
+        const b = scenes.find((y) => y.id === r.block) || scenes[0]; if (!b) continue;
+        if (htmlToText(b.note).toLowerCase().includes(r.name.toLowerCase())) continue;
+        const t = `REKVIZITY: ${r.name}${r.qty ? ' (' + r.qty + ')' : ''}${r.who ? ' – zabezpečí ' + r.who : ''}${r.note ? ' – ' + r.note : ''}`;
+        b.note = (b.note || '') + `<div>${esc(t)}</div>`;
+      }
+      p.props = [];
+    }
     if (x.logger) p.logger = x.logger;
     // deleted days / blocks (so that merging with an older copy does not bring them back)
     p.gone = {}; if (x.gone && typeof x.gone === 'object') for (const [k, v] of Object.entries(x.gone).slice(-3000)) if (Number(v)) p.gone[S(k, 64)] = Number(v);
@@ -217,7 +229,7 @@
   }
   // ---------- dispozície (call sheet): per day departures (zraz, presun), program from the scenario, own rows, return, lodging ----------
   const NOTICE = 'ZDÔRAZNIŤ ÚČINKUJÚCIM SYSTÉM PORTOVANIA:\nKEĎ PRÍDU DO PRÁCE – PRÍDU NAJPRV NA URČENÉ MIESTO, KDE DOSTANÚ PORT. TEN MAJÚ NA SEBE AŽ DO MOMENTU, KÝM NEODÍDU. AK BUDÚ CHCIEŤ ODÍSŤ, VŠETKO SI ZBALIA A PRÍDU NA URČENÉ MIESTO, KDE ICH ODPORTUJEME! V REŠTAURÁCII SA MÔŽU POHYBOVAŤ IBA S PORTOM!!! NIKTO SA NEPÝTA, KEDY IM UŽ DÁME PORT DOLE.';
-  function newDispo() { return { client: '', terms: '', placeName: '', placeAddr: '', placeNote: '', contacts: [{ role: 'Plac', name: '', phone: '', email: '' }, { role: 'Produkcia', name: '', phone: '', email: '' }], crew: [], cars: [], hotels: [], notice: NOTICE, baseName: '', base: '', reserve: 15, days: [], m: 0 }; }
+  function newDispo() { return { client: '', terms: '', placeName: '', placeAddr: '', placeNote: '', contacts: [{ role: 'Plac', name: '', phone: '', email: '' }, { role: 'Produkcia', name: '', phone: '', email: '' }], crew: [], cars: [], hotels: [], lists: { people: true, pp: true, props: true }, notice: NOTICE, baseName: '', base: '', reserve: 15, days: [], m: 0 }; }
   function normDispo(x) {
     if (!x || typeof x !== 'object') return null;
     const T = (v) => { const m = /^(\d{1,2})[:.](\d{2})$/.exec(S(v).trim()); return m ? `${Number(m[1])}:${m[2]}` : ''; };
@@ -231,7 +243,7 @@
       crew: arr(x.crew).filter((c) => c && typeof c === 'object').map((c) => ({ id: S(c.id, 64) || rid('c'), name: S(c.name, 120), role: S(c.role, 120), phone: S(c.phone, 60) })),
       cars: arr(x.cars).filter((c) => c && typeof c === 'object').map((c) => ({ id: S(c.id, 64) || rid('a'), name: S(c.name, 120), plate: S(c.plate, 30), seats: S(String(c.seats == null ? '' : c.seats), 4), driver: S(c.driver, 64) })),
       hotels: arr(x.hotels).filter((c) => c && typeof c === 'object').map((c) => ({ id: S(c.id, 64) || rid('h'), name: S(c.name, 160), addr: S(c.addr, 300), note: S(c.note, 300) })),
-      notice: typeof x.notice === 'string' ? S(x.notice, 4000) : d0.notice, baseName: S(x.baseName, 120), base: S(x.base, 300), reserve: x.reserve == null ? 15 : Math.min(240, num(x.reserve)),
+      notice: typeof x.notice === 'string' ? S(x.notice, 4000) : d0.notice, lists: { people: !(x.lists && x.lists.people === false), pp: !(x.lists && x.lists.pp === false), props: !(x.lists && x.lists.props === false) }, baseName: S(x.baseName, 120), base: S(x.base, 300), reserve: x.reserve == null ? 15 : Math.min(240, num(x.reserve)),
       days: arr(x.days).filter((d) => d && typeof d === 'object').map((d) => ({
         id: S(d.id, 64) || rid('x'), dayId: S(d.dayId, 64), label: S(d.label, 80), date: S(d.date, 10), start: T(d.start), end: T(d.end),
         departs: arr(d.departs).filter((g) => g && typeof g === 'object').map((g) => ({ id: S(g.id, 64) || rid('g'), time: T(g.time), who: S(g.who, 600), vehicle: S(g.vehicle, 160),
@@ -245,6 +257,40 @@
       })),
       m: Number(x.m) || 0,
     };
+  }
+  // výpisy for dispozície: PP and REKVIZITY written in a scene's note („PP: …“, „REKVIZITY: …“, or the label alone
+  // and the items on the next lines as bullets), people from the scene's people (and crew split people)
+  const LIST_RX = { pp: /^(?:PP|PRODUCT\s*PLACEMENT)\s*[:–-]\s*(.*)$/i, props: /^(?:REKVIZIT[AY]?|REKV\.)\s*[:–-]\s*(.*)$/i };
+  function noteItems(b, kind) {
+    const out = [];
+    const src = [b.note, b.notes].concat((b.fields || []).map((f) => (f.label || '') + ': ' + (f.text || ''))).map(htmlToText).join('\n');
+    const lines = src.split('\n').map((l) => l.trim());
+    for (let i = 0; i < lines.length; i++) {
+      const m = LIST_RX[kind].exec(lines[i].replace(/^[-•–]\s*/, '')); if (!m) continue;
+      const add = (t) => t.split(/\s*[;,]\s*(?![^()]*\))/).map((x) => x.replace(/^[-•–]\s*/, '').replace(/[.]$/, '').trim()).filter(Boolean).forEach((x) => out.push(x));
+      if (m[1].trim()) add(m[1]);
+      else for (let j = i + 1; j < lines.length && /^[-•–]\s*/.test(lines[j]); j++) add(lines[j]);
+    }
+    return out;
+  }
+  function sceneLists(p) {
+    const res = { people: [], pp: [], props: [] }, idx = { people: new Map(), pp: new Map(), props: new Map() };
+    const put = (kind, key, name, use) => { let it = idx[kind].get(key); if (!it) { it = { name, uses: [] }; idx[kind].set(key, it); res[kind].push(it); } it.uses.push(use); };
+    for (const d of p.days) for (const b of d.blocks) {
+      if (b.type !== 'scene' && b.type !== 'tmz') continue;
+      const use = { day: d.label, dayId: d.id, date: d.date, time: b.time || '', title: (b.title || '(scéna bez názvu)').trim(), id: b.id };
+      for (const kind of ['pp', 'props']) for (const t of noteItems(b, kind)) put(kind, t.toLowerCase().replace(/\s+/g, ' '), t, use);
+      for (const id of b.people || []) { const q = p.people.find((x) => x.id === id); if (q) put('people', q.id, q.name || '(bez mena)', use); }
+    }
+    const order = new Map(p.people.map((q, i) => [q.name || '(bez mena)', i]));
+    res.people.sort((a, b) => (order.get(a.name) || 0) - (order.get(b.name) || 0));
+    return res;
+  }
+  // "DEŇ 1 (1. 12.): 8:00 ÚVOD; POKOJNÉ RÁNO" – one line per day
+  function usesText(uses) {
+    const days = [];
+    for (const u of uses) { let d = days.find((x) => x.dayId === u.dayId); if (!d) days.push(d = { dayId: u.dayId, head: u.day + (u.date ? ' (' + fmtDate(u.date).replace(/^\S+\s/, '').replace(/\s\d{4}$/, '') + ')' : ''), list: [] }); d.list.push((u.time ? u.time + ' ' : '') + u.title); }
+    return days.map((d) => d.head + ': ' + d.list.join('; ')).join('\n');
   }
   // rekvizity with a readable "when" (day – scene)
   function propsList(p) {
@@ -623,5 +669,5 @@
   }
 
   return { epCode, newCrew, peopleNames, FORMAT, VERSION, BLOCK_TYPES, CREW_COLORS, DEFAULT_LISTS, rid, esc, newBlock, newDay, newProject, normalize, serialize, merge, crewMap, crewLabel,
-    techSummary, syncItems, cropOf, cropRect, AUTO_RATIO, themeColor, tint, checks, toText, fromText, cleanHtml, htmlToText, htmlToMd, mdToHtml, fileBase, footerText, fmtDate, newDispo, normDispo, propsList, AVATAR, photoOf };
+    techSummary, syncItems, cropOf, cropRect, AUTO_RATIO, themeColor, tint, checks, toText, fromText, cleanHtml, htmlToText, htmlToMd, mdToHtml, fileBase, footerText, fmtDate, newDispo, normDispo, propsList, sceneLists, usesText, noteItems, AVATAR, photoOf };
 });

@@ -21,7 +21,10 @@ macOS 11.7 Big Sur → Electron 32.3.3. iPhone/iPad iOS 16+, sideload cez Sidelo
   Voliteľne Mapy.com (bezplatný kľúč, pref `mapy`, `RDDisp.setMapyKey`; geocode + routing `api.mapy.com/v1`, pri chybe kvóty späť na OSM).
   Google Mapy nie (vyžadujú kartu). Ručný zraz → príchod = zraz + jazda (`late` = meškanie oproti začiatku − rezerva).
   Adresár: pref `dir.<RELÁCIA>` {crew[{id,role,name,phone}], places[{id,name,addr}]} + `dirAll` („všade“) – `dirLoad/dirPut/dirKeep/dirPlace`, `openDir()`. Export `html()` (PDF) a `xlsx()` (cez `RDDocx.zip`).
-- Rekvizity `p.props[{name,qty,block,who,note,done}]` (`RD.propsList`), vedľajšie postavy `q.minor`, avatar `RD.photoOf`.
+- PP a rekvizity = riadky „PP: …“ / „REKVIZITY: …“ v poznámke scény (`RD.noteItems`, `RD.sceneLists` aj postavy zo scén, `RD.usesText`),
+  výpisy na konci dispozícií (`RDDisp.listsOf`, `D.lists`). Staré `p.props` sa pri načítaní presunú do poznámky scény.
+  Termíny: kalendár `termsCalendar()` (Úvod a hlavička aj Dispozície) – zoradené dátumy → dni scenára v poradí.
+  Bývalé rekvizity `p.props` (`RD.propsList`), vedľajšie postavy `q.minor`, avatar `RD.photoOf`.
   Zmazané dni/bloky v `p.gone` (inak ich `merge` so staršou kópiou vráti).
 - `web/print.js` – PDF vzhľad scenára; s `logs:true` tretí stĺpec LOG Z VÝROBY. Kópia v TC Loggeri `src/rundown-print.js`.
 - `web/docx.js` – Word (OOXML ručne, poradie elementov rPr/pPr je dôležité). `web/ai.js` – Claude prompt, Groq (kontrola,

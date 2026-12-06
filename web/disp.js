@@ -162,6 +162,14 @@
     if (D.terms.trim()) return D.terms.trim();
     return plan(p).filter((d) => d.date).map((d) => `${RD.fmtDate(d.date)} – ${d.label}${d.title ? ' (' + d.title.replace(/^[„"]|[“"]$/g, '') + ')' : ''}`).join('\n');
   }
+  // výpisy at the end: postavy, PP, rekvizity – in which days, scenes and times they are needed
+  function listsOf(p) {
+    const D = p.dispo, l = D.lists || {}, S = RD.sceneLists(p), out = [];
+    if (l.people !== false && S.people.length) out.push({ key: 'people', title: 'VÝPIS POSTÁV', col: 'Postava', items: S.people });
+    if (l.pp !== false && S.pp.length) out.push({ key: 'pp', title: 'VÝPIS PP (PRODUCT PLACEMENT)', col: 'PP', items: S.pp });
+    if (l.props !== false && S.props.length) out.push({ key: 'props', title: 'VÝPIS REKVIZÍT', col: 'Rekvizita', items: S.props });
+    return out;
+  }
   function title(p) {
     const s = Number(p.season), e = Number(p.episode);
     return { a: `DISPOZÍCIE „${(p.show || '').toUpperCase()}“${p.season ? ' S' + (isFinite(s) ? String(s).padStart(2, '0') : p.season) : ''}`,
@@ -268,6 +276,7 @@
   .t{border:2px solid #111}
   .t th{border:2px solid #111;font-size:12pt;padding:2px 4px}
   .t th small{display:block;font-size:11pt}
+  .t.lsx td{border:1px solid #999;padding:3px 6px;vertical-align:top}.t.lsx td:first-child{width:30%}
   .t td{border-left:2px solid #111;border-right:2px solid #111;padding:5px 5px;vertical-align:top;line-height:1.35}
   .t td.d{text-align:center;font-weight:bold;width:15%}
   .t td.tm{text-align:center;width:10%}
@@ -284,7 +293,7 @@
     const D = p.dispo, T = title(p), days = plan(p);
     let h = `<!DOCTYPE html><html lang="sk"><head><meta charset="utf-8"><style>${CSS}</style></head><body>`;
     h += `<div class="ttl">${esc(T.a)}<br>${esc(T.b)}</div><table class="info">`;
-    h += `<tr><td class="l">Klient:</td><td colspan="3">${esc(D.client)}</td></tr>`;
+    h += `<tr><td class="l">Relácia:</td><td colspan="3">${esc(D.client || p.show || '')}</td></tr>`;
     h += `<tr><td class="l">Termín</td><td colspan="3"><b>${nl(terms(p))}</b></td></tr>`;
     h += `<tr><td class="l">Miesto:</td><td colspan="3"><b>${esc(D.placeName)}</b>${D.placeAddr ? ', ' + esc(D.placeAddr) : ''}${D.placeNote ? '<br>' + nl(D.placeNote) : ''}</td></tr>`;
     if (D.baseName || D.base) h += `<tr><td class="l">Odchod z:</td><td colspan="3">${esc([D.baseName, D.base].filter(Boolean).join(', '))}</td></tr>`;
@@ -314,6 +323,7 @@
       for (const l of d.lodging) h += `<tr class="lod"><td class="d"></td><td class="tm">${nl(l.who)}</td><td class="v"><b>${esc(l.name)}</b>${l.addr ? `<div class="addr">${esc(l.addr)}</div>` : ''}</td><td class="w"></td></tr>`;
       h += `</tbody></table></div>`;
     }
+    for (const L of listsOf(p)) h += `<div class="day"><h2>${esc(L.title)}</h2><table class="t lsx"><thead><tr><th>${esc(L.col)}</th><th>Kedy – deň, čas, scéna</th></tr></thead><tbody>${L.items.map((it) => `<tr><td class="v"><b>${esc(it.name)}</b></td><td class="v">${nl(RD.usesText(it.uses))}</td></tr>`).join('')}</tbody></table></div>`;
     return h + '</body></html>';
   }
 
@@ -329,7 +339,7 @@
     const lines = (s) => Math.max(1, String(s || '').split('\n').length);
     // styles: 1 title, 2 label, 3 text, 4 notice, 5 head, 6 date, 7 time, 8 výkon, 9 bold výkon, 10 shade, 11 day title, 12 italic shade, 13 text center
     full(T.a, 1, 22); full(T.b, 1, 22);
-    put(() => cell('A', 'Klient:', 2) + cell('B', D.client, 3) + cell('C', '', 3) + cell('D', '', 3)); merges.push(`B${r}:D${r}`);
+    put(() => cell('A', 'Relácia:', 2) + cell('B', D.client || p.show || '', 3) + cell('C', '', 3) + cell('D', '', 3)); merges.push(`B${r}:D${r}`);
     const tm = terms(p); put(() => cell('A', 'Termín', 2) + cell('B', tm, 3) + cell('C', '', 3) + cell('D', '', 3), 15 * lines(tm)); merges.push(`B${r}:D${r}`);
     const pl = [D.placeName, D.placeAddr].filter(Boolean).join(', ') + (D.placeNote ? '\n' + D.placeNote : '');
     put(() => cell('A', 'Miesto:', 2) + cell('B', pl, 3) + cell('C', '', 3) + cell('D', '', 3), 15 * lines(pl)); merges.push(`B${r}:D${r}`);
@@ -350,6 +360,11 @@
         put(() => cell('A', i === 0 && d.date ? RD.fmtDate(d.date) : '', shade ? 10 : 6) + cell('B', q.time || '', shade ? 10 : 7) + cell('C', v, shade ? 10 : q.kind === 'zraz' ? 9 : 8) + cell('D', q.who || '', shade ? 10 : 8), 15 * Math.max(lines(v), lines(q.who)) + 3);
       });
       for (const l of d.lodging) put(() => cell('A', '', 10) + cell('B', l.who, 10) + cell('C', l.name + (l.addr ? '\n' + l.addr : ''), 12) + cell('D', '', 10), 32);
+    }
+    for (const L of listsOf(p)) {
+      put(() => ''); full(L.title, 11, 18);
+      put(() => cell('A', L.col, 5) + cell('B', '', 5) + cell('C', 'Kedy – deň, čas, scéna', 5) + cell('D', '', 5)); merges.push(`A${r}:B${r}`, `C${r}:D${r}`);
+      for (const it of L.items) { const w = RD.usesText(it.uses); put(() => cell('A', it.name, 9) + cell('B', '', 8) + cell('C', w, 8) + cell('D', '', 8), 15 * lines(w) + 3); merges.push(`A${r}:B${r}`, `C${r}:D${r}`); }
     }
     const sheet = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0" showGridLines="0"/></sheetViews><sheetFormatPr defaultRowHeight="15"/><cols><col min="1" max="1" width="21" customWidth="1"/><col min="2" max="2" width="10" customWidth="1"/><col min="3" max="3" width="52" customWidth="1"/><col min="4" max="4" width="34" customWidth="1"/></cols><sheetData>${rows.join('')}</sheetData>${merges.length ? `<mergeCells count="${merges.length}">${merges.map((m) => `<mergeCell ref="${m}"/>`).join('')}</mergeCells>` : ''}<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="portrait" fitToWidth="1" fitToHeight="0"/></worksheet>`;
     const B = '<border><left style="thin"/><right style="thin"/><top style="thin"/><bottom style="thin"/><diagonal/></border>';
@@ -381,5 +396,5 @@
       { name: 'xl/_rels/workbook.xml.rels', data: wbRels }, { name: 'xl/styles.xml', data: styles }, { name: 'xl/worksheets/sheet1.xml', data: sheet }]);
   }
 
-  root.RDDisp = { setMapyKey: (k) => { mapyKey = String(k || '').trim(); }, usesMapy: () => !!mapyKey, mapsUrl, lodgingOf, crewName, ensure, sync, plan, terms, title, fileBase, html, xlsx, geocode, route, updateRoutes, routeKey, toMin, fmt, dur, travel };
+  root.RDDisp = { listsOf, setMapyKey: (k) => { mapyKey = String(k || '').trim(); }, usesMapy: () => !!mapyKey, mapsUrl, lodgingOf, crewName, ensure, sync, plan, terms, title, fileBase, html, xlsx, geocode, route, updateRoutes, routeKey, toMin, fmt, dur, travel };
 })(typeof window !== 'undefined' ? window : globalThis);
