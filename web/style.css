@@ -786,3 +786,10 @@ button.pri.danger{background:#D32F2F;border-color:#D32F2F}button.pri.danger:hove
 .ins.ins-end .insdot{display:none!important}
 .ins.ins-end .insbar button{display:inline-flex!important}
 .ins.ins-end .insbar{background:var(--surface)!important;border:1px solid var(--line3)!important;box-shadow:var(--pop)!important}
+/* archive: seasons */
+.arc-filt{display:flex;gap:6px;margin:0 0 10px}.arc-filt select{flex:1;min-width:0}
+.arc-grp{display:flex;align-items:baseline;justify-content:space-between;margin:8px 2px -2px;font-size:12.5px;color:var(--ink2);text-transform:uppercase;letter-spacing:.04em;border-bottom:1px solid var(--line);padding-bottom:3px}
+.arc-grp small{font-weight:600}
+.season-row{display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid var(--line)}.season-row b{min-width:72px}.season-row small{flex:1;color:var(--ink2)}
+.proj-card .pc-arc{opacity:.55}.proj-card .pc-arc:hover{opacity:1}
+.sv.lib-arc{margin-top:8px;border-top:1px solid var(--line);border-radius:0 0 9px 9px}

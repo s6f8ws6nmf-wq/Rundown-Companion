@@ -1,3 +1,7 @@
+Verzia 1.4.22 (build 37)
+• Archív relácií podľa rokov a sérií, filter rok / séria
+• Archivovať otvorený scenár (tlačidlo v archíve)
+
 Verzia 1.4.21 (build 36)
 • Jednotné menu „+“ na konci dňa
 

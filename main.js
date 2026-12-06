@@ -25,9 +25,14 @@ const { pathToFileURL, fileURLToPath } = require('url');
 // otherwise iCloud Drive › Rundown Companion, otherwise Documents › Rundown Companion
 const defaultDir = () => fs.existsSync(ICLOUD) ? path.join(ICLOUD, 'Rundown Companion') : path.join(app.getPath('documents'), 'Rundown Companion');
 const customDir = () => (prefs.projectsDir && fs.existsSync(prefs.projectsDir) ? prefs.projectsDir : '');
-function projDirKind() { const d = projectsDir(); return customDir() && d === customDir() ? 'custom' : d.startsWith(ICLOUD) ? 'icloud' : 'documents'; }
+// preferred storage (Nastavenia › Súbory a cloud): 'icloud' = iCloud Drive only (no Nextcloud sync),
+// 'nextcloud' = a local folder outside iCloud that the app keeps in sync with Nextcloud, '' = as before
+const storage = () => (prefs.web && prefs.web.storage) || '';
+const ncLocal = () => (customDir() && !customDir().startsWith(ICLOUD) ? customDir() : path.join(os.homedir(), 'Rundown Companion'));
+function projDirKind() { const d = projectsDir(); return storage() === 'nextcloud' ? 'nextcloud' : customDir() && d === customDir() ? 'custom' : d.startsWith(ICLOUD) ? 'icloud' : 'documents'; }
 function projectsDir() {
-  const base = process.env.RDC_DIR || customDir() || defaultDir();
+  const st = storage();
+  const base = process.env.RDC_DIR || (st === 'icloud' && fs.existsSync(ICLOUD) ? path.join(ICLOUD, 'Rundown Companion') : st === 'nextcloud' ? ncLocal() : customDir() || defaultDir());
   try { fs.mkdirSync(base, { recursive: true }); } catch (_) {}
   return base;
 }
@@ -211,7 +216,10 @@ ipcMain.handle('rd:libTree', (e) => {
     lib.files.push(Object.assign(f, { loose: true }));
   }
   for (const l of out) l.files.sort((a, b) => b.mtime - a.mtime);
-  return out.sort((a, b) => a.name.localeCompare(b.name, 'sk'));
+  out.sort((a, b) => a.name.localeCompare(b.name, 'sk'));
+  const arc = path.join(root, ARCHIVE);
+  if (fs.existsSync(arc)) out.push({ name: ARCHIVE, path: arc, archive: true, files: rundownFiles(arc, 0).map((f) => scenarioInfo(f, st)).filter(Boolean).sort((a, b) => b.mtime - a.mtime) });
+  return out;
 });
 ipcMain.handle('rd:libCreate', (e, { name }) => { const d = libDir(name); if (d === projectsDir()) throw new Error('Zadajte názov knižnice.'); fs.mkdirSync(d, { recursive: true }); buildMenu(); return { path: d }; });
 // delete a scenario from the projects browser = move it to the Trash / Recycle Bin (it can be put back from there)
@@ -222,6 +230,23 @@ ipcMain.handle('rd:trashScenario', async (e, { path: f }) => {
   await shell.trashItem(t);
   return true;
 });
+// archive a scenario = move it to <projects>/Archív/<RELÁCIA>/ (leaves the library, stays in the archive); restore = back to its library
+function moveScenario(f, dir) {
+  const t = path.resolve(String(f || ''));
+  if (!inProjects(t) || !/\.rundown$/i.test(t) || !fs.existsSync(t)) throw new Error('Scenár sa nenašiel.');
+  fs.mkdirSync(dir, { recursive: true });
+  if (path.dirname(t) === path.resolve(dir)) return t;
+  const to = uniqueFile(dir, path.basename(t, '.rundown'), '.rundown');
+  const open = [...wins.values()].find((st) => st.file && path.resolve(st.file) === t);
+  if (open) unwatch(open);
+  fs.renameSync(t, to);
+  if (open) { open.file = to; watch(open); setRep(open.win, to); addRecent(to); }
+  if (shareSrv) shareSrv.moved(t, to);
+  buildMenu(); return to;
+}
+const showOf = (f) => { try { return RD.normalize(fs.readFileSync(f, 'utf8')).show; } catch (_) { return ''; } };
+ipcMain.handle('rd:archiveMove', (e, { path: f }) => ({ path: moveScenario(f, path.join(projectsDir(), ARCHIVE, safeName(showOf(f)) || 'Bez relácie')) }));
+ipcMain.handle('rd:archiveRestore', (e, { path: f }) => ({ path: moveScenario(f, libDir(showOf(f) || 'Bez relácie')) }));
 ipcMain.handle('rd:libReveal', (e, { path: f }) => { const t = f ? path.resolve(f) : projectsDir(); if (t === projectsDir() || inProjects(t)) shell.showItemInFolder(t); });
 // open a scenario in this window (project browser)
 ipcMain.handle('rd:openHere', (e, { path: f }) => {
@@ -270,7 +295,8 @@ ipcMain.handle('rd:archiveList', (e) => {
   return rundownFiles(projectsDir(), 0).map((f) => {
     try {
       const p = RD.normalize(fs.readFileSync(f, 'utf8'));
-      return { path: f, name: path.basename(f, '.rundown'), folder: path.relative(projectsDir(), path.dirname(f)), mtime: fs.statSync(f).mtimeMs, id: p.id, show: p.show, title: p.title,
+      return { path: f, name: path.basename(f, '.rundown'), folder: path.relative(projectsDir(), path.dirname(f)), mtime: fs.statSync(f).mtimeMs, id: p.id, show: p.show, title: p.title, season: p.season, episode: p.episode,
+        archived: path.relative(projectsDir(), f).split(path.sep)[0] === ARCHIVE,
         current: !!(st && st.file === f), logs: p.days.some((d) => d.blocks.some((b) => b.log && b.log.length)),
         days: p.days.map((d) => ({ id: d.id, label: d.label, title: d.title, date: d.date, scenes: d.blocks.filter((b) => b.type === 'scene' || b.type === 'tmz').length })) };
     } catch (_) { return null; }
@@ -592,7 +618,7 @@ app.whenReady().then(() => {
 });
 app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) newWindow(); });
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
-const projInfo = () => ({ path: projectsDir(), kind: projDirKind(), custom: !!customDir(), icloud: projectsDir().startsWith(ICLOUD), def: defaultDir(), icloudAvail: fs.existsSync(ICLOUD) });
+const projInfo = () => ({ storage: storage(), path: projectsDir(), kind: projDirKind(), custom: !!customDir(), icloud: projectsDir().startsWith(ICLOUD), def: defaultDir(), icloudAvail: fs.existsSync(ICLOUD) });
 ipcMain.on('rd:info', (e) => { e.returnValue = { platform: process.platform, icloud: projInfo().icloud }; });
 ipcMain.handle('rd:projDir', () => projInfo());
 // copy the scenarios (and adresar.json files) of the old folder into the new one – never overwrites, never deletes
@@ -638,14 +664,38 @@ ipcMain.handle('rd:projDirPick', async (e) => {
   return setProjDir(e, dir);
 });
 ipcMain.handle('rd:projDirReset', (e) => setProjDir(e, ''));
+// preferred storage: iCloud or Nextcloud – then only that one is used
+ipcMain.handle('rd:storageSet', async (e, { value }) => {
+  const w = BrowserWindow.fromWebContents(e.sender);
+  const v = value === 'icloud' || value === 'nextcloud' ? value : '';
+  if (v === 'nextcloud' && !(prefs.web && prefs.web.nc && prefs.web.nc.user)) throw new Error('Najprv sa prihláste do Nextcloudu (nižšie: server, meno, heslo aplikácie).');
+  if (v === 'icloud' && !fs.existsSync(ICLOUD)) throw new Error(WIN ? 'iCloud pre Windows nie je nainštalovaný.' : 'iCloud Drive nie je zapnutý.');
+  const old = projectsDir(), prev = storage();
+  prefs.web = prefs.web || {}; prefs.web.storage = v;
+  const now = projectsDir();
+  let copied = 0;
+  if (path.resolve(old) !== path.resolve(now)) {
+    const hasOld = rundownFiles(old, 0).length;
+    if (hasOld) {
+      const r = process.env.RDC_PICK_DIR ? { response: 0 } : await dialog.showMessageBox(w, { type: 'question', message: 'Skopírovať doterajšie scenáre do nového úložiska?', buttons: ['Skopírovať', 'Nekopírovať', 'Zrušiť'], defaultId: 0, cancelId: 2,
+        detail: `V doterajšom priečinku je ${hasOld} scenárov (aj s knižnicami, archívom a adresármi):\n${old}\n\nNový priečinok:\n${now}\n\nKopírujú sa iba tie, ktoré tam ešte nie sú. Nič sa nemaže.` });
+      if (r.response === 2) { prefs.web.storage = prev; return projInfo(); }
+      if (r.response === 0) copied = copyMissing(old, now);
+    }
+  }
+  savePrefs(); buildMenu();
+  if (syncSrv) { syncSrv.reset(); if (syncOn()) syncSrv.now(); } else if (syncOn()) getSync().now();
+  for (const x of BrowserWindow.getAllWindows()) if (!x.isDestroyed()) x.webContents.send('rd:event', 'projdir', projInfo());
+  return Object.assign(projInfo(), { copied });
+});
 
 // ---------- Nextcloud sync of the projects folder (sync.js) ----------
 let syncSrv = null;
-const syncOn = () => !!(prefs.web && prefs.web.ncSync && prefs.web.ncSync.on && prefs.web.nc && prefs.web.nc.user);
+const syncOn = () => { const st = storage(), w = prefs.web || {}; if (st === 'icloud') return false; if (st === 'nextcloud') return !!(w.nc && w.nc.user); return !!(w.ncSync && w.ncSync.on && w.nc && w.nc.user); };
 function getSync() {
   if (!syncSrv) syncSrv = require('./sync.js').createSync({
     RD, fetch: (u, o) => net.fetch(u, o), writeAtomic,
-    getConf: () => (syncOn() ? prefs.web.ncSync : null),
+    getConf: () => (syncOn() ? Object.assign({ root: '/Rundown Companion', libs: [] }, prefs.web.ncSync, { on: true }) : null),
     getCreds: () => { const n = prefs.web && prefs.web.nc; if (!n || !n.server || !n.user || !n.key) return null; const pass = typeof n.key === 'string' && n.key.startsWith('k:') ? dec(n.key) : n.key; return pass ? { server: n.server, user: n.user, pass } : null; },
     localRoot: projectsDir, stateFile: path.join(app.getPath('userData'), 'ncsync-state.json'), trashDir: path.join(app.getPath('userData'), 'Nextcloud-kos'),
     onLocalWrite: (f) => { for (const st of wins.values()) if (st.file === f) st.lastWrite = 0; },

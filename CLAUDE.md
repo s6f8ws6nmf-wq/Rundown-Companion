@@ -131,3 +131,10 @@ macOS 11.7 Big Sur → Electron 32.3.3. iPhone/iPad iOS 16+, sideload cez Sidelo
 - Vydávanie: používateľ chce, aby sa každá hotová zmena hneď pushla a vydala automaticky (push na main = release; zvýšiť verziu). Pred pushom git pull --rebase; počkať, kým dobehne predošlý release (concurrency ho inak zruší). Keď povie „počkaj / nevydávaj“, čakať na jeho pokyn.
 - Projekty: vymazanie scenára = ikona koša na karte (nie pri otvorenom) → dialóg → ipc `rd:trashScenario` (iba .rundown v priečinku projektov, nie otvorený) → `shell.trashItem` (Kôš/Recycle Bin).
 - Koniec dňa v scenári: rovnaké menu ako plávajúce „+“ (`insLine(d, n, true)`, trieda `.ins-end`, stále viditeľné) – farby tlačidiel podľa Farieb blokov (`.ins-tmz/band/note/dot/pred`).
+- Úložisko knižníc (Mac/Windows): pref `storage` 'icloud' | 'nextcloud' (`storageCard`, ipc `rd:storageSet`, kopíruje chýbajúce súbory ako `setProjDir`). icloud = iCloud/Rundown Companion,
+  Nextcloud sync vypnutá; nextcloud = lokálny priečinok mimo iCloudu (`ncLocal`: vlastný priečinok ak nie je v iCloude, inak ~/Rundown Companion) + sync.js vždy zapnutá (stačí prihlásenie nc). '' = ako predtým.
+- Archivovanie: ipc `rd:archiveMove` → `<projekty>/Archív/<RELÁCIA>/` (aj otvorený scenár – `moveScenario` prepne `st.file`), `rd:archiveRestore` späť do knižnice;
+  libTree pridá pseudo-knižnicu Archív (`archive:true`). iOS/prehliadač: „Archivovať tento“ v paneli = kópia s novým id (`archiveScenario(null)`).
+  Bočný panel „Všetky scenáre“ = prehliadač projektov. Archívny panel ukazuje aj otvorený scenár (`archiveList(true)`, štítok otvorený).
+- Série: zdieľaný súbor `serie.json` (sharedRead/Write) {seasons[{id,num,year,eps[]}]}, Nastavenia › Archív (`seasonsCard`, `parseSeasons` – aj riadky z tabuľky Wikipédie).
+  `seasonOf`: iná relácia než NA NOŽE / HOTEL SK → Nezatriedené; pole `season` scenára; názov podniku z `eps` v názve/mene súboru; inak najnovšia séria. Zoznam epizód nie je v repozitári (verejné) – používateľ ho vloží.
