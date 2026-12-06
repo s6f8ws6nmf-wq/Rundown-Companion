@@ -308,7 +308,7 @@
     const more = Object.keys(RD.BLOCK_TYPES).filter((t) => !['sync', 'scene', 'tmz', 'band', 'note'].includes(t));
     return h('div', { class: 'ins' }, h('div', { class: 'insbar', tabindex: '-1' },
       h('span', { class: 'insdot' }, '+'),
-      ['scene', 'tmz', 'band', 'note'].map((t) => h('button', { title: 'Vložiť sem: ' + RD.BLOCK_TYPES[t].name, onclick: () => insertBlock(d, i, t) }, '+ ' + RD.BLOCK_TYPES[t].short)),
+      ['scene', 'tmz', 'band', 'note'].map((t) => h('button', { class: 'ins-' + t, title: 'Vložiť sem: ' + RD.BLOCK_TYPES[t].name, onclick: () => insertBlock(d, i, t) }, '+ ' + RD.BLOCK_TYPES[t].short)),
       Object.keys(RD.BAND_KINDS).map((k) => h('button', { class: 'ins-' + k, title: 'Vložiť sem: ' + RD.BAND_KINDS[k] + ' (pás s vlastnou farbou)', onclick: () => insertBlock(d, i, 'band', k) }, '+ ' + RD.BAND_KINDS[k])),
       more.length ? h('button', { title: 'Ďalšie', onclick: (e) => menu(e, more.map((t) => ({ label: RD.BLOCK_TYPES[t].name, fn: () => insertBlock(d, i, t) }))) }, '…') : null));
   }
