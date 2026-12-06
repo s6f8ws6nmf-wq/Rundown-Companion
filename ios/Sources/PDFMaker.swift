@@ -1,15 +1,17 @@
 import UIKit
 import WebKit
+import PDFKit
 
 /// A4 PDF from the print HTML (print.js) with the red line on top and "STRANA x z y" at the bottom.
 final class PDFMaker: NSObject, WKNavigationDelegate {
     private let html: String
     private let watermark: String
     private let footer: String
+    private let links: [[String: Any]]
     private var web: WKWebView?
     private var done: ((Data?) -> Void)?
 
-    init(html: String, watermark: String, footer: String) { self.html = html; self.watermark = watermark; self.footer = footer }
+    init(html: String, watermark: String, footer: String, links: [[String: Any]] = []) { self.html = html; self.watermark = watermark; self.footer = footer; self.links = links }
 
     func make(_ completion: @escaping (Data?) -> Void) {
         done = completion
@@ -42,7 +44,42 @@ final class PDFMaker: NSObject, WKNavigationDelegate {
             r.drawPage(at: i, in: UIGraphicsGetPDFContextBounds())
         }
         UIGraphicsEndPDFContext()
-        finish(data as Data)
+        finish(addLinks(data as Data))
+    }
+
+    /// The printed PDF has no links: find the invisible markers qzS<n>q … qzE<n>q (host.js) and put link annotations over the text between them.
+    private func addLinks(_ data: Data) -> Data {
+        guard !links.isEmpty, let doc = PDFDocument(data: data) else { return data }
+        var added = 0
+        for l in links {
+            guard let id = l["id"] as? Int, let s = l["url"] as? String, let url = URL(string: s) else { continue }
+            guard let a = doc.findString("qzS\(id)q", withOptions: []).first, let b = doc.findString("qzE\(id)q", withOptions: []).first,
+                  let pa = a.pages.first, let pb = b.pages.first else { continue }
+            let ra = a.bounds(for: pa), rb = b.bounds(for: pb)
+            var rects: [(PDFPage, CGRect)] = []
+            if pa == pb {
+                if abs(ra.midY - rb.midY) < 4 {
+                    rects.append((pa, ra.union(rb)))
+                } else if let sel = pa.selection(from: CGPoint(x: ra.minX, y: ra.midY), to: CGPoint(x: rb.maxX, y: rb.midY)) {
+                    for line in sel.selectionsByLine() { rects.append((pa, line.bounds(for: pa))) }
+                }
+            } else {
+                rects.append((pa, ra)); rects.append((pb, rb))
+            }
+            for (page, r0) in rects {
+                var r = r0
+                if r.height < 11 { r = r.insetBy(dx: 0, dy: -(11 - r.height) / 2) }
+                if r.width < 18 { r = r.insetBy(dx: -(18 - r.width) / 2, dy: 0) }
+                let ann = PDFAnnotation(bounds: r, forType: .link, withProperties: nil)
+                ann.url = url
+                ann.border = PDFBorder()
+                ann.border?.lineWidth = 0
+                page.addAnnotation(ann)
+                added += 1
+            }
+        }
+        guard added > 0, let out = doc.dataRepresentation() else { return data }
+        return out
     }
 
     private func finish(_ d: Data?) { let c = done; done = nil; web = nil; c?(d) }

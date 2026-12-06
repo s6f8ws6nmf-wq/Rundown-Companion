@@ -1,3 +1,9 @@
+Verzia 1.4.8 (build 23)
+• Import dispozícií z Excelu a PDF
+• Export/Import sa pýta čo a kam
+• Výrobné dni s kalendárom, adresár postáv, viac videí pri postave
+• Odkazy klikateľné v PDF z iPhonu
+
 Verzia 1.4.7 (build 22)
 • Rekvizity a PP ako polia scény
 • Vkladanie medzi scény, presúvanie scén potiahnutím

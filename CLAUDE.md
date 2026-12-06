@@ -27,10 +27,19 @@ macOS 11.7 Big Sur → Electron 32.3.3. iPhone/iPad iOS 16+, sideload cez Sidelo
   {crew[{id,role,name,phone,email,m}], places[{id,name,addr,m}], gone{id:ts}} – `dirMerge` (novší m, tombstones), `dirLoad/dirSave/dirPut/dirKeep/dirDrop`, `openDir()`.
   Online dispozície: `D.online {path,url,at}` – `Host.renderPdf` (Mac `makePdf`/ipc rd:renderPdf, iOS PDFMaker → base64) → WebDAV PUT
   do Nextcloudu pod stálym menom, verejný odkaz cez OCS shares (shareType 3); `onlineSoon()` po uložení (20 s, iba pri zmene HTML).
+  Import dispozícií: `web/dispimport.js` (`RDDispImport.read`) – XLSX (vlastné čítanie sheet1 + sharedStrings, dátumy/časy podľa numFmt)
+  a PDF (pdf.js cez `RDImport.loadPdfjs`; bunky podľa orámovania – tenké vyplnené obdĺžniky alebo čiary, inak riadky a medzery) → `interpret`
+  (Relácia/Termín/Miesto/Odchod z, kontakty, ŠTÁB/AUTÁ/UBYTOVANIE, červený text, dni = riadok pred hlavičkou dátum/čas/Výkon/Zodpovedný).
+  Výsledok `D.imported {name, days[{label,date,rows[{time,text,sub,who}]}]}` = karta „Importované dispozície“, „Vložiť do dňa“ → vlastné riadky. Staré .xls nie (uložiť ako .xlsx).
   Vzhľad dispozícií ako scenár: `themed()` nahradí #3B4D6B farbou `RD.themeColor`, Excel fill `XC`. Export `html()` (PDF) a `xlsx()` (cez `RDDocx.zip`).
 - PP a rekvizity = polia scény `b.props` / `b.pp` (text formát `rekvizity:` / `pp:`; staré riadky „PP:“ v poznámke presunie `moveNoteLists`) (`RD.noteItems`, `RD.sceneLists` aj postavy zo scén, `RD.usesText`),
   výpisy na konci dispozícií (`RDDisp.listsOf`, `D.lists`). Staré `p.props` sa pri načítaní presunú do poznámky scény.
-  Termíny: kalendár `termsCalendar()` (Úvod a hlavička aj Dispozície) – zoradené dátumy → dni scenára v poradí.
+  Termíny: `daysEditor()` (Úvod a hlavička aj Dispozície) – výrobné dni = dni scenára (označenie, pomenovanie = d.title, dátum z `miniCal`);
+  export: `RD.headerRows(p)` – riadok VÝROBA = dni s dátumami (`RD.prodText`), keď nejaký deň má dátum.
+  Adresár postáv: `dir.*.people` (rovnaký adresar.json, s fotkou a videami), `pplDirChk/pplDirPick/pplDirSoon`, `openDir('people')`.
+  Export/Import: najprv otázka čo a kam (`openExport` kroky, `askImport`).
+  iOS PDF: UIPrintPageRenderer zahodí odkazy → host.js `markLinks` vloží neviditeľné značky qzS<n>q/qzE<n>q, PDFMaker ich nájde (PDFKit) a pridá link anotácie.
+  `RD.merge` zlučuje aj `people` (podľa id, `gone`) a `lists` – inak zmizli postavy pridané na druhom zariadení a odškrtli sa v scénach.
   Bývalé rekvizity `p.props` (`RD.propsList`), vedľajšie postavy `q.minor`, avatar `RD.photoOf`.
   Zmazané dni/bloky v `p.gone` (inak ich `merge` so staršou kópiou vráti).
 - `web/print.js` – PDF vzhľad scenára; s `logs:true` tretí stĺpec LOG Z VÝROBY. Kópia v TC Loggeri `src/rundown-print.js`.

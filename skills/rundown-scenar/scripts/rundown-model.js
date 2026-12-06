@@ -257,6 +257,9 @@
         lodging: arr(d.lodging).filter((l) => l && typeof l === 'object').map((l) => ({ who: S(l.who, 300), name: S(l.name, 200), addr: S(l.addr, 300) })),
         m: Number(d.m) || 0,
       })),
+      imported: x.imported && typeof x.imported === 'object' ? { name: S(x.imported.name, 200), at: Number(x.imported.at) || 0,
+        days: arr(x.imported.days).filter((d) => d && typeof d === 'object').map((d) => ({ id: S(d.id, 64) || rid('i'), label: S(d.label, 160), date: S(d.date, 10),
+          rows: arr(d.rows).filter((r) => r && typeof r === 'object').map((r) => ({ id: S(r.id, 64) || rid('r'), time: S(r.time, 40), text: S(r.text, 1500), sub: S(r.sub, 3000), who: S(r.who, 600) })) })) } : null,
       m: Number(x.m) || 0,
     };
   }
@@ -335,6 +338,9 @@
       });
     }
     { const pm = new Map((out.props || []).map((r) => [r.id, r])); for (const r of other.props || []) { const o = pm.get(r.id); if (!o) (out.props = out.props || []).push(JSON.parse(JSON.stringify(r))); else if ((r.m || 0) > (o.m || 0)) Object.assign(o, JSON.parse(JSON.stringify(r))); } }
+    // characters and lists: union (a person added on the other device must not vanish – scenes keep their ids)
+    { const ids = new Set(out.people.map((q) => q.id)); other.people.forEach((q, i) => { if (!ids.has(q.id) && !gone[q.id]) { out.people.splice(Math.min(i, out.people.length), 0, JSON.parse(JSON.stringify(q))); ids.add(q.id); } }); }
+    if (other.lists && out.lists) for (const k of ['cameras', 'sound', 'locations']) for (const v of other.lists[k] || []) if (out.lists[k] && !out.lists[k].includes(v)) out.lists[k].push(v);
     if (other.dispo && (!out.dispo || (other.dispo.m || 0) > (out.dispo.m || 0))) out.dispo = JSON.parse(JSON.stringify(other.dispo));
     out.days = out.days.filter((d) => !gone[d.id]); for (const d of out.days) d.blocks = d.blocks.filter((b) => !gone[b.id]);
     out.m = Math.max(mine.m || 0, theirs.m || 0);
@@ -680,6 +686,16 @@
   }
 
   const SK_DAYS = ['nedeľa', 'pondelok', 'utorok', 'streda', 'štvrtok', 'piatok', 'sobota'];
+  // header rows for the exports: the VÝROBA row (added after MIESTO if missing) = production days with their dates (when some day has a date)
+  function prodText(p) { return (p.days || []).filter((d) => d.date).map((d) => `${d.label}${d.title ? ' – ' + d.title : ''}: ${fmtDate(d.date)}`).join('\n'); }
+  function headerRows(p) {
+    const rows = (p.header || []).map((r) => Object.assign({}, r));
+    const t = prodText(p); if (!t) return rows;
+    const v = rows.find((r) => /^(V[ÝY]ROBA|TERM[ÍI]N)/i.test(r.label.trim()));
+    if (v) v.value = t;
+    else { const i = rows.findIndex((r) => /^MIESTO/i.test(r.label.trim())); rows.splice(i + 1, 0, { label: 'VÝROBA', value: t }); }
+    return rows;
+  }
   function fmtDate(iso) {
     const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(iso || '');
     if (!m) return '';
@@ -688,5 +704,5 @@
   }
 
   return { epCode, newCrew, peopleNames, FORMAT, VERSION, BLOCK_TYPES, CREW_COLORS, DEFAULT_LISTS, rid, esc, newBlock, newDay, newProject, normalize, serialize, merge, crewMap, crewLabel,
-    techSummary, syncItems, cropOf, cropRect, AUTO_RATIO, themeColor, tint, checks, toText, fromText, cleanHtml, htmlToText, htmlToMd, mdToHtml, fileBase, footerText, fmtDate, newDispo, normDispo, propsList, sceneLists, usesText, noteItems, AVATAR, photoOf };
+    techSummary, syncItems, cropOf, cropRect, AUTO_RATIO, themeColor, tint, checks, toText, fromText, cleanHtml, htmlToText, htmlToMd, mdToHtml, fileBase, footerText, fmtDate, headerRows, prodText, newDispo, normDispo, propsList, sceneLists, usesText, noteItems, AVATAR, photoOf };
 });

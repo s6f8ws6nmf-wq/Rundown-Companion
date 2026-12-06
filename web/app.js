@@ -13,7 +13,7 @@
     copy: 'M8 8h11v11H8zM5 16V5h11', grip: 'M9 5h.01M15 5h.01M9 12h.01M15 12h.01M9 19h.01M15 19h.01', trash: 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3', plus: 'M12 5v14M5 12h14', photo: 'M4 6h16v12H4zM4 15l4-4 4 4 3-3 5 5M15 9h.01', crop: 'M7 2v15h15M2 7h15v15', play: 'M9 7v10l8-5z', box: 'M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10', route: 'M6 21a2 2 0 100-4 2 2 0 000 4zM18 7a2 2 0 100-4 2 2 0 000 4zM6 17V9a4 4 0 014-4h6M18 7v8a4 4 0 01-4 4H8', eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 15a3 3 0 100-6 3 3 0 000 6z', eyeoff: 'M3 3l18 18M10.6 6.1A10 10 0 0112 6c6 0 10 6 10 6a17 17 0 01-3 3.5M6.6 6.6C3.9 8.3 2 12 2 12s4 7 10 7a9.6 9.6 0 004.4-1M9.9 9.9a3 3 0 004.2 4.2', fill: 'M4 4h16v16H4zM4 14h16M4 9h16',
     cloud: 'M7 18h10a4 4 0 00.5-8 6 6 0 00-11.5 1.5A3.5 3.5 0 007 18z', user: 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21a8 8 0 0116 0', doc: 'M6 3h9l4 4v14H6zM14 3v5h5',
     film: 'M4 5h16v14H4zM8 5v14M16 5v14M4 9h4M4 15h4M16 9h4M16 15h4', more: 'M5 12h.01M12 12h.01M19 12h.01', open: 'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6', folder: 'M3 6h6l2 2h10v11H3z',
-    import: 'M12 15V3M7 10l5 5 5-5M5 15v4h14v-4', archive: 'M3 5h18v4H3zM5 9v10h14V9M10 13h4',
+    calendar: 'M4 6h16v14H4zM4 10h16M8 3v5M16 3v5', import: 'M12 15V3M7 10l5 5 5-5M5 15v4h14v-4', archive: 'M3 5h18v4H3zM5 9v10h14V9M10 13h4',
   };
   const svg = (n) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${P[n] || ''}"/></svg>`;
   const icons = (root) => (root || document).querySelectorAll('i[data-i]').forEach((i) => { if (!i.firstChild) i.innerHTML = svg(i.dataset.i); });
@@ -210,6 +210,7 @@
     s.append(h('div', { class: 'sgrp' }, 'Scenár'));
     s.append(h('button', { class: 'sv' + (view === 'head' ? ' on' : ''), onclick: () => go('head') }, ico('doc', 'Úvod a hlavička')));
     s.append(h('button', { class: 'sv' + (view === 'people' ? ' on' : ''), onclick: () => go('people') }, ico('user', `Postavy (${doc.people.length})`)));
+    s.append(h('button', { class: 'sv', title: 'Postavy s fotkou zapamätané pre ďalšie scenáre – uložené v iCloude', onclick: () => openDir('people') }, ico('box', 'Adresár postáv')));
     s.append(h('button', { class: 'sv' + (document.body.classList.contains('arc-on') ? ' on' : ''), onclick: () => toggleArc() }, ico('archive', 'Archív relácií')));
     const days = h('div', { class: 'sdays' });
     for (const d of doc.days) {
@@ -366,11 +367,7 @@
       { label: 'Kopírovať deň pre Clauda', fn: () => openClaude(d.id) },
       { label: 'Exportovať iba tento deň (PDF)', fn: () => exportPdf({ day: d.id }) },
       '-',
-      { label: 'Vymazať deň', cls: 'dng', fn: () => {
-        const copy = JSON.stringify(d); doc.days.splice(i, 1); (doc.gone = doc.gone || {})[d.id] = Date.now(); if (!doc.days.length) doc.days.push(RD.newDay('DEŇ 0'));
-        commit(null); go('head');
-        toast(`Deň „${d.label}“ vymazaný.`, { label: 'Vrátiť', fn: () => { delete doc.gone[d.id]; doc.days.splice(i, 0, JSON.parse(copy)); commit(null); go(d.id); } });
-      } },
+      { label: 'Vymazať deň', cls: 'dng', fn: () => removeDay(d, () => go('head')) },
     ]);
   }
 
@@ -1167,37 +1164,64 @@
     load(dir);
   }
 
-  // ---------- header page ----------
-  // termíny natáčania: click the dates in a calendar; sorted dates go to the scenario days in order (DEŇ 0, DEŇ 1…),
-  // more dates than days → new days; dispozície take them from the days
-  let calMonth = null;
-  function termsCalendar(after) {
-    const box = h('div', { class: 'cal' });
-    const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-    const MONTHS = ['január', 'február', 'marec', 'apríl', 'máj', 'jún', 'júl', 'august', 'september', 'október', 'november', 'december'];
+  // production days: name + date from a small pop-up calendar; as many days as you like (they are the days of the scenario)
+  const isoOf = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const MONTHS = ['január', 'február', 'marec', 'apríl', 'máj', 'jún', 'júl', 'august', 'september', 'október', 'november', 'december'];
+  function miniCal(anchor, value, onPick) {
+    document.querySelectorAll('.minical').forEach((m) => m.remove());
+    const used = new Map(doc.days.filter((d) => d.date).map((d) => [d.date, d.label]));
+    const t0 = value ? new Date(value + 'T12:00:00') : (() => { const l = doc.days.map((d) => d.date).filter(Boolean).sort().pop(); return l ? new Date(l + 'T12:00:00') : new Date(); })();
+    let month = new Date(t0.getFullYear(), t0.getMonth(), 1);
+    const box = h('div', { class: 'minical cal', onclick: (e) => e.stopPropagation() });
     const draw = () => {
-      const sel = doc.days.map((d) => d.date).filter(Boolean);
-      if (!calMonth) { const f = sel.slice().sort()[0]; const t = f ? new Date(f + 'T12:00:00') : new Date(); calMonth = new Date(t.getFullYear(), t.getMonth(), 1); }
-      const set = (dates) => {
-        dates = [...new Set(dates)].sort();
-        while (dates.length > doc.days.length) { const last = doc.days[doc.days.length - 1]; const n = /(\d+)\s*$/.exec(last ? last.label : ''); doc.days.push(RD.newDay(n ? last.label.replace(/\d+\s*$/, String(Number(n[1]) + 1)) : 'DEŇ ' + doc.days.length)); }
-        doc.days.forEach((d, i) => { const v = dates[i] || ''; if (d.date !== v) { d.date = v; d.m = Date.now(); } });
-        commit(doc); draw(); if (after) after();
-      };
-      const today = iso(new Date());
-      const grid = h('div', { class: 'calg' }, ['po', 'ut', 'st', 'št', 'pi', 'so', 'ne'].map((w) => h('span', { class: 'cw' }, w)));
-      const first = new Date(calMonth), lead = (first.getDay() + 6) % 7;
-      for (let i = 0; i < lead; i++) grid.append(h('span'));
-      for (let d = new Date(first); d.getMonth() === first.getMonth(); d.setDate(d.getDate() + 1)) {
-        const v = iso(d), on = sel.includes(v), day = doc.days.find((x) => x.date === v);
-        grid.append(h('button', { class: 'cd' + (on ? ' on' : '') + (v === today ? ' today' : '') + (d.getDay() % 6 === 0 ? ' we' : ''), title: day ? day.label : 'Pridať deň natáčania',
-          onclick: () => set(on ? sel.filter((x) => x !== v) : sel.concat(v)) }, String(d.getDate()), day ? h('small', {}, day.label.replace(/^DEŇ\s*/i, 'D')) : null));
-      }
-      const mv = (k) => { calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() + k, 1); draw(); };
       box.innerHTML = '';
-      box.append(h('div', { class: 'calh' }, h('button', { class: 'ib', title: 'Predošlý mesiac', onclick: () => mv(-1) }, '‹'), h('b', {}, `${MONTHS[calMonth.getMonth()]} ${calMonth.getFullYear()}`), h('button', { class: 'ib', title: 'Ďalší mesiac', onclick: () => mv(1) }, '›')), grid,
-        h('div', { class: 'call' }, doc.days.map((d) => h('div', {}, h('b', {}, d.label), ' ', d.date ? RD.fmtDate(d.date) : h('span', { class: 'note-s' }, 'bez dátumu'),
-          d.date ? h('button', { class: 'lnk', title: 'Zrušiť dátum', onclick: () => set(sel.filter((x) => x !== d.date)) }, '×') : null))));
+      const today = isoOf(new Date());
+      const grid = h('div', { class: 'calg' }, ['po', 'ut', 'st', 'št', 'pi', 'so', 'ne'].map((w) => h('span', { class: 'cw' }, w)));
+      const first = new Date(month), lead = (first.getDay() + 6) % 7;
+      for (let k = 0; k < lead; k++) grid.append(h('span'));
+      for (let d = new Date(first); d.getMonth() === first.getMonth(); d.setDate(d.getDate() + 1)) {
+        const v = isoOf(d), lab = used.get(v);
+        grid.append(h('button', { class: 'cd' + (v === value ? ' on' : lab ? ' used' : '') + (v === today ? ' today' : '') + (d.getDay() % 6 === 0 ? ' we' : ''), title: lab || '', onclick: () => { close(); onPick(v); } }, String(d.getDate()), lab ? h('small', {}, lab.replace(/^DEŇ\s*/i, 'D')) : null));
+      }
+      const mv = (k) => { month = new Date(month.getFullYear(), month.getMonth() + k, 1); draw(); };
+      box.append(h('div', { class: 'calh' }, h('button', { class: 'ib', title: 'Predošlý mesiac', onclick: () => mv(-1) }, '‹'), h('b', {}, `${MONTHS[month.getMonth()]} ${month.getFullYear()}`), h('button', { class: 'ib', title: 'Ďalší mesiac', onclick: () => mv(1) }, '›')), grid);
+      if (value) box.append(h('button', { class: 'lnk', onclick: () => { close(); onPick(''); } }, 'Zrušiť dátum'));
+    };
+    const close = () => { box.remove(); document.removeEventListener('click', close); };
+    draw(); document.body.append(box);
+    const r = anchor.getBoundingClientRect();
+    box.style.left = Math.max(6, Math.min(r.left, innerWidth - box.offsetWidth - 6)) + 'px';
+    box.style.top = (r.bottom + box.offsetHeight + 6 > innerHeight ? Math.max(6, r.top - box.offsetHeight - 4) : r.bottom + 4) + 'px';
+    setTimeout(() => document.addEventListener('click', close), 0);
+  }
+  function removeDay(d, after) {
+    const i = doc.days.indexOf(d); if (i < 0) return;
+    const copy = JSON.stringify(d); doc.days.splice(i, 1); (doc.gone = doc.gone || {})[d.id] = Date.now(); if (!doc.days.length) doc.days.push(RD.newDay('DEŇ 0'));
+    commit(null); if (after) after();
+    toast(`Deň „${d.label}“ vymazaný${d.blocks.length ? ` (${d.blocks.length} blokov)` : ''}.`, { label: 'Vrátiť', fn: () => { delete doc.gone[d.id]; doc.days.splice(i, 0, JSON.parse(copy)); commit(null); if (after) after(); else render(); } });
+  }
+  function daysEditor(after) {
+    const box = h('div', { class: 'pdays' });
+    const changed = () => { commit(doc); renderSideSoon(); if (after) after(); };
+    const draw = () => {
+      box.innerHTML = '';
+      doc.days.forEach((d, i) => {
+        const dateBtn = h('button', { class: 'pdate' + (d.date ? '' : ' nodate'), title: 'Vybrať dátum v kalendári', onclick: (e) => { e.stopPropagation(); miniCal(dateBtn, d.date, (v) => { d.date = v; d.m = Date.now(); changed(); draw(); }); } },
+          ico('calendar', d.date ? RD.fmtDate(d.date) : 'vybrať dátum'));
+        box.append(h('div', { class: 'pday' },
+          h('input', { class: 'plab', value: d.label, placeholder: 'DEŇ ' + i, title: 'Označenie dňa', oninput: (e) => { d.label = e.target.value; d.m = Date.now(); commit(doc); renderSideSoon(); } }),
+          h('input', { class: 'ptit', value: d.title, placeholder: 'pomenovanie dňa (napr. INŠTALÁCIA, DIAGNÓZA…)', oninput: (e) => { d.title = e.target.value; d.m = Date.now(); commit(doc); renderSideSoon(); } }),
+          dateBtn,
+          h('button', { class: 'ib', title: 'Vymazať deň' + (d.blocks.length ? ` (aj ${d.blocks.length} blokov – dá sa vrátiť)` : ''), onclick: () => removeDay(d, () => { renderSideSoon(); draw(); if (after) after(); }) }, ico('x'))));
+      });
+      box.append(h('button', { class: 'addsm', onclick: () => {
+        const last = doc.days[doc.days.length - 1]; const n = /(\d+)\s*$/.exec(last ? last.label : '');
+        const nd = RD.newDay(n ? last.label.replace(/\d+\s*$/, String(Number(n[1]) + 1)) : 'DEŇ ' + doc.days.length);
+        const ld = doc.days.map((d) => d.date).filter(Boolean).sort().pop();
+        if (ld) { const t = new Date(ld + 'T12:00:00'); t.setDate(t.getDate() + 1); nd.date = isoOf(t); }
+        doc.days.push(nd); changed(); draw();
+        setTimeout(() => { const l = box.querySelectorAll('.ptit'); if (l.length) l[l.length - 1].focus(); }, 20);
+      } }, ico('plus', 'Pridať výrobný deň')));
     };
     draw();
     return box;
@@ -1222,14 +1246,15 @@
           h('label', {}, 'Päta'), inp(p, 'footer', 'text dole na každej strane (prázdne = názov dokumentu)'),
           h('label', {}, 'Farba hlavičky'), colorPicker(p)))));
     page.append(h('div', { class: 'card' }, h('h3', {}, 'Termíny natáčania'),
-      h('p', { class: 'note-s' }, 'Vyklikajte dni natáčania v kalendári – priradia sa dňom scenára v poradí (DEŇ 0, DEŇ 1…). Dispozície ich prevezmú automaticky.'),
-      termsCalendar(() => renderSideSoon())));
+      h('p', { class: 'note-s' }, 'Výrobné dni scenára – pomenovanie a dátum (ťuknite na dátum, otvorí sa kalendár). Dní môže byť koľko chcete; v exporte sú v riadku VÝROBA a dispozície ich prevezmú automaticky.'),
+      daysEditor()));
     const rows = h('div', {});
     const drawRows = () => {
       rows.innerHTML = '';
       p.header.forEach((r, i) => rows.append(h('div', { class: 'hrow' },
         h('input', { class: 'l', value: r.label, oninput: (e) => { r.label = e.target.value; commit(p); } }),
-        h('input', { value: r.value, placeholder: 'text alebo odkaz; **tučné**, [360° #1](https://…)', oninput: (e) => { r.value = e.target.value; commit(p); } }),
+        /^(V[ÝY]ROBA|TERM[ÍI]N)/i.test(r.label) && RD.prodText(p) ? h('input', { value: RD.prodText(p).replace(/\n/g, ' · '), disabled: true, title: 'Výrobné dni s dátumami – menia sa v časti Termíny natáčania' }) :
+        h('input', { value: r.value, placeholder: /^(V[ÝY]ROBA|TERM[ÍI]N)/i.test(r.label) ? 'v exporte sa vypíšu výrobné dni s dátumami (Termíny natáčania)' : 'text alebo odkaz; **tučné**, [360° #1](https://…)', oninput: (e) => { r.value = e.target.value; commit(p); } }),
         h('button', { class: 'ib', title: 'Odstrániť riadok', onclick: () => { p.header.splice(i, 1); commit(p); drawRows(); } }, ico('x')))));
       rows.append(h('button', { onclick: () => { p.header.push({ label: 'NOVÝ', value: '' }); commit(p); drawRows(); } }, ico('plus', 'Riadok')));
       icons(rows);
@@ -1269,17 +1294,17 @@
   // adresár: štáb (pozícia, meno, telefón) a lokácie (názov, adresa) – pre knižnicu (reláciu); zaškrtnuté „všade“ = pre všetky knižnice a projekty
   // stored in the iCloud folder next to the scenarios: <RELÁCIA>/adresar.json (library) and adresar.json („zapamätať“ = all libraries);
   // the app prefs keep a copy for offline; items carry m (newer wins), deleted ids go to gone {id: ts}
-  const dir = { show: null, at: 0, lib: { crew: [], places: [], gone: {} }, all: { crew: [], places: [], gone: {} } };
+  const dir = { show: null, at: 0, lib: { crew: [], places: [], people: [], gone: {} }, all: { crew: [], places: [], people: [], gone: {} } };
   const dirShow = () => String(doc.show || '').toUpperCase() || '(BEZ RELÁCIE)';
   const dirFile = (scope) => scope === 'all' ? 'adresar.json' : dirShow().replace(/[\/\\:*?"<>|]+/g, '-').replace(/^\.+/, '').trim().slice(0, 80) + '/adresar.json';
   const normA = (a) => String(a || '').toLowerCase().replace(/\s+/g, ' ').trim();
-  const dirFix = (v) => ({ crew: Array.isArray(v && v.crew) ? v.crew.filter((x) => x && x.id) : [], places: Array.isArray(v && v.places) ? v.places.filter((x) => x && x.id) : [], gone: v && v.gone && typeof v.gone === 'object' ? v.gone : {} });
+  const dirFix = (v) => ({ crew: Array.isArray(v && v.crew) ? v.crew.filter((x) => x && x.id) : [], places: Array.isArray(v && v.places) ? v.places.filter((x) => x && x.id) : [], people: Array.isArray(v && v.people) ? v.people.filter((x) => x && x.id) : [], gone: v && v.gone && typeof v.gone === 'object' ? v.gone : {} });
   function dirMerge(a, b) {
     a = dirFix(a); b = dirFix(b);
     const gone = Object.assign({}, a.gone);
     for (const [k, t] of Object.entries(b.gone)) gone[k] = Math.max(gone[k] || 0, t);
     const out = { gone };
-    for (const k of ['crew', 'places']) {
+    for (const k of ['crew', 'places', 'people']) {
       const m = new Map();
       for (const it of a[k].concat(b[k])) { const o = m.get(it.id); if (!o || (it.m || 0) > (o.m || 0)) m.set(it.id, it); }
       out[k] = [...m.values()].filter((it) => !(gone[it.id] && gone[it.id] >= (it.m || 0)));
@@ -1315,11 +1340,11 @@
     }, 800);
   }
   const dirList = (k) => { const out = [...dir.lib[k]]; for (const x of dir.all[k]) if (!out.some((y) => y.id === x.id)) out.push(x); return out.map((x) => Object.assign({}, x, { keep: dir.all[k].some((y) => y.id === x.id) })); };
-  const dirClean = (k, it) => k === 'crew' ? { id: it.id, role: it.role || '', name: it.name || '', phone: it.phone || '', email: it.email || '', m: Date.now() } : { id: it.id, name: it.name || '', addr: it.addr || '', m: Date.now() };
+  const dirClean = (k, it) => k === 'people' ? { id: it.id, name: it.name || '', age: it.age || '', role: it.role || '', desc: it.desc || '', story: it.story || '', hear: it.hear || '', photo: it.photo || '', videos: (it.videos || []).map((v) => ({ id: v.id, kind: 'video', url: v.url, title: v.title || '' })), host: !!it.host, minor: !!it.minor, m: Date.now() } : k === 'crew' ? { id: it.id, role: it.role || '', name: it.name || '', phone: it.phone || '', email: it.email || '', m: Date.now() } : { id: it.id, name: it.name || '', addr: it.addr || '', m: Date.now() };
   // store an edited item into the library directory (and into „zapamätať“ when it is there)
   function dirPut(k, it) {
     const clean = dirClean(k, it);
-    if (k === 'crew' ? !clean.name : !clean.addr) return;
+    if (k === 'places' ? !clean.addr : !clean.name) return;
     for (const L of [dir.lib[k], dir.all[k]]) { const i = L.findIndex((y) => y.id === clean.id); if (i >= 0) L[i] = clean; else if (L === dir.lib[k]) L.push(clean); }
     delete dir.lib.gone[clean.id]; delete dir.all.gone[clean.id];
     dirSave();
@@ -1424,15 +1449,17 @@
             const first = plan.find((d) => d.date); if (first) { const t = new Date(first.date + 'T12:00:00'); t.setDate(t.getDate() + 1); nd.date = t.toISOString().slice(0, 10); }
             D.days.splice(Math.max(1, Math.min(D.days.length, 1)), 0, nd); dcommit(); dispoRedraw(); } }, ico('plus', 'Pridať deň')),
           h('button', { class: doc.dispo.online ? 'on' : '', title: 'Odkaz na dispozície, ktoré sa samé aktualizujú (cez Nextcloud)', onclick: () => openOnline() }, ico('cloud', doc.dispo.online ? 'Online ✓' : 'Online odkaz')),
+          h('button', { title: 'Načítať existujúce dispozície z Excelu (.xlsx) alebo PDF a vypísať ich do tabuľky', onclick: () => importDispo() }, ico('import', 'Import')),
           h('button', { onclick: () => exportDispoPdf() }, ico('export', 'PDF')),
           h('button', { onclick: () => exportDispoXlsx() }, ico('export', 'Excel')))),
       h('p', { class: 'note-s' }, `Dni a program sa berú zo scenára. Pri písaní adresy sa ponúkajú miesta; keď zmeníte adresu odkiaľ alebo kam, km a čas jazdy sa prepočítajú samé (${RDDisp.usesMapy() ? 'Mapy.com' : 'OpenStreetMap; Mapy.com sa dajú zapnúť v Nastaveniach'}) a s nimi aj zraz: začiatok výroby − rezerva − jazda. Ak zadáte zraz ručne, príchod sa vypočíta: zraz + jazda. Všetko sa dá prepísať ručne.`),
       h('div', { class: 'dstatus' }, dispoMsg)));
 
+    if (D.imported) page.append(importedCard(D, plan));
     page.append(h('div', { class: 'card' }, h('h3', {}, 'Hlavička'),
       h('div', { class: 'grid2' },
         h('label', {}, 'Relácia'), fld(D, 'client', 'client', doc.show || 'názov relácie', { remember: true }),
-        h('label', {}, 'Termín'), h('div', {}, termsCalendar(() => dispoRedraw()),
+        h('label', {}, 'Termín'), h('div', {}, daysEditor(() => dispoRedraw()),
           h('details', { class: 'own', open: !!D.terms }, h('summary', { class: 'note-s' }, 'Vlastný text termínu (nepovinné)'), fld(D, 'terms', 'terms', RDDisp.terms(Object.assign({}, doc, { dispo: Object.assign({}, D, { terms: '' }) })) || 'prázdne = podľa kalendára', { area: true }))),
         h('label', {}, 'Miesto natáčania'), placeFld(D, 'placeName', 'placeAddr', 'place', 'názov (napr. REŠTAURÁCIA PRI PIECKE)', 'adresa – ulica a číslo, obec (sem sa jazdí)'),
         h('label', {}, 'Miesto – kontakt'), fld(D, 'placeNote', 'placeNote', 'napr. majiteľka a telefón'),
@@ -1627,6 +1654,75 @@
     dispoAuto();
     return page;
   }
+  // ---------- import of existing dispozície (Excel / PDF) → table + header, štáb, autá, ubytovanie ----------
+  function importDispo(file) {
+    if (!file) {
+      const pick = h('input', { type: 'file', accept: '.xlsx,.xlsm,.xls,.pdf,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel', hidden: true });
+      pick.addEventListener('change', () => { if (pick.files[0]) importDispo(pick.files[0]); pick.remove(); });
+      document.body.append(pick); pick.click(); return;
+    }
+    dispoMsg = `Čítam ${file.name}…`; dispoRedraw();
+    RDDispImport.read(file, (i, n) => { const s = document.querySelector('#main .dstatus'); if (s) s.textContent = `Čítam PDF – strana ${i}/${n}`; }).then((r) => {
+      if (RDDisp.ensure(doc, dispoDefaults())) dcommit();
+      const D = doc.dispo, f = (v) => String(v || '').trim().toLowerCase(), done = [];
+      if (r.client && !D.client) { D.client = r.client; done.push('relácia'); }
+      if (r.placeAddr && !D.placeAddr) { D.placeName = r.placeName; D.placeAddr = r.placeAddr; done.push('miesto'); }
+      else if (r.placeName && !D.placeName) { D.placeName = r.placeName; done.push('miesto'); }
+      if (r.placeNote && !D.placeNote) D.placeNote = r.placeNote;
+      if ((r.base || r.baseName) && !D.base && !D.baseName) { D.baseName = r.baseName; D.base = r.base; done.push('odkiaľ sa vyráža'); }
+      if (r.terms && !D.terms && !RDDisp.terms(doc)) { D.terms = r.terms; done.push('termín'); }
+      let n = 0;
+      for (const c of r.contacts) if (c.name && !D.contacts.some((x) => f(x.name) === f(c.name))) { const e = D.contacts.find((x) => !x.name && !x.phone && f(x.role) === f(c.role)); if (e) Object.assign(e, c); else D.contacts.push(c); n++; }
+      if (n) done.push(`${n} kontaktov`); n = 0;
+      for (const c of r.crew) if (c.name && !D.crew.some((x) => f(x.name) === f(c.name))) { const it = { id: RD.rid('c'), role: c.role, name: c.name, phone: c.phone, email: c.email }; D.crew.push(it); dirPut('crew', it); n++; }
+      if (n) done.push(`${n} členov štábu`); n = 0;
+      for (const c of r.cars) if ((c.name || c.plate) && !D.cars.some((x) => f(x.name) === f(c.name) && f(x.plate) === f(c.plate))) { const drv = D.crew.find((x) => c.driverName && f(x.name) === f(c.driverName)); D.cars.push({ id: RD.rid('a'), name: c.name, plate: c.plate, seats: c.seats, driver: drv ? drv.id : '' }); n++; }
+      if (n) done.push(`${n} áut`); n = 0;
+      for (const c of r.hotels) if (c.name && !D.hotels.some((x) => f(x.name) === f(c.name))) { D.hotels.push({ id: RD.rid('h'), name: c.name, addr: c.addr, note: c.note }); n++; }
+      if (n) done.push(`${n} ubytovaní`);
+      D.imported = { name: r.name, at: Date.now(), days: r.days.map((d) => ({ id: RD.rid('i'), label: d.label, date: d.date, rows: d.rows.map((x) => ({ id: RD.rid('r'), time: x.time, text: x.text, sub: x.sub, who: x.who })) })) };
+      dcommit(); rememberDispo();
+      const rows = r.days.reduce((a, d) => a + d.rows.length, 0);
+      dispoMsg = `Importované z „${r.name}“: ${r.days.length} dní, ${rows} riadkov programu` + (done.length ? '; doplnené: ' + done.join(', ') : '') + '.';
+      dispoRedraw(true);
+      setTimeout(() => { const c = document.querySelector('#main .dimp'); if (c) c.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 60);
+    }).catch((e) => { dispoMsg = 'Import zlyhal: ' + e.message; dispoRedraw(true); toast(dispoMsg); });
+  }
+  function importedCard(D, plan) {
+    const I = D.imported;
+    const card = h('div', { class: 'card dimp' }, h('div', { class: 'dbar' }, h('h3', {}, 'Importované dispozície'),
+      h('div', { class: 'mbtns' },
+        h('button', { title: 'Načítať iný súbor', onclick: () => importDispo() }, ico('import', 'Iný súbor')),
+        h('button', { class: 'dng', title: 'Odstrániť importovanú tabuľku (doplnené údaje v hlavičke a štábe ostanú)', onclick: () => { const old = D.imported; D.imported = null; dcommit(); dispoRedraw(); toast('Importovaná tabuľka odstránená.', { label: 'Vrátiť', fn: () => { D.imported = old; dcommit(); dispoRedraw(); } }); } }, ico('trash', 'Odstrániť')))),
+      h('p', { class: 'note-s' }, `Zo súboru „${I.name}“. Riadky môžete upraviť; tlačidlom „Vložiť do dňa“ sa deň prenesie do dispozícií ako vlastné riadky (ostanú tu aj naďalej). Prázdne polia hlavičky, kontakty, štáb, autá a ubytovanie sa doplnili samé.`));
+    I.days.forEach((d, di) => {
+      const k = 'imp' + di;
+      const target = plan.find((p) => d.date && p.date === d.date);
+      const sel = h('select', { 'data-k': k + 'tg' }, plan.map((p, i) => h('option', { value: String(i), selected: p === target }, `${p.label}${p.title ? ' – ' + p.title : ''}${p.date ? ' (' + RD.fmtDate(p.date) + ')' : ''}`)),
+        h('option', { value: 'new', selected: !target }, 'nový deň (mimo scenára)'));
+      const put = () => {
+        const v = sel.value; let x;
+        if (v === 'new') { x = { id: RD.rid('x'), dayId: '', label: d.label || 'DEŇ', date: d.date, start: '', end: '', departs: [], ret: false, retName: '', retTo: '', retRoute: null, rows: [], who: {}, hide: [], lodging: [], m: 0, stay: {} };
+          const at = D.days.findIndex((y) => { const pd = plan.find((p) => p.x === y); return d.date && pd && pd.date && pd.date > d.date; }); D.days.splice(at < 0 ? D.days.length : at, 0, x); }
+        else x = plan[Number(v)].x;
+        for (const r of d.rows) x.rows.push({ id: RD.rid('r'), after: v === 'new' ? '' : 'end', time: RDDisp.toMin(r.time) != null ? r.time : '', text: [RDDisp.toMin(r.time) == null && r.time ? r.time : '', r.text, r.sub].filter(Boolean).join('\n'), who: r.who, shade: false });
+        dcommit(); dispoRedraw(); toast(`Vložené: ${d.rows.length} riadkov do „${v === 'new' ? x.label : plan[Number(v)].label}“.`);
+      };
+      const tb = h('table', { class: 'dtab' }, h('thead', {}, h('tr', {}, h('th', {}, 'čas'), h('th', {}, 'Výkon'), h('th', {}, 'Zodpovedný'), h('th', {}))));
+      const body = h('tbody', {});
+      d.rows.forEach((r, ri) => body.append(h('tr', { class: 'own' },
+        h('td', {}, h('input', { 'data-k': k + 'r' + ri + 't', class: 'tm', value: r.time, placeholder: 'hh:mm', oninput: (e) => { r.time = e.target.value; dcommit(); } })),
+        h('td', {}, h('textarea', { 'data-k': k + 'r' + ri + 'x', rows: String(Math.min(6, 1 + (r.sub ? r.sub.split('\n').length : 0))), value: [r.text, r.sub].filter(Boolean).join('\n'), oninput: (e) => { const l = e.target.value.split('\n'); r.text = l[0]; r.sub = l.slice(1).join('\n'); dcommit(); } })),
+        h('td', {}, h('textarea', { 'data-k': k + 'r' + ri + 'w', rows: '1', value: r.who, oninput: (e) => { r.who = e.target.value; dcommit(); } })),
+        h('td', { class: 'act' }, h('button', { class: 'ib', title: 'Odstrániť riadok', onclick: () => { d.rows.splice(ri, 1); dcommit(); dispoRedraw(); } }, ico('x'))))));
+      body.append(h('tr', { class: 'addrow' }, h('td', { colspan: '4' }, h('button', { class: 'ib', title: 'Pridať riadok', onclick: () => { d.rows.push({ id: RD.rid('r'), time: '', text: '', sub: '', who: '' }); dcommit(); dispoRedraw(); } }, ico('plus')))));
+      tb.append(body);
+      card.append(h('div', { class: 'dsec dimph' }, h('input', { 'data-k': k + 'l', class: 'dimpl', value: d.label, oninput: (e) => { d.label = e.target.value; dcommit(); } }), h('span', { class: 'note-s' }, d.date ? RD.fmtDate(d.date) : '')),
+        tb, h('div', { class: 'two dimpput' }, h('span', { class: 'note-s' }, 'Vložiť do dňa'), sel, h('button', { onclick: put }, ico('plus', 'Vložiť'))));
+    });
+    if (!I.days.length) card.append(h('p', { class: 'note-s' }, 'V súbore som nenašiel tabuľku programu (čas · výkon · zodpovedný) – načítali sa iba údaje hlavičky a štábu.'));
+    return card;
+  }
   async function exportDispoPdf() {
     if (RDDisp.ensure(doc, dispoDefaults())) dcommit();
     toast('Pripravujem dispozície (PDF)…');
@@ -1635,11 +1731,30 @@
     catch (e) { toast('PDF zlyhalo: ' + e.message); }
   }
   // adresár knižnice: štáb a lokácie (úprava, „všade“, mazanie)
-  async function openDir() {
+  async function openDir(only) {
     await dirLoad(true);
     const body = h('div', { class: 'dispo dirdlg' });
+    // characters: photo (click = change), name, role, age, short description, „zapamätať“ = all libraries
+    const drawPeople = () => {
+      const L = dirList('people'), box = h('div', { class: 'dlist' });
+      L.forEach((it) => {
+        const ph = h('button', { class: 'dph', title: 'Fotka – kliknite pre zmenu', onclick: () => pickPhotos((l) => { it.photo = l[0].thumb; dirPut('people', it); for (const q of doc.people) if (q.id === it.id) { q.photo = it.photo; commit(doc, { side: false }); } draw(); }, 'postava_' + it.name) }, h('img', { src: it.photo || RD.AVATAR }));
+        box.append(h('div', { class: 'drowN dppl', style: 'grid-template-columns:44px 1fr 1fr 60px auto auto' }, ph,
+          h('input', { value: it.name || '', placeholder: 'meno', oninput: (e) => { it.name = e.target.value; dirPut('people', it); } }),
+          h('input', { value: it.role || '', placeholder: it.minor ? 'vedľajšia postava' : 'rola', oninput: (e) => { it.role = e.target.value; dirPut('people', it); } }),
+          h('input', { value: it.age || '', placeholder: 'vek', oninput: (e) => { it.age = e.target.value; dirPut('people', it); } }),
+          h('label', { class: 'chk keep', title: 'Ponúknuť aj v ďalších knižniciach a projektoch' }, h('input', { type: 'checkbox', checked: it.keep, onchange: (e) => { dirKeep('people', it, e.target.checked); it.keep = e.target.checked; } }), ' zapamätať'),
+          h('button', { class: 'ib', title: 'Odstrániť z adresára (v scenároch ostáva)', onclick: () => { dirDrop('people', it.id); draw(); } }, ico('x'))));
+      });
+      if (!L.length) box.append(h('p', { class: 'note-s' }, 'Adresár postáv je prázdny – v časti Postavy zaškrtnite pri postave „Zapamätať do adresára postáv“.'));
+      const inDoc = doc.people.filter((q) => q.name && !L.some((x) => x.id === q.id));
+      if (inDoc.length) box.append(h('select', { class: 'dpick', onchange: (e) => { const v = e.target.value; for (const q of v === '*' ? inDoc : [inDoc[Number(v)]].filter(Boolean)) dirPut('people', q); draw(); } },
+        h('option', { value: '' }, `Pridať postavu z tohto scenára (${inDoc.length})…`), inDoc.length > 1 ? h('option', { value: '*' }, 'všetky') : null, inDoc.map((q, i) => h('option', { value: String(i) }, q.name + (q.role ? ' – ' + q.role : '')))));
+      body.append(h('div', { class: 'card' }, h('h3', {}, 'Postavy'), box));
+    };
     const draw = () => {
       body.innerHTML = '';
+      if (only === 'people') { drawPeople(); icons(body); return; }
       for (const [k, title, cols, empty] of [['crew', 'Štáb', [['role', 'pozícia', '1fr'], ['name', 'meno', '1.2fr'], ['phone', 'telefón', '1fr'], ['email', 'e-mail', '1.2fr']], 'Adresár štábu je prázdny – členov pridáte v dispozíciách (Štáb).'],
         ['places', 'Lokácie (adresy)', [['name', 'názov', '1fr'], ['addr', 'adresa', '1.6fr']], 'Zatiaľ žiadne – adresy sa sem zapíšu samé, keď ich vyplníte v dispozíciách.']]) {
         const L = dirList(k), box = h('div', { class: 'dlist' });
@@ -1653,8 +1768,10 @@
       icons(body);
     };
     draw();
-    dialog(`Adresár – ${dir.show}`, h('div', {}, h('p', { class: 'note-s' }, 'Štáb a lokácie tejto knižnice (relácie) – uložené v iCloude v priečinku relácie (adresar.json), na Macu aj iPhone rovnaké. Zaškrtnuté „zapamätať“ sa ponúkajú aj v iných knižniciach a projektoch.'), body,
-      h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: () => { closeDialog(); if (view === 'dispo') dispoRedraw(); } }, 'Hotovo'))));
+    dialog(only === 'people' ? `Adresár postáv – ${dir.show}` : `Adresár – ${dir.show}`, h('div', {}, h('p', { class: 'note-s' }, only === 'people'
+      ? 'Postavy tejto knižnice (relácie) s fotkou, popisom a videami – uložené v iCloude (adresar.json), na Macu aj iPhone rovnaké. Do scenára ich pridáte v časti Postavy (Pridať z adresára). Zaškrtnuté „zapamätať“ sa ponúkajú aj v iných knižniciach.'
+      : 'Štáb a lokácie tejto knižnice (relácie) – uložené v iCloude v priečinku relácie (adresar.json), na Macu aj iPhone rovnaké. Zaškrtnuté „zapamätať“ sa ponúkajú aj v iných knižniciach a projektoch.'), body,
+      h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: () => { closeDialog(); if (view === 'dispo') dispoRedraw(); if (view === 'people') renderMain(); } }, 'Hotovo'))), only === 'people');
   }
   // ---------- online dispozície: PDF in Nextcloud under a fixed name + public link; re-uploaded after changes ----------
   const onlineName = () => RDDisp.fileBase(doc).replace(/_\d{8}_\d{4}$/, '') + '.pdf';
@@ -1778,13 +1895,35 @@
     const l = rememberedHosts();
     p.people = l && l.length ? l.map((q) => Object.assign(newPerson(), q, { id: RD.rid('p') })) : [newPerson({ name: 'MODERÁTOR', role: 'moderátor', host: true })];
   }
+  // adresár postáv: a person ticked „do adresára“ is stored (with photo) in the library's adresar.json; edits in the scenario update it
+  const inPplDir = (q) => dirList('people').some((x) => x.id === q.id);
+  const pplDirT = {};
+  function pplDirSoon(q) { if (!dir.show || !inPplDir(q)) return; clearTimeout(pplDirT[q.id]); pplDirT[q.id] = setTimeout(() => dirPut('people', q), 800); }
+  function pplDirChk(q, small) {
+    return h('label', { class: 'chk' + (small ? ' keep' : ''), title: 'Zapamätať postavu (aj s fotkou a videami) v adresári postáv – pridáte ju do ďalšieho scenára' },
+      h('input', { type: 'checkbox', checked: inPplDir(q), onchange: (e) => {
+        if (e.target.checked) { if (!q.name) { e.target.checked = false; toast('Najprv vyplňte meno.'); return; } dirPut('people', q); toast(`${q.name} je v adresári postáv knižnice ${dir.show}.`); }
+        else dirDrop('people', q.id);
+      } }), small ? ' zapamätať' : 'Zapamätať do adresára postáv');
+  }
+  function pplDirPick(minor) {
+    const free = dirList('people').filter((x) => !!x.minor === minor && x.name && !doc.people.some((q) => q.id === x.id));
+    if (!free.length) return h('button', { title: 'Adresár postáv tejto knižnice', onclick: () => openDir('people') }, ico('box', 'Adresár postáv'));
+    return h('select', { class: 'dpick', onchange: (e) => {
+      const v = e.target.value; const pick = v === '*' ? free : [free[Number(v)]].filter(Boolean);
+      for (const x of pick) { const q = newPerson(JSON.parse(JSON.stringify(x))); delete q.keep; delete q.m; q.minor = minor; doc.people.push(q); }
+      commit(doc); renderMain(); toast(pick.length === 1 ? `Pridaná postava ${pick[0].name}.` : `Pridaných ${pick.length} postáv.`);
+    } }, h('option', { value: '' }, `Pridať z adresára (${free.length})…`), free.length > 1 ? h('option', { value: '*' }, 'všetky') : null,
+      free.map((x, i) => h('option', { value: String(i) }, x.name + (x.role ? ' – ' + x.role : '') + (x.keep ? '  ★' : ''))));
+  }
   function viewPeople() {
     const page = h('div', { class: 'page head' });
+    if (!dir.show || dir.show !== dirShow()) dirLoad().then((c) => { if (c && view === 'people') renderMain(); });
     const grid = h('div', { class: 'ppl' });
     doc.people.forEach((q, i) => {
       if (q.minor) return;
-      const ch = () => { commit(doc, { side: false }); if (q.host) saveHostsSoon(); };
-      const ph = h('div', { class: 'ph', title: 'Kliknite pre fotku – alebo ju sem pretiahnite / vložte ⌘V', onclick: () => pickPhotos((l) => { q.photo = l[0].thumb; commit(doc); if (q.host) saveHosts(); renderMain(); }, 'postava_' + q.name) });
+      const ch = () => { commit(doc, { side: false }); if (q.host) saveHostsSoon(); pplDirSoon(q); };
+      const ph = h('div', { class: 'ph', title: 'Kliknite pre fotku – alebo ju sem pretiahnite / vložte ⌘V', onclick: () => pickPhotos((l) => { q.photo = l[0].thumb; commit(doc); if (q.host) saveHosts(); pplDirSoon(q); renderMain(); }, 'postava_' + q.name) });
       if (q.photo) ph.append(h('img', { src: q.photo })); else ph.append(h('img', { src: RD.AVATAR, class: 'avatar' }), h('span', { class: 'phhint' }, 'pridať fotku'));
       ph.addEventListener('dragover', (e) => { if (hasImageFiles(e.dataTransfer)) { e.preventDefault(); ph.classList.add('dropping'); } });
       ph.addEventListener('dragleave', () => ph.classList.remove('dropping'));
@@ -1793,11 +1932,11 @@
       const vids = h('div', { class: 'vids' });
       const drawVids = () => {
         vids.innerHTML = '';
-        const plays = h('div', { class: 'plays' });
-        q.videos.forEach((v, k) => plays.append(h('span', { class: 'playw' },
-          h('a', { class: 'play', href: v.url, onclick: openLink, title: (v.title ? v.title + ' – ' : '') + v.url }, ico('play')),
-          h('button', { class: 'x', title: 'Odstrániť video', onclick: () => { q.videos.splice(k, 1); ch(); drawVids(); drawBadge(); } }, '×'))));
-        if (q.videos.length) vids.append(plays);
+        // every video = one row: play, its name (editable), remove; as many videos as you like
+        q.videos.forEach((v, k) => vids.append(h('div', { class: 'vrow' },
+          h('a', { class: 'play sm', href: v.url, onclick: openLink, title: 'Prehrať – ' + v.url }, ico('play')),
+          h('input', { class: 'vt', value: v.title || '', placeholder: `Video ${k + 1}`, title: v.url, oninput: (e) => { v.title = e.target.value; ch(); } }),
+          h('button', { class: 'ib', title: 'Odstrániť video', onclick: () => { const old = q.videos.splice(k, 1)[0]; ch(); drawVids(); drawBadge(); toast('Video odstránené.', { label: 'Vrátiť', fn: () => { q.videos.splice(k, 0, old); ch(); drawVids(); drawBadge(); } }); } }, ico('x')))));
         const addV = (list) => { for (const m of list) q.videos.push({ id: RD.rid('m'), kind: 'video', url: m.url, title: m.title || '' }); ch(); drawVids(); drawBadge(); };
         const vf = h('input', { type: 'file', accept: 'video/*', hidden: true, onchange: async () => {
           const f = vf.files[0]; if (!f) return;
@@ -1810,7 +1949,7 @@
             { label: 'Odkaz na video (YouTube, Vimeo, Nextcloud…)', fn: async () => { const r = await ask('Video – ' + (q.name || 'postava'), [{ label: 'Adresa', ph: 'https://…' }, { label: 'Názov (voliteľné)', ph: 'napr. ukážka z kuchyne' }]); if (r && r[0]) addV([{ url: /^https?:/i.test(r[0]) ? r[0] : 'https://' + r[0], title: r[1] }]); } },
             { label: 'Z Nextcloudu…', fn: () => openNextcloud({ name: 'video_' + q.name, onLinks: addV }) },
             { label: 'Nahrať video do Nextcloudu…', fn: () => vf.click() },
-          ]) }, ico('film', 'Video'))));
+          ]) }, ico('plus', q.videos.length ? 'Ďalšie video' : 'Video'))));
         icons(vids);
       };
       // red play on the photo = the first video
@@ -1822,7 +1961,7 @@
       };
       drawVids(); drawBadge();
       grid.append(h('div', { class: 'person' + (q.absent ? ' abs' : '') + (q.host ? ' host' : ''), 'data-id': q.id }, ph,
-        h('div', { class: 'nm' }, h('input', { class: 'n', value: q.name, placeholder: 'MENO', oninput: (e) => { q.name = e.target.value; commit(doc); if (q.host) saveHostsSoon(); } }),
+        h('div', { class: 'nm' }, h('input', { class: 'n', value: q.name, placeholder: 'MENO', oninput: (e) => { q.name = e.target.value; commit(doc); if (q.host) saveHostsSoon(); pplDirSoon(q); } }),
           h('input', { class: 'a', value: q.age, placeholder: 'vek', oninput: (e) => { q.age = e.target.value; ch(); } })),
         h('div', { class: 'body' },
           h('input', { value: q.role, placeholder: 'rola – majiteľka, kuchár…', oninput: (e) => { q.role = e.target.value; ch(); } }),
@@ -1831,28 +1970,31 @@
           h('div', { class: 'hear' }, h('div', { class: 'lab' }, 'Potrebujeme počuť'),
             rt(q.hear || '<ul><li><br></li></ul>', (v) => { q.hear = v; ch(); }, 'otázky – odrážky')),
           vids,
-          h('label', { class: 'chk', title: 'Moderátor sa zapamätá aj s fotkou a objaví sa v každom novom scenári tejto relácie' }, h('input', { type: 'checkbox', checked: q.host, onchange: (e) => { q.host = e.target.checked; commit(doc); saveHosts(); renderMain(); toast(q.host ? `${q.name || 'Moderátor'} sa objaví v každom novom scenári relácie ${doc.show}.` : 'Už sa nebude pridávať do nových scenárov.'); } }), 'Zapamätať do ďalšieho scenára'),
+          h('label', { class: 'chk', title: 'Moderátor sa zapamätá aj s fotkou a objaví sa v každom novom scenári tejto relácie' }, h('input', { type: 'checkbox', checked: q.host, onchange: (e) => { q.host = e.target.checked; commit(doc); saveHosts(); renderMain(); toast(q.host ? `${q.name || 'Moderátor'} sa objaví v každom novom scenári relácie ${doc.show}.` : 'Už sa nebude pridávať do nových scenárov.'); } }), 'Automaticky v každom novom scenári'),
+          pplDirChk(q),
           h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: q.absent, onchange: (e) => { q.absent = e.target.checked; commit(doc); renderMain(); } }), 'NEÚČINKUJE'),
           h('div', { style: 'display:flex;gap:4px' },
             h('button', { title: 'Doľava', onclick: () => { if (i > 0) { doc.people.splice(i - 1, 0, doc.people.splice(i, 1)[0]); commit(doc); renderMain(); } } }, ico('up')),
-            h('button', { class: 'dng', title: 'Vymazať postavu', onclick: () => { const c = doc.people.splice(i, 1)[0]; commit(doc); if (c.host) saveHosts(); renderMain(); toast(`Vymazaná postava ${c.name}`, { label: 'Vrátiť', fn: () => { doc.people.splice(i, 0, c); commit(doc); if (c.host) saveHosts(); renderMain(); } }); } }, ico('trash'))))));
+            h('button', { class: 'dng', title: 'Vymazať postavu', onclick: () => { const c = doc.people.splice(i, 1)[0]; (doc.gone = doc.gone || {})[c.id] = Date.now(); commit(doc); if (c.host) saveHosts(); renderMain(); toast(`Vymazaná postava ${c.name}`, { label: 'Vrátiť', fn: () => { delete doc.gone[c.id]; doc.people.splice(i, 0, c); commit(doc); if (c.host) saveHosts(); renderMain(); } }); } }, ico('trash'))))));
     });
     page.append(h('div', { class: 'card' }, h('h3', {}, 'Postavy'), grid,
       h('div', { class: 'mbtns' },
         h('button', { class: 'pri', onclick: () => { doc.people.push(newPerson()); commit(doc); renderMain(); setTimeout(() => { const l = document.querySelectorAll('.person .n'); l[l.length - 1].focus(); }, 20); } }, ico('plus', 'Pridať postavu')),
-        doc.people.some((q) => q.host) ? null : h('button', { onclick: () => { doc.people.push(newPerson({ name: 'MODERÁTOR', role: 'moderátor', host: true })); commit(doc); saveHosts(); renderMain(); } }, ico('user', 'Pridať moderátora')))));
+        doc.people.some((q) => q.host) ? null : h('button', { onclick: () => { doc.people.push(newPerson({ name: 'MODERÁTOR', role: 'moderátor', host: true })); commit(doc); saveHosts(); renderMain(); } }, ico('user', 'Pridať moderátora')),
+        pplDirPick(false))));
     // vedľajšie postavy: only name + description, no photo; in rows; they are in the scene chips like everyone else
     const minor = h('div', { class: 'minors' });
     doc.people.forEach((q, i) => {
       if (!q.minor) return;
       minor.append(h('div', { class: 'minor' + (q.absent ? ' abs' : '') },
-        h('input', { class: 'n', value: q.name, placeholder: 'NÁZOV / MENO', oninput: (e) => { q.name = e.target.value; commit(doc); } }),
-        rt(q.desc, (v) => { q.desc = v; commit(doc, { side: false }); }, 'popis – kto to je, kedy príde…'),
+        h('input', { class: 'n', value: q.name, placeholder: 'NÁZOV / MENO', oninput: (e) => { q.name = e.target.value; commit(doc); pplDirSoon(q); } }),
+        rt(q.desc, (v) => { q.desc = v; commit(doc, { side: false }); pplDirSoon(q); }, 'popis – kto to je, kedy príde…'),
+        pplDirChk(q, true),
         h('button', { class: 'ib', title: 'Presunúť medzi hlavné postavy (s fotkou)', onclick: () => { q.minor = false; commit(doc); renderMain(); } }, ico('up')),
-        h('button', { class: 'ib dng', title: 'Vymazať', onclick: () => { const c = doc.people.splice(i, 1)[0]; commit(doc); renderMain(); toast(`Vymazaná postava ${c.name}`, { label: 'Vrátiť', fn: () => { doc.people.splice(i, 0, c); commit(doc); renderMain(); } }); } }, ico('trash'))));
+        h('button', { class: 'ib dng', title: 'Vymazať', onclick: () => { const c = doc.people.splice(i, 1)[0]; (doc.gone = doc.gone || {})[c.id] = Date.now(); commit(doc); renderMain(); toast(`Vymazaná postava ${c.name}`, { label: 'Vrátiť', fn: () => { delete doc.gone[c.id]; doc.people.splice(i, 0, c); commit(doc); renderMain(); } }); } }, ico('trash'))));
     });
     page.append(h('div', { class: 'card' }, h('h3', {}, 'Vedľajšie postavy'), minor,
-      h('div', { class: 'mbtns' }, h('button', { onclick: () => { doc.people.push(newPerson({ minor: true })); commit(doc); renderMain(); setTimeout(() => { const l = document.querySelectorAll('.minor .n'); if (l.length) l[l.length - 1].focus(); }, 20); } }, ico('plus', 'Pridať vedľajšiu postavu')))));
+      h('div', { class: 'mbtns' }, h('button', { onclick: () => { doc.people.push(newPerson({ minor: true })); commit(doc); renderMain(); setTimeout(() => { const l = document.querySelectorAll('.minor .n'); if (l.length) l[l.length - 1].focus(); }, 20); } }, ico('plus', 'Pridať vedľajšiu postavu')), pplDirPick(true))));
     page.append(h('div', { class: 'card' }, h('h3', {}, 'Ďalšie postavy (hostia, experti, novinári…)'), rt(doc.peopleNote, (v) => { doc.peopleNote = v; commit(doc, { side: false }); }, 'NAĎA KAČERA – marketingový špecialista Deň 2 …', 'box')));
     return page;
   }
@@ -2259,19 +2401,56 @@
 
   // ---------- export ----------
   const hasLogs = () => doc.days.some((d) => d.blocks.some((b) => (b.log && b.log.length) || b.prod));
+  // export: first what (scenár / jeden deň / dispozície / kópia), then the format
   function openExport() {
     const logs = h('input', { type: 'checkbox', checked: hasLogs() });
-    const opt = () => ({ logs: logs.checked });
-    dialog('Export', h('div', {},
-      h('div', { class: 'exp' },
-        h('button', { onclick: () => { closeDialog(); exportPdf(opt()); } }, h('b', {}, 'PDF'), h('small', {}, 'Na čítanie a zdieľanie – ako scenár v prílohe')),
-        h('button', { onclick: () => { closeDialog(); exportDocx(opt()); } }, h('b', {}, 'Word (.docx) / Pages'), h('small', {}, 'Otvoríte v Pages alebo Worde a upravíte')),
-        h('button', { onclick: () => { closeDialog(); exportDispoPdf(); } }, h('b', {}, 'Dispozície – PDF'), h('small', {}, 'Zraz, presuny, program dňa, ubytovanie')),
-        h('button', { onclick: () => { closeDialog(); exportDispoXlsx(); } }, h('b', {}, 'Dispozície – Excel'), h('small', {}, 'Tabuľka .xlsx na ďalšie úpravy')),
-        h('button', { onclick: () => { closeDialog(); Host.exportFile({ name: RD.fileBase(doc) + '.rundown', text: RD.serialize(doc), mime: 'application/json' }); } }, h('b', {}, 'Súbor pre TC Logger (.rundown)'), h('small', {}, 'Kópia scenára – TC Logger ho natiahne a loguje po scénach')),
-        h('button', { onclick: () => { closeDialog(); Host.exportFile({ name: RD.fileBase(doc) + '.txt', text: RD.toText(doc, opt()), mime: 'text/plain' }); } }, h('b', {}, 'Text (.txt)'), h('small', {}, 'Čitateľný text – aj pre Clauda'))),
-      h('label', { class: 'chk', style: 'display:flex;gap:8px;margin-top:12px' }, logs, 'Pridať logy a poznámky z výroby (z TC Loggera)'),
-      h('p', { class: 'note-s', style: 'margin-top:8px' }, `Názov súboru: ${RD.fileBase(doc)}.…`)));
+    const opt = (o) => Object.assign({ logs: logs.checked }, o || {});
+    const big = (title, sub, fn) => h('button', { onclick: fn }, h('b', {}, title), h('small', {}, sub));
+    const back = () => h('button', { class: 'lnk', style: 'margin-top:12px', onclick: step1 }, '‹ Späť – vybrať, čo exportujem');
+    const done = (fn) => () => { closeDialog(); fn(); };
+    function step1() {
+      const cur = curDay();
+      dialog('Export – čo exportujete?', h('div', {}, h('div', { class: 'exp' },
+        big('Scenár', 'Celý scenár – hlavička, postavy, všetky dni', () => step2('scenar')),
+        big('Jeden deň scenára', cur ? `Napr. ${cur.label}${cur.title ? ' – ' + cur.title : ''}` : 'Vyberiete deň', () => step2('den')),
+        big('Dispozície', 'Zraz, presuny, program dňa, štáb, ubytovanie, výpisy', () => step2('dispo')),
+        big('Kópia súboru', 'Pre TC Logger (.rundown) alebo text pre Clauda (.txt)', () => step2('subor'))),
+        h('p', { class: 'note-s', style: 'margin-top:8px' }, `Názov súboru: ${RD.fileBase(doc)}.…`)));
+    }
+    function step2(what) {
+      const body = h('div', {});
+      if (what === 'scenar' || what === 'den') {
+        let daySel = null;
+        if (what === 'den') { const cur = curDay(); daySel = h('select', {}, doc.days.map((d) => h('option', { value: d.id, selected: cur ? cur.id === d.id : false }, `${d.label}${d.title ? ' – ' + d.title : ''}${d.date ? ' (' + RD.fmtDate(d.date) + ')' : ''}`))); body.append(h('div', { class: 'two', style: 'margin-bottom:10px' }, h('span', { class: 'note-s' }, 'Deň'), daySel)); }
+        const o = () => opt(daySel ? { day: daySel.value } : {});
+        body.append(h('div', { class: 'exp' },
+          big('PDF', 'Na čítanie a zdieľanie – odkazy ostanú klikateľné', done(() => exportPdf(o()))),
+          big('Word (.docx) / Pages', 'Otvoríte v Pages alebo Worde a upravíte', done(() => exportDocx(o())))),
+          h('label', { class: 'chk', style: 'display:flex;gap:8px;margin-top:12px' }, logs, 'Pridať logy a poznámky z výroby (z TC Loggera)'));
+      } else if (what === 'dispo') {
+        body.append(h('div', { class: 'exp' },
+          big('PDF', 'Dispozície na rozoslanie štábu', done(exportDispoPdf)),
+          big('Excel (.xlsx)', 'Tabuľka na ďalšie úpravy', done(exportDispoXlsx)),
+          big('Online odkaz', 'Stále aktuálne PDF cez Nextcloud', done(() => { go('dispo'); setTimeout(openOnline, 50); }))));
+      } else {
+        body.append(h('div', { class: 'exp' },
+          big('Súbor pre TC Logger (.rundown)', 'Kópia scenára – TC Logger z nej načíta scény', done(() => Host.exportFile({ name: RD.fileBase(doc) + '.rundown', text: RD.serialize(doc), mime: 'application/json' }))),
+          big('Text (.txt)', 'Čitateľný text – aj pre Clauda', done(() => Host.exportFile({ name: RD.fileBase(doc) + '.txt', text: RD.toText(doc, opt()), mime: 'text/plain' })))),
+          h('label', { class: 'chk', style: 'display:flex;gap:8px;margin-top:12px' }, logs, 'Pridať logy a poznámky z výroby (z TC Loggera)'));
+      }
+      body.append(back());
+      dialog({ scenar: 'Export – scenár', den: 'Export – jeden deň', dispo: 'Export – dispozície', subor: 'Export – kópia súboru' }[what], body);
+    }
+    step1();
+  }
+  // import: first what and where (scenár do tohto scenára / do archívu, alebo dispozície do tejto relácie)
+  function askImport(file) {
+    const xl = file && /\.(xlsx|xlsm|xls)$/i.test(file.name);
+    const big = (title, sub, fn, off) => h('button', { onclick: fn, disabled: !!off }, h('b', {}, title), h('small', {}, sub));
+    dialog('Import – čo a kam importujete?', h('div', {}, file ? h('p', { class: 'note-s' }, `Súbor: ${file.name}`) : null, h('div', { class: 'exp' },
+      big('Scenár → do tohto scenára', 'Scény a postavy z PDF, Wordu, Pages, textu – pridajú sa sem (dni s rovnakým názvom sa doplnia)', () => openImport(file || null), xl),
+      big('Starý scenár → do archívu', 'Minulá relácia ako vzor pre ďalšie scenáre', () => openImport(file || null, 'archive'), xl),
+      big('Dispozície → do Dispozícií', 'Existujúce dispozície z Excelu (.xlsx) alebo PDF – vypíšu sa do tabuľky, doplní sa hlavička a štáb', () => { closeDialog(); go('dispo'); setTimeout(() => importDispo(file || null), 60); }))));
   }
   async function exportPdf(opts) {
     toast('Pripravujem PDF…');
@@ -2480,10 +2659,10 @@
   $('btnCheck').addEventListener('click', openCheck);
   $('btnClaude').addEventListener('click', () => openClaude(curDay() ? curDay().id : ''));
   $('btnExport').addEventListener('click', openExport);
-  $('btnImport').addEventListener('click', () => openImport());
+  $('btnImport').addEventListener('click', () => askImport());
   // drop a document anywhere on the window
   document.addEventListener('dragover', (e) => { if (e.dataTransfer && [...e.dataTransfer.types].includes('Files')) e.preventDefault(); });
-  document.addEventListener('drop', (e) => { const f = e.dataTransfer && e.dataTransfer.files[0]; if (!f || e.target.closest('.drop')) return; e.preventDefault(); if (/\.(pdf|docx|pages|txt|md|rtf|rundown|json)$/i.test(f.name)) openImport(f); });
+  document.addEventListener('drop', (e) => { const f = e.dataTransfer && e.dataTransfer.files[0]; if (!f || e.target.closest('.drop')) return; e.preventDefault(); if (/\.(pdf|docx|pages|txt|md|rtf|rundown|json|xlsx|xlsm)$/i.test(f.name)) askImport(f); });
   $('btnSettings').addEventListener('click', openSettings);
   if (Host.kind === 'remote') document.body.classList.add('remote');
   if (Host.shareCreate) { $('btnShare').hidden = false; $('btnShare').addEventListener('click', () => openShare()); }
@@ -2499,7 +2678,7 @@
 
   // commands from the native menu (Mac) / toolbar (iOS)
   const CMD = { check: openCheck, claude: () => openClaude(curDay() ? curDay().id : ''), export: openExport, pdf: () => exportPdf({ logs: hasLogs() }), docx: () => exportDocx({ logs: hasLogs() }),
-    settings: openSettings, undo, addDay, import: () => openImport(), archive: () => toggleArc(true), projects: () => go('projects'),
+    settings: openSettings, undo, addDay, import: () => askImport(), archive: () => toggleArc(true), projects: () => go('projects'),
     undoSmart: () => { const a = document.activeElement; if (a && (a.isContentEditable || /^(INPUT|TEXTAREA)$/.test(a.tagName))) document.execCommand('undo'); else undo(); }, head: () => go('head'), people: () => go('people'), save,
     addScene: () => { const d = curDay() || doc.days[0]; go(d.id); insertBlock(d, d.blocks.length, 'scene'); } };
   Host.on('menu', (name) => { if (CMD[name]) CMD[name](); });

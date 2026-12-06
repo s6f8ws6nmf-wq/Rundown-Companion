@@ -92,6 +92,23 @@
   else if (ios) {
     Host = { kind: 'ios' };
     for (const k of ['load', 'save', 'exportFile', 'exportPdf', 'http', 'openUrl', 'prefGet', 'prefSet', 'copy', 'paste', 'close', 'archiveList', 'archiveRead', 'archiveSave', 'archivePick', 'sharedRead', 'sharedWrite', 'renderPdf']) Host[k] = (a) => iosCall(k, a || {});
+    // iOS prints PDFs with UIPrintPageRenderer, which drops links: every <a href> gets two invisible markers,
+    // PDFMaker finds them in the finished PDF and puts link annotations there
+    const markLinks = (html) => {
+      const links = [], stack = []; let n = 0;
+      const out = String(html || '').replace(/<a\b[^>]*>|<\/a\s*>/gi, (m) => {
+        if (m[1] !== '/') {
+          const href = ((/\shref\s*=\s*"([^"]*)"/i.exec(m) || /\shref\s*=\s*'([^']*)'/i.exec(m) || [])[1] || '').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'");
+          if (!/^(https?:|mailto:|tel:)/i.test(href)) { stack.push(0); return m; }
+          const id = ++n; stack.push(id); links.push({ id, url: href });
+          return m + `<span class="rdlm">qzS${id}q</span>`;
+        }
+        const id = stack.pop(); return id ? `<span class="rdlm">qzE${id}q</span>` + m : m;
+      });
+      const css = '<style>.rdlm{font-size:1px!important;line-height:1px!important;color:rgba(255,255,255,.02)!important;letter-spacing:0!important;word-spacing:0!important;font-weight:normal!important;display:inline!important}</style>';
+      return { html: /<\/head>/i.test(out) ? out.replace(/<\/head>/i, css + '</head>') : css + out, links };
+    };
+    for (const k of ['exportPdf', 'renderPdf']) Host[k] = (a) => { a = a || {}; const r = markLinks(a.html); return iosCall(k, Object.assign({}, a, { html: r.html, links: r.links })); };
     const listeners = {};
     Host.on = (ev, fn) => { (listeners[ev] = listeners[ev] || []).push(fn); };
     Host._emit = (ev, data) => { for (const fn of listeners[ev] || []) fn(data); };

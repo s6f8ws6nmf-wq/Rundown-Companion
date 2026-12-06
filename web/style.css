@@ -592,8 +592,8 @@ a.play svg path{fill:currentColor}
 .playw .x{position:absolute;top:-6px;right:-8px;padding:0 5px;font-size:10px;line-height:15px;border-radius:20px;display:none}
 .playw:hover .x{display:block}
 .person .ph{position:relative}
-a.play.onph{position:absolute;right:8px;bottom:8px;width:38px;height:38px}
-a.play.onph svg{width:21px;height:21px}
+a.play.onph{position:absolute;right:8px;bottom:8px;width:30px;height:30px}
+a.play.onph svg{width:16px;height:16px}
 #fmt{padding:2px;border-radius:10px;gap:1px}
 #fmt button{min-width:28px;padding:3px 6px}
 body.fmt-on .rt:focus{padding-bottom:22px}
@@ -697,3 +697,31 @@ details.own{margin-top:8px}details.own summary{cursor:pointer}
 .sugg .si b{font-size:13px}.sugg .si small{font-size:12px;color:var(--mut)}
 .sugg .sfoot{font-size:10.5px;color:var(--faint);text-align:right;padding:3px 8px}
 .sgrp{font-size:10px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:var(--faint);padding:10px 10px 3px}
+/* imported dispozície (Excel / PDF) */
+.dispo .dimp .dtab textarea{width:100%;resize:vertical;min-height:30px;font:inherit}
+.dispo .dimp .dtab td:nth-child(3) textarea{width:100%}
+.dispo .dimph{display:flex;align-items:center;gap:10px;text-transform:none;letter-spacing:0}
+.dispo .dimph .dimpl{font-weight:700;font-size:13px;text-transform:uppercase;flex:1;min-width:0}
+.dispo .dimpput{margin:8px 0 4px;align-items:center}
+.dispo .dimpput select{max-width:320px}
+/* production days (header + dispozície): name + date from a pop-up calendar */
+.pdays{display:flex;flex-direction:column;gap:6px}
+.pday{display:grid;grid-template-columns:90px 1fr auto auto;gap:6px;align-items:center}
+.pday .plab{font-weight:700;text-transform:uppercase}
+.pday .pdate{white-space:nowrap;min-width:170px;justify-content:flex-start}
+.pday .pdate.nodate{color:var(--mut)}
+.pdays .addsm{align-self:flex-start;margin-top:2px}
+.minical{position:fixed;z-index:60;width:290px;padding:10px;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.18)}
+.minical .cd{min-height:32px}
+.minical .cd.used{background:var(--chip, rgba(120,120,140,.12))}
+.minical .lnk{margin-top:6px}
+@media (max-width:620px){.pday{grid-template-columns:70px 1fr auto}.pday .pdate{grid-column:1/3;min-width:0}}
+/* videos of a person: one row each */
+.vrow{display:grid;grid-template-columns:auto 1fr auto;gap:6px;align-items:center;margin:4px 0}
+a.play.sm{width:24px;height:24px;box-shadow:none}
+a.play.sm svg{width:13px;height:13px}
+.vrow .vt{min-width:0;font-size:13px;padding:5px 8px}
+/* adresár postáv */
+.dppl{align-items:center}
+.dppl .dph{width:40px;height:40px;padding:0;border-radius:50%;overflow:hidden;border:1px solid var(--line)}
+.dppl .dph img{width:100%;height:100%;object-fit:cover;display:block}

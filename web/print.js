@@ -139,7 +139,7 @@
   const cellVal = (v) => (/<[a-z]/i.test(v) ? v : RD.mdToHtml(v).replace(/^<div>|<\/div>$/g, '').replace(/<\/div><div>/g, '<br>'));
 
   function header(p) {
-    const rows = p.header.filter((r) => r.value || r.label);
+    const rows = RD.headerRows(p).filter((r) => r.value || r.label);
     const qrUrl = p.qr || ((p.header.find((r) => /PREZENT/i.test(r.label)) || {}).value || '').trim();
     const qr = /^https?:/.test(qrUrl) ? qrSvg(qrUrl) : '';
     let h = '<table class="hdr">';
@@ -186,7 +186,7 @@
       const withDesc = p.people.filter((q) => q.desc || q.story || q.absent || q.hear);
       if (withDesc.length) {
         h += '<div class="pdesc">';
-        for (const q of withDesc) h += `<div class="p ${q.absent ? 'abs' : ''}"><b class="n">${esc(q.name.toUpperCase())}${q.age ? ` (${esc(q.age)})` : ''}${q.role ? ' – ' + esc(q.role) : ''}</b>${(q.videos || []).map((v, i) => ` <a class="vlink" href="${esc(v.url)}">▶ VIDEO${q.videos.length > 1 ? ' ' + (i + 1) : ''}</a>`).join('')}<div class="d">${q.desc}</div>${q.story ? `<div class="r">POZNÁMKA: ${esc(q.story)}</div>` : ''}${q.hear && RD.htmlToText(q.hear).trim() ? `<div class="hear"><b>POTREBUJEME POČUŤ:</b>${q.hear}</div>` : ''}${q.absent ? '<div class="r">NEBUDE ÚČINKOVAŤ</div>' : ''}</div>`;
+        for (const q of withDesc) h += `<div class="p ${q.absent ? 'abs' : ''}"><b class="n">${esc(q.name.toUpperCase())}${q.age ? ` (${esc(q.age)})` : ''}${q.role ? ' – ' + esc(q.role) : ''}</b>${(q.videos || []).map((v, i) => ` <a class="vlink" href="${esc(v.url)}">▶ ${esc(v.title || 'VIDEO' + (q.videos.length > 1 ? ' ' + (i + 1) : ''))}</a>`).join('')}<div class="d">${q.desc}</div>${q.story ? `<div class="r">POZNÁMKA: ${esc(q.story)}</div>` : ''}${q.hear && RD.htmlToText(q.hear).trim() ? `<div class="hear"><b>POTREBUJEME POČUŤ:</b>${q.hear}</div>` : ''}${q.absent ? '<div class="r">NEBUDE ÚČINKOVAŤ</div>' : ''}</div>`;
         h += '</div>';
       }
     }

@@ -427,5 +427,5 @@
     return { name, kind: 'Text', text };
   }
 
-  root.RDImport = { read, unzip, pdfLayout, layoutToProject };
+  root.RDImport = { read, unzip, pdfLayout, layoutToProject, loadPdfjs };
 })(typeof self !== 'undefined' ? self : this);

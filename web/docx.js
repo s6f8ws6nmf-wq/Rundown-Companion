@@ -155,7 +155,8 @@
     hrows.push(row([cell(C1, para(logo ? drawing(logo, C1 - 240, 1300) : '', { align: 'center', after: 0 }), { fill: NAVY, vAlign: 'center' }),
       cell(C2 + C3, para(run(p.show, { b: true, color: LIGHT, sz: 30 }) + run('   ' + RD.epCode(p), { b: true, color: LIGHT, sz: 20 }), { align: 'center', after: 0 }) + para(run(p.title, { b: true, color: 'FFFFFF', sz: 46 }), { align: 'center', after: 0, line: 240 }), { span: 2, fill: NAVY, vAlign: 'center' })]));
     if (p.tagline) hrows.push(row([cell(W, para(run(p.tagline, { b: true, sz: 22 }), { align: 'center', after: 0 }), { span: 3 })]));
-    const main = p.header.filter((r) => !/360/.test(r.label)), wide = p.header.filter((r) => /360/.test(r.label));
+    const HR = RD.headerRows(p);
+    const main = HR.filter((r) => !/360/.test(r.label)), wide = HR.filter((r) => /360/.test(r.label));
     const qrUrl = p.qr || ((p.header.find((r) => /PREZENT/i.test(r.label)) || {}).value || '').trim();
     let qrImg = null;
     if (/^https?:/.test(qrUrl) && typeof qrcode !== 'undefined') { try { const q = qrcode(0, 'M'); q.addData(unescape(encodeURIComponent(qrUrl))); q.make(); qrImg = await prepImage(q.createDataURL(6, 0), 0, true); } catch (_) {} }
@@ -210,6 +211,7 @@
         if (withDesc.length) {
           const half = Math.ceil(withDesc.length / 2), cw2 = Math.floor(W / 2);
           const col = (list) => list.map((q) => para(run(q.name.toUpperCase() + (q.age ? ` (${q.age})` : '') + (q.role ? ' – ' + q.role : ''), { b: true, s: q.absent }), { after: 20, keepNext: true }) +
+            ((q.videos || []).length ? para(q.videos.map((v, i) => `<w:hyperlink r:id="${relLink(v.url)}">${run('▶ ' + (v.title || 'VIDEO' + (q.videos.length > 1 ? ' ' + (i + 1) : '')), { sz: 16, link: true })}</w:hyperlink>`).join(run('   ', { sz: 16 })), { after: 40, keepNext: true }) : '') +
             rich(q.desc, { s: q.absent, sz: 18 }) + (q.story ? para(run('POZNÁMKA: ', { red: true, b: true, sz: 18 }) + run(q.story, { red: true, b: true, sz: 18 }), { after: 120 }) : '') + (q.hear && RD.htmlToText(q.hear).trim() ? para(run('POTREBUJEME POČUŤ:', { b: true, sz: 15, color: NAVY }), { before: 40, after: 0, keepNext: true }) + rich(q.hear, { sz: 17 }) : '') + (q.absent ? para(run('NEBUDE ÚČINKOVAŤ', { red: true, b: true, sz: 18 }), { after: 120 }) : para('', { after: 80 }))).join('');
           body.push(table([cw2, W - cw2], [row([cell(cw2, col(withDesc.slice(0, half)), { fill: 'F4F5F7' }), cell(W - cw2, col(withDesc.slice(half)) || para(''), { fill: 'F4F5F7' })])]));
         }
