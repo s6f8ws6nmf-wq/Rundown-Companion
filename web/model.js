@@ -240,7 +240,7 @@
     return {
       client: S(x.client, 200), terms: S(x.terms, 1000), placeName: S(x.placeName, 200), placeAddr: S(x.placeAddr, 300), placeNote: S(x.placeNote, 500),
       contacts: arr(x.contacts).filter((c) => c && typeof c === 'object').map((c) => ({ role: S(c.role, 60), name: S(c.name, 120), phone: S(c.phone, 60), email: S(c.email, 160) })),
-      crew: arr(x.crew).filter((c) => c && typeof c === 'object').map((c) => ({ id: S(c.id, 64) || rid('c'), name: S(c.name, 120), role: S(c.role, 120), phone: S(c.phone, 60) })),
+      crew: arr(x.crew).filter((c) => c && typeof c === 'object').map((c) => ({ id: S(c.id, 64) || rid('c'), name: S(c.name, 120), role: S(c.role, 120), phone: S(c.phone, 60), email: S(c.email, 160) })),
       cars: arr(x.cars).filter((c) => c && typeof c === 'object').map((c) => ({ id: S(c.id, 64) || rid('a'), name: S(c.name, 120), plate: S(c.plate, 30), seats: S(String(c.seats == null ? '' : c.seats), 4), driver: S(c.driver, 64) })),
       hotels: arr(x.hotels).filter((c) => c && typeof c === 'object').map((c) => ({ id: S(c.id, 64) || rid('h'), name: S(c.name, 160), addr: S(c.addr, 300), note: S(c.note, 300) })),
       notice: typeof x.notice === 'string' ? S(x.notice, 4000) : d0.notice, lists: { people: !(x.lists && x.lists.people === false), pp: !(x.lists && x.lists.pp === false), props: !(x.lists && x.lists.props === false) }, baseName: S(x.baseName, 120), base: S(x.base, 300), reserve: x.reserve == null ? 15 : Math.min(240, num(x.reserve)),

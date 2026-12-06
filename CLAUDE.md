@@ -19,7 +19,9 @@ macOS 11.7 Big Sur → Electron 32.3.3. iPhone/iPad iOS 16+, sideload cez Sidelo
   odchod `car` + `crew[]` → vyráža sa z hotela, kde spali (rôzne hotely = `mixed` POZOR); `lodgingOf` zoskupí `stay` podľa hotela. Trasy: Nominatim (1 req/s, User-Agent) + OSRM, cache v localStorage `rd.geo`/`rd.route`;
   v cloude sú tieto hosty blokované → testovať s mock `Host.http`.
   Voliteľne Mapy.com (bezplatný kľúč, pref `mapy`, `RDDisp.setMapyKey`; geocode + routing `api.mapy.com/v1`, pri chybe kvóty späť na OSM).
-  Google Mapy nie (vyžadujú kartu). Ručný zraz → príchod = zraz + jazda (`late` = meškanie oproti začiatku − rezerva).
+  Našepkávač adries `RDDisp.suggest` (Mapy.com `/v1/suggest`, bez kľúča Photon photon.komoot.io – OSM, Nominatim na to nesmie) →
+  `attachSuggest` pri poliach s `o.place`; `dispoRedraw` počas písania do takého poľa čaká na blur (inak zavrie ponuku).
+  Pref `mapy` = {key, use: 'osm'|'mapy'}. Google Mapy nie (vyžadujú kartu). Ručný zraz → príchod = zraz + jazda (`late` = meškanie oproti začiatku − rezerva).
   Adresár: pref `dir.<RELÁCIA>` {crew[{id,role,name,phone}], places[{id,name,addr}]} + `dirAll` („všade“) – `dirLoad/dirPut/dirKeep/dirPlace`, `openDir()`. Export `html()` (PDF) a `xlsx()` (cez `RDDocx.zip`).
 - PP a rekvizity = riadky „PP: …“ / „REKVIZITY: …“ v poznámke scény (`RD.noteItems`, `RD.sceneLists` aj postavy zo scén, `RD.usesText`),
   výpisy na konci dispozícií (`RDDisp.listsOf`, `D.lists`). Staré `p.props` sa pri načítaní presunú do poznámky scény.

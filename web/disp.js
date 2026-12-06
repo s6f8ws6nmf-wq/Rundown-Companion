@@ -218,6 +218,52 @@
     if (r.status !== 200 || j.length == null) throw new Error(`Mapy.com: trasu ${from} → ${to} sa nepodarilo vypočítať.`);
     return { km: Math.round(j.length / 1000), min: Math.ceil(j.duration / 60), approx: !!(a.approx || b.approx), src: 'mapy', a, b };
   }
+  // našepkávač: places and addresses while typing (Mapy.com suggest; needs the key)
+  // without Mapy.com: Photon (komoot) – OpenStreetMap search made for typing, free, no key
+  async function suggestOsm(q) {
+    const r = await Host.http({ url: `https://photon.komoot.io/api/?limit=6&lat=48.7&lon=19.5&q=${encodeURIComponent(q)}`, headers: { Accept: 'application/json', 'User-Agent': 'RundownCompanion/1 (scenario editor)' } });
+    if (r.status !== 200) return [];
+    let j = {}; try { j = JSON.parse(r.text); } catch (_) {}
+    const cache = store('rd.geo');
+    const out = (j.features || []).map((f) => {
+      const o = f.properties || {}, c = (f.geometry || {}).coordinates || [];
+      const town = o.city || o.town || o.village || o.district || '';
+      const street = o.street ? o.street + (o.housenumber ? ' ' + o.housenumber : '') : o.housenumber ? (town + ' ' + o.housenumber) : '';
+      const isPlace = /^(city|town|village|district|county|state|country|locality)$/.test(o.type || '') && !o.street;
+      const name = isPlace ? '' : o.name && o.name !== street ? o.name : '';
+      const tz = town ? (o.postcode ? o.postcode + ' ' : '') + town : '';
+      const addr = [street, tz].filter(Boolean).join(', ') || [o.name, o.county || o.state].filter(Boolean).join(', ');
+      const res = { name, addr, label: (o.name || street || town) + ([o.name ? town : '', o.county || o.state, o.country !== 'Slovensko' && o.country !== 'Slovakia' ? o.country : ''].filter(Boolean).length ? ' – ' + [o.name ? town : '', o.county || o.state, o.country !== 'Slovensko' && o.country !== 'Slovakia' ? o.country : ''].filter(Boolean).join(', ') : ''), kind: o.osm_value || '' };
+      if (c.length === 2) cache[norm(addr)] = { lat: c[1], lon: c[0], name: res.label, approx: false };
+      return res;
+    }).filter((x) => x.addr);
+    keep('rd.geo', cache);
+    return out;
+  }
+  async function suggest(q) {
+    if (String(q || '').trim().length < 3) return [];
+    if (!mapyKey) return suggestOsm(q);
+    const r = await Host.http({ url: `https://api.mapy.com/v1/suggest?lang=sk&limit=6&query=${encodeURIComponent(q)}&apikey=${encodeURIComponent(mapyKey)}`, headers: { Accept: 'application/json' } });
+    if (r.status !== 200) return [];
+    let j = {}; try { j = JSON.parse(r.text); } catch (_) {}
+    const cache = store('rd.geo');
+    const out = (j.items || []).map((it) => {
+      const rs = it.regionalStructure || [];
+      const part = (t) => (rs.find((x) => x.type === t) || {}).name || '';
+      const street = part('regional.address') || [part('regional.street'), ''].join('').trim();
+      const town = part('regional.municipality_part') && part('regional.municipality') !== part('regional.municipality_part') ? part('regional.municipality_part') + ', ' + part('regional.municipality') : part('regional.municipality');
+      const poi = /^poi/.test(it.type || '');
+      const first = poi ? street : (it.name || street);
+      const tz = town ? (it.zip ? it.zip + ' ' : '') + town : '';
+      let addr = [first, tz && first !== town ? tz : ''].filter(Boolean).join(', ');
+      if (!addr) addr = [it.name, it.location].filter(Boolean).join(', ');
+      const o = { name: poi ? it.name : '', addr, label: it.name + (it.location ? ' – ' + it.location : ''), kind: it.label || '' };
+      if (it.position) cache['m|' + norm(addr)] = { lat: it.position.lat, lon: it.position.lon, name: o.label, approx: false };
+      return o;
+    });
+    keep('rd.geo', cache);
+    return out;
+  }
   // link to show the route in Mapy.com (no key needed)
   async function mapsUrl(from, to) {
     const ga = await geocode(from).catch(() => null), gb = await geocode(to).catch(() => null);
@@ -304,7 +350,7 @@
     }
     h += `</table>`;
     const crew = D.crew.filter((c) => c.name);
-    if (crew.length) h += `<table class="info lst"><tr><th colspan="3">ŠTÁB</th></tr>${crew.map((c) => `<tr><td class="c">${esc(c.role)}</td><td class="c"><b>${esc(c.name)}</b></td><td class="c">${esc(c.phone)}</td></tr>`).join('')}</table>`;
+    if (crew.length) h += `<table class="info lst"><tr><th colspan="3">ŠTÁB</th></tr>${crew.map((c) => `<tr><td class="c">${esc(c.role)}</td><td class="c"><b>${esc(c.name)}</b></td><td class="c">${esc(c.phone)}${c.email ? '<br>' + esc(c.email) : ''}</td></tr>`).join('')}</table>`;
     const cars = D.cars.filter((c) => c.name || c.plate);
     if (cars.length) h += `<table class="info lst"><tr><th colspan="4">AUTÁ</th></tr>${cars.map((c) => `<tr><td class="c"><b>${esc(c.name)}</b></td><td class="c">${esc(c.plate)}</td><td class="c">${c.seats ? esc(c.seats) + ' miest' : ''}</td><td class="c">${c.driver ? 'vodič: ' + esc(crewName(D, c.driver)) : ''}</td></tr>`).join('')}</table>`;
     const hotels = D.hotels.filter((x) => x.name || x.addr);
@@ -347,7 +393,7 @@
     let lastRole = null;
     for (const c of D.contacts.filter((c) => c.name || c.phone || c.email)) { put(() => cell('A', c.role && c.role !== lastRole ? c.role + ':' : '', 2) + cell('B', c.name, 13) + cell('C', c.phone, 13) + cell('D', c.email, 3)); lastRole = c.role; }
     const crewL = D.crew.filter((c) => c.name), carsL = D.cars.filter((c) => c.name || c.plate), hotL = D.hotels.filter((x) => x.name || x.addr);
-    if (crewL.length) { put(() => ''); full('ŠTÁB', 5); for (const c of crewL) put(() => cell('A', c.role, 3) + cell('B', '', 3) + cell('C', c.name, 9) + cell('D', c.phone, 13)); }
+    if (crewL.length) { put(() => ''); full('ŠTÁB', 5); for (const c of crewL) put(() => cell('A', c.role, 3) + cell('B', '', 3) + cell('C', c.name, 9) + cell('D', [c.phone, c.email].filter(Boolean).join('\n'), 13), c.phone && c.email ? 32 : 0); }
     if (carsL.length) { put(() => ''); full('AUTÁ', 5); for (const c of carsL) put(() => cell('A', c.name, 9) + cell('B', c.seats ? c.seats + ' miest' : '', 13) + cell('C', c.plate, 3) + cell('D', c.driver ? 'vodič: ' + crewName(D, c.driver) : '', 3)); }
     if (hotL.length) { put(() => ''); full('UBYTOVANIE', 5); for (const x of hotL) put(() => cell('A', x.name, 9) + cell('B', '', 3) + cell('C', x.addr, 3) + cell('D', x.note, 3)); }
     if (D.notice.trim()) { put(() => ''); full(D.notice.trim(), 4, 15 * Math.ceil(D.notice.length / 95 + 1)); }
@@ -396,5 +442,5 @@
       { name: 'xl/_rels/workbook.xml.rels', data: wbRels }, { name: 'xl/styles.xml', data: styles }, { name: 'xl/worksheets/sheet1.xml', data: sheet }]);
   }
 
-  root.RDDisp = { listsOf, setMapyKey: (k) => { mapyKey = String(k || '').trim(); }, usesMapy: () => !!mapyKey, mapsUrl, lodgingOf, crewName, ensure, sync, plan, terms, title, fileBase, html, xlsx, geocode, route, updateRoutes, routeKey, toMin, fmt, dur, travel };
+  root.RDDisp = { suggest, listsOf, setMapyKey: (k) => { mapyKey = String(k || '').trim(); }, usesMapy: () => !!mapyKey, mapsUrl, lodgingOf, crewName, ensure, sync, plan, terms, title, fileBase, html, xlsx, geocode, route, updateRoutes, routeKey, toMin, fmt, dur, travel };
 })(typeof window !== 'undefined' ? window : globalThis);

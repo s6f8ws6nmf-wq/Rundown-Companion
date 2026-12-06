@@ -1247,12 +1247,12 @@
   const dirList = (k) => { const out = [...dir.lib[k]]; for (const x of dir.all[k]) if (!out.some((y) => y.id === x.id)) out.push(x); return out.map((x) => Object.assign({}, x, { keep: dir.all[k].some((y) => y.id === x.id) })); };
   // store an edited item into the library directory (and into „všade“ when it is there)
   function dirPut(k, it) {
-    const clean = k === 'crew' ? { id: it.id, role: it.role || '', name: it.name || '', phone: it.phone || '' } : { id: it.id, name: it.name || '', addr: it.addr || '' };
+    const clean = k === 'crew' ? { id: it.id, role: it.role || '', name: it.name || '', phone: it.phone || '', email: it.email || '' } : { id: it.id, name: it.name || '', addr: it.addr || '' };
     if (k === 'crew' ? !clean.name : !clean.addr) return;
     for (const L of [dir.lib[k], dir.all[k]]) { const i = L.findIndex((y) => y.id === clean.id); if (i >= 0) L[i] = clean; else if (L === dir.lib[k]) L.push(clean); }
     dirSave();
   }
-  function dirKeep(k, it, on) { const L = dir.all[k], i = L.findIndex((y) => y.id === it.id); if (on && i < 0) { dirPut(k, it); L.push(k === 'crew' ? { id: it.id, role: it.role || '', name: it.name || '', phone: it.phone || '' } : { id: it.id, name: it.name || '', addr: it.addr || '' }); } if (!on && i >= 0) L.splice(i, 1); dirSave(); }
+  function dirKeep(k, it, on) { const L = dir.all[k], i = L.findIndex((y) => y.id === it.id); if (on && i < 0) { dirPut(k, it); L.push(k === 'crew' ? { id: it.id, role: it.role || '', name: it.name || '', phone: it.phone || '', email: it.email || '' } : { id: it.id, name: it.name || '', addr: it.addr || '' }); } if (!on && i >= 0) L.splice(i, 1); dirSave(); }
   function dirPlace(name, addr) {
     if (!normA(addr)) return;
     const hit = dirList('places').find((x) => normA(x.addr) === normA(addr));
@@ -1262,9 +1262,12 @@
   const dcommit = () => { doc.dispo.m = Date.now(); commit(doc, { side: false }); };
   const normTime = (v) => { v = String(v || '').trim().replace('.', ':'); if (/^\d{3,4}$/.test(v)) v = v.slice(0, -2) + ':' + v.slice(-2); const m = /^(\d{1,2}):(\d{2})$/.exec(v); return m && Number(m[1]) < 24 && Number(m[2]) < 60 ? `${Number(m[1])}:${m[2]}` : ''; };
   // re-draw after a change, keep the scroll and the focused field
-  function dispoRedraw() {
+  function dispoRedraw(force) {
     setTimeout(() => {
       if (view !== 'dispo') return;
+      // while typing an address (suggestions open), wait until the field is left – a redraw would close them
+      const fa = document.activeElement;
+      if (!force && fa && fa._sg && fa.closest && fa.closest('#main')) { if (!fa._pend) { fa._pend = true; fa.addEventListener('blur', () => dispoRedraw(true), { once: true }); } return; }
       const a = document.activeElement, k = a && a.dataset ? a.dataset.k : '', st = $('main').scrollTop;
       renderMain(); $('main').scrollTop = st;
       if (k) { const n = document.querySelector(`#main [data-k="${CSS.escape(k)}"]`); if (n) n.focus(); }
@@ -1286,6 +1289,28 @@
     clearTimeout(dispoAutoT);
     dispoAutoT = setTimeout(() => { if (view === 'dispo' && !dispoRouting && RDDisp.plan(doc).some((d) => d.needsRet || d.departs.some((g) => g.needsRoute))) dispoRoutes(false); }, 1500);
   }
+  // dropdown under an address field: Mapy.com suggestions while typing (debounced)
+  function attachSuggest(inp, onPick) {
+    if (inp._sg) return; inp._sg = true;
+    let t = null, box = null, items = [], cur = -1, seq = 0;
+    const close = () => { if (box) box.remove(); box = null; };
+    const show = () => {
+      close(); if (!items.length || document.activeElement !== inp) return;
+      const r = inp.getBoundingClientRect();
+      box = h('div', { class: 'sugg', style: `left:${r.left}px;top:${r.bottom + 2}px;width:${Math.max(r.width, 300)}px` },
+        items.map((it, i) => h('div', { class: 'si' + (i === cur ? ' on' : ''), onmousedown: (e) => { e.preventDefault(); close(); items = []; onPick(it); } }, h('b', {}, it.label), h('small', {}, it.addr))),
+        h('div', { class: 'sfoot' }, RDDisp.usesMapy() ? 'Mapy.com' : '© OpenStreetMap (Photon)'));
+      document.body.append(box);
+    };
+    inp.addEventListener('input', () => { clearTimeout(t); const q = inp.value; const my = ++seq; t = setTimeout(async () => { try { const l = await RDDisp.suggest(q); if (my === seq) { items = l; cur = -1; show(); } } catch (_) {} }, 350); });
+    inp.addEventListener('keydown', (e) => {
+      if (!box) return;
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); cur = (cur + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length; show(); }
+      else if (e.key === 'Enter' && cur >= 0) { e.preventDefault(); const it = items[cur]; close(); items = []; onPick(it); }
+      else if (e.key === 'Escape') close();
+    });
+    inp.addEventListener('blur', () => setTimeout(close, 150));
+  }
   function viewDispo() {
     if (RDDisp.ensure(doc, dispoDefaults())) { doc.dispo.m = Date.now(); commit(doc, { side: false }); }
     const D = doc.dispo;
@@ -1296,7 +1321,8 @@
       o = o || {};
       const tag = o.area ? 'textarea' : 'input';
       return h(tag, Object.assign({ 'data-k': k, value: obj[key] == null ? '' : String(obj[key]), placeholder: ph || '', class: o.cls || '',
-        oninput: (e) => { obj[key] = o.num ? Number(e.target.value) || 0 : e.target.value; if (o.touch) o.touch(); dcommit(); if (o.remember) rememberDispo(); if (o.place) dispoAuto(); },
+        oninput: (e) => { obj[key] = o.num ? Number(e.target.value) || 0 : e.target.value; if (o.touch) o.touch(); dcommit(); if (o.remember) rememberDispo(); },
+        onfocus: (e) => { if (o.place) attachSuggest(e.target, (it) => { const [nk, ak] = o.place; if (it.name && (key === nk || !obj[nk])) obj[nk] = it.name; obj[ak] = it.addr; if (o.touch) o.touch(); dcommit(); dirPlace(obj[nk], obj[ak]); if (o.remember) rememberDispo(); dispoRedraw(true); dispoAuto(); }); },
         onchange: (e) => { if (o.time) { const t = normTime(e.target.value); obj[key] = t; e.target.value = t; if (o.touch) o.touch(); dcommit(); } if (o.place) dirPlace(obj[o.place[0]], obj[o.place[1]]); if (o.after) o.after(); dispoRedraw(); dispoAuto(); } }, o.attrs || {}));
     };
     // name + address with a pick from the library's locations (adresár); a new address is remembered there
@@ -1321,7 +1347,7 @@
             D.days.splice(Math.max(1, Math.min(D.days.length, 1)), 0, nd); dcommit(); dispoRedraw(); } }, ico('plus', 'Pridať deň')),
           h('button', { onclick: () => exportDispoPdf() }, ico('export', 'PDF')),
           h('button', { onclick: () => exportDispoXlsx() }, ico('export', 'Excel')))),
-      h('p', { class: 'note-s' }, `Dni a program sa berú zo scenára. Keď zmeníte adresu odkiaľ alebo kam, km a čas jazdy sa prepočítajú samé (${RDDisp.usesMapy() ? 'Mapy.com' : 'OpenStreetMap – presnejšie Mapy.com zapnete v Nastaveniach'}) a s nimi aj zraz: začiatok výroby − rezerva − jazda. Ak zadáte zraz ručne, príchod sa vypočíta: zraz + jazda. Všetko sa dá prepísať ručne.`),
+      h('p', { class: 'note-s' }, `Dni a program sa berú zo scenára. Pri písaní adresy sa ponúkajú miesta; keď zmeníte adresu odkiaľ alebo kam, km a čas jazdy sa prepočítajú samé (${RDDisp.usesMapy() ? 'Mapy.com' : 'OpenStreetMap; Mapy.com sa dajú zapnúť v Nastaveniach'}) a s nimi aj zraz: začiatok výroby − rezerva − jazda. Ak zadáte zraz ručne, príchod sa vypočíta: zraz + jazda. Všetko sa dá prepísať ručne.`),
       h('div', { class: 'dstatus' }, dispoMsg)));
 
     page.append(h('div', { class: 'card' }, h('h3', {}, 'Hlavička'),
@@ -1356,18 +1382,18 @@
       const kept = (c) => dir.all.crew.some((y) => y.id === c.id);
       D.crew.forEach((c, i) => {
         const o = { after: () => dirPut('crew', c) };
-        box.append(h('div', { class: 'drowN', style: 'grid-template-columns:1.1fr 1.3fr 1fr auto auto' },
-          fld(c, 'role', 'crew' + i + 'role', 'pozícia', Object.assign({ attrs: { list: 'dRoles' } }, o)), fld(c, 'name', 'crew' + i + 'name', 'meno', o), fld(c, 'phone', 'crew' + i + 'phone', 'telefón', Object.assign({ attrs: { type: 'tel' } }, o)),
+        box.append(h('div', { class: 'drowN', style: 'grid-template-columns:1fr 1.2fr .9fr 1.2fr auto auto' },
+          fld(c, 'role', 'crew' + i + 'role', 'pozícia', Object.assign({ attrs: { list: 'dRoles' } }, o)), fld(c, 'name', 'crew' + i + 'name', 'meno', o), fld(c, 'phone', 'crew' + i + 'phone', 'telefón', Object.assign({ attrs: { type: 'tel' } }, o)), fld(c, 'email', 'crew' + i + 'email', 'e-mail', Object.assign({ attrs: { type: 'email' } }, o)),
           h('label', { class: 'chk keep', title: 'Zapamätať aj do ďalších scenárov, knižníc a projektov' }, h('input', { type: 'checkbox', checked: kept(c), onchange: (e) => { dirKeep('crew', c, e.target.checked); toast(e.target.checked ? `${c.name || 'Člen štábu'} sa ponúkne vo všetkých knižniciach a projektoch.` : 'Ostáva iba v adresári tejto knižnice.'); } }), ' zapamätať'),
           h('button', { class: 'ib', title: 'Odstrániť z tohto scenára (v adresári ostáva)', onclick: () => { D.crew.splice(i, 1); dcommit(); dispoRedraw(); } }, ico('x'))));
       });
       const free = dirList('crew').filter((c) => c.name && !D.crew.some((y) => y.id === c.id));
       const addSel = free.length ? h('select', { class: 'dpick', onchange: (e) => {
         const v = e.target.value; const pick = v === '*' ? free : [free[Number(v)]].filter(Boolean);
-        for (const c of pick) D.crew.push({ id: c.id, role: c.role || '', name: c.name, phone: c.phone || '' });
+        for (const c of pick) D.crew.push({ id: c.id, role: c.role || '', name: c.name, phone: c.phone || '', email: c.email || '' });
         dcommit(); dispoRedraw(); } }, h('option', { value: '' }, `Pridať z adresára (${free.length})…`), free.length > 1 ? h('option', { value: '*' }, 'všetkých') : null,
-        free.map((c, i) => h('option', { value: String(i) }, [c.role, c.name].filter(Boolean).join(' – ') + (c.phone ? '  ' + c.phone : '') + (c.keep ? '  ★' : '')))) : null;
-      box.append(h('div', { class: 'two' }, h('button', { onclick: () => { D.crew.push({ id: RD.rid('c'), name: '', role: '', phone: '' }); dcommit(); dispoRedraw(); setTimeout(() => { const n = document.querySelector(`#main [data-k="crew${D.crew.length - 1}role"]`); if (n) n.focus(); }, 30); } }, ico('plus', 'Nový člen štábu')), addSel),
+        free.map((c, i) => h('option', { value: String(i) }, [c.role, c.name].filter(Boolean).join(' – ') + (c.phone ? '  ' + c.phone : '') + (c.email ? '  ' + c.email : '') + (c.keep ? '  ★' : '')))) : null;
+      box.append(h('div', { class: 'two' }, h('button', { onclick: () => { D.crew.push({ id: RD.rid('c'), name: '', role: '', phone: '', email: '' }); dcommit(); dispoRedraw(); setTimeout(() => { const n = document.querySelector(`#main [data-k="crew${D.crew.length - 1}role"]`); if (n) n.focus(); }, 30); } }, ico('plus', 'Nový člen štábu')), addSel),
         h('datalist', { id: 'dRoles' }, roles.map((r) => h('option', { value: r }))));
       page.append(h('div', { class: 'card' }, h('div', { class: 'dbar' }, h('h3', {}, 'Štáb'), h('button', { onclick: () => openDir() }, ico('box', 'Adresár'))),
         h('p', { class: 'note-s' }, `Každý člen sa zapíše do adresára knižnice „${dir.show || dirShow()}“ a v ďalšom scenári ho vyberiete. „Zapamätať“ = ponúkne sa aj v ďalších knižniciach a projektoch (★).`), box));
@@ -1528,7 +1554,7 @@
     const body = h('div', { class: 'dispo dirdlg' });
     const draw = () => {
       body.innerHTML = '';
-      for (const [k, title, cols, empty] of [['crew', 'Štáb', [['role', 'pozícia', '1fr'], ['name', 'meno', '1.2fr'], ['phone', 'telefón', '1fr']], 'Adresár štábu je prázdny – členov pridáte v dispozíciách (Štáb).'],
+      for (const [k, title, cols, empty] of [['crew', 'Štáb', [['role', 'pozícia', '1fr'], ['name', 'meno', '1.2fr'], ['phone', 'telefón', '1fr'], ['email', 'e-mail', '1.2fr']], 'Adresár štábu je prázdny – členov pridáte v dispozíciách (Štáb).'],
         ['places', 'Lokácie (adresy)', [['name', 'názov', '1fr'], ['addr', 'adresa', '1.6fr']], 'Zatiaľ žiadne – adresy sa sem zapíšu samé, keď ich vyplníte v dispozíciách.']]) {
         const L = dirList(k), box = h('div', { class: 'dlist' });
         L.forEach((it) => box.append(h('div', { class: 'drowN', style: `grid-template-columns:${cols.map((c) => c[2]).join(' ')} auto auto` },
@@ -2241,10 +2267,14 @@
     };
     drawNc();
     const mkey = h('input', { type: 'password', value: prefs.mapyKey || '', placeholder: 'API kľúč z developer.mapy.com', style: 'width:100%' });
+    let mapUse = prefs.mapyUse || (prefs.mapyKey ? 'mapy' : 'osm');
+    const useSeg = h('div', { class: 'seg' });
+    for (const [v, n] of [['osm', 'OpenStreetMap – bez kľúča'], ['mapy', 'Mapy.com – s kľúčom']]) useSeg.append(h('button', { class: mapUse === v ? 'on' : '', onclick: (e) => { mapUse = v; [...useSeg.children].forEach((b) => b.classList.toggle('on', b === e.currentTarget)); } }, n));
     const step = (t, url) => h('li', {}, t, url ? h('a', { href: url, onclick: (e) => { e.preventDefault(); Host.openUrl({ url }); } }, ' otvoriť') : null);
     const mapCard = h('div', { class: 'card' }, h('h3', {}, 'Mapy – výpočet trás v dispozíciách'),
-      h('p', { class: 'note-s' }, 'Bez kľúča sa trasy počítajú cez OpenStreetMap (zadarmo, bez registrácie). Presnejšie slovenské adresy dáva Mapy.com – kľúč je zadarmo, bez platobnej karty.'),
-      h('div', { class: 'grid2' }, h('label', {}, 'Mapy.com kľúč'), mkey),
+      h('p', { class: 'note-s' }, 'Obe sú zadarmo: počítajú km a čas jazdy a pri písaní adresy ponúkajú miesta (napr. „Penzión Carlos, Podlužany“). OpenStreetMap nepotrebuje nič; Mapy.com majú presnejšie slovenské adresy a potrebujú bezplatný kľúč (bez platobnej karty).'),
+      useSeg,
+      h('div', { class: 'grid2', style: 'margin-top:8px' }, h('label', {}, 'Mapy.com kľúč'), mkey),
       h('details', { style: 'margin-top:8px' }, h('summary', {}, 'Ako získať kľúč (zadarmo)'),
         h('ol', { class: 'note-s steps' },
           step('Otvorte developer.mapy.com a prihláste sa účtom Seznam (ak ho nemáte, zaregistrujte sa – stačí e-mail).', 'https://developer.mapy.com/'),
@@ -2252,7 +2282,8 @@
           step('V projekte vytvorte API kľúč a skopírujte ho.'),
           step('Vložte ho sem a kliknite Uložiť.'),
           step('Tarif Basic je zadarmo (250 000 kreditov mesačne, trasa = 4 kredity). Platená spotreba ostáva vypnutá – keď sa kredity minú, služba sa do konca mesiaca zastaví a appka použije OpenStreetMap. Nič sa nezaplatí.'))),
-      h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: async () => { prefs.mapyKey = mkey.value.trim(); RDDisp.setMapyKey(prefs.mapyKey); await Host.prefSet({ key: 'mapy', value: { key: prefs.mapyKey } }); toast(prefs.mapyKey ? 'Uložené – trasy sa počítajú cez Mapy.com.' : 'Uložené – trasy cez OpenStreetMap.'); } }, 'Uložiť')));
+      h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: async () => { prefs.mapyKey = mkey.value.trim(); prefs.mapyUse = mapUse; RDDisp.setMapyKey(mapUse === 'mapy' ? prefs.mapyKey : ''); await Host.prefSet({ key: 'mapy', value: { key: prefs.mapyKey, use: mapUse } });
+        toast(mapUse === 'mapy' && !prefs.mapyKey ? 'Bez kľúča sa použije OpenStreetMap – vložte kľúč Mapy.com.' : RDDisp.usesMapy() ? 'Uložené – mapy: Mapy.com.' : 'Uložené – mapy: OpenStreetMap.'); } }, 'Uložiť')));
     dialog('Nastavenia', h('div', {},
       sdCard, ncCard, mapCard,
       h('div', { class: 'card' }, h('h3', {}, 'Vzhľad'), seg, h('p', { class: 'note-s', style: 'margin-top:8px' }, 'Automaticky = podľa nastavenia systému (deň svetlý, noc tmavý). Exporty PDF a Word vyzerajú vždy ako tlačený scenár.')),
@@ -2331,7 +2362,7 @@
     try { const f = await Host.prefGet({ key: 'ncFav' }); if (Array.isArray(f)) ncFav = f; } catch (_) {}
     try { const sd = await Host.prefGet({ key: 'sceneDef' }); if (sd) prefs.sceneDef = Object.assign(prefs.sceneDef, sd); } catch (_) {}
     try { const g = await Host.prefGet({ key: 'groq' }); if (g) { prefs.groqKey = g.key || ''; prefs.groqModel = g.model || prefs.groqModel; } } catch (_) {}
-    try { const g = await Host.prefGet({ key: 'mapy' }); if (g && g.key) { prefs.mapyKey = g.key; RDDisp.setMapyKey(g.key); } } catch (_) {}
+    try { const g = await Host.prefGet({ key: 'mapy' }); if (g) { prefs.mapyKey = g.key || ''; prefs.mapyUse = g.use || (g.key ? 'mapy' : 'osm'); RDDisp.setMapyKey(prefs.mapyUse === 'mapy' ? prefs.mapyKey : ''); } } catch (_) {}
     try { const t = await Host.prefGet({ key: 'theme' }); if (t) applyTheme(t); } catch (_) {}
     try { if (localStorage.getItem('rd.arcOn') && innerWidth > 1100) toggleArc(true); } catch (_) {}
     try { const n = await Host.prefGet({ key: 'nc' }); if (n && n.server) ncAcc = { server: n.server, user: n.user || '', key: n.key || '' }; } catch (_) {}
