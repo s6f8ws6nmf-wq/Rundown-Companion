@@ -1,3 +1,6 @@
+Verzia 1.4.14 (build 29)
+• Krajšie tlačidlo play pri videách postáv
+
 Verzia 1.4.13 (build 28)
 • Oprava zlučovania zmien z iného zariadenia (iCloud)
 

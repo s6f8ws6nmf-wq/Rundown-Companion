@@ -41,6 +41,8 @@
     for (const c of kids.flat(Infinity)) if (c != null && c !== false) el.append(c.nodeType ? c : document.createTextNode(wtx(String(c))));
     return el;
   }
+  // play in the red circle: a filled triangle ~half of the button, moved right a little so it looks centred (optical centre of a triangle)
+  const playSvg = () => { const i = document.createElement('i'); i.className = 'pl'; i.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.6 5.2c0-.8.9-1.3 1.6-.9l9.3 5.9c.7.4.7 1.4 0 1.8l-9.3 5.9c-.7.4-1.6-.1-1.6-.9z"/></svg>'; return i; };
   const ico = (n, label) => { const s = h('span', { style: 'display:inline-flex;gap:6px;align-items:center' }); s.innerHTML = `<i data-i="${n}">${svg(n)}</i>`; if (label) s.append(wtx(label)); return s; };
 
   // ---------- state ----------
@@ -1959,7 +1961,7 @@
         vids.innerHTML = '';
         // every video = one row: play, its name (editable), remove; as many videos as you like
         q.videos.forEach((v, k) => vids.append(h('div', { class: 'vrow' },
-          h('a', { class: 'play sm', href: v.url, onclick: openLink, title: 'Prehrať – ' + v.url }, ico('play')),
+          h('a', { class: 'play sm', href: v.url, onclick: openLink, title: 'Prehrať – ' + v.url }, playSvg()),
           h('input', { class: 'vt', value: v.title || '', placeholder: `Video ${k + 1}`, title: v.url, oninput: (e) => { v.title = e.target.value; ch(); } }),
           h('button', { class: 'ib', title: 'Odstrániť video', onclick: () => { const old = q.videos.splice(k, 1)[0]; ch(); drawVids(); drawBadge(); toast('Video odstránené.', { label: 'Vrátiť', fn: () => { q.videos.splice(k, 0, old); ch(); drawVids(); drawBadge(); } }); } }, ico('x')))));
         const addV = (list) => { for (const m of list) q.videos.push({ id: RD.rid('m'), kind: 'video', url: m.url, title: m.title || '' }); ch(); drawVids(); drawBadge(); };
@@ -1981,7 +1983,7 @@
       const drawBadge = () => {
         const old = ph.querySelector('.play'); if (old) old.remove();
         const v = q.videos[0]; if (!v) return;
-        const a = h('a', { class: 'play onph', href: v.url, title: (v.title ? v.title + ' – ' : '') + v.url, onclick: (e) => { e.stopPropagation(); openLink(e); } }, ico('play'));
+        const a = h('a', { class: 'play onph', href: v.url, title: (v.title ? v.title + ' – ' : '') + v.url, onclick: (e) => { e.stopPropagation(); openLink(e); } }, playSvg());
         ph.append(a); icons(a);
       };
       drawVids(); drawBadge();

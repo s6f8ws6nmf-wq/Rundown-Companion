@@ -1,10 +1,10 @@
 {
- "version": "1.4.13",
- "notes": "• Synchronizácia s Nextcloudom priamo v appke (Mac aj Windows, bez aplikácie Nextcloud): Nastavenia › Synchronizácia s Nextcloudom – priečinok projektov sa drží zhodný s priečinkom v Nextcloude; zmeny toho istého scenára z dvoch počítačov sa zlúčia po scénach\n• Knižnice zdieľané so mnou: kolega vám v Nextcloude nasdieľa priečinok knižnice a vy ho pripojíte – pracujete v tých istých scenároch\n• Oprava: zlučovanie zmien z iného zariadenia (iCloud, zdieľaný odkaz) niekedy ignorovalo zmeny druhej strany",
+ "version": "1.4.14",
+ "notes": "• Tlačidlo play pri videách postáv: väčší, vycentrovaný trojuholník",
  "ios": {
-  "version": "1.4.13",
-  "build": 28,
+  "version": "1.4.14",
+  "build": 29,
   "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-  "notes": "Oprava zlučovania zmien z iného zariadenia."
+  "notes": "Krajšie tlačidlo play pri videách postáv."
  }
 }
