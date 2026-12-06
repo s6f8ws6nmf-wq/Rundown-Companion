@@ -1,3 +1,6 @@
+Verzia 1.4.21 (build 36)
+• Jednotné menu „+“ na konci dňa
+
 Verzia 1.4.20 (build 35)
 • Drobné úpravy
 
