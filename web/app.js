@@ -2071,7 +2071,7 @@
     draw(local);
     const gbtn = h('button', { class: 'pri', onclick: async () => {
       gbtn.disabled = true; gbtn.textContent = 'Groq kontroluje…';
-      try { const g = await window.RDAI.groqCheck(doc, prefs.groqKey, prefs.groqModel); draw(g.concat(local)); gbtn.textContent = `Groq: ${g.length} nálezov`; }
+      try { const g = await window.RDAI.groqCheck(doc, prefs.groqKey, prefs.groqModel, { onProgress: (i, n) => { gbtn.textContent = n > 1 ? `Groq kontroluje… časť ${i} / ${n}` : 'Groq kontroluje…'; }, onWait: (sec) => { gbtn.textContent = `Groq: čakám ${sec} s na bezplatný limit…`; } }); draw(g.concat(local)); gbtn.textContent = `Groq: ${g.length} nálezov`; }
       catch (e) { toast(e.message); gbtn.textContent = 'Skontrolovať cez Groq'; gbtn.disabled = false; if (/kľúč/.test(e.message)) openSettings(); }
     } }, 'Skontrolovať cez Groq');
     dialog('Kontrola scenára', h('div', {}, h('p', { class: 'note-s' }, 'Automatická kontrola: delenie a zlúčenie štábov, kamery a zvuk v dvoch štáboch naraz, poradie časov a dátumov, postavy, ktoré neúčinkujú, chýbajúce údaje. Groq navyše hľadá nezmysly a veci, ktoré sa bijú.'),

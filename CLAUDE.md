@@ -126,4 +126,5 @@ macOS 11.7 Big Sur → Electron 32.3.3. iPhone/iPad iOS 16+, sideload cez Sidelo
   (zhrnutie/problém/riešenie/položky, localStorage `rd.arcAI`) + `RDAI.groqArcSearch`. Tlačidlo „Archivovať tento“ zrušené (na želanie).
 - Nastavenia = záložky (`TABS` v `openSettings`, posledná sa pamätá). Štart bez súboru → prehliadač Projekty (`createWindow(null,{isNew,browse})`, load `browse`),
   pref `start` = 'last' otvorí posledný scenár.
-
+- Groq zadarmo má limit ~7000 vstupných tokenov za minútu aj na jednu požiadavku (413 „Request too large … ITPM“). `groqCheck` posiela hlavičku (max 2500 znakov) + dni po častiach ≤ 9000 znakov,
+  pri 413 (`e.tooLong`) časti zmenší na polovicu, 429 čaká (`groqText`). Archív: anotácia max 12000 znakov (pri 413 iba `outline`), vyhľadávanie max 12000. Nové Groq funkcie písať rovnako.

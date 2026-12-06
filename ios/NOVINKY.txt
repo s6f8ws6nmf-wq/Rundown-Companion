@@ -1,3 +1,6 @@
+Verzia 1.4.19 (build 34)
+• Kontrola cez Groq aj pri dlhom scenári (po častiach)
+
 Verzia 1.4.18 (build 33)
 • Dispozície: menej strán, export s výpismi / bez / iba výpisy, „+“ medzi riadkami
 • Scenár: DOTÁČANIE a PREDTÁČANIE, vedľajšia postava cez „+“

@@ -59,21 +59,33 @@ PRAVIDLÁ FORMÁTU
 - faktické tvrdenia, ktoré treba overiť.
 Odpovedz IBA JSON objektom: {"issues":[{"id":"id scény z {…} alebo prázdne","level":"error|warn|info","msg":"krátko po slovensky, čo je zle a ako to opraviť"}]}. Ak je všetko v poriadku, vráť {"issues":[]}. Maximálne 25 položiek, najdôležitejšie prvé.`;
 
-  async function groqCheck(p, key, model) {
+  // the free Groq tier allows only ~6–7k input tokens per minute (and per request) → the scenario goes in parts (header + a few days),
+  // each part well under the limit; 429 waits (groqText), 413 = the part is too big → smaller parts
+  async function groqCheck(p, key, model, opts) {
+    opts = opts || {};
     if (!key) throw new Error('Chýba Groq API kľúč – zadajte ho v Nastaveniach.');
-    const local = RD.checks(p).map((c) => `- [${c.level}] ${c.where}: ${c.msg}`).join('\n');
-    const body = {
-      model: model || DEFAULT_MODEL, temperature: 0.2, response_format: { type: 'json_object' },
-      messages: [{ role: 'system', content: SYS }, { role: 'user', content: `Automatická kontrola už našla:\n${local || '(nič)'}\n\nNeopakuj ich. SCENÁR:\n\n${RD.toText(p, { logs: false })}` }],
-    };
-    const r = await Host.http({ url: GROQ_URL, method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify(body) });
-    if (r.status === 401) throw new Error('Groq odmietol API kľúč (401).');
-    if (r.status === 429) throw new Error('Groq: prekročený limit – skúste o chvíľu.');
-    if (r.status >= 400) { let m = ''; try { m = JSON.parse(r.text).error.message; } catch (_) {} throw new Error(`Groq chyba ${r.status}${m ? ': ' + m : ''}`); }
-    const j = JSON.parse(r.text);
-    let out; try { out = JSON.parse(j.choices[0].message.content); } catch (_) { throw new Error('Groq vrátil nečitateľnú odpoveď.'); }
+    const local = RD.checks(p).map((c) => `- [${c.level}] ${c.where}: ${c.msg}`).join('\n').slice(0, 1500);
+    const full = RD.toText(p, { logs: false });
+    const cut = full.search(/^# /m);
+    const head = (cut < 0 ? full : full.slice(0, cut)).slice(0, 2500);
+    const days = p.days.filter((d) => d.blocks.length).map((d) => { const t = RD.toText(p, { day: d.id, logs: false }); const i = t.search(/^# /m); return i < 0 ? '' : t.slice(i); }).filter(Boolean);
+    let size = opts.size || 9000, parts = [];
+    const pack = (texts) => { const out = []; let cur = ''; for (const t of texts) { for (const c of t.length > size ? chunks(t, size) : [t]) { if (cur && cur.length + c.length > size) { out.push(cur); cur = ''; } cur += (cur ? '\n\n' : '') + c; } } if (cur) out.push(cur); return out; };
+    parts = pack(days.length ? days : [full]);
+    const issues = [];
+    for (let i = 0; i < parts.length; i++) {
+      if (opts.onProgress) opts.onProgress(i + 1, parts.length);
+      const user = `HLAVIČKA SCENÁRA (postavy, zoznamy):\n${head}\n\nAutomatická kontrola už našla (neopakuj):\n${local || '(nič)'}\n\n${parts.length > 1 ? `ČASŤ ${i + 1} Z ${parts.length} – kontroluj iba túto časť:\n` : 'SCENÁR:\n'}${parts[i]}`;
+      let out;
+      try { out = jsonOf(await groqText(key, model, SYS, user, { max: 1500, onWait: opts.onWait })); }
+      catch (e) {
+        if (e.tooLong && size > 2500) { size = Math.floor(size / 2); parts = parts.slice(0, i).concat(pack(parts.slice(i))); i--; continue; }
+        throw e;
+      }
+      for (const x of out.issues || []) if (x && x.msg) issues.push(x);
+    }
     const ids = new Map(); for (const d of p.days) for (const b of d.blocks) ids.set(b.id, { d, b });
-    return (out.issues || []).filter((x) => x && x.msg).map((x) => {
+    return issues.slice(0, 40).map((x) => {
       const hit = ids.get(String(x.id || '').replace(/[{}]/g, ''));
       return { level: /^(error|warn|info)$/.test(x.level) ? x.level : 'warn', msg: String(x.msg), day: hit ? hit.d.id : '', block: hit ? hit.b.id : '', where: hit ? `${hit.d.label} › ${hit.b.title}` : '', src: 'Groq' };
     });
@@ -102,7 +114,7 @@ Odpovedz IBA JSON objektom: {"issues":[{"id":"id scény z {…} alebo prázdne",
         if (opts.onWait) opts.onWait(Math.ceil(ms / 1000));
         await sleep(ms); continue;
       }
-      if (r.status === 413 || /too large|context|tokens/i.test(m)) { const e = new Error('Časť dokumentu je pre Groq príliš dlhá.'); e.tooLong = true; throw e; }
+      if (r.status === 413 || /too large|context|tokens/i.test(m)) { const e = new Error('Text je na bezplatný Groq príliš dlhý ani po rozdelení na časti – skúste iný model v Nastaveniach › AI.'); e.tooLong = true; throw e; }
       throw new Error(`Groq chyba ${r.status}${m ? ': ' + m : ''}`);
     }
     throw new Error('Groq neodpovedá – skúste o chvíľu.');
@@ -149,14 +161,17 @@ Dostaneš časť dokumentu (scenár, podklady alebo poznámky). Prepíš ju do f
   // ---------- archive: annotation of an old scenario (what was the problem, how we solved it) and AI search ----------
   const jsonOf = (t) => { const m = /\{[\s\S]*\}/.exec(String(t || '')); if (!m) throw new Error('Groq vrátil nečitateľnú odpoveď.'); return JSON.parse(m[0]); };
   async function groqAnnotate(p, key, model, opts) {
-    const txt = RD.toText(p, { logs: true }).slice(0, 22000);
+    const all = RD.toText(p, { logs: true });
+    const txt = all.length <= 12000 ? all : (outline(p) + '\n\n' + all).slice(0, 12000);
     const sys = 'Si skúsený producent reality TV. Dostaneš scenár jednej epizódy (podnik, postavy, scény po dňoch, rekvizity, PP, logy z výroby). '
       + 'Odpovedz IBA JSON objektom po slovensky: {"zhrnutie":"1–2 vety o čom epizóda je","problem":"hlavné problémy podniku / postáv – stručne","riesenie":"ako sme ich v relácii riešili – kľúčové kroky, scény, kampaň","polozky":["rekvizity, PP, aktivity a témy – max 25 krátkych kľúčových slov, napr. futbal, kotlík, ochutnávka"]}. Nič si nevymýšľaj, ak niečo nevieš, nechaj prázdne.';
-    const out = jsonOf(await groqText(key, model, sys, txt, { max: 1200, onWait: opts && opts.onWait }));
+    let out;
+    try { out = jsonOf(await groqText(key, model, sys, txt, { max: 1200, onWait: opts && opts.onWait })); }
+    catch (e) { if (!e.tooLong) throw e; out = jsonOf(await groqText(key, model, sys, outline(p).slice(0, 6000), { max: 1200, onWait: opts && opts.onWait })); }
     return { sum: String(out.zhrnutie || ''), problem: String(out.problem || ''), solution: String(out.riesenie || ''), keys: (Array.isArray(out.polozky) ? out.polozky : []).map(String).slice(0, 30) };
   }
   async function groqArcSearch(query, items, key, model, opts) {
-    const list = items.map((it, i) => `[${i}] ${it.title}${it.show ? ' (' + it.show + ')' : ''}\nProblém: ${it.a.problem}\nRiešenie: ${it.a.solution}\nPoložky: ${it.a.keys.join(', ')}`).join('\n\n').slice(0, 24000);
+    const list = items.map((it, i) => `[${i}] ${it.title}${it.show ? ' (' + it.show + ')' : ''}\nProblém: ${it.a.problem}\nRiešenie: ${it.a.solution}\nPoložky: ${it.a.keys.join(', ')}`).join('\n\n').slice(0, 12000);
     const sys = 'Pomáhaš producentovi nájsť v archíve starých epizód tie, ktoré súvisia s otázkou (téma, problém, rekvizita, aktivita). '
       + 'Odpovedz IBA JSON objektom: {"hits":[{"n":číslo epizódy z [ ],"why":"krátko po slovensky, prečo súvisí"}]} – najrelevantnejšie prvé, max 10, nesúvisiace vynechaj.';
     const out = jsonOf(await groqText(key, model, sys, `OTÁZKA: ${query}\n\nEPIZÓDY:\n\n${list}`, { max: 1200, onWait: opts && opts.onWait }));
