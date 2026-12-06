@@ -129,7 +129,7 @@ ipcMain.handle('rd:save', (e, { text, base, show }) => {
   st.lastWrite = Date.now();
   try { st.lastWrite = fs.statSync(st.file).mtimeMs; } catch (_) {}
   st.win.setTitle(path.basename(st.file, '.rundown') + ' — Rundown Companion');
-  if (syncOn()) getSync().soon();
+  backupSoon();
   return true;
 });
 ipcMain.handle('rd:exportFile', async (e, { name, base64, text }) => {
@@ -614,7 +614,8 @@ app.whenReady().then(() => {
   setInterval(() => checkUpdate(false), 6 * 3600 * 1000);
   // Nextcloud sync: at start, every minute and a few seconds after each save
   if (syncOn()) setTimeout(() => getSync().now(), 3000);
-  setInterval(() => { if (syncOn()) getSync().now(); }, 60 * 1000);
+  if (mirrorOn()) setTimeout(() => getMirror().now(), 2000);
+  setInterval(() => { if (syncOn()) getSync().now(); if (mirrorOn()) getMirror().now(); }, 60 * 1000);
 });
 app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) newWindow(); });
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
@@ -685,13 +686,29 @@ ipcMain.handle('rd:storageSet', async (e, { value }) => {
   }
   savePrefs(); buildMenu();
   if (syncSrv) { syncSrv.reset(); if (syncOn()) syncSrv.now(); } else if (syncOn()) getSync().now();
+  if (mirrorOn()) getMirror().now();
   for (const x of BrowserWindow.getAllWindows()) if (!x.isDestroyed()) x.webContents.send('rd:event', 'projdir', projInfo());
   return Object.assign(projInfo(), { copied });
 });
 
 // ---------- Nextcloud sync of the projects folder (sync.js) ----------
 let syncSrv = null;
-const syncOn = () => { const st = storage(), w = prefs.web || {}; if (st === 'icloud') return false; if (st === 'nextcloud') return !!(w.nc && w.nc.user); return !!(w.ncSync && w.ncSync.on && w.nc && w.nc.user); };
+// with a preferred storage the other cloud is the backup: iCloud primary → Nextcloud sync on (when logged in); Nextcloud primary → sync on + mirror to iCloud
+const syncOn = () => { const st = storage(), w = prefs.web || {}; if (st) return !!(w.nc && w.nc.user); return !!(w.ncSync && w.ncSync.on && w.nc && w.nc.user); };
+let mirrorSrv = null;
+const icloudLib = () => path.join(ICLOUD, 'Rundown Companion');
+const mirrorOn = () => storage() === 'nextcloud' && fs.existsSync(ICLOUD) && path.resolve(projectsDir()) !== path.resolve(icloudLib());
+function getMirror() {
+  if (!mirrorSrv) mirrorSrv = require('./mirror.js').createMirror({
+    getDirs: () => (mirrorOn() ? { a: projectsDir(), b: icloudLib() } : null),
+    stateFile: path.join(app.getPath('userData'), 'icloud-mirror-state.json'), trashDir: path.join(app.getPath('userData'), 'iCloud-kos'), writeAtomic,
+    mergeText: (rel, a, b) => getSync().mergeText(rel, a, b),
+    onWrite: (f) => { for (const st of wins.values()) if (st.file === f) st.lastWrite = 0; },
+    onStatus: (s) => { for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send('rd:event', 'backup', s); },
+  });
+  return mirrorSrv;
+}
+const backupSoon = () => { if (syncOn()) getSync().soon(); if (mirrorOn()) getMirror().soon(); };
 function getSync() {
   if (!syncSrv) syncSrv = require('./sync.js').createSync({
     RD, fetch: (u, o) => net.fetch(u, o), writeAtomic,
@@ -699,11 +716,13 @@ function getSync() {
     getCreds: () => { const n = prefs.web && prefs.web.nc; if (!n || !n.server || !n.user || !n.key) return null; const pass = typeof n.key === 'string' && n.key.startsWith('k:') ? dec(n.key) : n.key; return pass ? { server: n.server, user: n.user, pass } : null; },
     localRoot: projectsDir, stateFile: path.join(app.getPath('userData'), 'ncsync-state.json'), trashDir: path.join(app.getPath('userData'), 'Nextcloud-kos'),
     onLocalWrite: (f) => { for (const st of wins.values()) if (st.file === f) st.lastWrite = 0; },
-    onStatus: (s) => { if (s.state !== 'syncing' && (s.down || s.del)) buildMenu(); for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send('rd:event', 'ncsync', s); },
+    onStatus: (s) => { if (s.state !== 'syncing' && (s.down || s.del)) { buildMenu(); if (mirrorOn()) getMirror().soon(500); } for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send('rd:event', 'ncsync', s); },
   });
   return syncSrv;
 }
 ipcMain.handle('rd:syncNow', () => getSync().now());
+ipcMain.handle('rd:backupNow', async () => ({ mirror: mirrorOn() ? getMirror().now() : null, sync: syncOn() ? await getSync().now() : null }));
+ipcMain.handle('rd:backupStatus', () => ({ mirror: mirrorOn() ? getMirror().status() : null, sync: syncOn() ? getSync().status() : null, icloud: fs.existsSync(ICLOUD), nc: !!(prefs.web && prefs.web.nc && prefs.web.nc.user) }));
 ipcMain.handle('rd:syncStatus', () => getSync().status());
 ipcMain.handle('rd:ncFolders', (e, { path: p }) => getSync().folders(p));
 

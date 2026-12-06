@@ -14,7 +14,7 @@ function createSync({ RD, fetch, getConf, getCreds, localRoot, stateFile, trashD
   let status = { state: 'off', at: 0, msg: '', up: 0, down: 0, merged: 0 };
   const emit = (s) => { status = Object.assign({}, status, s); if (onStatus) onStatus(status); };
 
-  const isOurs = (name) => /\.rundown$/i.test(name) || name === 'adresar.json';
+  const isOurs = (name) => /\.rundown$/i.test(name) || name === 'adresar.json' || name === 'serie.json';
   const enc = (p) => p.split('/').map(encodeURIComponent).join('/');
   function dav() {
     const c = getCreds(); if (!c) throw new Error('Najprv sa prihláste do Nextcloudu (Nastavenia › Nextcloud).');
@@ -76,6 +76,7 @@ function createSync({ RD, fetch, getConf, getCreds, localRoot, stateFile, trashD
       return RD.serialize(RD.merge(a, b));
     }
     const a = JSON.parse(mine), b = JSON.parse(theirs);
+    if (/(^|\/)serie\.json$/.test(rel)) return (a.m || 0) >= (b.m || 0) ? mine : theirs;   // seasons: newer list wins
     const out = Object.assign({}, a, b, { gone: Object.assign({}, a.gone || {}, b.gone || {}) });
     for (const k of ['crew', 'places', 'people']) {
       const map = new Map((a[k] || []).map((x) => [x.id, x]));
@@ -174,6 +175,6 @@ function createSync({ RD, fetch, getConf, getCreds, localRoot, stateFile, trashD
     }
     return out.sort((a, b) => a.localeCompare(b, 'sk'));
   }
-  return { now, soon, status: () => status, folders, reset: () => { state = {}; saveState(); } };
+  return { now, soon, status: () => status, folders, reset: () => { state = {}; saveState(); }, mergeText };
 }
 module.exports = { createSync };

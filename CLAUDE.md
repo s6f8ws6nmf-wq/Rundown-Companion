@@ -131,8 +131,11 @@ macOS 11.7 Big Sur → Electron 32.3.3. iPhone/iPad iOS 16+, sideload cez Sidelo
 - Vydávanie: používateľ chce, aby sa každá hotová zmena hneď pushla a vydala automaticky (push na main = release; zvýšiť verziu). Pred pushom git pull --rebase; počkať, kým dobehne predošlý release (concurrency ho inak zruší). Keď povie „počkaj / nevydávaj“, čakať na jeho pokyn.
 - Projekty: vymazanie scenára = ikona koša na karte (nie pri otvorenom) → dialóg → ipc `rd:trashScenario` (iba .rundown v priečinku projektov, nie otvorený) → `shell.trashItem` (Kôš/Recycle Bin).
 - Koniec dňa v scenári: rovnaké menu ako plávajúce „+“ (`insLine(d, n, true)`, trieda `.ins-end`, stále viditeľné) – farby tlačidiel podľa Farieb blokov (`.ins-tmz/band/note/dot/pred`).
-- Úložisko knižníc (Mac/Windows): pref `storage` 'icloud' | 'nextcloud' (`storageCard`, ipc `rd:storageSet`, kopíruje chýbajúce súbory ako `setProjDir`). icloud = iCloud/Rundown Companion,
-  Nextcloud sync vypnutá; nextcloud = lokálny priečinok mimo iCloudu (`ncLocal`: vlastný priečinok ak nie je v iCloude, inak ~/Rundown Companion) + sync.js vždy zapnutá (stačí prihlásenie nc). '' = ako predtým.
+- Úložisko knižníc (Mac/Windows): pref `storage` 'icloud' | 'nextcloud' (`storageCard`, ipc `rd:storageSet`, kopíruje chýbajúce súbory ako `setProjDir`). Druhý cloud = ZÁLOHA, vždy rovnaké súbory:
+  icloud = projectsDir iCloud/Rundown Companion + sync.js do Nextcloudu (ak je prihlásenie); nextcloud = lokálny priečinok mimo iCloudu (`ncLocal`) + sync.js
+  + `mirror.js` (obojsmerné zrkadlo projectsDir ⇄ iCloud/Rundown Companion, rovnaké pravidlá ako sync.js, `mergeText` zo sync.js, stav `userData/icloud-mirror-state.json`,
+  zmazané → `userData/iCloud-kos`). Spúšťa sa pri štarte, každú minútu, po uložení (`backupSoon`), po stiahnutí z Nextcloudu. ipc `rd:backupNow/backupStatus`. '' = ako predtým.
+  sync.js synchronizuje aj `serie.json` (novší `m` vyhráva).
 - Archivovanie: ipc `rd:archiveMove` → `<projekty>/Archív/<RELÁCIA>/` (aj otvorený scenár – `moveScenario` prepne `st.file`), `rd:archiveRestore` späť do knižnice;
   libTree pridá pseudo-knižnicu Archív (`archive:true`). iOS/prehliadač: „Archivovať tento“ v paneli = kópia s novým id (`archiveScenario(null)`).
   Bočný panel „Všetky scenáre“ = prehliadač projektov. Archívny panel ukazuje aj otvorený scenár (`archiveList(true)`, štítok otvorený).

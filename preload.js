@@ -12,7 +12,7 @@ contextBridge.exposeInMainWorld('rdHost', {
   libTree: call('libTree'), libCreate: call('libCreate'), libReveal: call('libReveal'), trashScenario: call('trashScenario'), openHere: call('openHere'), newHere: call('newHere'), moveToLibrary: call('moveToLibrary'), pickFile: call('pickFile'),
   syncNow: call('syncNow'), syncStatus: call('syncStatus'), ncFolders: call('ncFolders'),
   libExport: call('libExport'), libImport: call('libImport'),
-  projDir: call('projDir'), projDirPick: call('projDirPick'), projDirReset: call('projDirReset'), storageSet: call('storageSet'), archiveMove: call('archiveMove'), archiveRestore: call('archiveRestore'),
+  projDir: call('projDir'), projDirPick: call('projDirPick'), projDirReset: call('projDirReset'), storageSet: call('storageSet'), backupNow: call('backupNow'), backupStatus: call('backupStatus'), archiveMove: call('archiveMove'), archiveRestore: call('archiveRestore'),
   shareStatus: call('shareStatus'), shareCreate: call('shareCreate'), shareRevoke: call('shareRevoke'), shareTunnel: call('shareTunnel'),
   on: (ev, fn) => { (listeners[ev] = listeners[ev] || []).push(fn); },
   platform: process.platform, icloud: (() => { try { return ipcRenderer.sendSync('rd:info').icloud; } catch (_) { return true; } })(),

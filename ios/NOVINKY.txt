@@ -1,3 +1,6 @@
+Verzia 1.4.23 (build 38)
+• Záloha knižníc medzi iCloudom a Nextcloudom (na Macu)
+
 Verzia 1.4.22 (build 37)
 • Archív relácií podľa rokov a sérií, filter rok / séria
 • Archivovať otvorený scenár (tlačidlo v archíve)
