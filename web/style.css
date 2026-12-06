@@ -801,3 +801,7 @@ iframe.darc-view{width:100%;height:min(70vh,700px);border:1px solid var(--line);
 .ver-row.cur{background:var(--acc-s);border-radius:10px;padding:10px}
 .arc-log.ver-old{background:var(--ink2)}
 .ver-note{margin-top:6px;padding:6px 8px;border-radius:8px;background:#FEF3C7;color:#92400E;font-size:12px;font-weight:700}
+.arc-fchk{display:flex;align-items:center;gap:6px;font-size:12.5px;margin:-4px 2px 8px;color:var(--ink2)}
+.arc-t .arc-file{display:block;margin-top:2px;font-family:ui-monospace,Menlo,monospace;font-size:11px;color:var(--ink2);text-transform:none;letter-spacing:0;word-break:break-all}
+.arc-filt{flex-wrap:wrap}.arc-filt select{flex:1 1 40%}
+.arc-t small.arc-file{text-transform:none;letter-spacing:0;font-weight:400}

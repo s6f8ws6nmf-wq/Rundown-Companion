@@ -151,3 +151,5 @@ macOS 11.7 Big Sur → Electron 32.3.3. iPhone/iPad iOS 16+, sideload cez Sidelo
   Zobraziť = `arcPreview` so štítkom STARŠIA VERZIA. Archivovať = ikona `archive` (nie `box`). Bočný panel Produkcia › Archív dispozícií (`openDispoArc`).
 - Automatický archív: `autoArcSoon` po uložení (15 s) – dispozície vždy posledná verzia (`archiveDispo`, ak sa zmenili); iOS/prehliadač aj kópia scenára `archiveSave({replace:true})`
   pod stálym menom (`arcName`, localStorage `rd.arcNames`). `archiveList` zobrazí z rovnakého id iba najnovší súbor.
+- Archív relácií: zoradenie `arcSort` 'season'|'year'|'name' (localStorage `rd.arcSort`), v skupine podľa čísla epizódy. Názov na karte = `epInfo(it)`: názov epizódy zo zoznamu série
+  (`epMatch` → {s, i}, miesto v zátvorke ide do riadku nad názvom), inak titul scenára (nikdy názov súboru) + (S01E03) z polí scenára alebo poradia v zozname; „Názvy súborov“ (`rd.arcFiles`) ukáže aj súbor.

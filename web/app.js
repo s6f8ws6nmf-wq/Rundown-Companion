@@ -2218,20 +2218,33 @@
   }
   // which season an archived scenario belongs to: HOTEL SK and other shows = unsorted; the season field of the scenario;
   // the episode list (name of the restaurant in the title or file name); otherwise the newest season
-  function seasonOf(it) {
-    const L = seasons || []; if (!L.length) return null;
+  // season + the episode from the list: {s, i (index in s.eps or -1)}
+  function epMatch(it) {
+    const L = seasons || []; if (!L.length) return { s: null, i: -1 };
     const show = fold(it.show);
-    if (show && !/na\s*no[zž]e/.test(show)) return null;
-    if (/hotel\s*sk/.test(fold([it.title, it.name].join(' ')))) return null;
-    const n = parseInt(it.season, 10);
-    if (n) { const x = L.find((s) => s.num === n); if (x) return x; }
+    if (show && !/na\s*no[zž]e/.test(show)) return { s: null, i: -1 };
+    if (/hotel\s*sk/.test(fold([it.title, it.name].join(' ')))) return { s: null, i: -1 };
     const t = ' ' + alnum([it.title, String(it.name || '').replace(/_/g, ' ')].join(' ')) + ' ';
-    let best = null, bl = 0;
-    for (const x of L) for (const e of x.eps) {
-      const k = alnum(e.replace(/\(.*?\)/g, '')); if (k.length < 3) continue;
-      if (t.includes(' ' + k + ' ') && k.length > bl) { best = x; bl = k.length; }
-    }
-    return best || L.reduce((a, b) => (b.num > a.num ? b : a));
+    let best = null, bi = -1, bl = 0;
+    for (const x of L) x.eps.forEach((e, i) => {
+      const k = alnum(e.replace(/\(.*?\)/g, '')); if (k.length < 3) return;
+      if (t.includes(' ' + k + ' ') && k.length > bl) { best = x; bi = i; bl = k.length; }
+    });
+    const n = parseInt(it.season, 10), byNum = n ? L.find((s) => s.num === n) : null;
+    if (byNum) return { s: byNum, i: best === byNum ? bi : -1 };
+    if (best) return { s: best, i: bi };
+    return { s: L.reduce((a, b) => (b.num > a.num ? b : a)), i: -1 };
+  }
+  const seasonOf = (it) => epMatch(it).s;
+  // the real episode name (from the list of episodes, else the scenario title – never the file name) + (S01E03)
+  function epInfo(it) {
+    const m = epMatch(it);
+    const e = m.s && m.i >= 0 ? m.s.eps[m.i] : '';
+    const name = e ? e.replace(/\s*\(.*?\)\s*$/, '').trim() : (it.title || it.name || '');
+    const place = e ? ((/\(([^)]*)\)\s*$/.exec(e) || [])[1] || '') : '';
+    const se = String(it.season || '').trim() || (m.s ? String(m.s.num) : ''), ep = String(it.episode || '').trim() || (m.i >= 0 ? String(m.i + 1) : '');
+    const z = (v) => (/^\d+$/.test(v) ? v.padStart(2, '0') : v);
+    return { s: m.s, name, place, code: se || ep ? `S${z(se) || 'xx'}E${z(ep) || 'xx'}` : '', epn: parseInt(ep, 10) || 999 };
   }
   async function archiveLoad(it) { return RD.normalize(await Host.archiveRead({ path: it.path })); }
   // "Vzor z archívu" select used by the Claude and Import dialogs
@@ -2543,6 +2556,7 @@
 
   // ---------- archive of past episodes: a panel on the right, always at hand ----------
   let arcQuery = '', arcItems = null, arcShow = null, arcAiHits = null, arcBusy = '', arcYear = '', arcSeason = '';
+  let arcSort = localStorage.getItem('rd.arcSort') || 'season', arcFiles = localStorage.getItem('rd.arcFiles') === '1';
   // full text of an archived scenario for the keyword search (cached by path + mtime): titles, texts, notes, props, PP, people, places
   const arcFull = new Map();
   const fold = (x) => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -2610,11 +2624,14 @@
       Host.archivePick ? h('button', { onclick: async () => { const n = await Host.archivePick(); if (n) { toast('Priečinok archívu: ' + n); arcItems = null; draw(); } } }, ico('cloud', 'Priečinok…')) : null), q);
     const list = h('div', { class: 'arc-list' }, h('p', { class: 'note-s' }, 'Načítavam…'));
     const fY = h('select', { title: 'Rok', onchange: (e) => { arcYear = e.target.value; draw(); } }), fS = h('select', { title: 'Séria', onchange: (e) => { arcSeason = e.target.value; draw(); } });
-    const filt = h('div', { class: 'arc-filt' }, fY, fS);
-    pn.append(filt, list);
+    const fO = h('select', { title: 'Zoradiť', onchange: (e) => { arcSort = e.target.value; try { localStorage.setItem('rd.arcSort', arcSort); } catch (_) {} draw(); } },
+      [['season', 'Podľa sérií'], ['year', 'Podľa rokov'], ['name', 'Podľa názvu']].map(([v, n]) => h('option', { value: v, selected: v === arcSort }, n)));
+    const fF = h('label', { class: 'chk arc-fchk', title: 'Ukázať aj názov súboru pod názvom epizódy' }, h('input', { type: 'checkbox', checked: arcFiles, onchange: (e) => { arcFiles = e.target.checked; try { localStorage.setItem('rd.arcFiles', arcFiles ? '1' : ''); } catch (_) {} draw(); } }), ' Názvy súborov');
+    const filt = h('div', { class: 'arc-filt' }, fY, fS, fO);
+    pn.append(filt, fF, list);
     const fillFilters = () => {
       const L = seasons || [];
-      filt.hidden = !L.length;
+      fY.hidden = fS.hidden = !L.length;
       const years = [...new Set(L.map((x) => x.year).filter(Boolean))].sort().reverse();
       fY.innerHTML = ''; fY.append(h('option', { value: '' }, 'Všetky roky'), ...years.map((y) => h('option', { value: y, selected: y === arcYear }, y)));
       fS.innerHTML = ''; fS.append(h('option', { value: '' }, 'Všetky série'), ...[...L].sort((a, b) => b.num - a.num).map((x) => h('option', { value: x.id, selected: x.id === arcSeason }, seasonName(x))), h('option', { value: '-', selected: arcSeason === '-' }, 'Nezatriedené'));
@@ -2645,12 +2662,22 @@
       for (const x of shown) x.s = seasonOf(x.it);
       shown = shown.filter((x) => (!arcYear || (x.s && x.s.year === arcYear)) && (!arcSeason || (arcSeason === '-' ? !x.s : x.s && x.s.id === arcSeason)));
       if (!shown.length) list.append(h('div', { class: 'empty' }, arcItems.length ? (words.length ? 'Nič sa nenašlo. Skúste AI vyhľadávanie – hľadá podľa významu.' : 'Nič sa nenašlo.') : 'Archív je prázdny. Pridajte starý scenár (PDF, Word, Pages).'));
-      if (!seasons || !seasons.length || arcAiHits) { for (const x of shown) list.append(arcCard(x.it, x)); }
-      else {
+      for (const x of shown) x.e = epInfo(x.it);
+      const byName = (a, b) => a.e.name.localeCompare(b.e.name, 'sk');
+      if (arcAiHits || arcSort === 'name' || !seasons || !seasons.length) {
+        if (!arcAiHits && arcSort === 'name') shown.sort(byName);
+        for (const x of shown) list.append(arcCard(x.it, x));
+      } else {
+        // groups: season (newest first) or year; inside by episode number, then name
         const groups = new Map();
-        for (const x of shown) { const k = x.s ? x.s.id : '-'; if (!groups.has(k)) groups.set(k, { s: x.s, items: [] }); groups.get(k).items.push(x); }
-        for (const g of [...groups.values()].sort((a, b) => (b.s ? b.s.num : -1) - (a.s ? a.s.num : -1))) {
-          list.append(h('div', { class: 'arc-grp' }, h('b', {}, g.s ? (g.s.year ? g.s.year + ' · ' : '') + g.s.num + '. séria' : 'Nezatriedené'), h('small', {}, String(g.items.length))));
+        for (const x of shown) {
+          const k = arcSort === 'year' ? (x.s && x.s.year ? x.s.year : '-') : (x.s ? x.s.id : '-');
+          if (!groups.has(k)) groups.set(k, { k, s: x.s, items: [] }); groups.get(k).items.push(x);
+        }
+        const gs = [...groups.values()].sort(arcSort === 'year' ? (a, b) => (b.k === '-' ? -1 : a.k === '-' ? 1 : b.k.localeCompare(a.k)) : (a, b) => (b.s ? b.s.num : -1) - (a.s ? a.s.num : -1));
+        for (const g of gs) {
+          list.append(h('div', { class: 'arc-grp' }, h('b', {}, arcSort === 'year' ? (g.k === '-' ? 'Nezatriedené' : g.k) : g.s ? (g.s.year ? g.s.year + ' · ' : '') + g.s.num + '. séria' : 'Nezatriedené'), h('small', {}, String(g.items.length))));
+          g.items.sort((a, b) => (arcSort === 'year' ? (b.s ? b.s.num : 0) - (a.s ? a.s.num : 0) : 0) || a.e.epn - b.e.epn || byName(a, b));
           for (const x of g.items) list.append(arcCard(x.it, x));
         }
       }
@@ -2698,7 +2725,8 @@
       icons(body);
     };
     card.append(h('div', { class: 'arc-top', onclick: () => { card.classList.toggle('open'); if (card.classList.contains('open')) fill(); } },
-      h('div', { class: 'arc-t' }, h('small', {}, (it.show || '') + (it.season || it.episode ? ' · ' + RD.epCode(it) : '')), h('b', {}, it.title || it.name)),
+      (() => { const e = (m && m.e) || epInfo(it); return h('div', { class: 'arc-t' }, h('small', {}, [it.show, e.place].filter(Boolean).join(' · ')), h('b', {}, e.name + (e.code ? ` (${e.code})` : '')),
+        arcFiles ? h('small', { class: 'arc-file' }, (it.folder ? it.folder + '/' : '') + it.name + '.rundown') : null); })(),
       h('div', { class: 'arc-m' }, `${it.days.length} dní · ${scenes} scén`, it.cur ? h('span', { class: 'arc-log', style: 'background:var(--acc)' }, 'otvorený') : null, it.logs ? h('span', { class: 'arc-log' }, 'logy z výroby') : null, h('small', {}, new Date(it.mtime).toLocaleDateString('sk-SK') + (it.folder ? ' · ' + it.folder : '')))),
       m && m.why ? h('div', { class: 'arc-why' }, m.why) : '',
       m && m.hits && m.hits.length ? h('div', { class: 'arc-hits' }, m.hits.map((x) => h('div', {}, h('b', {}, x.where), x.snip ? ' – ' + x.snip : ''))) : '',
