@@ -322,8 +322,9 @@
   // ---------- merge (same project edited on two devices; per block, newer wins) ----------
   function merge(mine, theirs) {
     if (!theirs || theirs.id !== mine.id) return mine;
-    const out = JSON.parse(JSON.stringify((theirs.m || 0) > (mine.m || 0) ? theirs : mine));
-    const other = out === mine ? theirs : mine;
+    const theirsNewer = (theirs.m || 0) > (mine.m || 0);
+    const out = JSON.parse(JSON.stringify(theirsNewer ? theirs : mine));
+    const other = theirsNewer ? mine : theirs;              // (out is a copy – never compare it with ===)
     const gone = Object.assign({}, other.gone || {}, out.gone || {}); out.gone = gone;
     const days = new Map(out.days.map((d) => [d.id, d]));
     for (const od of other.days) {

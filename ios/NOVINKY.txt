@@ -1,3 +1,6 @@
+Verzia 1.4.13 (build 28)
+• Oprava zlučovania zmien z iného zariadenia (iCloud)
+
 Verzia 1.4.12 (build 27)
 • Drobné úpravy
 

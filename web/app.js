@@ -2687,6 +2687,71 @@
     Host.projDir().then(draw).catch(() => {});
     return card;
   }
+  // Mac / Windows: the app itself keeps the projects folder in sync with a Nextcloud folder (sync.js) – no Nextcloud app needed
+  let syncSt = null;
+  function syncText(s) {
+    if (!s || s.state === 'off') return 'Vypnuté.';
+    if (s.state === 'syncing') return 'Synchronizujem…';
+    const t = s.at ? new Date(s.at).toLocaleTimeString('sk-SK', { hour: '2-digit', minute: '2-digit' }) : '';
+    if (s.state === 'error') return `Chyba (${t}): ${s.msg}`;
+    const parts = []; if (s.up) parts.push(`nahraté ${s.up}`); if (s.down) parts.push(`stiahnuté ${s.down}`); if (s.merged) parts.push(`zlúčené ${s.merged}`); if (s.del) parts.push(`odstránené ${s.del}`);
+    return `Synchronizované ${t}` + (parts.length ? ' – ' + parts.join(', ') : ' – bez zmien') + '.';
+  }
+  // pick a folder in Nextcloud (simple browser)
+  function ncPickFolder(title, start) {
+    return new Promise((resolve) => {
+      let cur = start || '/'; const body = h('div', {}); let done = false;
+      const fin = (v) => { if (done) return; done = true; closeDialog(); resolve(v); };
+      const draw = async () => {
+        body.innerHTML = ''; body.append(h('p', { class: 'note-s' }, 'Načítavam…'));
+        let list = []; try { list = await Host.ncFolders({ path: cur }); } catch (e) { body.innerHTML = ''; body.append(h('p', { class: 'err' }, e.message)); return; }
+        body.innerHTML = '';
+        const up = cur !== '/' ? cur.split('/').slice(0, -1).join('/') || '/' : null;
+        body.append(h('div', { class: 'projdir' }, h('b', {}, 'Nextcloud'), h('code', {}, cur)));
+        const ul = h('div', { class: 'ncfold' });
+        if (up) ul.append(h('button', { class: 'sv', onclick: () => { cur = up; draw(); } }, ico('folder', '.. (o úroveň vyššie)')));
+        for (const p of list) ul.append(h('button', { class: 'sv', onclick: () => { cur = p; draw(); } }, ico('folder', p.split('/').pop())));
+        if (!list.length) ul.append(h('p', { class: 'note-s' }, 'Žiadne podpriečinky.'));
+        body.append(ul, h('div', { class: 'btns', style: 'margin-top:10px' },
+          h('button', { onclick: async () => { const r = await ask('Nový priečinok v Nextcloude', [{ label: 'Názov', ph: 'Rundown Companion' }]); if (r && r[0]) { resolve((cur === '/' ? '' : cur) + '/' + r[0].replace(/[\/]/g, '-')); done = true; closeDialog(); } } }, ico('plus', 'Nový priečinok…')),
+          h('button', { onclick: () => fin(null) }, 'Zrušiť'), h('button', { class: 'pri', onclick: () => fin(cur) }, 'Vybrať tento priečinok')));
+        icons(body);
+      };
+      dialog(title, body); draw();
+    });
+  }
+  function ncSyncCard() {
+    if (!Host.syncNow) return null;
+    const card = h('div', { class: 'card' });
+    let conf = { on: false, root: '/Rundown Companion', libs: [] };
+    const saveConf = async () => { await Host.prefSet({ key: 'ncSync', value: conf }); };
+    const draw = () => {
+      card.innerHTML = '';
+      card.append(h('h3', {}, 'Synchronizácia s Nextcloudom'),
+        h('p', { class: 'note-s' }, 'Appka sama drží priečinok projektov (knižnice, scenáre, adresáre) zhodný s priečinkom v Nextcloude – bez aplikácie Nextcloud, na Macu aj vo Windows. Synchronizuje sa po uložení, každú minútu a pri spustení. Keď sa ten istý scenár zmení na dvoch počítačoch, zmeny sa zlúčia po scénach (novšia vyhrá).'));
+      if (!ncUserMode()) { card.append(h('p', { class: 'err' }, 'Najprv sa prihláste do Nextcloudu (karta Nextcloud nižšie – server, meno, heslo aplikácie).')); return; }
+      card.append(h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: conf.on, onchange: async (e) => { conf.on = e.target.checked; await saveConf(); draw(); if (conf.on) toast('Synchronizácia zapnutá.'); } }), ' Synchronizovať priečinok projektov s Nextcloudom'));
+      card.append(h('div', { class: 'grid2', style: 'margin-top:8px' }, h('label', {}, 'Priečinok v Nextcloude'),
+        h('div', { class: 'btns' }, h('code', {}, conf.root), h('button', { onclick: async () => { const p = await ncPickFolder('Priečinok projektov v Nextcloude', conf.root.split('/').slice(0, -1).join('/') || '/'); if (p) { conf.root = p; await saveConf(); } openSettings(); } }, 'Zmeniť…'))));
+      // libraries shared with me by others in Nextcloud
+      const libs = h('div', { class: 'dlist' });
+      conf.libs.forEach((l, i) => libs.append(h('div', { class: 'drow3' }, h('b', {}, l.name), h('code', {}, l.remote),
+        h('button', { class: 'ib', title: 'Odpojiť (súbory ostanú)', onclick: async () => { conf.libs.splice(i, 1); await saveConf(); draw(); } }, ico('x')))));
+      card.append(h('div', { class: 'dsec' }, 'Knižnice zdieľané so mnou'),
+        h('p', { class: 'note-s' }, 'Kolega vám v Nextcloude nasdieľa priečinok svojej knižnice (s právom upravovať). Tu ho pripojíte – v appke bude ako knižnica a obaja budete pracovať v tých istých scenároch. Svoju knižnicu nasdieľate rovnako: v Nextcloude zdieľajte jej priečinok (v priečinku projektov) s kolegom.'),
+        libs, h('button', { class: 'addsm', onclick: async () => {
+          const p = await ncPickFolder('Zdieľaná knižnica v Nextcloude', '/'); if (!p) { openSettings(); return; }
+          const nm = (p.split('/').pop() || 'Knižnica').toUpperCase();
+          conf.libs.push({ remote: p, name: nm }); await saveConf(); openSettings(); toast(`Knižnica „${nm}“ pripojená – synchronizujem.`);
+        } }, ico('plus', 'Pripojiť zdieľanú knižnicu…')));
+      const stx = h('p', { class: 'note-s ncstat' }, syncText(syncSt));
+      card.append(h('div', { class: 'btns', style: 'margin-top:10px' }, h('button', { class: 'pri', disabled: !conf.on, onclick: async () => { stx.textContent = 'Synchronizujem…'; syncSt = await Host.syncNow(); stx.textContent = syncText(syncSt); } }, ico('import', 'Synchronizovať teraz'))), stx);
+      icons(card);
+    };
+    card.append(h('p', { class: 'note-s' }, 'Načítavam…'));
+    Promise.all([Host.prefGet({ key: 'ncSync' }).catch(() => null), Host.syncStatus().catch(() => null)]).then(([c, st]) => { if (c) conf = Object.assign(conf, c); conf.libs = conf.libs || []; syncSt = st; draw(); });
+    return card;
+  }
   async function openSettings() {
     const key = h('input', { type: 'password', value: prefs.groqKey, placeholder: 'gsk_…', style: 'width:100%' });
     const model = h('select', { style: 'width:100%' }, h('option', { value: prefs.groqModel }, prefs.groqModel));
@@ -2741,7 +2806,7 @@
       h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: async () => { prefs.mapyKey = mkey.value.trim(); prefs.mapyUse = mapUse; RDDisp.setMapyKey(mapUse === 'mapy' ? prefs.mapyKey : ''); await Host.prefSet({ key: 'mapy', value: { key: prefs.mapyKey, use: mapUse } });
         toast(mapUse === 'mapy' && !prefs.mapyKey ? 'Bez kľúča sa použije OpenStreetMap – vložte kľúč Mapy.com.' : RDDisp.usesMapy() ? 'Uložené – mapy: Mapy.com.' : 'Uložené – mapy: OpenStreetMap.'); } }, 'Uložiť')));
     dialog('Nastavenia', h('div', {},
-      projDirCard(), sdCard, blockColorsCard(), ncCard, mapCard,
+      projDirCard(), ncSyncCard(), sdCard, blockColorsCard(), ncCard, mapCard,
       h('div', { class: 'card' }, h('h3', {}, 'Vzhľad'), seg, h('p', { class: 'note-s', style: 'margin-top:8px' }, 'Automaticky = podľa nastavenia systému (deň svetlý, noc tmavý). Exporty PDF a Word vyzerajú vždy ako tlačený scenár.')),
       h('div', { class: 'card' }, h('h3', {}, 'Groq – kontrola scenára'),
         h('p', { class: 'note-s' }, 'Bezplatný kľúč získate na console.groq.com › API Keys. Kľúč ostáva iba v tomto zariadení.'),
@@ -2797,6 +2862,12 @@
   });
   Host.on('open', (data) => start(data));
   Host.on('libImported', (r) => libReceived(r));
+  let syncErr = '';
+  Host.on('ncsync', (s) => {
+    syncSt = s; const el = document.querySelector('.ncstat'); if (el) el.textContent = syncText(s);
+    if (s.state === 'error' && s.msg !== syncErr) { syncErr = s.msg; toast('Nextcloud: ' + s.msg); } else if (s.state === 'ok') syncErr = '';
+    if (s.state === 'ok' && (s.down || s.del) && view === 'projects') renderMain();
+  });
   // the projects folder changed (Nastavenia) – texts (iCloud / priečinok projektov), library and archive follow
   Host.on('projdir', (i) => { CLOUD = !!(i && i.icloud); renderSide(); if (view === 'projects') renderMain(); });
   // Mac: download of a new version (progress from main.js)

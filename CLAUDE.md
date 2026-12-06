@@ -104,3 +104,10 @@ macOS 11.7 Big Sur → Electron 32.3.3. iPhone/iPad iOS 16+, sideload cez Sidelo
   ipc `rd:libExport` (save dialog, Plocha) / `rd:libImport` (base64) → `importLib`: rovnaké id scenára = `RD.merge`, adresar.json = `mergeDir`, inak nové súbory;
   dvojklik/argv/open-file → `openLibFile` → udalosť `libImported`. UI: Projekty › Poslať knižnicu / Pridať prijatú knižnicu, drop .rundownlib.
   Asociácia: Info.extra.plist (UTI sk.creativision.rundownlib), windows.iss (HKCU .rundownlib; súbor s BOM kvôli diakritike). iOS zatiaľ nie.
+- Nextcloud synchronizácia (Mac/Windows): `sync.js` (`createSync`) v main procese – páry: koreň (pref `ncSync.root`, predvolene /Rundown Companion) ⇄ projectsDir
+  + `ncSync.libs[{remote,name}]` (zdieľané knižnice od kolegov ⇄ projectsDir/<name>, koreň ich lokálne preskočí). Súbory *.rundown + adresar.json.
+  Stav `userData/ncsync-state.json` {pair:{rel:{etag,sig(mtime:size)}}}; obe strany zmenené → `RD.merge` / zlúčenie adresára; zmazané na jednej strane a nezmenené
+  na druhej → zmaže (Nextcloud kôš / `userData/Nextcloud-kos`). Spúšťa sa pri štarte, každú minútu, 4 s po uložení, po zmene prefs `nc`/`ncSync`.
+  Heslo z prefs `nc` (dec). UI `ncSyncCard`, `ncPickFolder` (ipc `rd:ncFolders`), udalosť `ncsync`. Test: mock WebDAV server v Node (PROPFIND/GET/PUT/MKCOL/DELETE, ETag).
+- `RD.merge` – OPRAVENÉ: `other` sa určoval porovnaním kópie (`out === mine` nikdy neplatilo) → keď bola vlastná kópia novšia, zmeny druhej strany sa ignorovali.
+  Kópia modelu v TC Loggeri má rovnakú chybu – pri ďalšej synchronizácii skopírovať model.js.

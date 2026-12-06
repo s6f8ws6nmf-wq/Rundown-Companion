@@ -3,7 +3,7 @@ name: Build – Mac (DMG) + Windows (Setup) + iPhone/iPad (.ipa)
 on:
   push:
     branches: [main]
-    paths: ['web/**', 'ios/**', 'main.js', 'preload.js', 'share.js', 'package.json', 'build/**', 'scripts/**', '.github/workflows/release.yml']
+    paths: ['web/**', 'ios/**', 'main.js', 'preload.js', 'share.js', 'sync.js', 'package.json', 'build/**', 'scripts/**', '.github/workflows/release.yml']
   workflow_dispatch:
 
 permissions:

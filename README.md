@@ -40,3 +40,6 @@ Skill `skills/rundown-scenar` (zip v `dist-skill/`) naučí Clauda písať rovno
 
 ## Poslať knižnicu
 Projekty › vyberte knižnicu › **Poslať knižnicu** → súbor `.rundownlib` (celá relácia: scenáre + adresár). Príjemca ho otvorí dvojklikom (Mac aj Windows) alebo Projekty › Pridať prijatú knižnicu.
+
+## Nextcloud
+Nastavenia › Nextcloud (prihlásenie) a Nastavenia › Synchronizácia s Nextcloudom – appka sama synchronizuje priečinok projektov s priečinkom v Nextcloude (Mac aj Windows, bez aplikácie Nextcloud). Knižnicu s kolegom zdieľate tak, že v Nextcloude nasdieľate jej priečinok a kolega ho pripojí v „Knižnice zdieľané so mnou“.

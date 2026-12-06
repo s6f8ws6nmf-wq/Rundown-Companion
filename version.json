@@ -1,10 +1,10 @@
 {
- "version": "1.4.12",
- "notes": "• Poslať knižnicu: v Projektoch › Poslať knižnicu sa celá knižnica (relácia) uloží do jedného súboru .rundownlib – pošlite ho mailom, AirDropom alebo cez USB; príjemca ho otvorí dvojklikom na Macu aj vo Windows a knižnica sa mu pridá do projektov (scenáre, ktoré už má, sa zlúčia, nič sa nezmaže)\n• Projekty › Pridať prijatú knižnicu",
+ "version": "1.4.13",
+ "notes": "• Synchronizácia s Nextcloudom priamo v appke (Mac aj Windows, bez aplikácie Nextcloud): Nastavenia › Synchronizácia s Nextcloudom – priečinok projektov sa drží zhodný s priečinkom v Nextcloude; zmeny toho istého scenára z dvoch počítačov sa zlúčia po scénach\n• Knižnice zdieľané so mnou: kolega vám v Nextcloude nasdieľa priečinok knižnice a vy ho pripojíte – pracujete v tých istých scenároch\n• Oprava: zlučovanie zmien z iného zariadenia (iCloud, zdieľaný odkaz) niekedy ignorovalo zmeny druhej strany",
  "ios": {
-  "version": "1.4.12",
-  "build": 27,
+  "version": "1.4.13",
+  "build": 28,
   "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-  "notes": "Drobné úpravy textov."
+  "notes": "Oprava zlučovania zmien z iného zariadenia."
  }
 }

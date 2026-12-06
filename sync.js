@@ -1,0 +1,179 @@
+// Nextcloud sync (Mac / Windows): the projects folder ⇄ a folder in Nextcloud over WebDAV – no Nextcloud app needed.
+// Pairs: the root (all libraries) + libraries that someone shared with you in Nextcloud (mapped to a local library).
+// Files: *.rundown and adresar.json. Change detection: ETag (remote) + mtime/size (local) against the last sync (state file).
+// Both changed → merged (scenario: RD.merge per block, newer wins; adresar.json: union, newer wins) – nothing is lost.
+// Deleted on one side and unchanged on the other → deleted there too (remote: Nextcloud trash bin, local: userData/Nextcloud-kos).
+'use strict';
+const fs = require('fs');
+const path = require('path');
+
+function createSync({ RD, fetch, getConf, getCreds, localRoot, stateFile, trashDir, writeAtomic, onStatus, onLocalWrite }) {
+  let state = {}; try { state = JSON.parse(fs.readFileSync(stateFile, 'utf8')) || {}; } catch (_) {}
+  const saveState = () => { try { writeAtomic(stateFile, JSON.stringify(state)); } catch (_) {} };
+  let running = null, again = false, timer = null;
+  let status = { state: 'off', at: 0, msg: '', up: 0, down: 0, merged: 0 };
+  const emit = (s) => { status = Object.assign({}, status, s); if (onStatus) onStatus(status); };
+
+  const isOurs = (name) => /\.rundown$/i.test(name) || name === 'adresar.json';
+  const enc = (p) => p.split('/').map(encodeURIComponent).join('/');
+  function dav() {
+    const c = getCreds(); if (!c) throw new Error('Najprv sa prihláste do Nextcloudu (Nastavenia › Nextcloud).');
+    const base = c.server.trim().replace(/\/+$/, '').replace(/\/index\.php$/, '') + '/remote.php/dav/files/' + encodeURIComponent(c.user);
+    const auth = 'Basic ' + Buffer.from(c.user + ':' + c.pass).toString('base64');
+    const req = async (p, method, opts) => {
+      opts = opts || {};
+      const r = await fetch(base + enc(p), { method, headers: Object.assign({ Authorization: auth, 'OCS-APIRequest': 'true' }, opts.headers || {}), body: opts.body });
+      if (r.status === 401 || r.status === 403) throw new Error('Nextcloud odmietol prihlásenie – skontrolujte meno a heslo aplikácie.');
+      return r;
+    };
+    return { base, req };
+  }
+  const tag = (x, t) => { const m = new RegExp(`<(?:[\\w-]+:)?${t}(?:\\s[^>]*)?>([\\s\\S]*?)</(?:[\\w-]+:)?${t}>`).exec(x); return m ? m[1] : ''; };
+  // remote files under a folder (recursive Depth: 1, max depth 4) → Map(rel → {etag})
+  async function remoteList(D, root) {
+    const out = new Map(); const basePath = new URL(D.base).pathname.replace(/\/+$/, '');
+    const walk = async (rel, depth) => {
+      const r = await D.req(root + (rel ? '/' + rel : '') + '/', 'PROPFIND', { headers: { Depth: '1', 'Content-Type': 'application/xml' },
+        body: '<?xml version="1.0"?><d:propfind xmlns:d="DAV:"><d:prop><d:getetag/><d:resourcetype/></d:prop></d:propfind>' });
+      if (r.status === 404) { if (!rel) out.missing = true; return; }
+      if (r.status !== 207) throw new Error('Nextcloud: zoznam súborov zlyhal (HTTP ' + r.status + ').');
+      const xml = await r.text();
+      const resp = xml.match(/<(?:[\w-]+:)?response(?:\s[^>]*)?>[\s\S]*?<\/(?:[\w-]+:)?response>/g) || [];
+      for (const x of resp) {
+        let href = decodeURIComponent(tag(x, 'href').trim().replace(/^https?:\/\/[^/]+/, ''));
+        if (!href.startsWith(basePath)) continue;
+        const full = href.slice(basePath.length).replace(/\/+$/, '');
+        const rr = full.slice(root.replace(/\/+$/, '').length).replace(/^\/+/, '');
+        if (rr === rel) continue;                                     // the folder itself
+        const name = rr.split('/').pop();
+        if (!name || name.startsWith('.')) continue;
+        if (/<(?:[\w-]+:)?collection\s*\/?>/.test(tag(x, 'resourcetype'))) { if (depth < 4) await walk(rr, depth + 1); }
+        else if (isOurs(name)) out.set(rr, { etag: tag(x, 'getetag').replace(/&quot;|"/g, '') });
+      }
+    };
+    await walk('', 0);
+    return out;
+  }
+  function localList(dir, skipTop) {
+    const out = new Map();
+    const walk = (d, rel, depth) => {
+      let list = []; try { list = fs.readdirSync(d, { withFileTypes: true }); } catch (_) { return; }
+      for (const x of list) {
+        if (x.name.startsWith('.')) continue;
+        const f = path.join(d, x.name), r = rel ? rel + '/' + x.name : x.name;
+        if (x.isDirectory()) { if (!rel && skipTop.has(x.name)) continue; if (depth < 4) walk(f, r, depth + 1); }
+        else if (x.isFile() && isOurs(x.name)) { const s = fs.statSync(f); out.set(r, { file: f, sig: Math.round(s.mtimeMs) + ':' + s.size }); }
+      }
+    };
+    walk(dir, '', 0);
+    return out;
+  }
+  const sigOf = (f) => { try { const s = fs.statSync(f); return Math.round(s.mtimeMs) + ':' + s.size; } catch (_) { return ''; } };
+  function mergeText(rel, mine, theirs) {
+    if (/\.rundown$/i.test(rel)) {
+      const a = RD.normalize(mine), b = RD.normalize(theirs);
+      if (a.id !== b.id) return null;                                  // two different scenarios with the same name
+      return RD.serialize(RD.merge(a, b));
+    }
+    const a = JSON.parse(mine), b = JSON.parse(theirs);
+    const out = Object.assign({}, a, b, { gone: Object.assign({}, a.gone || {}, b.gone || {}) });
+    for (const k of ['crew', 'places', 'people']) {
+      const map = new Map((a[k] || []).map((x) => [x.id, x]));
+      for (const x of b[k] || []) { const o = map.get(x.id); if (!o || (x.m || 0) > (o.m || 0)) map.set(x.id, x); }
+      out[k] = [...map.values()].filter((x) => !out.gone[x.id]);
+    }
+    return JSON.stringify(out, null, 1);
+  }
+
+  async function syncPair(D, pair, cnt) {
+    const st = state[pair.key] = state[pair.key] || {};
+    const remote = await remoteList(D, pair.remote);
+    if (remote.missing) { if (!pair.root) throw new Error(`Zdieľaný priečinok ${pair.remote} v Nextcloude už neexistuje.`); await mkcols(D, pair.remote); }
+    const local = localList(pair.local, pair.skip || new Set());
+    const made = new Set();
+    const put = async (rel, text) => {
+      const dir = rel.split('/').slice(0, -1);
+      for (let i = 1; i <= dir.length; i++) { const p = pair.remote + '/' + dir.slice(0, i).join('/'); if (!made.has(p)) { made.add(p); await D.req(p, 'MKCOL'); } }
+      const r = await D.req(pair.remote + '/' + rel, 'PUT', { headers: { 'Content-Type': 'application/octet-stream' }, body: Buffer.from(text, 'utf8') });
+      if (!r.ok) throw new Error(`Nahranie ${rel} zlyhalo (HTTP ${r.status}).`);
+      let et = (r.headers.get('oc-etag') || r.headers.get('etag') || '').replace(/"/g, '');
+      if (!et) { const l = await remoteList(D, pair.remote).catch(() => new Map()); et = (l.get(rel) || {}).etag || ''; }
+      cnt.up++; return et;
+    };
+    const get = async (rel) => { const r = await D.req(pair.remote + '/' + rel, 'GET'); if (!r.ok) throw new Error(`Stiahnutie ${rel} zlyhalo (HTTP ${r.status}).`); return { text: await r.text(), etag: (r.headers.get('oc-etag') || r.headers.get('etag') || '').replace(/"/g, '') }; };
+    const writeLocal = (rel, text) => { const f = path.join(pair.local, ...rel.split('/')); fs.mkdirSync(path.dirname(f), { recursive: true }); writeAtomic(f, text); if (onLocalWrite) onLocalWrite(f); cnt.down++; return f; };
+    const keys = new Set([...remote.keys(), ...local.keys(), ...Object.keys(st)]);
+    for (const rel of keys) {
+      const R = remote.get(rel), L = local.get(rel), S = st[rel];
+      const lch = L && (!S || S.sig !== L.sig), rch = R && (!S || S.etag !== R.etag);
+      try {
+        if (L && R) {
+          if (!lch && !rch) continue;
+          if (lch && !rch) { const et = await put(rel, fs.readFileSync(L.file, 'utf8')); st[rel] = { etag: et || R.etag, sig: sigOf(L.file) }; continue; }
+          const g = await get(rel);
+          if (!lch && rch) { const f = writeLocal(rel, g.text); st[rel] = { etag: g.etag || R.etag, sig: sigOf(f) }; continue; }
+          const mine = fs.readFileSync(L.file, 'utf8');
+          if (mine === g.text) { st[rel] = { etag: g.etag || R.etag, sig: L.sig }; continue; }
+          const m = mergeText(rel, mine, g.text);
+          if (m == null) {                                             // keep both: theirs next to it
+            const alt = rel.replace(/(\.rundown)$/i, ' (Nextcloud)$1'); const f = writeLocal(alt, g.text);
+            st[rel] = { etag: g.etag || R.etag, sig: L.sig }; st[alt] = { etag: await put(alt, g.text), sig: sigOf(f) }; continue;
+          }
+          const f = writeLocal(rel, m); cnt.down--; cnt.merged++;
+          st[rel] = { etag: await put(rel, m), sig: sigOf(f) }; cnt.up--;
+        } else if (L && !R) {
+          if (S && !lch) { fs.mkdirSync(trashDir, { recursive: true }); fs.renameSync(L.file, path.join(trashDir, Date.now() + '_' + path.basename(L.file))); delete st[rel]; cnt.del++; continue; }   // deleted in Nextcloud
+          st[rel] = { etag: await put(rel, fs.readFileSync(L.file, 'utf8')), sig: L.sig };
+        } else if (R && !L) {
+          if (S && !rch) { await D.req(pair.remote + '/' + rel, 'DELETE'); delete st[rel]; cnt.del++; continue; }                 // deleted here → Nextcloud trash bin
+          const g = await get(rel); const f = writeLocal(rel, g.text); st[rel] = { etag: g.etag || R.etag, sig: sigOf(f) };
+        } else delete st[rel];
+      } catch (e) { cnt.err.push(rel + ': ' + e.message); }
+    }
+  }
+  async function mkcols(D, p) { const parts = p.split('/').filter(Boolean); for (let i = 1; i <= parts.length; i++) await D.req('/' + parts.slice(0, i).join('/'), 'MKCOL'); }
+
+  function pairs(conf) {
+    const root = '/' + String(conf.root || '/Rundown Companion').split('/').filter(Boolean).join('/');
+    const libs = (conf.libs || []).filter((l) => l.remote && l.name);
+    const out = [{ key: 'root:' + root, root: true, remote: root, local: localRoot(), skip: new Set(libs.map((l) => l.name)) }];
+    for (const l of libs) out.push({ key: 'lib:' + l.remote, remote: '/' + l.remote.split('/').filter(Boolean).join('/'), local: path.join(localRoot(), l.name) });
+    return out;
+  }
+  async function run() {
+    const conf = getConf();
+    if (!conf || !conf.on) { emit({ state: 'off' }); return status; }
+    emit({ state: 'syncing', msg: '' });
+    const cnt = { up: 0, down: 0, merged: 0, del: 0, err: [] };
+    try {
+      const D = dav();
+      for (const p of pairs(conf)) { fs.mkdirSync(p.local, { recursive: true }); await syncPair(D, p, cnt); }
+      saveState();
+      emit({ state: cnt.err.length ? 'error' : 'ok', at: Date.now(), msg: cnt.err.slice(0, 3).join('\n'), up: cnt.up, down: cnt.down, merged: cnt.merged, del: cnt.del });
+    } catch (e) { saveState(); emit({ state: 'error', at: Date.now(), msg: e.message }); }
+    return status;
+  }
+  function now() {
+    if (running) { again = true; return running; }
+    running = run().finally(() => { running = null; if (again) { again = false; soon(1000); } });
+    return running;
+  }
+  function soon(ms) { clearTimeout(timer); timer = setTimeout(now, ms == null ? 4000 : ms); }
+  // remote folders for the folder picker
+  async function folders(p) {
+    const D = dav(); const basePath = new URL(D.base).pathname.replace(/\/+$/, '');
+    const dir = '/' + String(p || '').split('/').filter(Boolean).join('/');
+    const r = await D.req(dir === '/' ? '/' : dir + '/', 'PROPFIND', { headers: { Depth: '1', 'Content-Type': 'application/xml' }, body: '<?xml version="1.0"?><d:propfind xmlns:d="DAV:"><d:prop><d:resourcetype/></d:prop></d:propfind>' });
+    if (r.status !== 207) throw new Error('Nextcloud: priečinok sa nedá otvoriť (HTTP ' + r.status + ').');
+    const xml = await r.text(); const out = [];
+    for (const x of xml.match(/<(?:[\w-]+:)?response(?:\s[^>]*)?>[\s\S]*?<\/(?:[\w-]+:)?response>/g) || []) {
+      const href = decodeURIComponent(tag(x, 'href').trim().replace(/^https?:\/\/[^/]+/, ''));
+      const full = '/' + href.slice(basePath.length).split('/').filter(Boolean).join('/');
+      if (full === dir || !/<(?:[\w-]+:)?collection\s*\/?>/.test(tag(x, 'resourcetype'))) continue;
+      out.push(full);
+    }
+    return out.sort((a, b) => a.localeCompare(b, 'sk'));
+  }
+  return { now, soon, status: () => status, folders, reset: () => { state = {}; saveState(); } };
+}
+module.exports = { createSync };

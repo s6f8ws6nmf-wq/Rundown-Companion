@@ -124,6 +124,7 @@ ipcMain.handle('rd:save', (e, { text, base, show }) => {
   st.lastWrite = Date.now();
   try { st.lastWrite = fs.statSync(st.file).mtimeMs; } catch (_) {}
   st.win.setTitle(path.basename(st.file, '.rundown') + ' — Rundown Companion');
+  if (syncOn()) getSync().soon();
   return true;
 });
 ipcMain.handle('rd:exportFile', async (e, { name, base64, text }) => {
@@ -176,7 +177,7 @@ ipcMain.handle('rd:openUrl', (e, { url }) => {
   else if (/^file:\/\//i.test(url)) { let f = ''; try { f = fileURLToPath(url); } catch (_) { f = decodeURIComponent(url.replace(/^file:\/\//i, '')); } if (fs.existsSync(f)) shell.openPath(f); }
 });
 ipcMain.handle('rd:prefGet', (e, { key: k }) => { const v = (prefs.web || {})[k]; if (v && typeof v === 'object' && typeof v.key === 'string' && v.key.startsWith('k:')) return Object.assign({}, v, { key: dec(v.key) }); return v == null ? null : v; });
-ipcMain.handle('rd:prefSet', (e, { key: k, value }) => { prefs.web = prefs.web || {}; const v = value && typeof value === 'object' && typeof value.key === 'string' && value.key ? Object.assign({}, value, { key: enc(value.key) }) : value; prefs.web[k] = v; savePrefs(); if (k === 'theme') applyNativeTheme(); });
+ipcMain.handle('rd:prefSet', (e, { key: k, value }) => { prefs.web = prefs.web || {}; const v = value && typeof value === 'object' && typeof value.key === 'string' && value.key ? Object.assign({}, value, { key: enc(value.key) }) : value; prefs.web[k] = v; savePrefs(); if (k === 'theme') applyNativeTheme(); if (k === 'ncSync' || k === 'nc') getSync().now(); });
 function applyNativeTheme() { const t = (prefs.web || {}).theme; nativeTheme.themeSource = t === 'light' || t === 'dark' ? t : 'system'; }
 ipcMain.handle('rd:copy', (e, { text }) => { clipboard.writeText(text); });
 ipcMain.handle('rd:paste', () => clipboard.readText());
@@ -576,6 +577,9 @@ app.whenReady().then(() => {
   // links shared earlier keep working on Wi‑Fi after a restart
   try { if (JSON.parse(fs.readFileSync(path.join(app.getPath('userData'), 'shares.json'), 'utf8')).length) getShare().start(); } catch (_) {}
   setInterval(() => checkUpdate(false), 6 * 3600 * 1000);
+  // Nextcloud sync: at start, every minute and a few seconds after each save
+  if (syncOn()) setTimeout(() => getSync().now(), 3000);
+  setInterval(() => { if (syncOn()) getSync().now(); }, 60 * 1000);
 });
 app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) newWindow(); });
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
@@ -610,6 +614,7 @@ async function setProjDir(e, dir) {
     if (r.response === 0) copied = copyMissing(old, dir || defaultDir());
   }
   prefs.projectsDir = dir || ''; savePrefs(); buildMenu();
+  if (syncSrv) { syncSrv.reset(); if (syncOn()) syncSrv.now(); }
   for (const x of BrowserWindow.getAllWindows()) if (!x.isDestroyed()) x.webContents.send('rd:event', 'projdir', projInfo());
   return Object.assign(projInfo(), { copied });
 }
@@ -624,6 +629,24 @@ ipcMain.handle('rd:projDirPick', async (e) => {
   return setProjDir(e, dir);
 });
 ipcMain.handle('rd:projDirReset', (e) => setProjDir(e, ''));
+
+// ---------- Nextcloud sync of the projects folder (sync.js) ----------
+let syncSrv = null;
+const syncOn = () => !!(prefs.web && prefs.web.ncSync && prefs.web.ncSync.on && prefs.web.nc && prefs.web.nc.user);
+function getSync() {
+  if (!syncSrv) syncSrv = require('./sync.js').createSync({
+    RD, fetch: (u, o) => net.fetch(u, o), writeAtomic,
+    getConf: () => (syncOn() ? prefs.web.ncSync : null),
+    getCreds: () => { const n = prefs.web && prefs.web.nc; if (!n || !n.server || !n.user || !n.key) return null; const pass = typeof n.key === 'string' && n.key.startsWith('k:') ? dec(n.key) : n.key; return pass ? { server: n.server, user: n.user, pass } : null; },
+    localRoot: projectsDir, stateFile: path.join(app.getPath('userData'), 'ncsync-state.json'), trashDir: path.join(app.getPath('userData'), 'Nextcloud-kos'),
+    onLocalWrite: (f) => { for (const st of wins.values()) if (st.file === f) st.lastWrite = 0; },
+    onStatus: (s) => { if (s.state !== 'syncing' && (s.down || s.del)) buildMenu(); for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send('rd:event', 'ncsync', s); },
+  });
+  return syncSrv;
+}
+ipcMain.handle('rd:syncNow', () => getSync().now());
+ipcMain.handle('rd:syncStatus', () => getSync().status());
+ipcMain.handle('rd:ncFolders', (e, { path: p }) => getSync().folders(p));
 
 // ---------- a whole library (relácia) in one file: <RELÁCIA>.rundownlib = ZIP with the scenarios and adresar.json ----------
 // send it by e-mail / AirDrop / USB; opened on a Mac or PC it is added to the projects (same scenario = merged, newer wins)
