@@ -108,7 +108,7 @@ struct WebEditor: UIViewRepresentable {
             case "archiveRead":
                 if let t = Archive.read(a["path"] as? String ?? "") { done(true, t) } else { done(false, "Súbor sa nedá prečítať.") }
             case "archiveSave":
-                if let f = Archive.save(name: a["name"] as? String ?? "Scenar", text: a["text"] as? String ?? "") { done(true, ["path": f]) } else { done(false, "Uloženie do archívu zlyhalo.") }
+                if let f = Archive.save(name: a["name"] as? String ?? "Scenar", text: a["text"] as? String ?? "", replace: a["replace"] as? Bool ?? false) { done(true, ["path": f]) } else { done(false, "Uloženie do archívu zlyhalo.") }
             case "sharedRead":
                 done(true, Archive.sharedRead(a["name"] as? String ?? ""))
             case "sharedWrite":
@@ -201,14 +201,14 @@ enum Archive {
         NSFileCoordinator().coordinate(readingItemAt: URL(fileURLWithPath: path), options: [], error: nil) { u in out = try? String(contentsOf: u, encoding: .utf8) }
         return out
     }
-    static func save(name: String, text: String) -> String? {
+    static func save(name: String, text: String, replace: Bool = false) -> String? {
         let f = folder(); let ok = f?.startAccessingSecurityScopedResource() ?? false
         defer { if ok { f?.stopAccessingSecurityScopedResource() } }
         let dir = (ok ? f! : documents).appendingPathComponent("Archív", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let clean = name.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-")
         var u = dir.appendingPathComponent(clean + ".rundown"); var n = 2
-        while FileManager.default.fileExists(atPath: u.path) { u = dir.appendingPathComponent("\(clean) \(n).rundown"); n += 1 }
+        while !replace && FileManager.default.fileExists(atPath: u.path) { u = dir.appendingPathComponent("\(clean) \(n).rundown"); n += 1 }
         do { try Data(text.utf8).write(to: u, options: .atomic); return u.path } catch { return nil }
     }
     /// small shared files (adresár) next to the scenarios: "adresar.json" or "<RELÁCIA>/adresar.json"

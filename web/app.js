@@ -113,7 +113,7 @@
   function commitSave() { doc.m = Date.now(); clearTimeout(saveT); saveT = setTimeout(save, 300); }
   async function save() {
     $('saveState').textContent = 'Ukladám…';
-    try { await Host.save({ text: RD.serialize(doc), title: doc.title, base: RD.fileBase(doc), show: doc.show }); $('saveState').textContent = 'Uložené'; dirty = false; onlineSoon(); }
+    try { await Host.save({ text: RD.serialize(doc), title: doc.title, base: RD.fileBase(doc), show: doc.show }); $('saveState').textContent = 'Uložené'; dirty = false; onlineSoon(); autoArcSoon(); }
     catch (e) { $('saveState').textContent = 'Neuložené!'; toast('Uloženie zlyhalo: ' + e.message); }
   }
 
@@ -227,7 +227,7 @@
     s.append(h('div', { class: 'sgrp' }, 'Scenár'));
     s.append(h('button', { class: 'sv' + (view === 'head' ? ' on' : ''), onclick: () => go('head') }, ico('doc', 'Úvod a hlavička')));
     s.append(h('button', { class: 'sv' + (view === 'people' ? ' on' : ''), onclick: () => go('people') }, ico('user', `Postavy (${doc.people.length})`)));
-    if (Host.libTree) s.append(h('button', { class: 'sv' + (view === 'projects' ? ' on' : ''), title: 'Prehliadač projektov – všetky scenáre knižnice, archivovanie', onclick: () => go('projects') }, ico('folder', 'Všetky scenáre')));
+    s.append(h('button', { class: 'sv' + (view === 'all' ? ' on' : ''), title: 'Celý otvorený scenár – všetky dni za sebou v jednom rolovaní', onclick: () => go('all') }, ico('film', 'Scenár')));
     s.append(h('button', { class: 'sv', title: 'Postavy s fotkou zapamätané pre ďalšie scenáre – uložené v iCloude', onclick: () => openDir('people') }, ico('box', 'Adresár postáv')));
     s.append(h('button', { class: 'sv' + (document.body.classList.contains('arc-on') ? ' on' : ''), onclick: () => toggleArc() }, ico('archive', 'Archív relácií')));
     const days = h('div', { class: 'sdays' });
@@ -246,6 +246,7 @@
     s.scrollTop = top; icons(s);
   }
   function go(v, blockId) {
+    if (view === 'all' && blockId && doc.days.some((d) => d.id === v)) v = 'all';     // the whole scenario stays, it just scrolls to the block
     view = v; document.body.classList.remove('side-open');
     render();
     if (blockId) setTimeout(() => { const el = document.querySelector(`.blk[data-id="${blockId}"]`); if (el) { el.scrollIntoView({ block: 'center' }); setActive(blockId); el.classList.add('flash'); } }, 30);
@@ -270,6 +271,7 @@
     else if (view === 'dispo') m.append(viewDispo());
     else if (view === 'lists') m.append(viewLists());
     else if (view === 'projects') m.append(viewProjects());
+    else if (view === 'all') { if (!doc.days.length) { view = 'head'; m.append(viewHead()); } else for (const d of doc.days) m.append(viewDay(d)); }
     else { const d = curDay(); if (!d) { view = 'head'; m.append(viewHead()); } else m.append(viewDay(d)); }
     icons(m);
   }
@@ -2180,7 +2182,9 @@
       if (!arcCache.has(k)) { try { arcCache.set(k, summarize(await Host.archiveRead({ path: it.path }))); } catch (_) { arcCache.set(k, null); } }
       const s = arcCache.get(k); if (s) out.push(Object.assign({}, it, s));
     }
-    return out.filter((x) => withCur || x.id !== doc.id).map((x) => Object.assign(x, { cur: x.id === doc.id })).sort((a, b) => b.mtime - a.mtime);
+    const newest = new Map();     // the same scenario in several files (copies, archive) → only the newest version
+    for (const x of out) { const o = newest.get(x.id); if (!o || x.mtime > o.mtime) newest.set(x.id, x); }
+    return [...newest.values()].filter((x) => withCur || x.id !== doc.id).map((x) => Object.assign(x, { cur: x.id === doc.id })).sort((a, b) => b.mtime - a.mtime);
   }
   // ---------- seasons (série) of NA NOŽE: archive grouped by year and season ----------
   // shared file serie.json next to the libraries (syncs like adresar.json): {seasons:[{id, num, year, eps:[názov (miesto)]}], m}
@@ -2368,14 +2372,32 @@
         const r = await Host.archiveMove({ path: it.path });
         toast(`„${name}“ je v archíve.`, { label: 'Vrátiť', fn: async () => { try { await Host.archiveRestore({ path: r.path }); arcItems = null; if (view === 'projects') renderMain(); } catch (e) { toast(e.message); } } });
       } else {
-        const p = RD.normalize(RD.serialize(doc)); p.id = RD.rid('p');
-        await Host.archiveSave({ name: RD.fileBase(p).replace(/_\d{8}_\d{4}$/, ''), text: RD.serialize(p) });
-        toast(`Kópia „${name}“ je v archíve.`);
+        await Host.archiveSave({ name: arcName(doc), text: RD.serialize(doc), replace: true });
+        toast(`„${name}“ je v archíve (posledná verzia).`);
       }
     } catch (e) { toast('Archív: ' + e.message); return; }
     arcItems = null;
     if (view === 'projects') renderMain();
     if (document.body.classList.contains('arc-on')) renderArc();
+  }
+  // automatic archive – always only the newest version: dispozície after every change (replace by scenario id);
+  // iPhone / browser also keep the newest copy of the scenario in the archive folder (Mac / Windows: every scenario file is in the archive anyway)
+  // one archive file per scenario: the name is fixed the first time (renaming the scenario does not create a second file)
+  function arcName(p) {
+    let m = {}; try { m = JSON.parse(localStorage.getItem('rd.arcNames') || '{}'); } catch (_) {}
+    if (!m[p.id]) { m[p.id] = RD.fileBase(p).replace(/_\d{8}_\d{4}$/, '') + '_' + String(p.id || '').slice(-6); try { localStorage.setItem('rd.arcNames', JSON.stringify(m)); } catch (_) {} }
+    return m[p.id];
+  }
+  let autoArcT = null, lastDispoArc = '', lastDocArc = '';
+  function autoArcSoon() {
+    if (Host.kind === 'remote' || !Host.sharedWrite) return;
+    clearTimeout(autoArcT);
+    autoArcT = setTimeout(async () => {
+      try {
+        if (hasDispo(doc)) { const k = JSON.stringify(dispoOnly(doc)); if (k !== lastDispoArc) { await archiveDispo(doc, true); lastDispoArc = k; } }
+        if (!Host.libTree && Host.archiveSave && doc.title) { const t = RD.serialize(doc); if (t !== lastDocArc) { await Host.archiveSave({ name: arcName(doc), text: t, replace: true }); lastDocArc = t; arcItems = null; } }
+      } catch (_) {}
+    }, 15000);
   }
   // ---------- archive of dispozície: shared file dispozicie-archiv.json {items:[{id (scenario), show, title, season, episode, at, p}], m}
   const DARC = 'dispozicie-archiv.json';
@@ -2439,6 +2461,23 @@
     dialog('Archív dispozícií', body, true);
     draw();
   }
+  // versions (Mac / Windows): hidden until clicked, so they never mix into the search
+  async function openVersions(it) {
+    const body = h('div', { class: 'vers' }, h('p', { class: 'note-s' }, 'Načítavam…'));
+    dialog('Verzie – ' + (it.title || it.name), body, true);
+    let list = []; try { list = await Host.versions({ id: it.id }); } catch (e) { body.innerHTML = ''; body.append(h('p', { class: 'err' }, ipcErr(e))); return; }
+    const when = (t) => new Date(t).toLocaleString('sk-SK', { day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+    body.innerHTML = '';
+    body.append(h('p', { class: 'note-s' }, 'Appka si pri práci odkladá staršie verzie (najviac raz za 30 minút, posledných 30). Pracujete vždy v aktuálnej verzii – staršie sa dajú pozrieť, vložiť z nich deň alebo obnoviť ako samostatný scenár (nič sa neprepíše).'),
+      h('div', { class: 'ver-row cur' }, h('span', { class: 'arc-log', style: 'background:var(--acc)' }, 'AKTUÁLNA'), h('b', {}, it.title || it.name), h('small', {}, 'uložené ' + when(it.mtime)),
+        it.current || it.cur ? h('small', {}, '– otvorená') : h('button', { onclick: () => { closeDialog(); openScenario(it); } }, 'Otvoriť')),
+      h('div', { class: 'dsec' }, `Staršie verzie (${list.length})`));
+    if (!list.length) body.append(h('p', { class: 'note-s' }, 'Zatiaľ žiadne – prvá sa uloží pri ďalšej úprave.'));
+    for (const v of list) body.append(h('div', { class: 'ver-row' }, h('span', { class: 'arc-log ver-old' }, 'STARŠIA'), h('b', {}, when(v.at)), h('small', {}, Math.max(1, Math.round(v.size / 1024)) + ' kB'),
+      h('button', { title: 'Pozrieť verziu v paneli Archív (iba na čítanie, dá sa z nej vložiť deň)', onclick: () => { closeDialog(); toggleArc(true); arcShow = { path: v.path, title: it.title, ver: v.at }; renderArc(); } }, ico('eye', 'Zobraziť')),
+      h('button', { title: 'Uloží túto verziu ako nový scenár vedľa aktuálneho (s „verzia …“ v názve)', onclick: async () => { try { const r = await Host.versionCopy({ path: v.path }); closeDialog(); toast(`Obnovené ako „${r.title}“.`); if (view === 'projects') renderMain(); } catch (e) { toast(ipcErr(e)); } } }, ico('copy', 'Obnoviť ako kópiu'))));
+    icons(body);
+  }
   async function restoreScenario(it) {
     try { await Host.archiveRestore({ path: it.path }); toast(`„${it.title || it.name}“ je späť v knižnici ${it.show || ''}.`); arcItems = null; renderMain(); } catch (e) { toast(e.message); }
   }
@@ -2474,6 +2513,7 @@
         h('div', { class: 'pc-ep' }, it.ep || ''),
         h('div', { class: 'pc-t' }, h('b', {}, it.title || it.name), h('small', {}, `${it.days} dní · ${it.scenes} scén · ${new Date(it.mtime).toLocaleDateString('sk-SK')}${it.logs ? ' · logy z výroby' : ''}`)),
         it.current ? h('span', { class: 'arc-log', style: 'background:var(--acc)' }, 'otvorený') : h('button', { onclick: (e) => { e.stopPropagation(); openScenario(it); } }, 'Otvoriť'),
+        Host.versions ? h('button', { class: 'ib pc-arc', title: 'Verzie – aktuálna a staršie', onclick: (e) => { e.stopPropagation(); openVersions(it); } }, ico('time')) : '',
         Host.archiveMove ? (l.archive ? h('button', { class: 'ib pc-arc', title: 'Vrátiť z archívu do knižnice relácie', onclick: (e) => { e.stopPropagation(); restoreScenario(it); } }, ico('up'))
           : h('button', { class: 'ib pc-arc', title: 'Archivovať – scenár sa presunie do archívu (zmizne z knižnice, ostane v Archíve relácií; dá sa vrátiť)', onclick: (e) => { e.stopPropagation(); archiveScenario(it); } }, ico('box'))) : '',
         !it.current && Host.trashScenario ? h('button', { class: 'ib pc-del', title: 'Vymazať scenár (presunie sa do Koša, odkiaľ sa dá vrátiť)', onclick: (e) => { e.stopPropagation(); trashScenario(it); } }, ico('trash')) : ''));
@@ -2621,7 +2661,8 @@
   async function arcPreview(it) {
     const box = h('div', { class: 'arc-prev' }, h('button', { onclick: () => { arcShow = null; renderArc(); } }, ico('up', 'Späť na zoznam')));
     let p; try { p = await archiveLoad(it); } catch (e) { box.append(h('p', { class: 'err' }, e.message)); return box; }
-    box.append(h('div', { class: 'arc-t', style: 'margin:10px 0' }, h('small', {}, (p.show || '') + ' · ' + RD.epCode(p)), h('b', {}, p.title)));
+    box.append(h('div', { class: 'arc-t', style: 'margin:10px 0' }, h('small', {}, (p.show || '') + ' · ' + RD.epCode(p)), h('b', {}, p.title),
+      it.ver ? h('div', { class: 'ver-note' }, 'STARŠIA VERZIA z ' + new Date(it.ver).toLocaleString('sk-SK', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }) + ' – aktuálna je otvorený scenár') : null));
     for (const d of p.days) {
       if (!d.blocks.length) continue;
       const dd = h('div', { class: 'ap-day' }, h('div', { class: 'ap-dh' }, h('b', {}, d.label + (d.title ? ' – ' + d.title : '')),
@@ -2666,6 +2707,7 @@
       body,
       h('div', { class: 'btns arc-acts' },
         h('button', { class: 'pri', onclick: () => { arcShow = it; renderArc(); } }, ico('list', 'Zobraziť')),
+        Host.versions && it.id ? h('button', { title: 'Verzie – aktuálna a staršie (v hľadaní sa neukazujú)', onclick: () => openVersions(it) }, ico('time', 'Verzie')) : null,
         h('button', { onclick: async () => { try { refSel.p = await archiveLoad(it); refSel.path = it.path; openClaude(curDay() ? curDay().id : ''); } catch (e) { toast(e.message); } } }, ico('spark', 'Vzor pre Clauda')),
         Host.archiveOpen ? h('button', { onclick: () => Host.archiveOpen({ path: it.path }) }, ico('open', 'Otvoriť')) : null));
     return card;

@@ -56,8 +56,8 @@
     async archiveRead({ path }) { const a = JSON.parse(localStorage.getItem('rd.archive') || '{}'); if (!a[path]) throw new Error('Nenájdené'); return a[path].text; },
     async sharedRead({ name }) { return localStorage.getItem('rd.shared.' + name); },
     async sharedWrite({ name, text }) { localStorage.setItem('rd.shared.' + name, text); return true; },
-    async archiveSave({ name, text }) {
-      const a = JSON.parse(localStorage.getItem('rd.archive') || '{}'); const k = 'a' + Date.now();
+    async archiveSave({ name, text, replace }) {
+      const a = JSON.parse(localStorage.getItem('rd.archive') || '{}'); const k = replace ? 'n' + name : 'a' + Date.now();
       a[k] = { name, text, mtime: Date.now() }; localStorage.setItem('rd.archive', JSON.stringify(a)); return { path: k };
     },
     on() {},

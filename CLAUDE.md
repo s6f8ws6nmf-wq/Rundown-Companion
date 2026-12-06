@@ -138,9 +138,14 @@ macOS 11.7 Big Sur → Electron 32.3.3. iPhone/iPad iOS 16+, sideload cez Sidelo
   sync.js synchronizuje aj `serie.json` (novší `m` vyhráva).
 - Archivovanie: ipc `rd:archiveMove` → `<projekty>/Archív/<RELÁCIA>/` (aj otvorený scenár – `moveScenario` prepne `st.file`), `rd:archiveRestore` späť do knižnice;
   libTree pridá pseudo-knižnicu Archív (`archive:true`). iOS/prehliadač: „Archivovať tento“ v paneli = kópia s novým id (`archiveScenario(null)`).
-  Bočný panel „Všetky scenáre“ = prehliadač projektov. Archívny panel ukazuje aj otvorený scenár (`archiveList(true)`, štítok otvorený).
+  Bočný panel „Scenár“ = view 'all' (všetky dni za sebou, `go` v ňom iba roluje k bloku). Archívny panel ukazuje aj otvorený scenár (`archiveList(true)`, štítok otvorený).
 - Série: zdieľaný súbor `serie.json` (sharedRead/Write) {seasons[{id,num,year,eps[]}]}, Nastavenia › Archív (`seasonsCard`, `parseSeasons` – aj riadky z tabuľky Wikipédie).
   `seasonOf`: iná relácia než NA NOŽE / HOTEL SK → Nezatriedené; pole `season` scenára; názov podniku z `eps` v názve/mene súboru; inak najnovšia séria. Zoznam epizód nie je v repozitári (verejné) – používateľ ho vloží.
 - Archív dispozícií: zdieľaný súbor `dispozicie-archiv.json` {items[{id (= id scenára), show, title, season, episode, at, p (`dispoOnly` – bez textov scén a fotiek)}], m};
   `archiveScenario` uloží aj dispozície (`archiveDispo`, jedna položka na scenár, novšia nahradí). UI `openDispoArc` (Dispozície › Archív): podľa sérií (`seasonOf`), Zobraziť (iframe `RDDisp.html`),
   PDF, Prevziať štáb a autá (doplní crew/cars/hotels/contacts), Archivovať tieto dispozície. sync.js/mirror.js ho synchronizujú (zjednotenie podľa id, novší `at`).
+- Verzie (Mac/Windows): pri uložení sa PREDOŠLÝ obsah odloží do `<projekty>/.verzie/<id>/<RRRRMMDD_HHMMSS>.rundown` (najviac raz za 30 min, `RDC_VERS_GAP` pre testy,
+  posledných 30) – skrytý priečinok: nie je v knižniciach, archíve, hľadaní ani v sync/záloh. ipc `rd:versions/versionCopy` (obnoví ako nový scenár s novým id). UI `openVersions`
+  (ikona hodín na karte v Projektoch, tlačidlo Verzie v Archíve) – AKTUÁLNA + STARŠIE, Zobraziť = `arcPreview` so štítkom STARŠIA VERZIA.
+- Automatický archív: `autoArcSoon` po uložení (15 s) – dispozície vždy posledná verzia (`archiveDispo`, ak sa zmenili); iOS/prehliadač aj kópia scenára `archiveSave({replace:true})`
+  pod stálym menom (`arcName`, localStorage `rd.arcNames`). `archiveList` zobrazí z rovnakého id iba najnovší súbor.

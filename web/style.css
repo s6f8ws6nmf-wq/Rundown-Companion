@@ -796,3 +796,8 @@ button.pri.danger{background:#D32F2F;border-color:#D32F2F}button.pri.danger:hove
 .darc .arc-tools{align-items:center}.darc .arc-tools input{flex:1;min-width:180px}
 .darc-card .arc-top{cursor:default}
 iframe.darc-view{width:100%;height:min(70vh,700px);border:1px solid var(--line);border-radius:10px;background:#fff;margin-top:8px}
+/* versions */
+.ver-row{display:flex;align-items:center;gap:10px;padding:8px 4px;border-bottom:1px solid var(--line)}.ver-row small{flex:1;color:var(--ink2)}
+.ver-row.cur{background:var(--acc-s);border-radius:10px;padding:10px}
+.arc-log.ver-old{background:var(--ink2)}
+.ver-note{margin-top:6px;padding:6px 8px;border-radius:8px;background:#FEF3C7;color:#92400E;font-size:12px;font-weight:700}

@@ -117,6 +117,38 @@ ipcMain.handle('rd:load', (e) => {
   if (!st || !st.file) { if (!st || !st.isNew) return null; const b = st.browse; st.browse = false; return { text: '', isNew: true, browse: b }; }
   return { text: fs.readFileSync(st.file, 'utf8'), name: path.basename(st.file), path: st.file };
 });
+// versions of a scenario: <projects>/.verzie/<id>/<RRRRMMDD_HHMMSS>.rundown – at most one every 30 min (only when changed), the newest 30 kept;
+// a hidden folder: not in the libraries, the archive or the search, not synced (shown only on click: Verzie…)
+const VERS = '.verzie', VERS_KEEP = 30, VERS_GAP = Number(process.env.RDC_VERS_GAP) || 30 * 60 * 1000;   // RDC_VERS_GAP: tests
+const versionDir = (id) => path.join(projectsDir(), VERS, safeName(id) || 'x');
+const vstamp = () => { const d = new Date(), z = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}_${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}`; };
+function keepVersion(text, force) {
+  try {
+    const id = JSON.parse(text).id; if (!id) return;
+    const dir = versionDir(id);
+    let list = []; try { list = fs.readdirSync(dir).filter((n) => /\.rundown$/.test(n)).sort(); } catch (_) {}
+    const last = list[list.length - 1] && path.join(dir, list[list.length - 1]);
+    if (last && fs.readFileSync(last, 'utf8') === text) return;
+    if (!force && last && Date.now() - fs.statSync(last).mtimeMs < VERS_GAP) return;
+    fs.mkdirSync(dir, { recursive: true });
+    const name = vstamp() + '.rundown'; writeAtomic(path.join(dir, name), text); list.push(name);
+    while (list.length > VERS_KEEP) { try { fs.unlinkSync(path.join(dir, list.shift())); } catch (_) {} }
+  } catch (_) {}
+}
+ipcMain.handle('rd:versions', (e, { id }) => {
+  const dir = versionDir(id); let list = []; try { list = fs.readdirSync(dir).filter((n) => /\.rundown$/.test(n)); } catch (_) {}
+  return list.map((n) => { const f = path.join(dir, n); const m = /^(\d{4})(\d{2})(\d{2})_(\d{2})(\d{2})(\d{2})/.exec(n); return { path: f, at: m ? new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]).getTime() : fs.statSync(f).mtimeMs, size: fs.statSync(f).size }; }).sort((a, b) => b.at - a.at);
+});
+// an older version as a new scenario (new id, „(verzia …)“ in the title) next to the current one – nothing is overwritten
+ipcMain.handle('rd:versionCopy', (e, { path: f }) => {
+  if (!inProjects(f)) throw new Error('Verzia sa nenašla.');
+  const p = RD.normalize(fs.readFileSync(f, 'utf8'));
+  const m = /(\d{4})(\d{2})(\d{2})_(\d{2})(\d{2})/.exec(path.basename(f)); const when = m ? `${+m[3]}. ${+m[2]}. ${m[4]}:${m[5]}` : '';
+  p.id = RD.rid('p'); p.title = `${p.title || 'Scenár'} (verzia ${when})`;
+  const to = uniqueFile(libDir(p.show), safeName(p.title).replace(/\s+/g, '_'), '.rundown');
+  fs.mkdirSync(path.dirname(to), { recursive: true }); writeAtomic(to, RD.serialize(p)); buildMenu();
+  return { path: to, title: p.title };
+});
 ipcMain.handle('rd:save', (e, { text, base, show }) => {
   const st = stOf(e); if (!st) return false;
   if (!st.file) {   // first save of a new scenario → iCloud Drive › Rundown Companion › <library = show>
@@ -125,6 +157,7 @@ ipcMain.handle('rd:save', (e, { text, base, show }) => {
     st.file = uniqueFile(dir, short, '.rundown');
     setRep(st.win, st.file); watch(st); addRecent(st.file);
   }
+  try { if (fs.existsSync(st.file)) { const prev = fs.readFileSync(st.file, 'utf8'); if (prev !== text) keepVersion(prev); } } catch (_) {}   // the state before this change
   writeAtomic(st.file, text);
   st.lastWrite = Date.now();
   try { st.lastWrite = fs.statSync(st.file).mtimeMs; } catch (_) {}
@@ -303,9 +336,10 @@ ipcMain.handle('rd:archiveList', (e) => {
   }).filter(Boolean).sort((a, b) => b.mtime - a.mtime);
 });
 ipcMain.handle('rd:archiveRead', (e, { path: f }) => { if (!inProjects(f)) throw new Error('Súbor nie je v priečinku projektov.'); return fs.readFileSync(f, 'utf8'); });
-ipcMain.handle('rd:archiveSave', (e, { name, text }) => {
+ipcMain.handle('rd:archiveSave', (e, { name, text, replace }) => {
   const dir = path.join(projectsDir(), ARCHIVE); fs.mkdirSync(dir, { recursive: true });
-  const f = uniqueFile(dir, String(name || 'Scenar').replace(/[\/\\:*?"<>|]/g, '-'), '.rundown');
+  const clean = String(name || 'Scenar').replace(/[\/\\:*?"<>|]/g, '-');
+  const f = replace ? path.join(dir, clean + '.rundown') : uniqueFile(dir, clean, '.rundown');   // replace = always only the newest version
   writeAtomic(f, text); buildMenu(); return { path: f };
 });
 // shared small files in the iCloud folder (adresár štábu a lokácií): name = "adresar.json" or "<RELÁCIA>/adresar.json"
