@@ -153,3 +153,12 @@ macOS 11.7 Big Sur → Electron 32.3.3. iPhone/iPad iOS 16+, sideload cez Sidelo
   pod stálym menom (`arcName`, localStorage `rd.arcNames`). `archiveList` zobrazí z rovnakého id iba najnovší súbor.
 - Archív relácií: zoradenie `arcSort` 'season'|'year'|'name' (localStorage `rd.arcSort`), v skupine podľa čísla epizódy. Názov na karte = `epInfo(it)`: názov epizódy zo zoznamu série
   (`epMatch` → {s, i}, miesto v zátvorke ide do riadku nad názvom), inak titul scenára (nikdy názov súboru) + (S01E03) z polí scenára alebo poradia v zozname; „Názvy súborov“ (`rd.arcFiles`) ukáže aj súbor.
+- 1.4.27 Priečinky (Mac/Windows, `main.js`): `01 Rundown/<názov scenára>/` (scenár + `<názov> – dispozície.pdf`, ipc `rd:dispoPdfBeside`, web `dispoPdfSoon` 30 s po uložení pri zmene),
+  `02 Addressbook/` (adresar.json, `<RELÁCIA>/adresar.json`), `03 Archive/` (archív + importy, iOS tiež), `04 System/` (serie.json, dispozicie-archiv.json, archiv-epizody.json, .verzie).
+  EXISTUJÚCE SÚBORY SA NEPRESÚVAJÚ (používateľ si ich preusporiada ručne) – všetko číta obe štruktúry: libTree = všetky scenáre mimo archívu/04 System zoskupené podľa `show`,
+  archív = `03 Archive` + staré `Archív` (`isArchived`), web `sharedGet(nové, staré)`, verzie aj zo starého `.verzie`. Prvé uloženie → nový priečinok; zmena titulu premenuje priečinok
+  (`renameScenarioFolder`, 8 s, iba vlastný priečinok v 01 Rundown). Archivovať = celý priečinok do 03 Archive (ak v ňom je jeden scenár), obnoviť späť. Knižnica = `prefs.web.libs` + show.
+  sync.js/mirror.js prenášajú aj PDF dispozícií ako bajty (bez zlúčenia) a archiv-epizody.json.
+- Bočný panel: Produkcia (Dispozície, Adresár štábu, Výpisy) / Scenár (Úvod a hlavička, Postavy, Scenár) / Archív (Archív postáv = adresár postáv, Archív relácií, Archív dispozícií).
+  Hľadanie v scenári: pole `#findIn` hore v paneli (`findQ`, `findHits`, `drawFind`, `openFind`, ⌘F/Ctrl+F, menu Upraviť), bez diakritiky; výsledky nahradia menu.
+  Otvorený scenár začína vo view 'all' (Scenár), na telefóne so zatvoreným panelom.

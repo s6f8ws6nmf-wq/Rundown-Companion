@@ -1,3 +1,8 @@
+Verzia 1.4.27 (build 42)
+• Bočný panel: skupina Archív (postáv, relácií, dispozícií)
+• Hľadanie v otvorenom scenári
+• Scenár sa otvorí rovno celý
+
 Verzia 1.4.26 (build 41)
 • Archív dispozícií v bočnom paneli
 • Archív: zoradenie podľa sérií, rokov alebo názvu, názvy epizód so (SxxExx)

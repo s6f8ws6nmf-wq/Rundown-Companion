@@ -276,7 +276,7 @@
   function findHits(q) {
     const n = fnorm(q.trim()); if (!n) return [];
     const hits = [];
-    const hit = (txt) => { const t = String(txt || '').normalize('NFC'), i = fnorm(t).indexOf(n); if (i < 0) return null; const a = Math.max(0, i - 40); return [(a ? '…' : '') + t.slice(a, i), t.slice(i, i + n.length), t.slice(i + n.length, i + n.length + 70) + (i + n.length + 70 < t.length ? '…' : '')]; };
+    const hit = (txt) => { const t = String(txt || '').normalize('NFC'), i = fnorm(t).indexOf(n); if (i < 0) return null; let a = Math.max(0, i - 40); if (a) { const sp = t.indexOf(' ', a); if (sp > 0 && sp < i) a = sp + 1; } return [(a ? '…' : '') + t.slice(a, i), t.slice(i, i + n.length), t.slice(i + n.length, i + n.length + 70) + (i + n.length + 70 < t.length ? '…' : '')]; };
     const people = new Map(doc.people.map((x) => [x.id, x.name || '']));
     for (const d of doc.days) {
       const dl = (d.label || 'DEŇ') + (d.title ? ' – ' + d.title : '');
@@ -2328,7 +2328,7 @@
   }
   const seasonOf = (it) => epMatch(it).s;
   // a file name / imported title made readable: NANOZE_Penzion_Carlos_20261205_1548.pdf → Penzion Carlos
-  const cleanName = (x) => String(x || '').replace(/\.(rundown|pdf|docx|pages|txt)$/i, '').replace(/^NANOZE[_\s-]*/i, '').replace(/[_\s-]*\d{8}([_\s-]*\d{4,6})?$/, '').replace(/_+/g, ' ').trim();
+  const cleanName = (x) => String(x || '').replace(/\.(rundown|pdf|docx|pages|txt)$/i, '').replace(/^NANOZE[_\s-]*/i, '').replace(/[_\s-]*\d{8}([_\s-]*\d{4,6})?$/, '').replace(/_+/g, ' ').replace(/\s+(sc[eé]n[aá]r|scenario|final|fin[aá]l|v\d+|verzia\s*\d*)$/i, '').trim();
   // the real episode name (from the list of episodes, else the scenario title – never the file name) + (S01E03)
   function epInfo(it) {
     const m = epMatch(it), o = arcOver[it.id] || {};
