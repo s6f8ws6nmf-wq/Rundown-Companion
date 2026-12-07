@@ -160,5 +160,6 @@ macOS 11.7 Big Sur → Electron 32.3.3. iPhone/iPad iOS 16+, sideload cez Sidelo
   (`renameScenarioFolder`, 8 s, iba vlastný priečinok v 01 Rundown). Archivovať = celý priečinok do 03 Archive (ak v ňom je jeden scenár), obnoviť späť. Knižnica = `prefs.web.libs` + show.
   sync.js/mirror.js prenášajú aj PDF dispozícií ako bajty (bez zlúčenia) a archiv-epizody.json.
 - Bočný panel: Produkcia (Dispozície, Adresár štábu, Výpisy) / Scenár (Úvod a hlavička, Postavy, Scenár) / Archív (Archív postáv = adresár postáv, Archív relácií, Archív dispozícií).
-  Hľadanie v scenári: pole `#findIn` hore v paneli (`findQ`, `findHits`, `drawFind`, `openFind`, ⌘F/Ctrl+F, menu Upraviť), bez diakritiky; výsledky nahradia menu.
+  Hľadanie v scenári: pole `#findIn` v hornej lište (`#findWrap`, výsledky `#findPop` pod ním; telefón ≤760 px = lupa, `body.find-open` roztiahne pole cez lištu;
+  `findQ`, `findHits`, `drawFind`, `showFind/openFind/closeFind`, ⌘F/Ctrl+F, menu Upraviť), bez diakritiky. Focus synchrónne v tape (iOS klávesnica).
   Otvorený scenár začína vo view 'all' (Scenár), na telefóne so zatvoreným panelom.

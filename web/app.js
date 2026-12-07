@@ -220,13 +220,6 @@
     const s = $('side'); const top = s.scrollTop; s.innerHTML = '';
     if (Host.libTree) s.append(h('button', { class: 'libline' + (view === 'projects' ? ' on' : ''), title: 'Prehliadač projektov – knižnice (relácie) a ich scenáre', onclick: () => go('projects') },
       ico('archive'), h('span', { class: 'ln' }, h('small', {}, 'KNIŽNICA'), h('b', {}, doc.show || 'Bez relácie')), h('span', { class: 'ep' }, RD.epCode(doc))));
-    // search in the open scenario (⌘F / Ctrl+F): results replace the menu while something is typed
-    const fres = h('div', { class: 'fres' });
-    const fin = h('input', { id: 'findIn', type: 'search', placeholder: 'Hľadať v scenári…', value: findQ, autocomplete: 'off',
-      oninput: () => { findQ = fin.value; s.classList.toggle('finding', !!findQ.trim()); drawFind(fres); },
-      onkeydown: (e) => { if (e.key === 'Enter') { const a = fres.querySelector('.fhit'); if (a) a.click(); } if (e.key === 'Escape') { e.stopPropagation(); findQ = ''; fin.value = ''; s.classList.remove('finding'); drawFind(fres); } } });
-    s.append(h('div', { class: 'findbox' }, ico('search'), fin, h('button', { class: 'ib fclr', title: 'Zrušiť hľadanie', onclick: () => { findQ = ''; fin.value = ''; s.classList.remove('finding'); drawFind(fres); fin.focus(); } }, ico('x'))), fres);
-    s.classList.toggle('finding', !!findQ.trim()); drawFind(fres);
     // collapsible groups (remembered): click the heading
     let sfold = {}; try { sfold = JSON.parse(localStorage.getItem('rd.sideFold') || '{}'); } catch (_) {}
     const grp = (key, label) => {
@@ -276,7 +269,7 @@
   function findHits(q) {
     const n = fnorm(q.trim()); if (!n) return [];
     const hits = [];
-    const hit = (txt) => { const t = String(txt || '').normalize('NFC'), i = fnorm(t).indexOf(n); if (i < 0) return null; let a = Math.max(0, i - 40); if (a) { const sp = t.indexOf(' ', a); if (sp > 0 && sp < i) a = sp + 1; } return [(a ? '…' : '') + t.slice(a, i), t.slice(i, i + n.length), t.slice(i + n.length, i + n.length + 70) + (i + n.length + 70 < t.length ? '…' : '')]; };
+    const hit = (txt) => { const t = String(txt || '').normalize('NFC'), i = fnorm(t).indexOf(n); if (i < 0) return null; let a = Math.max(0, i - 40); if (a) { const sp = t.indexOf(' ', a); if (sp > 0 && sp < i) a = sp + 1; } return [(a ? '…' : '') + t.slice(a, i).replace(/^[·\s]+/, ''), t.slice(i, i + n.length), t.slice(i + n.length, i + n.length + 70) + (i + n.length + 70 < t.length ? '…' : '')]; };
     const people = new Map(doc.people.map((x) => [x.id, x.name || '']));
     for (const d of doc.days) {
       const dl = (d.label || 'DEŇ') + (d.title ? ' – ' + d.title : '');
@@ -297,12 +290,15 @@
     if (!findQ.trim()) return;
     const hits = findHits(findQ);
     box.append(h('div', { class: 'fcount' }, hits.length ? `${hits.length >= 200 ? '200+' : hits.length} ${hits.length === 1 ? 'výsledok' : hits.length < 5 ? 'výsledky' : 'výsledkov'}` : 'Nič sa nenašlo'));
-    for (const x of hits) box.append(h('button', { class: 'fhit', onclick: () => x.go() }, h('b', {}, x.where), h('span', {}, x.m[0], h('mark', {}, x.m[1]), x.m[2])));
+    for (const x of hits) box.append(h('button', { class: 'fhit', onclick: () => { closeFind(); x.go(); } }, h('b', {}, x.where), h('span', {}, x.m[0], h('mark', {}, x.m[1]), x.m[2])));
   }
+  // the search field in the top bar (on a phone a magnifier that opens the field over the bar); results drop down under it
+  function showFind() { const pop = $('findPop'); drawFind(pop); pop.hidden = !findQ.trim(); $('findWrap').classList.toggle('has', !!findQ); }
+  function closeFind() { $('findPop').hidden = true; document.body.classList.remove('find-open'); }
   function openFind() {
-    if (innerWidth <= 900) { document.body.classList.remove('noside'); document.body.classList.add('side-open'); } else document.body.classList.remove('noside');
     if (view === 'projects') go(doc.days.length ? 'all' : 'head');
-    setTimeout(() => { const f = $('findIn'); if (f) { f.focus(); f.select(); } }, 30);
+    document.body.classList.add('find-open');
+    const f = $('findIn'); f.focus(); f.select(); showFind();      // synchronously – iOS opens the keyboard only inside the tap
   }
   function go(v, blockId) {
     if (view === 'all' && blockId && doc.days.some((d) => d.id === v)) v = 'all';     // the whole scenario stays, it just scrolls to the block
@@ -3400,6 +3396,15 @@
   $('docTitle').addEventListener('click', (e) => { e.stopPropagation(); editInline($('docTitle'), 'title'); });
   document.querySelector('#top .ttl').addEventListener('click', () => go('head'));
   $('btnCheck').addEventListener('click', openCheck);
+  $('btnFind').addEventListener('click', () => openFind());
+  $('findIn').addEventListener('input', () => { findQ = $('findIn').value; showFind(); });
+  $('findIn').addEventListener('focus', () => showFind());
+  $('findIn').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { const a = $('findPop').querySelector('.fhit'); if (a) a.click(); }
+    if (e.key === 'Escape') { e.stopPropagation(); closeFind(); $('findIn').blur(); }
+  });
+  $('findX').addEventListener('click', () => { findQ = ''; $('findIn').value = ''; showFind(); if (innerWidth <= 760) closeFind(); else $('findIn').focus(); });
+  document.addEventListener('pointerdown', (e) => { if (!e.target.closest('#findWrap')) closeFind(); });
   $('btnClaude').addEventListener('click', () => openClaude(curDay() ? curDay().id : ''));
   $('btnExport').addEventListener('click', openExport);
   $('btnImport').addEventListener('click', () => askImport());
