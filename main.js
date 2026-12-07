@@ -122,7 +122,7 @@ ipcMain.handle('rd:load', (e) => {
 // kept: everything from the last 14 days, older one per week, at most 40. A hidden folder: not in the libraries, the archive, the search or the sync.
 const VERS = '.verzie', VERS_MAX = 40, DAY = 24 * 3600 * 1000;
 const VERS_PAUSE = Number(process.env.RDC_VERS_GAP) || 2 * 3600 * 1000, VERS_LONG = Number(process.env.RDC_VERS_GAP) * 4 || 8 * 3600 * 1000;   // RDC_VERS_GAP: tests
-const versionDir = (id) => path.join(projectsDir(), VERS, safeName(id) || 'x');
+const versionDir = (id) => path.join(projectsDir(), SYSD, VERS, safeName(id) || 'x');
 const vstamp = (t) => { const d = new Date(t), z = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}_${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}`; };
 const vtime = (n) => { const m = /^(\d{4})(\d{2})(\d{2})_(\d{2})(\d{2})(\d{2})/.exec(n); return m ? new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]).getTime() : 0; };
 function keepVersion(prev, prevSaved) {
@@ -148,8 +148,10 @@ function keepVersion(prev, prevSaved) {
   } catch (_) {}
 }
 ipcMain.handle('rd:versions', (e, { id }) => {
-  const dir = versionDir(id); let list = []; try { list = fs.readdirSync(dir).filter((n) => /\.rundown$/.test(n)); } catch (_) {}
-  return list.map((n) => { const f = path.join(dir, n); return { path: f, at: vtime(n) || fs.statSync(f).mtimeMs, size: fs.statSync(f).size }; }).sort((a, b) => b.at - a.at);
+  // 04 System/.verzie (new) + .verzie in the root (before 1.4.27 – left where it is)
+  const list = [];
+  for (const dir of [versionDir(id), path.join(projectsDir(), VERS, safeName(id) || 'x')]) { try { for (const n of fs.readdirSync(dir)) if (/\.rundown$/.test(n) && !list.some((x) => x.n === n)) list.push({ n, dir }); } catch (_) {} }
+  return list.map(({ n, dir }) => { const f = path.join(dir, n); return { path: f, at: vtime(n) || fs.statSync(f).mtimeMs, size: fs.statSync(f).size }; }).sort((a, b) => b.at - a.at);
 });
 // an older version as a new scenario (new id, „(verzia …)“ in the title) next to the current one – nothing is overwritten
 ipcMain.handle('rd:versionCopy', (e, { path: f }) => {
@@ -157,16 +159,16 @@ ipcMain.handle('rd:versionCopy', (e, { path: f }) => {
   const p = RD.normalize(fs.readFileSync(f, 'utf8'));
   const m = /(\d{4})(\d{2})(\d{2})_(\d{2})(\d{2})/.exec(path.basename(f)); const when = m ? `${+m[3]}. ${+m[2]}. ${m[4]}:${m[5]}` : '';
   p.id = RD.rid('p'); p.title = `${p.title || 'Scenár'} (verzia ${when})`;
-  const to = uniqueFile(libDir(p.show), safeName(p.title).replace(/\s+/g, '_'), '.rundown');
+  const to = path.join(uniqueDir(path.join(runDir(), safeName(p.title) || 'Verzia')), RD.fileBase(p).replace(/_\d{8}_\d{4}$/, '') + '.rundown');
   fs.mkdirSync(path.dirname(to), { recursive: true }); writeAtomic(to, RD.serialize(p)); buildMenu();
   return { path: to, title: p.title };
 });
-ipcMain.handle('rd:save', (e, { text, base, show }) => {
+ipcMain.handle('rd:save', (e, { text, base, title }) => {
   const st = stOf(e); if (!st) return false;
-  if (!st.file) {   // first save of a new scenario → iCloud Drive › Rundown Companion › <library = show>
+  if (!st.file) {   // first save of a new scenario → Rundown Companion › 01 Rundown › <názov scenára>/
     const short = String(base || 'Scenar').replace(/_\d{8}_\d{4}$/, '');
-    const dir = libDir(show); fs.mkdirSync(dir, { recursive: true });
-    st.file = uniqueFile(dir, short, '.rundown');
+    const dir = uniqueDir(path.join(runDir(), safeName(title) || 'Bez názvu')); fs.mkdirSync(dir, { recursive: true });
+    st.file = path.join(dir, short + '.rundown');
     setRep(st.win, st.file); watch(st); addRecent(st.file);
   }
   try { if (fs.existsSync(st.file)) { const prev = fs.readFileSync(st.file, 'utf8'); if (prev !== text) keepVersion(prev, fs.statSync(st.file).mtimeMs); } } catch (_) {}   // the state before this work session
@@ -174,6 +176,7 @@ ipcMain.handle('rd:save', (e, { text, base, show }) => {
   st.lastWrite = Date.now();
   try { st.lastWrite = fs.statSync(st.file).mtimeMs; } catch (_) {}
   st.win.setTitle(path.basename(st.file, '.rundown') + ' — Rundown Companion');
+  clearTimeout(st.renT); if (title && inScenarioFolder(st.file) && path.basename(path.dirname(st.file)) !== safeName(title)) st.renT = setTimeout(() => renameScenarioFolder(st, title), Number(process.env.RDC_RENAME_MS) || 8000);
   backupSoon();
   return true;
 });
@@ -204,6 +207,15 @@ async function makePdf(html, watermark, footer) {
   } finally { pw.destroy(); fs.unlink(tmp, () => {}); }
 }
 // PDF as base64 without a dialog (online dispozície → Nextcloud)
+// the dispozície as a PDF in the scenario folder (always the current one)
+ipcMain.handle('rd:dispoPdfBeside', (e, { base64, title }) => {
+  const st = stOf(e); if (!st || !st.file || !inScenarioFolder(st.file)) return null;
+  const dir = path.dirname(st.file), name = `${safeName(title) || path.basename(dir)} – dispozície.pdf`;
+  try { for (const n of fs.readdirSync(dir)) if (/ – dispozície\.pdf$/i.test(n) && n !== name) fs.unlinkSync(path.join(dir, n)); } catch (_) {}
+  const f = path.join(dir, name), tmp = f + '.tmp-' + process.pid;
+  fs.writeFileSync(tmp, Buffer.from(String(base64 || ''), 'base64')); fs.renameSync(tmp, f);
+  backupSoon(); return name;
+});
 ipcMain.handle('rd:renderPdf', async (e, { html, watermark, footer }) => Buffer.from(await makePdf(html, watermark, footer)).toString('base64'));
 ipcMain.handle('rd:exportPdf', async (e, { html, name, watermark, footer }) => {
   const st = stOf(e);
@@ -244,29 +256,23 @@ function scenarioInfo(f, st) {
   } catch (_) { return null; }
 }
 ipcMain.handle('rd:libTree', (e) => {
-  const st = stOf(e), root = projectsDir();
-  const out = [];
-  let list = []; try { list = fs.readdirSync(root, { withFileTypes: true }); } catch (_) {}
-  const loose = list.filter((x) => x.isFile() && /\.rundown$/i.test(x.name)).map((x) => scenarioInfo(path.join(root, x.name), st)).filter(Boolean);
-  for (const x of list) {
-    if (!x.isDirectory() || x.name.startsWith('.') || x.name === ARCHIVE) continue;
-    const dir = path.join(root, x.name);
-    const files = rundownFiles(dir, 1).map((f) => scenarioInfo(f, st)).filter(Boolean).sort((a, b) => b.mtime - a.mtime);
-    out.push({ name: x.name, path: dir, files });
+  // a library (relácia) = the show of the scenarios in 01 Rundown (+ libraries created empty, prefs.web.libs)
+  const st = stOf(e), root = projectsDir(), run = runDir();
+  const libs = new Map();
+  for (const n of (prefs.web && prefs.web.libs) || []) libs.set(n.toLowerCase(), { name: n, path: run, files: [] });
+  for (const f of rundownFiles(root, 0).filter((x) => !isArchived(x) && !isSystem(x)).map((x) => scenarioInfo(x, st)).filter(Boolean)) {
+    const n = safeName(f.show) || 'Bez relácie', k = n.toLowerCase();
+    if (!libs.has(k)) libs.set(k, { name: n, path: run, files: [] });
+    libs.get(k).files.push(f);
   }
-  // scenarios saved before libraries existed: grouped by their show
-  for (const f of loose) {
-    let lib = out.find((l) => l.name.toLowerCase() === safeName(f.show).toLowerCase());
-    if (!lib) { lib = { name: safeName(f.show) || 'Bez relácie', path: '', files: [] }; out.push(lib); }
-    lib.files.push(Object.assign(f, { loose: true }));
-  }
+  const out = [...libs.values()];
   for (const l of out) l.files.sort((a, b) => b.mtime - a.mtime);
   out.sort((a, b) => a.name.localeCompare(b.name, 'sk'));
-  const arc = path.join(root, ARCHIVE);
-  if (fs.existsSync(arc)) out.push({ name: ARCHIVE, path: arc, archive: true, files: rundownFiles(arc, 0).map((f) => scenarioInfo(f, st)).filter(Boolean).sort((a, b) => b.mtime - a.mtime) });
+  const arcFiles = ARCHIVES.map((n) => path.join(root, n)).filter((d) => fs.existsSync(d)).flatMap((d) => rundownFiles(d, 0));
+  if (arcFiles.length || fs.existsSync(path.join(root, ARCHIVE))) out.push({ name: 'Archív', path: path.join(root, ARCHIVE), archive: true, files: arcFiles.map((f) => scenarioInfo(f, st)).filter(Boolean).sort((a, b) => b.mtime - a.mtime) });
   return out;
 });
-ipcMain.handle('rd:libCreate', (e, { name }) => { const d = libDir(name); if (d === projectsDir()) throw new Error('Zadajte názov knižnice.'); fs.mkdirSync(d, { recursive: true }); buildMenu(); return { path: d }; });
+ipcMain.handle('rd:libCreate', (e, { name }) => { const n = safeName(name); if (!n) throw new Error('Zadajte názov knižnice.'); prefs.web = prefs.web || {}; prefs.web.libs = [...new Set([...(prefs.web.libs || []), n])]; savePrefs(); buildMenu(); return { path: runDir() }; });
 // delete a scenario from the projects browser = move it to the Trash / Recycle Bin (it can be put back from there)
 ipcMain.handle('rd:trashScenario', async (e, { path: f }) => {
   const t = path.resolve(String(f || ''));
@@ -290,8 +296,15 @@ function moveScenario(f, dir) {
   buildMenu(); return to;
 }
 const showOf = (f) => { try { return RD.normalize(fs.readFileSync(f, 'utf8')).show; } catch (_) { return ''; } };
-ipcMain.handle('rd:archiveMove', (e, { path: f }) => ({ path: moveScenario(f, path.join(projectsDir(), ARCHIVE, safeName(showOf(f)) || 'Bez relácie')) }));
-ipcMain.handle('rd:archiveRestore', (e, { path: f }) => ({ path: moveScenario(f, libDir(showOf(f) || 'Bez relácie')) }));
+ipcMain.handle('rd:archiveMove', (e, { path: f }) => {
+  if (inScenarioFolder(f) && fs.readdirSync(path.dirname(f)).filter((n) => /\.rundown$/i.test(n)).length === 1) { const to = moveFolder(path.dirname(f), path.join(projectsDir(), ARCHIVE)); return { path: path.join(to, path.basename(f)) }; }
+  return { path: moveScenario(f, uniqueDir(path.join(projectsDir(), ARCHIVE, folderName(titleOf(f), f)))) };
+});
+ipcMain.handle('rd:archiveRestore', (e, { path: f }) => {
+  const dir = path.dirname(path.resolve(String(f || '')));
+  if (path.dirname(dir) === path.join(projectsDir(), ARCHIVE) && fs.readdirSync(dir).filter((n) => /\.rundown$/i.test(n)).length === 1) { const to = moveFolder(dir, runDir()); return { path: path.join(to, path.basename(f)) }; }
+  return { path: moveScenario(f, uniqueDir(path.join(runDir(), folderName(titleOf(f), f)))) };
+});
 ipcMain.handle('rd:libReveal', (e, { path: f }) => { const t = f ? path.resolve(f) : projectsDir(); if (t === projectsDir() || inProjects(t)) shell.showItemInFolder(t); });
 // open a scenario in this window (project browser)
 ipcMain.handle('rd:openHere', (e, { path: f }) => {
@@ -307,6 +320,7 @@ ipcMain.handle('rd:newHere', (e) => { const st = stOf(e); if (!st) return false;
 // move the open scenario into the library of its show (after the show name changed)
 ipcMain.handle('rd:moveToLibrary', (e, { show }) => {
   const st = stOf(e); if (!st || !st.file) return null;
+  if (st.file) return st.file;   // libraries are the show of the scenario now – the file stays in its folder
   const dir = libDir(show); if (path.dirname(st.file) === dir) return st.file;
   fs.mkdirSync(dir, { recursive: true });
   const to = uniqueFile(dir, path.basename(st.file, '.rundown'), '.rundown');
@@ -322,7 +336,44 @@ ipcMain.handle('rd:pickFile', async (e, { title }) => {
 });
 
 // ---------- archive: every scenario in the iCloud folder (and its subfolders, e.g. „Archív“) ----------
-const ARCHIVE = 'Archív';
+// folders in the projects folder (Rundown Companion): 01 Rundown/<scenár>/ (scenár + PDF dispozícií), 02 Addressbook (adresáre štábu a účinkujúcich),
+// 03 Archive (archivované a importované), 04 System (série, archív dispozícií, verzie a ostatné).
+// Existing files are never moved (the user reorganises them by hand) – every list reads both layouts: old <RELÁCIA>/, Archív/ and loose files still work.
+const RUN = '01 Rundown', ADDRD = '02 Addressbook', ARCHIVE = '03 Archive', SYSD = '04 System', OLD_ARCHIVE = 'Archív';
+const runDir = () => path.join(projectsDir(), RUN);
+const ARCHIVES = [ARCHIVE, OLD_ARCHIVE];
+const topOf = (f) => path.relative(projectsDir(), path.resolve(String(f || ''))).split(path.sep)[0];
+const isArchived = (f) => ARCHIVES.includes(topOf(f));
+const isSystem = (f) => topOf(f) === SYSD;
+function uniqueDir(base) { let d = base, n = 2; while (fs.existsSync(d)) d = `${base} ${n++}`; return d; }
+const titleOf = (f) => { try { return RD.normalize(fs.readFileSync(f, 'utf8')).title; } catch (_) { return ''; } };
+const folderName = (title, file) => safeName(title) || safeName(String(path.basename(file || '', '.rundown')).replace(/^NANOZE[_\s-]*/i, '').replace(/[_\s-]*\d{8}([_\s-]*\d{4})?$/, '').replace(/_+/g, ' ')) || 'Bez názvu';
+const inScenarioFolder = (f) => !!f && path.dirname(path.dirname(f)) === runDir();
+function moveFolder(src, parent) {              // a scenario folder with everything in it; open windows follow
+  fs.mkdirSync(parent, { recursive: true });
+  const to = uniqueDir(path.join(parent, path.basename(src)));
+  const open = [...wins.values()].filter((st) => st.file && path.dirname(st.file) === src);
+  for (const st of open) unwatch(st);
+  fs.renameSync(src, to);
+  for (const st of open) { const from = st.file; st.file = path.join(to, path.basename(st.file)); watch(st); setRep(st.win, st.file); addRecent(st.file); if (shareSrv) shareSrv.moved(from, st.file); }
+  buildMenu(); return to;
+}
+// the scenario folder follows the title (8 s after the last change, only a folder of its own)
+function renameScenarioFolder(st, title) {
+  try {
+    if (!st.file || !inScenarioFolder(st.file)) return;
+    const dir = path.dirname(st.file), want = safeName(title);
+    if (!want || path.basename(dir) === want) return;
+    if (fs.readdirSync(dir).some((n) => /\.rundown$/i.test(n) && path.join(dir, n) !== st.file)) return;
+    const to = path.join(runDir(), want); if (fs.existsSync(to)) return;
+    const from = st.file;
+    unwatch(st); fs.renameSync(dir, to);
+    let f = path.join(to, path.basename(from));
+    try { const base = RD.fileBase(RD.normalize(fs.readFileSync(f, 'utf8'))).replace(/_\d{8}_\d{4}$/, ''); if (base && base + '.rundown' !== path.basename(f)) { const nf = uniqueFile(to, base, '.rundown'); fs.renameSync(f, nf); try { fs.renameSync(f + '.bak', nf + '.bak'); } catch (_) {} f = nf; } } catch (_) {}
+    st.file = f; st.lastWrite = Date.now(); watch(st); setRep(st.win, f); addRecent(f); if (shareSrv) shareSrv.moved(from, f);
+    st.win.setTitle(path.basename(f, '.rundown') + ' — Rundown Companion'); buildMenu(); backupSoon();
+  } catch (_) {}
+}
 function rundownFiles(dir, depth) {
   let out = [];
   let list = []; try { list = fs.readdirSync(dir, { withFileTypes: true }); } catch (_) { return out; }
@@ -341,7 +392,7 @@ ipcMain.handle('rd:archiveList', (e) => {
     try {
       const p = RD.normalize(fs.readFileSync(f, 'utf8'));
       return { path: f, name: path.basename(f, '.rundown'), folder: path.relative(projectsDir(), path.dirname(f)), mtime: fs.statSync(f).mtimeMs, id: p.id, show: p.show, title: p.title, season: p.season, episode: p.episode,
-        archived: path.relative(projectsDir(), f).split(path.sep)[0] === ARCHIVE,
+        archived: isArchived(f),
         current: !!(st && st.file === f), logs: p.days.some((d) => d.blocks.some((b) => b.log && b.log.length)),
         days: p.days.map((d) => ({ id: d.id, label: d.label, title: d.title, date: d.date, scenes: d.blocks.filter((b) => b.type === 'scene' || b.type === 'tmz').length })) };
     } catch (_) { return null; }
@@ -371,7 +422,7 @@ function openFile(f) {
   if (/\.txt$/i.test(f)) {                // text from Claude → new scenario
     try {
       const p = RD.fromText(fs.readFileSync(f, 'utf8')).project;
-      const out = uniqueFile(projectsDir(), RD.fileBase(p).replace(/_\d{8}_\d{4}$/, ''), '.rundown');
+      const out = path.join(uniqueDir(path.join(runDir(), folderName(p.title, f))), RD.fileBase(p).replace(/_\d{8}_\d{4}$/, '') + '.rundown'); fs.mkdirSync(path.dirname(out), { recursive: true });
       fs.writeFileSync(out, RD.serialize(p)); f = out;
     } catch (e) { dialog.showErrorBox('Súbor sa nedá otvoriť', e.message); return; }
   } else {
@@ -391,7 +442,7 @@ async function saveAs(win) {
   st.file = r.filePath; setRep(win, st.file); watch(st); addRecent(st.file);
   win.webContents.send('rd:event', 'menu', 'save');
 }
-const projects = () => { try { return rundownFiles(projectsDir(), 0).filter((f) => !f.includes(path.sep + ARCHIVE + path.sep)).sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs).slice(0, 30); } catch (_) { return []; } };
+const projects = () => { try { return rundownFiles(projectsDir(), 0).filter((f) => !isArchived(f) && !isSystem(f)).sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs).slice(0, 30); } catch (_) { return []; } };
 
 // ---------- menu ----------
 function send(cmd) { const w = BrowserWindow.getFocusedWindow(); if (w) w.webContents.send('rd:event', 'menu', cmd); }
@@ -427,7 +478,7 @@ function buildMenu() {
     { label: 'Upraviť', submenu: [
       { label: 'Späť', accelerator: 'CmdOrCtrl+Z', click: () => send('undoSmart') }, { role: 'redo', label: 'Znova' }, { type: 'separator' },
       { role: 'cut', label: 'Vystrihnúť' }, { role: 'copy', label: 'Kopírovať' }, { role: 'paste', label: 'Vložiť' }, { role: 'pasteAndMatchStyle', label: 'Vložiť ako čistý text' },
-      { role: 'selectAll', label: 'Vybrať všetko' }] },
+      { role: 'selectAll', label: 'Vybrať všetko' }, { type: 'separator' }, { label: 'Hľadať v scenári…', accelerator: 'CmdOrCtrl+F', click: () => send('find') }] },
     { label: 'Scenár', submenu: [
       { label: 'Úvod a hlavička', accelerator: 'CmdOrCtrl+1', click: () => send('head') }, { label: 'Postavy', accelerator: 'CmdOrCtrl+2', click: () => send('people') },
       { type: 'separator' }, { label: 'Pridať scénu', accelerator: 'CmdOrCtrl+Enter', click: () => send('addScene') }, { label: 'Pridať deň', click: () => send('addDay') },
@@ -819,10 +870,22 @@ function libFiles(dir) {                // scenarios + adresar.json of a library
   walk(dir, '', 0); return out;
 }
 const stamp = () => { const d = new Date(new Date().toLocaleString('en-US', { timeZone: 'Europe/Bratislava' })); const z = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}_${z(d.getHours())}${z(d.getMinutes())}`; };
-ipcMain.handle('rd:libExport', async (e, { path: dir }) => {
+// a library = the scenarios of one show wherever they are (01 Rundown/<scenár>/ or the old <RELÁCIA>/) + its adresár (02 Addressbook/<RELÁCIA>/ or <RELÁCIA>/)
+function showFiles(show) {
+  const root = projectsDir(), k = safeName(show).toLowerCase(), out = [];
+  for (const f of rundownFiles(root, 0)) {
+    if (isArchived(f) || isSystem(f)) continue;
+    const i = scenarioInfo(f); if (!i || (safeName(i.show) || 'Bez relácie').toLowerCase() !== k) continue;
+    out.push({ file: f, rel: safeName(path.basename(path.dirname(f)) === path.basename(root) ? folderName(i.title, f) : path.basename(path.dirname(f))) + '/' + path.basename(f) });
+  }
+  const ad = [path.join(root, ADDRD, safeName(show), 'adresar.json'), path.join(root, safeName(show), 'adresar.json')].find((f) => fs.existsSync(f));
+  if (ad) out.push({ file: ad, rel: 'adresar.json' });
+  return out;
+}
+ipcMain.handle('rd:libExport', async (e, { path: dir, show }) => {
   const w = BrowserWindow.fromWebContents(e.sender);
-  if (!dir || !inProjects(dir)) throw new Error('Knižnica nie je v priečinku projektov.');
-  const name = path.basename(dir), files = libFiles(dir);
+  if (!show && (!dir || !inProjects(dir))) throw new Error('Knižnica nie je v priečinku projektov.');
+  const name = show ? safeName(show) : path.basename(dir), files = show ? showFiles(show) : libFiles(dir);
   const scen = files.filter((x) => /\.rundown$/i.test(x.rel)).length;
   if (!scen) throw new Error('V knižnici zatiaľ nie sú žiadne scenáre.');
   const manifest = { format: 'rundown-companion-library', version: 1, name, scenarios: scen, created: new Date().toISOString(), app: PKG.version };
@@ -852,30 +915,30 @@ async function importLib(buf, w) {
   const scen = files.filter((x) => /\.rundown$/i.test(x.name));
   if (!scen.length) throw new Error('V súbore nie sú žiadne scenáre.');
   const name = safeName(man.name || files[0].name.split('/')[0]) || 'Knižnica';
-  const dir = libDir(name), exists = fs.existsSync(dir);
+  // scenarios → 01 Rundown/<názov scenára>/, adresár → 02 Addressbook/<RELÁCIA>/adresar.json
+  const dir = runDir(), exists = showFiles(name).length > 0;
   const r = process.env.RDC_PICK_DIR ? { response: 0 } : await (w ? dialog.showMessageBox(w, o()) : dialog.showMessageBox(o()));
   function o() { return { type: 'question', buttons: ['Pridať do mojich projektov', 'Zrušiť'], defaultId: 0, cancelId: 1, message: `Knižnica „${name}“ – ${scen.length} ${scen.length === 1 ? 'scenár' : scen.length < 5 ? 'scenáre' : 'scenárov'}`,
     detail: (exists ? `Knižnicu „${name}“ už máte. Scenáre, ktoré už máte, sa zlúčia (novšie zmeny vyhrajú), nové sa pridajú. Nič sa nezmaže.` : 'Pridá sa ako nová knižnica do priečinka projektov.') + `\n\n${dir}` }; }
   if (r.response !== 0) return null;
   fs.mkdirSync(dir, { recursive: true });
   const byId = new Map();
-  for (const x of libFiles(dir)) if (/\.rundown$/i.test(x.rel)) { try { byId.set(RD.normalize(fs.readFileSync(x.file, 'utf8')).id, x.file); } catch (_) {} }
+  for (const f of rundownFiles(projectsDir(), 0)) if (!isArchived(f) && !isSystem(f)) { try { byId.set(RD.normalize(fs.readFileSync(f, 'utf8')).id, f); } catch (_) {} }
   let added = 0, merged = 0;
   for (const it of files) {
     const rel = it.name.split('/').slice(1).map(safeName).filter(Boolean);
     if (!rel.length) continue;
-    const target = path.join(dir, ...rel);
-    if (!path.resolve(target).startsWith(path.resolve(dir) + path.sep)) continue;
     const text = it.data.toString('utf8');
-    if (/\.rundown$/i.test(target)) {
+    if (/\.rundown$/i.test(rel[rel.length - 1])) {
       let theirs; try { theirs = RD.normalize(text); } catch (_) { continue; }
       const have = byId.get(theirs.id);
       if (have) { const mine = RD.normalize(fs.readFileSync(have, 'utf8')); writeAtomic(have, RD.serialize(RD.merge(mine, theirs))); merged++; for (const st of wins.values()) if (st.file === have) st.lastWrite = 0; }
-      else { fs.mkdirSync(path.dirname(target), { recursive: true }); const f = fs.existsSync(target) ? uniqueFile(path.dirname(target), path.basename(target, '.rundown'), '.rundown') : target; fs.writeFileSync(f, RD.serialize(theirs)); byId.set(theirs.id, f); added++; }
+      else { const d = uniqueDir(path.join(dir, folderName(theirs.title, rel[rel.length - 1]))); fs.mkdirSync(d, { recursive: true }); const f = path.join(d, rel[rel.length - 1]); fs.writeFileSync(f, RD.serialize(theirs)); byId.set(theirs.id, f); added++; }
     } else {
+      const target = path.join(projectsDir(), ADDRD, name, ...rel);
       let b; try { b = JSON.parse(text); } catch (_) { continue; }
       fs.mkdirSync(path.dirname(target), { recursive: true });
-      let a = null; try { a = JSON.parse(fs.readFileSync(target, 'utf8')); } catch (_) {}
+      let a = null; try { a = JSON.parse(fs.readFileSync(fs.existsSync(target) ? target : path.join(projectsDir(), name, ...rel), 'utf8')); } catch (_) {}   // the old <RELÁCIA>/adresar.json stays, its entries are taken over
       writeAtomic(target, JSON.stringify(a ? mergeDir(a, b) : b, null, 1));
     }
   }

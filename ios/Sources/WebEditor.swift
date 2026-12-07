@@ -204,7 +204,7 @@ enum Archive {
     static func save(name: String, text: String, replace: Bool = false) -> String? {
         let f = folder(); let ok = f?.startAccessingSecurityScopedResource() ?? false
         defer { if ok { f?.stopAccessingSecurityScopedResource() } }
-        let dir = (ok ? f! : documents).appendingPathComponent("Archív", isDirectory: true)
+        let dir = (ok ? f! : documents).appendingPathComponent("03 Archive", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let clean = name.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-")
         var u = dir.appendingPathComponent(clean + ".rundown"); var n = 2

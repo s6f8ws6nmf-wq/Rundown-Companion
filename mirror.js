@@ -9,7 +9,10 @@ const path = require('path');
 function createMirror({ getDirs, stateFile, trashDir, writeAtomic, mergeText, onStatus, onWrite }) {
   let state = {}; try { state = JSON.parse(fs.readFileSync(stateFile, 'utf8')) || {}; } catch (_) {}
   const saveState = () => { try { writeAtomic(stateFile, JSON.stringify(state)); } catch (_) {} };
-  const isOurs = (n) => /\.rundown$/i.test(n) || n === 'adresar.json' || n === 'serie.json' || n === 'dispozicie-archiv.json';
+  const isOurs = (n) => /\.rundown$/i.test(n) || / – dispozície\.pdf$/i.test(n) || ['adresar.json', 'serie.json', 'dispozicie-archiv.json', 'archiv-epizody.json'].includes(n);
+  const BIN = (rel) => /\.pdf$/i.test(rel);                  // the dispozície PDF next to a scenario: copied as bytes, no merge (newer wins)
+  const read = (f, rel) => (BIN(rel) ? fs.readFileSync(f) : fs.readFileSync(f, 'utf8'));
+  const same = (x, y) => (Buffer.isBuffer(x) ? x.equals(y) : x === y);
   let status = { state: 'off', at: 0, msg: '', copied: 0, merged: 0, del: 0 };
   const emit = (s) => { status = Object.assign({}, status, s); if (onStatus) onStatus(status); };
   function list(dir) {
@@ -26,7 +29,11 @@ function createMirror({ getDirs, stateFile, trashDir, writeAtomic, mergeText, on
     walk(dir, '', 0); return out;
   }
   const sig = (f) => { const s = fs.statSync(f); return Math.round(s.mtimeMs) + ':' + s.size; };
-  const put = (f, text) => { fs.mkdirSync(path.dirname(f), { recursive: true }); writeAtomic(f, text); if (onWrite) onWrite(f); return sig(f); };
+  const put = (f, text) => {
+    fs.mkdirSync(path.dirname(f), { recursive: true });
+    if (Buffer.isBuffer(text)) { const t = f + '.tmp-' + process.pid; fs.writeFileSync(t, text); fs.renameSync(t, f); } else writeAtomic(f, text);
+    if (onWrite) onWrite(f); return sig(f);
+  };
   const trash = (f) => { fs.mkdirSync(trashDir, { recursive: true }); fs.renameSync(f, path.join(trashDir, Date.now() + '_' + path.basename(f))); };
   function run() {
     const d = getDirs(); if (!d) { emit({ state: 'off' }); return status; }
@@ -39,19 +46,19 @@ function createMirror({ getDirs, stateFile, trashDir, writeAtomic, mergeText, on
         const ach = a && (!S || S.a !== a.sig), bch = b && (!S || S.b !== b.sig);
         if (a && b) {
           if (!ach && !bch) continue;
-          const ta = fs.readFileSync(a.file, 'utf8'), tb = fs.readFileSync(b.file, 'utf8');
-          if (ta === tb) { st[rel] = { a: a.sig, b: b.sig }; continue; }
+          const ta = read(a.file, rel), tb = read(b.file, rel);
+          if (same(ta, tb)) { st[rel] = { a: a.sig, b: b.sig }; continue; }
           if (ach && !bch) { st[rel] = { a: a.sig, b: put(b.file, ta) }; cnt.copied++; continue; }
           if (bch && !ach) { st[rel] = { a: put(a.file, tb), b: b.sig }; cnt.copied++; continue; }
-          const m = mergeText(rel, ta, tb);
+          const m = BIN(rel) ? (fs.statSync(a.file).mtimeMs >= fs.statSync(b.file).mtimeMs ? ta : tb) : mergeText(rel, ta, tb);
           if (m == null) { cnt.err.push(rel + ': dva rôzne scenáre s rovnakým menom'); continue; }
           st[rel] = { a: put(a.file, m), b: put(b.file, m) }; cnt.merged++;
         } else if (a) {
           if (S && !ach) { trash(a.file); delete st[rel]; cnt.del++; continue; }        // deleted in the other folder
-          st[rel] = { a: a.sig, b: put(path.join(d.b, ...rel.split('/')), fs.readFileSync(a.file, 'utf8')) }; cnt.copied++;
+          st[rel] = { a: a.sig, b: put(path.join(d.b, ...rel.split('/')), read(a.file, rel)) }; cnt.copied++;
         } else if (b) {
           if (S && !bch) { trash(b.file); delete st[rel]; cnt.del++; continue; }
-          st[rel] = { a: put(path.join(d.a, ...rel.split('/')), fs.readFileSync(b.file, 'utf8')), b: b.sig }; cnt.copied++;
+          st[rel] = { a: put(path.join(d.a, ...rel.split('/')), read(b.file, rel)), b: b.sig }; cnt.copied++;
         }
       } catch (e) { cnt.err.push(rel + ': ' + e.message); }
     }

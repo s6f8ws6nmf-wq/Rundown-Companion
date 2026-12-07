@@ -805,3 +805,27 @@ iframe.darc-view{width:100%;height:min(70vh,700px);border:1px solid var(--line);
 .arc-t .arc-file{display:block;margin-top:2px;font-family:ui-monospace,Menlo,monospace;font-size:11px;color:var(--ink2);text-transform:none;letter-spacing:0;word-break:break-all}
 .arc-filt{flex-wrap:wrap}.arc-filt select{flex:1 1 40%}
 .arc-t small.arc-file{text-transform:none;letter-spacing:0;font-weight:400}
+/* collapsible sidebar groups */
+.sgrp.sgrp-t{display:flex;align-items:center;gap:5px;width:100%;border:0;background:none;text-align:left;cursor:pointer;border-radius:7px}
+.sgrp.sgrp-t:hover{color:var(--ink2);background:var(--hover)}
+.sgrp-t .chev{display:inline-block;font-size:10px;transition:transform .15s}.sgrp-t.folded .chev{transform:rotate(-90deg)}
+/* select with a proper arrow on the right */
+.arc-filt select,.darc select{appearance:none;-webkit-appearance:none;padding-right:26px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23888' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 9px center}
+.arc-year{display:flex;align-items:baseline;justify-content:space-between;margin:14px 0 2px;padding-bottom:4px;border-bottom:2px solid var(--ink2);font-size:15px}
+.arc-year:first-child{margin-top:2px}
+.arc-sortrow{display:flex;gap:6px;flex:1 1 100%}.arc-sortrow select{flex:1}
+.arc-dir{font-size:12px;white-space:nowrap;padding:4px 10px;border:1px solid var(--line);border-radius:9px;background:var(--surface)}
+/* search in the open scenario (sidebar, ⌘F) */
+.findbox{display:flex;align-items:center;gap:6px;margin:6px 4px 8px;padding:0 6px 0 10px;border:1px solid var(--line);border-radius:9px;background:var(--bg)}
+.findbox>svg{width:16px;height:16px;flex:none;opacity:.6}
+.findbox input{flex:1;min-width:0;border:0;background:none;padding:8px 0;font:inherit;color:inherit;outline:none}
+.findbox input::-webkit-search-cancel-button{display:none}
+.findbox .fclr{width:26px;height:26px;padding:0;visibility:hidden}
+#side.finding .findbox .fclr{visibility:visible}
+#side.finding .sgrp,#side.finding .sgbox,#side.finding .sdays,#side.finding .sadd{display:none!important}
+.fres .fcount{font-size:12px;opacity:.65;margin:2px 10px 6px}
+.fhit{display:block;width:100%;text-align:left;border:0;background:none;color:inherit;font:inherit;padding:7px 10px;border-radius:8px;cursor:pointer}
+.fhit:hover{background:var(--hover)}
+.fhit b{display:block;font-size:12px;font-weight:600;letter-spacing:.02em;margin-bottom:2px}
+.fhit span{display:block;font-size:12.5px;opacity:.8;line-height:1.35;word-break:break-word}
+.fhit mark{background:#FFD54A;color:#111;border-radius:3px;padding:0 1px}

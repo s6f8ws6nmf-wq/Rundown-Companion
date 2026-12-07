@@ -14,7 +14,10 @@ function createSync({ RD, fetch, getConf, getCreds, localRoot, stateFile, trashD
   let status = { state: 'off', at: 0, msg: '', up: 0, down: 0, merged: 0 };
   const emit = (s) => { status = Object.assign({}, status, s); if (onStatus) onStatus(status); };
 
-  const isOurs = (name) => /\.rundown$/i.test(name) || name === 'adresar.json' || name === 'serie.json' || name === 'dispozicie-archiv.json';
+  const isOurs = (name) => /\.rundown$/i.test(name) || / – dispozície\.pdf$/i.test(name) || ['adresar.json', 'serie.json', 'dispozicie-archiv.json', 'archiv-epizody.json'].includes(name);
+  const BIN = (rel) => /\.pdf$/i.test(rel);                  // the dispozície PDF next to a scenario: bytes, no merge (local wins)
+  const read = (f, rel) => (BIN(rel) ? fs.readFileSync(f) : fs.readFileSync(f, 'utf8'));
+  const same = (x, y) => (Buffer.isBuffer(x) ? x.equals(y) : x === y);
   const enc = (p) => p.split('/').map(encodeURIComponent).join('/');
   function dav() {
     const c = getCreds(); if (!c) throw new Error('Najprv sa prihláste do Nextcloudu (Nastavenia › Nextcloud).');
@@ -76,7 +79,7 @@ function createSync({ RD, fetch, getConf, getCreds, localRoot, stateFile, trashD
       return RD.serialize(RD.merge(a, b));
     }
     const a = JSON.parse(mine), b = JSON.parse(theirs);
-    if (/(^|\/)serie\.json$/.test(rel)) return (a.m || 0) >= (b.m || 0) ? mine : theirs;   // seasons: newer list wins
+    if (/(^|\/)(serie|archiv-epizody)\.json$/.test(rel)) return (a.m || 0) >= (b.m || 0) ? mine : theirs;   // seasons: newer list wins
     if (/(^|\/)dispozicie-archiv\.json$/.test(rel)) {                   // archive of dispozície: union, the newer item wins
       const map = new Map((a.items || []).map((x) => [x.id, x]));
       for (const x of b.items || []) { const o = map.get(x.id); if (!o || (x.at || 0) > (o.at || 0)) map.set(x.id, x); }
@@ -100,14 +103,14 @@ function createSync({ RD, fetch, getConf, getCreds, localRoot, stateFile, trashD
     const put = async (rel, text) => {
       const dir = rel.split('/').slice(0, -1);
       for (let i = 1; i <= dir.length; i++) { const p = pair.remote + '/' + dir.slice(0, i).join('/'); if (!made.has(p)) { made.add(p); await D.req(p, 'MKCOL'); } }
-      const r = await D.req(pair.remote + '/' + rel, 'PUT', { headers: { 'Content-Type': 'application/octet-stream' }, body: Buffer.from(text, 'utf8') });
+      const r = await D.req(pair.remote + '/' + rel, 'PUT', { headers: { 'Content-Type': 'application/octet-stream' }, body: Buffer.isBuffer(text) ? text : Buffer.from(text, 'utf8') });
       if (!r.ok) throw new Error(`Nahranie ${rel} zlyhalo (HTTP ${r.status}).`);
       let et = (r.headers.get('oc-etag') || r.headers.get('etag') || '').replace(/"/g, '');
       if (!et) { const l = await remoteList(D, pair.remote).catch(() => new Map()); et = (l.get(rel) || {}).etag || ''; }
       cnt.up++; return et;
     };
-    const get = async (rel) => { const r = await D.req(pair.remote + '/' + rel, 'GET'); if (!r.ok) throw new Error(`Stiahnutie ${rel} zlyhalo (HTTP ${r.status}).`); return { text: await r.text(), etag: (r.headers.get('oc-etag') || r.headers.get('etag') || '').replace(/"/g, '') }; };
-    const writeLocal = (rel, text) => { const f = path.join(pair.local, ...rel.split('/')); fs.mkdirSync(path.dirname(f), { recursive: true }); writeAtomic(f, text); if (onLocalWrite) onLocalWrite(f); cnt.down++; return f; };
+    const get = async (rel) => { const r = await D.req(pair.remote + '/' + rel, 'GET'); if (!r.ok) throw new Error(`Stiahnutie ${rel} zlyhalo (HTTP ${r.status}).`); return { text: BIN(rel) ? Buffer.from(await r.arrayBuffer()) : await r.text(), etag: (r.headers.get('oc-etag') || r.headers.get('etag') || '').replace(/"/g, '') }; };
+    const writeLocal = (rel, text) => { const f = path.join(pair.local, ...rel.split('/')); fs.mkdirSync(path.dirname(f), { recursive: true }); if (Buffer.isBuffer(text)) { const t = f + '.tmp-' + process.pid; fs.writeFileSync(t, text); fs.renameSync(t, f); } else writeAtomic(f, text); if (onLocalWrite) onLocalWrite(f); cnt.down++; return f; };
     const keys = new Set([...remote.keys(), ...local.keys(), ...Object.keys(st)]);
     for (const rel of keys) {
       const R = remote.get(rel), L = local.get(rel), S = st[rel];
@@ -115,12 +118,12 @@ function createSync({ RD, fetch, getConf, getCreds, localRoot, stateFile, trashD
       try {
         if (L && R) {
           if (!lch && !rch) continue;
-          if (lch && !rch) { const et = await put(rel, fs.readFileSync(L.file, 'utf8')); st[rel] = { etag: et || R.etag, sig: sigOf(L.file) }; continue; }
+          if (lch && !rch) { const et = await put(rel, read(L.file, rel)); st[rel] = { etag: et || R.etag, sig: sigOf(L.file) }; continue; }
           const g = await get(rel);
           if (!lch && rch) { const f = writeLocal(rel, g.text); st[rel] = { etag: g.etag || R.etag, sig: sigOf(f) }; continue; }
-          const mine = fs.readFileSync(L.file, 'utf8');
-          if (mine === g.text) { st[rel] = { etag: g.etag || R.etag, sig: L.sig }; continue; }
-          const m = mergeText(rel, mine, g.text);
+          const mine = read(L.file, rel);
+          if (same(mine, g.text)) { st[rel] = { etag: g.etag || R.etag, sig: L.sig }; continue; }
+          const m = BIN(rel) ? mine : mergeText(rel, mine, g.text);
           if (m == null) {                                             // keep both: theirs next to it
             const alt = rel.replace(/(\.rundown)$/i, ' (Nextcloud)$1'); const f = writeLocal(alt, g.text);
             st[rel] = { etag: g.etag || R.etag, sig: L.sig }; st[alt] = { etag: await put(alt, g.text), sig: sigOf(f) }; continue;
@@ -129,7 +132,7 @@ function createSync({ RD, fetch, getConf, getCreds, localRoot, stateFile, trashD
           st[rel] = { etag: await put(rel, m), sig: sigOf(f) }; cnt.up--;
         } else if (L && !R) {
           if (S && !lch) { fs.mkdirSync(trashDir, { recursive: true }); fs.renameSync(L.file, path.join(trashDir, Date.now() + '_' + path.basename(L.file))); delete st[rel]; cnt.del++; continue; }   // deleted in Nextcloud
-          st[rel] = { etag: await put(rel, fs.readFileSync(L.file, 'utf8')), sig: L.sig };
+          st[rel] = { etag: await put(rel, read(L.file, rel)), sig: L.sig };
         } else if (R && !L) {
           if (S && !rch) { await D.req(pair.remote + '/' + rel, 'DELETE'); delete st[rel]; cnt.del++; continue; }                 // deleted here → Nextcloud trash bin
           const g = await get(rel); const f = writeLocal(rel, g.text); st[rel] = { etag: g.etag || R.etag, sig: sigOf(f) };

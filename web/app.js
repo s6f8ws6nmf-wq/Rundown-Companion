@@ -12,7 +12,7 @@
     clear: 'M6 6l12 12M4 20h8M9 4h10M14 4l-4 12', x: 'M6 6l12 12M18 6L6 18', up: 'M12 19V5M6 11l6-6 6 6', down: 'M12 5v14M6 13l6 6 6-6',
     copy: 'M8 8h11v11H8zM5 16V5h11', grip: 'M9 5h.01M15 5h.01M9 12h.01M15 12h.01M9 19h.01M15 19h.01', trash: 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3', plus: 'M12 5v14M5 12h14', photo: 'M4 6h16v12H4zM4 15l4-4 4 4 3-3 5 5M15 9h.01', crop: 'M7 2v15h15M2 7h15v15', play: 'M9 7v10l8-5z', box: 'M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10', route: 'M6 21a2 2 0 100-4 2 2 0 000 4zM18 7a2 2 0 100-4 2 2 0 000 4zM6 17V9a4 4 0 014-4h6M18 7v8a4 4 0 01-4 4H8', eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 15a3 3 0 100-6 3 3 0 000 6z', eyeoff: 'M3 3l18 18M10.6 6.1A10 10 0 0112 6c6 0 10 6 10 6a17 17 0 01-3 3.5M6.6 6.6C3.9 8.3 2 12 2 12s4 7 10 7a9.6 9.6 0 004.4-1M9.9 9.9a3 3 0 004.2 4.2', fill: 'M4 4h16v16H4zM4 14h16M4 9h16',
     cloud: 'M7 18h10a4 4 0 00.5-8 6 6 0 00-11.5 1.5A3.5 3.5 0 007 18z', user: 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21a8 8 0 0116 0', doc: 'M6 3h9l4 4v14H6zM14 3v5h5',
-    film: 'M4 5h16v14H4zM8 5v14M16 5v14M4 9h4M4 15h4M16 9h4M16 15h4', more: 'M5 12h.01M12 12h.01M19 12h.01', open: 'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6', folder: 'M3 6h6l2 2h10v11H3z', clock: 'M12 21a9 9 0 100-18 9 9 0 000 18zM12 7v5l3 2',
+    search: 'M10.5 4a6.5 6.5 0 110 13 6.5 6.5 0 010-13zM20 20l-4.8-4.8', film: 'M4 5h16v14H4zM8 5v14M16 5v14M4 9h4M4 15h4M16 9h4M16 15h4', more: 'M5 12h.01M12 12h.01M19 12h.01', open: 'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6', folder: 'M3 6h6l2 2h10v11H3z', clock: 'M12 21a9 9 0 100-18 9 9 0 000 18zM12 7v5l3 2', edit: 'M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4',
     calendar: 'M4 6h16v14H4zM4 10h16M8 3v5M16 3v5', import: 'M12 15V3M7 10l5 5 5-5M5 15v4h14v-4', archive: 'M3 5h18v4H3zM5 9v10h14V9M10 13h4',
   };
   const svg = (n) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${P[n] || ''}"/></svg>`;
@@ -113,7 +113,7 @@
   function commitSave() { doc.m = Date.now(); clearTimeout(saveT); saveT = setTimeout(save, 300); }
   async function save() {
     $('saveState').textContent = 'Ukladám…';
-    try { await Host.save({ text: RD.serialize(doc), title: doc.title, base: RD.fileBase(doc), show: doc.show }); $('saveState').textContent = 'Uložené'; dirty = false; onlineSoon(); autoArcSoon(); }
+    try { await Host.save({ text: RD.serialize(doc), title: doc.title, base: RD.fileBase(doc), show: doc.show }); $('saveState').textContent = 'Uložené'; dirty = false; onlineSoon(); autoArcSoon(); dispoPdfSoon(); }
     catch (e) { $('saveState').textContent = 'Neuložené!'; toast('Uloženie zlyhalo: ' + e.message); }
   }
 
@@ -220,17 +220,33 @@
     const s = $('side'); const top = s.scrollTop; s.innerHTML = '';
     if (Host.libTree) s.append(h('button', { class: 'libline' + (view === 'projects' ? ' on' : ''), title: 'Prehliadač projektov – knižnice (relácie) a ich scenáre', onclick: () => go('projects') },
       ico('archive'), h('span', { class: 'ln' }, h('small', {}, 'KNIŽNICA'), h('b', {}, doc.show || 'Bez relácie')), h('span', { class: 'ep' }, RD.epCode(doc))));
-    s.append(h('div', { class: 'sgrp' }, 'Produkcia'));
-    s.append(h('button', { class: 'sv dispo-nav' + (view === 'dispo' ? ' on' : ''), title: 'Dispozície – kedy a kde je zraz, presuny, program dňa, ubytovanie', onclick: () => go('dispo') }, ico('route', 'Dispozície')));
-    s.append(h('button', { class: 'sv', title: 'Štáb a lokácie knižnice (relácie) – uložené v iCloude', onclick: () => openDir() }, ico('box', 'Adresár štábu')));
-    { const L = RD.sceneLists(doc); s.append(h('button', { class: 'sv' + (view === 'lists' ? ' on' : ''), title: 'Výpisy rekvizít, PP a postáv – kedy (deň, čas, scéna) ich treba', onclick: () => go('lists') }, ico('list', `Výpisy (${L.props.length + L.pp.length})`))); }
-    s.append(h('button', { class: 'sv', title: 'Dispozície archivovaných scenárov – zobraziť, PDF, prevziať štáb a autá', onclick: () => openDispoArc() }, ico('archive', 'Archív dispozícií')));
-    s.append(h('div', { class: 'sgrp' }, 'Scenár'));
-    s.append(h('button', { class: 'sv' + (view === 'head' ? ' on' : ''), onclick: () => go('head') }, ico('doc', 'Úvod a hlavička')));
-    s.append(h('button', { class: 'sv' + (view === 'people' ? ' on' : ''), onclick: () => go('people') }, ico('user', `Postavy (${doc.people.length})`)));
-    s.append(h('button', { class: 'sv' + (view === 'all' ? ' on' : ''), title: 'Celý otvorený scenár – všetky dni za sebou v jednom rolovaní', onclick: () => go('all') }, ico('film', 'Scenár')));
-    s.append(h('button', { class: 'sv', title: 'Postavy s fotkou zapamätané pre ďalšie scenáre – uložené v iCloude', onclick: () => openDir('people') }, ico('box', 'Adresár postáv')));
-    s.append(h('button', { class: 'sv' + (document.body.classList.contains('arc-on') ? ' on' : ''), onclick: () => toggleArc() }, ico('archive', 'Archív relácií')));
+    // search in the open scenario (⌘F / Ctrl+F): results replace the menu while something is typed
+    const fres = h('div', { class: 'fres' });
+    const fin = h('input', { id: 'findIn', type: 'search', placeholder: 'Hľadať v scenári…', value: findQ, autocomplete: 'off',
+      oninput: () => { findQ = fin.value; s.classList.toggle('finding', !!findQ.trim()); drawFind(fres); },
+      onkeydown: (e) => { if (e.key === 'Enter') { const a = fres.querySelector('.fhit'); if (a) a.click(); } if (e.key === 'Escape') { e.stopPropagation(); findQ = ''; fin.value = ''; s.classList.remove('finding'); drawFind(fres); } } });
+    s.append(h('div', { class: 'findbox' }, ico('search'), fin, h('button', { class: 'ib fclr', title: 'Zrušiť hľadanie', onclick: () => { findQ = ''; fin.value = ''; s.classList.remove('finding'); drawFind(fres); fin.focus(); } }, ico('x'))), fres);
+    s.classList.toggle('finding', !!findQ.trim()); drawFind(fres);
+    // collapsible groups (remembered): click the heading
+    let sfold = {}; try { sfold = JSON.parse(localStorage.getItem('rd.sideFold') || '{}'); } catch (_) {}
+    const grp = (key, label) => {
+      const box = h('div', { class: 'sgbox' }); box.hidden = !!sfold[key];
+      s.append(h('button', { class: 'sgrp sgrp-t' + (sfold[key] ? ' folded' : ''), title: sfold[key] ? 'Rozbaliť' : 'Zbaliť', onclick: () => { sfold[key] = !sfold[key]; try { localStorage.setItem('rd.sideFold', JSON.stringify(sfold)); } catch (_) {} renderSide(); } },
+        h('span', { class: 'chev' }, '▾'), label), box);
+      return box;
+    };
+    const gP = grp('prod', 'Produkcia');
+    gP.append(h('button', { class: 'sv dispo-nav' + (view === 'dispo' ? ' on' : ''), title: 'Dispozície – kedy a kde je zraz, presuny, program dňa, ubytovanie', onclick: () => go('dispo') }, ico('route', 'Dispozície')));
+    gP.append(h('button', { class: 'sv', title: 'Štáb a lokácie knižnice (relácie) – uložené v iCloude', onclick: () => openDir() }, ico('box', 'Adresár štábu')));
+    { const L = RD.sceneLists(doc); gP.append(h('button', { class: 'sv' + (view === 'lists' ? ' on' : ''), title: 'Výpisy rekvizít, PP a postáv – kedy (deň, čas, scéna) ich treba', onclick: () => go('lists') }, ico('list', `Výpisy (${L.props.length + L.pp.length})`))); }
+    const gS = grp('scen', 'Scenár');
+    gS.append(h('button', { class: 'sv' + (view === 'head' ? ' on' : ''), onclick: () => go('head') }, ico('doc', 'Úvod a hlavička')));
+    gS.append(h('button', { class: 'sv' + (view === 'people' ? ' on' : ''), onclick: () => go('people') }, ico('user', `Postavy (${doc.people.length})`)));
+    gS.append(h('button', { class: 'sv' + (view === 'all' ? ' on' : ''), title: 'Celý otvorený scenár – všetky dni za sebou v jednom rolovaní', onclick: () => go('all') }, ico('film', 'Scenár')));
+    const gA = grp('arc', 'Archív');
+    gA.append(h('button', { class: 'sv', title: 'Postavy s fotkou zapamätané pre ďalšie scenáre – uložené v iCloude', onclick: () => openDir('people') }, ico('user', 'Archív postáv')));
+    gA.append(h('button', { class: 'sv' + (document.body.classList.contains('arc-on') ? ' on' : ''), title: 'Scenáre predošlých epizód – podľa sérií a rokov', onclick: () => toggleArc() }, ico('archive', 'Archív relácií')));
+    gA.append(h('button', { class: 'sv', title: 'Dispozície archivovaných scenárov – zobraziť, PDF, prevziať štáb a autá', onclick: () => openDispoArc() }, ico('archive', 'Archív dispozícií')));
     const days = h('div', { class: 'sdays' });
     for (const d of doc.days) {
       const map = RD.crewMap(d);
@@ -245,6 +261,48 @@
     }
     s.append(days, h('button', { class: 'sadd', onclick: addDay }, ico('plus', 'Pridať deň')));
     s.scrollTop = top; icons(s);
+  }
+  // ---------- search in the open scenario ----------
+  let findQ = '';
+  const fnorm = (t) => String(t || '').normalize('NFC').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const plain = (t) => String(t || '').replace(/<(br|\/p|\/div|\/li)[^>]*>/gi, ' ').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/\s+/g, ' ').trim();
+  function textsOf(o, out, depth) {
+    if (depth > 5 || o == null) return out;
+    if (typeof o === 'string') { if (!/^(data:|blob:)/.test(o) && o.length < 20000) out.push(plain(o)); return out; }
+    if (Array.isArray(o)) { for (const x of o) textsOf(x, out, depth + 1); return out; }
+    if (typeof o === 'object') for (const k of Object.keys(o)) if (!/^(id|m|crop|src|url|type|color|crew|status|gone|tc|at|people|cams|sound)$/.test(k)) textsOf(o[k], out, depth + 1);
+    return out;
+  }
+  function findHits(q) {
+    const n = fnorm(q.trim()); if (!n) return [];
+    const hits = [];
+    const hit = (txt) => { const t = String(txt || '').normalize('NFC'), i = fnorm(t).indexOf(n); if (i < 0) return null; const a = Math.max(0, i - 40); return [(a ? '…' : '') + t.slice(a, i), t.slice(i, i + n.length), t.slice(i + n.length, i + n.length + 70) + (i + n.length + 70 < t.length ? '…' : '')]; };
+    const people = new Map(doc.people.map((x) => [x.id, x.name || '']));
+    for (const d of doc.days) {
+      const dl = (d.label || 'DEŇ') + (d.title ? ' – ' + d.title : '');
+      { const m = hit(dl); if (m) hits.push({ where: dl, m, go: () => go(d.id) }); }
+      for (const b of d.blocks) {
+        const label = b.type === 'slate' ? 'KLAPKA' : (b.time ? b.time + ' ' : '') + (b.title || (RD.BLOCK_TYPES[b.type] || {}).short || '');
+        const txt = textsOf(b, [], 0).concat((b.people || []).map((id) => people.get(id) || '')).filter(Boolean).join(' · ');
+        const m = hit(txt); if (m) hits.push({ where: (d.label || 'DEŇ') + ' › ' + label, m, go: () => go(d.id, b.id) });
+        if (hits.length >= 200) return hits;
+      }
+    }
+    for (const q2 of doc.people) { const m = hit(textsOf(q2, [], 0).join(' · ')); if (m) hits.push({ where: 'Postavy › ' + (q2.name || ''), m, go: () => go('people') }); }
+    { const rest = Object.assign({}, doc, { days: [], people: [], dispo: null, gone: null }); const m = hit(textsOf(rest, [], 0).join(' · ')); if (m) hits.push({ where: 'Úvod a hlavička', m, go: () => go('head') }); }
+    return hits;
+  }
+  function drawFind(box) {
+    box.innerHTML = '';
+    if (!findQ.trim()) return;
+    const hits = findHits(findQ);
+    box.append(h('div', { class: 'fcount' }, hits.length ? `${hits.length >= 200 ? '200+' : hits.length} ${hits.length === 1 ? 'výsledok' : hits.length < 5 ? 'výsledky' : 'výsledkov'}` : 'Nič sa nenašlo'));
+    for (const x of hits) box.append(h('button', { class: 'fhit', onclick: () => x.go() }, h('b', {}, x.where), h('span', {}, x.m[0], h('mark', {}, x.m[1]), x.m[2])));
+  }
+  function openFind() {
+    if (innerWidth <= 900) { document.body.classList.remove('noside'); document.body.classList.add('side-open'); } else document.body.classList.remove('noside');
+    if (view === 'projects') go(doc.days.length ? 'all' : 'head');
+    setTimeout(() => { const f = $('findIn'); if (f) { f.focus(); f.select(); } }, 30);
   }
   function go(v, blockId) {
     if (view === 'all' && blockId && doc.days.some((d) => d.id === v)) v = 'all';     // the whole scenario stays, it just scrolls to the block
@@ -1313,7 +1371,15 @@
   // the app prefs keep a copy for offline; items carry m (newer wins), deleted ids go to gone {id: ts}
   const dir = { show: null, at: 0, lib: { crew: [], places: [], people: [], gone: {} }, all: { crew: [], places: [], people: [], gone: {} } };
   const dirShow = () => String(doc.show || '').toUpperCase() || '(BEZ RELÁCIE)';
-  const dirFile = (scope) => scope === 'all' ? 'adresar.json' : dirShow().replace(/[\/\\:*?"<>|]+/g, '-').replace(/^\.+/, '').trim().slice(0, 80) + '/adresar.json';
+  // folders: Rundown Companion / 01 Rundown (scenarios) · 02 Addressbook · 03 Archive · 04 System; old names are read as a fallback (iPhone, older copies)
+  const ADDR = '02 Addressbook/', SYS = '04 System/';
+  const dirOld = (scope) => scope === 'all' ? 'adresar.json' : dirShow().replace(/[\/\\:*?"<>|]+/g, '-').replace(/^\.+/, '').trim().slice(0, 80) + '/adresar.json';
+  const dirFile = (scope) => ADDR + dirOld(scope);
+  async function sharedGet(name, old) {
+    let t = null; try { t = Host.sharedRead ? await Host.sharedRead({ name }) : null; } catch (_) {}
+    if (t == null && old) { try { t = await Host.sharedRead({ name: old }); } catch (_) {} }
+    return t;
+  }
   const normA = (a) => String(a || '').toLowerCase().replace(/\s+/g, ' ').trim();
   const dirFix = (v) => ({ crew: Array.isArray(v && v.crew) ? v.crew.filter((x) => x && x.id) : [], places: Array.isArray(v && v.places) ? v.places.filter((x) => x && x.id) : [], people: Array.isArray(v && v.people) ? v.people.filter((x) => x && x.id) : [], gone: v && v.gone && typeof v.gone === 'object' ? v.gone : {} });
   function dirMerge(a, b) {
@@ -1328,7 +1394,7 @@
     }
     return out;
   }
-  async function dirReadFile(scope) { try { const t = Host.sharedRead ? await Host.sharedRead({ name: dirFile(scope) }) : null; return t ? JSON.parse(t) : null; } catch (_) { return null; } }
+  async function dirReadFile(scope) { try { const t = await sharedGet(dirFile(scope), dirOld(scope)); return t ? JSON.parse(t) : null; } catch (_) { return null; } }
   async function dirLoad(force) {
     const sh = dirShow(); if (!force && dir.show === sh && Date.now() - dir.at < 20000) return false;
     let lib = null, all = null;
@@ -1858,6 +1924,19 @@
     } catch (e) { onlineMsg = 'Online dispozície sa nepodarilo aktualizovať: ' + e.message; }
     onlineBusy = false; onlineStatus();
   }
+  // Mac/Windows: the dispozície as a PDF in the scenario folder (01 Rundown/<scenár>/<názov> – dispozície.pdf), 30 s after a save, only when they changed
+  let dpdfT = null, dpdfLast = '';
+  function dispoPdfSoon() {
+    if (!Host.dispoPdfBeside || !Host.renderPdf || !hasDispo(doc)) return;
+    clearTimeout(dpdfT); dpdfT = setTimeout(async () => {
+      try {
+        const html = RDDisp.html(doc), sig = html.length + ':' + [...html].reduce((a, c) => (a * 31 + c.charCodeAt(0)) | 0, 0) + ':' + doc.title;
+        if (sig === dpdfLast) return;
+        const b64 = await Host.renderPdf({ html, watermark: doc.watermark || '', footer: (doc.footer || '').trim() || RDDisp.fileBase(doc) });
+        if (await Host.dispoPdfBeside({ base64: b64, title: doc.title || '' })) dpdfLast = sig;
+      } catch (_) {}
+    }, Number(localStorage.getItem('rd.test.dpdfMs')) || 30000);
+  }
   function commitQuiet() { doc.m = Date.now(); clearTimeout(saveT); saveT = setTimeout(async () => { try { await Host.save({ text: RD.serialize(doc), title: doc.title, base: RD.fileBase(doc), show: doc.show }); $('saveState').textContent = 'Uložené'; dirty = false; } catch (_) {} }, 700); }
   function onlineStatus() { for (const n of document.querySelectorAll('.onlst')) n.textContent = onlineMsg; }
   // public link: Nextcloud account → OCS share link (read only); public folder link → the file inside that folder
@@ -2192,13 +2271,14 @@
   let seasons = null;
   async function seasonsLoad() {
     if (seasons) return seasons;
-    let v = null; try { v = JSON.parse((Host.sharedRead && await Host.sharedRead({ name: 'serie.json' })) || 'null'); } catch (_) {}
+    let v = null; try { v = JSON.parse((await sharedGet(SYS + 'serie.json', 'serie.json')) || 'null'); } catch (_) {}
+    try { arcOver = JSON.parse((await sharedGet(SYS + 'archiv-epizody.json')) || '{}').items || {}; } catch (_) { arcOver = {}; }
     seasons = (v && Array.isArray(v.seasons) ? v.seasons : []).map((x) => ({ id: x.id || RD.rid('s'), num: Number(x.num) || 0, year: String(x.year || ''), eps: Array.isArray(x.eps) ? x.eps.map(String) : [] }));
     return seasons;
   }
   async function seasonsSave() {
     seasons.sort((a, b) => a.num - b.num);
-    if (Host.sharedWrite) await Host.sharedWrite({ name: 'serie.json', text: JSON.stringify({ seasons, m: Date.now() }, null, 1) });
+    if (Host.sharedWrite) await Host.sharedWrite({ name: SYS + 'serie.json', text: JSON.stringify({ seasons, m: Date.now() }, null, 1) });
   }
   const seasonName = (x) => x ? `${x.num}. séria${x.year ? ' (' + x.year + ')' : ''}` : 'Nezatriedené';
   const alnum = (x) => fold(x).replace(/[^a-z0-9]+/g, ' ').trim();
@@ -2219,32 +2299,67 @@
   // which season an archived scenario belongs to: HOTEL SK and other shows = unsorted; the season field of the scenario;
   // the episode list (name of the restaurant in the title or file name); otherwise the newest season
   // season + the episode from the list: {s, i (index in s.eps or -1)}
+  // manual assignment (Upraviť epizódu…) wins: 04 System/archiv-epizody.json {items:{<scenario id>:{s (číslo série), e (číslo epizódy), t (názov)}}}
+  let arcOver = {};
+  const STOPW = new Set('restauracia restaurace restaurant restaurantu penzion hotel hostinec motorest koliba bufet pub bistro pizza pizzeria burger grill dinner the pri pre and pod nad mestska stare casy scenar nanoze nozoch final verzia'.split(' '));
+  const toks = (x) => alnum(x).split(' ').filter((w) => w.length >= 3 && !STOPW.has(w) && !/^\d+$/.test(w));
+  const stem = (w) => (w.length >= 6 ? w.slice(0, w.length - 2) : w);
   function epMatch(it) {
-    const L = seasons || []; if (!L.length) return { s: null, i: -1 };
+    const L = seasons || [];
+    const o = arcOver[it.id];
+    if (o && o.s) { const x = L.find((q) => q.num === Number(o.s)); if (x) return { s: x, i: o.e ? Number(o.e) - 1 : -1 }; }
+    if (!L.length) return { s: null, i: -1 };
     const show = fold(it.show);
     if (show && !/na\s*no[zž]e/.test(show)) return { s: null, i: -1 };
     if (/hotel\s*sk/.test(fold([it.title, it.name].join(' ')))) return { s: null, i: -1 };
-    const t = ' ' + alnum([it.title, String(it.name || '').replace(/_/g, ' ')].join(' ')) + ' ';
-    let best = null, bi = -1, bl = 0;
+    const T = new Set(toks([it.title, String(it.name || '').replace(/_/g, ' ')].join(' ')).map(stem));
+    let best = null, bi = -1, bs = 0;
     for (const x of L) x.eps.forEach((e, i) => {
-      const k = alnum(e.replace(/\(.*?\)/g, '')); if (k.length < 3) return;
-      if (t.includes(' ' + k + ' ') && k.length > bl) { best = x; bi = i; bl = k.length; }
+      const nm = toks(e.replace(/\(.*?\)/g, '')), pl = toks((/\(([^)]*)\)/.exec(e) || [])[1] || '');
+      if (!nm.length) return;
+      const hit = nm.filter((w) => T.has(stem(w))).length; if (!hit) return;
+      const sc = hit / nm.length + (pl.some((w) => T.has(stem(w))) ? 0.3 : 0) + (hit >= 2 ? 0.1 : 0);
+      if (sc >= 0.5 && sc > bs) { best = x; bi = i; bs = sc; }
     });
-    const n = parseInt(it.season, 10), byNum = n ? L.find((s) => s.num === n) : null;
+    const n = parseInt(it.season, 10), byNum = n ? L.find((q) => q.num === n) : null;
     if (byNum) return { s: byNum, i: best === byNum ? bi : -1 };
     if (best) return { s: best, i: bi };
     return { s: L.reduce((a, b) => (b.num > a.num ? b : a)), i: -1 };
   }
   const seasonOf = (it) => epMatch(it).s;
+  // a file name / imported title made readable: NANOZE_Penzion_Carlos_20261205_1548.pdf → Penzion Carlos
+  const cleanName = (x) => String(x || '').replace(/\.(rundown|pdf|docx|pages|txt)$/i, '').replace(/^NANOZE[_\s-]*/i, '').replace(/[_\s-]*\d{8}([_\s-]*\d{4,6})?$/, '').replace(/_+/g, ' ').trim();
   // the real episode name (from the list of episodes, else the scenario title – never the file name) + (S01E03)
   function epInfo(it) {
-    const m = epMatch(it);
-    const e = m.s && m.i >= 0 ? m.s.eps[m.i] : '';
-    const name = e ? e.replace(/\s*\(.*?\)\s*$/, '').trim() : (it.title || it.name || '');
+    const m = epMatch(it), o = arcOver[it.id] || {};
+    const e = m.s && m.i >= 0 ? m.s.eps[m.i] || '' : '';
+    const name = o.t || (e ? e.replace(/\s*\(.*?\)\s*$/, '').trim() : cleanName(it.title) || cleanName(it.name));
     const place = e ? ((/\(([^)]*)\)\s*$/.exec(e) || [])[1] || '') : '';
-    const se = String(it.season || '').trim() || (m.s ? String(m.s.num) : ''), ep = String(it.episode || '').trim() || (m.i >= 0 ? String(m.i + 1) : '');
+    const se = (o.s ? String(o.s) : '') || String(it.season || '').trim() || (m.s ? String(m.s.num) : ''), ep = (o.e ? String(o.e) : '') || String(it.episode || '').trim() || (m.i >= 0 ? String(m.i + 1) : '');
     const z = (v) => (/^\d+$/.test(v) ? v.padStart(2, '0') : v);
-    return { s: m.s, name, place, code: se || ep ? `S${z(se) || 'xx'}E${z(ep) || 'xx'}` : '', epn: parseInt(ep, 10) || 999 };
+    const dated = (it.days || []).map((d) => d.date).filter(Boolean).sort()[0];
+    const year = (m.s && m.s.year) || (dated ? dated.slice(0, 4) : '') || (it.mtime ? String(new Date(it.mtime).getFullYear()) : '');
+    return { s: m.s, name, place, year, code: se || ep ? `S${z(se) || 'xx'}E${z(ep) || 'xx'}` : '', epn: parseInt(ep, 10) || 999, sn: parseInt(se, 10) || 0 };
+  }
+  // assign season / episode / name by hand (when the name does not match the list)
+  async function arcEdit(it, after) {
+    await seasonsLoad();
+    const e = epInfo(it), o = arcOver[it.id] || {};
+    const sSel = h('select', {}, h('option', { value: '' }, '– automaticky –'), ...[...seasons].sort((a, b) => a.num - b.num).map((x) => h('option', { value: x.num, selected: Number(o.s) === x.num }, seasonName(x))));
+    const eSel = h('select', {});
+    const fillE = () => { const x = seasons.find((q) => q.num === Number(sSel.value)); eSel.innerHTML = ''; eSel.append(h('option', { value: '' }, '–')); if (x) x.eps.forEach((ep, i) => eSel.append(h('option', { value: i + 1, selected: Number(o.e) === i + 1 }, `${i + 1}. ${ep}`))); };
+    sSel.addEventListener('change', () => { o.e = ''; fillE(); }); fillE();
+    const tIn = h('input', { value: o.t || '', placeholder: e.name });
+    dialog('Upraviť epizódu', h('div', {},
+      h('p', { class: 'note-s' }, `Súbor: ${(it.folder ? it.folder + '/' : '') + (it.name || '')}. Ak sa názov nezaradil správne, vyberte sériu a epizódu zo zoznamu – názov sa vezme odtiaľ. Vlastný názov prepíše aj ten.`),
+      h('div', { class: 'grid2' }, h('label', {}, 'Séria'), sSel, h('label', {}, 'Epizóda'), eSel, h('label', {}, 'Vlastný názov'), tIn),
+      h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: async () => {
+        const v = { s: sSel.value ? Number(sSel.value) : 0, e: eSel.value ? Number(eSel.value) : 0, t: tIn.value.trim() };
+        if (v.s || v.t) arcOver[it.id] = v; else delete arcOver[it.id];
+        if (Host.sharedWrite) await Host.sharedWrite({ name: SYS + 'archiv-epizody.json', text: JSON.stringify({ items: arcOver, m: Date.now() }, null, 1) });
+        closeDialog(); if (after) after();
+      } }, 'Uložiť'), o.s || o.t ? h('button', { onclick: async () => { delete arcOver[it.id]; if (Host.sharedWrite) await Host.sharedWrite({ name: SYS + 'archiv-epizody.json', text: JSON.stringify({ items: arcOver, m: Date.now() }, null, 1) }); closeDialog(); if (after) after(); } }, 'Automaticky') : null,
+        h('button', { onclick: closeDialog }, 'Zrušiť'))));
   }
   async function archiveLoad(it) { return RD.normalize(await Host.archiveRead({ path: it.path })); }
   // "Vzor z archívu" select used by the Claude and Import dialogs
@@ -2414,8 +2529,8 @@
     }, 15000);
   }
   // ---------- archive of dispozície: shared file dispozicie-archiv.json {items:[{id (scenario), show, title, season, episode, at, p}], m}
-  const DARC = 'dispozicie-archiv.json';
-  async function darcLoad() { try { const v = JSON.parse((Host.sharedRead && await Host.sharedRead({ name: DARC })) || 'null'); return v && Array.isArray(v.items) ? v.items : []; } catch (_) { return []; } }
+  const DARC = SYS + 'dispozicie-archiv.json';
+  async function darcLoad() { try { const v = JSON.parse((await sharedGet(DARC, 'dispozicie-archiv.json')) || 'null'); return v && Array.isArray(v.items) ? v.items : []; } catch (_) { return []; } }
   async function darcSave(items) { if (Host.sharedWrite) await Host.sharedWrite({ name: DARC, text: JSON.stringify({ items, m: Date.now() }) }); }
   const hasDispo = (p) => !!(p && p.dispo && (p.dispo.days.length || p.dispo.crew.length || p.dispo.contacts.length || p.dispo.cars.length));
   // only what the dispozície need (no scene texts, photos) – like a dispozície share link
@@ -2441,7 +2556,7 @@
     let q = '';
     const body = h('div', { class: 'darc' }), list = h('div', { class: 'arc-list' });
     const draw = async () => {
-      const items = (await darcLoad()).filter((x) => !q || fold([x.show, x.title].join(' ')).includes(fold(q))).sort((a, b) => b.at - a.at);
+      const items = (await darcLoad()).filter((x) => !q || fold([x.show, x.title, epInfo(x).name].join(' ')).includes(fold(q))).sort((a, b) => b.at - a.at);
       list.innerHTML = '';
       if (!items.length) list.append(h('div', { class: 'empty' }, q ? 'Nič sa nenašlo.' : 'Archív dispozícií je prázdny. Dispozície sa sem uložia pri archivovaní scenára alebo tlačidlom hore.'));
       const groups = new Map();
@@ -2451,7 +2566,7 @@
         for (const x of g.items) {
           const p = () => RD.normalize(JSON.stringify(x.p));
           list.append(h('div', { class: 'arc-card darc-card' },
-            h('div', { class: 'arc-top' }, h('div', { class: 'arc-t' }, h('small', {}, (x.show || '') + (x.season || x.episode ? ' · ' + RD.epCode(x) : '')), h('b', {}, x.title || 'Bez názvu')),
+            h('div', { class: 'arc-top' }, (() => { const e = epInfo(x); return h('div', { class: 'arc-t' }, h('small', {}, [x.show, e.place].filter(Boolean).join(' · ')), h('b', {}, (e.name || 'Bez názvu') + (e.code ? ` (${e.code})` : ''))); })(),
               h('div', { class: 'arc-m' }, `${(x.p.dispo && x.p.dispo.days || []).length} dní · ${(x.p.dispo && x.p.dispo.crew || []).length} ľudí v štábe`, h('small', {}, 'archivované ' + new Date(x.at).toLocaleDateString('sk-SK')))),
             h('div', { class: 'btns arc-acts' },
               h('button', { onclick: () => { const fr = h('iframe', { class: 'darc-view' }); fr.srcdoc = RDDisp.html(p()); dialog('Dispozície – ' + (x.title || ''), h('div', {}, h('button', { onclick: openDispoArc }, ico('up', 'Späť')), fr), true); icons($('dlgBody')); } }, ico('eye', 'Zobraziť')),
@@ -2556,7 +2671,7 @@
 
   // ---------- archive of past episodes: a panel on the right, always at hand ----------
   let arcQuery = '', arcItems = null, arcShow = null, arcAiHits = null, arcBusy = '', arcYear = '', arcSeason = '';
-  let arcSort = localStorage.getItem('rd.arcSort') || 'season', arcFiles = localStorage.getItem('rd.arcFiles') === '1';
+  let arcSort = localStorage.getItem('rd.arcSort') || 'season', arcFiles = localStorage.getItem('rd.arcFiles') === '1', arcDesc = localStorage.getItem('rd.arcAsc') !== '1';
   // full text of an archived scenario for the keyword search (cached by path + mtime): titles, texts, notes, props, PP, people, places
   const arcFull = new Map();
   const fold = (x) => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -2627,7 +2742,8 @@
     const fO = h('select', { title: 'Zoradiť', onchange: (e) => { arcSort = e.target.value; try { localStorage.setItem('rd.arcSort', arcSort); } catch (_) {} draw(); } },
       [['season', 'Podľa sérií'], ['year', 'Podľa rokov'], ['name', 'Podľa názvu']].map(([v, n]) => h('option', { value: v, selected: v === arcSort }, n)));
     const fF = h('label', { class: 'chk arc-fchk', title: 'Ukázať aj názov súboru pod názvom epizódy' }, h('input', { type: 'checkbox', checked: arcFiles, onchange: (e) => { arcFiles = e.target.checked; try { localStorage.setItem('rd.arcFiles', arcFiles ? '1' : ''); } catch (_) {} draw(); } }), ' Názvy súborov');
-    const filt = h('div', { class: 'arc-filt' }, fY, fS, fO);
+    const fD = h('button', { class: 'ib arc-dir', title: 'Zostupne / vzostupne', onclick: () => { arcDesc = !arcDesc; try { localStorage.setItem('rd.arcAsc', arcDesc ? '' : '1'); } catch (_) {} fD.textContent = arcDesc ? '↓ Zostupne' : '↑ Vzostupne'; draw(); } }, arcDesc ? '↓ Zostupne' : '↑ Vzostupne');
+    const filt = h('div', { class: 'arc-filt' }, fY, fS, h('div', { class: 'arc-sortrow' }, fO, fD));
     pn.append(filt, fF, list);
     const fillFilters = () => {
       const L = seasons || [];
@@ -2660,26 +2776,27 @@
       }
       // filter by year / season, then group: newest season first, unsorted at the end
       for (const x of shown) x.s = seasonOf(x.it);
-      shown = shown.filter((x) => (!arcYear || (x.s && x.s.year === arcYear)) && (!arcSeason || (arcSeason === '-' ? !x.s : x.s && x.s.id === arcSeason)));
-      if (!shown.length) list.append(h('div', { class: 'empty' }, arcItems.length ? (words.length ? 'Nič sa nenašlo. Skúste AI vyhľadávanie – hľadá podľa významu.' : 'Nič sa nenašlo.') : 'Archív je prázdny. Pridajte starý scenár (PDF, Word, Pages).'));
       for (const x of shown) x.e = epInfo(x.it);
+      shown = shown.filter((x) => (!arcYear || x.e.year === arcYear) && (!arcSeason || (arcSeason === '-' ? !x.s : x.s && x.s.id === arcSeason)));
+      if (!shown.length) list.append(h('div', { class: 'empty' }, arcItems.length ? (words.length ? 'Nič sa nenašlo. Skúste AI vyhľadávanie – hľadá podľa významu.' : 'Nič sa nenašlo.') : 'Archív je prázdny. Pridajte starý scenár (PDF, Word, Pages).'));
+      const dir = arcDesc ? -1 : 1;
       const byName = (a, b) => a.e.name.localeCompare(b.e.name, 'sk');
-      if (arcAiHits || arcSort === 'name' || !seasons || !seasons.length) {
-        if (!arcAiHits && arcSort === 'name') shown.sort(byName);
-        for (const x of shown) list.append(arcCard(x.it, x));
-      } else {
-        // groups: season (newest first) or year; inside by episode number, then name
-        const groups = new Map();
-        for (const x of shown) {
-          const k = arcSort === 'year' ? (x.s && x.s.year ? x.s.year : '-') : (x.s ? x.s.id : '-');
-          if (!groups.has(k)) groups.set(k, { k, s: x.s, items: [] }); groups.get(k).items.push(x);
+      if (arcAiHits) { for (const x of shown) list.append(arcCard(x.it, x)); }
+      else if (arcSort === 'name') { shown.sort((a, b) => dir * byName(a, b)); for (const x of shown) list.append(arcCard(x.it, x)); }
+      else {
+        // by season: year lines, under them the seasons; by year: year lines only. Unsorted (HOTEL SK…) at the end.
+        const sNum = (x) => (x.s ? x.s.num : x.e.sn);
+        const yr = (x) => (x.s || x.e.sn || arcSort === 'year' ? x.e.year : '') || '';
+        const rest = shown.filter((x) => (arcSort === 'season' ? !sNum(x) : !x.e.year)), main = shown.filter((x) => !rest.includes(x));
+        main.sort((a, b) => dir * (yr(a).localeCompare(yr(b)) || sNum(a) - sNum(b) || a.e.epn - b.e.epn) || byName(a, b));
+        let lastY = null, lastS = null;
+        for (const x of main) {
+          const y = yr(x);
+          if (y !== lastY) { list.append(h('div', { class: 'arc-year' }, h('b', {}, y || 'Bez roku'))); lastY = y; lastS = null; }
+          if (arcSort === 'season' && sNum(x) !== lastS) { const n = sNum(x); list.append(h('div', { class: 'arc-grp' }, h('b', {}, n + '. séria'), h('small', {}, String(main.filter((q) => sNum(q) === n && yr(q) === y).length)))); lastS = n; }
+          list.append(arcCard(x.it, x));
         }
-        const gs = [...groups.values()].sort(arcSort === 'year' ? (a, b) => (b.k === '-' ? -1 : a.k === '-' ? 1 : b.k.localeCompare(a.k)) : (a, b) => (b.s ? b.s.num : -1) - (a.s ? a.s.num : -1));
-        for (const g of gs) {
-          list.append(h('div', { class: 'arc-grp' }, h('b', {}, arcSort === 'year' ? (g.k === '-' ? 'Nezatriedené' : g.k) : g.s ? (g.s.year ? g.s.year + ' · ' : '') + g.s.num + '. séria' : 'Nezatriedené'), h('small', {}, String(g.items.length))));
-          g.items.sort((a, b) => (arcSort === 'year' ? (b.s ? b.s.num : 0) - (a.s ? a.s.num : 0) : 0) || a.e.epn - b.e.epn || byName(a, b));
-          for (const x of g.items) list.append(arcCard(x.it, x));
-        }
+        if (rest.length) { list.append(h('div', { class: 'arc-year' }, h('b', {}, 'Nezatriedené'), h('small', {}, String(rest.length)))); rest.sort(byName); for (const x of rest) list.append(arcCard(x.it, x)); }
       }
       icons(list);
     };
@@ -2736,6 +2853,7 @@
       body,
       h('div', { class: 'btns arc-acts' },
         h('button', { class: 'pri', onclick: () => { arcShow = it; renderArc(); } }, ico('list', 'Zobraziť')),
+        it.id ? h('button', { title: 'Upraviť sériu, epizódu alebo názov (keď sa nezaradil správne)', onclick: () => arcEdit(it, () => renderArc()) }, ico('edit', 'Epizóda')) : null,
         Host.versions && it.id ? h('button', { title: 'Verzie – aktuálna a staršie (v hľadaní sa neukazujú)', onclick: () => openVersions(it) }, ico('clock', 'Verzie')) : null,
         h('button', { onclick: async () => { try { refSel.p = await archiveLoad(it); refSel.path = it.path; openClaude(curDay() ? curDay().id : ''); } catch (e) { toast(e.message); } } }, ico('spark', 'Vzor pre Clauda')),
         Host.archiveOpen ? h('button', { onclick: () => Host.archiveOpen({ path: it.path }) }, ico('open', 'Otvoriť')) : null));
@@ -2817,7 +2935,7 @@
   async function sendLibrary(l) {
     if (dirty) await save();
     try {
-      const r = await Host.libExport({ path: l.path }); if (!r) return;
+      const r = await Host.libExport({ path: l.path, show: l.name }); if (!r) return;
       dialog('Knižnica pripravená na poslanie', h('div', {},
         h('p', {}, h('b', {}, `${r.name}`), ` – ${r.scenarios} ${r.scenarios === 1 ? 'scenár' : r.scenarios < 5 ? 'scenáre' : 'scenárov'}, ${(r.size / 1e6).toFixed(1).replace('.', ',')} MB`),
         h('p', { class: 'note-s' }, 'Súbor je označený v priečinku. Pošlite ho mailom, AirDropom, cez WeTransfer alebo USB. Príjemca ho otvorí dvojklikom (Mac aj Windows, Rundown Companion 1.4.12+) alebo cez Import – knižnica sa mu pridá do projektov. Ak ju už má, scenáre sa zlúčia (novšie zmeny vyhrajú), nič sa nezmaže.'),
@@ -3297,13 +3415,14 @@
     const t = e.target, editing = t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName);
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && !e.shiftKey && !editing) { e.preventDefault(); undo(); }
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') { e.preventDefault(); save(); }
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'f' && !e.shiftKey) { e.preventDefault(); openFind(); }
     if (e.key === 'Escape') { closeDialog(); document.querySelectorAll('.menu,.lightbox').forEach((m) => m.remove()); }
   });
   document.addEventListener('click', (e) => { const a = e.target.closest && e.target.closest('.rt a, .links a'); if (a && (e.metaKey || e.ctrlKey || !a.closest('.rt'))) { e.preventDefault(); Host.openUrl({ url: a.getAttribute('href') }); } });
 
   // commands from the native menu (Mac) / toolbar (iOS)
   const CMD = { check: openCheck, claude: () => openClaude(curDay() ? curDay().id : ''), export: openExport, pdf: () => exportPdf({ logs: hasLogs() }), docx: () => exportDocx({ logs: hasLogs() }),
-    settings: openSettings, undo, addDay, import: () => askImport(), archive: () => toggleArc(true), projects: () => go('projects'),
+    settings: openSettings, undo, addDay, find: openFind, import: () => askImport(), archive: () => toggleArc(true), projects: () => go('projects'),
     undoSmart: () => { const a = document.activeElement; if (a && (a.isContentEditable || /^(INPUT|TEXTAREA)$/.test(a.tagName))) document.execCommand('undo'); else undo(); }, head: () => go('head'), people: () => go('people'), save,
     addScene: () => { const d = curDay() || doc.days[0]; go(d.id); insertBlock(d, d.blocks.length, 'scene'); } };
   Host.on('menu', (name) => { if (CMD[name]) CMD[name](); });
@@ -3331,7 +3450,7 @@
     if (data && data.isNew && data.title && !/^(untitled|bez n|nov)/i.test(data.title)) doc.title = data.title;
     if (!data || !data.text) { let sh = (data && data.show) || ''; try { sh = sh || localStorage.getItem('rd.show') || ''; } catch (_) {} if (sh) doc.show = sh; addDefaultHosts(doc); try { const c = localStorage.getItem(colorKey(doc.show)); if (c) doc.color = c; } catch (_) {} }
     hist.length = 0; lastSnap = JSON.stringify(doc);
-    view = doc.days.some((d) => d.blocks.length) ? doc.days[0].id : 'head';
+    view = doc.days.some((d) => d.blocks.length) ? 'all' : 'head';      // an opened scenario starts in Scenár (all days in one scroll)
     // a shared link that may edit only one day / scene / the dispozície: open right there, without the rest of the scenario
     const sc = data && data.scope && data.scope !== 'all' ? data.scope : '';
     document.body.classList.toggle('rscope', !!sc);
