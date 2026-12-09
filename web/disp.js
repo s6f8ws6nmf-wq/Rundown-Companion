@@ -63,6 +63,12 @@
 
   // ---------- the plan (what is shown and exported) ----------
   const SKIP = { band: 1, note: 1, tmz: 1 };
+  // the days a crew member is on set – '' when the whole time (nothing is shown then)
+  function crewDays(D, c) {
+    const ids = (c.days || []).filter((id) => D.days.some((x) => x.id === id));
+    if (!ids.length || ids.length >= D.days.length) return '';
+    return 'iba: ' + D.days.filter((x) => ids.includes(x.id)).map((x) => x.label || 'deň').join(', ');
+  }
   function programOf(p, x, sd) {
     const out = [];
     if (!sd) return out;
@@ -365,7 +371,7 @@
     }
     h += `</table>`;
     const crew = D.crew.filter((c) => c.name);
-    if (crew.length) h += `<table class="info lst"><tr><th colspan="3">ŠTÁB</th></tr>${crew.map((c) => `<tr><td class="c">${esc(c.role)}</td><td class="c"><b>${esc(c.name)}</b></td><td class="c">${esc(c.phone)}${c.email ? '<br>' + esc(c.email) : ''}</td></tr>`).join('')}</table>`;
+    if (crew.length) h += `<table class="info lst"><tr><th colspan="3">ŠTÁB</th></tr>${crew.map((c) => { const dd = crewDays(D, c); return `<tr><td class="c">${esc(c.role)}</td><td class="c"><b>${esc(c.name)}</b>${dd ? `<div class="sub">${esc(dd)}</div>` : ''}${c.note ? `<div class="sub">${nl(c.note)}</div>` : ''}</td><td class="c">${esc(c.phone)}${c.email ? '<br>' + esc(c.email) : ''}</td></tr>`; }).join('')}</table>`;
     const cars = D.cars.filter((c) => c.name || c.plate);
     if (cars.length) h += `<table class="info lst"><tr><th colspan="4">AUTÁ</th></tr>${cars.map((c) => `<tr><td class="c"><b>${esc(c.name)}</b></td><td class="c">${esc(c.plate)}</td><td class="c">${c.seats ? esc(c.seats) + ' miest' : ''}</td><td class="c">${c.driver ? 'vodič: ' + esc(crewName(D, c.driver)) : ''}</td></tr>`).join('')}</table>`;
     const hotels = D.hotels.filter((x) => x.name || x.addr);
@@ -410,7 +416,7 @@
     let lastRole = null;
     for (const c of D.contacts.filter((c) => c.name || c.phone || c.email)) { put(() => cell('A', c.role && c.role !== lastRole ? c.role + ':' : '', 2) + cell('B', c.name, 13) + cell('C', c.phone, 13) + cell('D', c.email, 3)); lastRole = c.role; }
     const crewL = D.crew.filter((c) => c.name), carsL = D.cars.filter((c) => c.name || c.plate), hotL = D.hotels.filter((x) => x.name || x.addr);
-    if (crewL.length) { put(() => ''); full('ŠTÁB', 5); for (const c of crewL) put(() => cell('A', c.role, 3) + cell('B', '', 3) + cell('C', c.name, 9) + cell('D', [c.phone, c.email].filter(Boolean).join('\n'), 13), c.phone && c.email ? 32 : 0); }
+    if (crewL.length) { put(() => ''); full('ŠTÁB', 5); for (const c of crewL) put(() => cell('A', c.role, 3) + cell('B', [crewDays(D, c), c.note].filter(Boolean).join('\n'), 3) + cell('C', c.name, 9) + cell('D', [c.phone, c.email].filter(Boolean).join('\n'), 13), c.phone && c.email ? 32 : 0); }
     if (carsL.length) { put(() => ''); full('AUTÁ', 5); for (const c of carsL) put(() => cell('A', c.name, 9) + cell('B', c.seats ? c.seats + ' miest' : '', 13) + cell('C', c.plate, 3) + cell('D', c.driver ? 'vodič: ' + crewName(D, c.driver) : '', 3)); }
     if (hotL.length) { put(() => ''); full('UBYTOVANIE', 5); for (const x of hotL) put(() => cell('A', x.name, 9) + cell('B', '', 3) + cell('C', x.addr, 3) + cell('D', x.note, 3)); }
     if (D.notice.trim()) { put(() => ''); full(D.notice.trim(), 4, 15 * Math.ceil(D.notice.length / 95 + 1)); }

@@ -163,3 +163,7 @@ macOS 11.7 Big Sur → Electron 32.3.3. iPhone/iPad iOS 16+, sideload cez Sidelo
   Hľadanie v scenári: pole `#findIn` v hornej lište (`#findWrap`, výsledky `#findPop` pod ním; telefón ≤760 px = lupa, `body.find-open` roztiahne pole cez lištu;
   `findQ`, `findHits`, `drawFind`, `showFind/openFind/closeFind`, ⌘F/Ctrl+F, menu Upraviť), bez diakritiky. Focus synchrónne v tape (iOS klávesnica).
   Otvorený scenár začína vo view 'all' (Scenár), na telefóne so zatvoreným panelom.
+- Dispozície (1.4.27): štáb `c.days` (id dní dispozícií, prázdne = celý čas) + `c.note` → PDF/XLSX „iba: DEŇ …“ (`crewDays`); vlastný deň `addDispoDay` (Inštalácia/Deinštalácia/Cestovný/Iný, začiatok/koniec, dátum od suseda);
+  „Zoradiť podľa času“ (`sortByTime`: `after` = posledná scéna s časom ≤ čas riadku), `normTime` berie aj „10“, „10h“, „1030“, „o 10.30“; „+ Aj do scenára“ / ikona filmu (`toScenario`) vloží scénu do dňa scenára.
+  Bočný panel: dni dispozícií pod Dispozície (zbaliteľné, `sfold.dispoDays`, karta dňa `#dd-<id>`), Produkcia › Adresár lokácií = `openDir('places')`, `openDir('crew')`.
+  Kontrola v dispozíciách = `dispoChecks`. Delenie štábu: dialóg predvyplní štáby z predošlého delenia. Moderátor má vlastnú kartu, nikdy nie vedľajší.

@@ -229,8 +229,17 @@
       return box;
     };
     const gP = grp('prod', 'Produkcia');
-    gP.append(h('button', { class: 'sv dispo-nav' + (view === 'dispo' ? ' on' : ''), title: 'Dispozície – kedy a kde je zraz, presuny, program dňa, ubytovanie', onclick: () => go('dispo') }, ico('route', 'Dispozície')));
-    gP.append(h('button', { class: 'sv', title: 'Štáb a lokácie knižnice (relácie) – uložené v iCloude', onclick: () => openDir() }, ico('box', 'Adresár štábu')));
+    {
+      // Dispozície + their days (collapsible like the groups): click a day = jump to it
+      const dd = doc.dispo && doc.dispo.days.length ? doc.dispo.days : doc.days.map((d) => ({ dayId: d.id }));
+      const open = !sfold.dispoDays;
+      gP.append(h('div', { class: 'sv-row' }, h('button', { class: 'sv dispo-nav' + (view === 'dispo' ? ' on' : ''), title: 'Dispozície – kedy a kde je zraz, presuny, program dňa, ubytovanie', onclick: () => go('dispo') }, ico('route', 'Dispozície')),
+        dd.length ? h('button', { class: 'ib sv-fold' + (open ? '' : ' folded'), title: open ? 'Skryť dni dispozícií' : 'Ukázať dni dispozícií', onclick: () => { sfold.dispoDays = open; try { localStorage.setItem('rd.sideFold', JSON.stringify(sfold)); } catch (_) {} renderSide(); } }, h('span', { class: 'chev' }, '▾')) : null));
+      if (dd.length && open) gP.append(h('div', { class: 'souts sdispo' }, dd.map((x) => { const sd = x.dayId && doc.days.find((y) => y.id === x.dayId); const lab = (x.label || (sd && sd.label) || 'DEŇ') + (sd && sd.title ? ' – ' + sd.title : '');
+        return h('div', { class: 'so', title: lab, onclick: () => { go('dispo'); setTimeout(() => { const y = x.id ? x : (doc.dispo && doc.dispo.days.find((z) => z.dayId === x.dayId)) || {}; const el = document.getElementById('dd-' + y.id); if (el) { el.scrollIntoView({ block: 'start' }); el.classList.add('flash'); } }, 60); } }, h('span', { class: 'dot' + (x.dayId ? '' : ' own') }), lab); })));
+    }
+    gP.append(h('button', { class: 'sv', title: 'Štáb relácie – uložený v iCloude / Nextcloude', onclick: () => openDir('crew') }, ico('box', 'Adresár štábu')));
+    gP.append(h('button', { class: 'sv', title: 'Predvolené lokácie – základňa, hotely, miesta natáčania; ponúkajú sa v dispozíciách', onclick: () => openDir('places') }, ico('route', 'Adresár lokácií')));
     { const L = RD.sceneLists(doc); gP.append(h('button', { class: 'sv' + (view === 'lists' ? ' on' : ''), title: 'Výpisy rekvizít, PP a postáv – kedy (deň, čas, scéna) ich treba', onclick: () => go('lists') }, ico('list', `Výpisy (${L.props.length + L.pp.length})`))); }
     const gS = grp('scen', 'Scenár');
     gS.append(h('button', { class: 'sv' + (view === 'head' ? ' on' : ''), onclick: () => go('head') }, ico('doc', 'Úvod a hlavička')));
@@ -1445,7 +1454,13 @@
     dirPut('places', { id: RD.rid('l'), name: name || '', addr });
   }
   const dcommit = () => { doc.dispo.m = Date.now(); commit(doc, { side: false }); };
-  const normTime = (v) => { v = String(v || '').trim().replace('.', ':'); if (/^\d{3,4}$/.test(v)) v = v.slice(0, -2) + ':' + v.slice(-2); const m = /^(\d{1,2}):(\d{2})$/.exec(v); return m && Number(m[1]) < 24 && Number(m[2]) < 60 ? `${Number(m[1])}:${m[2]}` : ''; };
+  const normTime = (v) => {
+    v = String(v || '').trim().toLowerCase().replace(/^(od|o|cca|asi|približne)\s+/, '');
+    let m = /^(\d{1,2})\s*(?:[:.,h ]\s*(\d{2}))?\s*(?:h|hod\.?|min)?\b/.exec(v) || (/^\d{3,4}\b/.test(v) ? /^(\d{1,2})(\d{2})/.exec(v) : null);
+    if (!m) return '';
+    const H = Number(m[1]), M = Number(m[2] || 0);
+    return H < 24 && M < 60 ? `${H}:${String(M).padStart(2, '0')}` : '';
+  };
   // re-draw after a change, keep the scroll and the focused field
   function dispoRedraw(force) {
     setTimeout(() => {
@@ -1524,13 +1539,23 @@
     const tfld = (obj, key, k, ph, o) => fld(obj, key, k, ph || 'hh:mm', Object.assign({ time: true, cls: 'tm' }, o || {}));
     const plan = RDDisp.plan(doc);
 
+    // a day only in the dispozície (not shot): kind + where it goes; the date follows from the neighbour day
+    async function addDispoDay() {
+      const a = await ask('Deň iba v dispozíciách', [{ seg: [['INŠTALÁCIA TECHNIKY', 'Inštalácia'], ['DEINŠTALÁCIA', 'Deinštalácia'], ['CESTOVNÝ DEŇ', 'Cestovný deň'], ['', 'Iný']] },
+        { seg: [['start', 'Na začiatok'], ['end', 'Na koniec']] }, { label: 'Názov', ph: 'názov dňa (pri „Iný“)' }]);
+      if (!a) return;
+      const label = (a[0] || a[2] || 'DEŇ BEZ NATÁČANIA').toUpperCase(), atEnd = a[1] === 'end';
+      const nd = { id: RD.rid('x'), dayId: '', label, date: '', start: '', end: '', departs: [{ id: RD.rid('g'), time: '', who: '', vehicle: '', fromName: '', from: '', toName: '', to: '', arrive: '', route: null }], ret: null, retName: '', retTo: '', retRoute: null, rows: [], who: {}, hide: [], lodging: [], stay: {}, m: 0 };
+      const dated = plan.filter((x) => x.date), nb = atEnd ? dated[dated.length - 1] : dated[0];
+      if (nb) { const t = new Date(nb.date + 'T12:00:00'); t.setDate(t.getDate() + (atEnd ? 1 : -1)); nd.date = t.toISOString().slice(0, 10); }
+      if (atEnd) D.days.push(nd); else D.days.unshift(nd);
+      dcommit(); renderSide(); dispoRedraw(); toast(`${label} – deň je iba v dispozíciách, scenár sa nemení.`);
+    }
     page.append(h('div', { class: 'card dtop' },
       h('div', { class: 'dbar' }, h('h3', {}, 'Dispozície'),
         h('div', { class: 'mbtns' },
           h('button', { title: 'Vypočíta km a čas jazdy pre všetky presuny (Mapy.com alebo OpenStreetMap) a podľa nich čas zrazu a príchodu', onclick: () => dispoRoutes(true), disabled: dispoRouting }, ico('route', 'Prepočítať trasy')),
-          h('button', { title: 'Deň, ktorý nie je v scenári – napr. inštalácia techniky', onclick: () => { const nd = { id: RD.rid('x'), dayId: '', label: 'INŠTALÁCIA TECHNIKY', date: '', start: '', end: '', departs: [{ id: RD.rid('g'), time: '', who: '', vehicle: '', fromName: '', from: '', toName: '', to: '', arrive: '', route: null }], ret: null, retName: '', retTo: '', retRoute: null, rows: [], who: {}, hide: [], lodging: [], m: 0 };
-            const first = plan.find((d) => d.date); if (first) { const t = new Date(first.date + 'T12:00:00'); t.setDate(t.getDate() + 1); nd.date = t.toISOString().slice(0, 10); }
-            D.days.splice(Math.max(1, Math.min(D.days.length, 1)), 0, nd); dcommit(); dispoRedraw(); } }, ico('plus', 'Pridať deň')),
+          h('button', { title: 'Deň, ktorý sa netočí a je iba v dispozíciách – inštalácia, deinštalácia, cestovný deň…', onclick: () => addDispoDay() }, ico('plus', 'Pridať deň')),
           h('button', { class: doc.dispo.online ? 'on' : '', title: 'Odkaz na dispozície, ktoré sa samé aktualizujú (cez Nextcloud)', onclick: () => openOnline() }, ico('cloud', doc.dispo.online ? 'Online ✓' : 'Online odkaz')),
           h('button', { title: 'Načítať existujúce dispozície z Excelu (.xlsx) alebo PDF a vypísať ich do tabuľky', onclick: () => importDispo() }, ico('import', 'Import')),
           h('button', { title: 'Archív dispozícií – dispozície archivovaných scenárov (zobraziť, PDF, prevziať štáb a autá)', onclick: () => openDispoArc() }, ico('archive', 'Archív')),
@@ -1574,6 +1599,14 @@
         box.append(h('div', { class: 'drowN', style: 'grid-template-columns:1fr 1.2fr .9fr 1.2fr auto' },
           fld(c, 'role', 'crew' + i + 'role', 'pozícia', Object.assign({ attrs: { list: 'dRoles' } }, o)), fld(c, 'name', 'crew' + i + 'name', 'meno', o), fld(c, 'phone', 'crew' + i + 'phone', 'telefón', Object.assign({ attrs: { type: 'tel' } }, o)), fld(c, 'email', 'crew' + i + 'email', 'e-mail', Object.assign({ attrs: { type: 'email' } }, o)),
           h('button', { class: 'ib', title: 'Odstrániť z tohto scenára (v adresári ostáva)', onclick: () => { D.crew.splice(i, 1); dcommit(); dispoRedraw(); } }, ico('x'))));
+        // days on set (none ticked = the whole time → nothing is printed) + a note to this person
+        c.days = c.days || [];
+        const whole = !c.days.length || c.days.length >= D.days.length;
+        const togg = (id) => { const k = c.days.indexOf(id); if (k >= 0) c.days.splice(k, 1); else c.days.push(id); if (c.days.length >= D.days.length) c.days = []; dcommit(); dispoRedraw(); };
+        box.append(h('div', { class: 'crew-sub' },
+          D.days.length > 1 ? h('div', { class: 'chips' }, h('span', { class: 'chip' + (whole ? ' on' : ''), role: 'button', title: 'Na pľaci celý čas', onclick: () => { c.days = []; dcommit(); dispoRedraw(); } }, 'celý čas'),
+            D.days.map((x) => h('span', { class: 'chip' + (!whole && c.days.includes(x.id) ? ' on' : ''), role: 'button', title: 'Na pľaci iba v tieto dni', onclick: () => togg(x.id) }, x.label || (doc.days.find((y) => y.id === x.dayId) || {}).label || 'deň'))) : null,
+          fld(c, 'note', 'crew' + i + 'note', 'poznámka (napr. príde až poobede, má vlastné auto)')));
       });
       const free = dirList('crew').filter((c) => c.name && !D.crew.some((y) => y.id === c.id));
       const addSel = free.length ? searchPick(free, `Pridať z adresára (${free.length}) – hľadať meno, pozíciu…`, (c) => [c.role, c.name].filter(Boolean).join(' – ') + (c.phone ? '  ' + c.phone : '') + (c.keep ? '  ★' : ''),
@@ -1596,7 +1629,7 @@
 
     plan.forEach((d, di) => {
       const x = d.x;
-      const card = h('div', { class: 'card dday' });
+      const card = h('div', { class: 'card dday', id: 'dd-' + x.id });
       const dayTitle = x.dayId
         ? h('h3', {}, d.label + (d.title ? ' – ' + d.title : ''), h('small', {}, d.date ? '  ' + RD.fmtDate(d.date) : '  (dátum dňa doplňte v scenári)'))
         : h('div', { class: 'two' }, fld(x, 'label', di + 'lab', 'NÁZOV DŇA'), fld(x, 'date', di + 'date', '', { attrs: { type: 'date' } }),
@@ -1672,7 +1705,19 @@
         };
         return h('tr', { class: 'insr' }, h('td', { colspan: '4' }, h('div', { class: 'ins' }, h('div', { class: 'insbar', tabindex: '-1' },
           h('span', { class: 'insdot' }, '+'),
-          DISPO_INS.map(([kind, text, label]) => h('button', { title: 'Vložiť sem: ' + label, onclick: () => add(kind, text) }, '+ ' + label))))));
+          DISPO_INS.map(([kind, text, label]) => h('button', { title: 'Vložiť sem: ' + label, onclick: () => add(kind, text) }, '+ ' + label)),
+          d.sd ? h('button', { class: 'ins-scen', title: 'Nová položka sa zapíše aj do scenára (ako scéna v tomto dni)', onclick: () => toScenario(after) }, '+ Aj do scenára') : null))));
+      };
+      // a new item that also goes into the scenario: a scene in this scenario day, right after the scene it follows here
+      const toScenario = async (after, row) => {
+        let title = row ? (row.text || '').split('\n')[0] : '', time = row ? row.time : '';
+        if (!row) { const a = await ask('Položka aj do scenára', [{ label: 'Názov', ph: 'napr. NÁKUP SUROVÍN' }, { label: 'Čas', ph: 'hh:mm (nepovinné)' }]); if (!a || !a[0].trim()) return; title = a[0].trim(); time = normTime(a[1]); }
+        const sd = d.sd, nb = RD.newBlock(row && row.kind === 'note' ? 'note' : 'scene', { title: title.toUpperCase(), time });
+        if (row && row.kind === 'note') nb.text = row.text;
+        const j = after && after !== 'end' ? sd.blocks.findIndex((b) => b.id === after) : -1;
+        sd.blocks.splice(after === 'end' || (after && j < 0) ? sd.blocks.length : j + 1, 0, nb);
+        if (row) x.rows.splice(x.rows.indexOf(row), 1);
+        commit(nb); dcommit(); dispoRedraw(); toast(`„${nb.title || 'Položka'}“ je aj v scenári (${sd.label || 'deň'}).`, { label: 'Ukázať', fn: () => go(sd.id, nb.id) });
       };
       body.append(insRow(''));
       const timeIn = (k, val, ph, set) => h('input', { 'data-k': k, class: 'tm', value: val || '', placeholder: ph || 'hh:mm', title: 'Zmeniť čas', onchange: (e) => { const v = e.target.value.trim(); set(v ? normTime(v) || v : ''); dcommit(); dispoRedraw(); } });
@@ -1693,6 +1738,7 @@
             h('td', {}, fld(o, 'who', di + 'r' + i + 'w', '')),
             h('td', { class: 'act' },
               h('button', { class: 'ib' + (o.shade ? ' on' : ''), title: 'Sivý riadok (napr. obed)', onclick: () => { o.shade = !o.shade; dcommit(); dispoRedraw(); } }, ico('fill')),
+              d.sd ? h('button', { class: 'ib', title: 'Dať aj do scenára (riadok sa stane scénou v scenári)', onclick: () => toScenario(o.after, o) }, ico('film')) : null,
               h('button', { class: 'ib', title: 'Odstrániť riadok', onclick: () => { x.rows.splice(i, 1); dcommit(); dispoRedraw(); } }, ico('x')))));
           body.append(insRow(o.after, o));
         } else {
@@ -1706,7 +1752,24 @@
       }
       body.append(insRow('end'));
       tb.append(body);
-      card.append(h('div', { class: 'dsec' }, 'Program'), tb);
+      // chronologically: own rows (obed, prestávka, poznámka…) go after the last scene that starts at or before their time
+      const sortByTime = () => {
+        const prog = d.rows.filter((r) => r.kind === 'scene' && RDDisp.toMin(r.time) != null);
+        const tm = (v) => RDDisp.toMin(normTime(v) || v);
+        for (const o of x.rows) {
+          if (normTime(o.time)) o.time = normTime(o.time);
+          const t = tm(o.time); if (t == null) continue;
+          const before = prog.filter((r) => RDDisp.toMin(r.time) <= t);
+          o.after = before.length ? before[before.length - 1].id : (prog.length ? '' : o.after);
+        }
+        const pos = new Map(['', ...d.rows.filter((r) => r.kind === 'scene').map((r) => r.id), 'end'].map((id, k) => [id, k]));
+        x.rows.sort((a, b) => ((pos.get(a.after) ?? 999) - (pos.get(b.after) ?? 999)) || ((tm(a.time) ?? 9999) - (tm(b.time) ?? 9999)));
+        dcommit(); dispoRedraw(); toast('Program je zoradený podľa času.');
+      };
+      const scT = d.rows.filter((r) => r.kind === 'scene').map((r) => RDDisp.toMin(r.time)).filter((t) => t != null);
+      const unsorted = scT.some((t, k) => k && t < scT[k - 1]);
+      card.append(h('div', { class: 'dsec dsec-bar' }, 'Program', h('button', { class: 'addsm', title: 'Obedy, prestávky a poznámky s časom sa zaradia medzi scény podľa času', onclick: sortByTime }, ico('clock', 'Zoradiť podľa času')),
+        unsorted ? h('small', { class: 'warnt' }, 'Scény v scenári nie sú po sebe podľa času – poradie scén meňte v scenári.') : null), tb);
 
       // return + lodging
       const retChk = h('input', { type: 'checkbox', checked: d.ret, onchange: (e) => { x.ret = e.target.checked; dcommit(); dispoRedraw(); dispoAuto(); } });
@@ -1911,7 +1974,8 @@
       body.innerHTML = '';
       if (only === 'people') { drawPeople(); icons(body); applyFilter(); return; }
       for (const [k, title, cols, empty] of [['crew', 'Štáb', [['role', 'pozícia', '1fr'], ['name', 'meno', '1.2fr'], ['phone', 'telefón', '1fr'], ['email', 'e-mail', '1.2fr']], 'Adresár štábu je prázdny – členov pridáte v dispozíciách (Štáb).'],
-        ['places', 'Lokácie (adresy)', [['name', 'názov', '1fr'], ['addr', 'adresa', '1.6fr']], 'Zatiaľ žiadne – adresy sa sem zapíšu samé, keď ich vyplníte v dispozíciách.']]) {
+        ['places', 'Lokácie (adresy)', [['name', 'názov', '1fr'], ['addr', 'adresa', '1.6fr']], 'Zatiaľ žiadne – pridajte základňu, hotely a miesta natáčania; zapíšu sa sem aj samé, keď ich vyplníte v dispozíciách.']]) {
+        if ((only === 'crew' || only === 'places') && k !== only) continue;
         const L = listOf(k), box = h('div', { class: 'dlist' });
         L.forEach((it) => box.append(h('div', { class: 'drowN', style: `grid-template-columns:${cols.map((c) => c[2]).join(' ')} auto auto` },
           cols.map(([f, ph]) => h('input', { value: it[f] || '', placeholder: ph, oninput: (e) => { it[f] = e.target.value; dirPut(k, it); } })),
@@ -1924,7 +1988,7 @@
       icons(body); applyFilter();
     };
     draw();
-    dialog(only === 'people' ? `Adresár postáv – ${dir.show}` : `Adresár – ${dir.show}`, h('div', {}, h('p', { class: 'note-s' }, only === 'people'
+    dialog(only === 'people' ? `Adresár postáv – ${dir.show}` : only === 'crew' ? `Adresár štábu – ${dir.show}` : only === 'places' ? `Adresár lokácií – ${dir.show}` : `Adresár – ${dir.show}`, h('div', {}, h('p', { class: 'note-s' }, only === 'people'
       ? 'Postavy tejto knižnice (relácie) s fotkou, popisom a videami – uložené v iCloude (adresar.json), na Macu aj iPhone rovnaké. Do scenára ich pridáte v časti Postavy (Pridať z adresára). Zaškrtnuté „zapamätať“ sa ponúkajú aj v iných knižniciach.'
       : 'Štáb a lokácie tejto knižnice (relácie) – uložené v iCloude (adresar.json), na Macu aj iPhone rovnaké. Kto je tu, ponúkne sa v každom scenári tejto relácie. Zaškrtnuté „zapamätať“ = aj v iných reláciách.'), search, body,
       h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: () => { closeDialog(); if (view === 'dispo') dispoRedraw(); if (view === 'people') renderMain(); } }, 'Hotovo'))), only === 'people');
