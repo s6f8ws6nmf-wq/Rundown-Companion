@@ -7,12 +7,12 @@
   // ---------- icons (monochrome SVG, no emoji) ----------
   const P = {
     side: 'M3 5h18M3 12h18M3 19h18', share: 'M18 8a3 3 0 100-6 3 3 0 000 6zM6 15a3 3 0 100-6 3 3 0 000 6zM18 22a3 3 0 100-6 3 3 0 000 6zM8.6 13.5l6.8 4M15.4 6.5l-6.8 4', star: 'M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z', check: 'M4 12l5 5L20 6', spark: 'M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6',
-    export: 'M12 3v12M7 8l5-5 5 5M5 15v4h14v-4', gear: 'M12 9a3 3 0 100 6 3 3 0 000-6zM19 12l2-1-1-3-2 .3-1.4-1.4.3-2-3-1-1 2h-2l-1-2-3 1 .3 2L5.3 7.3 3.3 7l-1 3 2 1v2l-2 1 1 3 2-.3 1.4 1.4-.3 2 3 1 1-2h2l1 2 3-1-.3-2 1.4-1.4 2 .3 1-3-2-1z',
+    export: 'M12 3v12M7 8l5-5 5 5M5 15v4h14v-4', gear: 'M3 6h10M17 6h4M3 12h4M11 12h10M3 18h12M19 18h2M15 4a2 2 0 110 4 2 2 0 010-4zM9 10a2 2 0 110 4 2 2 0 010-4zM17 16a2 2 0 110 4 2 2 0 010-4z',
     list: 'M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01', link: 'M10 14a4 4 0 005.6 0l3-3a4 4 0 00-5.6-5.6l-1 1M14 10a4 4 0 00-5.6 0l-3 3a4 4 0 005.6 5.6l1-1',
     clear: 'M6 6l12 12M4 20h8M9 4h10M14 4l-4 12', x: 'M6 6l12 12M18 6L6 18', up: 'M12 19V5M6 11l6-6 6 6', down: 'M12 5v14M6 13l6 6 6-6',
     copy: 'M8 8h11v11H8zM5 16V5h11', grip: 'M9 5h.01M15 5h.01M9 12h.01M15 12h.01M9 19h.01M15 19h.01', trash: 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3', plus: 'M12 5v14M5 12h14', photo: 'M4 6h16v12H4zM4 15l4-4 4 4 3-3 5 5M15 9h.01', crop: 'M7 2v15h15M2 7h15v15', play: 'M9 7v10l8-5z', box: 'M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10', route: 'M6 21a2 2 0 100-4 2 2 0 000 4zM18 7a2 2 0 100-4 2 2 0 000 4zM6 17V9a4 4 0 014-4h6M18 7v8a4 4 0 01-4 4H8', eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 15a3 3 0 100-6 3 3 0 000 6z', eyeoff: 'M3 3l18 18M10.6 6.1A10 10 0 0112 6c6 0 10 6 10 6a17 17 0 01-3 3.5M6.6 6.6C3.9 8.3 2 12 2 12s4 7 10 7a9.6 9.6 0 004.4-1M9.9 9.9a3 3 0 004.2 4.2', fill: 'M4 4h16v16H4zM4 14h16M4 9h16',
     cloud: 'M7 18h10a4 4 0 00.5-8 6 6 0 00-11.5 1.5A3.5 3.5 0 007 18z', user: 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21a8 8 0 0116 0', doc: 'M6 3h9l4 4v14H6zM14 3v5h5',
-    search: 'M10.5 4a6.5 6.5 0 110 13 6.5 6.5 0 010-13zM20 20l-4.8-4.8', film: 'M4 5h16v14H4zM8 5v14M16 5v14M4 9h4M4 15h4M16 9h4M16 15h4', more: 'M5 12h.01M12 12h.01M19 12h.01', open: 'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6', folder: 'M3 6h6l2 2h10v11H3z', clock: 'M12 21a9 9 0 100-18 9 9 0 000 18zM12 7v5l3 2', edit: 'M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4',
+    left: 'M15 6l-6 6 6 6', right: 'M9 6l6 6-6 6', search: 'M10.5 4a6.5 6.5 0 110 13 6.5 6.5 0 010-13zM20 20l-4.8-4.8', film: 'M4 5h16v14H4zM8 5v14M16 5v14M4 9h4M4 15h4M16 9h4M16 15h4', more: 'M5 12h.01M12 12h.01M19 12h.01', open: 'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6', folder: 'M3 6h6l2 2h10v11H3z', clock: 'M12 21a9 9 0 100-18 9 9 0 000 18zM12 7v5l3 2', edit: 'M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4',
     calendar: 'M4 6h16v14H4zM4 10h16M8 3v5M16 3v5', import: 'M12 15V3M7 10l5 5 5-5M5 15v4h14v-4', archive: 'M3 5h18v4H3zM5 9v10h14V9M10 13h4',
   };
   const svg = (n) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${P[n] || ''}"/></svg>`;
@@ -464,7 +464,7 @@
           if (e.target.classList.contains('cx')) return;
           const i = b[key].indexOf(c); if (i >= 0) b[key].splice(i, 1); else b[key].push(c);
           b[key].sort((x, y) => all.indexOf(x) - all.indexOf(y));
-          commit(b, { side: false }); draw(); if (opts.onChange) opts.onChange();
+          if (!opts.local) commit(opts.owner || b, { side: false }); draw(); if (opts.onChange) opts.onChange();
         });
         chip.append(h('span', { class: 'cx', title: 'Odstrániť štítok zo zoznamu', onclick: () => {
           const li = list.indexOf(c); const was = b[key].includes(c);
@@ -672,8 +672,8 @@
           h('div', { class: 'cdh' }, h('span', { class: 'sw' }, RD.crewLabel(c.id)),
             h('input', { class: 'cname', value: c.name, placeholder: 'typ štábu – napr. KUCHYŇA, MAŤO, VONKU', oninput: (e) => { c.name = e.target.value; commit(b); } }),
             b.crews.length > 2 ? h('button', { class: 'ib', title: 'Odstrániť štáb', onclick: () => { b.crews.splice(k, 1); commit(b); draw(); } }, ico('x')) : null),
-          h('div', { class: 'row' }, h('div', { class: 'lab' }, 'Kamery'), chipEditor(c, 'cams', 'cameras', { label: 'kamery' })),
-          h('div', { class: 'row' }, h('div', { class: 'lab' }, 'Zvuk'), chipEditor(c, 'sound', 'sound', { label: 'zvuk' })),
+          h('div', { class: 'row' }, h('div', { class: 'lab' }, 'Kamery'), chipEditor(c, 'cams', 'cameras', { label: 'kamery', owner: b })),
+          h('div', { class: 'row' }, h('div', { class: 'lab' }, 'Zvuk'), chipEditor(c, 'sound', 'sound', { label: 'zvuk', owner: b })),
           h('div', { class: 'row' }, h('div', { class: 'lab' }, 'Postavy'), peopleEditor(c, 'people', () => commit(b, { side: false }))),
           h('div', { class: 'row' }, h('div', { class: 'lab' }, 'Kto ide (štáb, auto…)'), h('input', { value: c.who, placeholder: 'réžia, kameraman, zvukár, auto…', oninput: (e) => { c.who = e.target.value; commit(b, { side: false }); } })),
           h('div', { class: 'row' }, h('div', { class: 'lab' }, 'Poznámka'), rt(c.notes, (v) => { c.notes = v; commit(b, { side: false }); }, 'Produkčná poznámka pre štáb ' + c.id + '…', 'small box')),
@@ -688,16 +688,19 @@
   }
   // dialog: who is in crew A / B, which crew does this scene → DELENIE ŠTÁBU before the scene, ZLÚČENIE ŠTÁBU after it
   function openSplitDialog(d, b) {
-    const crews = [RD.newCrew('A'), RD.newCrew('B')];
+    // prefilled from the last split before this scene (this day, else earlier days) – cameras, sound, people and who are remembered
+    let last = null;
+    for (const dd of doc.days) { for (const x of dd.blocks) { if (dd === d && x === b) break; if (x.type === 'split') last = x; } if (dd === d) break; }
+    const crews = last && last.crews.length ? last.crews.map((c) => RD.newCrew(c.id, JSON.parse(JSON.stringify(c)))) : [RD.newCrew('A'), RD.newCrew('B')];
     let mine = 'A';
     const seg = h('div', { class: 'seg' });
     const drawSeg = () => { seg.innerHTML = ''; for (const c of crews) seg.append(h('button', { class: mine === c.id ? 'on' : '', onclick: () => { mine = c.id; drawSeg(); } }, RD.crewLabel(c.id))); };
     drawSeg();
     const box = h('div', { class: 'splitdlg crewdef' });
     for (const c of crews) box.append(h('div', { class: 'cd c' + c.id },
-      h('div', { class: 'cdh' }, h('span', { class: 'sw' }, RD.crewLabel(c.id)), h('input', { placeholder: 'typ štábu – napr. KUCHYŇA, MAŤO, VONKU', oninput: (e) => { c.name = e.target.value; } })),
-      h('div', { class: 'note-s' }, 'Kto ide (štáb)'), h('input', { placeholder: 'napr. kamera Simon, zvuk Zajo, réžia', oninput: (e) => { c.who = e.target.value; } }),
-      h('div', { class: 'note-s' }, 'Kamery a zvuk'), chipEditor(c, 'cams', 'cameras', { label: 'kamery' }), chipEditor(c, 'sound', 'sound', { label: 'zvuk' }),
+      h('div', { class: 'cdh' }, h('span', { class: 'sw' }, RD.crewLabel(c.id)), h('input', { value: c.name || '', placeholder: 'typ štábu – napr. KUCHYŇA, MAŤO, VONKU', oninput: (e) => { c.name = e.target.value; } })),
+      h('div', { class: 'note-s' }, 'Kto ide (štáb)'), h('input', { value: c.who || '', placeholder: 'napr. kamera Simon, zvuk Zajo, réžia', oninput: (e) => { c.who = e.target.value; } }),
+      h('div', { class: 'note-s' }, 'Kamery a zvuk'), chipEditor(c, 'cams', 'cameras', { label: 'kamery', local: true }), chipEditor(c, 'sound', 'sound', { label: 'zvuk', local: true }),
       h('div', { class: 'note-s' }, 'Postavy'), peopleEditor(c, 'people', () => {})));
     dialog('Delenie štábu – ' + (b.title || 'scéna'), h('div', {}, box,
       h('div', { class: 'row', style: 'display:flex;gap:10px;align-items:center;margin-top:12px' }, h('b', {}, 'Táto scéna je pre:'), seg),
@@ -1514,7 +1517,7 @@
       const L = dirList('places').filter((x) => x.addr);
       const sel = L.length ? h('select', { class: 'dpick', title: 'Vybrať z adresára lokácií', 'data-k': k + 'pick', onchange: (e) => {
         const it = L[Number(e.target.value)]; if (!it) return; obj[nk] = it.name; obj[ak] = it.addr; if (o.touch) o.touch(); dcommit(); if (o.remember) rememberDispo(); dispoRedraw(); dispoAuto(); } },
-        h('option', { value: '' }, 'adresár…'), L.map((x, i) => h('option', { value: String(i) }, (x.name ? x.name + ' – ' : '') + x.addr))) : null;
+        h('option', { value: '' }, 'Vybrať uloženú adresu…'), L.map((x, i) => h('option', { value: String(i) }, (x.name ? x.name + ' – ' : '') + x.addr))) : null;
       const po = Object.assign({}, o, { place: [nk, ak] });
       return h('div', { class: 'two pl' }, fld(obj, nk, k + 'n', phN, po), fld(obj, ak, k + 'a', phA, po), sel);
     };
@@ -1568,21 +1571,17 @@
       const kept = (c) => dir.all.crew.some((y) => y.id === c.id);
       D.crew.forEach((c, i) => {
         const o = { after: () => dirPut('crew', c) };
-        box.append(h('div', { class: 'drowN', style: 'grid-template-columns:1fr 1.2fr .9fr 1.2fr auto auto' },
+        box.append(h('div', { class: 'drowN', style: 'grid-template-columns:1fr 1.2fr .9fr 1.2fr auto' },
           fld(c, 'role', 'crew' + i + 'role', 'pozícia', Object.assign({ attrs: { list: 'dRoles' } }, o)), fld(c, 'name', 'crew' + i + 'name', 'meno', o), fld(c, 'phone', 'crew' + i + 'phone', 'telefón', Object.assign({ attrs: { type: 'tel' } }, o)), fld(c, 'email', 'crew' + i + 'email', 'e-mail', Object.assign({ attrs: { type: 'email' } }, o)),
-          h('label', { class: 'chk keep', title: 'Zapamätať aj do ďalších scenárov, knižníc a projektov' }, h('input', { type: 'checkbox', checked: kept(c), onchange: (e) => { dirKeep('crew', c, e.target.checked); toast(e.target.checked ? `${c.name || 'Člen štábu'} sa ponúkne vo všetkých knižniciach a projektoch.` : 'Ostáva iba v adresári tejto knižnice.'); } }), ' zapamätať'),
           h('button', { class: 'ib', title: 'Odstrániť z tohto scenára (v adresári ostáva)', onclick: () => { D.crew.splice(i, 1); dcommit(); dispoRedraw(); } }, ico('x'))));
       });
       const free = dirList('crew').filter((c) => c.name && !D.crew.some((y) => y.id === c.id));
-      const addSel = free.length ? h('select', { class: 'dpick', onchange: (e) => {
-        const v = e.target.value; const pick = v === '*' ? free : [free[Number(v)]].filter(Boolean);
-        for (const c of pick) D.crew.push({ id: c.id, role: c.role || '', name: c.name, phone: c.phone || '', email: c.email || '' });
-        dcommit(); dispoRedraw(); } }, h('option', { value: '' }, `Pridať z adresára (${free.length})…`), free.length > 1 ? h('option', { value: '*' }, 'všetkých') : null,
-        free.map((c, i) => h('option', { value: String(i) }, [c.role, c.name].filter(Boolean).join(' – ') + (c.phone ? '  ' + c.phone : '') + (c.email ? '  ' + c.email : '') + (c.keep ? '  ★' : '')))) : null;
+      const addSel = free.length ? searchPick(free, `Pridať z adresára (${free.length}) – hľadať meno, pozíciu…`, (c) => [c.role, c.name].filter(Boolean).join(' – ') + (c.phone ? '  ' + c.phone : '') + (c.keep ? '  ★' : ''),
+        (pick) => { for (const c of pick) D.crew.push({ id: c.id, role: c.role || '', name: c.name, phone: c.phone || '', email: c.email || '' }); dcommit(); dispoRedraw(); }, 'Pridať všetkých') : null;
       box.append(h('div', { class: 'two' }, h('button', { onclick: () => { D.crew.push({ id: RD.rid('c'), name: '', role: '', phone: '', email: '' }); dcommit(); dispoRedraw(); setTimeout(() => { const n = document.querySelector(`#main [data-k="crew${D.crew.length - 1}role"]`); if (n) n.focus(); }, 30); } }, ico('plus', 'Nový člen štábu')), addSel),
         h('datalist', { id: 'dRoles' }, roles.map((r) => h('option', { value: r }))));
       page.append(h('div', { class: 'card' }, h('div', { class: 'dbar' }, h('h3', {}, 'Štáb'), h('button', { onclick: () => openDir() }, ico('box', 'Adresár'))),
-        h('p', { class: 'note-s' }, `Každý člen sa zapíše do adresára knižnice „${dir.show || dirShow()}“ a v ďalšom scenári ho vyberiete. „Zapamätať“ = ponúkne sa aj v ďalších knižniciach a projektoch (★).`), box));
+        h('p', { class: 'note-s' }, `Každý člen sa zapíše do adresára relácie „${dir.show || dirShow()}“ a v ďalšom scenári ho vyberiete. Ľudí môžete pridávať aj priamo v Adresári štábu.`), box));
     }
     const driverSel = (it) => h('select', { 'data-k': 'carsdrv' + it.id, onchange: (e) => { it.driver = e.target.value; dcommit(); rememberDispo(); dispoRedraw(); } },
       h('option', { value: '' }, 'vodič…'), D.crew.filter((c) => c.name).map((c) => h('option', { value: c.id, selected: it.driver === c.id }, c.name)));
@@ -1590,7 +1589,7 @@
       () => ({ id: RD.rid('a'), name: '', plate: '', seats: '', driver: '' })));
     page.append(listCard('Ubytovanie (hotely, penzióny)', 'hotels', [{ k: 'name', ph: 'názov', w: '1.2fr', place: ['name', 'addr'] }, { k: 'addr', ph: 'adresa', w: '1.6fr', place: ['name', 'addr'] }, { k: 'note', ph: 'telefón, poznámka', w: '1fr' }, { k: 'pick', w: '110px', render: (it) => {
         const L = dirList('places').filter((q) => q.addr);
-        return L.length ? h('select', { class: 'dpick', title: 'Vybrať z adresára lokácií', onchange: (e) => { const q = L[Number(e.target.value)]; if (!q) return; it.name = q.name; it.addr = q.addr; dcommit(); dispoRedraw(); dispoAuto(); } }, h('option', { value: '' }, 'adresár…'), L.map((q, i) => h('option', { value: String(i) }, (q.name ? q.name + ' – ' : '') + q.addr))) : h('span');
+        return L.length ? h('select', { class: 'dpick', title: 'Vybrať z adresára lokácií', onchange: (e) => { const q = L[Number(e.target.value)]; if (!q) return; it.name = q.name; it.addr = q.addr; dcommit(); dispoRedraw(); dispoAuto(); } }, h('option', { value: '' }, 'Vybrať uloženú adresu…'), L.map((q, i) => h('option', { value: String(i) }, (q.name ? q.name + ' – ' : '') + q.addr))) : h('span');
       } }], 'Hotel',
       () => ({ id: RD.rid('h'), name: '', addr: '', note: '' }), 'Kto kde spí, sa nastavuje pri každom dni (Noc). Štáb môže byť v rôznych hoteloch.'));
     page.append(h('div', { class: 'card' }, h('h3', {}, 'Upozornenie (červeným)'), fld(D, 'notice', 'notice', 'napr. systém portovania…', { area: true, remember: true, cls: 'notice' })));
@@ -1855,12 +1854,44 @@
     catch (e) { toast('PDF zlyhalo: ' + e.message); }
   }
   // adresár knižnice: štáb a lokácie (úprava, „všade“, mazanie)
+  // picker with search (big adresár): type a part of the name / role / phone, click to add; „všetkých“ adds everyone shown
+  function searchPick(items, ph, text, onPick, allLabel) {
+    const wrap = h('div', { class: 'spick' }), inp = h('input', { type: 'search', placeholder: ph }), pop = h('div', { class: 'spick-pop' });
+    pop.hidden = true;
+    const draw = () => {
+      const q = fnorm(inp.value.trim()), L = items.filter((it) => !q || fnorm(text(it)).includes(q));
+      pop.innerHTML = '';
+      if (!L.length) pop.append(h('div', { class: 'note-s' }, 'Nič sa nenašlo'));
+      if (L.length > 1 && allLabel) pop.append(h('button', { class: 'spick-all', onmousedown: (e) => e.preventDefault(), onclick: () => { pop.hidden = true; onPick(L); } }, `${allLabel} (${L.length})`));
+      for (const it of L.slice(0, 80)) pop.append(h('button', { onmousedown: (e) => e.preventDefault(), onclick: () => { pop.hidden = true; inp.value = ''; onPick([it]); } }, text(it)));
+      pop.hidden = false;
+    };
+    inp.addEventListener('focus', draw); inp.addEventListener('input', draw);
+    inp.addEventListener('blur', () => setTimeout(() => { pop.hidden = true; }, 150));
+    inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { const b = pop.querySelector('button:not(.spick-all)'); if (b) b.click(); } if (e.key === 'Escape') { e.stopPropagation(); inp.blur(); } });
+    wrap.append(inp, pop); return wrap;
+  }
   async function openDir(only) {
     await dirLoad(true);
     const body = h('div', { class: 'dispo dirdlg' });
+    // new entries typed right here (kept in this library's adresár as soon as they have a name / address) + search by name, role, phone…
+    const fresh = { crew: [], people: [], places: [] };
+    const listOf = (k) => { const L = dirList(k); return fresh[k].filter((x) => !L.some((y) => y.id === x.id)).concat(L); };
+    let fq = '';
+    const fcount = h('span', { class: 'note-s' });
+    const applyFilter = () => {
+      const q = fnorm(fq.trim()); let n = 0, all = 0;
+      for (const row of body.querySelectorAll('.drowN')) {
+        const t = fnorm([...row.querySelectorAll('input')].filter((i) => i.type !== 'checkbox').map((i) => i.value).join(' '));
+        row.hidden = !!q && !t.includes(q); all++; if (!row.hidden) n++;
+      }
+      fcount.textContent = q ? `Nájdené: ${n} z ${all}` : '';
+    };
+    const search = h('div', { class: 'dir-search' }, ico('search'), h('input', { type: 'search', placeholder: only === 'people' ? 'Hľadať postavu – meno, rola…' : 'Hľadať v adresári – meno, pozícia, telefón, adresa…', oninput: (e) => { fq = e.target.value; applyFilter(); } }), fcount);
+    const addNew = (k, item, label) => h('button', { class: 'dir-add', onclick: () => { fresh[k].unshift(item()); fq = ''; search.querySelector('input').value = ''; draw(); setTimeout(() => { const n = body.querySelector(`.card[data-k="${k}"] .drowN input:not([type=checkbox])`); if (n) n.focus(); }, 30); } }, ico('plus', label));
     // characters: photo (click = change), name, role, age, short description, „zapamätať“ = all libraries
     const drawPeople = () => {
-      const L = dirList('people'), box = h('div', { class: 'dlist' });
+      const L = listOf('people'), box = h('div', { class: 'dlist' });
       L.forEach((it) => {
         const ph = h('button', { class: 'dph', title: 'Fotka – kliknite pre zmenu', onclick: () => pickPhotos((l) => { it.photo = l[0].thumb; dirPut('people', it); for (const q of doc.people) if (q.id === it.id) { q.photo = it.photo; commit(doc, { side: false }); } draw(); }, 'postava_' + it.name) }, h('img', { src: it.photo || RD.AVATAR }));
         box.append(h('div', { class: 'drowN dppl', style: 'grid-template-columns:44px 1fr 1fr 60px auto auto' }, ph,
@@ -1874,27 +1905,28 @@
       const inDoc = doc.people.filter((q) => q.name && !L.some((x) => x.id === q.id));
       if (inDoc.length) box.append(h('select', { class: 'dpick', onchange: (e) => { const v = e.target.value; for (const q of v === '*' ? inDoc : [inDoc[Number(v)]].filter(Boolean)) dirPut('people', q); draw(); } },
         h('option', { value: '' }, `Pridať postavu z tohto scenára (${inDoc.length})…`), inDoc.length > 1 ? h('option', { value: '*' }, 'všetky') : null, inDoc.map((q, i) => h('option', { value: String(i) }, q.name + (q.role ? ' – ' + q.role : '')))));
-      body.append(h('div', { class: 'card' }, h('h3', {}, 'Postavy'), box));
+      body.append(h('div', { class: 'card', 'data-k': 'people' }, h('div', { class: 'dbar' }, h('h3', {}, 'Postavy'), addNew('people', () => ({ id: RD.rid('q'), name: '', role: '', age: '', photo: '', videos: [] }), 'Nová postava')), box));
     };
     const draw = () => {
       body.innerHTML = '';
-      if (only === 'people') { drawPeople(); icons(body); return; }
+      if (only === 'people') { drawPeople(); icons(body); applyFilter(); return; }
       for (const [k, title, cols, empty] of [['crew', 'Štáb', [['role', 'pozícia', '1fr'], ['name', 'meno', '1.2fr'], ['phone', 'telefón', '1fr'], ['email', 'e-mail', '1.2fr']], 'Adresár štábu je prázdny – členov pridáte v dispozíciách (Štáb).'],
         ['places', 'Lokácie (adresy)', [['name', 'názov', '1fr'], ['addr', 'adresa', '1.6fr']], 'Zatiaľ žiadne – adresy sa sem zapíšu samé, keď ich vyplníte v dispozíciách.']]) {
-        const L = dirList(k), box = h('div', { class: 'dlist' });
+        const L = listOf(k), box = h('div', { class: 'dlist' });
         L.forEach((it) => box.append(h('div', { class: 'drowN', style: `grid-template-columns:${cols.map((c) => c[2]).join(' ')} auto auto` },
           cols.map(([f, ph]) => h('input', { value: it[f] || '', placeholder: ph, oninput: (e) => { it[f] = e.target.value; dirPut(k, it); } })),
           h('label', { class: 'chk keep', title: 'Zapamätať aj do ďalších knižníc a projektov' }, h('input', { type: 'checkbox', checked: it.keep, onchange: (e) => { dirKeep(k, it, e.target.checked); it.keep = e.target.checked; } }), ' zapamätať'),
           h('button', { class: 'ib', title: 'Odstrániť z adresára', onclick: () => { dirDrop(k, it.id); draw(); } }, ico('x')))));
         if (!L.length) box.append(h('p', { class: 'note-s' }, empty));
-        body.append(h('div', { class: 'card' }, h('h3', {}, title), box));
+        body.append(h('div', { class: 'card', 'data-k': k }, h('div', { class: 'dbar' }, h('h3', {}, title),
+          k === 'crew' ? addNew('crew', () => ({ id: RD.rid('c'), role: '', name: '', phone: '', email: '' }), 'Nový člen štábu') : addNew('places', () => ({ id: RD.rid('l'), name: '', addr: '' }), 'Nová lokácia')), box));
       }
-      icons(body);
+      icons(body); applyFilter();
     };
     draw();
     dialog(only === 'people' ? `Adresár postáv – ${dir.show}` : `Adresár – ${dir.show}`, h('div', {}, h('p', { class: 'note-s' }, only === 'people'
       ? 'Postavy tejto knižnice (relácie) s fotkou, popisom a videami – uložené v iCloude (adresar.json), na Macu aj iPhone rovnaké. Do scenára ich pridáte v časti Postavy (Pridať z adresára). Zaškrtnuté „zapamätať“ sa ponúkajú aj v iných knižniciach.'
-      : 'Štáb a lokácie tejto knižnice (relácie) – uložené v iCloude v priečinku relácie (adresar.json), na Macu aj iPhone rovnaké. Zaškrtnuté „zapamätať“ sa ponúkajú aj v iných knižniciach a projektoch.'), body,
+      : 'Štáb a lokácie tejto knižnice (relácie) – uložené v iCloude (adresar.json), na Macu aj iPhone rovnaké. Kto je tu, ponúkne sa v každom scenári tejto relácie. Zaškrtnuté „zapamätať“ = aj v iných reláciách.'), search, body,
       h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: () => { closeDialog(); if (view === 'dispo') dispoRedraw(); if (view === 'people') renderMain(); } }, 'Hotovo'))), only === 'people');
   }
   // ---------- online dispozície: PDF in Nextcloud under a fixed name + public link; re-uploaded after changes ----------
@@ -2044,20 +2076,27 @@
       } }), small ? ' zapamätať' : 'Zapamätať do adresára postáv');
   }
   function pplDirPick(minor) {
-    const free = dirList('people').filter((x) => !!x.minor === minor && x.name && !doc.people.some((q) => q.id === x.id));
+    const free = dirList('people').filter((x) => x.name && !(minor && x.host) && !doc.people.some((q) => q.id === x.id || (q.host && x.host && q.name === x.name)));
     if (!free.length) return h('button', { title: 'Adresár postáv tejto knižnice', onclick: () => openDir('people') }, ico('box', 'Adresár postáv'));
-    return h('select', { class: 'dpick', onchange: (e) => {
-      const v = e.target.value; const pick = v === '*' ? free : [free[Number(v)]].filter(Boolean);
-      for (const x of pick) { const q = newPerson(JSON.parse(JSON.stringify(x))); delete q.keep; delete q.m; q.minor = minor; doc.people.push(q); }
+    return searchPick(free, `Pridať z adresára (${free.length}) – hľadať meno…`, (x) => x.name + (x.role ? ' – ' + x.role : '') + (x.keep ? '  ★' : ''), (pick) => {
+      for (const x of pick) { const q = newPerson(JSON.parse(JSON.stringify(x))); delete q.keep; delete q.m; q.minor = minor && !x.host; doc.people.push(q); }
       commit(doc); renderMain(); toast(pick.length === 1 ? `Pridaná postava ${pick[0].name}.` : `Pridaných ${pick.length} postáv.`);
-    } }, h('option', { value: '' }, `Pridať z adresára (${free.length})…`), free.length > 1 ? h('option', { value: '*' }, 'všetky') : null,
-      free.map((x, i) => h('option', { value: String(i) }, x.name + (x.role ? ' – ' + x.role : '') + (x.keep ? '  ★' : ''))));
+    }, 'Pridať všetky');
+  }
+  // reorder a character only among its own group (moderátor / hlavné / vedľajšie) – hidden ones of other groups are skipped
+  function movePerson(q, dir) {
+    const same = (x) => !!x.minor === !!q.minor && !!x.host === !!q.host;
+    const i = doc.people.indexOf(q); let j = i + dir;
+    while (j >= 0 && j < doc.people.length && !same(doc.people[j])) j += dir;
+    if (j < 0 || j >= doc.people.length) return;
+    doc.people.splice(i, 1); doc.people.splice(j, 0, q); commit(doc); renderMain();
   }
   function viewPeople() {
-    const page = h('div', { class: 'page head' });
+    const page = h('div', { class: 'page head' }), hostGrid = h('div', { class: 'ppl' });
     if (!dir.show || dir.show !== dirShow()) dirLoad().then((c) => { if (c && view === 'people') renderMain(); });
     const grid = h('div', { class: 'ppl' });
     doc.people.forEach((q, i) => {
+      if (q.host && q.minor) q.minor = false;          // the moderátor is never a minor character
       if (q.minor) return;
       const ch = () => { commit(doc, { side: false }); if (q.host) saveHostsSoon(); pplDirSoon(q); };
       const ph = h('div', { class: 'ph', title: 'Kliknite pre fotku – alebo ju sem pretiahnite / vložte ⌘V', onclick: () => pickPhotos((l) => { q.photo = l[0].thumb; commit(doc); if (q.host) saveHosts(); pplDirSoon(q); renderMain(); }, 'postava_' + q.name) });
@@ -2097,7 +2136,7 @@
         ph.append(a); icons(a);
       };
       drawVids(); drawBadge();
-      grid.append(h('div', { class: 'person' + (q.absent ? ' abs' : '') + (q.host ? ' host' : ''), 'data-id': q.id }, ph,
+      (q.host ? hostGrid : grid).append(h('div', { class: 'person' + (q.absent ? ' abs' : '') + (q.host ? ' host' : ''), 'data-id': q.id }, ph,
         h('div', { class: 'nm' }, h('input', { class: 'n', value: q.name, placeholder: 'MENO', oninput: (e) => { q.name = e.target.value; commit(doc); if (q.host) saveHostsSoon(); pplDirSoon(q); } }),
           h('input', { class: 'a', value: q.age, placeholder: 'vek', oninput: (e) => { q.age = e.target.value; ch(); } })),
         h('div', { class: 'body' },
@@ -2111,9 +2150,11 @@
           pplDirChk(q),
           h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: q.absent, onchange: (e) => { q.absent = e.target.checked; commit(doc); renderMain(); } }), 'NEÚČINKUJE'),
           h('div', { style: 'display:flex;gap:4px' },
-            h('button', { title: 'Doľava', onclick: () => { if (i > 0) { doc.people.splice(i - 1, 0, doc.people.splice(i, 1)[0]); commit(doc); renderMain(); } } }, ico('up')),
+            h('button', { title: 'Posunúť doľava', onclick: () => movePerson(q, -1) }, ico('left')), h('button', { title: 'Posunúť doprava', onclick: () => movePerson(q, 1) }, ico('right')),
             h('button', { class: 'dng', title: 'Vymazať postavu', onclick: () => { const c = doc.people.splice(i, 1)[0]; (doc.gone = doc.gone || {})[c.id] = Date.now(); commit(doc); if (c.host) saveHosts(); renderMain(); toast(`Vymazaná postava ${c.name}`, { label: 'Vrátiť', fn: () => { delete doc.gone[c.id]; doc.people.splice(i, 0, c); commit(doc); if (c.host) saveHosts(); renderMain(); } }); } }, ico('trash'))))));
     });
+    // moderátor: its own section (remembered per relácia), still one of the characters – in scenes, Výpisy and the PDF
+    if (hostGrid.childNodes.length) page.append(h('div', { class: 'card' }, h('h3', {}, 'Moderátor'), h('p', { class: 'note-s' }, `Objaví sa v každom novom scenári relácie ${doc.show || ''} a v scénach ho zaklikávate ako ostatné postavy.`), hostGrid));
     page.append(h('div', { class: 'card' }, h('h3', {}, 'Postavy'), grid,
       h('div', { class: 'mbtns' },
         h('button', { class: 'pri', onclick: () => { doc.people.push(newPerson()); commit(doc); renderMain(); setTimeout(() => { const l = document.querySelectorAll('.person .n'); l[l.length - 1].focus(); }, 20); } }, ico('plus', 'Pridať postavu')),
@@ -2127,7 +2168,8 @@
         h('input', { class: 'n', value: q.name, placeholder: 'NÁZOV / MENO', oninput: (e) => { q.name = e.target.value; commit(doc); pplDirSoon(q); } }),
         rt(q.desc, (v) => { q.desc = v; commit(doc, { side: false }); pplDirSoon(q); }, 'popis – kto to je, kedy príde…'),
         pplDirChk(q, true),
-        h('button', { class: 'ib', title: 'Presunúť medzi hlavné postavy (s fotkou)', onclick: () => { q.minor = false; commit(doc); renderMain(); } }, ico('up')),
+        h('button', { class: 'ib', title: 'Posunúť vyššie', onclick: () => movePerson(q, -1) }, ico('up')), h('button', { class: 'ib', title: 'Posunúť nižšie', onclick: () => movePerson(q, 1) }, ico('down')),
+        h('button', { title: 'Presunúť medzi hlavné postavy (s fotkou)', onclick: () => { q.minor = false; commit(doc); renderMain(); toast(`${q.name || 'Postava'} je medzi hlavnými postavami.`); } }, 'Hlavná'),
         h('button', { class: 'ib dng', title: 'Vymazať', onclick: () => { const c = doc.people.splice(i, 1)[0]; (doc.gone = doc.gone || {})[c.id] = Date.now(); commit(doc); renderMain(); toast(`Vymazaná postava ${c.name}`, { label: 'Vrátiť', fn: () => { delete doc.gone[c.id]; doc.people.splice(i, 0, c); commit(doc); renderMain(); } }); } }, ico('trash'))));
     });
     page.append(h('div', { class: 'card' }, h('h3', {}, 'Vedľajšie postavy'), minor,
@@ -2137,7 +2179,45 @@
   }
 
   // ---------- check ----------
+  // Kontrola in Dispozície checks the dispozície (times, cars, seats, people, hotels), in the scenario the scenario
+  function dispoChecks(p) {
+    const D = p.dispo, out = [], add = (level, msg, where) => out.push({ level, msg, where: where || 'Dispozície', dispo: true });
+    if (!D || !D.days.length) { add('info', 'Dispozície zatiaľ nemajú žiadny deň.'); return out; }
+    const crew = new Map(D.crew.map((c) => [c.id, c])), cars = new Map(D.cars.map((c) => [c.id, c]));
+    const nm = (id) => (crew.get(id) || {}).name || '?';
+    D.crew.forEach((c) => { if (!c.name) add('warn', 'Člen štábu bez mena' + (c.role ? ` (${c.role})` : '') + '.', 'Štáb'); else if (!c.phone) add('info', `${c.name} nemá telefón.`, 'Štáb'); });
+    D.cars.forEach((c) => { if (!c.plate) add('info', `Auto ${c.name || '?'} nemá ŠPZ.`, 'Autá'); if (c.driver && !crew.has(c.driver)) add('warn', `Vodič auta ${c.name || '?'} už nie je v štábe.`, 'Autá'); });
+    if (!D.contacts.some((c) => c.name || c.phone)) add('info', 'Chýbajú kontakty (produkcia, réžia…).', 'Kontakty');
+    D.days.forEach((d, i) => {
+      const where = d.label || `Deň ${i + 1}`;
+      if (!d.date) add('warn', 'Deň nemá dátum.', where);
+      const busy = new Map();
+      d.departs.forEach((g) => {
+        const w = where + (g.time ? ' › odchod ' + g.time : ' › odchod');
+        if (!g.time && !g.arrive) add('warn', 'Odchod nemá čas zrazu ani príchodu.', w);
+        if (!g.to && !g.toName) add('warn', 'Odchod nemá cieľ.', w);
+        const car = cars.get(g.car);
+        if (!g.car && !g.vehicle) add('info', 'Odchod nemá auto.', w);
+        if (car && Number(car.seats) && g.crew.length > Number(car.seats)) add('error', `V aute ${car.name} je ${g.crew.length} ľudí, ale má ${car.seats} miest.`, w);
+        if (car && car.driver && g.crew.length && !g.crew.includes(car.driver)) add('warn', `Vodič ${nm(car.driver)} nie je medzi ľuďmi v aute ${car.name}.`, w);
+        for (const id of g.crew) { const k = id + '|' + (g.time || g.arrive); if (busy.has(k)) add('error', `${nm(id)} je naraz v dvoch odchodoch (${g.time || g.arrive}).`, w); busy.set(k, 1); }
+        if (g.crew.some((id) => !crew.has(id))) add('warn', 'V odchode je človek, ktorý už nie je v štábe.', w);
+      });
+      if (i < D.days.length - 1 && D.hotels.length && !Object.keys(d.stay || {}).length) add('info', 'Nie je určené, kto kde spí.', where + ' › noc');
+      const ts = d.rows.map((r) => r.time).filter(Boolean).map((t) => { const [a, b] = t.split(':').map(Number); return a * 60 + b; });
+      if (ts.some((t, k) => k && t < ts[k - 1])) add('info', 'Časy vlastných riadkov nie sú po sebe – použite Zoradiť podľa času.', where);
+    });
+    return out;
+  }
   function openCheck() {
+    if (view === 'dispo') {
+      const list = h('div', { class: 'issues' }), items = dispoChecks(doc);
+      if (!items.length) list.append(h('p', {}, 'Bez nálezov.'));
+      for (const c of items) list.append(h('div', { class: 'issue', onclick: () => closeDialog() },
+        h('span', { class: 'lv ' + c.level }, c.level === 'error' ? 'CHYBA' : c.level === 'warn' ? 'POZOR' : 'INFO'), h('div', {}, h('div', {}, c.msg), h('div', { class: 'w' }, c.where))));
+      dialog('Kontrola dispozícií', h('div', {}, h('p', { class: 'note-s' }, 'Dátumy dní, časy odchodov a ciele, autá (počet miest, vodič), ten istý človek v dvoch autách naraz, kto kde spí, telefóny štábu a kontakty.'), list), true);
+      return;
+    }
     const list = h('div', { class: 'issues' });
     const draw = (items) => {
       list.innerHTML = '';
@@ -2737,20 +2817,21 @@
     const fY = h('select', { title: 'Rok', onchange: (e) => { arcYear = e.target.value; draw(); } }), fS = h('select', { title: 'Séria', onchange: (e) => { arcSeason = e.target.value; draw(); } });
     const fO = h('select', { title: 'Zoradiť', onchange: (e) => { arcSort = e.target.value; try { localStorage.setItem('rd.arcSort', arcSort); } catch (_) {} draw(); } },
       [['season', 'Podľa sérií'], ['year', 'Podľa rokov'], ['name', 'Podľa názvu']].map(([v, n]) => h('option', { value: v, selected: v === arcSort }, n)));
-    const fF = h('label', { class: 'chk arc-fchk', title: 'Ukázať aj názov súboru pod názvom epizódy' }, h('input', { type: 'checkbox', checked: arcFiles, onchange: (e) => { arcFiles = e.target.checked; try { localStorage.setItem('rd.arcFiles', arcFiles ? '1' : ''); } catch (_) {} draw(); } }), ' Názvy súborov');
     const fD = h('button', { class: 'ib arc-dir', title: 'Zostupne / vzostupne', onclick: () => { arcDesc = !arcDesc; try { localStorage.setItem('rd.arcAsc', arcDesc ? '' : '1'); } catch (_) {} fD.textContent = arcDesc ? '↓ Zostupne' : '↑ Vzostupne'; draw(); } }, arcDesc ? '↓ Zostupne' : '↑ Vzostupne');
     const filt = h('div', { class: 'arc-filt' }, fY, fS, h('div', { class: 'arc-sortrow' }, fO, fD));
-    pn.append(filt, fF, list);
+    pn.append(filt, list);
     const fillFilters = () => {
+      // the selects were empty when the seasons had been loaded before (fillFilters ran only on the first load) → filled on every first draw
       const L = seasons || [];
-      fY.hidden = fS.hidden = !L.length;
-      const years = [...new Set(L.map((x) => x.year).filter(Boolean))].sort().reverse();
+      fS.hidden = !L.length;
+      const years = [...new Set(L.map((x) => x.year).concat((arcItems || []).map((it) => epInfo(it).year)).filter(Boolean).map(String))].sort().reverse();
       fY.innerHTML = ''; fY.append(h('option', { value: '' }, 'Všetky roky'), ...years.map((y) => h('option', { value: y, selected: y === arcYear }, y)));
       fS.innerHTML = ''; fS.append(h('option', { value: '' }, 'Všetky série'), ...[...L].sort((a, b) => b.num - a.num).map((x) => h('option', { value: x.id, selected: x.id === arcSeason }, seasonName(x))), h('option', { value: '-', selected: arcSeason === '-' }, 'Nezatriedené'));
     };
     const draw = async () => {
-      if (!seasons) { await seasonsLoad(); fillFilters(); }
+      if (!seasons) await seasonsLoad();
       if (!arcItems) { try { arcItems = await archiveList(true); } catch (e) { list.innerHTML = ''; list.append(h('p', { class: 'err' }, e.message)); return; } }
+      if (!fY.options.length) fillFilters();
       const words = fold(arcQuery).split(/[\s,]+/).filter(Boolean);
       if (words.length && !arcAiHits) await Promise.all(arcItems.map(arcText));   // full text of every scenario (once)
       list.innerHTML = '';
@@ -2773,7 +2854,7 @@
       // filter by year / season, then group: newest season first, unsorted at the end
       for (const x of shown) x.s = seasonOf(x.it);
       for (const x of shown) x.e = epInfo(x.it);
-      shown = shown.filter((x) => (!arcYear || x.e.year === arcYear) && (!arcSeason || (arcSeason === '-' ? !x.s : x.s && x.s.id === arcSeason)));
+      shown = shown.filter((x) => (!arcYear || String(x.e.year) === arcYear) && (!arcSeason || (arcSeason === '-' ? !x.s : x.s && x.s.id === arcSeason)));
       if (!shown.length) list.append(h('div', { class: 'empty' }, arcItems.length ? (words.length ? 'Nič sa nenašlo. Skúste AI vyhľadávanie – hľadá podľa významu.' : 'Nič sa nenašlo.') : 'Archív je prázdny. Pridajte starý scenár (PDF, Word, Pages).'));
       const dir = arcDesc ? -1 : 1;
       const byName = (a, b) => a.e.name.localeCompare(b.e.name, 'sk');
@@ -3369,7 +3450,7 @@
       ['gen', 'Všeobecné', () => [looks, Host.libTree ? startCard : null, about]],
       ['scene', 'Scenár', () => [sdCard, blockColorsCard()]],
       ['files', 'Súbory a cloud', () => [storageCard(), projDirCard(), ncSyncCard(), ncCard]],
-      ['arc', 'Archív', () => [seasonsCard()]],
+      ['arc', 'Archív', () => [h('div', { class: 'card' }, h('h3', {}, 'Archív relácií'), h('label', { class: 'chk', title: 'Pod názvom epizódy ukáže aj názov súboru' }, h('input', { type: 'checkbox', checked: arcFiles, onchange: (e) => { arcFiles = e.target.checked; try { localStorage.setItem('rd.arcFiles', arcFiles ? '1' : ''); } catch (_) {} if (document.body.classList.contains('arc-on')) renderArc(); } }), ' Zobrazovať aj názvy súborov')), seasonsCard()]],
       ['dispo', 'Dispozície', () => [mapCard]],
       ['ai', 'AI', () => aiCards],
     ];

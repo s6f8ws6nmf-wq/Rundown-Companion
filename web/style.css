@@ -666,11 +666,11 @@ body.fmt-on .rt:focus{padding-bottom:22px}
 .person .ph:hover .phhint{opacity:1}
 
 .minors{display:flex;flex-direction:column;gap:6px;margin-bottom:8px}
-.minor{display:grid;grid-template-columns:180px 1fr auto auto;gap:8px;align-items:start}
+.minor{display:grid;grid-template-columns:180px 1fr auto auto auto auto auto;gap:8px;align-items:start}
 .minor .n{font-weight:700;text-transform:uppercase}
 .minor .rt{min-height:34px;padding:6px 9px}
 .minor.abs .n{text-decoration:line-through}
-@media (max-width:640px){.minor{grid-template-columns:1fr auto auto}.minor .rt{grid-column:1/-1;grid-row:2}}
+@media (max-width:640px){.minor{grid-template-columns:1fr auto auto auto auto auto}.minor .rt{grid-column:1/-1;grid-row:2}}
 
 .sdayh{display:flex;align-items:center;gap:2px}
 .sdayh .sv{flex:1;min-width:0}
@@ -841,3 +841,17 @@ iframe.darc-view{width:100%;height:min(70vh,700px);border:1px solid var(--line);
 .fhit b{display:block;font-size:12px;font-weight:600;letter-spacing:.02em;margin-bottom:2px}
 .fhit span{display:block!important;font-size:12.5px;opacity:.8;line-height:1.35;word-break:break-word}
 .fhit mark{background:#FFD54A;color:#111;border-radius:3px;padding:0 1px}
+.dir-search{display:flex;align-items:center;gap:8px;margin:6px 0 10px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+.dir-search:focus-within{border-color:var(--acc)}
+.dir-search svg{width:16px;height:16px;opacity:.6;flex:none}
+.dir-search input{flex:1;border:0;background:none;padding:9px 0;box-shadow:none!important}
+.dir-search .note-s{white-space:nowrap}
+.dbar .dir-add{margin-left:auto}
+.drowN[hidden]{display:none!important}
+.spick{position:relative;min-width:240px;flex:1}
+.spick input{width:100%}
+.spick-pop{position:absolute;left:0;right:0;top:calc(100% + 4px);max-height:300px;overflow:auto;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 28px rgba(0,0,0,.16);padding:4px;z-index:50}
+.spick-pop button{display:block;width:100%;text-align:left;border:0;background:none;padding:7px 9px;border-radius:7px;white-space:normal}
+.spick-pop button:hover{background:var(--hover)}
+.spick-pop .spick-all{font-weight:600;color:var(--acc)}
+.spick-pop .note-s{padding:7px 9px}
