@@ -1,3 +1,8 @@
+Verzia 1.4.28 (build 43)
+• Moduly hore (Casting, Scenár, Produkcia, Archív)
+• Koncept a tvorba scenára cez AI
+• Scenár lite, náhľad PDF, farby knižnice
+
 Verzia 1.4.27 (build 42)
 • Bočný panel: skupina Archív (postáv, relácií, dispozícií)
 • Hľadanie v otvorenom scenári

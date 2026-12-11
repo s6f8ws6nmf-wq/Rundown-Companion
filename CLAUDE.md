@@ -167,3 +167,13 @@ macOS 11.7 Big Sur → Electron 32.3.3. iPhone/iPad iOS 16+, sideload cez Sidelo
   „Zoradiť podľa času“ (`sortByTime`: `after` = posledná scéna s časom ≤ čas riadku), `normTime` berie aj „10“, „10h“, „1030“, „o 10.30“; „+ Aj do scenára“ / ikona filmu (`toScenario`) vloží scénu do dňa scenára.
   Bočný panel: dni dispozícií pod Dispozície (zbaliteľné, `sfold.dispoDays`, karta dňa `#dd-<id>`), Produkcia › Adresár lokácií = `openDir('places')`, `openDir('crew')`.
   Kontrola v dispozíciách = `dispoChecks`. Delenie štábu: dialóg predvyplní štáby z predošlého delenia. Moderátor má vlastnú kartu, nikdy nie vedľajší.
+- 1.4.28: moduly v hornej lište `#mods` (`MODS`, `mod` v localStorage `rd.mod`, `modOf(view)`, `setMod`) – bočný panel kreslí iba menu modulu; telefón = lišta dole.
+  Náhľad `openPreview` / `previewInto` (Mac skutočné PDF cez `Host.renderPdf` → blob iframe, inak srcdoc HTML). Knižnice: ipc `rd:libRename` (zmení `show` vo všetkých scenároch; otvorený cez udalosť `setShow`),
+  `rd:scenarioSetShow`, ťahanie karty na knižnicu, zoradenie `projSort` (`rd.projSort`). `rd:tidyProjects` (dry/run): duplicity podľa id → `RD.merge` do najnovšej + Kôš, presun do `01 Rundown/<názov>/`,
+  Archív → 03 Archive, adresáre → 02 Addressbook (mergeDir), serie/archív json → 04 System, .verzie → 04 System/.verzie; zdieľané knižnice (`ncSync.libs`) sa nemenia.
+  Nastavenia knižnice: `04 System/kniznice.json` {libs:{RELÁCIA:{color,dispoColor,presColor,m}}} (sync.js/mirror.js, novší m), `applyLib(doc)` pri otvorení, `openLibSettings`, `libCard` (Nastavenia › Knižnica);
+  model `dispoColor`/`presColor`, disp.js `dcol`. Koncept: `p.concept {m, sections[{id,title,items[{id,text,lvl}],photos}]}` (model normalize + merge podľa `concept.m`), view 'concept'.
+  AI: `aiPrompt` (CLAUDE_RULES + koncept + postavy + dni + `aiRefs` = outline 3 posledných archívnych scenárov relácie), `aiCall` (pref `ai` {provider gemini|groq|openai, key, model, url}),
+  „Vytvoriť cez AI“ → `RD.fromText` → náhľad → Schváliť / Prerobiť (PREDOŠLÝ NÁVRH + pripomienky). Tlačidlo Claude v lište skryté (Koncept › Skopírovať pre AI). Scenár lite `openLite` (AI JSON {id:[body]} alebo `liteQuick`),
+  ipc `rd:saveBeside` (nový priečinok v 01 Rundown). Mapy.com kľúč prednastavený (`MAPY_KEY`, repo je súkromné).
+  POZOR: repo je súkromné → aktualizácie v appke (raw.githubusercontent / releases/latest) bez prihlásenia nefungujú – treba verejný repozitár na vydania alebo token.
