@@ -12,6 +12,7 @@
     clear: 'M6 6l12 12M4 20h8M9 4h10M14 4l-4 12', x: 'M6 6l12 12M18 6L6 18', up: 'M12 19V5M6 11l6-6 6 6', down: 'M12 5v14M6 13l6 6 6-6',
     copy: 'M8 8h11v11H8zM5 16V5h11', grip: 'M9 5h.01M15 5h.01M9 12h.01M15 12h.01M9 19h.01M15 19h.01', trash: 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3', plus: 'M12 5v14M5 12h14', photo: 'M4 6h16v12H4zM4 15l4-4 4 4 3-3 5 5M15 9h.01', crop: 'M7 2v15h15M2 7h15v15', play: 'M9 7v10l8-5z', box: 'M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10', route: 'M6 21a2 2 0 100-4 2 2 0 000 4zM18 7a2 2 0 100-4 2 2 0 000 4zM6 17V9a4 4 0 014-4h6M18 7v8a4 4 0 01-4 4H8', eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 15a3 3 0 100-6 3 3 0 000 6z', eyeoff: 'M3 3l18 18M10.6 6.1A10 10 0 0112 6c6 0 10 6 10 6a17 17 0 01-3 3.5M6.6 6.6C3.9 8.3 2 12 2 12s4 7 10 7a9.6 9.6 0 004.4-1M9.9 9.9a3 3 0 004.2 4.2', fill: 'M4 4h16v16H4zM4 14h16M4 9h16',
     cloud: 'M7 18h10a4 4 0 00.5-8 6 6 0 00-11.5 1.5A3.5 3.5 0 007 18z', user: 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21a8 8 0 0116 0', doc: 'M6 3h9l4 4v14H6zM14 3v5h5',
+    home: 'M3 11l9-7 9 7M5 9.5V20h14V9.5M10 20v-6h4v6', arcppl: 'M3 4h18v4H3zM5 8v12h14V8M12 10.2a1.7 1.7 0 110 3.4 1.7 1.7 0 010-3.4zM8.7 18a3.3 3.3 0 016.6 0', arcscen: 'M3 4h18v4H3zM5 8v12h14V8M9 11.5h6M9 14.5h6M9 17.5h4', arcdisp: 'M3 4h18v4H3zM5 8v12h14V8M8.2 17.3a1.2 1.2 0 102.4 0 1.2 1.2 0 10-2.4 0M13.4 11.3a1.2 1.2 0 102.4 0 1.2 1.2 0 10-2.4 0M9.4 16.1v-.6a2 2 0 012-2h1.4a2 2 0 002-2',
     refresh: 'M20 11a8 8 0 10-2.3 5.7M20 4v7h-7', move: 'M4 7h9l2 2h5v10H4zM10 14h6M13 11l3 3-3 3',
     left: 'M15 6l-6 6 6 6', right: 'M9 6l6 6-6 6', search: 'M10.5 4a6.5 6.5 0 110 13 6.5 6.5 0 010-13zM20 20l-4.8-4.8', film: 'M4 5h16v14H4zM8 5v14M16 5v14M4 9h4M4 15h4M16 9h4M16 15h4', more: 'M5 12h.01M12 12h.01M19 12h.01', open: 'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6', folder: 'M3 6h6l2 2h10v11H3z', clock: 'M12 21a9 9 0 100-18 9 9 0 000 18zM12 7v5l3 2', edit: 'M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4',
     calendar: 'M4 6h16v14H4zM4 10h16M8 3v5M16 3v5', import: 'M12 15V3M7 10l5 5 5-5M5 15v4h14v-4', archive: 'M3 5h18v4H3zM5 9v10h14V9M10 13h4',
@@ -46,6 +47,8 @@
   const playSvg = () => { const i = document.createElement('i'); i.className = 'pl'; i.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.9 7.4Q8.9 6 10.08 6.75L17.12 11.25Q18.3 12 17.12 12.75L10.08 17.25Q8.9 18 8.9 16.6Z"/></svg>'; return i; };
   const ico = (n, label) => { const s = h('span', { style: 'display:inline-flex;gap:6px;align-items:center' }); s.innerHTML = `<i data-i="${n}">${svg(n)}</i>`; if (label) s.append(wtx(label)); return s; };
 
+  // preset Mapy.com key (private repository – the user wants it built in); a key entered in Settings wins
+  const MAPY_KEY = 'QZLSQ6AEyJcW7prK8t-9V1odUmlII9Y8zx8OP8pBnJE';
   // ---------- state ----------
   let doc = RD.newProject();
   let view = 'head';
@@ -258,7 +261,7 @@
           return h('div', { class: 'so', title: lab, onclick: () => { go('dispo'); setTimeout(() => { const y = x.id ? x : (doc.dispo && doc.dispo.days.find((z) => z.dayId === x.dayId)) || {}; const el = document.getElementById('dd-' + y.id); if (el) { el.scrollIntoView({ block: 'start' }); el.classList.add('flash'); } }, 60); } }, h('span', { class: 'dot' + (x.dayId ? '' : ' own') }), lab); })));
       }
       box.append(h('button', { class: 'sv', title: 'Štáb relácie – uložený v iCloude / Nextcloude', onclick: () => openDir('crew') }, ico('box', 'Adresár štábu')));
-      box.append(h('button', { class: 'sv', title: 'Predvolené lokácie – základňa, hotely, miesta natáčania; ponúkajú sa v dispozíciách', onclick: () => openDir('places') }, ico('route', 'Adresár lokácií')));
+      box.append(h('button', { class: 'sv', title: 'Predvolené lokácie – základňa, hotely, miesta natáčania; ponúkajú sa v dispozíciách', onclick: () => openDir('places') }, ico('home', 'Adresár lokácií')));
       { const L = RD.sceneLists(doc); box.append(h('button', { class: 'sv' + (view === 'lists' ? ' on' : ''), title: 'Výpisy rekvizít, PP a postáv – kedy (deň, čas, scéna) ich treba', onclick: () => go('lists') }, ico('list', `Výpisy (${L.props.length + L.pp.length})`))); }
     }
     if (mod === 'scen') {
@@ -267,9 +270,9 @@
       box.append(h('button', { class: 'sv' + (view === 'all' ? ' on' : ''), title: 'Celý otvorený scenár – všetky dni za sebou v jednom rolovaní', onclick: () => go('all') }, ico('film', 'Scenár')));
     }
     if (mod === 'arc') {
-      box.append(h('button', { class: 'sv', title: 'Postavy s fotkou zapamätané pre ďalšie scenáre – uložené v iCloude', onclick: () => openDir('people') }, ico('user', 'Archív postáv')));
-      box.append(h('button', { class: 'sv' + (document.body.classList.contains('arc-on') ? ' on' : ''), title: 'Scenáre predošlých epizód – podľa sérií a rokov', onclick: () => toggleArc() }, ico('archive', 'Archív relácií')));
-      box.append(h('button', { class: 'sv', title: 'Dispozície archivovaných scenárov – zobraziť, PDF, prevziať štáb a autá', onclick: () => openDispoArc() }, ico('archive', 'Archív dispozícií')));
+      box.append(h('button', { class: 'sv', title: 'Postavy s fotkou zapamätané pre ďalšie scenáre – uložené v iCloude', onclick: () => openDir('people') }, ico('arcppl', 'Archív postáv')));
+      box.append(h('button', { class: 'sv' + (document.body.classList.contains('arc-on') ? ' on' : ''), title: 'Scenáre predošlých epizód – podľa sérií a rokov', onclick: () => toggleArc() }, ico('arcscen', 'Archív relácií')));
+      box.append(h('button', { class: 'sv', title: 'Dispozície archivovaných scenárov – zobraziť, PDF, prevziať štáb a autá', onclick: () => openDispoArc() }, ico('arcdisp', 'Archív dispozícií')));
     }
     if (mod !== 'scen') { s.scrollTop = top; icons(s); return; }
     const days = h('div', { class: 'sdays' });
@@ -2792,6 +2795,7 @@
         h('button', { onclick: async () => { const r = await ask('Nová knižnica (relácia)', [{ label: 'Názov relácie', ph: 'napr. HOTEL SK' }]); if (!r || !r[0]) return; try { await Host.libCreate({ name: r[0].toUpperCase() }); libSel = r[0].toUpperCase(); load(); } catch (e) { toast(e.message); } } }, ico('plus', 'Nová knižnica')),
         Host.libImport ? h('button', { title: 'Otvoriť knižnicu, ktorú vám niekto poslal (.rundownlib)', onclick: () => { const p = h('input', { type: 'file', accept: '.rundownlib', hidden: true }); p.addEventListener('change', () => { if (p.files[0]) receiveLibrary(p.files[0]); p.remove(); }); document.body.append(p); p.click(); } }, ico('import', 'Pridať prijatú knižnicu')) : null,
         h('button', { onclick: () => Host.libReveal({}) }, ico('folder', 'Vo Finderi')),
+        Host.tidyProjects ? h('button', { title: 'Zlúčiť duplicity a usporiadať priečinky 01–04', onclick: () => openTidy() }, ico('box', 'Upratať')) : null,
         h('button', { class: 'ib', title: 'Obnoviť – načítať knižnice a scenáre znova (napr. po zmene v inom zariadení)', onclick: () => { load(); toast('Knižnice sú obnovené.'); } }, ico('refresh')))),
       h('div', { class: 'proj-wrap' }, libs, h('div', { class: 'proj-right' }, h('div', { class: 'proj-tools' }, q, sortBox), files)));
     let tree = [];
@@ -2801,7 +2805,7 @@
       for (const l of tree) libs.append(h('button', { class: 'sv' + (l.name === libSel ? ' on' : '') + (l.archive ? ' lib-arc' : ''),
         ondragover: (e) => { if (!l.archive && dragIt && Host.scenarioSetShow) { e.preventDefault(); e.currentTarget.classList.add('drop-on'); } },
         ondragleave: (e) => e.currentTarget.classList.remove('drop-on'),
-        ondrop: (e) => { e.preventDefault(); e.currentTarget.classList.remove('drop-on'); if (dragIt) moveTo(dragIt, l.name); }, title: l.archive ? 'Archivované scenáre – sú aj v paneli Archív relácií (podľa sérií a rokov)' : '', onclick: () => { libSel = l.name; drawLibs(); drawFiles(); } }, ico(l.archive ? 'box' : 'archive'), h('span', { style: 'flex:1;text-align:left' }, l.name), h('small', {}, String(l.files.length))));
+        ondrop: (e) => { e.preventDefault(); e.currentTarget.classList.remove('drop-on'); if (dragIt) moveTo(dragIt, l.name); }, title: l.archive ? 'Archivované scenáre – sú aj v paneli Archív relácií (podľa sérií a rokov)' : l.name, onclick: () => { libSel = l.name; drawLibs(); drawFiles(); } }, ico(l.archive ? 'arcscen' : 'film'), h('span', { class: 'lib-n' }, l.name), h('small', {}, String(l.files.length))));
       if (!tree.length) libs.append(h('p', { class: 'note-s' }, 'Zatiaľ žiadne knižnice.'));
       icons(libs);
     };
@@ -3435,6 +3439,21 @@
     seasonsLoad().then(draw);
     return card;
   }
+  // Upratať: first the list of what will happen, then one click
+  async function openTidy() {
+    const body = h('div', {}, h('p', { class: 'note-s' }, 'Hľadám duplicity a súbory mimo priečinkov…')); dialog('Upratať priečinky projektov', body, true);
+    let r; try { r = await Host.tidyProjects({ dry: true }); } catch (e) { body.innerHTML = ''; body.append(h('p', { class: 'err' }, e.message)); return; }
+    body.innerHTML = '';
+    if (!r.items.length) { body.append(h('p', {}, 'Všetko je v poriadku – žiadne duplicity, všetky súbory sú v priečinkoch 01–04.')); return; }
+    const n = (k) => r.items.filter((x) => x.kind === k).length;
+    body.append(h('p', {}, `Duplicity: ${n('dup')} · presunúť scenáre: ${n('move')} · adresáre a systémové súbory: ${n('file')}`),
+      h('p', { class: 'note-s' }, 'Duplicity sa zlúčia do najnovšej kópie (nič sa nestratí), staré kópie idú do Koša. Nextcloud a iCloud sa zosynchronizujú samé. Zdieľané knižnice od kolegov sa nemenia.'),
+      h('div', { class: 'tidy-list' }, r.items.slice(0, 300).map((x) => h('div', { class: 'tidy-' + x.kind }, x.text))),
+      h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: async (e) => {
+        e.target.disabled = true; e.target.textContent = 'Upratujem…';
+        try { const x = await Host.tidyProjects({ dry: false }); closeDialog(); toast(`Upratané (${x.done})` + (x.errors.length ? ` – ${x.errors.length} chýb: ${x.errors[0]}` : '.')); if (view === 'projects') render(); } catch (err) { toast(err.message); }
+      } }, 'Upratať'), h('button', { onclick: closeDialog }, 'Zrušiť')));
+  }
   function projDirCard() {
     if (!Host.projDir) return null;
     const card = h('div', { class: 'card' });
@@ -3447,7 +3466,8 @@
         h('div', { class: 'btns' },
           i.storage === 'icloud' ? null : h('button', { class: 'pri', onclick: async () => { try { const r = await Host.projDirPick(); if (r) { draw(r); toast(r.copied ? `Priečinok zmenený, skopírovaných ${r.copied} súborov.` : 'Priečinok projektov zmenený.'); } } catch (e) { toast(e.message); } } }, ico('folder', 'Vybrať priečinok…')),
           i.custom && !i.storage ? h('button', { onclick: async () => { try { const r = await Host.projDirReset(); if (r) { draw(r); toast(r.icloud ? 'Späť na iCloud Drive.' : 'Späť na Dokumenty.'); } } catch (e) { toast(e.message); } } }, i.icloudAvail ? 'Späť na iCloud' : 'Späť na Dokumenty') : null,
-          h('button', { onclick: () => Host.libReveal({}) }, ico('folder', 'Otvoriť'))),
+          h('button', { onclick: () => Host.libReveal({}) }, ico('folder', 'Otvoriť')),
+          Host.tidyProjects ? h('button', { title: 'Zlúči duplicitné scenáre a usporiada súbory do 01 Rundown / 02 Addressbook / 03 Archive / 04 System', onclick: () => openTidy() }, ico('refresh', 'Upratať priečinky…')) : null),
         h('p', { class: 'note-s' }, 'Pri zmene sa appka spýta, či má doterajšie scenáre skopírovať. Nič sa nemaže. Ak vyberiete koreň cloudu (napr. „Nextcloud“), vytvorí sa v ňom priečinok „Rundown Companion“.'));
       icons(card);
     };
@@ -3557,7 +3577,7 @@
       icons(ncCard);
     };
     drawNc();
-    const mkey = h('input', { type: 'password', value: prefs.mapyKey || '', placeholder: 'API kľúč z developer.mapy.com', style: 'width:100%' });
+    const mkey = h('input', { type: 'password', value: prefs.mapyKey || '', placeholder: 'prednastavený kľúč appky – sem môžete zadať vlastný', style: 'width:100%' });
     let mapUse = prefs.mapyUse || (prefs.mapyKey ? 'mapy' : 'osm');
     const useSeg = h('div', { class: 'seg' });
     for (const [v, n] of [['osm', 'OpenStreetMap – bez kľúča'], ['mapy', 'Mapy.com – s kľúčom']]) useSeg.append(h('button', { class: mapUse === v ? 'on' : '', onclick: (e) => { mapUse = v; [...useSeg.children].forEach((b) => b.classList.toggle('on', b === e.currentTarget)); } }, n));
@@ -3573,7 +3593,7 @@
           step('V projekte vytvorte API kľúč a skopírujte ho.'),
           step('Vložte ho sem a kliknite Uložiť.'),
           step('Tarif Basic je zadarmo (250 000 kreditov mesačne, trasa = 4 kredity). Platená spotreba ostáva vypnutá – keď sa kredity minú, služba sa do konca mesiaca zastaví a appka použije OpenStreetMap. Nič sa nezaplatí.'))),
-      h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: async () => { prefs.mapyKey = mkey.value.trim(); prefs.mapyUse = mapUse; RDDisp.setMapyKey(mapUse === 'mapy' ? prefs.mapyKey : ''); await Host.prefSet({ key: 'mapy', value: { key: prefs.mapyKey, use: mapUse } });
+      h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: async () => { prefs.mapyKey = mkey.value.trim(); prefs.mapyUse = mapUse; RDDisp.setMapyKey(mapUse === 'mapy' ? (prefs.mapyKey || MAPY_KEY) : ''); await Host.prefSet({ key: 'mapy', value: { key: prefs.mapyKey, use: mapUse } });
         toast(mapUse === 'mapy' && !prefs.mapyKey ? 'Bez kľúča sa použije OpenStreetMap – vložte kľúč Mapy.com.' : RDDisp.usesMapy() ? 'Uložené – mapy: Mapy.com.' : 'Uložené – mapy: OpenStreetMap.'); } }, 'Uložiť')));
     // tabs like in Timecode Logger: one topic at a time, the last tab is remembered
     const looks = h('div', { class: 'card' }, h('h3', {}, 'Vzhľad'), seg, h('p', { class: 'note-s', style: 'margin-top:8px' }, 'Automaticky = podľa nastavenia systému (deň svetlý, noc tmavý). Exporty PDF a Word vyzerajú vždy ako tlačený scenár.'));
@@ -3705,7 +3725,7 @@
     try { const f = await Host.prefGet({ key: 'ncFav' }); if (Array.isArray(f)) ncFav = f; } catch (_) {}
     try { const sd = await Host.prefGet({ key: 'sceneDef' }); if (sd) prefs.sceneDef = Object.assign(prefs.sceneDef, sd); } catch (_) {}
     try { const g = await Host.prefGet({ key: 'groq' }); if (g) { prefs.groqKey = g.key || ''; prefs.groqModel = g.model || prefs.groqModel; } } catch (_) {}
-    try { const g = await Host.prefGet({ key: 'mapy' }); if (g) { prefs.mapyKey = g.key || ''; prefs.mapyUse = g.use || (g.key ? 'mapy' : 'osm'); RDDisp.setMapyKey(prefs.mapyUse === 'mapy' ? prefs.mapyKey : ''); } } catch (_) {}
+    try { const g = await Host.prefGet({ key: 'mapy' }); if (g) { prefs.mapyKey = g.key || ''; prefs.mapyUse = g.use || 'mapy'; } else prefs.mapyUse = 'mapy'; RDDisp.setMapyKey(prefs.mapyUse === 'mapy' ? (prefs.mapyKey || MAPY_KEY) : ''); } catch (_) {}
     try { const t = await Host.prefGet({ key: 'theme' }); if (t) applyTheme(t); } catch (_) {}
     try { const t = await Host.prefGet({ key: 'start' }); if (t) prefs.start = t; } catch (_) {}
     try { const c = await Host.prefGet({ key: 'blockColors' }); if (c) { prefs.blockColors = c; applyBlockColors(c); } } catch (_) {}

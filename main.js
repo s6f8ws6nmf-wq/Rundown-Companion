@@ -787,6 +787,74 @@ ipcMain.handle('rd:projDirPick', async (e) => {
   if (path.basename(dir) !== 'Rundown Companion' && !rundownFiles(dir, 1).length) dir = path.join(dir, 'Rundown Companion');
   return setProjDir(e, dir);
 });
+// ---------- tidy the projects folder: one copy of every scenario, the 01–04 layout ----------
+// dry = only the list of what would happen. Duplicates (same scenario id) are merged into the newest copy (RD.merge) and the
+// other copies go to the Trash; scenarios outside 01 Rundown/<názov>/ move there, Archív → 03 Archive, address books → 02 Addressbook,
+// serie/archív files → 04 System. Nextcloud / iCloud follow through the usual sync (a move = new file there + the old one deleted).
+async function tidyProjects(dry) {
+  const root = projectsDir(), run = runDir(), acts = [];
+  // libraries shared by colleagues (Nextcloud) keep their own folder – never touched
+  const shared = new Set((((prefs.web || {}).ncSync || {}).libs || []).map((l) => String(l.name || '').toLowerCase()).filter(Boolean));
+  const mine = (f) => !shared.has(String(path.relative(root, f).split(path.sep)[0]).toLowerCase());
+  const read = (f) => { try { return RD.normalize(fs.readFileSync(f, 'utf8')); } catch (_) { return null; } };
+  const groups = (files) => { const m = new Map(); for (const f of files) { const p = read(f); if (!p) continue; const k = p.id || f; if (!m.has(k)) m.set(k, []); m.get(k).push({ f, p, mt: fs.statSync(f).mtimeMs }); } for (const l of m.values()) l.sort((a, b) => b.mt - a.mt); return m; };
+  const rel = (f) => path.relative(root, f);
+  // live scenarios
+  const live = groups(rundownFiles(root, 0).filter((x) => !isArchived(x) && !isSystem(x) && mine(x)));
+  const taken = new Set();
+  for (const l of live.values()) {
+    const keep = l[0];
+    for (const d of l.slice(1)) acts.push({ kind: 'dup', text: `Duplicita: ${rel(d.f)} → zlúčiť do ${rel(keep.f)}`, run: async () => { const a = read(keep.f), b = read(d.f); if (a && b) writeAtomic(keep.f, RD.serialize(RD.merge(a, b))); await shell.trashItem(d.f); } });
+    const parent = path.dirname(path.resolve(keep.f));
+    if (path.dirname(parent) === path.resolve(run)) { taken.add(parent.toLowerCase()); continue; }
+    let base = safeName(keep.p.title) || path.basename(keep.f, '.rundown'), dir = path.join(run, base), n = 2;
+    while (taken.has(dir.toLowerCase()) || (fs.existsSync(dir) && fs.readdirSync(dir).some((x) => /\.rundown$/i.test(x)))) dir = path.join(run, `${base} (${n++})`);
+    taken.add(dir.toLowerCase());
+    acts.push({ kind: 'move', text: `Presunúť: ${rel(keep.f)} → ${rel(dir)}/`, run: async () => { if (fs.existsSync(keep.f)) moveScenario(keep.f, dir); } });
+  }
+  // archive: old Archív → 03 Archive, duplicates there too
+  const arc = groups(ARCHIVES.map((n) => path.join(root, n)).filter((d) => fs.existsSync(d)).flatMap((d) => rundownFiles(d, 0)));
+  for (const l of arc.values()) {
+    const keep = l[0];
+    for (const d of l.slice(1)) acts.push({ kind: 'dup', text: `Duplicita v archíve: ${rel(d.f)}`, run: async () => { await shell.trashItem(d.f); } });
+    if (topOf(keep.f) === OLD_ARCHIVE) { const dir = path.join(root, ARCHIVE, path.relative(path.join(root, OLD_ARCHIVE), path.dirname(keep.f))); acts.push({ kind: 'move', text: `Do archívu: ${rel(keep.f)} → ${rel(dir)}/`, run: async () => { if (fs.existsSync(keep.f)) moveScenario(keep.f, dir); } }); }
+  }
+  // address books
+  const dirTo = (from, to) => acts.push({ kind: 'file', text: `Adresár: ${rel(from)} → ${rel(to)}`, run: async () => {
+    let a = {}, b = {}; try { b = JSON.parse(fs.readFileSync(from, 'utf8')); } catch (_) { return; }
+    try { a = JSON.parse(fs.readFileSync(to, 'utf8')); } catch (_) {}
+    fs.mkdirSync(path.dirname(to), { recursive: true }); writeAtomic(to, JSON.stringify(mergeDir(a, b), null, 1)); await shell.trashItem(from);
+  } });
+  if (fs.existsSync(path.join(root, 'adresar.json'))) dirTo(path.join(root, 'adresar.json'), path.join(root, ADDRD, 'adresar.json'));
+  let top = []; try { top = fs.readdirSync(root, { withFileTypes: true }); } catch (_) {}
+  for (const x of top) if (x.isDirectory() && ![RUN, ADDRD, ARCHIVE, SYSD, OLD_ARCHIVE].includes(x.name) && !x.name.startsWith('.') && !shared.has(x.name.toLowerCase())) {
+    const f = path.join(root, x.name, 'adresar.json'); if (fs.existsSync(f)) dirTo(f, path.join(root, ADDRD, x.name, 'adresar.json'));
+  }
+  // system files + versions
+  for (const n of ['serie.json', 'dispozicie-archiv.json', 'archiv-epizody.json']) {
+    const from = path.join(root, n), to = path.join(root, SYSD, n); if (!fs.existsSync(from)) continue;
+    acts.push({ kind: 'file', text: `Systém: ${n} → ${SYSD}/`, run: async () => {
+      fs.mkdirSync(path.dirname(to), { recursive: true });
+      if (!fs.existsSync(to) || fs.statSync(from).mtimeMs > fs.statSync(to).mtimeMs) fs.copyFileSync(from, to);
+      await shell.trashItem(from);
+    } });
+  }
+  const ov = path.join(root, '.verzie');
+  if (fs.existsSync(ov)) acts.push({ kind: 'file', text: `Verzie: .verzie → ${SYSD}/.verzie`, run: async () => {
+    const nv = path.join(root, SYSD, '.verzie');
+    for (const id of fs.readdirSync(ov)) { const a = path.join(ov, id), b = path.join(nv, id); fs.mkdirSync(b, { recursive: true }); try { for (const v of fs.readdirSync(a)) if (!fs.existsSync(path.join(b, v))) fs.renameSync(path.join(a, v), path.join(b, v)); } catch (_) {} }
+    try { fs.rmSync(ov, { recursive: true }); } catch (_) {}
+  } });
+  if (dry) return { items: acts.map((a) => ({ kind: a.kind, text: a.text })) };
+  let done = 0; const errors = [];
+  for (const a of acts) { try { await a.run(); done++; } catch (err) { errors.push(a.text + ': ' + err.message); } }
+  // empty old folders (not 01–04)
+  const prune = (d, depth) => { if (depth === 1 && shared.has(path.basename(d).toLowerCase())) return; let l = []; try { l = fs.readdirSync(d); } catch (_) { return; } for (const n of l) { const f = path.join(d, n); try { if (fs.statSync(f).isDirectory() && depth < 4) prune(f, depth + 1); } catch (_) {} } try { const r = fs.readdirSync(d).filter((n) => n !== '.DS_Store'); if (!r.length && depth > 0 && ![RUN, ADDRD, ARCHIVE, SYSD].map((n) => path.join(root, n)).includes(d)) fs.rmSync(d, { recursive: true }); } catch (_) {} };
+  prune(root, 0);
+  buildMenu(); try { getSync().now(); } catch (_) {}
+  return { done, errors };
+}
+ipcMain.handle('rd:tidyProjects', (e, { dry }) => tidyProjects(!!dry));
 ipcMain.handle('rd:projDirReset', (e) => setProjDir(e, ''));
 // preferred storage: iCloud or Nextcloud – then only that one is used
 ipcMain.handle('rd:storageSet', async (e, { value }) => {

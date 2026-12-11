@@ -908,3 +908,8 @@ iframe.darc-view{width:100%;height:min(70vh,700px);border:1px solid var(--line);
 @media (max-width:760px){ #mods{border-radius:0;background:var(--bar)} #top #mods button{opacity:.7} #top #mods button.on{box-shadow:none;background:rgba(120,120,128,.14)} }
 .proj-tools{display:flex;gap:8px;align-items:center}.proj-tools input{flex:1;min-width:0}
 .proj-sort{flex:none}.proj-sort .sort-dir{margin-left:3px;font-weight:700}
+.proj-libs{min-width:0}.proj-libs .sv{min-width:0;width:100%}
+.proj-libs .lib-n{flex:1;min-width:0;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.proj-libs .sv small{flex:none;margin-left:6px}
+.tidy-list{max-height:46vh;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:12.5px;margin:8px 0 12px;display:flex;flex-direction:column;gap:3px}
+.tidy-dup{color:var(--red)}.tidy-move{color:var(--ink2)}.tidy-file{color:var(--mut)}
