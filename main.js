@@ -854,6 +854,12 @@ async function tidyProjects(dry) {
   buildMenu(); try { getSync().now(); } catch (_) {}
   return { done, errors };
 }
+// a derived scenario (Scenár lite) → its own folder in 01 Rundown
+ipcMain.handle('rd:saveBeside', (e, { name, text }) => {
+  RD.normalize(String(text || ''));
+  const n = safeName(name) || 'Scenár', dir = path.join(runDir(), n); fs.mkdirSync(dir, { recursive: true });
+  const f = uniqueFile(dir, n, '.rundown'); writeAtomic(f, String(text)); buildMenu(); return f;
+});
 ipcMain.handle('rd:tidyProjects', (e, { dry }) => tidyProjects(!!dry));
 ipcMain.handle('rd:projDirReset', (e) => setProjDir(e, ''));
 // preferred storage: iCloud or Nextcloud – then only that one is used
