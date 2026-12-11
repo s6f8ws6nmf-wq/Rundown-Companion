@@ -1,3 +1,6 @@
+Verzia 1.4.30 (build 45)
+• Kontrola aktualizácií zo súkromného repozitára
+
 Verzia 1.4.29 (build 44)
 • Casting › Prezentácia: castingové snímky 16:9, PDF do 10 MB
 • Casting › Prihlášky: načítanie prihlásených z talentovej stránky
