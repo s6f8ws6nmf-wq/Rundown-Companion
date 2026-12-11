@@ -198,3 +198,5 @@ macOS 11.7 Big Sur → Electron 32.3.3. iPhone/iPad iOS 16+, sideload cez Sidelo
 - 1.4.31 Upratať: počas presunov sa sync.js/mirror.js pozastavia (`pause/resume`), všetky odstránené staré cesty idú do `dropped(rels)` (state `_drop`) → v Nextclude/iCloud zálohe
   sa zmažú aj bez stavu synchronizácie (predtým sa stiahli späť = duplicity). PDF dispozícií sa presúva so scenárom (`moveWithPdf`).
 - ☰ (`#btnSide`) iba pod 901 px; na širšej obrazovke je bočný panel vždy (na želanie).
+- 1.4.32 Aktualizácie: `ghSigned` = `net.request` + udalosť `redirect` (ako TC Logger) – `net.fetch` s `redirect:'manual'` hádže „Redirect was cancelled“, preto sťahovanie aktualizácie vždy zlyhalo.
+  Verzie ≤ 1.4.29 hľadali aktualizácie bez tokenu (súkromný repo → 404) → treba raz nainštalovať ručne. V cloude proxy odstraňuje hlavičku Authorization pre Electron → token sa tu nedá overiť (curl dostane prihlásenie od proxy).

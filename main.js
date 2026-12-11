@@ -24,10 +24,16 @@ async function ghAssetUrl(name) {
   const a = ((await rr.json()).assets || []).find((x) => x.name === name); if (!a) throw new Error('súbor ' + name + ' vo vydaní chýba');
   return ghSigned(a.url);
 }
-async function ghSigned(assetApiUrl) {
-  const r = await net.fetch(assetApiUrl, { headers: ghHead('application/octet-stream'), redirect: 'manual' });
-  const loc = r.headers.get('location'); if (loc) return loc;
-  throw new Error('GitHub HTTP ' + r.status);
+// net.fetch with redirect:'manual' throws „Redirect was cancelled“ in Electron → net.request + its 'redirect' event (as in TC Logger)
+function ghSigned(assetApiUrl) {
+  return new Promise((resolve, reject) => {
+    const req = net.request({ url: assetApiUrl, redirect: 'manual' });
+    for (const [k, v] of Object.entries(ghHead('application/octet-stream'))) req.setHeader(k, v);
+    req.on('redirect', (_code, _method, url) => { resolve(url); try { req.abort(); } catch (_) {} });
+    req.on('response', (res) => reject(new Error('GitHub HTTP ' + res.statusCode)));
+    req.on('error', reject);
+    req.end();
+  });
 }
 
 // ---------- folders ----------
