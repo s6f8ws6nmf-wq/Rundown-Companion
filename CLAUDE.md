@@ -184,3 +184,7 @@ macOS 11.7 Big Sur → Electron 32.3.3. iPhone/iPad iOS 16+, sideload cez Sidelo
 - Castingová prezentácia (Casting › Prezentácia, view 'pres'): `p.pres {m, sub, slides[{id, kind title|text|people|photos, title, text, link, photos, people}]}` (model + merge podľa `pres.m`),
   `web/pres.js` (`RDPres.html/defaults/KINDS`) – snímky 1280×720 CSS px, farba `presColor`, vodoznak = relácia, postavy po 4 na snímku (fotka, play = videá, NEBUDE ÚČINKOVAŤ).
   PDF: `Host.renderPdf/exportPdf({slides:true, maxMB:10})` → main.js printToPDF 13,333 × 7,5 in bez hlavičky/päty; iOS PDFMaker `slides` = 960×540 pt bez okrajov (bez zmenšovania fotiek).
+- Prihlášky (Casting › Prihlášky, view 'talent'): pref `talent {user, key (šifrovaný), url}`, `talentLogin` = všeobecné prihlásenie cez formulár s heslom (skryté polia ostanú, prvé textové pole = meno),
+  cookies v `talentJar` (Host.http vracia `setCookie`, `location`, `redirect:'manual'`; iOS URLSession si cookies drží sám), `talentParse` = najväčšia tabuľka stránky, „Do postáv“ = `talentToPerson`
+  (meno/priezvisko/vek/dátum narodenia podľa hlavičiek, ostatné stĺpce do popisu, fotka z riadku). Skutočnú stránku som nevidel – pri problémoch požiadať o názvy stĺpcov (nie heslo).
+- Adresár postáv: `src` = podnik/epizóda (titul scenára), zoskupenie v `openDir('people')`. Prvé spustenie: `welcomeSplash` (pref `welcome`).

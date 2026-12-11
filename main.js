@@ -280,10 +280,12 @@ ipcMain.handle('rd:exportPdf', async (e, { html, name, watermark, footer, maxMB,
     return true;
   }
 });
-ipcMain.handle('rd:http', async (e, { url, method, headers, body, base64 }) => {
-  const r = await net.fetch(url, { method: method || 'GET', headers: headers || {}, body: base64 ? Buffer.from(base64, 'base64') : body });
+ipcMain.handle('rd:http', async (e, { url, method, headers, body, base64, redirect }) => {
+  const r = await net.fetch(url, { method: method || 'GET', headers: headers || {}, body: base64 ? Buffer.from(base64, 'base64') : body, redirect: redirect || 'follow' });
   const buf = Buffer.from(await r.arrayBuffer());
-  return { status: r.status, text: buf.toString('utf8'), base64: buf.toString('base64'), type: r.headers.get('content-type') || '' };
+  // cookies + redirect target for logins (Prihlášky): the web side keeps the session cookie itself
+  const setCookie = typeof r.headers.getSetCookie === 'function' ? r.headers.getSetCookie() : (r.headers.get('set-cookie') ? [r.headers.get('set-cookie')] : []);
+  return { status: r.status, text: buf.toString('utf8'), base64: buf.toString('base64'), type: r.headers.get('content-type') || '', setCookie, location: r.headers.get('location') || '', url: r.url || url };
 });
 ipcMain.handle('rd:openUrl', (e, { url }) => {
   if (/^(https?|mailto):/i.test(url)) shell.openExternal(url);

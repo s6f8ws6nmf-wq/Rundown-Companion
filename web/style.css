@@ -939,3 +939,11 @@ iframe.darc-view{width:100%;height:min(70vh,700px);border:1px solid var(--line);
 .welcome .wl-ic { width: 36px; height: 36px; border-radius: 10px; background: var(--soft, #f1f2f6); display: flex; align-items: center; justify-content: center; flex: none; }
 .welcome .wl-t { flex: 1; min-width: 0; } .welcome .wl-t p { margin: 2px 0 0; }
 .dlist .dgrp { display: flex; align-items: center; gap: 6px; margin: 12px 0 4px; font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted, #6b7280); }
+/* Prihlášky */
+.tl-login summary { cursor: pointer; font-weight: 600; display: flex; align-items: center; gap: 6px; }
+.tl-bar { display: flex; gap: 10px; align-items: center; margin: 10px 0; } .tl-bar input { flex: 1; }
+.tl-wrap { overflow: auto; max-height: calc(100vh - 260px); border: 1px solid var(--line, #e5e7eb); border-radius: 10px; }
+.tl-tab { border-collapse: collapse; width: 100%; font-size: 13px; }
+.tl-tab th { position: sticky; top: 0; background: var(--soft, #f4f5f8); text-align: left; padding: 6px 8px; font-size: 12px; white-space: nowrap; }
+.tl-tab td { padding: 6px 8px; border-top: 1px solid var(--line, #eceef2); vertical-align: top; }
+.tl-act { white-space: nowrap; text-align: right; } .tl-act button.on { opacity: .55; }
