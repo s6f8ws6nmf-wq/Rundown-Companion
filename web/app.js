@@ -2136,9 +2136,67 @@
   // colour of the script header / day bars / SYNCHRÓNY in PDF and Word; remembered per show for new scenarios
   const COLORS = [['#3B4D6B', 'Modrá'], ['#1F2937', 'Čierna'], ['#6B4A2E', 'Hnedá'], ['#7A1F2B', 'Bordová'], ['#B01C1C', 'Červená'], ['#2F5D3A', 'Zelená'], ['#0F6E73', 'Tyrkysová'], ['#5B3E8C', 'Fialová'], ['#C2571A', 'Oranžová']];
   const colorKey = (show) => 'rd.color.' + (show || '').toUpperCase();
+  // ---------- library settings (04 System/kniznice.json, synced): colours of scenarios / dispozície / casting presentations ----------
+  let libSet = { libs: {}, m: 0 };
+  const libKey = (show) => String(show || '').toUpperCase().trim() || '(BEZ RELÁCIE)';
+  const LIBCOL = [['color', 'Scenár'], ['dispoColor', 'Dispozície'], ['presColor', 'Prezentácie (casting)']];
+  async function libLoad() { try { const v = JSON.parse((await sharedGet(SYS + 'kniznice.json')) || 'null'); if (v && v.libs) libSet = v; } catch (_) {} return libSet; }
+  async function libSave() { libSet.m = Date.now(); try { if (Host.sharedWrite) await Host.sharedWrite({ name: SYS + 'kniznice.json', text: JSON.stringify(libSet, null, 1) }); } catch (_) {} }
+  const libOf = (show) => libSet.libs[libKey(show)] || {};
+  // the library decides the colours of every scenario in it
+  function applyLib(p) { const L = libOf(p.show); let ch = false; for (const [k] of LIBCOL) if (L[k] && p[k] !== L[k]) { p[k] = L[k]; ch = true; } return ch; }
+  function swatches(cur, set) {
+    const wrap = h('div', { class: 'colors' });
+    const draw = () => {
+      wrap.innerHTML = ''; const c0 = String(cur || '#3B4D6B').toUpperCase();
+      for (const [c, n] of COLORS) wrap.append(h('button', { type: 'button', class: 'sw' + (c0 === c ? ' on' : ''), title: n, style: `background:${c}`, onclick: () => { cur = c; set(c); draw(); } }));
+      const custom = h('input', { type: 'color', value: c0.toLowerCase(), title: 'Vlastná farba', onchange: (e) => { cur = e.target.value.toUpperCase(); set(cur); draw(); } });
+      wrap.append(h('label', { class: 'sw cust' + (COLORS.some(([c]) => c === c0) ? '' : ' on'), title: 'Vlastná farba', style: COLORS.some(([c]) => c === c0) ? '' : `background:${c0}` }, custom, '+'));
+    };
+    draw(); return wrap;
+  }
+  // new library or its settings: name + the three colours
+  async function openLibSettings(show, onDone) {
+    await libLoad();
+    const isNew = !show, L = Object.assign({}, libOf(show));
+    const name = h('input', { placeholder: 'napr. HOTEL SK', value: show || '', style: 'width:100%' });
+    const rows = LIBCOL.map(([k, n]) => h('div', { class: 'lib-col' }, h('b', {}, n), swatches(L[k] || (k === 'color' ? RD.themeColor({}) : L.color || RD.themeColor({})), (c) => { L[k] = c; })));
+    dialog(isNew ? 'Nová knižnica (relácia)' : 'Nastavenia knižnice – ' + show, h('div', {},
+      isNew ? h('div', {}, h('label', { class: 'note-s' }, 'Názov relácie'), name) : null,
+      h('p', { class: 'note-s' }, 'Farby platia pre všetky scenáre tejto knižnice – hlavička scenára, dispozície a castingové prezentácie (PDF aj appka).'),
+      rows,
+      h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: async () => {
+        const nm = (isNew ? name.value : show).trim().toUpperCase(); if (!nm) { name.focus(); return; }
+        try { if (isNew && Host.libCreate) await Host.libCreate({ name: nm }); } catch (e) { toast(e.message); return; }
+        libSet.libs[libKey(nm)] = Object.assign({}, L, { m: Date.now() }); await libSave();
+        if (libKey(doc.show) === libKey(nm) && applyLib(doc)) { commit(doc); render(); }
+        closeDialog(); toast(isNew ? `Knižnica ${nm} je založená.` : 'Nastavenia knižnice sú uložené.'); if (onDone) onDone(nm);
+      } }, isNew ? 'Založiť knižnicu' : 'Uložiť'), h('button', { onclick: closeDialog }, 'Zrušiť'))));
+    icons($('dlgBody')); if (isNew) name.focus();
+  }
+  function libCard() {
+    const card = h('div', { class: 'card' });
+    const draw = () => {
+      card.innerHTML = '';
+      const L = libOf(doc.show);
+      card.append(h('h3', {}, 'Knižnica – ' + (doc.show || 'bez relácie')),
+        h('p', { class: 'note-s' }, 'Farby a nastavenia relácie, v ktorej je otvorený scenár. Platia pre všetky jej scenáre (synchronizujú sa cez iCloud / Nextcloud).'),
+        ...LIBCOL.map(([k, n]) => h('div', { class: 'lib-col' }, h('b', {}, n), swatches(L[k] || doc[k] || RD.themeColor(doc), async (c) => {
+          libSet.libs[libKey(doc.show)] = Object.assign({}, libOf(doc.show), { [k]: c, m: Date.now() }); await libSave(); if (applyLib(doc)) { commit(doc); render(); }
+        }))),
+        h('div', { class: 'btns' }, Host.libRename && doc.show ? h('button', { onclick: async () => {
+          const r = await ask('Premenovať knižnicu', [{ label: 'Nový názov relácie', value: doc.show }]); if (!r || !r[0].trim()) return;
+          const to = r[0].trim().toUpperCase(), from = doc.show;
+          try { const x = await Host.libRename({ from, to }); const o = libSet.libs[libKey(from)]; if (o) { libSet.libs[libKey(to)] = o; delete libSet.libs[libKey(from)]; await libSave(); } toast(`Knižnica ${from} → ${to} (${x.count} scenárov).`); setTimeout(draw, 900); } catch (e) { toast(e.message); }
+        } }, ico('edit', 'Premenovať knižnicu')) : null));
+      icons(card);
+    };
+    libLoad().then(draw); card.append(h('p', { class: 'note-s' }, 'Načítavam…'));
+    return card;
+  }
   function colorPicker(p) {
     const wrap = h('div', { class: 'colors' });
-    const set = (c) => { p.color = c.toUpperCase(); commit(p); try { localStorage.setItem(colorKey(p.show), p.color); } catch (_) {} draw(); };
+    const set = (c) => { p.color = c.toUpperCase(); commit(p); try { localStorage.setItem(colorKey(p.show), p.color); } catch (_) {} libSet.libs[libKey(p.show)] = Object.assign({}, libOf(p.show), { color: p.color, m: Date.now() }); libSave(); draw(); };
     const draw = () => {
       wrap.innerHTML = '';
       const cur = RD.themeColor(p).toUpperCase();
@@ -2792,7 +2850,7 @@
     drawSort();
     page.append(h('div', { class: 'arc-head' }, h('div', {}, h('h2', {}, 'Projekty'), h('p', { class: 'note-s' }, 'Knižnica = relácia (NA NOŽE, HOTEL SK…), v nej scenáre jednotlivých epizód. Všetko je v priečinku projektov (Nastavenia › Priečinok projektov).')),
       h('div', { class: 'btns' },
-        h('button', { onclick: async () => { const r = await ask('Nová knižnica (relácia)', [{ label: 'Názov relácie', ph: 'napr. HOTEL SK' }]); if (!r || !r[0]) return; try { await Host.libCreate({ name: r[0].toUpperCase() }); libSel = r[0].toUpperCase(); load(); } catch (e) { toast(e.message); } } }, ico('plus', 'Nová knižnica')),
+        h('button', { onclick: () => openLibSettings('', (nm) => { libSel = nm; load(); }) }, ico('plus', 'Nová knižnica')),
         Host.libImport ? h('button', { title: 'Otvoriť knižnicu, ktorú vám niekto poslal (.rundownlib)', onclick: () => { const p = h('input', { type: 'file', accept: '.rundownlib', hidden: true }); p.addEventListener('change', () => { if (p.files[0]) receiveLibrary(p.files[0]); p.remove(); }); document.body.append(p); p.click(); } }, ico('import', 'Pridať prijatú knižnicu')) : null,
         h('button', { onclick: () => Host.libReveal({}) }, ico('folder', 'Vo Finderi')),
         Host.tidyProjects ? h('button', { title: 'Zlúčiť duplicity a usporiadať priečinky 01–04', onclick: () => openTidy() }, ico('box', 'Upratať')) : null,
@@ -2816,6 +2874,7 @@
       files.append(h('div', { class: 'proj-libh' }, h('h3', {}, l.name),
         l.archive ? h('button', { onclick: () => toggleArc(true) }, ico('archive', 'Archív podľa sérií')) : h('button', { class: 'pri', onclick: () => newScenario(l.name) }, ico('plus', 'Nový scenár')),
         l.path && !l.archive && Host.libExport ? h('button', { title: 'Celá knižnica v jednom súbore (.rundownlib) – pošlite ho mailom, AirDropom, cez USB; otvorí sa na Macu aj vo Windows', onclick: () => sendLibrary(l) }, ico('share', 'Poslať knižnicu')) : null,
+        !l.archive ? h('button', { class: 'ib', title: 'Nastavenia knižnice – farby scenárov, dispozícií a prezentácií', onclick: () => openLibSettings(l.name) }, ico('gear')) : null,
         !l.archive && Host.libRename ? h('button', { title: 'Premenovať knižnicu – zmení sa názov relácie vo všetkých jej scenároch', onclick: () => renameLib(l) }, ico('edit', 'Premenovať')) : null,
         l.path ? h('button', { onclick: () => Host.libReveal({ path: l.path }) }, ico('folder')) : null));
       const shown = l.files.filter((it) => !projQuery || f([it.title, it.name, it.ep].join(' ')).includes(f(projQuery)));
@@ -3614,6 +3673,7 @@
         Host.kind === 'ios' ? h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: (e) => { e.currentTarget.disabled = true; iosCheckUpdate(true).finally(() => { e.currentTarget && (e.currentTarget.disabled = false); }); } }, ico('import', 'Skontrolovať aktualizácie'))) : null);
     const TABS = [
       ['gen', 'Všeobecné', () => [looks, Host.libTree ? startCard : null, about]],
+      ['lib', 'Knižnica', () => [libCard()]],
       ['scene', 'Scenár', () => [sdCard, blockColorsCard()]],
       ['files', 'Súbory a cloud', () => [storageCard(), projDirCard(), ncSyncCard(), ncCard]],
       ['arc', 'Archív', () => [h('div', { class: 'card' }, h('h3', {}, 'Archív relácií'), h('label', { class: 'chk', title: 'Pod názvom epizódy ukáže aj názov súboru' }, h('input', { type: 'checkbox', checked: arcFiles, onchange: (e) => { arcFiles = e.target.checked; try { localStorage.setItem('rd.arcFiles', arcFiles ? '1' : ''); } catch (_) {} if (document.body.classList.contains('arc-on')) renderArc(); } }), ' Zobrazovať aj názvy súborov')), seasonsCard()]],
@@ -3713,6 +3773,7 @@
     if (data && data.browse && Host.libTree && !sc) view = 'projects';
     if (innerWidth <= 900 || sc) document.body.classList.add('noside');
     render();
+    libLoad().then(() => { if (applyLib(doc)) { commit(doc); render(); } });
     if (sc === 'scene' && data.id) go(view, data.id);
     $('saveState').textContent = data && data.text ? 'Uložené' : '';
   }

@@ -14,7 +14,7 @@ function createSync({ RD, fetch, getConf, getCreds, localRoot, stateFile, trashD
   let status = { state: 'off', at: 0, msg: '', up: 0, down: 0, merged: 0 };
   const emit = (s) => { status = Object.assign({}, status, s); if (onStatus) onStatus(status); };
 
-  const isOurs = (name) => /\.rundown$/i.test(name) || / – dispozície\.pdf$/i.test(name) || ['adresar.json', 'serie.json', 'dispozicie-archiv.json', 'archiv-epizody.json'].includes(name);
+  const isOurs = (name) => /\.rundown$/i.test(name) || / – dispozície\.pdf$/i.test(name) || ['adresar.json', 'serie.json', 'dispozicie-archiv.json', 'archiv-epizody.json', 'kniznice.json'].includes(name);
   const BIN = (rel) => /\.pdf$/i.test(rel);                  // the dispozície PDF next to a scenario: bytes, no merge (local wins)
   const read = (f, rel) => (BIN(rel) ? fs.readFileSync(f) : fs.readFileSync(f, 'utf8'));
   const same = (x, y) => (Buffer.isBuffer(x) ? x.equals(y) : x === y);
@@ -79,7 +79,7 @@ function createSync({ RD, fetch, getConf, getCreds, localRoot, stateFile, trashD
       return RD.serialize(RD.merge(a, b));
     }
     const a = JSON.parse(mine), b = JSON.parse(theirs);
-    if (/(^|\/)(serie|archiv-epizody)\.json$/.test(rel)) return (a.m || 0) >= (b.m || 0) ? mine : theirs;   // seasons: newer list wins
+    if (/(^|\/)(serie|archiv-epizody|kniznice)\.json$/.test(rel)) return (a.m || 0) >= (b.m || 0) ? mine : theirs;   // seasons: newer list wins
     if (/(^|\/)dispozicie-archiv\.json$/.test(rel)) {                   // archive of dispozície: union, the newer item wins
       const map = new Map((a.items || []).map((x) => [x.id, x]));
       for (const x of b.items || []) { const o = map.get(x.id); if (!o || (x.at || 0) > (o.at || 0)) map.set(x.id, x); }

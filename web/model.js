@@ -200,6 +200,7 @@
     p.id = S(x.id, 64) || p.id; p.m = Number(x.m) || 0; p.created = S(x.created) || p.created;
     for (const k of ['show', 'title', 'tagline', 'watermark', 'footer', 'logo', 'qr', 'intro', 'peopleNote', 'library']) if (typeof x[k] === 'string') p[k] = x[k];
     if (typeof x.color === 'string' && /^#[0-9a-f]{6}$/i.test(x.color)) p.color = x.color;
+    for (const k of ['dispoColor', 'presColor']) if (typeof x[k] === 'string' && /^#[0-9a-f]{6}$/i.test(x[k])) p[k] = x[k];      // library colours: dispozície, casting presentations
     for (const k of ['season', 'episode']) if (x[k] != null) p[k] = S(String(x[k]), 10);
     if (Array.isArray(x.header)) p.header = x.header.filter((r) => r && typeof r.label === 'string').map((r) => ({ label: S(r.label, 80), value: S(r.value, 2000) }));
     if (x.place) p.place = { title: (S(x.place.title, 120) || '').replace(/^KDE SME$/i, '') || 'DOPLŇUJÚCE INFORMÁCIE', text: S(x.place.text), photos: arr(x.place.photos).map(normMedia).filter(Boolean) };

@@ -9,7 +9,7 @@ const path = require('path');
 function createMirror({ getDirs, stateFile, trashDir, writeAtomic, mergeText, onStatus, onWrite }) {
   let state = {}; try { state = JSON.parse(fs.readFileSync(stateFile, 'utf8')) || {}; } catch (_) {}
   const saveState = () => { try { writeAtomic(stateFile, JSON.stringify(state)); } catch (_) {} };
-  const isOurs = (n) => /\.rundown$/i.test(n) || / – dispozície\.pdf$/i.test(n) || ['adresar.json', 'serie.json', 'dispozicie-archiv.json', 'archiv-epizody.json'].includes(n);
+  const isOurs = (n) => /\.rundown$/i.test(n) || / – dispozície\.pdf$/i.test(n) || ['adresar.json', 'serie.json', 'dispozicie-archiv.json', 'archiv-epizody.json', 'kniznice.json'].includes(n);
   const BIN = (rel) => /\.pdf$/i.test(rel);                  // the dispozície PDF next to a scenario: copied as bytes, no merge (newer wins)
   const read = (f, rel) => (BIN(rel) ? fs.readFileSync(f) : fs.readFileSync(f, 'utf8'));
   const same = (x, y) => (Buffer.isBuffer(x) ? x.equals(y) : x === y);
