@@ -273,6 +273,32 @@ ipcMain.handle('rd:libTree', (e) => {
   return out;
 });
 ipcMain.handle('rd:libCreate', (e, { name }) => { const n = safeName(name); if (!n) throw new Error('Zadajte názov knižnice.'); prefs.web = prefs.web || {}; prefs.web.libs = [...new Set([...(prefs.web.libs || []), n])]; savePrefs(); buildMenu(); return { path: runDir() }; });
+// a library is the show of its scenarios: rename = new show in every scenario of it; move = new show of one scenario.
+// An open scenario is changed in its window (event 'setShow'), the others in the file (atomic, newer m).
+function setShowOf(f, show) {
+  for (const st of wins.values()) if (st.file && path.resolve(st.file) === path.resolve(f) && st.win && !st.win.isDestroyed()) { st.win.webContents.send('rd:event', 'setShow', show); return; }
+  const p = RD.normalize(fs.readFileSync(f, 'utf8')); p.show = show; p.m = Date.now();
+  writeAtomic(f, RD.serialize(p));
+}
+ipcMain.handle('rd:libRename', (e, { from, to }) => {
+  const a = safeName(from), b = safeName(to); if (!a || !b) throw new Error('Zadajte názov knižnice.');
+  const root = projectsDir(); let n = 0;
+  for (const f of rundownFiles(root, 0).filter((x) => !isArchived(x) && !isSystem(x))) {
+    const i = scenarioInfo(f); if (!i || (safeName(i.show) || 'Bez relácie').toLowerCase() !== a.toLowerCase()) continue;
+    setShowOf(f, b); n++;
+  }
+  prefs.web = prefs.web || {}; prefs.web.libs = [...new Set((prefs.web.libs || []).map((x) => x.toLowerCase() === a.toLowerCase() ? b : x))]; savePrefs();
+  // the address book of the show goes along (only when the new name is free)
+  for (const base of [path.join(root, ADDRD), root]) { const s1 = path.join(base, a), s2 = path.join(base, b); try { if (a.toLowerCase() !== b.toLowerCase() && fs.existsSync(path.join(s1, 'adresar.json')) && !fs.existsSync(s2)) fs.renameSync(s1, s2); } catch (_) {} }
+  buildMenu(); return { count: n };
+});
+ipcMain.handle('rd:scenarioSetShow', (e, { path: f, show }) => {
+  const b = safeName(show); if (!b) throw new Error('Zadajte názov knižnice.');
+  const file = path.resolve(String(f || '')); if (path.relative(projectsDir(), file).startsWith('..') || !/\.rundown$/i.test(file)) throw new Error('Scenár nie je v priečinku projektov.');
+  // the library it leaves stays in the browser even when it is empty now
+  try { const i = scenarioInfo(file); const a = i && safeName(i.show); if (a) { prefs.web = prefs.web || {}; if (!(prefs.web.libs || []).some((x) => x.toLowerCase() === a.toLowerCase())) { prefs.web.libs = [...(prefs.web.libs || []), a]; savePrefs(); } } } catch (_) {}
+  setShowOf(file, b); return { ok: true };
+});
 // delete a scenario from the projects browser = move it to the Trash / Recycle Bin (it can be put back from there)
 ipcMain.handle('rd:trashScenario', async (e, { path: f }) => {
   const t = path.resolve(String(f || ''));
