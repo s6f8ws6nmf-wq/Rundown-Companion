@@ -8,15 +8,16 @@ final class PDFMaker: NSObject, WKNavigationDelegate {
     private let watermark: String
     private let footer: String
     private let links: [[String: Any]]
+    private let slides: Bool
     private var web: WKWebView?
     private var done: ((Data?) -> Void)?
 
-    init(html: String, watermark: String, footer: String, links: [[String: Any]] = []) { self.html = html; self.watermark = watermark; self.footer = footer; self.links = links }
+    init(html: String, watermark: String, footer: String, links: [[String: Any]] = [], slides: Bool = false) { self.html = html; self.watermark = watermark; self.footer = footer; self.links = links; self.slides = slides }
 
     func make(_ completion: @escaping (Data?) -> Void) {
         done = completion
         DispatchQueue.main.async {
-            let w = WKWebView(frame: CGRect(x: 0, y: 0, width: 794, height: 1123))
+            let w = WKWebView(frame: self.slides ? CGRect(x: 0, y: 0, width: 1280, height: 720) : CGRect(x: 0, y: 0, width: 794, height: 1123))
             w.navigationDelegate = self
             self.web = w
             w.loadHTMLString(self.html, baseURL: nil)
@@ -30,11 +31,12 @@ final class PDFMaker: NSObject, WKNavigationDelegate {
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) { finish(nil) }
 
     private func render(_ webView: WKWebView) {
-        let r = PageRenderer(watermark: watermark, footer: footer)
+        let r = PageRenderer(watermark: slides ? "" : watermark, footer: footer, plain: slides)
         r.addPrintFormatter(webView.viewPrintFormatter(), startingAtPageAt: 0)
-        let page = CGRect(x: 0, y: 0, width: 595.2, height: 841.8)                  // A4 in points
+        // casting presentation (pres.js): 16:9 slides 1280×720 CSS px = 960×540 pt, no margins, no header/footer
+        let page = slides ? CGRect(x: 0, y: 0, width: 960, height: 540) : CGRect(x: 0, y: 0, width: 595.2, height: 841.8)   // A4 in points
         r.setValue(NSValue(cgRect: page), forKey: "paperRect")
-        r.setValue(NSValue(cgRect: page.insetBy(dx: 28.3, dy: 40)), forKey: "printableRect")   // 10 mm left/right
+        r.setValue(NSValue(cgRect: slides ? page : page.insetBy(dx: 28.3, dy: 40)), forKey: "printableRect")   // 10 mm left/right
         let data = NSMutableData()
         UIGraphicsBeginPDFContextToData(data, page, nil)
         r.prepare(forDrawingPages: NSRange(location: 0, length: r.numberOfPages))
@@ -88,13 +90,15 @@ final class PDFMaker: NSObject, WKNavigationDelegate {
 final class PageRenderer: UIPrintPageRenderer {
     let watermark: String
     let footer: String
+    let plain: Bool
     var total = 0
-    init(watermark: String, footer: String) {
+    init(watermark: String, footer: String, plain: Bool = false) {
         self.watermark = watermark
         self.footer = footer
+        self.plain = plain
         super.init()
-        headerHeight = 18
-        footerHeight = 18
+        headerHeight = plain ? 0 : 18
+        footerHeight = plain ? 0 : 18
     }
     override func drawHeaderForPage(at pageIndex: Int, in headerRect: CGRect) {
         guard !watermark.isEmpty else { return }
@@ -102,6 +106,7 @@ final class PageRenderer: UIPrintPageRenderer {
         (watermark as NSString).draw(at: CGPoint(x: 28.3, y: headerRect.minY + 4), withAttributes: a)
     }
     override func drawFooterForPage(at pageIndex: Int, in footerRect: CGRect) {
+        if plain { return }
         let a: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: 6.5), .foregroundColor: UIColor.gray]
         let page = "STRANA \(pageIndex + 1) z \(max(total, numberOfPages))" as NSString
         let pw = page.size(withAttributes: a).width

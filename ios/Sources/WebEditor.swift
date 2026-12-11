@@ -70,7 +70,7 @@ struct WebEditor: UIViewRepresentable {
                 if let t = a["text"] as? String { data = Data(t.utf8) } else if let b = a["base64"] as? String, let d = Data(base64Encoded: b) { data = d }
                 share(name: name, data: data); done(true, true)
             case "exportPdf":
-                let maker = PDFMaker(html: a["html"] as? String ?? "", watermark: a["watermark"] as? String ?? "", footer: a["footer"] as? String ?? "", links: a["links"] as? [[String: Any]] ?? [])
+                let maker = PDFMaker(html: a["html"] as? String ?? "", watermark: a["watermark"] as? String ?? "", footer: a["footer"] as? String ?? "", links: a["links"] as? [[String: Any]] ?? [], slides: a["slides"] as? Bool ?? false)
                 pdf = maker
                 maker.make { [weak self] data in
                     guard let self = self else { return }
@@ -78,7 +78,7 @@ struct WebEditor: UIViewRepresentable {
                     self.pdf = nil
                 }
             case "renderPdf":
-                let maker2 = PDFMaker(html: a["html"] as? String ?? "", watermark: a["watermark"] as? String ?? "", footer: a["footer"] as? String ?? "", links: a["links"] as? [[String: Any]] ?? [])
+                let maker2 = PDFMaker(html: a["html"] as? String ?? "", watermark: a["watermark"] as? String ?? "", footer: a["footer"] as? String ?? "", links: a["links"] as? [[String: Any]] ?? [], slides: a["slides"] as? Bool ?? false)
                 pdfs.append(maker2)
                 maker2.make { [weak self] data in
                     if let d = data { done(true, d.base64EncodedString()) } else { done(false, "PDF sa nepodarilo vytvoriť.") }
