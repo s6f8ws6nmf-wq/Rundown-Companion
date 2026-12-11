@@ -3903,19 +3903,24 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
   }
 
   // iPhone/iPad update: version.json of the PUBLISHED release (its .ipa exists), not of main (changes minutes earlier)
+  // the repository is private: read-only token (Contents: Read) – same as main.js
+  const GH_REPO = 'https://api.github.com/repos/s6f8ws6nmf-wq/Rundown-Companion', GH_TOKEN = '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';
+  const ghHead = (accept) => ({ Authorization: 'Bearer ' + GH_TOKEN, Accept: accept || 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' });
   async function iosCheckUpdate(manual) {
     const cur = window.RD_APP || { version: '?', build: 0 };
     try {
-      const rr = await Host.http({ url: 'https://api.github.com/repos/s6f8ws6nmf-wq/Rundown-Companion/releases/latest', headers: { Accept: 'application/vnd.github+json' } });
+      const rr = await Host.http({ url: GH_REPO + '/releases/latest', headers: ghHead() });
       if (rr.status !== 200) throw new Error('GitHub neodpovedá (' + rr.status + ')');
       const rel = JSON.parse(rr.text);
       const ipa = (rel.assets || []).find((a) => /\.ipa$/i.test(a.name));
-      const vr = await Host.http({ url: `https://raw.githubusercontent.com/s6f8ws6nmf-wq/Rundown-Companion/${encodeURIComponent(rel.tag_name)}/version.json` });
+      const vr = await Host.http({ url: `${GH_REPO}/contents/version.json?ref=${encodeURIComponent(rel.tag_name)}`, headers: ghHead('application/vnd.github.raw+json') });
       const v = JSON.parse(vr.text).ios || {};
       const newer = ipa && Number(v.build) > Number(cur.build);
       if (!newer) { if (manual) toast(`Máte najnovšiu verziu ${cur.version} (build ${cur.build}).`); return; }
       if (!manual && localStorage.getItem('rd.iosSkip') === String(v.build)) return;
-      const url = ipa.browser_download_url;
+      // signed download URL (valid a few minutes, no token needed): the asset API redirects to it
+      const sr = await Host.http({ url: ipa.url, method: 'HEAD', headers: ghHead('application/octet-stream'), redirect: 'manual' });
+      const url = sr.location || (sr.url && sr.url !== ipa.url ? sr.url : '') || ipa.browser_download_url;
       dialog('Nová verzia pre iPhone a iPad', h('div', {},
         h('p', {}, h('b', {}, `Verzia ${v.version} (build ${v.build})`), ` · máte ${cur.version} (build ${cur.build})`),
         v.notes ? h('p', { class: 'note-s' }, v.notes) : null,

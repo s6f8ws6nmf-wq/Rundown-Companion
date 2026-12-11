@@ -11,8 +11,24 @@ const RD = require('./web/model.js');
 app.commandLine.appendSwitch('use-mock-keychain');   // ad-hoc signed app: never touch the keychain
 const PKG = require('./package.json');
 if (process.platform === 'win32') app.setAppUserModelId('sk.creativision.rundown');
-const UPDATE_URL = 'https://raw.githubusercontent.com/s6f8ws6nmf-wq/Rundown-Companion/main/version.json';
-const RELEASE_API = 'https://api.github.com/repos/s6f8ws6nmf-wq/Rundown-Companion/releases/latest';
+const GH_REPO = 'https://api.github.com/repos/s6f8ws6nmf-wq/Rundown-Companion';
+const UPDATE_URL = GH_REPO + '/contents/version.json?ref=main';
+const RELEASE_API = GH_REPO + '/releases/latest';
+// the repository is private: read-only token (Contents: Read) for updates – version.json, releases, downloads
+const GH_TOKEN = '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';
+const ghHead = (accept) => ({ Authorization: 'Bearer ' + GH_TOKEN, Accept: accept || 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'Rundown-Companion' });
+// asset of the latest release → short-lived signed download URL (no token needed, works in the browser too)
+async function ghAssetUrl(name) {
+  const rr = await net.fetch(RELEASE_API + '?t=' + Date.now(), { cache: 'no-store', headers: ghHead() });
+  if (!rr.ok) throw new Error('GitHub HTTP ' + rr.status);
+  const a = ((await rr.json()).assets || []).find((x) => x.name === name); if (!a) throw new Error('súbor ' + name + ' vo vydaní chýba');
+  return ghSigned(a.url);
+}
+async function ghSigned(assetApiUrl) {
+  const r = await net.fetch(assetApiUrl, { headers: ghHead('application/octet-stream'), redirect: 'manual' });
+  const loc = r.headers.get('location'); if (loc) return loc;
+  throw new Error('GitHub HTTP ' + r.status);
+}
 
 // ---------- folders ----------
 const WIN = process.platform === 'win32', MAC = process.platform === 'darwin';
@@ -601,13 +617,13 @@ async function checkUpdate(manual) {
   try {
     // the version offered = the version of the published release (its ZIP exists), not version.json alone:
     // version.json changes on push, the release is built minutes later → otherwise the old ZIP gets installed again
-    const rr = await net.fetch(RELEASE_API + '?t=' + Date.now(), { cache: 'no-store', headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'Rundown-Companion' } });
+    const rr = await net.fetch(RELEASE_API + '?t=' + Date.now(), { cache: 'no-store', headers: ghHead() });
     if (!rr.ok) throw new Error('HTTP ' + rr.status);
     const rel = await rr.json();
     const m = /^v?(\d+\.\d+\.\d+)/.exec(rel.tag_name || ''); if (!m) throw new Error('bez verzie');
     const asset = (rel.assets || []).find((a) => a.name === zipName());
-    v = { version: m[1], url: asset ? asset.browser_download_url : '', notes: '' };
-    try { const r = await net.fetch(UPDATE_URL + '?t=' + Date.now(), { cache: 'no-store' }); const j = await r.json(); if (j.version === v.version) v.notes = j.notes || ''; } catch (_) {}
+    v = { version: m[1], url: '', api: asset ? asset.url : '', notes: '' };
+    try { const r = await net.fetch(UPDATE_URL + '&t=' + Date.now(), { cache: 'no-store', headers: ghHead('application/vnd.github.raw+json') }); const j = await r.json(); if (j.version === v.version) v.notes = j.notes || ''; } catch (_) {}
   } catch (e) {
     if (manual) box({ type: 'warning', message: 'Aktualizácie sa nepodarilo skontrolovať.', detail: 'Skontrolujte pripojenie na internet a skúste to znova.' });
     return;
@@ -638,7 +654,7 @@ async function installUpdate(v) {
   const url = v.url || `https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion-${process.arch === 'arm64' ? 'AppleSilicon' : 'Intel'}.zip`;
   const work = fs.mkdtempSync(path.join(app.getPath('temp'), 'rdc-update-'));
   const zip = path.join(work, 'update.zip');
-  const res = await net.fetch(url + '?v=' + encodeURIComponent(v.version), { cache: 'no-store' });
+  const res = await net.fetch(v.api ? await ghSigned(v.api) : url, { cache: 'no-store' });
   if (!res.ok || !res.body) throw new Error('Sťahovanie zlyhalo (HTTP ' + res.status + ').');
   const total = Number(res.headers.get('content-length')) || 0;
   const out = fs.createWriteStream(zip); let got = 0, last = -1;
@@ -680,7 +696,8 @@ async function installUpdate(v) {
 
 // Windows: ZIP (folder „Rundown Companion“) → after quit a PowerShell script copies it over the app folder and starts it again
 async function download(url, file, v) {
-  const res = await net.fetch(url + '?v=' + encodeURIComponent(v.version), { cache: 'no-store' });
+  url = v.api ? await ghSigned(v.api) : url;
+  const res = await net.fetch(url, { cache: 'no-store' });
   if (!res.ok || !res.body) throw new Error('Sťahovanie zlyhalo (HTTP ' + res.status + ').');
   const total = Number(res.headers.get('content-length')) || 0;
   const out = fs.createWriteStream(file); let got = 0, last = -1;
@@ -781,7 +798,7 @@ app.whenReady().then(() => {
       updateAsked = to;
       setTimeout(() => box({ type: 'warning', message: `Aktualizácia na verziu ${to} sa nedokončila.`, buttons: [WIN ? 'Stiahnuť inštalátor' : 'Stiahnuť DMG', 'Zavrieť'], defaultId: 0, cancelId: 1,
         detail: `Stále beží verzia ${PKG.version}. ` + (WIN ? 'Stiahnite inštalátor a spustite ho (nainštaluje sa cez starú verziu).' : 'Stiahnite DMG a appku presuňte do priečinka Aplikácie (nahraďte starú).') + (tail ? '\n\n' + tail : '') })
-        .then((r) => { if (r.response === 0) shell.openExternal(`https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/` + (WIN ? 'Rundown-Companion-Windows-Setup.exe' : `Rundown-Companion-${process.arch === 'arm64' ? 'AppleSilicon' : 'Intel'}.dmg`)); }), 2500);
+        .then((r) => { if (r.response === 0) ghAssetUrl(WIN ? 'Rundown-Companion-Windows-Setup.exe' : `Rundown-Companion-${process.arch === 'arm64' ? 'AppleSilicon' : 'Intel'}.dmg`).then((u) => shell.openExternal(u)).catch((e) => box({ type: 'warning', message: 'Stiahnutie zlyhalo: ' + e.message })); }), 2500);
     }
   }
   setTimeout(() => checkUpdate(false), 5000);

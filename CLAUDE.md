@@ -188,3 +188,6 @@ macOS 11.7 Big Sur → Electron 32.3.3. iPhone/iPad iOS 16+, sideload cez Sidelo
   cookies v `talentJar` (Host.http vracia `setCookie`, `location`, `redirect:'manual'`; iOS URLSession si cookies drží sám), `talentParse` = najväčšia tabuľka stránky, „Do postáv“ = `talentToPerson`
   (meno/priezvisko/vek/dátum narodenia podľa hlavičiek, ostatné stĺpce do popisu, fotka z riadku). Skutočnú stránku som nevidel – pri problémoch požiadať o názvy stĺpcov (nie heslo).
 - Adresár postáv: `src` = podnik/epizóda (titul scenára), zoskupenie v `openDir('people')`. Prvé spustenie: `welcomeSplash` (pref `welcome`).
+- Aktualizácie zo súkromného repozitára: token GitHub (fine-grained, iba čítanie) natvrdo v main.js (`GH_TOKEN`, `ghHead`, `ghSigned` = asset API s `Accept: application/octet-stream`,
+  `redirect:'manual'` → podpísaná URL bez tokenu, `ghAssetUrl`) a v app.js pre iOS (`iosCheckUpdate`: HEAD na asset → `location`/`url`). version.json cez `/contents/version.json?ref=…` (raw).
+  Token potrebuje Repository permissions › Contents: Read-only pre Rundown-Companion (iba Metadata → 403).

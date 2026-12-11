@@ -294,7 +294,7 @@ enum Net {
             let h = resp as? HTTPURLResponse
             let d = data ?? Data()
             done(true, ["status": h?.statusCode ?? 0, "text": String(data: d, encoding: .utf8) ?? "", "base64": d.base64EncodedString(),
-                        "type": h?.value(forHTTPHeaderField: "Content-Type") ?? ""] as [String: Any])
+                        "type": h?.value(forHTTPHeaderField: "Content-Type") ?? "", "url": h?.url?.absoluteString ?? ""] as [String: Any])
         }.resume()
     }
 }
