@@ -579,9 +579,31 @@
     if (!head.length && rows.length) head = rows.shift().cells;
     return { head, rows: rows.filter((r) => r.cells.some(Boolean)) };
   }
+  // Mac/Windows: the site is a normal web page in its own window (Host.talentOpen) – the person logs in there,
+  // the app reads the page with the table (event talentPage, or Host.talentFetch with that window's cookies)
+  const TALENT_WIN = !!(Host.talentOpen && Host.talentFetch);
+  const talentListUrl = () => { const u = talent.url || ''; return !u || /login/i.test(u) ? TALENT_URL : u; };
+  const talentOpenWin = (u) => Host.talentOpen({ url: u || talent.url || TALENT_URL });
+  function talentTake(html, url) {
+    const d = new DOMParser().parseFromString(html || '', 'text/html');
+    if (loginForm(d)) return false;
+    const t = talentParse(d, url);
+    if (t.rows.length < 2 || t.head.length < 2) return false;
+    Object.assign(talentRows, t, { at: Date.now(), url }); return true;
+  }
+  if (TALENT_WIN && Host.on) Host.on('talentPage', (x) => { if (x && talentTake(x.html, x.url) && view === 'talent') { render(); toast(`Načítané ${talentRows.rows.length} prihlášok.`); } });
   async function talentLoad(msg) {
     await talentPrefs();
     msg.textContent = 'Načítavam prihlášky…'; msg.className = 'note-s';
+    if (TALENT_WIN) {
+      try {
+        const u = talentListUrl(), r = await Host.talentFetch({ url: u });
+        if (r.status < 400 && talentTake(r.text, r.url || u)) { msg.textContent = `Načítané ${talentRows.rows.length} prihlášok.`; return true; }
+        await talentOpenWin(/login/i.test(r.url || '') ? r.url : u);
+        msg.textContent = 'Stránka sa otvorila v samostatnom okne – prihláste sa tam ako v prehliadači a otvorte zoznam prihlásených. Prihlášky sa sem načítajú samé.';
+      } catch (e) { msg.textContent = 'Prihlášky: ' + e.message; msg.className = 'err'; }
+      return false;
+    }
     try {
       const url = talent.url || TALENT_URL;
       const { r, d } = await talentLogin(url);
@@ -600,7 +622,7 @@
     if (!age && born) { const y = /(19|20)\d\d/.exec(born); if (y) age = String(new Date().getFullYear() - Number(y[0])); }
     const desc = H.map((hh, i) => row.cells[i] && !/meno|name|priezvisk|^vek|age/i.test(hh) ? `${hh}: ${row.cells[i]}` : '').filter(Boolean).join('\n');
     const q = newPerson({ name, age, role: 'prihláška', desc: desc ? RD.mdToHtml ? RD.mdToHtml(desc.replace(/\n/g, '  \n')) : desc : '' });
-    if (row.img) { try { const r = await talentHttp(row.img); if (r.status < 300 && /^image\//.test(r.type || '')) q.photo = `data:${r.type.split(';')[0]};base64,${r.base64}`; } catch (_) {} }
+    if (row.img) { try { const r = TALENT_WIN ? await Host.http({ url: row.img, partition: 'talent' }) : await talentHttp(row.img); if (r.status < 300 && /^image\//.test(r.type || '')) q.photo = `data:${r.type.split(';')[0]};base64,${r.base64}`; } catch (_) {} }
     return q;
   }
   function viewTalent() {
@@ -628,18 +650,25 @@
     };
     const save = async () => {
       talent.user = usr.value.trim(); talent.key = pw.value; talent.url = url.value.trim();
-      await Host.prefSet({ key: 'talent', value: talent.user || talent.key ? { user: talent.user, key: talent.key, url: talent.url } : null }).catch(() => {});
+      if (TALENT_WIN) { talent.user = ''; talent.key = ''; }   // the window keeps the login itself – no password in the app
+      await Host.prefSet({ key: 'talent', value: talent.user || talent.key || talent.url ? { user: talent.user, key: talent.key, url: talent.url } : null }).catch(() => {});
     };
     const loadBtn = h('button', { class: 'pri', onclick: async () => { await save(); talentJar = {}; loadBtn.disabled = true; if (await talentLoad(msg)) draw(); loadBtn.disabled = false; } }, ico('refresh', 'Načítať prihlášky'));
-    const form = h('details', { class: 'card tl-login' }, h('summary', {}, ico('user', 'Prihlásenie na stránku prihlášok')),
+    const form = TALENT_WIN ? h('details', { class: 'card tl-login' }, h('summary', {}, ico('user', 'Stránka prihlášok')),
+      h('p', { class: 'note-s' }, 'Stránka sa otvorí v samostatnom okne ako normálna webová stránka – prihláste sa tam svojím menom a heslom (prihlásenie si aplikácia pamätá). Keď otvoríte zoznam prihlásených, načíta sa sem sám; „Načítať prihlášky“ ho neskôr obnoví.'),
+      h('div', { class: 'grid2' }, h('label', {}, 'Stránka'), url),
+      h('div', { class: 'btns' }, h('button', { onclick: async () => { await save(); talentOpenWin(); } }, ico('open', 'Otvoriť stránku')),
+        h('button', { onclick: async () => { await save(); toast('Uložené.'); } }, 'Uložiť'),
+        h('button', { class: 'dng', onclick: async () => { await Host.talentLogout().catch(() => {}); talentRows.rows = []; draw(); toast('Odhlásené.'); } }, 'Odhlásiť')))
+    : h('details', { class: 'card tl-login' }, h('summary', {}, ico('user', 'Prihlásenie na stránku prihlášok')),
       h('p', { class: 'note-s' }, 'Meno a heslo z talentovej stránky – zapamätajú sa v tomto zariadení (heslo zašifrované). Aplikácia sa prihlási sama a načíta tabuľku prihlásených.'),
       h('div', { class: 'grid2' }, h('label', {}, 'Meno'), usr, h('label', {}, 'Heslo'), pw, h('label', {}, 'Stránka'), url),
       h('div', { class: 'btns' }, h('button', { onclick: async () => { await save(); toast('Prihlásenie je uložené.'); } }, 'Uložiť'),
         h('button', { class: 'dng', onclick: async () => { usr.value = ''; pw.value = ''; await save(); talentJar = {}; talentRows.rows = []; draw(); toast('Odhlásené.'); } }, 'Odhlásiť')));
     page.append(h('div', { class: 'card cbar' },
       h('div', { class: 'cbar-t' }, h('h3', {}, 'Prihlášky'), h('p', { class: 'note-s' }, 'Noví prihlásení do relácie – „Do postáv“ ich pridá medzi postavy scenára (s fotkou, ak je na stránke).')),
-      h('div', { class: 'btns' }, loadBtn)), form, msg, list);
-    talentPrefs().then(() => { usr.value = talent.user; pw.value = talent.key; url.value = talent.url; if (!talent.user) form.open = true; draw(); });
+      h('div', { class: 'btns' }, TALENT_WIN ? h('button', { onclick: async () => { await save(); talentOpenWin(); } }, ico('open', 'Otvoriť stránku')) : null, loadBtn)), form, msg, list);
+    talentPrefs().then(() => { usr.value = talent.user; pw.value = talent.key; url.value = talent.url; if (!TALENT_WIN && !talent.user) form.open = true; draw(); });
     return page;
   }
   // ---------- AI: Skopírovať pre AI (clipboard) / Vytvoriť cez AI (API in the app) ----------

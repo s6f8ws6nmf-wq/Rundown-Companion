@@ -40,9 +40,12 @@ function createMirror({ getDirs, stateFile, trashDir, writeAtomic, mergeText, on
     const key = d.a + '|' + d.b, st = state[key] = state[key] || {};
     fs.mkdirSync(d.a, { recursive: true }); fs.mkdirSync(d.b, { recursive: true });
     const A = list(d.a), B = list(d.b), cnt = { copied: 0, merged: 0, del: 0, err: [] };
+    const drop = state._drop = state._drop || {};
     for (const rel of new Set([...A.keys(), ...B.keys()])) {
       try {
         const a = A.get(rel), b = B.get(rel), S = st[rel];
+        // removed on purpose in the projects folder (Upratať) → also in the backup, never copied back
+        if (drop[rel]) { if (!a && b) { trash(b.file); delete st[rel]; delete drop[rel]; cnt.del++; continue; } delete drop[rel]; }
         const ach = a && (!S || S.a !== a.sig), bch = b && (!S || S.b !== b.sig);
         if (a && b) {
           if (!ach && !bch) continue;
@@ -63,13 +66,16 @@ function createMirror({ getDirs, stateFile, trashDir, writeAtomic, mergeText, on
       } catch (e) { cnt.err.push(rel + ': ' + e.message); }
     }
     for (const rel of Object.keys(st)) if (!A.has(rel) && !B.has(rel)) delete st[rel];
+    for (const rel of Object.keys(drop)) if (!B.has(rel)) delete drop[rel];
     saveState();
     emit({ state: cnt.err.length ? 'error' : 'ok', at: Date.now(), msg: cnt.err.slice(0, 3).join('\n'), copied: cnt.copied, merged: cnt.merged, del: cnt.del });
     return status;
   }
   let timer = null;
-  const now = () => { try { return run(); } catch (e) { emit({ state: 'error', at: Date.now(), msg: e.message }); return status; } };
+  let paused = false;
+  const now = () => { if (paused) return status; try { return run(); } catch (e) { emit({ state: 'error', at: Date.now(), msg: e.message }); return status; } };
   const soon = (ms) => { clearTimeout(timer); timer = setTimeout(now, ms == null ? 3000 : ms); };
-  return { now, soon, status: () => status, reset: () => { state = {}; saveState(); } };
+  const dropped = (rels) => { const d = state._drop = state._drop || {}; for (const r of rels) d[r] = Date.now(); saveState(); };
+  return { now, soon, status: () => status, reset: () => { const d = state._drop; state = d ? { _drop: d } : {}; saveState(); }, pause: () => { paused = true; clearTimeout(timer); }, resume: () => { paused = false; }, dropped };
 }
 module.exports = { createMirror };

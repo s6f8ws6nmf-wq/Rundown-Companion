@@ -1,7 +1,7 @@
 // Rundown Companion – Mac app (Electron 32: runs on macOS 11 Big Sur) and Windows app (Windows 10/11, x64).
 // One window = one scenario file (.rundown, JSON). Projects live in iCloud Drive › Rundown Companion.
 'use strict';
-const { app, BrowserWindow, ipcMain, dialog, Menu, shell, clipboard, net, nativeTheme } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, Menu, shell, clipboard, net, nativeTheme, session } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
@@ -296,12 +296,41 @@ ipcMain.handle('rd:exportPdf', async (e, { html, name, watermark, footer, maxMB,
     return true;
   }
 });
-ipcMain.handle('rd:http', async (e, { url, method, headers, body, base64, redirect }) => {
-  const r = await net.fetch(url, { method: method || 'GET', headers: headers || {}, body: base64 ? Buffer.from(base64, 'base64') : body, redirect: redirect || 'follow' });
+ipcMain.handle('rd:http', async (e, { url, method, headers, body, base64, redirect, partition }) => {
+  // partition 'talent' = with the cookies of the Prihlášky window (photos of applicants)
+  const f = partition === 'talent' ? (u, o) => talentSes().fetch(u, o) : (u, o) => net.fetch(u, o);
+  const r = await f(url, { method: method || 'GET', headers: headers || {}, body: base64 ? Buffer.from(base64, 'base64') : body, redirect: redirect || 'follow' });
   const buf = Buffer.from(await r.arrayBuffer());
   // cookies + redirect target for logins (Prihlášky): the web side keeps the session cookie itself
   const setCookie = typeof r.headers.getSetCookie === 'function' ? r.headers.getSetCookie() : (r.headers.get('set-cookie') ? [r.headers.get('set-cookie')] : []);
   return { status: r.status, text: buf.toString('utf8'), base64: buf.toString('base64'), type: r.headers.get('content-type') || '', setCookie, location: r.headers.get('location') || '', url: r.url || url };
+});
+// ---------- Prihlášky: the talent site as a normal web page in its own window (own persistent session = stays logged in) ----------
+// The person logs in there like in a browser; every loaded page is sent to the editors (rd:event talentPage) – the one with
+// the table of applicants is read by app.js. rd:talentFetch = the same page in the background with that session's cookies.
+const talentSes = () => session.fromPartition('persist:talent');
+let talentWin = null;
+const talentSend = (data) => { for (const w of BrowserWindow.getAllWindows()) if (w !== talentWin && !w.isDestroyed()) w.webContents.send('rd:event', 'talentPage', data); };
+ipcMain.handle('rd:talentOpen', (e, { url }) => {
+  const u = /^https?:\/\//i.test(String(url || '')) ? url : '';
+  if (talentWin && !talentWin.isDestroyed()) { if (u) talentWin.loadURL(u); talentWin.show(); talentWin.focus(); return true; }
+  talentWin = new BrowserWindow({ width: 1240, height: 880, title: 'Prihlášky', autoHideMenuBar: true, backgroundColor: '#ffffff',
+    webPreferences: { partition: 'persist:talent', contextIsolation: true, nodeIntegration: false, sandbox: true } });
+  const wc = talentWin.webContents;
+  wc.on('did-finish-load', async () => {
+    try { const html = await wc.executeJavaScript('document.documentElement.outerHTML'); talentSend({ html, url: wc.getURL() }); } catch (_) {}
+  });
+  talentWin.on('closed', () => { talentWin = null; });
+  talentWin.loadURL(u || 'about:blank');
+  return true;
+});
+ipcMain.handle('rd:talentFetch', async (e, { url }) => {
+  const r = await talentSes().fetch(url, { headers: { Accept: 'text/html,*/*' } });
+  return { status: r.status, text: await r.text(), url: r.url || url };
+});
+ipcMain.handle('rd:talentLogout', async () => {
+  if (talentWin && !talentWin.isDestroyed()) talentWin.close();
+  await talentSes().clearStorageData(); return true;
 });
 ipcMain.handle('rd:openUrl', (e, { url }) => {
   if (/^(https?|mailto):/i.test(url)) shell.openExternal(url);
@@ -869,31 +898,44 @@ async function tidyProjects(dry) {
   const read = (f) => { try { return RD.normalize(fs.readFileSync(f, 'utf8')); } catch (_) { return null; } };
   const groups = (files) => { const m = new Map(); for (const f of files) { const p = read(f); if (!p) continue; const k = p.id || f; if (!m.has(k)) m.set(k, []); m.get(k).push({ f, p, mt: fs.statSync(f).mtimeMs }); } for (const l of m.values()) l.sort((a, b) => b.mt - a.mt); return m; };
   const rel = (f) => path.relative(root, f);
+  // every path that disappears here is told to the Nextcloud sync and the iCloud backup – otherwise they bring the old copy back (= duplicates)
+  const gone = [], away = (f) => gone.push(path.relative(root, f).split(path.sep).join('/'));
+  const trash = async (f) => { await shell.trashItem(f); away(f); };
+  // a scenario moves together with its dispozície PDF (when nothing else stays in the old folder)
+  const moveWithPdf = (f, dir) => {
+    const from = path.dirname(f); moveScenario(f, dir); away(f);
+    let rest = []; try { rest = fs.readdirSync(from); } catch (_) {}
+    if (rest.some((n) => /\.rundown$/i.test(n))) return;
+    for (const n of rest) if (/ – dispozície\.pdf$/i.test(n)) {
+      const a = path.join(from, n), b = path.join(dir, n);
+      try { if (fs.existsSync(b)) fs.rmSync(a); else fs.renameSync(a, b); away(a); } catch (_) {}
+    }
+  };
   // live scenarios
   const live = groups(rundownFiles(root, 0).filter((x) => !isArchived(x) && !isSystem(x) && mine(x)));
   const taken = new Set();
   for (const l of live.values()) {
     const keep = l[0];
-    for (const d of l.slice(1)) acts.push({ kind: 'dup', text: `Duplicita: ${rel(d.f)} → zlúčiť do ${rel(keep.f)}`, run: async () => { const a = read(keep.f), b = read(d.f); if (a && b) writeAtomic(keep.f, RD.serialize(RD.merge(a, b))); await shell.trashItem(d.f); } });
+    for (const d of l.slice(1)) acts.push({ kind: 'dup', text: `Duplicita: ${rel(d.f)} → zlúčiť do ${rel(keep.f)}`, run: async () => { const a = read(keep.f), b = read(d.f); if (a && b) writeAtomic(keep.f, RD.serialize(RD.merge(a, b))); await trash(d.f); } });
     const parent = path.dirname(path.resolve(keep.f));
     if (path.dirname(parent) === path.resolve(run)) { taken.add(parent.toLowerCase()); continue; }
     let base = safeName(keep.p.title) || path.basename(keep.f, '.rundown'), dir = path.join(run, base), n = 2;
     while (taken.has(dir.toLowerCase()) || (fs.existsSync(dir) && fs.readdirSync(dir).some((x) => /\.rundown$/i.test(x)))) dir = path.join(run, `${base} (${n++})`);
     taken.add(dir.toLowerCase());
-    acts.push({ kind: 'move', text: `Presunúť: ${rel(keep.f)} → ${rel(dir)}/`, run: async () => { if (fs.existsSync(keep.f)) moveScenario(keep.f, dir); } });
+    acts.push({ kind: 'move', text: `Presunúť: ${rel(keep.f)} → ${rel(dir)}/`, run: async () => { if (fs.existsSync(keep.f)) moveWithPdf(keep.f, dir); } });
   }
   // archive: old Archív → 03 Archive, duplicates there too
   const arc = groups(ARCHIVES.map((n) => path.join(root, n)).filter((d) => fs.existsSync(d)).flatMap((d) => rundownFiles(d, 0)));
   for (const l of arc.values()) {
     const keep = l[0];
-    for (const d of l.slice(1)) acts.push({ kind: 'dup', text: `Duplicita v archíve: ${rel(d.f)}`, run: async () => { await shell.trashItem(d.f); } });
-    if (topOf(keep.f) === OLD_ARCHIVE) { const dir = path.join(root, ARCHIVE, path.relative(path.join(root, OLD_ARCHIVE), path.dirname(keep.f))); acts.push({ kind: 'move', text: `Do archívu: ${rel(keep.f)} → ${rel(dir)}/`, run: async () => { if (fs.existsSync(keep.f)) moveScenario(keep.f, dir); } }); }
+    for (const d of l.slice(1)) acts.push({ kind: 'dup', text: `Duplicita v archíve: ${rel(d.f)}`, run: async () => { await trash(d.f); } });
+    if (topOf(keep.f) === OLD_ARCHIVE) { const dir = path.join(root, ARCHIVE, path.relative(path.join(root, OLD_ARCHIVE), path.dirname(keep.f))); acts.push({ kind: 'move', text: `Do archívu: ${rel(keep.f)} → ${rel(dir)}/`, run: async () => { if (fs.existsSync(keep.f)) moveWithPdf(keep.f, dir); } }); }
   }
   // address books
   const dirTo = (from, to) => acts.push({ kind: 'file', text: `Adresár: ${rel(from)} → ${rel(to)}`, run: async () => {
     let a = {}, b = {}; try { b = JSON.parse(fs.readFileSync(from, 'utf8')); } catch (_) { return; }
     try { a = JSON.parse(fs.readFileSync(to, 'utf8')); } catch (_) {}
-    fs.mkdirSync(path.dirname(to), { recursive: true }); writeAtomic(to, JSON.stringify(mergeDir(a, b), null, 1)); await shell.trashItem(from);
+    fs.mkdirSync(path.dirname(to), { recursive: true }); writeAtomic(to, JSON.stringify(mergeDir(a, b), null, 1)); await trash(from);
   } });
   if (fs.existsSync(path.join(root, 'adresar.json'))) dirTo(path.join(root, 'adresar.json'), path.join(root, ADDRD, 'adresar.json'));
   let top = []; try { top = fs.readdirSync(root, { withFileTypes: true }); } catch (_) {}
@@ -906,7 +948,7 @@ async function tidyProjects(dry) {
     acts.push({ kind: 'file', text: `Systém: ${n} → ${SYSD}/`, run: async () => {
       fs.mkdirSync(path.dirname(to), { recursive: true });
       if (!fs.existsSync(to) || fs.statSync(from).mtimeMs > fs.statSync(to).mtimeMs) fs.copyFileSync(from, to);
-      await shell.trashItem(from);
+      await trash(from);
     } });
   }
   const ov = path.join(root, '.verzie');
@@ -917,11 +959,22 @@ async function tidyProjects(dry) {
   } });
   if (dry) return { items: acts.map((a) => ({ kind: a.kind, text: a.text })) };
   let done = 0; const errors = [];
-  for (const a of acts) { try { await a.run(); done++; } catch (err) { errors.push(a.text + ': ' + err.message); } }
+  // no sync / backup while files move (a sync in the middle saw half of it and copied the old files back)
+  const S = syncOn() ? getSync() : null, M = mirrorOn() ? getMirror() : null;
+  if (S) await S.pause(); if (M) M.pause();
+  try {
+    for (const a of acts) { try { await a.run(); done++; } catch (err) { errors.push(a.text + ': ' + err.message); } }
+  } finally {
+    // remembered even when the sync / backup is off now – turned on later, it must not bring the old files back either
+    getSync().dropped(gone); if (S) S.resume();
+    getMirror().dropped(gone); if (M) M.resume();
+  }
   // empty old folders (not 01–04)
   const prune = (d, depth) => { if (depth === 1 && shared.has(path.basename(d).toLowerCase())) return; let l = []; try { l = fs.readdirSync(d); } catch (_) { return; } for (const n of l) { const f = path.join(d, n); try { if (fs.statSync(f).isDirectory() && depth < 4) prune(f, depth + 1); } catch (_) {} } try { const r = fs.readdirSync(d).filter((n) => n !== '.DS_Store'); if (!r.length && depth > 0 && ![RUN, ADDRD, ARCHIVE, SYSD].map((n) => path.join(root, n)).includes(d)) fs.rmSync(d, { recursive: true }); } catch (_) {} };
   prune(root, 0);
-  buildMenu(); try { getSync().now(); } catch (_) {}
+  buildMenu();
+  if (M) M.now();
+  if (S) S.now();
   return { done, errors };
 }
 // a derived scenario (Scenár lite) → its own folder in 01 Rundown

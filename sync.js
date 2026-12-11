@@ -10,7 +10,9 @@ const path = require('path');
 function createSync({ RD, fetch, getConf, getCreds, localRoot, stateFile, trashDir, writeAtomic, onStatus, onLocalWrite }) {
   let state = {}; try { state = JSON.parse(fs.readFileSync(stateFile, 'utf8')) || {}; } catch (_) {}
   const saveState = () => { try { writeAtomic(stateFile, JSON.stringify(state)); } catch (_) {} };
-  let running = null, again = false, timer = null;
+  let running = null, again = false, timer = null, paused = false;
+  // paths removed on purpose here (Upratať: moved or merged) → deleted in Nextcloud even without a sync state (otherwise downloaded back = duplicates)
+  const drops = () => (state._drop = state._drop || {});
   let status = { state: 'off', at: 0, msg: '', up: 0, down: 0, merged: 0 };
   const emit = (s) => { status = Object.assign({}, status, s); if (onStatus) onStatus(status); };
 
@@ -112,8 +114,13 @@ function createSync({ RD, fetch, getConf, getCreds, localRoot, stateFile, trashD
     const get = async (rel) => { const r = await D.req(pair.remote + '/' + rel, 'GET'); if (!r.ok) throw new Error(`Stiahnutie ${rel} zlyhalo (HTTP ${r.status}).`); return { text: BIN(rel) ? Buffer.from(await r.arrayBuffer()) : await r.text(), etag: (r.headers.get('oc-etag') || r.headers.get('etag') || '').replace(/"/g, '') }; };
     const writeLocal = (rel, text) => { const f = path.join(pair.local, ...rel.split('/')); fs.mkdirSync(path.dirname(f), { recursive: true }); if (Buffer.isBuffer(text)) { const t = f + '.tmp-' + process.pid; fs.writeFileSync(t, text); fs.renameSync(t, f); } else writeAtomic(f, text); if (onLocalWrite) onLocalWrite(f); cnt.down++; return f; };
     const keys = new Set([...remote.keys(), ...local.keys(), ...Object.keys(st)]);
+    const drop = pair.root ? drops() : {};
     for (const rel of keys) {
       const R = remote.get(rel), L = local.get(rel), S = st[rel];
+      if (drop[rel]) {
+        if (!L) { try { if (R) { await D.req(pair.remote + '/' + rel, 'DELETE'); cnt.del++; } delete st[rel]; delete drop[rel]; } catch (e) { cnt.err.push(rel + ': ' + e.message); } continue; }
+        delete drop[rel];                                              // the file is back here → normal rules
+      }
       const lch = L && (!S || S.sig !== L.sig), rch = R && (!S || S.etag !== R.etag);
       try {
         if (L && R) {
@@ -151,6 +158,7 @@ function createSync({ RD, fetch, getConf, getCreds, localRoot, stateFile, trashD
   }
   async function run() {
     const conf = getConf();
+    if (paused) return status;
     if (!conf || !conf.on) { emit({ state: 'off' }); return status; }
     emit({ state: 'syncing', msg: '' });
     const cnt = { up: 0, down: 0, merged: 0, del: 0, err: [] };
@@ -183,6 +191,10 @@ function createSync({ RD, fetch, getConf, getCreds, localRoot, stateFile, trashD
     }
     return out.sort((a, b) => a.localeCompare(b, 'sk'));
   }
-  return { now, soon, status: () => status, folders, reset: () => { state = {}; saveState(); }, mergeText };
+  // Upratať: wait for a running sync, no sync while files move; dropped(rels) = old paths (relative to the projects folder)
+  const pause = async () => { paused = true; clearTimeout(timer); try { await running; } catch (_) {} };
+  const resume = () => { paused = false; };
+  const dropped = (rels) => { const d = drops(); for (const r of rels) d[r] = Date.now(); saveState(); };
+  return { now, soon, status: () => status, folders, reset: () => { const d = state._drop; state = d ? { _drop: d } : {}; saveState(); }, mergeText, pause, resume, dropped };
 }
 module.exports = { createSync };

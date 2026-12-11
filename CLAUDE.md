@@ -191,3 +191,10 @@ macOS 11.7 Big Sur → Electron 32.3.3. iPhone/iPad iOS 16+, sideload cez Sidelo
 - Aktualizácie zo súkromného repozitára: token GitHub (fine-grained, iba čítanie) natvrdo v main.js (`GH_TOKEN`, `ghHead`, `ghSigned` = asset API s `Accept: application/octet-stream`,
   `redirect:'manual'` → podpísaná URL bez tokenu, `ghAssetUrl`) a v app.js pre iOS (`iosCheckUpdate`: HEAD na asset → `location`/`url`). version.json cez `/contents/version.json?ref=…` (raw).
   Token potrebuje Repository permissions › Contents: Read-only pre Rundown-Companion (iba Metadata → 403).
+- 1.4.31 Prihlášky (Mac/Windows): talentová stránka sa otvára ako NORMÁLNA stránka v samostatnom okne (ipc `rd:talentOpen`, session `persist:talent` = prihlásenie ostáva),
+  každá načítaná stránka → udalosť `talentPage` {html,url} → `talentTake` (tabuľka ≥ 2 riadky, nie prihlasovací formulár); „Načítať prihlášky“ = `rd:talentFetch` s cookies okna,
+  pri prihlasovacej stránke otvorí okno; fotky `Host.http({partition:'talent'})`; `rd:talentLogout` vymaže session. Meno/heslo sa v appke už neukladá (iOS ostáva starý formulár).
+  (Electron `net.fetch` s `redirect:'manual'` hádzal „Redirect was cancelled“.)
+- 1.4.31 Upratať: počas presunov sa sync.js/mirror.js pozastavia (`pause/resume`), všetky odstránené staré cesty idú do `dropped(rels)` (state `_drop`) → v Nextclude/iCloud zálohe
+  sa zmažú aj bez stavu synchronizácie (predtým sa stiahli späť = duplicity). PDF dispozícií sa presúva so scenárom (`moveWithPdf`).
+- ☰ (`#btnSide`) iba pod 901 px; na širšej obrazovke je bočný panel vždy (na želanie).

@@ -82,6 +82,8 @@ a{color:var(--acc)}
 #side{width:264px;flex:none;overflow:auto;background:var(--surface);border-right:1px solid var(--line);padding:14px 10px calc(30px + var(--safe-b))}
 #main{flex:1;overflow:auto;padding:26px 28px calc(100px + var(--safe-b));scroll-padding-top:70px}
 body.noside #side{display:none}
+/* the ☰ button only on a narrow screen (iPhone / small window) – on a wide screen the side panel is always there */
+@media (min-width:901px){ #btnSide{display:none} body.noside #side{display:block} }
 @media (max-width:900px){
   #side{position:absolute;inset:0 auto 0 0;z-index:15;box-shadow:8px 0 30px rgba(0,0,0,.2);display:none;width:min(300px,86vw)}
   body.side-open #side{display:block}
