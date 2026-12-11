@@ -1,3 +1,10 @@
+Verzia 1.4.29 (build 44)
+• Casting › Prezentácia: castingové snímky 16:9, PDF do 10 MB
+• Casting › Prihlášky: načítanie prihlásených z talentovej stránky
+• Adresár postáv zoskupený podľa podniku
+• Nextcloud: priečinok pre každú epizódu
+• Uvítanie pri prvom spustení
+
 Verzia 1.4.28 (build 43)
 • Moduly hore (Casting, Scenár, Produkcia, Archív)
 • Koncept a tvorba scenára cez AI
