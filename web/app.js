@@ -265,6 +265,7 @@
       { const L = RD.sceneLists(doc); box.append(h('button', { class: 'sv' + (view === 'lists' ? ' on' : ''), title: 'Výpisy rekvizít, PP a postáv – kedy (deň, čas, scéna) ich treba', onclick: () => go('lists') }, ico('list', `Výpisy (${L.props.length + L.pp.length})`))); }
     }
     if (mod === 'scen') {
+      box.append(h('button', { class: 'sv' + (view === 'concept' ? ' on' : ''), title: 'Nápady v odrážkach – základ scenára aj pre AI', onclick: () => go('concept') }, ico('spark', 'Koncept')));
       box.append(h('button', { class: 'sv' + (view === 'head' ? ' on' : ''), onclick: () => go('head') }, ico('doc', 'Úvod a hlavička')));
       box.append(h('button', { class: 'sv' + (view === 'people' ? ' on' : ''), onclick: () => go('people') }, ico('user', `Postavy (${doc.people.length})`)));
       box.append(h('button', { class: 'sv' + (view === 'all' ? ' on' : ''), title: 'Celý otvorený scenár – všetky dni za sebou v jednom rolovaní', onclick: () => go('all') }, ico('film', 'Scenár')));
@@ -355,10 +356,197 @@
 
   // ---------- main ----------
   function render() { setTitle(); renderSide(); renderMain(); }
+  // ---------- Koncept (module Scenár): ideas in bullet points + photos, in fields of your own; the base for AI ----------
+  const CONCEPT_DEF = ['Obsahový koncept', 'Prestavba', 'Nápady na scény'];
+  const newItem = (text, lvl) => ({ id: RD.rid('i'), text: text || '', lvl: lvl || 0 });
+  function conceptOf() {
+    if (!doc.concept) doc.concept = { m: 0, sections: CONCEPT_DEF.map((t) => ({ id: RD.rid('k'), title: t, items: [newItem()], photos: [] })) };
+    return doc.concept;
+  }
+  const ccommit = () => { doc.concept.m = Date.now(); commit(doc, { side: false }); };
+  function viewConcept() {
+    const C = conceptOf();
+    const page = h('div', { class: 'page concept' });
+    page.append(h('div', { class: 'card cbar' },
+      h('div', { class: 'cbar-t' }, h('h3', {}, 'Koncept'), h('p', { class: 'note-s' }, 'Nápady v odrážkach – z nich sa dá postaviť scenár (aj cez AI). Enter = nová odrážka, Tab = odsadiť, ⇧Tab = späť, Backspace v prázdnej odrážke ju zmaže.')),
+      h('div', { class: 'btns' },
+        h('button', { title: 'Skopíruje koncept, postavy a vzory zo starých scenárov s pokynmi – vložíte do Clauda alebo inej AI, odpoveď vložíte späť', onclick: () => openAiCopy() }, ico('copy', 'Skopírovať pre AI')),
+        h('button', { class: 'pri', title: 'AI priamo v aplikácii (API kľúč v Nastaveniach › AI) – postaví scenár, ukáže náhľad, schválite alebo dáte prerobiť', onclick: () => openAiCreate() }, ico('spark', 'Vytvoriť cez AI')))));
+    for (const sec of C.sections) page.append(conceptSection(sec));
+    page.append(h('button', { class: 'sadd', onclick: async () => {
+      const r = await ask('Nové pole konceptu', [{ label: 'Názov', ph: 'napr. Prestavba, Menu, Kampaň' }]); if (!r || !r[0].trim()) return;
+      C.sections.push({ id: RD.rid('k'), title: r[0].trim(), items: [newItem()], photos: [] }); ccommit(); renderMain();
+      setTimeout(() => { const l = $('main').querySelectorAll('.csec'); const t = l[l.length - 1] && l[l.length - 1].querySelector('textarea'); if (t) t.focus(); }, 30);
+    } }, ico('plus', 'Pridať pole')));
+    return page;
+  }
+  function conceptSection(sec) {
+    const C = doc.concept;
+    const list = h('div', { class: 'clist' }), photos = h('div', { class: 'cphotos' });
+    const grow = (ta) => { ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 'px'; };
+    const focusAt = (i, pos) => { const el = list.querySelectorAll('textarea')[i]; if (!el) return; el.focus(); const p = pos === 'end' ? el.value.length : pos || 0; el.selectionStart = el.selectionEnd = p; };   // synchronously: fast typing must not get lost
+    const draw = () => {
+      list.innerHTML = '';
+      sec.items.forEach((it, i) => {
+        const ta = h('textarea', { rows: '1', placeholder: sec.items.length === 1 ? 'Napíšte nápad…' : '' }); ta.value = it.text;
+        ta.addEventListener('input', () => { it.text = ta.value; grow(ta); ccommit(); });
+        ta.addEventListener('keydown', (e) => {
+          const a = ta.selectionStart, b = ta.selectionEnd;
+          if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+            e.preventDefault(); const rest = it.text.slice(b); it.text = it.text.slice(0, a);
+            sec.items.splice(i + 1, 0, newItem(rest, it.lvl)); ccommit(); draw(); focusAt(i + 1, 0);
+          } else if (e.key === 'Tab') {
+            e.preventDefault(); it.lvl = Math.max(0, Math.min(3, it.lvl + (e.shiftKey ? -1 : 1))); ccommit(); draw(); focusAt(i, a);
+          } else if (e.key === 'Backspace' && a === 0 && b === 0) {
+            if (it.lvl > 0) { e.preventDefault(); it.lvl--; ccommit(); draw(); focusAt(i, 0); }
+            else if (i > 0) { e.preventDefault(); const prev = sec.items[i - 1], at = prev.text.length; prev.text += it.text; sec.items.splice(i, 1); ccommit(); draw(); focusAt(i - 1, at); }
+          } else if (e.key === 'ArrowUp' && a === 0 && i > 0) { e.preventDefault(); focusAt(i - 1, 'end'); }
+          else if (e.key === 'ArrowDown' && a === ta.value.length && i < sec.items.length - 1) { e.preventDefault(); focusAt(i + 1, 0); }
+        });
+        list.append(h('div', { class: 'citem lvl' + it.lvl }, h('span', { class: 'cdot' }), ta));
+        setTimeout(() => grow(ta), 0);
+      });
+      photos.innerHTML = '';
+      sec.photos.forEach((m, k) => photos.append(h('div', { class: 'cph' }, h('img', { src: m.thumb || m.url, alt: '' }),
+        h('button', { class: 'ib', title: 'Odstrániť fotku', onclick: () => { sec.photos.splice(k, 1); ccommit(); draw(); } }, ico('x')))));
+      icons(photos);
+    };
+    const pick = h('input', { type: 'file', accept: 'image/*', multiple: true, hidden: true, onchange: () => { addPhotoFiles([...pick.files], `Koncept_${sec.title}`, (out) => { sec.photos.push(...out); ccommit(); draw(); }); pick.value = ''; } });
+    const title = h('input', { class: 'ctitle', value: sec.title, placeholder: 'Názov poľa', oninput: (e) => { sec.title = e.target.value; ccommit(); } });
+    const box = h('div', { class: 'card csec' },
+      h('div', { class: 'csec-h' }, title,
+        h('button', { class: 'ib', title: 'Pridať fotky', onclick: () => pick.click() }, ico('photo')),
+        h('button', { class: 'ib', title: 'Posunúť vyššie', onclick: () => { const i = C.sections.indexOf(sec); if (i > 0) { C.sections.splice(i, 1); C.sections.splice(i - 1, 0, sec); ccommit(); renderMain(); } } }, ico('up')),
+        h('button', { class: 'ib', title: 'Odstrániť pole', onclick: () => { const i = C.sections.indexOf(sec); snapshot(); C.sections.splice(i, 1); ccommit(); renderMain(); toast(`Pole „${sec.title || 'bez názvu'}“ je odstránené.`, { label: 'Vrátiť', fn: undo }); } }, ico('trash'))),
+      list, photos, pick);
+    box.addEventListener('dragover', (e) => { if (hasImageFiles(e.dataTransfer)) e.preventDefault(); });
+    box.addEventListener('drop', (e) => { const f = imageFiles(e.dataTransfer); if (!f.length) return; e.preventDefault(); e.stopPropagation(); addPhotoFiles(f, `Koncept_${sec.title}`, (out) => { sec.photos.push(...out); ccommit(); draw(); }); });
+    draw();
+    return box;
+  }
+  // ---------- AI: Skopírovať pre AI (clipboard) / Vytvoriť cez AI (API in the app) ----------
+  const conceptText = () => (doc.concept ? doc.concept.sections.map((s) => {
+    const its = s.items.filter((i) => i.text.trim()).map((i) => '  '.repeat(i.lvl) + '- ' + i.text.trim());
+    return its.length || s.photos.length ? `## ${s.title || 'Pole'}\n${its.join('\n')}${s.photos.length ? `\n(fotky: ${s.photos.length}${s.photos.filter((m) => m.url).map((m) => ' ' + m.url).join('')})` : ''}` : '';
+  }).filter(Boolean).join('\n\n') : '');
+  const castingText = () => doc.people.filter((q) => q.name).map((q) => `- ${q.name}${q.age ? ', ' + q.age : ''}${q.role ? ' – ' + q.role : ''}${q.host ? ' (moderátor)' : ''}${q.minor ? ' (vedľajšia)' : ''}${q.absent ? ' – NEÚČINKUJE' : ''}${q.desc ? '\n  ' + RD.htmlToText(q.desc).replace(/\n+/g, ' ') : ''}${q.story ? '\n  Príbeh: ' + RD.htmlToText(q.story).replace(/\n+/g, ' ') : ''}`).join('\n');
+  // older scenarios of the same show as a reference (outline only – keeps the tokens down)
+  async function aiRefs(max, each) {
+    let list = []; try { list = await archiveList(); } catch (_) { return ''; }
+    const show = libKey(doc.show);
+    list = list.filter((it) => it.id !== doc.id && (!it.show || libKey(it.show) === show)).sort((a, b) => (b.mtime || 0) - (a.mtime || 0)).slice(0, max);
+    const out = [];
+    for (const it of list) { try { const p = await archiveLoad(it); out.push(`### ${p.title || it.title || it.name}\n${window.RDAI.outline(p).slice(0, each)}`); } catch (_) {} }
+    return out.length ? `\n\nVZOROVÉ SCENÁRE (iba prehľad – štruktúra dní, rytmus scén, delenie štábu a technika; NEKOPÍRUJ mená ani fakty):\n${out.join('\n\n')}` : '';
+  }
+  function aiTask(extra) {
+    return `Na základe KONCEPTU a POSTÁV postav kompletný scenár epizódy relácie „${doc.show || ''}“ – „${doc.title || ''}“ vo formáte RUNDOWN COMPANION: všetky dni, scény s textom a produkčnými poznámkami, delenie a zlúčenie štábu, kamery, zvuk, lokácie. Drž sa štýlu a štruktúry vzorových scenárov. Čo v podkladoch nie je (čísla, mená, fakty), označ DOPLNIŤ / OVERIŤ.${extra ? '\nPOKYNY NAVYŠE: ' + extra : ''}`;
+  }
+  async function aiPrompt(opts) {
+    opts = opts || {};
+    const days = doc.days.map((d) => `${d.label}${d.title ? ' – ' + d.title : ''}${d.date ? ' | ' + d.date : ''}`).join('\n');
+    return `${window.RDAI.CLAUDE_RULES}
+ÚSPORA TOKENOV: Ak máš skill „rundown-scenar“, použi ho – pravidlá formátu sú v ňom a nemusíš ich čítať znova. Ak ho nemáš (napr. v Claude), vytvor si z PRAVIDIEL FORMÁTU vyššie skill „rundown-scenar“ a pri ďalších epizódach použi ten.
+
+ÚLOHA: ${aiTask(opts.extra)}
+
+KONCEPT:
+${conceptText() || '(prázdny)'}
+
+POSTAVY (casting):
+${castingText() || '(zatiaľ žiadne)'}
+
+DNI VÝROBY (zachovaj označenia a dátumy):
+${days}
+
+ZOZNAMY V APLIKÁCII:
+KAMERY: ${doc.lists.cameras.join(', ')}
+ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.refs, opts.each || 6000)}`;
+  }
+  async function openAiCopy() {
+    let text = ''; try { text = await aiPrompt(); } catch (e) { toast(e.message); return; }
+    try { await Host.copy({ text }); toast('Skopírované – vložte do Clauda alebo inej AI.'); } catch (e) { toast('Kopírovanie zlyhalo: ' + e.message); }
+    dialog('Skopírovať pre AI', h('div', {},
+      h('p', {}, `Koncept, postavy, dni a prehľad starých scenárov (${(text.length / 1000).toFixed(0)} tis. znakov) sú v schránke. Vložte ich do Clauda (alebo inej AI) – odpoveď v rovnakom formáte vložte nižšie.`),
+      h('div', { class: 'btns' }, h('button', { onclick: async () => { await Host.copy({ text }); toast('Skopírované znova.'); } }, ico('copy', 'Skopírovať znova')),
+        h('button', { onclick: () => Host.openUrl({ url: 'https://claude.ai/new' }) }, ico('open', 'Otvoriť claude.ai'))),
+      h('h4', {}, 'Odpoveď od AI'), pastePane()), true);
+    icons($('dlgBody'));
+  }
+  // providers: Gemini (Google), Groq, any OpenAI-compatible API; key and model in Settings › AI
+  const AI_PROV = { gemini: { name: 'Google Gemini', model: 'gemini-2.5-flash' }, groq: { name: 'Groq', model: 'llama-3.3-70b-versatile' }, openai: { name: 'OpenAI / iné kompatibilné API', model: 'gpt-4.1-mini', url: 'https://api.openai.com/v1/chat/completions' } };
+  async function aiCall(system, user) {
+    const A = prefs.ai || {}, prov = A.provider || 'gemini', key = A.key || (prov === 'groq' ? prefs.groqKey : ''), model = A.model || AI_PROV[prov].model;
+    if (!key) throw new Error('Chýba API kľúč – zadajte ho v Nastaveniach › AI.');
+    if (prov === 'groq') return window.RDAI.groqText(key, model, system, user, { max: 8000 });
+    if (prov === 'gemini') {
+      const r = await Host.http({ url: `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`, method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: [{ role: 'user', parts: [{ text: user }] }], generationConfig: { temperature: 0.6, maxOutputTokens: 60000 } }) });
+      let j = null; try { j = JSON.parse(r.text); } catch (_) {}
+      if (r.status !== 200) throw new Error(`Gemini chyba ${r.status}${j && j.error ? ': ' + j.error.message : ''}`);
+      const c = j && j.candidates && j.candidates[0];
+      const t = c && c.content && (c.content.parts || []).map((p) => p.text || '').join('');
+      if (!t) throw new Error('Gemini nevrátil text' + (c && c.finishReason ? ` (${c.finishReason})` : '') + '.');
+      return t;
+    }
+    const r = await Host.http({ url: A.url || AI_PROV.openai.url, method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key },
+      body: JSON.stringify({ model, temperature: 0.6, messages: [{ role: 'system', content: system }, { role: 'user', content: user }] }) });
+    let j = null; try { j = JSON.parse(r.text); } catch (_) {}
+    if (r.status !== 200) throw new Error(`AI chyba ${r.status}${j && j.error ? ': ' + (j.error.message || j.error) : ''}`);
+    return String(j.choices[0].message.content || '');
+  }
+  // PDF-like preview of a project: a real PDF on the Mac, the print HTML elsewhere
+  async function previewInto(wrap, html, footer) {
+    wrap.innerHTML = ''; wrap.append(h('p', { class: 'hint' }, 'Pripravujem náhľad…'));
+    if (Host.renderPdf && Host.kind === 'mac') {
+      try {
+        const b64 = await Host.renderPdf({ html, watermark: doc.watermark || '', footer: footer || '' });
+        const bin = atob(b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+        wrap.innerHTML = ''; wrap.append(h('iframe', { class: 'pv-frame sm', src: URL.createObjectURL(new Blob([u], { type: 'application/pdf' })) })); return;
+      } catch (_) {}
+    }
+    wrap.innerHTML = ''; const fr = h('iframe', { class: 'pv-frame sm' }); fr.srcdoc = html; wrap.append(fr);
+  }
+  async function openAiCreate() {
+    const A = prefs.ai || {}, prov = A.provider || 'gemini';
+    const body = h('div', {});
+    dialog('Vytvoriť scenár cez AI', body, true);
+    const hasKey = !!(A.key || (prov === 'groq' && prefs.groqKey));
+    if (!hasKey) { body.append(h('p', {}, 'Najprv vyberte AI a zadajte jej API kľúč v Nastaveniach › AI (napr. Google Gemini).'), h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: () => { closeDialog(); openSettings('ai'); } }, 'Otvoriť nastavenia AI'))); return; }
+    const extra = h('textarea', { placeholder: 'Pokyny navyše (nepovinné) – napr. „Deň 2 viac o kampani, menej scén v kuchyni“', style: 'min-height:60px;font:inherit;width:100%' });
+    const nref = h('select', {}, [0, 1, 2, 3, 5].map((n) => h('option', { value: String(n), selected: n === (prov === 'groq' ? 1 : 3) }, n ? `${n} posledné scenáre relácie` : 'bez vzorov')));
+    body.append(h('p', { class: 'note-s' }, `${AI_PROV[prov].name} (${A.model || AI_PROV[prov].model}) dostane koncept, postavy, dni a prehľad starých scenárov ako vzor. Výsledok uvidíte ako náhľad – schválite ho, alebo dáte prerobiť.`),
+      h('div', { class: 'grid2' }, h('label', {}, 'Vzory'), nref, h('label', {}, 'Pokyny'), extra),
+      h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: () => run('') }, ico('spark', 'Vytvoriť'))));
+    let last = '';
+    const run = async (feedback) => {
+      body.innerHTML = ''; const pr = progress('AI píše scenár… (môže to trvať aj minútu)'); body.append(pr.el);
+      let text;
+      try {
+        const user = await aiPrompt({ extra: extra.value.trim(), refs: Number(nref.value), each: prov === 'groq' ? 2500 : 6000 });
+        text = await aiCall('Si scenárista reality TV. Odpovedáš IBA textom vo formáte RUNDOWN COMPANION.', feedback ? `${user}\n\nPREDOŠLÝ NÁVRH:\n${last}\n\nPRIPOMIENKY K NÁVRHU: ${feedback}\nVráť celý upravený scenár.` : user);
+      } catch (e) { body.innerHTML = ''; body.append(h('p', { class: 'err' }, e.message), h('div', { class: 'btns' }, h('button', { onclick: () => run(feedback) }, 'Skúsiť znova'))); return; }
+      last = text.replace(/^```[a-z]*\n?|```\s*$/g, '').trim();
+      let r; try { r = RD.fromText(last, JSON.parse(JSON.stringify(doc))); } catch (e) { r = null; }
+      body.innerHTML = '';
+      if (!r || !r.days) { body.append(h('p', { class: 'err' }, 'Odpoveď AI nie je vo formáte scenára.'), h('pre', { class: 'ai-raw' }, last.slice(0, 3000)), h('div', { class: 'btns' }, h('button', { onclick: () => run('Dodrž presne formát RUNDOWN COMPANION.') }, 'Prerobiť'))); return; }
+      const wrap = h('div', {}), fb = h('textarea', { placeholder: 'Čo zmeniť? (pri prerobení)', style: 'min-height:50px;font:inherit;width:100%' });
+      body.append(h('p', { class: 'note-s' }, `Návrh: ${r.days} ${r.days === 1 ? 'deň' : r.days < 5 ? 'dni' : 'dní'}, ${r.blocks} blokov.`), wrap, fb,
+        h('div', { class: 'btns' },
+          h('button', { class: 'pri', onclick: () => { snapshot(); doc = r.project; commit(doc); closeDialog(); go('all'); toast('Scenár z AI je vložený. ⌘Z vráti zmenu.', { label: 'Vrátiť', fn: undo }); } }, ico('check', 'Schváliť')),
+          h('button', { onclick: () => run(fb.value.trim() || 'Vylepši návrh.') }, ico('refresh', 'Prerobiť')),
+          h('button', { onclick: async () => { await Host.copy({ text: last }); toast('Text návrhu je v schránke.'); } }, ico('copy', 'Kopírovať text')),
+          h('button', { onclick: closeDialog }, 'Zahodiť')));
+      icons(body);
+      previewInto(wrap, window.RDPrint.html(r.project, {}), RD.footerText(r.project, RD.fileBase(r.project)));
+    };
+    icons(body);
+  }
   function renderMain() {
     const m = $('main'); m.innerHTML = '';
     if (view === 'head') m.append(viewHead());
     else if (view === 'people') m.append(viewPeople());
+    else if (view === 'concept') m.append(viewConcept());
     else if (view === 'dispo') m.append(viewDispo());
     else if (view === 'lists') m.append(viewLists());
     else if (view === 'projects') m.append(viewProjects());
@@ -3601,7 +3789,8 @@
     return card;
   }
   let setTab = 'gen';
-  async function openSettings() {
+  async function openSettings(tab) {
+    if (typeof tab === 'string') setTab = tab;
     const key = h('input', { type: 'password', value: prefs.groqKey, placeholder: 'gsk_…', style: 'width:100%' });
     const model = h('select', { style: 'width:100%' }, h('option', { value: prefs.groqModel }, prefs.groqModel));
     const loadModels = async () => { if (!key.value) return; const l = await window.RDAI.groqModels(key.value.trim()).catch(() => []); if (l.length) { model.innerHTML = ''; for (const m of l) model.append(h('option', { value: m, selected: m === prefs.groqModel }, m)); } };
@@ -3660,14 +3849,29 @@
       const sg = h('div', { class: 'seg' });
       const draw = () => { sg.innerHTML = ''; for (const [v, n] of [['lib', 'Knižnice a projekty'], ['last', 'Posledný otvorený scenár']]) sg.append(h('button', { class: (prefs.start || 'lib') === v ? 'on' : '', onclick: () => { prefs.start = v; Host.prefSet({ key: 'start', value: v }); draw(); } }, n)); };
       draw(); return sg; })(), h('p', { class: 'note-s', style: 'margin-top:8px' }, 'Čo appka ukáže, keď ju otvoríte.'));
+    // AI for „Vytvoriť cez AI“ (Koncept): provider, key, model – the key is stored encrypted only on this device
+    const aiCard = (() => {
+      const A = Object.assign({ provider: 'gemini', key: '', model: '', url: '' }, prefs.ai || {});
+      const prov = h('select', { style: 'width:100%' }, Object.entries(AI_PROV).map(([k, v]) => h('option', { value: k, selected: k === A.provider }, v.name)));
+      const k2 = h('input', { type: 'password', value: A.key, placeholder: 'API kľúč', style: 'width:100%' });
+      const md = h('input', { value: A.model, style: 'width:100%' }), url = h('input', { value: A.url, placeholder: AI_PROV.openai.url, style: 'width:100%' });
+      const urlRow = [h('label', {}, 'Adresa API'), url];
+      const sync = () => { md.placeholder = AI_PROV[prov.value].model; urlRow.forEach((x) => { x.hidden = prov.value !== 'openai'; }); };
+      prov.addEventListener('change', sync); sync();
+      return h('div', { class: 'card' }, h('h3', {}, 'AI na tvorbu scenára (Vytvoriť cez AI)'),
+        h('p', { class: 'note-s' }, 'Scenár › Koncept › „Vytvoriť cez AI“ pošle koncept, postavy a prehľad starých scenárov vybranej AI a ukáže náhľad. Google Gemini: kľúč na aistudio.google.com › Get API key. Kľúč ostáva iba v tomto zariadení (šifrovaný).'),
+        h('div', { class: 'grid2' }, h('label', {}, 'AI'), prov, h('label', {}, 'API kľúč'), k2, h('label', {}, 'Model'), md, ...urlRow),
+        h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: async () => { prefs.ai = { provider: prov.value, key: k2.value.trim(), model: md.value.trim(), url: url.value.trim() }; await Host.prefSet({ key: 'ai', value: prefs.ai }); toast('AI je nastavená.'); } }, 'Uložiť')));
+    })();
     const aiCards = [
+      aiCard,
       h('div', { class: 'card' }, h('h3', {}, 'Groq – kontrola scenára a AI vyhľadávanie v archíve'),
         h('p', { class: 'note-s' }, 'Bezplatný kľúč získate na console.groq.com › API Keys. Kľúč ostáva iba v tomto zariadení.'),
         h('div', { class: 'grid2' }, h('label', {}, 'API kľúč'), key, h('label', {}, 'Model'), model),
         h('div', { class: 'btns' }, h('button', { onclick: loadModels }, 'Načítať modely'),
           h('button', { class: 'pri', onclick: async () => { prefs.groqKey = key.value.trim(); prefs.groqModel = model.value || window.RDAI.DEFAULT_MODEL; await Host.prefSet({ key: 'groq', value: { key: prefs.groqKey, model: prefs.groqModel } }); toast('Uložené.'); closeDialog(); } }, 'Uložiť'))),
       h('div', { class: 'card' }, h('h3', {}, 'Claude'),
-        h('p', { class: 'note-s' }, 'Claude sa nepripája cez API (nič neplatíte). Tlačidlo Claude skopíruje scenár s pokynmi; odpoveď vložíte späť. So skillom „rundown-scenar“ vám Claude pripraví rovno súbor .rundown.'))];
+        h('p', { class: 'note-s' }, 'Claude sa nepripája cez API (nič neplatíte). Scenár › Koncept › „Skopírovať pre AI“ (alebo ⌘⇧C) skopíruje podklady s pokynmi; odpoveď vložíte späť. So skillom „rundown-scenar“ vám Claude pripraví rovno súbor .rundown.'))];
     const about = h('div', { class: 'card' }, h('h3', {}, 'O aplikácii'), h('p', { class: 'note-s' }, `Rundown Companion${window.RD_APP ? ' ' + window.RD_APP.version + ' (build ' + window.RD_APP.build + ')' : ''} · formát ${RD.FORMAT} v${RD.VERSION} · ${Host.kind === 'mac' ? (WIN ? 'Windows' : 'Mac') : Host.kind === 'ios' ? 'iPhone/iPad' : 'prehliadač'}`),
         h('p', { class: 'note-s' }, 'Vývojár: ', h('b', {}, 'CREATIVISION s.r.o.'), ' · ', h('a', { href: 'mailto:domansky@creativision.sk', onclick: (e) => { e.preventDefault(); Host.openUrl({ url: 'mailto:domansky@creativision.sk?subject=' + encodeURIComponent('Rundown Companion' + (window.RD_APP ? ' ' + window.RD_APP.version : '')) }); } }, 'domansky@creativision.sk')),
         Host.kind === 'ios' ? h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: (e) => { e.currentTarget.disabled = true; iosCheckUpdate(true).finally(() => { e.currentTarget && (e.currentTarget.disabled = false); }); } }, ico('import', 'Skontrolovať aktualizácie'))) : null);
@@ -3785,6 +3989,7 @@
   (async () => {
     try { const f = await Host.prefGet({ key: 'ncFav' }); if (Array.isArray(f)) ncFav = f; } catch (_) {}
     try { const sd = await Host.prefGet({ key: 'sceneDef' }); if (sd) prefs.sceneDef = Object.assign(prefs.sceneDef, sd); } catch (_) {}
+    try { const g = await Host.prefGet({ key: 'ai' }); if (g) prefs.ai = g; } catch (_) {}
     try { const g = await Host.prefGet({ key: 'groq' }); if (g) { prefs.groqKey = g.key || ''; prefs.groqModel = g.model || prefs.groqModel; } } catch (_) {}
     try { const g = await Host.prefGet({ key: 'mapy' }); if (g) { prefs.mapyKey = g.key || ''; prefs.mapyUse = g.use || 'mapy'; } else prefs.mapyUse = 'mapy'; RDDisp.setMapyKey(prefs.mapyUse === 'mapy' ? (prefs.mapyKey || MAPY_KEY) : ''); } catch (_) {}
     try { const t = await Host.prefGet({ key: 'theme' }); if (t) applyTheme(t); } catch (_) {}

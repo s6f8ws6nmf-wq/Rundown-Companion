@@ -202,6 +202,10 @@
     if (typeof x.color === 'string' && /^#[0-9a-f]{6}$/i.test(x.color)) p.color = x.color;
     for (const k of ['dispoColor', 'presColor']) if (typeof x[k] === 'string' && /^#[0-9a-f]{6}$/i.test(x[k])) p[k] = x[k];      // library colours: dispozície, casting presentations
     for (const k of ['season', 'episode']) if (x[k] != null) p[k] = S(String(x[k]), 10);
+    // Koncept: sections of bullet points (+ photos) – ideas for the scenario and the base for AI
+    if (x.concept && Array.isArray(x.concept.sections)) p.concept = { m: Number(x.concept.m) || 0, sections: x.concept.sections.filter((o) => o && typeof o === 'object').map((sec) => ({
+      id: S(sec.id, 64) || rid('k'), title: S(sec.title, 120), photos: arr(sec.photos).map(normMedia).filter(Boolean),
+      items: arr(sec.items).filter((i) => i && typeof i === 'object').map((i) => ({ id: S(i.id, 64) || rid('i'), text: S(i.text, 4000), lvl: Math.max(0, Math.min(3, Number(i.lvl) || 0)) })) })) };
     if (Array.isArray(x.header)) p.header = x.header.filter((r) => r && typeof r.label === 'string').map((r) => ({ label: S(r.label, 80), value: S(r.value, 2000) }));
     if (x.place) p.place = { title: (S(x.place.title, 120) || '').replace(/^KDE SME$/i, '') || 'DOPLŇUJÚCE INFORMÁCIE', text: S(x.place.text), photos: arr(x.place.photos).map(normMedia).filter(Boolean) };
     p.people = arr(x.people).filter((q) => q && typeof q === 'object').map((q) => ({ id: S(q.id) || rid('p'), name: S(q.name, 80), age: S(String(q.age == null ? '' : q.age), 10),
@@ -331,6 +335,7 @@
     const out = JSON.parse(JSON.stringify(theirsNewer ? theirs : mine));
     const other = theirsNewer ? mine : theirs;              // (out is a copy – never compare it with ===)
     const gone = Object.assign({}, other.gone || {}, out.gone || {}); out.gone = gone;
+    if (other.concept && (!out.concept || (other.concept.m || 0) > (out.concept.m || 0))) out.concept = JSON.parse(JSON.stringify(other.concept));   // Koncept: newer wins
     const days = new Map(out.days.map((d) => [d.id, d]));
     for (const od of other.days) {
       const d = days.get(od.id);
