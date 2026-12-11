@@ -1522,6 +1522,21 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     setTimeout(() => inp.focus(), 50);
   }
 
+  // first run: where to log in (Nextcloud, AI) – once per device; Mapy.com is preset
+  async function welcomeSplash() {
+    let seen = false; try { seen = !!(await Host.prefGet({ key: 'welcome' })) || !!localStorage.getItem('rd.welcome'); } catch (_) {}
+    if (seen || ncAcc.server || (prefs.ai && prefs.ai.key) || document.querySelector('#dlg:not([hidden])')) return;
+    const done = () => { try { localStorage.setItem('rd.welcome', '1'); } catch (_) {} Host.prefSet({ key: 'welcome', value: Date.now() }).catch(() => {}); };
+    const row = (icon, t, d, btn, fn) => h('div', { class: 'wl-row' }, h('div', { class: 'wl-ic' }, ico(icon)), h('div', { class: 'wl-t' }, h('b', {}, t), h('p', { class: 'note-s' }, d)), h('button', { onclick: () => { done(); closeDialog(); fn(); } }, btn));
+    done();   // once – also when closed with ×
+    dialog('Vitajte v Rundown Companion', h('div', { class: 'welcome' },
+      h('p', {}, 'Pred prvou prácou sa oplatí prihlásiť do služieb, s ktorými aplikácia spolupracuje. Všetko sa dá zmeniť neskôr v Nastaveniach; heslá a kľúče ostávajú zašifrované v tomto zariadení.'),
+      row('cloud', 'Nextcloud', 'Fotky a súbory epizód, synchronizácia a záloha knižníc.', 'Prihlásiť', () => ncSetup()),
+      row('spark', 'AI na scenáre', 'Vytvoriť cez AI, Scenár lite – kľúč pre Google Gemini, Groq alebo inú AI.', 'Zadať kľúč', () => openSettings('ai')),
+      row('route', 'Mapy.com', 'Trasy a časy presunov v dispozíciách – kľúč je prednastavený.', 'Nastavenia', () => openSettings()),
+      h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: () => { done(); closeDialog(); } }, 'Začať'))));
+  }
+
   // login: server, user, password – remembered on this device
   function ncSetup(after) {
     const srv = h('input', { value: ncAcc.server, placeholder: 'https://cloud.vasa-firma.sk', style: 'width:100%' });
@@ -4208,6 +4223,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     let data = null;
     try { data = await Host.load(); } catch (e) { toast('Načítanie zlyhalo: ' + e.message); }
     start(data);
+    setTimeout(welcomeSplash, 1200);
     // iPhone/iPad: tell about a new version (installed with Sideloadly); the Mac app updates itself
     if (Host.kind === 'ios' && window.RD_APP) setTimeout(() => iosCheckUpdate(false), 4000);
   })();

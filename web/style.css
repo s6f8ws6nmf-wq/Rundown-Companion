@@ -935,3 +935,6 @@ iframe.darc-view{width:100%;height:min(70vh,700px);border:1px solid var(--line);
 .pres-ppl { display: flex; flex-wrap: wrap; gap: 4px 14px; }
 .pres-ppl .chk { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; }
 .pv-frame.pres { aspect-ratio: 16 / 9; height: auto; }
+.welcome .wl-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line, #e5e7eb); }
+.welcome .wl-ic { width: 36px; height: 36px; border-radius: 10px; background: var(--soft, #f1f2f6); display: flex; align-items: center; justify-content: center; flex: none; }
+.welcome .wl-t { flex: 1; min-width: 0; } .welcome .wl-t p { margin: 2px 0 0; }
