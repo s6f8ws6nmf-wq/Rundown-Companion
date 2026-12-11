@@ -1,0 +1,97 @@
+// Castingová prezentácia – slides 16:9 like the casting PDFs (grey background, navy bar with italic title, photos, characters with play buttons).
+// RDPres.html(p) → HTML for the PDF (Mac printToPDF with slides:true, page 13.333 × 7.5 in = 1280 × 720 CSS px), RDPres.defaults(p) → starting slides.
+(function (root, factory) {
+  const m = factory(root.RD || (typeof require === 'function' ? require('./model.js') : null));
+  if (typeof module === 'object' && module.exports) module.exports = m; else root.RDPres = m;
+})(typeof self !== 'undefined' ? self : this, function (RD) {
+  const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const rid = (p) => (RD && RD.rid ? RD.rid(p) : p + Math.random().toString(36).slice(2, 12));
+  const col = (p) => (p && /^#[0-9a-f]{6}$/i.test(p.presColor || '') ? p.presColor : RD && RD.themeColor ? RD.themeColor(p) : '#3B4D6B');
+  const src = (m) => (m ? (/^data:image\//.test(m.url) ? m.url : m.thumb || m.url) : '') || '';
+  const rich = (t) => { t = String(t || ''); if (!/<[a-z]/i.test(t)) return esc(t).replace(/\n/g, '<br>'); return RD && RD.cleanHtml ? RD.cleanHtml(t) : t; };
+  const PLAY = '<svg viewBox="0 0 34 24" width="34" height="24"><rect width="34" height="24" rx="6" fill="#E53935"/><path d="M13.5 7.2Q13.5 6 14.6 6.6L21.6 11.2Q22.6 12 21.6 12.8L14.6 17.4Q13.5 18 13.5 16.8Z" fill="#fff"/></svg>';
+  const KINDS = { title: 'Úvodná snímka', text: 'Text a fotky', people: 'Postavy', photos: 'Fotogaléria' };
+
+  function defaults(p) {
+    const pl = (p.place && p.place.photos) || [];
+    const name = p.title || 'Nová epizóda';
+    return [
+      { id: rid('s'), kind: 'title', title: name.toUpperCase(), text: '', link: '', photos: pl.slice(0, 1), people: [] },
+      { id: rid('s'), kind: 'text', title: 'O PODNIKU', text: (p.place && p.place.text) || '', link: '', photos: pl.slice(1, 5), people: [] },
+      { id: rid('s'), kind: 'people', title: 'POSTAVY', text: '', link: '', photos: [], people: [] },
+      { id: rid('s'), kind: 'photos', title: 'FOTOGALÉRIA', text: '', link: '', photos: [], people: [] },
+    ];
+  }
+  // photo collage in a box: layouts by count
+  function grid(ph, w, h) {
+    const n = Math.min(ph.length, 9); if (!n) return '';
+    const im = (m, x, y, ww, hh) => `<div class="ph" style="left:${x}px;top:${y}px;width:${ww}px;height:${hh}px"><img src="${esc(src(m))}"></div>`;
+    const g = 8, out = [];
+    if (n === 1) out.push(im(ph[0], 0, 0, w, h));
+    else if (n === 2) { const a = (h - g) / 2; out.push(im(ph[0], 0, 0, w, a), im(ph[1], 0, a + g, w, a)); }
+    else if (n === 3) { const a = Math.round(w * 0.58), b = w - a - g, c = (h - g) / 2; out.push(im(ph[0], 0, 0, a, h), im(ph[1], a + g, 0, b, c), im(ph[2], a + g, c + g, b, c)); }
+    else {
+      const cols = n <= 4 ? 2 : n <= 6 ? 3 : 3, rows = Math.ceil(n / cols), cw = (w - g * (cols - 1)) / cols, rh = (h - g * (rows - 1)) / rows;
+      for (let i = 0; i < n; i++) { const r = Math.floor(i / cols), c = i % cols, last = r === rows - 1, inRow = last ? n - r * cols : cols, ww = (w - g * (inRow - 1)) / inRow;
+        out.push(im(ph[i], c * ((last ? ww : cw) + g), r * (rh + g), last ? ww : cw, rh)); }
+    }
+    return `<div class="grid" style="width:${w}px;height:${h}px">${out.join('')}</div>`;
+  }
+  function person(q, w) {
+    const vids = (q.videos || []).slice(0, 2).map((v) => `<a class="play" href="${esc(v.url)}">${PLAY}</a>`).join('');
+    const ph = q.photo ? `<img src="${esc(q.photo)}">` : '';
+    return `<div class="per${q.absent ? ' abs' : ''}" style="width:${w}px"><div class="pph">${ph}${q.absent ? '<span class="x"></span>' : ''}<div class="plays">${vids}</div></div>
+      <div class="pn">${esc(q.name)}${q.age ? ` (${esc(q.age)})` : ''}</div>${q.role ? `<div class="pr">${esc(q.role)}</div>` : ''}
+      <div class="pd">${rich(q.desc)}</div>${q.story ? `<div class="red">${esc(RD && RD.htmlToText ? RD.htmlToText(q.story) : q.story)}</div>` : ''}${q.absent ? '<div class="red">NEBUDE ÚČINKOVAŤ</div>' : ''}</div>`;
+  }
+  function html(p, opts) {
+    opts = opts || {};
+    const P = p.pres && p.pres.slides && p.pres.slides.length ? p.pres : { slides: defaults(p) };
+    const C = col(p), sub = P.sub || p.title || p.show || '';
+    const wm = esc((p.show || '').toUpperCase());
+    const pages = [];
+    const head = (t, w) => `<div class="sub">${esc(sub)}</div><div class="bar" style="width:${w || 1232}px">${esc(t)}</div>`;
+    for (const sl of P.slides) {
+      if (opts.only && sl.id !== opts.only) continue;
+      if (sl.kind === 'title') {
+        const m = sl.photos[0];
+        pages.push(`${head(sl.title)}<div class="hero">${m ? `<img src="${esc(src(m))}">` : ''}${sl.link ? `<a class="yt" href="${esc(sl.link)}">${PLAY}</a>` : ''}</div>${sl.text ? `<div class="cap">${rich(sl.text)}</div>` : ''}`);
+      } else if (sl.kind === 'text') {
+        const has = sl.photos.length;
+        pages.push(`${head(sl.title, has ? 700 : 1232)}<div class="txt" style="width:${has ? 700 : 1232}px">${rich(sl.text)}</div>${has ? `<div class="right">${grid(sl.photos, 516, 616)}</div>` : ''}${sl.link ? `<a class="all" href="${esc(sl.link)}">VIAC</a>` : ''}`);
+      } else if (sl.kind === 'people') {
+        const ids = sl.people && sl.people.length ? sl.people : null;
+        const list = (ids ? ids.map((id) => p.people.find((q) => q.id === id)).filter(Boolean) : p.people.filter((q) => !q.host)).filter((q) => q.name);
+        const per = 4, chunks = []; for (let i = 0; i < list.length; i += per) chunks.push(list.slice(i, i + per));
+        if (!chunks.length) chunks.push([]);
+        chunks.forEach((ch) => pages.push(`${head(sl.title)}<div class="ppl">${ch.map((q) => person(q, 290)).join('')}</div>${sl.text ? `<div class="cap">${rich(sl.text)}</div>` : ''}`));
+      } else {
+        pages.push(`${head(sl.title)}<div class="gal">${grid(sl.photos, 1232, sl.link ? 560 : 616)}</div>${sl.link ? `<a class="all" href="${esc(sl.link)}">VŠETKY FOTKY</a>` : ''}`);
+      }
+    }
+    const css = `@page{size:1280px 720px;margin:0}*{box-sizing:border-box}html,body{margin:0;padding:0}
+body{font-family:Helvetica,Arial,'Liberation Sans',sans-serif;color:#222;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.s{position:relative;width:1280px;height:720px;overflow:hidden;page-break-after:always;break-after:page;background:linear-gradient(180deg,#e9eaed 0%,#cfd2d8 100%)}
+.s:last-child{page-break-after:auto;break-after:auto}
+.wm{position:absolute;left:0;right:0;top:250px;text-align:center;font:italic 900 230px/1 Helvetica,Arial,sans-serif;color:rgba(255,255,255,.28);letter-spacing:-4px;white-space:nowrap;transform:skewX(-8deg)}
+.sub{position:absolute;left:24px;top:14px;font-size:15px;color:#333}
+.bar{position:absolute;left:24px;top:36px;height:40px;background:${C};color:#fff;font:italic 30px/40px Helvetica,Arial,sans-serif;padding:0 8px;text-transform:uppercase;white-space:nowrap;overflow:hidden}
+.hero{position:absolute;left:24px;top:86px;width:1232px;height:600px;overflow:hidden}.hero img{width:100%;height:100%;object-fit:cover}
+.yt{position:absolute;left:20px;top:20px}.yt svg{width:68px;height:48px}
+.cap{position:absolute;left:24px;bottom:12px;right:24px;font-size:12px;color:#333}
+.txt{position:absolute;left:24px;top:92px;height:600px;overflow:hidden;font-size:13.5px;line-height:1.45;text-align:justify;columns:auto}
+.txt p{margin:0 0 9px}.right{position:absolute;left:740px;top:36px}
+.grid{position:relative}.ph{position:absolute;overflow:hidden;background:#bbb}.ph img{width:100%;height:100%;object-fit:cover;display:block}
+.gal{position:absolute;left:24px;top:86px}
+.all{position:absolute;right:24px;bottom:18px;background:${C};color:#fff;text-decoration:none;font:italic 26px/40px Helvetica,Arial,sans-serif;padding:0 14px}
+.ppl{position:absolute;left:24px;top:90px;right:24px;display:flex;gap:24px}
+.per{font-size:10.5px;line-height:1.38}.pph{position:relative;height:200px;overflow:hidden;background:#c4c7cd}.pph img{width:100%;height:100%;object-fit:cover;display:block}
+.abs .pph img{filter:grayscale(1)}.x{position:absolute;inset:0;background:linear-gradient(45deg,transparent 47%,rgba(229,57,53,.85) 47%,rgba(229,57,53,.85) 53%,transparent 53%),linear-gradient(-45deg,transparent 47%,rgba(229,57,53,.85) 47%,rgba(229,57,53,.85) 53%,transparent 53%)}
+.plays{position:absolute;left:8px;bottom:8px;display:flex;gap:4px}.play svg{display:block}
+.pn{font:italic 19px/1.2 Helvetica,Arial,sans-serif;color:#333;margin-top:6px}.pr{font-style:italic;font-size:11px;color:#555;margin-bottom:4px}
+.pd{max-height:330px;overflow:hidden;color:#333}.pd p{margin:0 0 4px}.red{color:#D23A2A;font-weight:bold;margin-top:8px}
+@media screen{body{zoom:var(--z,1);background:#888}.s{margin-bottom:10px}}`;
+    return `<!DOCTYPE html><html lang="sk"><head><meta charset="utf-8"><title>${esc(p.title || 'Prezentácia')}</title><style>${css}</style></head><body>${pages.map((x) => `<div class="s"><div class="wm">${wm}</div>${x}</div>`).join('')}</body></html>`;
+  }
+  return { html, defaults, KINDS };
+});

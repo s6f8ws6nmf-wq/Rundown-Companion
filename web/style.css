@@ -929,3 +929,9 @@ iframe.darc-view{width:100%;height:min(70vh,700px);border:1px solid var(--line);
 .cbar .btns{margin-top:6px}
 .pv-frame.sm{height:min(56vh,900px)}
 .ai-raw{max-height:30vh;overflow:auto;font-size:11.5px;white-space:pre-wrap;background:var(--soft);padding:8px;border-radius:8px}
+/* Castingová prezentácia */
+.pres-n { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; height: 24px; border-radius: 12px; background: var(--acc, #6A5AE0); color: #fff; font-size: 12px; font-weight: 600; }
+.pres .csec-h select { max-width: 150px; }
+.pres-ppl { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.pres-ppl .chk { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; }
+.pv-frame.pres { aspect-ratio: 16 / 9; height: auto; }

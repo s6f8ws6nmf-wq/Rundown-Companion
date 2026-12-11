@@ -221,7 +221,7 @@
   // modules in the top bar: each one has its own menu in the sidebar
   const MODS = [['cast', 'Casting', 'user', 'Casting – postavy, adresár postáv'], ['scen', 'Scenár', 'film', 'Scenár – úvod, postavy, dni a scény'], ['prod', 'Produkcia', 'route', 'Produkcia – dispozície, štáb, lokácie, výpisy'], ['arc', 'Archív', 'archive', 'Archív – postavy, relácie, dispozície']];
   let mod = (() => { try { return localStorage.getItem('rd.mod') || 'scen'; } catch (_) { return 'scen'; } })();
-  const modOf = (v) => v === 'dispo' || v === 'lists' ? 'prod' : v === 'people' && (mod === 'cast' || mod === 'scen') ? mod : v === 'projects' ? mod : 'scen';
+  const modOf = (v) => v === 'dispo' || v === 'lists' ? 'prod' : v === 'pres' ? 'cast' : v === 'people' && (mod === 'cast' || mod === 'scen') ? mod : v === 'projects' ? mod : 'scen';
   const keepMod = () => { try { localStorage.setItem('rd.mod', mod); } catch (_) {} };
   function drawMods() {
     const nav = $('mods'); if (!nav) return;
@@ -249,6 +249,10 @@
     if (mod === 'cast') {
       box.append(h('button', { class: 'sv' + (view === 'people' ? ' on' : ''), title: 'Postavy tohto scenára', onclick: () => go('people') }, ico('user', `Postavy v scenári (${doc.people.length})`)));
       box.append(h('button', { class: 'sv', title: 'Všetky postavy relácie s fotkou a videami – uložené v iCloude / Nextcloude', onclick: () => openDir('people') }, ico('box', 'Adresár postáv')));
+      box.append(h('button', { class: 'sv' + (view === 'pres' ? ' on' : ''), title: 'Castingová prezentácia – snímky 16:9, PDF do 10 MB', onclick: () => go('pres') }, ico('photo', 'Prezentácia')));
+      const sl = presOf().slides;
+      if (sl.length) box.append(h('div', { class: 'souts' }, sl.map((x, i) => h('div', { class: 'so', title: x.title, onclick: () => { go('pres'); setTimeout(() => { const el = document.getElementById('sl-' + x.id); if (el) { el.scrollIntoView({ block: 'start' }); el.classList.add('flash'); } }, 60); } },
+        h('span', { class: 'dot' }), `${i + 1}. ${x.title || RDPres.KINDS[x.kind]}`))));
     }
     if (mod === 'prod') {
       {
@@ -424,6 +428,96 @@
     box.addEventListener('drop', (e) => { const f = imageFiles(e.dataTransfer); if (!f.length) return; e.preventDefault(); e.stopPropagation(); addPhotoFiles(f, `Koncept_${sec.title}`, (out) => { sec.photos.push(...out); ccommit(); draw(); }); });
     draw();
     return box;
+  }
+  // ---------- Castingová prezentácia (module Casting): slides 16:9, PDF ≤ 10 MB (web/pres.js) ----------
+  function presOf() {
+    if (!doc.pres) doc.pres = { m: 0, sub: '', slides: window.RDPres ? RDPres.defaults(doc) : [] };
+    return doc.pres;
+  }
+  const pcommit = () => { doc.pres.m = Date.now(); commit(doc, { side: false }); };
+  const presName = () => RD.fileBase(doc) + '_prezentacia';
+  function presPreview(only) {
+    const html = RDPres.html(doc, { only });
+    const wrap = h('div', { class: 'pv-wrap' });
+    dialog(only ? 'Náhľad snímky' : 'Náhľad prezentácie', h('div', {}, h('div', { class: 'pv-bar' }, h('button', { onclick: () => { closeDialog(); presExport(); } }, ico('export', 'Uložiť PDF'))), wrap), true); icons($('dlgBody'));
+    (async () => {
+      if (Host.renderPdf && Host.kind === 'mac') {
+        try {
+          const b64 = await Host.renderPdf({ html, slides: true, maxMB: 10 });
+          const bin = atob(b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+          wrap.innerHTML = ''; wrap.append(h('p', { class: 'note-s' }, `PDF ${(u.length / 1048576).toFixed(1)} MB`), h('iframe', { class: 'pv-frame', src: URL.createObjectURL(new Blob([u], { type: 'application/pdf' })) })); return;
+        } catch (_) {}
+      }
+      wrap.innerHTML = ''; const fr = h('iframe', { class: 'pv-frame pres' }); fr.onload = () => { try { fr.contentDocument.documentElement.style.setProperty('--z', String(Math.min(1, (fr.clientWidth - 20) / 1280))); } catch (_) {} }; fr.srcdoc = html; wrap.append(fr);
+    })();
+  }
+  async function presExport() {
+    try { await Host.exportPdf({ html: RDPres.html(doc), name: presName() + '.pdf', slides: true, maxMB: 10 }); toast('Prezentácia je uložená (PDF do 10 MB).'); }
+    catch (e) { toast('Export zlyhal: ' + e.message); }
+  }
+  function viewPres() {
+    const P = presOf();
+    const page = h('div', { class: 'page pres' });
+    const sub = h('input', { value: P.sub, placeholder: doc.title || 'napr. REŠTAURÁCIA PRI PIECKE / STARÉ HORY', oninput: (e) => { P.sub = e.target.value; pcommit(); } });
+    page.append(h('div', { class: 'card cbar' },
+      h('div', { class: 'cbar-t' }, h('h3', {}, 'Castingová prezentácia'), h('p', { class: 'note-s' }, 'Snímky 16:9 ako castingové PDF – postavy sa berú z Postáv v scenári (fotka, vek, rola, popis, videá). Farba = farba prezentácií knižnice.')),
+      h('div', { class: 'btns' },
+        h('button', { onclick: () => presPreview() }, ico('eye', 'Náhľad')),
+        h('button', { class: 'pri', onclick: presExport }, ico('export', 'PDF do 10 MB')))),
+      h('div', { class: 'card' }, h('div', { class: 'grid2' }, h('label', {}, 'Riadok nad názvom'), sub)));
+    P.slides.forEach((sl, i) => page.append(presSlide(sl, i)));
+    page.append(h('div', { class: 'btns' }, Object.entries(RDPres.KINDS).map(([k, lab]) => h('button', { class: 'sadd', onclick: () => {
+      P.slides.push({ id: RD.rid('s'), kind: k, title: k === 'people' ? 'POSTAVY' : k === 'photos' ? 'FOTOGALÉRIA' : '', text: '', link: '', photos: [], people: [] }); pcommit(); render();
+    } }, ico('plus', lab)))));
+    return page;
+  }
+  function presSlide(sl, i) {
+    const P = doc.pres;
+    const photos = h('div', { class: 'cphotos' });
+    const drawPh = () => {
+      photos.innerHTML = '';
+      sl.photos.forEach((m, k) => photos.append(h('div', { class: 'cph' }, h('img', { src: m.thumb || m.url, alt: '' }),
+        h('button', { class: 'ib', title: 'Odstrániť fotku', onclick: () => { sl.photos.splice(k, 1); pcommit(); drawPh(); } }, ico('x')))));
+      icons(photos);
+    };
+    const addPh = (files) => addPhotoFiles(files, `Prezentacia_${sl.title}`, (out) => { sl.photos.push(...out); pcommit(); drawPh(); });
+    const pick = h('input', { type: 'file', accept: 'image/*', multiple: true, hidden: true, onchange: () => { addPh([...pick.files]); pick.value = ''; } });
+    const kind = h('select', { onchange: () => { sl.kind = kind.value; pcommit(); render(); } }, Object.entries(RDPres.KINDS).map(([k, lab]) => h('option', { value: k, selected: k === sl.kind }, lab)));
+    const title = h('input', { class: 'ctitle', value: sl.title, placeholder: 'NADPIS SNÍMKY', oninput: (e) => { sl.title = e.target.value; pcommit(); } });
+    const move = (d) => { const j = i + d; if (j < 0 || j >= P.slides.length) return; P.slides.splice(i, 1); P.slides.splice(j, 0, sl); pcommit(); render(); };
+    const body = h('div', { class: 'grid2' });
+    if (sl.kind !== 'photos') {
+      const ta = h('textarea', { rows: sl.kind === 'text' ? '8' : '2', placeholder: sl.kind === 'text' ? 'Text snímky (odseky oddeľte prázdnym riadkom)' : 'Popis pod snímkou (nepovinné)', style: 'width:100%;font:inherit' });
+      ta.value = RD.htmlToText ? RD.htmlToText(sl.text) : sl.text; ta.addEventListener('input', () => { sl.text = ta.value; pcommit(); });
+      body.append(h('label', {}, 'Text'), ta);
+    }
+    if (sl.kind === 'people') {
+      const sel = new Set(sl.people);
+      const box = h('div', { class: 'pres-ppl' }, doc.people.filter((q) => q.name).map((q) => h('label', { class: 'chk' },
+        h('input', { type: 'checkbox', checked: !sl.people.length ? !q.host : sel.has(q.id), onchange: (e) => {
+          const cur = new Set(sl.people.length ? sl.people : doc.people.filter((x) => x.name && !x.host).map((x) => x.id));
+          if (e.target.checked) cur.add(q.id); else cur.delete(q.id);
+          sl.people = doc.people.filter((x) => cur.has(x.id)).map((x) => x.id); pcommit();
+        } }), ` ${q.name}${q.absent ? ' (neúčinkuje)' : ''}`)));
+      body.append(h('label', {}, 'Postavy'), doc.people.length ? box : h('p', { class: 'note-s' }, 'Zatiaľ žiadne postavy – pridajte ich v Casting › Postavy v scenári.'));
+    }
+    if (sl.kind !== 'people') {
+      body.append(h('label', {}, sl.kind === 'title' ? 'Video (odkaz)' : sl.kind === 'photos' ? 'Všetky fotky (odkaz)' : 'Odkaz'),
+        h('input', { value: sl.link, placeholder: 'https://…', style: 'width:100%', oninput: (e) => { sl.link = e.target.value.trim(); pcommit(); } }));
+      body.append(h('label', {}, 'Fotky'), h('div', {}, photos, h('button', { onclick: () => pick.click() }, ico('photo', 'Pridať fotky')),
+        (ncUserMode() || doc.nextcloud.url) ? h('button', { onclick: () => openNextcloud({ name: 'Prezentacia', onPhotos: (l) => { sl.photos.push(...l); pcommit(); drawPh(); } }) }, ico('cloud', 'Z Nextcloudu')) : null));
+    }
+    const card = h('div', { class: 'card csec', id: 'sl-' + sl.id },
+      h('div', { class: 'csec-h' }, h('span', { class: 'pres-n' }, String(i + 1)), title, kind,
+        h('button', { class: 'ib', title: 'Náhľad snímky', onclick: () => presPreview(sl.id) }, ico('eye')),
+        h('button', { class: 'ib', title: 'Posunúť vyššie', onclick: () => move(-1) }, ico('up')),
+        h('button', { class: 'ib', title: 'Posunúť nižšie', onclick: () => move(1) }, ico('down')),
+        h('button', { class: 'ib', title: 'Odstrániť snímku', onclick: () => { snapshot(); P.slides.splice(i, 1); pcommit(); render(); toast('Snímka je odstránená.', { label: 'Vrátiť', fn: undo }); } }, ico('trash'))),
+      body, pick);
+    card.addEventListener('dragover', (e) => { if (hasImageFiles(e.dataTransfer)) e.preventDefault(); });
+    card.addEventListener('drop', (e) => { const f = imageFiles(e.dataTransfer); if (!f.length || sl.kind === 'people') return; e.preventDefault(); e.stopPropagation(); addPh(f); });
+    drawPh();
+    return card;
   }
   // ---------- AI: Skopírovať pre AI (clipboard) / Vytvoriť cez AI (API in the app) ----------
   const conceptText = () => (doc.concept ? doc.concept.sections.map((s) => {
@@ -618,6 +712,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     if (view === 'head') m.append(viewHead());
     else if (view === 'people') m.append(viewPeople());
     else if (view === 'concept') m.append(viewConcept());
+    else if (view === 'pres') m.append(viewPres());
     else if (view === 'dispo') m.append(viewDispo());
     else if (view === 'lists') m.append(viewLists());
     else if (view === 'projects') m.append(viewProjects());
@@ -3531,6 +3626,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
   }
   // Náhľad: the PDF of the scenario – or of the dispozície when they are open – without saving anything
   async function openPreview() {
+    if (view === 'pres') return presPreview();
     const dispo = view === 'dispo' && window.RDDisp;
     const html = dispo ? RDDisp.html(doc) : window.RDPrint.html(doc, {});
     const base = dispo ? RDDisp.fileBase(doc) : RD.fileBase(doc);

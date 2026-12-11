@@ -177,3 +177,10 @@ macOS 11.7 Big Sur → Electron 32.3.3. iPhone/iPad iOS 16+, sideload cez Sidelo
   „Vytvoriť cez AI“ → `RD.fromText` → náhľad → Schváliť / Prerobiť (PREDOŠLÝ NÁVRH + pripomienky). Tlačidlo Claude v lište skryté (Koncept › Skopírovať pre AI). Scenár lite `openLite` (AI JSON {id:[body]} alebo `liteQuick`),
   ipc `rd:saveBeside` (nový priečinok v 01 Rundown). Mapy.com kľúč prednastavený (`MAPY_KEY`, repo je súkromné).
   POZOR: repo je súkromné → aktualizácie v appke (raw.githubusercontent / releases/latest) bez prihlásenia nefungujú – treba verejný repozitár na vydania alebo token.
+- PDF: `makePdf(html, watermark, footer, maxMB=15, slides)` – opakuje `makePdfOnce` so zmenšením fotiek, kým nie je pod limitom; `dayFooters` (pdf-lib) dopíše „DEŇ n názov“ k číslu strany
+  podľa neviditeľných odkazov `https://rd.day/?l=` v hlavičkách dní (print.js `.rdm`). iOS to zatiaľ nemá.
+- Nextcloud priečinok epizódy: `doc.nextcloud.dir`, predvolene `ncDefDir()` = /Rundown Companion/Podklady/<RELÁCIA>/<názov> (vytvorí `ncMkdirs` cez MKCOL pri prvom nahratí);
+  nový scenár → `ncEpisodeSplash` (Vytvoriť a použiť / Vybrať existujúci / Neskôr).
+- Castingová prezentácia (Casting › Prezentácia, view 'pres'): `p.pres {m, sub, slides[{id, kind title|text|people|photos, title, text, link, photos, people}]}` (model + merge podľa `pres.m`),
+  `web/pres.js` (`RDPres.html/defaults/KINDS`) – snímky 1280×720 CSS px, farba `presColor`, vodoznak = relácia, postavy po 4 na snímku (fotka, play = videá, NEBUDE ÚČINKOVAŤ).
+  PDF: `Host.renderPdf/exportPdf({slides:true, maxMB:10})` → main.js printToPDF 13,333 × 7,5 in bez hlavičky/päty. iOS PDFMaker zatiaľ tlačí A4.
