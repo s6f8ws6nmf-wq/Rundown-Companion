@@ -11,7 +11,10 @@
     "pack:mac": "node scripts/pack.js"
   },
   "devDependencies": {
-    "electron": "32.3.3",
-    "@electron/packager": "18.3.6"
+    "@electron/packager": "18.3.6",
+    "electron": "32.3.3"
+  },
+  "dependencies": {
+    "pdf-lib": "^1.17.1"
   }
 }

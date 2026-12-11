@@ -190,21 +190,70 @@ ipcMain.handle('rd:exportFile', async (e, { name, base64, text }) => {
   return true;
 });
 // A4 PDF from print HTML (header text red on top, footer text + STRANA x z y at the bottom)
-async function makePdf(html, watermark, footer) {
+// PDFs stay under the limit (15 MB; casting 10 MB): when bigger, the photos are re-sampled smaller and the PDF is made again
+async function makePdf(html, watermark, footer, maxMB) {
+  const lim = (maxMB || 15) * 1048576;
+  let pdf = await makePdfOnce(html, watermark, footer, null);
+  for (const q of [[1400, 0.72], [1000, 0.62], [700, 0.55], [500, 0.5]]) { if (pdf.length <= lim) break; pdf = await makePdfOnce(html, watermark, footer, q); }
+  return pdf;
+}
+async function makePdfOnce(html, watermark, footer, shrink) {
   const tmp = path.join(os.tmpdir(), 'rdc-print-' + Date.now() + '-' + Math.random().toString(36).slice(2) + '.html');
   fs.writeFileSync(tmp, html);
   const pw = new BrowserWindow({ show: false, webPreferences: { offscreen: false } });
   try {
     await pw.loadFile(tmp);
     await new Promise((r) => setTimeout(r, 400));
+    if (shrink) await pw.webContents.executeJavaScript(`(async () => { const [max, q] = ${JSON.stringify(shrink)};
+      for (const im of [...document.images]) { try { if (!im.complete) await new Promise((r) => { im.onload = im.onerror = r; });
+        const s = Math.min(1, max / Math.max(im.naturalWidth, im.naturalHeight)); if (!im.naturalWidth) continue;
+        const c = document.createElement('canvas'); c.width = Math.round(im.naturalWidth * s); c.height = Math.round(im.naturalHeight * s);
+        c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); im.src = c.toDataURL('image/jpeg', q); await new Promise((r) => { if (im.complete) r(); else im.onload = r; }); } catch (_) {} } })()`);
     const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;');
     return await pw.webContents.printToPDF({
       pageSize: 'A4', printBackground: true, displayHeaderFooter: true, preferCSSPageSize: false,
       margins: { top: 0.55, bottom: 0.55, left: 0.39, right: 0.39 },
       headerTemplate: `<div style="width:100%;font-family:Arial,Helvetica;font-size:8px;font-weight:bold;color:#B01C1C;padding-left:10mm">${esc(watermark)}</div>`,
       footerTemplate: `<div style="width:100%;font-family:Arial,Helvetica;font-size:8px;color:#888;padding:0 10mm;display:flex;justify-content:space-between;gap:10mm"><span>${esc(footer)}</span><span style="white-space:nowrap">STRANA <span class="pageNumber"></span> z <span class="totalPages"></span></span></div>`,
-    });
+    }).then((pdf) => dayFooters(pdf));
   } finally { pw.destroy(); fs.unlink(tmp, () => {}); }
+}
+// „DEŇ n názov“ next to the page number: the day headers carry tiny links https://rd.day/?l=<label> (print.js) → which page starts which day;
+// the labels are printed once by Chromium (one page per label, transparent) and drawn onto the pages with pdf-lib; the marker links are removed.
+async function dayFooters(pdf) {
+  let PDFLib; try { PDFLib = require('pdf-lib'); } catch (_) { return pdf; }
+  try {
+    const { PDFDocument, PDFName, PDFString, PDFHexString } = PDFLib;
+    const d = await PDFDocument.load(pdf);
+    const pages = d.getPages(), at = [];
+    let cur = '';
+    for (const pg of pages) {
+      const annots = pg.node.Annots(); let first = '';
+      if (annots) {
+        for (let i = annots.size() - 1; i >= 0; i--) {
+          const a = d.context.lookup(annots.get(i)); const A = a && a.get(PDFName.of('A')); const act = A && d.context.lookup(A);
+          const u = act && act.get(PDFName.of('URI')); const uri = u instanceof PDFString || u instanceof PDFHexString ? u.decodeText() : '';
+          if (/^https:\/\/rd\.day\/\?l=/.test(uri)) { if (!first) first = decodeURIComponent(uri.split('?l=')[1] || '');   // the last day header on the page (annotations are in page order)
+            annots.remove(i); }
+        }
+      }
+      // a page that starts a day keeps the day it starts with if the header is near the top; otherwise the day from before
+      if (first) { cur = first; }
+      at.push(cur);
+    }
+    const labels = [...new Set(at.filter(Boolean))]; if (!labels.length) return pdf;
+    const { width, height } = pages[0].getSize();
+    const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;');
+    const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><style>@page{size:A4;margin:0}html,body{margin:0;background:transparent}.p{position:relative;width:210mm;height:296.5mm;page-break-after:always;overflow:hidden}.l{position:absolute;right:31mm;bottom:4.6mm;font:bold 8px Arial,Helvetica;color:#888;white-space:nowrap}</style></head><body>${labels.map((l) => `<div class="p"><div class="l">${esc(l)}</div></div>`).join('')}</body></html>`;
+    const tmp = path.join(os.tmpdir(), 'rdc-days-' + Date.now() + '.html'); fs.writeFileSync(tmp, html);
+    const w = new BrowserWindow({ show: false });
+    let lab;
+    try { await w.loadFile(tmp); lab = await w.webContents.printToPDF({ pageSize: 'A4', printBackground: false, margins: { top: 0, bottom: 0, left: 0, right: 0 } }); } finally { w.destroy(); fs.unlink(tmp, () => {}); }
+    const L = await PDFDocument.load(lab);
+    const emb = await d.embedPdf(L, labels.map((_, i) => i));
+    pages.forEach((pg, i) => { const k = labels.indexOf(at[i]); if (k >= 0) pg.drawPage(emb[k], { x: 0, y: 0, width, height }); });
+    return Buffer.from(await d.save());
+  } catch (err) { console.error('dayFooters', err); return pdf; }
 }
 // PDF as base64 without a dialog (online dispozície → Nextcloud)
 // the dispozície as a PDF in the scenario folder (always the current one)
@@ -216,11 +265,11 @@ ipcMain.handle('rd:dispoPdfBeside', (e, { base64, title }) => {
   fs.writeFileSync(tmp, Buffer.from(String(base64 || ''), 'base64')); fs.renameSync(tmp, f);
   backupSoon(); return name;
 });
-ipcMain.handle('rd:renderPdf', async (e, { html, watermark, footer }) => Buffer.from(await makePdf(html, watermark, footer)).toString('base64'));
-ipcMain.handle('rd:exportPdf', async (e, { html, name, watermark, footer }) => {
+ipcMain.handle('rd:renderPdf', async (e, { html, watermark, footer, maxMB }) => Buffer.from(await makePdf(html, watermark, footer, maxMB)).toString('base64'));
+ipcMain.handle('rd:exportPdf', async (e, { html, name, watermark, footer, maxMB }) => {
   const st = stOf(e);
   {
-    const pdf = await makePdf(html, watermark, footer);
+    const pdf = await makePdf(html, watermark, footer, maxMB);
     const def = path.join(st && st.file ? path.dirname(st.file) : projectsDir(), name);
     const r = process.env.RDC_EXPORT_DIR ? { filePath: path.join(process.env.RDC_EXPORT_DIR, name) } : await dialog.showSaveDialog(st.win, { defaultPath: def, title: 'Uložiť PDF', filters: [{ name: 'PDF', extensions: ['pdf'] }] });
     if (r.canceled || !r.filePath) return false;
