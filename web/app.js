@@ -1377,7 +1377,11 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     const ext = (/\.([a-z0-9]+)$/i.exec(file.name) || [, 'jpg'])[1].toLowerCase();
     const stamp = new Date().toISOString().replace(/\D/g, '').slice(0, 14);
     const safe = (nameHint + '_' + stamp).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 80);
-    const dir = ncUserMode() ? (doc.nextcloud.dir || '/') : '/';
+    let dir = '/';
+    if (ncUserMode()) {
+      if (!doc.nextcloud.dir) { doc.nextcloud.dir = ncDefDir(); commit(doc); }
+      dir = doc.nextcloud.dir; await ncMkdirs(dir);
+    }
     const path = dir.replace(/\/$/, '') + '/' + `${safe}.${ext}`;
     const r = await ncReq(path, 'PUT', { headers: { 'Content-Type': file.type || 'application/octet-stream' }, base64: Host.b64(new Uint8Array(await file.arrayBuffer())) });
     if (r.status === 401 || r.status === 403) throw new Error(ncUserMode() ? 'nemáte právo zapisovať do priečinka projektu' : 'zdieľanie nepovoľuje nahrávanie (v Nextcloude zapnite „Povoliť nahrávanie a úpravy“)');
@@ -1385,6 +1389,42 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     const it = { name: path.split('/').pop(), path, folder: false };
     if (ncUserMode()) { const s = await ncStat(path).catch(() => null); if (s) it.fileid = s.fileid; }
     return ncLink(it, true);
+  }
+
+  // default folder of a scenario's files: /Rundown Companion/Podklady/<RELÁCIA>/<názov>
+  const ncSafeSeg = (x) => String(x || '').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
+  function ncDefDir(title) {
+    return '/Rundown Companion/Podklady/' + (ncSafeSeg(doc.show) || 'Bez relácie') + '/' + (ncSafeSeg(title != null ? title : doc.title) || 'Nový scenár');
+  }
+  const ncMade = new Set();
+  async function ncMkdirs(dir) {
+    const segs = dir.split('/').filter(Boolean); let cur = '';
+    for (const s of segs) {
+      cur += '/' + s; if (ncMade.has(cur)) continue;
+      const r = await ncReq(cur + '/', 'MKCOL');
+      if (!(r.status === 201 || r.status === 405 || (r.status >= 200 && r.status < 300))) throw new Error('priečinok sa nedá vytvoriť (' + r.status + ')');
+      ncMade.add(cur);
+    }
+  }
+  // new episode: choose / create the Nextcloud folder for its files
+  function ncEpisodeSplash() {
+    if (!ncUserMode() || doc.nextcloud.dir) return;
+    const inp = h('input', { value: ncDefDir(doc.title || ''), style: 'width:100%' });
+    const msg = h('p', { class: 'note-s' });
+    dialog('Priečinok epizódy v Nextcloude', h('div', {},
+      h('p', { class: 'note-s' }, 'Sem sa budú nahrávať fotky a súbory tejto epizódy a tu sa otvorí prehliadač Nextcloudu. Priečinok sa vytvorí, ak ešte neexistuje.'),
+      inp, msg,
+      h('div', { class: 'btns' },
+        h('button', { class: 'pri', onclick: async () => {
+          const d = '/' + inp.value.split('/').map((x) => x.trim()).filter(Boolean).join('/');
+          if (d === '/') { msg.textContent = 'Zadajte priečinok.'; return; }
+          msg.textContent = 'Vytváram…'; msg.className = 'note-s';
+          try { await ncMkdirs(d); } catch (e) { msg.textContent = 'Nextcloud: ' + e.message; msg.className = 'err'; return; }
+          doc.nextcloud.dir = d; commit(doc); closeDialog(); toast('Priečinok epizódy: ' + d);
+        } }, 'Vytvoriť a použiť'),
+        h('button', { onclick: () => { closeDialog(); openNextcloud({ name: doc.title || 'subor' }); toast('Prejdite do priečinka a kliknite na „Priečinok projektu“.'); } }, 'Vybrať existujúci'),
+        h('button', { onclick: closeDialog }, 'Neskôr'))));
+    setTimeout(() => inp.focus(), 50);
   }
 
   // login: server, user, password – remembered on this device
@@ -3191,6 +3231,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     start({ text: '', isNew: true, show });
     rememberShow(show);
     go('head'); toast(`Nový scenár v knižnici ${show}.`);
+    setTimeout(ncEpisodeSplash, 400);
   }
 
   // ---------- archive of past episodes: a panel on the right, always at hand ----------
