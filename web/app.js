@@ -1867,7 +1867,9 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     }, 800);
   }
   const dirList = (k) => { const out = [...dir.lib[k]]; for (const x of dir.all[k]) if (!out.some((y) => y.id === x.id)) out.push(x); return out.map((x) => Object.assign({}, x, { keep: dir.all[k].some((y) => y.id === x.id) })); };
-  const dirClean = (k, it) => k === 'people' ? { id: it.id, name: it.name || '', age: it.age || '', role: it.role || '', desc: it.desc || '', story: it.story || '', hear: it.hear || '', photo: it.photo || '', videos: (it.videos || []).map((v) => ({ id: v.id, kind: 'video', url: v.url, title: v.title || '' })), host: !!it.host, minor: !!it.minor, m: Date.now() } : k === 'crew' ? { id: it.id, role: it.role || '', name: it.name || '', phone: it.phone || '', email: it.email || '', m: Date.now() } : { id: it.id, name: it.name || '', addr: it.addr || '', m: Date.now() };
+  const dirClean = (k, it) => k === 'people' ? { id: it.id, name: it.name || '', age: it.age || '', role: it.role || '', desc: it.desc || '', story: it.story || '', hear: it.hear || '', src: it.host ? '' : it.src || dirSrcOf(it.id) || doc.title || '', photo: it.photo || '', videos: (it.videos || []).map((v) => ({ id: v.id, kind: 'video', url: v.url, title: v.title || '' })), host: !!it.host, minor: !!it.minor, m: Date.now() } : k === 'crew' ? { id: it.id, role: it.role || '', name: it.name || '', phone: it.phone || '', email: it.email || '', m: Date.now() } : { id: it.id, name: it.name || '', addr: it.addr || '', m: Date.now() };
+  // where a character comes from (podnik / epizóda = title of the scenario it was saved from)
+  const dirSrcOf = (id) => { for (const L of [dir.lib && dir.lib.people, dir.all && dir.all.people]) { const x = (L || []).find((y) => y.id === id); if (x && x.src) return x.src; } return ''; };
   // store an edited item into the library directory (and into „zapamätať“ when it is there)
   function dirPut(k, it) {
     const clean = dirClean(k, it);
@@ -2381,7 +2383,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     const applyFilter = () => {
       const q = fnorm(fq.trim()); let n = 0, all = 0;
       for (const row of body.querySelectorAll('.drowN')) {
-        const t = fnorm([...row.querySelectorAll('input')].filter((i) => i.type !== 'checkbox').map((i) => i.value).join(' '));
+        const t = fnorm([...row.querySelectorAll('input')].filter((i) => i.type !== 'checkbox').map((i) => i.value).join(' ') + ' ' + (row.dataset.src || ''));
         row.hidden = !!q && !t.includes(q); all++; if (!row.hidden) n++;
       }
       fcount.textContent = q ? `Nájdené: ${n} z ${all}` : '';
@@ -2390,10 +2392,13 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     const addNew = (k, item, label) => h('button', { class: 'dir-add', onclick: () => { fresh[k].unshift(item()); fq = ''; search.querySelector('input').value = ''; draw(); setTimeout(() => { const n = body.querySelector(`.card[data-k="${k}"] .drowN input:not([type=checkbox])`); if (n) n.focus(); }, 30); } }, ico('plus', label));
     // characters: photo (click = change), name, role, age, short description, „zapamätať“ = all libraries
     const drawPeople = () => {
-      const L = listOf('people'), box = h('div', { class: 'dlist' });
+      const gk = (x) => (x.host ? ' ' : x.src || '\uffff');
+      const L = listOf('people').slice().sort((a, b) => gk(a).localeCompare(gk(b), 'sk', { numeric: true })), box = h('div', { class: 'dlist' });
+      let grp = null;
       L.forEach((it) => {
+        if (L.some((x) => x.src) && gk(it) !== grp) { grp = gk(it); box.append(h('div', { class: 'dgrp' }, ico(it.host ? 'user' : 'home'), it.host ? 'Moderátor' : it.src || 'Bez podniku')); }
         const ph = h('button', { class: 'dph', title: 'Fotka – kliknite pre zmenu', onclick: () => pickPhotos((l) => { it.photo = l[0].thumb; dirPut('people', it); for (const q of doc.people) if (q.id === it.id) { q.photo = it.photo; commit(doc, { side: false }); } draw(); }, 'postava_' + it.name) }, h('img', { src: it.photo || RD.AVATAR }));
-        box.append(h('div', { class: 'drowN dppl', style: 'grid-template-columns:44px 1fr 1fr 60px auto auto' }, ph,
+        box.append(h('div', { class: 'drowN dppl', 'data-src': it.src || '', style: 'grid-template-columns:44px 1fr 1fr 60px auto auto' }, ph,
           h('input', { value: it.name || '', placeholder: 'meno', oninput: (e) => { it.name = e.target.value; dirPut('people', it); } }),
           h('input', { value: it.role || '', placeholder: it.minor ? 'vedľajšia postava' : 'rola', oninput: (e) => { it.role = e.target.value; dirPut('people', it); } }),
           h('input', { value: it.age || '', placeholder: 'vek', oninput: (e) => { it.age = e.target.value; dirPut('people', it); } }),
