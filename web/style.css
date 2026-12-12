@@ -977,3 +977,15 @@ iframe.darc-view{width:100%;height:min(70vh,700px);border:1px solid var(--line);
 .pc-path{max-width:46vw}
 .csec-h{display:flex;align-items:center;gap:8px}
 .csec-h .ctitle{flex:1;min-width:0}
+/* Projekty: nič nesmie vyjsť za okraj okna */
+.proj-wrap{grid-template-columns:220px minmax(0,1fr)}
+.proj-right{min-width:0}
+.proj-libh{min-width:0}
+.proj-libh h3{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1 1 140px}
+.proj-libh button{flex:none;white-space:nowrap}
+.proj-card{min-width:0;flex-wrap:wrap;row-gap:8px}
+.proj-card .pc-t{flex:1 1 220px;min-width:0}
+.proj-card .pc-t b,.proj-card .pc-t small{display:block;overflow:hidden;text-overflow:ellipsis}
+.proj-card>button,.proj-card>.ib,.proj-card>.arc-log{flex:none;white-space:nowrap}
+.pc-path{max-width:100%}
+@media (max-width:900px){ .proj-wrap{grid-template-columns:minmax(0,1fr)} .proj-libs{flex-direction:row;flex-wrap:wrap} .proj-libs .sv{width:auto} }
