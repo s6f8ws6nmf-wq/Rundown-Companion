@@ -489,32 +489,78 @@
     catch (e) { toast('Export zlyhal: ' + e.message); }
   }
   const SL_TITLE = { people: 'POSTAVY', photos: 'FOTOGALÉRIA', info: 'ZÁKLADNÉ ÚDAJE' };
-  // finished presentation (PDF) → one slide per page: the page as a picture (shown 1:1 in the preview and in the export) + its text (title, searchable)
+  // finished presentation (PDF) → one slide per page; every page is cut into its pictures (photos) and its text; all the artifacts (original PDF,
+  // pages, cut photos) are saved into the chosen Nextcloud „home folder“, the slides link to them
   async function presImportPdf() {
+    let home = null;
+    if (ncUserMode()) {
+      home = await ncPickFolder('Domovský priečinok prezentácie – sem sa uložia všetky obrázky a súbory', (doc.nextcloud && doc.nextcloud.dir) || ncRoot || '/');
+      if (!home) return;
+    } else if (!confirm('Nie ste prihlásený do Nextcloudu – fotky z PDF sa uložia iba v scenári (nie v priečinku). Pokračovať?\n\nPrihlásenie: Nastavenia › Súbory a cloud › Nextcloud.')) return;
     const pick = h('input', { type: 'file', accept: '.pdf,application/pdf', hidden: true });
     pick.addEventListener('change', async () => {
       const file = pick.files[0]; pick.remove(); if (!file) return;
       try {
         toast('Čítam prezentáciu…');
         const lib = await window.RDImport.loadPdfjs();
-        const pdf = await lib.getDocument({ data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false }).promise;
-        const P = presOf(), made = [];
+        const buf = await file.arrayBuffer();
+        const pdf = await lib.getDocument({ data: new Uint8Array(buf.slice(0)), isEvalSupported: false }).promise;
+        const P = presOf(), made = [], base = ncSafeSeg(file.name.replace(/\.pdf$/i, '')) || 'Prezentacia';
+        const up = async (blob, name) => { if (!home) return ''; try { return await ncUpload(new File([blob], name + '.jpg', { type: blob.type || 'image/jpeg' }), name, home); } catch (e) { toast('Nextcloud: ' + e.message); return ''; } };
+        const toBlob = (cv, q) => new Promise((r) => cv.toBlob(r, 'image/jpeg', q));
+        if (home) { try { await ncUpload(new File([buf], file.name, { type: 'application/pdf' }), base + '_povodne', home); } catch (e) { toast('Originál PDF sa nenahral: ' + e.message); } }
+        const OP = lib.OPS; let nPh = 0;
         for (let n = 1; n <= pdf.numPages; n++) {
           toast(`Prezentácia – strana ${n} z ${pdf.numPages}…`);
-          const pg = await pdf.getPage(n), v0 = pg.getViewport({ scale: 1 }), sc = 1280 / v0.width, vp = pg.getViewport({ scale: sc });
+          const pg = await pdf.getPage(n), v0 = pg.getViewport({ scale: 1 }), sc = 2560 / v0.width, vp = pg.getViewport({ scale: sc });
           const cv = document.createElement('canvas'); cv.width = Math.round(vp.width); cv.height = Math.round(vp.height);
           const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height);
           await pg.render({ canvasContext: cx, viewport: vp }).promise;
-          const tc = await pg.getTextContent(); const lines = []; let line = '', ly = null;
-          for (const it of tc.items) { const y = it.transform ? Math.round(it.transform[5]) : 0; if (ly !== null && Math.abs(y - ly) > 2) { if (line.trim()) lines.push(line.trim()); line = ''; } line += it.str; ly = y; }
-          if (line.trim()) lines.push(line.trim());
-          made.push({ id: RD.rid('s'), kind: 'image', title: (lines[0] || `Snímka ${n}`).slice(0, 120), text: lines.slice(1).join('\n').slice(0, 20000), link: '', people: [],
-            photos: [{ id: RD.rid('m'), kind: 'photo', url: '', thumb: cv.toDataURL('image/jpeg', 0.8), title: `strana ${n}`, w: cv.width, h: cv.height }] });
+          // where the pictures lie on the page (position of every painted image)
+          const ol = await pg.getOperatorList(); const boxes = []; let ctm = [1, 0, 0, 1, 0, 0]; const st = [];
+          for (let i = 0; i < ol.fnArray.length; i++) {
+            const fn = ol.fnArray[i], ar = ol.argsArray[i];
+            if (fn === OP.save) st.push(ctm.slice()); else if (fn === OP.restore) ctm = st.pop() || [1, 0, 0, 1, 0, 0];
+            else if (fn === OP.transform) ctm = lib.Util.transform(ctm, ar);
+            else if (fn === OP.paintImageXObject || fn === OP.paintInlineImageXObject || fn === OP.paintJpegXObject) {
+              const m = lib.Util.transform(vp.transform, ctm), pts = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([x, y]) => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]]);
+              const x0 = Math.max(0, Math.min(...pts.map((q) => q[0]))), y0 = Math.max(0, Math.min(...pts.map((q) => q[1]))), x1 = Math.min(cv.width, Math.max(...pts.map((q) => q[0]))), y1 = Math.min(cv.height, Math.max(...pts.map((q) => q[1])));
+              const w = x1 - x0, hh = y1 - y0;
+              if (w >= 120 && hh >= 120 && w * hh < cv.width * cv.height * 0.92) boxes.push({ x: x0, y: y0, w, h: hh });
+            }
+          }
+          const uniq = []; for (const b of boxes) if (!uniq.some((u) => Math.abs(u.x - b.x) < 12 && Math.abs(u.y - b.y) < 12 && Math.abs(u.w - b.w) < 24 && Math.abs(u.h - b.h) < 24)) uniq.push(b);
+          const top = uniq.sort((a, b) => b.w * b.h - a.w * a.h).slice(0, 9).sort((a, b) => (Math.round(a.y / 60) - Math.round(b.y / 60)) || a.x - b.x);
+          // text of the page: the biggest line = title, the rest = text
+          const tc = await pg.getTextContent(); const L = []; let cur = null;
+          for (const it of tc.items) { if (!it.str || !it.transform) continue; const y = Math.round(it.transform[5]), ht = it.height || Math.abs(it.transform[3]) || 0;
+            if (cur && Math.abs(y - cur.y) <= 2) { cur.t += it.str; cur.ht = Math.max(cur.ht, ht); } else { cur = { y, t: it.str, ht }; L.push(cur); } }
+          const lines = L.map((q) => ({ t: q.t.trim(), ht: q.ht })).filter((q) => q.t);
+          const mx = Math.max(0, ...lines.map((q) => q.ht)), ti = lines.findIndex((q) => q.ht >= mx * 0.9);
+          const title = ti >= 0 ? lines[ti].t : '', rest = lines.filter((_, i) => i !== ti).map((q) => q.t);
+          const pnum = String(n).padStart(2, '0');
+          const pageBlob = await toBlob((() => { const c = document.createElement('canvas'); c.width = 1280; c.height = Math.round(1280 * cv.height / cv.width); c.getContext('2d').drawImage(cv, 0, 0, c.width, c.height); return c; })(), 0.85);
+          await up(pageBlob, `${base}_strana_${pnum}`);
+          const photos = [];
+          for (const [k, b] of top.entries()) {
+            const c = document.createElement('canvas'), sx = Math.min(1, 1400 / b.w); c.width = Math.round(b.w * sx); c.height = Math.round(b.h * sx);
+            c.getContext('2d').drawImage(cv, b.x, b.y, b.w, b.h, 0, 0, c.width, c.height);
+            const blob = await toBlob(c, 0.88); nPh++;
+            const m = { id: RD.rid('m'), kind: 'photo', url: '', title: '', w: c.width, h: c.height };
+            const thumb = document.createElement('canvas'), ts = Math.min(1, 900 / c.width); thumb.width = Math.round(c.width * ts); thumb.height = Math.round(c.height * ts);
+            thumb.getContext('2d').drawImage(c, 0, 0, thumb.width, thumb.height); m.thumb = thumb.toDataURL('image/jpeg', 0.8);
+            m.url = await up(blob, `${base}_strana_${pnum}_foto_${k + 1}`);
+            photos.push(m);
+          }
+          const restTxt = rest.join('\n').slice(0, 20000);
+          if (!title && !restTxt && !photos.length) continue;      // prázdna strana
+          const kind = n === 1 ? 'title' : photos.length && restTxt.length < 120 ? 'photos' : 'text';
+          made.push({ id: RD.rid('s'), kind, title: (title || `Snímka ${n}`).slice(0, 120), text: kind === 'title' ? '' : restTxt, link: '', people: [], photos: kind === 'title' ? photos.slice(0, 1) : photos });
         }
         const replace = P.slides.length && confirm(`Nahradiť doterajšie snímky (${P.slides.length}) importovanou prezentáciou?\n\nOK = nahradiť (doterajšie sa dajú vrátiť cez ⌘Z)\nZrušiť = pridať nové na koniec`);
         if (replace) P.slides.length = 0;
         P.slides.push(...made); pcommit(); go('pres');
-        toast(`Prezentácia „${file.name}“ je rozdelená na ${made.length} snímok a ${replace ? 'nahradila doterajšie' : 'pridaná na koniec'}.`);
+        toast(`Prezentácia „${file.name}“: ${made.length} snímok, ${nPh} fotiek${home ? ' – uložené v ' + home : ''}.`);
       } catch (e) { toast('Import prezentácie zlyhal: ' + e.message); }
     });
     document.body.append(pick); pick.click();
@@ -1974,12 +2020,13 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
   function limiter(n) { let act = 0; const q = []; const next = () => { if (act >= n || !q.length) return; act++; const [fn, res, rej] = q.shift(); fn().then(res, rej).finally(() => { act--; next(); }); }; return (fn) => new Promise((res, rej) => { q.push([fn, res, rej]); next(); }); }
   const ncLimit = limiter(4);
   // upload a photo / video into the project folder, returns the link for the scenario
-  async function ncUpload(file, nameHint) {
+  async function ncUpload(file, nameHint, dirIn) {
     const ext = (/\.([a-z0-9]+)$/i.exec(file.name) || [, 'jpg'])[1].toLowerCase();
     const stamp = new Date().toISOString().replace(/\D/g, '').slice(0, 14);
     const safe = (nameHint + '_' + stamp).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 80);
     let dir = '/';
-    if (ncUserMode()) {
+    if (dirIn && ncUserMode()) { dir = dirIn; await ncMkdirs(dir); }
+    else if (ncUserMode()) {
       if (!doc.nextcloud.dir) { doc.nextcloud.dir = ncDefDir(); commit(doc); }
       dir = doc.nextcloud.dir; await ncMkdirs(dir);
     }
