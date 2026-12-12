@@ -1004,3 +1004,9 @@ body.arc-on #arcPanel .arc-list{display:grid;grid-template-columns:repeat(auto-f
 body.arc-on #arcPanel .arc-list>p,body.arc-on #arcPanel .arc-list>h3,body.arc-on #arcPanel .arc-list>.arc-grp,body.arc-on #arcPanel .arc-list>.arc-year{grid-column:1/-1}
 body.arc-on #arcPanel input[type=search]{max-width:720px}
 body.arc-on #arcPanel .arc-prev{max-width:1000px;margin:0 auto}
+/* hlavička: názov scenára preč, prepínač knižníc a moduly vyplnia celú šírku */
+#top .ttl{display:none}
+#libsw{margin-left:4px}
+#mods{flex:1;min-width:0}
+#top #mods button{flex:1;justify-content:center}
+#libsw>button .lsi{display:inline-flex;flex:none}#libsw>button .lsi svg{width:19px;height:19px;stroke-width:2}
