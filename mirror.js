@@ -9,8 +9,9 @@ const path = require('path');
 function createMirror({ getDirs, stateFile, trashDir, writeAtomic, mergeText, onStatus, onWrite }) {
   let state = {}; try { state = JSON.parse(fs.readFileSync(stateFile, 'utf8')) || {}; } catch (_) {}
   const saveState = () => { try { writeAtomic(stateFile, JSON.stringify(state)); } catch (_) {} };
-  const isOurs = (n) => /\.rundown$/i.test(n) || / – dispozície\.pdf$/i.test(n) || ['adresar.json', 'serie.json', 'dispozicie-archiv.json', 'archiv-epizody.json', 'kniznice.json'].includes(n);
-  const BIN = (rel) => /\.pdf$/i.test(rel);                  // the dispozície PDF next to a scenario: copied as bytes, no merge (newer wins)
+  const NEWDIR = /^(00 SYSTEM|01 LIBRARY|02 LOCATIONS|03 CREW|04 STARS)\//;
+  const isOurs = (n, rel) => (rel && NEWDIR.test(rel) && /\.(rundown|json|pdf|xlsx|docx|png|jpe?g)$/i.test(n)) || /\.rundown$/i.test(n) || / – dispozície\.pdf$/i.test(n) || ['adresar.json', 'serie.json', 'dispozicie-archiv.json', 'archiv-epizody.json', 'kniznice.json'].includes(n);
+  const BIN = (rel) => /\.(pdf|xlsx|docx|png|jpe?g)$/i.test(rel);                  // the dispozície PDF next to a scenario: copied as bytes, no merge (newer wins)
   const read = (f, rel) => (BIN(rel) ? fs.readFileSync(f) : fs.readFileSync(f, 'utf8'));
   const same = (x, y) => (Buffer.isBuffer(x) ? x.equals(y) : x === y);
   let status = { state: 'off', at: 0, msg: '', copied: 0, merged: 0, del: 0 };
@@ -22,8 +23,8 @@ function createMirror({ getDirs, stateFile, trashDir, writeAtomic, mergeText, on
       for (const x of l) {
         if (x.name.startsWith('.')) continue;
         const f = path.join(d, x.name), r = rel ? rel + '/' + x.name : x.name;
-        if (x.isDirectory()) { if (depth < 4) walk(f, r, depth + 1); }
-        else if (x.isFile() && isOurs(x.name)) { const s = fs.statSync(f); out.set(r, { file: f, sig: Math.round(s.mtimeMs) + ':' + s.size }); }
+        if (x.isDirectory()) { if (depth < 6) walk(f, r, depth + 1); }
+        else if (x.isFile() && isOurs(x.name, r)) { const s = fs.statSync(f); out.set(r, { file: f, sig: Math.round(s.mtimeMs) + ':' + s.size }); }
       }
     };
     walk(dir, '', 0); return out;

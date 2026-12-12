@@ -16,8 +16,10 @@ function createSync({ RD, fetch, getConf, getCreds, localRoot, stateFile, trashD
   let status = { state: 'off', at: 0, msg: '', up: 0, down: 0, merged: 0 };
   const emit = (s) => { status = Object.assign({}, status, s); if (onStatus) onStatus(status); };
 
-  const isOurs = (name) => /\.rundown$/i.test(name) || / – dispozície\.pdf$/i.test(name) || ['adresar.json', 'serie.json', 'dispozicie-archiv.json', 'archiv-epizody.json', 'kniznice.json'].includes(name);
-  const BIN = (rel) => /\.pdf$/i.test(rel);                  // the dispozície PDF next to a scenario: bytes, no merge (local wins)
+  // nová štruktúra (RUNDOWN APPS): všetko v 00–04 priečinkoch okrem skrytých súborov (exporty PDF/XLSX, CASTING, logá, library/locations/crew/stars.json)
+  const NEWDIR = /^(00 SYSTEM|01 LIBRARY|02 LOCATIONS|03 CREW|04 STARS)\//;
+  const isOurs = (name, rel) => (rel && NEWDIR.test(rel) && /\.(rundown|json|pdf|xlsx|docx|png|jpe?g)$/i.test(name)) || /\.rundown$/i.test(name) || / – dispozície\.pdf$/i.test(name) || ['adresar.json', 'serie.json', 'dispozicie-archiv.json', 'archiv-epizody.json', 'kniznice.json'].includes(name);
+  const BIN = (rel) => /\.(pdf|xlsx|docx|png|jpe?g)$/i.test(rel);                  // the dispozície PDF next to a scenario: bytes, no merge (local wins)
   const read = (f, rel) => (BIN(rel) ? fs.readFileSync(f) : fs.readFileSync(f, 'utf8'));
   const same = (x, y) => (Buffer.isBuffer(x) ? x.equals(y) : x === y);
   const enc = (p) => p.split('/').map(encodeURIComponent).join('/');
@@ -52,8 +54,8 @@ function createSync({ RD, fetch, getConf, getCreds, localRoot, stateFile, trashD
         if (rr === rel) continue;                                     // the folder itself
         const name = rr.split('/').pop();
         if (!name || name.startsWith('.')) continue;
-        if (/<(?:[\w-]+:)?collection\s*\/?>/.test(tag(x, 'resourcetype'))) { if (depth < 4) await walk(rr, depth + 1); }
-        else if (isOurs(name)) out.set(rr, { etag: tag(x, 'getetag').replace(/&quot;|"/g, '') });
+        if (/<(?:[\w-]+:)?collection\s*\/?>/.test(tag(x, 'resourcetype'))) { if (depth < 6) await walk(rr, depth + 1); }
+        else if (isOurs(name, rr)) out.set(rr, { etag: tag(x, 'getetag').replace(/&quot;|"/g, '') });
       }
     };
     await walk('', 0);
@@ -66,8 +68,8 @@ function createSync({ RD, fetch, getConf, getCreds, localRoot, stateFile, trashD
       for (const x of list) {
         if (x.name.startsWith('.')) continue;
         const f = path.join(d, x.name), r = rel ? rel + '/' + x.name : x.name;
-        if (x.isDirectory()) { if (!rel && skipTop.has(x.name)) continue; if (depth < 4) walk(f, r, depth + 1); }
-        else if (x.isFile() && isOurs(x.name)) { const s = fs.statSync(f); out.set(r, { file: f, sig: Math.round(s.mtimeMs) + ':' + s.size }); }
+        if (x.isDirectory()) { if (!rel && skipTop.has(x.name)) continue; if (depth < 6) walk(f, r, depth + 1); }
+        else if (x.isFile() && isOurs(x.name, r)) { const s = fs.statSync(f); out.set(r, { file: f, sig: Math.round(s.mtimeMs) + ':' + s.size }); }
       }
     };
     walk(dir, '', 0);
@@ -81,7 +83,7 @@ function createSync({ RD, fetch, getConf, getCreds, localRoot, stateFile, trashD
       return RD.serialize(RD.merge(a, b));
     }
     const a = JSON.parse(mine), b = JSON.parse(theirs);
-    if (/(^|\/)(serie|archiv-epizody|kniznice)\.json$/.test(rel)) return (a.m || 0) >= (b.m || 0) ? mine : theirs;   // seasons: newer list wins
+    if (/(^|\/)(serie|archiv-epizody|kniznice|library)\.json$/.test(rel)) return (a.m || 0) >= (b.m || 0) ? mine : theirs;   // seasons: newer list wins
     if (/(^|\/)dispozicie-archiv\.json$/.test(rel)) {                   // archive of dispozície: union, the newer item wins
       const map = new Map((a.items || []).map((x) => [x.id, x]));
       for (const x of b.items || []) { const o = map.get(x.id); if (!o || (x.at || 0) > (o.at || 0)) map.set(x.id, x); }
@@ -150,7 +152,7 @@ function createSync({ RD, fetch, getConf, getCreds, localRoot, stateFile, trashD
   async function mkcols(D, p) { const parts = p.split('/').filter(Boolean); for (let i = 1; i <= parts.length; i++) await D.req('/' + parts.slice(0, i).join('/'), 'MKCOL'); }
 
   function pairs(conf) {
-    const root = '/' + String(conf.root || '/Rundown Companion').split('/').filter(Boolean).join('/');
+    const root = '/' + String(conf.root || '/RUNDOWN APPS').split('/').filter(Boolean).join('/');
     const libs = (conf.libs || []).filter((l) => l.remote && l.name);
     const out = [{ key: 'root:' + root, root: true, remote: root, local: localRoot(), skip: new Set(libs.map((l) => l.name)) }];
     for (const l of libs) out.push({ key: 'lib:' + l.remote, remote: '/' + l.remote.split('/').filter(Boolean).join('/'), local: path.join(localRoot(), l.name) });

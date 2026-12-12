@@ -229,6 +229,31 @@
     if (!nav.childElementCount) for (const [k, label, icon, tip] of MODS) nav.append(h('button', { 'data-mod': k, title: tip, onclick: () => setMod(k) }, ico(icon), h('span', {}, label)));
     for (const b of nav.children) b.classList.toggle('on', b.dataset.mod === mod);
   }
+  // prepínač knižníc (relácií) – vľavo od modulov, oddelený; knižnica určuje, v čom sa pracuje
+  let libMetas = {};
+  async function libRefresh() { try { const t = await Host.libTree(); libMetas = {}; for (const l of t) if (!l.archive) libMetas[l.name.toLowerCase()] = l; } catch (_) {} drawLibSw(); }
+  function drawLibSw() {
+    const box = $('libsw'), sep = $('libsep'); if (!box) return;
+    const on = !!Host.libTree; box.hidden = !on; if (sep) sep.hidden = !on; if (!on) return;
+    const cur = String(doc.show || '').trim(), m = (libMetas[cur.toLowerCase()] || {}).meta || {};
+    box.innerHTML = '';
+    box.append(h('button', { title: 'Knižnica (relácia) – určuje, v čom pracujete. Kliknite pre zmenu.', onclick: openLibPop },
+      m.logo ? h('img', { src: m.logo, alt: '' }) : h('i', { class: 'lsd', style: `background:${m.color || RD.themeColor(doc)}` }), h('span', {}, cur || 'Knižnica'), ico('down')));
+    icons(box);
+  }
+  async function openLibPop() {
+    await libRefresh(); const btn = $('libsw').firstChild; if (!btn) return;
+    document.querySelectorAll('.libpop').forEach((x) => x.remove());
+    const r = btn.getBoundingClientRect(), pop = h('div', { class: 'libpop', style: `left:${r.left}px;top:${r.bottom + 6}px` });
+    const close = () => { pop.remove(); document.removeEventListener('mousedown', away, true); };
+    const away = (e) => { if (!pop.contains(e.target) && !btn.contains(e.target)) close(); };
+    const cur = String(doc.show || '').trim().toLowerCase();
+    for (const l of Object.values(libMetas)) pop.append(h('button', { class: l.name.toLowerCase() === cur ? 'on' : '', onclick: () => { close(); libSel = l.name; try { localStorage.setItem('rd.lib', l.name); } catch (_) {} go('projects'); } },
+      l.meta && l.meta.logo ? h('img', { src: l.meta.logo, alt: '' }) : h('i', { class: 'lsd', style: `background:${(l.meta && l.meta.color) || '#888'}` }), `${l.name} (${l.files.length})`));
+    pop.append(h('hr'), h('button', { onclick: () => { close(); openLibSettings('', (nm) => { libSel = nm; go('projects'); libRefresh(); }); } }, ico('plus', 'Nová knižnica…')),
+      h('button', { onclick: () => { close(); go('projects'); } }, ico('folder', 'Prehliadač knižníc')));
+    document.body.append(pop); icons(pop); setTimeout(() => document.addEventListener('mousedown', away, true), 0);
+  }
   function setMod(k) {
     mod = k; keepMod();
     if (k === 'cast' && view !== 'people') return go('people');
@@ -240,11 +265,9 @@
   const renderSideSoon = () => { clearTimeout(sideT); sideT = setTimeout(renderSide, 250); };
   function renderSide() {
     const s = $('side'); const top = s.scrollTop; s.innerHTML = '';
-    if (Host.libTree) s.append(h('button', { class: 'libline' + (view === 'projects' ? ' on' : ''), title: 'Prehliadač projektov – knižnice (relácie) a ich scenáre', onclick: () => go('projects') },
-      ico('archive'), h('span', { class: 'ln' }, h('small', {}, 'KNIŽNICA'), h('b', {}, doc.show || 'Bez relácie')), h('span', { class: 'ep' }, RD.epCode(doc))));
     // the sidebar shows the menu of the module chosen in the top bar (Casting / Scenár / Produkcia / Archív)
     let sfold = {}; try { sfold = JSON.parse(localStorage.getItem('rd.sideFold') || '{}'); } catch (_) {}
-    drawMods();
+    drawMods(); drawLibSw();
     s.append(h('div', { class: 'smodh' }, (MODS.find((x) => x[0] === mod) || MODS[1])[1]));
     const box = h('div', { class: 'sgbox' }); s.append(box);
     if (mod === 'cast') {
@@ -2047,7 +2070,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
   const dir = { show: null, at: 0, lib: { crew: [], places: [], people: [], gone: {} }, all: { crew: [], places: [], people: [], gone: {} } };
   const dirShow = () => String(doc.show || '').toUpperCase() || '(BEZ RELÁCIE)';
   // folders: Rundown Companion / 01 Rundown (scenarios) · 02 Addressbook · 03 Archive · 04 System; old names are read as a fallback (iPhone, older copies)
-  const ADDR = '02 Addressbook/', SYS = '04 System/';
+  const ADDR = '02 Addressbook/', SYS = '00 SYSTEM/';   // jadro (main.js) číta aj starý „04 System“
   const dirOld = (scope) => scope === 'all' ? 'adresar.json' : dirShow().replace(/[\/\\:*?"<>|]+/g, '-').replace(/^\.+/, '').trim().slice(0, 80) + '/adresar.json';
   const dirFile = (scope) => ADDR + dirOld(scope);
   async function sharedGet(name, old) {
@@ -2806,13 +2829,27 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     const isNew = !show, L = Object.assign({}, libOf(show));
     const name = h('input', { placeholder: 'napr. HOTEL SK', value: show || '', style: 'width:100%' });
     const rows = LIBCOL.map(([k, n]) => h('div', { class: 'lib-col' }, h('b', {}, n), swatches(L[k] || (k === 'color' ? RD.themeColor({}) : L.color || RD.themeColor({})), (c) => { L[k] = c; })));
+    let others = [], logoData = '';
+    if (isNew && Host.libTree) { try { others = (await Host.libTree()).filter((x) => !x.archive); } catch (_) {} }
+    const stars = h('select', { style: 'width:100%' }, h('option', { value: '' }, 'Nenačítať (prázdny adresár stálych postáv)'), h('option', { value: '*' }, 'Zo všetkých knižníc'), others.map((x) => h('option', { value: x.name }, 'Z knižnice ' + x.name)));
+    const crew = h('input', { type: 'checkbox', checked: true });
+    const logoPrev = h('div', { class: 'cphotos' });
+    const logoIn = h('input', { type: 'file', accept: 'image/png,image/jpeg', hidden: true, onchange: async () => {
+      const f = logoIn.files[0]; if (!f) return;
+      const img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = URL.createObjectURL(f); }).catch(() => null); if (!img) { toast('Obrázok sa nepodarilo načítať.'); return; }
+      const sc = Math.min(1, 256 / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width * sc); c.height = Math.round(img.height * sc);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); logoData = c.toDataURL('image/png'); logoPrev.innerHTML = ''; logoPrev.append(h('div', { class: 'cph', style: 'width:80px;height:80px;background:#fff' }, h('img', { src: logoData, alt: '' })));
+    } });
     dialog(isNew ? 'Nová knižnica (relácia)' : 'Nastavenia knižnice – ' + show, h('div', {},
       isNew ? h('div', {}, h('label', { class: 'note-s' }, 'Názov relácie'), name) : null,
+      isNew ? h('div', {}, h('label', { class: 'note-s' }, 'Stále postavy – odkiaľ ich načítať'), stars,
+        h('label', { class: 'chk', style: 'margin-top:8px;display:block' }, crew, ' Načítať adresár štábu'),
+        h('label', { class: 'note-s', style: 'display:block;margin-top:8px' }, 'Logo relácie (nepovinné)'), h('div', {}, logoPrev, h('button', { type: 'button', onclick: () => logoIn.click() }, ico('photo', 'Vybrať logo')), logoIn)) : null,
       h('p', { class: 'note-s' }, 'Farby platia pre všetky scenáre tejto knižnice – hlavička scenára, dispozície a castingové prezentácie (PDF aj appka).'),
       rows,
       h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: async () => {
         const nm = (isNew ? name.value : show).trim().toUpperCase(); if (!nm) { name.focus(); return; }
-        try { if (isNew && Host.libCreate) await Host.libCreate({ name: nm }); } catch (e) { toast(e.message); return; }
+        try { if (isNew && Host.libCreate) await Host.libCreate({ name: nm, color: L.color || '', logo: logoData, stars: stars.value, crew: crew.checked }); } catch (e) { toast(e.message); return; }
         libSet.libs[libKey(nm)] = Object.assign({}, L, { m: Date.now() }); await libSave();
         if (libKey(doc.show) === libKey(nm) && applyLib(doc)) { commit(doc); render(); }
         closeDialog(); toast(isNew ? `Knižnica ${nm} je založená.` : 'Nastavenia knižnice sú uložené.'); if (onDone) onDone(nm);
@@ -3354,6 +3391,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
 
   // ---------- project browser: libraries (a show = a library) → scenarios (episodes) ----------
   let libSel = '', projQuery = '';
+  const arcLibs = new Set(), safeLib = (s) => String(s || '').trim() || 'Bez relácie';
   function trashScenario(it) {
     dialog('Vymazať scenár?', h('div', {}, h('p', {}, `„${it.title || it.name}“ sa presunie do Koša${WIN ? '' : ' na Macu'}. Odtiaľ ho môžete vrátiť; s Nextcloud synchronizáciou sa zmaže aj tam (do koša Nextcloudu).`),
       h('div', { class: 'btns' }, h('button', { class: 'pri danger', onclick: async () => { closeDialog(); try { await Host.trashScenario({ path: it.path }); toast('Scenár je v Koši.'); renderMain(); } catch (e) { toast(e.message); } } }, ico('trash', 'Vymazať')),
@@ -3498,7 +3536,6 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
         h('button', { onclick: () => openLibSettings('', (nm) => { libSel = nm; load(); }) }, ico('plus', 'Nová knižnica')),
         Host.libImport ? h('button', { title: 'Otvoriť knižnicu, ktorú vám niekto poslal (.rundownlib)', onclick: () => { const p = h('input', { type: 'file', accept: '.rundownlib', hidden: true }); p.addEventListener('change', () => { if (p.files[0]) receiveLibrary(p.files[0]); p.remove(); }); document.body.append(p); p.click(); } }, ico('import', 'Pridať prijatú knižnicu')) : null,
         h('button', { onclick: () => Host.libReveal({}) }, ico('folder', 'Vo Finderi')),
-        Host.tidyProjects ? h('button', { title: 'Zlúčiť duplicity a usporiadať priečinky 01–04', onclick: () => openTidy() }, ico('box', 'Upratať')) : null,
         h('button', { class: 'ib', title: 'Obnoviť – načítať knižnice a scenáre znova (napr. po zmene v inom zariadení)', onclick: () => { load(); toast('Knižnice sú obnovené.'); } }, ico('refresh')))),
       h('div', { class: 'proj-wrap' }, libs, h('div', { class: 'proj-right' }, h('div', { class: 'proj-tools' }, q, sortBox), files)));
     let tree = [];
@@ -3522,7 +3559,12 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
         !l.archive ? h('button', { class: 'ib', title: 'Nastavenia knižnice – farby scenárov, dispozícií a prezentácií', onclick: () => openLibSettings(l.name) }, ico('gear')) : null,
         !l.archive && Host.libRename ? h('button', { title: 'Premenovať knižnicu – zmení sa názov relácie vo všetkých jej scenároch', onclick: () => renameLib(l) }, ico('edit', 'Premenovať')) : null,
         l.path ? h('button', { onclick: () => Host.libReveal({ path: l.path }) }, ico('folder')) : null));
-      const shown = l.files.filter((it) => !projQuery || f([it.title, it.name, it.ep].join(' ')).includes(f(projQuery)));
+      if (l.archive) {      // archív: hľadať vo všetkých knižniciach alebo iba vo vybraných
+        const names = [...new Set(l.files.map((x) => safeLib(x.show)))].sort((a, b) => a.localeCompare(b, 'sk'));
+        files.append(h('div', { class: 'arc-chips' }, h('button', { type: 'button', class: arcLibs.size ? '' : 'on', onclick: () => { arcLibs.clear(); drawFiles(); } }, 'Všetky knižnice'),
+          names.map((n) => h('button', { type: 'button', class: arcLibs.has(n) ? 'on' : '', onclick: () => { if (arcLibs.has(n)) arcLibs.delete(n); else arcLibs.add(n); drawFiles(); } }, n))));
+      }
+      const shown = l.files.filter((it) => (!l.archive || !arcLibs.size || arcLibs.has(safeLib(it.show))) && (!projQuery || f([it.title, it.name, it.ep].join(' ')).includes(f(projQuery))));
       const sk = projSort.k, dir = projSort.desc ? -1 : 1;
       const epN = (it) => (Number(it.season) || 0) * 1000 + (Number(it.episode) || 0);
       shown.sort((a, b) => dir * (sk === 'name' ? String(a.title || a.name).localeCompare(String(b.title || b.name), 'sk', { numeric: true })
@@ -3531,7 +3573,8 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       for (const it of shown) files.append(h('div', { class: 'proj-card' + (it.current ? ' cur' : ''), onclick: () => openScenario(it),
         draggable: !l.archive && Host.scenarioSetShow ? 'true' : null, ondragstart: (e) => { dragIt = it; e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', it.title || it.name); } catch (_) {} }, ondragend: () => { dragIt = null; } },
         h('div', { class: 'pc-ep' }, it.ep || ''),
-        h('div', { class: 'pc-t' }, h('b', {}, it.title || it.name), h('small', {}, `${it.days} dní · ${it.scenes} scén · ${new Date(it.mtime).toLocaleDateString('sk-SK')}${it.logs ? ' · logy z výroby' : ''}`)),
+        h('div', { class: 'pc-t' }, h('b', {}, it.title || it.name), h('small', {}, `${it.days} dní · ${it.scenes} scén · ${new Date(it.mtime).toLocaleDateString('sk-SK')}${it.logs ? ' · logy z výroby' : ''}`), it.path && Host.libReveal ? h('span', { class: 'pc-path', title: it.path }, it.path) : null),
+        it.path && Host.libReveal ? h('button', { class: 'ib pc-arc', title: 'Ukázať súbor na disku – tam ho môžete upraviť alebo zmazať', onclick: (e) => { e.stopPropagation(); Host.libReveal({ path: it.path }); } }, ico('folder')) : '',
         it.current ? h('span', { class: 'arc-log', style: 'background:var(--acc)' }, 'otvorený') : h('button', { onclick: (e) => { e.stopPropagation(); openScenario(it); } }, 'Otvoriť'),
         !l.archive && Host.scenarioSetShow ? h('button', { class: 'ib pc-arc', title: 'Presunúť do inej knižnice (relácie) – dá sa aj potiahnuť kartu na knižnicu vľavo', onclick: (e) => { e.stopPropagation(); moveDlg(it, l); } }, ico('move')) : '',
         Host.versions ? h('button', { class: 'ib pc-arc', title: 'Verzie – aktuálna a staršie', onclick: (e) => { e.stopPropagation(); openVersions(it); } }, ico('clock')) : '',
@@ -4460,6 +4503,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     prefs.vimeoKey = VIMEO_TOKEN;
     try { const g = await Host.prefGet({ key: 'mapy' }); if (g) { prefs.mapyKey = g.key || ''; prefs.mapyUse = g.use || 'mapy'; } else prefs.mapyUse = 'mapy'; RDDisp.setMapyKey(prefs.mapyUse === 'mapy' ? (prefs.mapyKey || MAPY_KEY) : ''); } catch (_) {}
     try { const t = await Host.prefGet({ key: 'theme' }); if (t) applyTheme(t); } catch (_) {}
+    if (Host.libTree) libRefresh();
     try { const t = await Host.prefGet({ key: 'start' }); if (t) prefs.start = t; } catch (_) {}
     try { const c = await Host.prefGet({ key: 'blockColors' }); if (c) { prefs.blockColors = c; applyBlockColors(c); } } catch (_) {}
     try { if (localStorage.getItem('rd.arcOn') && innerWidth > 1100) toggleArc(true); } catch (_) {}
