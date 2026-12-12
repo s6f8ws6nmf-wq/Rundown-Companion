@@ -733,12 +733,20 @@ ipcMain.handle('rd:archiveOpen', (e, { path: f }) => { if (inProjects(f)) openFi
 
 // ---------- files ----------
 async function openDialog(win) {
-  const r = await dialog.showOpenDialog(win, { defaultPath: projectsDir(), properties: ['openFile', 'multiSelections'], filters: [{ name: 'Scenár alebo knižnica', extensions: ['rundown', 'rundownlib', 'json', 'txt'] }] });
+  const r = await dialog.showOpenDialog(win, { defaultPath: projectsDir(), properties: ['openFile', 'multiSelections'], filters: [{ name: 'Scenár alebo knižnica', extensions: ['rundown', 'rundownlib', 'json', 'txt', 'bak'] }] });
   if (!r.canceled) for (const f of r.filePaths) openFile(f);
 }
 function openFile(f) {
   if (new RegExp('\\.' + LIBEXT + '$', 'i').test(f)) { if (!BrowserWindow.getAllWindows().length) newWindow(); openLibFile(f); return; }
   for (const st of wins.values()) if (st.file === f) { st.win.show(); st.win.focus(); return; }
+  if (/\.bak$/i.test(f)) {               // záloha (.rundown.bak) → obnoví sa ako scenár v knižnici (originál ostáva)
+    try {
+      const p = RD.normalize(fs.readFileSync(f, 'utf8'));
+      const known = rundownFiles(projectsDir(), 0).find((q) => { try { return RD.normalize(fs.readFileSync(q, 'utf8')).id === p.id; } catch (_) { return false; } });
+      if (known) { f = known; }
+      else { const out = path.join(uniqueDir(path.join(runDir(p.show || 'Bez relácie'), folderName(p.title, f))), RD.fileBase(p).replace(/_\d{8}_\d{4}$/, '') + '.rundown'); fs.mkdirSync(path.dirname(out), { recursive: true }); fs.writeFileSync(out, RD.serialize(p)); f = out; }
+    } catch (e) { dialog.showErrorBox('Súbor sa nedá otvoriť', e.message); return; }
+  }
   if (/\.txt$/i.test(f)) {                // text from Claude → new scenario
     try {
       const p = RD.fromText(fs.readFileSync(f, 'utf8')).project;
@@ -1401,6 +1409,45 @@ async function importLib(buf, w) {
   buildMenu();
   return { name, path: dir, added, merged };
 }
+// ---------- import of scenarios from files / a folder (.rundown, .rundown.bak, .bak) – copies only, the originals stay where they are ----------
+function collectScen(p, out, depth) {
+  let st; try { st = fs.statSync(p); } catch (_) { return; }
+  if (st.isDirectory()) { if (depth > 6) return; let l = []; try { l = fs.readdirSync(p); } catch (_) {} for (const n of l) if (!n.startsWith('.')) collectScen(path.join(p, n), out, depth + 1); return; }
+  if (st.size > 40 * 1024 * 1024 || !/\.(rundown|bak)$/i.test(p)) return;
+  try { out.push({ name: path.basename(p), text: fs.readFileSync(p, 'utf8'), mtime: st.mtimeMs }); } catch (_) {}
+}
+ipcMain.handle('rd:scenPick', async (e) => {
+  const w = BrowserWindow.fromWebContents(e.sender);
+  const r = await dialog.showOpenDialog(w, { title: 'Vyberte scenáre alebo priečinok (.rundown, .rundown.bak, .bak)', properties: ['openFile', 'openDirectory', 'multiSelections'], filters: [{ name: 'Scenáre', extensions: ['rundown', 'bak'] }] });
+  if (r.canceled) return null;
+  const out = []; for (const p of r.filePaths) collectScen(p, out, 0);
+  return out;
+});
+ipcMain.handle('rd:scenAdd', (e, { items }) => {
+  const byId = new Map();
+  for (const f of rundownFiles(projectsDir(), 0)) if (!isArchived(f) && !isSystem(f)) { try { byId.set(RD.normalize(fs.readFileSync(f, 'utf8')).id, f); } catch (_) {} }
+  const res = [];
+  for (const it of Array.isArray(items) ? items : []) {
+    try {
+      const p = RD.normalize(String(it.text || ''));
+      const have = byId.get(p.id);
+      if (have) {
+        const mine = RD.normalize(fs.readFileSync(have, 'utf8'));
+        writeAtomic(have, RD.serialize(RD.merge(mine, p)));
+        for (const st of wins.values()) if (st.file === have) st.lastWrite = 0;
+        res.push({ ok: true, merged: true, path: have }); continue;
+      }
+      const base = safeName(it.base) || 'Scenar';
+      const dir = uniqueDir(path.join(runDir(p.show || 'Bez relácie'), safeName(it.folder) || base));
+      fs.mkdirSync(dir, { recursive: true });
+      const out = path.join(dir, base + '.rundown');
+      fs.writeFileSync(out, RD.serialize(p)); byId.set(p.id, out);
+      res.push({ ok: true, merged: false, path: out });
+    } catch (err) { res.push({ ok: false, error: err.message }); }
+  }
+  buildMenu();
+  return res;
+});
 ipcMain.handle('rd:libImport', async (e, { base64 }) => importLib(Buffer.from(base64, 'base64'), BrowserWindow.fromWebContents(e.sender)));
 async function openLibFile(f) {
   const w = mainWin();

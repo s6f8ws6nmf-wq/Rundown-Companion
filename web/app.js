@@ -3536,6 +3536,49 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     const year = (m.s && m.s.year) || (dated ? dated.slice(0, 4) : '') || (it.mtime ? String(new Date(it.mtime).getFullYear()) : '');
     return { s: m.s, name, place, year, code: se || ep ? `S${z(se) || 'xx'}E${z(ep) || 'xx'}` : '', epn: parseInt(ep, 10) || 999, sn: parseInt(se, 10) || 0 };
   }
+  // ---------- import scenarios from files / a folder (.rundown, .rundown.bak, .bak): duplicates merge, the file name follows the list of episodes ----------
+  // <relácia>_SxxExx_<názov epizódy>(<miesto>)_<rok>; the originals are not touched, existing files are not moved
+  async function importScenarios(after) {
+    if (!Host.scenPick) { toast('Import scenárov funguje v aplikácii pre Mac a Windows.'); return; }
+    const picked = await Host.scenPick();
+    if (!picked) return;
+    await seasonsLoad();
+    const byId = new Map(), bad = [];
+    for (const f of picked) {
+      let p; try { p = RD.normalize(f.text); } catch (_) { bad.push(f.name); continue; }
+      const o = byId.get(p.id);
+      if (!o) byId.set(p.id, { p, names: [f.name] }); else { o.p = RD.merge(o.p, p); o.names.push(f.name); }
+    }
+    const items = [], rows = [], matched = new Set();
+    const z = (v) => String(v).padStart(2, '0');
+    for (const { p, names } of byId.values()) {
+      const it = { id: p.id, show: p.show, title: p.title, name: String(names[0]).replace(/\.(rundown|bak)/gi, ''), season: p.season, episode: p.episode, days: p.days || [] };
+      const m = epMatch(it), info = epInfo(it);
+      const show = String(p.show || '').trim() || 'Bez relácie';
+      let base;
+      if (m.s && m.i >= 0) {
+        if (!p.season) p.season = String(m.s.num);
+        if (!p.episode) p.episode = String(m.i + 1);
+        matched.add(m.s.num + ':' + m.i);
+        base = `${show}_S${z(m.s.num)}E${z(m.i + 1)}_${info.name}${info.place ? `(${info.place})` : ''}${info.year ? '_' + info.year : ''}`;
+      } else base = RD.fileBase(p).replace(/_\d{8}_\d{4}$/, '');
+      rows.push({ base, ok: !!(m.s && m.i >= 0), src: names[0], title: p.title });
+      items.push({ text: RD.serialize(p), base, folder: base, show });
+    }
+    if (!items.length) { toast(bad.length ? 'V súboroch nie je žiadny scenár (' + bad.length + ' nečitateľných).' : 'Nenašiel som žiadne scenáre.'); return; }
+    const res = await Host.scenAdd({ items });
+    const added = res.filter((x) => x.ok && !x.merged).length, merged = res.filter((x) => x.ok && x.merged).length;
+    const miss = [];
+    for (const sn of seasons) if ([...matched].some((k) => k.startsWith(sn.num + ':'))) sn.eps.forEach((e, i) => { if (!matched.has(sn.num + ':' + i)) miss.push(`S${z(sn.num)}E${z(i + 1)} ${e}`); });
+    const unm = rows.filter((r) => !r.ok).map((r) => `${r.title || r.src}  (${r.src})`);
+    if (after) after();
+    dialog('Import scenárov', h('div', {},
+      h('p', {}, `Prečítaných súborov: ${picked.length}${bad.length ? ` (nečitateľných: ${bad.length})` : ''} · scenárov: ${items.length} · nových: ${added} · zlúčených s existujúcimi: ${merged}. Originály ostali na mieste.`),
+      h('p', { class: 'note-s' }, 'Súbory sú pomenované <relácia>_SxxExx_<epizóda>(<miesto>)_<rok> podľa zoznamu epizód (Nastavenia › Archív › Série).'),
+      unm.length ? h('div', {}, h('b', {}, `Bez priradenia k epizóde (${unm.length}):`), h('pre', { style: 'white-space:pre-wrap;max-height:160px;overflow:auto;font-size:12px' }, unm.join('\n'))) : null,
+      miss.length ? h('div', {}, h('b', {}, `Epizódy zo zoznamu, ku ktorým chýba scenár (${miss.length}):`), h('pre', { style: 'white-space:pre-wrap;max-height:200px;overflow:auto;font-size:12px' }, miss.join('\n'))) : null,
+      h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: closeDialog }, 'Hotovo'))), true);
+  }
   // assign season / episode / name by hand (when the name does not match the list)
   async function arcEdit(it, after) {
     await seasonsLoad();
@@ -3866,6 +3909,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     page.append(h('div', { class: 'arc-head' }, h('div', {}, h('h2', {}, 'Projekty'), h('p', { class: 'note-s' }, 'Knižnica = relácia (NA NOŽE, HOTEL SK…), v nej scenáre jednotlivých epizód. Všetko je v priečinku projektov (Nastavenia › Priečinok projektov).')),
       h('div', { class: 'btns' },
         h('button', { onclick: () => openLibSettings('', (nm) => { libSel = nm; load(); }) }, ico('plus', 'Nová knižnica')),
+        Host.scenPick ? h('button', { title: 'Vybrať scenáre alebo priečinok (.rundown aj záloha .bak) – skopírujú sa do knižníc a pomenujú podľa zoznamu epizód', onclick: () => importScenarios(() => { load(); }) }, ico('import', 'Importovať scenáre / .bak')) : null,
         Host.libImport ? h('button', { title: 'Otvoriť knižnicu, ktorú vám niekto poslal (.rundownlib)', onclick: () => { const p = h('input', { type: 'file', accept: '.rundownlib', hidden: true }); p.addEventListener('change', () => { if (p.files[0]) receiveLibrary(p.files[0]); p.remove(); }); document.body.append(p); p.click(); } }, ico('import', 'Pridať prijatú knižnicu')) : null,
         h('button', { onclick: () => Host.libReveal({}) }, ico('folder', 'Vo Finderi')),
         h('button', { class: 'ib', title: 'Obnoviť – načítať knižnice a scenáre znova (napr. po zmene v inom zariadení)', onclick: () => { load(); toast('Knižnice sú obnovené.'); } }, ico('refresh')))),
