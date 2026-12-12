@@ -17,7 +17,9 @@ const UPDATE_URL = GH_REPO + '/contents/version.json?ref=main';
 const RELEASE_API = GH_REPO + '/releases/latest';
 // the repository is private: read-only token (Contents: Read) for updates – version.json, releases, downloads
 const GH_TOKEN = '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';
-const ghHead = (accept) => ({ Authorization: 'Bearer ' + GH_TOKEN, Accept: accept || 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'Rundown-Companion' });
+// a token pasted in Settings (Aktualizácie) wins – the built-in one expires (GitHub fine-grained tokens have an end date)
+const ghTok = () => (prefs && prefs.ghToken && String(prefs.ghToken).trim()) || GH_TOKEN;
+const ghHead = (accept) => ({ Authorization: 'Bearer ' + ghTok(), Accept: accept || 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'Rundown-Companion' });
 // asset of the latest release → short-lived signed download URL (no token needed, works in the browser too)
 async function ghAssetUrl(name) {
   const rr = await net.fetch(RELEASE_API + '?t=' + Date.now(), { cache: 'no-store', headers: ghHead() });
@@ -358,6 +360,9 @@ function totpCode(spec, now) {   // spec = base32 kľúč alebo otpauth://totp/.
   const o = h[h.length - 1] & 15, n = ((h[o] & 0x7f) << 24) | (h[o + 1] << 16) | (h[o + 2] << 8) | h[o + 3];
   return String(n % 10 ** digits).padStart(digits, '0');
 }
+ipcMain.handle('rd:ghTokenGet', () => ({ custom: !!prefs.ghToken, exp: prefs.ghExp || '' }));
+ipcMain.handle('rd:ghTokenSet', (e, { token }) => { const t = String(token || '').trim(); if (t) prefs.ghToken = t; else delete prefs.ghToken; delete prefs.ghExp; savePrefs(); tokenWarned = false; updateAsked = ''; setTimeout(() => checkUpdate(true), 200); return true; });
+ipcMain.handle('rd:checkUpdate', () => { checkUpdate(true); return true; });
 ipcMain.handle('rd:talentTotpTest', (e, { totp }) => totpCode(totp));
 // vyplní prihlasovací formulár / pole na kód v okne stránky (každý krok najviac 3× za 3 minúty, aby sa pri chybnom hesle nezamklo konto)
 const autoTries = { user: [], otp: [] };
@@ -821,7 +826,7 @@ function about() {
 }
 // ---------- updates (like TC Logger): check at start and every 6 h → ask → download with progress inside the app → restart ----------
 // the ZIP is downloaded by the app itself (no quarantine flag → no Gatekeeper warning), nothing opens in the browser
-let updating = false, updateAsked = '';
+let updating = false, updateAsked = '', tokenWarned = false;
 const autoUpdate = () => prefs.autoUpdate !== false;
 const mainWin = () => BrowserWindow.getFocusedWindow() || BrowserWindow.getAllWindows().find((w) => !w.isDestroyed()) || null;
 function sendStatus(text, pct) {
@@ -840,6 +845,7 @@ async function checkUpdate(manual) {
     // version.json changes on push, the release is built minutes later → otherwise the old ZIP gets installed again
     const rr = await net.fetch(RELEASE_API + '?t=' + Date.now(), { cache: 'no-store', headers: ghHead() });
     if (!rr.ok) throw new Error('HTTP ' + rr.status);
+    try { const ex = rr.headers.get('github-authentication-token-expiration'); if (ex && prefs.ghExp !== ex) { prefs.ghExp = ex; savePrefs(); } } catch (_) {}
     const rel = await rr.json();
     const m = /^v?(\d+\.\d+\.\d+)/.exec(rel.tag_name || ''); if (!m) throw new Error('bez verzie');
     const asset = (rel.assets || []).find((a) => a.name === zipName());
@@ -847,7 +853,9 @@ async function checkUpdate(manual) {
     try { const r = await net.fetch(UPDATE_URL + '&t=' + Date.now(), { cache: 'no-store', headers: ghHead('application/vnd.github.raw+json') }); const j = await r.json(); if (j.version === v.version) v.notes = j.notes || ''; } catch (_) {}
   } catch (e) {
     try { fs.appendFileSync(path.join(app.getPath('userData'), 'update.log'), `${new Date().toISOString()} kontrola zlyhala: ${e && e.message}\n`); } catch (_) {}
-    if (manual) box({ type: 'warning', message: 'Aktualizácie sa nepodarilo skontrolovať.', detail: `Skontrolujte pripojenie na internet a skúste to znova.\n\nPodrobnosti: ${e && e.message}` });
+    const authErr = /HTTP (401|403|404)/.test(String(e && e.message));
+    if (authErr) { if (manual || !tokenWarned) { tokenWarned = true; box({ type: 'warning', message: 'Aktualizácie nemajú prístup na GitHub.', detail: `Prístupový kľúč (token), ktorý aplikácia používa na čítanie súkromného repozitára, pravdepodobne vypršal (${e && e.message}).\n\nVytvorte na GitHube nový (Settings › Developer settings › Fine-grained tokens, repozitár Rundown-Companion, Contents: Read-only, bez dátumu vypršania) a vložte ho do Nastavenia › Všeobecné › Aktualizácie.` }); } }
+    else if (manual) box({ type: 'warning', message: 'Aktualizácie sa nepodarilo skontrolovať.', detail: `Skontrolujte pripojenie na internet a skúste to znova.\n\nPodrobnosti: ${e && e.message}` });
     return;
   }
   if (!isNewer(v.version, PKG.version)) { if (manual) box({ message: 'Máte najnovšiu verziu.', detail: `Rundown Companion ${PKG.version}` }); return; }

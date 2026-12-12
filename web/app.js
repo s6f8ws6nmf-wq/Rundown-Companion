@@ -4669,6 +4669,17 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     const about = h('div', { class: 'card' }, h('h3', {}, 'O aplikácii'), h('p', { class: 'note-s' }, `Rundown Companion${window.RD_APP ? ' ' + window.RD_APP.version + ' (build ' + window.RD_APP.build + ')' : ''} · formát ${RD.FORMAT} v${RD.VERSION} · ${Host.kind === 'mac' ? (WIN ? 'Windows' : 'Mac') : Host.kind === 'ios' ? 'iPhone/iPad' : 'prehliadač'}`),
         h('p', { class: 'note-s' }, 'Vývojár: ', h('b', {}, 'CREATIVISION s.r.o.'), ' · ', h('a', { href: 'mailto:domansky@creativision.sk', onclick: (e) => { e.preventDefault(); Host.openUrl({ url: 'mailto:domansky@creativision.sk?subject=' + encodeURIComponent('Rundown Companion' + (window.RD_APP ? ' ' + window.RD_APP.version : '')) }); } }, 'domansky@creativision.sk')),
         Host.kind === 'ios' ? h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: (e) => { e.currentTarget.disabled = true; iosCheckUpdate(true).finally(() => { e.currentTarget && (e.currentTarget.disabled = false); }); } }, ico('import', 'Skontrolovať aktualizácie'))) : null);
+    const updCard = Host.ghTokenGet ? (() => {
+      const info = h('p', { class: 'note-s' }), inp = h('input', { type: 'password', placeholder: 'github_pat_… (nový prístupový kľúč)', style: 'width:100%', autocomplete: 'off' });
+      const draw = async () => { const g = await Host.ghTokenGet().catch(() => ({})); let t = g.custom ? 'Používa sa váš vlastný kľúč.' : 'Používa sa kľúč vložený v aplikácii.'; if (g.exp) { const d = new Date(g.exp.replace(' UTC', 'Z').replace(' ', 'T')); if (isFinite(d)) t += ` Platí do ${d.toLocaleString('sk-SK')}${d - Date.now() < 7 * 864e5 ? ' – čoskoro vyprší, vložte nový!' : '.'}`; } info.textContent = t; };
+      draw();
+      return h('div', { class: 'card' }, h('h3', {}, 'Aktualizácie'),
+        h('p', { class: 'note-s' }, 'Aplikácia sa aktualizuje zo súkromného repozitára na GitHube pomocou prístupového kľúča (token, Contents: Read-only). Keď kľúč vyprší, aktualizácie prestanú fungovať – vložte tu nový (GitHub › Settings › Developer settings › Fine-grained tokens, bez dátumu vypršania).'),
+        info, inp, h('div', { class: 'btns' },
+          h('button', { class: 'pri', onclick: async () => { if (!inp.value.trim()) { toast('Vložte kľúč.'); return; } await Host.ghTokenSet({ token: inp.value.trim() }); inp.value = ''; draw(); toast('Kľúč je uložený, kontrolujem aktualizácie…'); } }, 'Uložiť kľúč a skontrolovať'),
+          h('button', { onclick: () => Host.checkUpdate() }, 'Skontrolovať aktualizácie'),
+          h('button', { onclick: async () => { await Host.ghTokenSet({ token: '' }); draw(); } }, 'Vrátiť pôvodný kľúč')));
+    })() : null;
     const langCard = (() => {
       const box = h('div', { class: 'seg' });
       const draw = () => { box.innerHTML = ''; for (const [k, n] of [['sk', 'Slovenčina'], ['en', 'English']]) box.append(h('button', { type: 'button', class: (window.I18N && window.I18N.lang) === k ? 'on' : '', onclick: () => { if (window.I18N) { window.I18N.setLang(k); draw(); toast(k === 'en' ? 'Language: English.' : 'Jazyk: slovenčina.'); } } }, n)); };
@@ -4676,7 +4687,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       return h('div', { class: 'card' }, h('h3', {}, 'Jazyk'), h('p', { class: 'note-s' }, 'Jazyk rozhrania aplikácie – menu, tlačidlá a hlásenia. Obsah scenárov a exporty (PDF, Word) sa nemenia.'), box);
     })();
     const TABS = [
-      ['gen', 'Všeobecné', () => [langCard, looks, Host.libTree ? startCard : null, about]],
+      ['gen', 'Všeobecné', () => [langCard, updCard, looks, Host.libTree ? startCard : null, about]],
       ['lib', 'Knižnica', () => [libCard()]],
       ['scene', 'Scenár', () => [sdCard, blockColorsCard()]],
       ['files', 'Súbory a cloud', () => [storageCard(), projDirCard(), ncSyncCard(), ncCard]],
