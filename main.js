@@ -737,7 +737,8 @@ async function checkUpdate(manual) {
     v = { version: m[1], url: '', api: asset ? asset.url : '', notes: '' };
     try { const r = await net.fetch(UPDATE_URL + '&t=' + Date.now(), { cache: 'no-store', headers: ghHead('application/vnd.github.raw+json') }); const j = await r.json(); if (j.version === v.version) v.notes = j.notes || ''; } catch (_) {}
   } catch (e) {
-    if (manual) box({ type: 'warning', message: 'Aktualizácie sa nepodarilo skontrolovať.', detail: 'Skontrolujte pripojenie na internet a skúste to znova.' });
+    try { fs.appendFileSync(path.join(app.getPath('userData'), 'update.log'), `${new Date().toISOString()} kontrola zlyhala: ${e && e.message}\n`); } catch (_) {}
+    if (manual) box({ type: 'warning', message: 'Aktualizácie sa nepodarilo skontrolovať.', detail: `Skontrolujte pripojenie na internet a skúste to znova.\n\nPodrobnosti: ${e && e.message}` });
     return;
   }
   if (!isNewer(v.version, PKG.version)) { if (manual) box({ message: 'Máte najnovšiu verziu.', detail: `Rundown Companion ${PKG.version}` }); return; }
