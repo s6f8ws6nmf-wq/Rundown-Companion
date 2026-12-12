@@ -439,6 +439,15 @@ function setShowOf(f, show) {
   const p = RD.normalize(fs.readFileSync(f, 'utf8')); p.show = show; p.m = Date.now();
   writeAtomic(f, RD.serialize(p));
 }
+ipcMain.handle('rd:libDelete', async (e, { name }) => {
+  const n = safeName(name); if (!n) throw new Error('Chýba názov knižnice.');
+  const root = projectsDir();
+  if (rundownFiles(root, 0).some((f) => !isArchived(f) && !isSystem(f) && (() => { const i = scenarioInfo(f); return i && (safeName(i.show) || 'Bez relácie').toLowerCase() === n.toLowerCase(); })())) throw new Error('Knižnica nie je prázdna – najprv presuňte alebo archivujte scenáre.');
+  const d = libDirOf(n);
+  if (fs.existsSync(d) && path.dirname(d) === libRoot()) await shell.trashItem(d);
+  prefs.web = prefs.web || {}; prefs.web.libs = (prefs.web.libs || []).filter((x) => x.toLowerCase() !== n.toLowerCase()); savePrefs(); backupSoon(); buildMenu();
+  return { ok: true };
+});
 ipcMain.handle('rd:libRename', (e, { from, to }) => {
   const a = safeName(from), b = safeName(to); if (!a || !b) throw new Error('Zadajte názov knižnice.');
   const root = projectsDir(); let n = 0;

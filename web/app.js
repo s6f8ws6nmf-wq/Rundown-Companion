@@ -3574,6 +3574,11 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       h('button', { title: 'Uloží túto verziu ako nový scenár vedľa aktuálneho (s „verzia …“ v názve)', onclick: async () => { try { const r = await Host.versionCopy({ path: v.path }); closeDialog(); toast(`Obnovené ako „${r.title}“.`); if (view === 'projects') renderMain(); } catch (e) { toast(ipcErr(e)); } } }, ico('copy', 'Obnoviť ako kópiu'))));
     icons(body);
   }
+  function delLib(l) {
+    dialog('Zmazať knižnicu?', h('div', {}, h('p', {}, `Knižnica „${l.name}“ je prázdna. Jej priečinok sa presunie do Koša a zo zoznamu zmizne; s Nextcloud synchronizáciou sa zmaže aj tam.`),
+      h('div', { class: 'btns' }, h('button', { class: 'pri danger', onclick: async () => { closeDialog(); try { await Host.libDelete({ name: l.name }); toast('Knižnica je zmazaná.'); libSel = ''; load(); } catch (e) { toast(e.message); } } }, ico('trash', 'Zmazať')),
+        h('button', { onclick: closeDialog }, 'Zrušiť'))));
+  }
   async function restoreScenario(it) {
     try { await Host.archiveRestore({ path: it.path }); toast(`„${it.title || it.name}“ je späť v knižnici ${it.show || ''}.`); arcItems = null; renderMain(); } catch (e) { toast(e.message); }
   }
@@ -3596,7 +3601,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
         Host.libImport ? h('button', { title: 'Otvoriť knižnicu, ktorú vám niekto poslal (.rundownlib)', onclick: () => { const p = h('input', { type: 'file', accept: '.rundownlib', hidden: true }); p.addEventListener('change', () => { if (p.files[0]) receiveLibrary(p.files[0]); p.remove(); }); document.body.append(p); p.click(); } }, ico('import', 'Pridať prijatú knižnicu')) : null,
         h('button', { onclick: () => Host.libReveal({}) }, ico('folder', 'Vo Finderi')),
         h('button', { class: 'ib', title: 'Obnoviť – načítať knižnice a scenáre znova (napr. po zmene v inom zariadení)', onclick: () => { load(); toast('Knižnice sú obnovené.'); } }, ico('refresh')))),
-      h('div', { class: 'proj-wrap' }, libs, h('div', { class: 'proj-right' }, h('div', { class: 'proj-tools' }, q, sortBox), files)));
+      h('div', { class: 'proj-wrap' }, libs, h('div', { class: 'proj-right' }, h('div', { class: 'proj-tools' }, h('div', { class: 'proj-search' }, q, sortBox)), files)));
     let tree = [];
     const f = (x) => String(x || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
     const drawLibs = () => {
@@ -3615,9 +3620,10 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       files.append(h('div', { class: 'proj-libh' }, h('h3', {}, l.name),
         l.archive ? h('button', { onclick: () => toggleArc(true) }, ico('archive', 'Archív podľa sérií')) : h('button', { class: 'pri', onclick: () => newScenario(l.name) }, ico('plus', 'Nový scenár')),
         l.path && !l.archive && Host.libExport ? h('button', { title: 'Celá knižnica v jednom súbore (.rundownlib) – pošlite ho mailom, AirDropom, cez USB; otvorí sa na Macu aj vo Windows', onclick: () => sendLibrary(l) }, ico('share', 'Poslať knižnicu')) : null,
-        !l.archive ? h('button', { class: 'ib', title: 'Nastavenia knižnice – farby scenárov, dispozícií a prezentácií', onclick: () => openLibSettings(l.name) }, ico('gear')) : null,
         !l.archive && Host.libRename ? h('button', { title: 'Premenovať knižnicu – zmení sa názov relácie vo všetkých jej scenároch', onclick: () => renameLib(l) }, ico('edit', 'Premenovať')) : null,
-        l.path ? h('button', { onclick: () => Host.libReveal({ path: l.path }) }, ico('folder')) : null));
+        l.path ? h('button', { title: 'Ukázať priečinok knižnice na disku', onclick: () => Host.libReveal({ path: l.path }) }, ico('folder', 'Na disku')) : null,
+        !l.archive && !l.files.length && Host.libDelete ? h('button', { class: 'ib pc-del', title: 'Zmazať prázdnu knižnicu (priečinok ide do Koša)', onclick: () => delLib(l) }, ico('trash')) : null));
+      if (l.path) files.append(h('p', { class: 'pc-path lib-where' }, 'Na disku: ' + l.path + (l.archive ? '' : '  ·  Nextcloud: /RUNDOWN APPS/01 LIBRARY/' + l.name)));
       if (l.archive) {      // archív: hľadať vo všetkých knižniciach alebo iba vo vybraných
         const names = [...new Set(l.files.map((x) => safeLib(x.show)))].sort((a, b) => a.localeCompare(b, 'sk'));
         files.append(h('div', { class: 'arc-chips' }, h('button', { type: 'button', class: arcLibs.size ? '' : 'on', onclick: () => { arcLibs.clear(); drawFiles(); } }, 'Všetky knižnice'),

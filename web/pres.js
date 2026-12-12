@@ -46,6 +46,18 @@
       <div class="pn">${esc(q.name)}${q.age ? ` (${esc(q.age)})` : ''}</div>${q.role ? `<div class="pr">${esc(q.role)}</div>` : ''}
       <div class="pd">${rich(q.desc)}</div>${q.story ? `<div class="red">${esc(RD && RD.htmlToText ? RD.htmlToText(q.story) : q.story)}</div>` : ''}${q.absent ? '<div class="red">NEBUDE ÚČINKOVAŤ</div>' : ''}</div>`;
   }
+  // dlhý text: fotka vľavo, text sa láme vedľa nej (pri dlhých opisoch sa postavy dajú na ďalšie snímky)
+  const plain = (t) => String(t || '').replace(/<\/(p|div|li)>|<br\s*\/?>/gi, '\n').replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ');
+  const nlines = (t, cpl) => plain(t).split('\n').filter((x) => x.trim()).reduce((a, x) => a + Math.max(1, Math.ceil(x.length / cpl)), 0);
+  const storyOf = (q) => q.story ? (RD && RD.htmlToText ? RD.htmlToText(q.story) : q.story) : '';
+  const narrowH = (q) => nlines(q.desc, 52) * 14.5 + (storyOf(q) ? nlines(storyOf(q), 52) * 14.5 + 8 : 0) + (q.absent ? 22 : 0);
+  const wideH = (q) => Math.max(220, 40 + (q.role ? 18 : 0) + nlines(q.desc, 74) * 14.6 + (storyOf(q) ? nlines(storyOf(q), 74) * 14.6 + 8 : 0) + (q.absent ? 22 : 0));
+  function personWide(q) {
+    const vids = (q.videos || []).slice(0, 2).map((v) => `<a class="play" href="${esc(v.url)}">${PLAY}</a>`).join('');
+    const ph = q.photo ? `<img src="${esc(q.photo)}">` : '';
+    return `<div class="perw${q.absent ? ' abs' : ''}"><div class="pph">${ph}${q.absent ? '<span class="x"></span>' : ''}<div class="plays">${vids}</div></div>
+      <div class="pwt"><div class="pn">${esc(q.name)}${q.age ? ` (${esc(q.age)})` : ''}</div>${q.role ? `<div class="pr">${esc(q.role)}</div>` : ''}<div class="pd">${rich(q.desc)}</div>${q.story ? `<div class="red">${esc(storyOf(q))}</div>` : ''}${q.absent ? '<div class="red">NEBUDE ÚČINKOVAŤ</div>' : ''}</div></div>`;
+  }
   function html(p, opts) {
     opts = opts || {};
     const P = p.pres && p.pres.slides && p.pres.slides.length ? p.pres : { slides: defaults(p) };
@@ -67,9 +79,22 @@
       } else if (sl.kind === 'people') {
         const ids = sl.people && sl.people.length ? sl.people : null;
         const list = (ids ? ids.map((id) => p.people.find((q) => q.id === id)).filter(Boolean) : p.people.filter((q) => !q.host)).filter((q) => q.name);
-        const per = 4, chunks = []; for (let i = 0; i < list.length; i += per) chunks.push(list.slice(i, i + per));
+        const long = list.some((q) => narrowH(q) > 330);
+        let chunks = [];
+        if (!long) { for (let i = 0; i < list.length; i += 4) chunks.push(list.slice(i, i + 4)); }
+        else {       // široké karty v 2 stĺpcoch, plnenie podľa odhadu výšky; ďalšie postavy idú na ďalšiu snímku
+          const MAXH = 610, GAP = 16; let cols = [[], []], hs = [0, 0];
+          const flush = () => { if (cols[0].length || cols[1].length) chunks.push({ wide: cols }); cols = [[], []]; hs = [0, 0]; };
+          for (const q of list) {
+            const hh = Math.min(wideH(q), MAXH);
+            let c = !hs[0] || hs[0] + hh <= MAXH ? 0 : (!hs[1] || hs[1] + hh <= MAXH ? 1 : -1);
+            if (c < 0) { flush(); c = 0; }
+            cols[c].push(q); hs[c] += hh + GAP;
+          }
+          flush();
+        }
         if (!chunks.length) chunks.push([]);
-        chunks.forEach((ch) => pages.push(`${head(sl.title)}<div class="ppl">${ch.map((q) => person(q, 290)).join('')}</div>${sl.text ? `<div class="cap">${rich(sl.text)}</div>` : ''}`));
+        chunks.forEach((ch) => pages.push(`${head(sl.title)}${ch.wide ? `<div class="pplw">${ch.wide.map((c) => `<div class="pcol">${c.map(personWide).join('')}</div>`).join('')}</div>` : `<div class="ppl">${ch.map((q) => person(q, 290)).join('')}</div>`}${sl.text ? `<div class="cap">${rich(sl.text)}</div>` : ''}`));
       } else {
         pages.push(`${head(sl.title)}<div class="gal">${grid(sl.photos, 1232, sl.link ? 560 : 616)}</div>${sl.link ? `<a class="all" href="${esc(sl.link)}">VŠETKY FOTKY</a>` : ''}`);
       }
@@ -94,6 +119,8 @@ body{font-family:Helvetica,Arial,'Liberation Sans',sans-serif;color:#222;-webkit
 .gal{position:absolute;left:24px;top:86px}
 .all{position:absolute;right:24px;bottom:18px;background:${C};color:#fff;text-decoration:none;font:italic 26px/40px Helvetica,Arial,sans-serif;padding:0 14px}
 .ppl{position:absolute;left:24px;top:90px;right:24px;display:flex;gap:24px}
+.pplw{position:absolute;left:24px;top:90px;right:24px;display:flex;gap:24px}.pcol{flex:1;min-width:0;display:flex;flex-direction:column;gap:16px}
+.perw{display:flex;gap:14px;font-size:11px;line-height:1.38}.perw .pph{flex:none;width:170px;height:220px}.pwt{flex:1;min-width:0}.pwt .pn{margin-top:0}.perw .pd{max-height:none;overflow:visible}
 .per{font-size:10.5px;line-height:1.38}.pph{position:relative;height:200px;overflow:hidden;background:#c4c7cd}.pph img{width:100%;height:100%;object-fit:cover;display:block}
 .abs .pph img{filter:grayscale(1)}.x{position:absolute;inset:0;background:linear-gradient(45deg,transparent 47%,rgba(229,57,53,.85) 47%,rgba(229,57,53,.85) 53%,transparent 53%),linear-gradient(-45deg,transparent 47%,rgba(229,57,53,.85) 47%,rgba(229,57,53,.85) 53%,transparent 53%)}
 .plays{position:absolute;left:8px;bottom:8px;display:flex;gap:4px}.play svg{display:block}
