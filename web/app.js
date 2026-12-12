@@ -479,8 +479,12 @@
       wrap.innerHTML = ''; const fr = h('iframe', { class: 'pv-frame pres' }); fr.onload = () => { try { fr.contentDocument.documentElement.style.setProperty('--z', String(Math.min(1, (fr.clientWidth - 20) / 1280))); } catch (_) {} }; fr.srcdoc = html; wrap.append(fr);
     })();
   }
+  let presLang = '';
   async function presExport() {
-    try { await Host.exportPdf({ html: RDPres.html(doc), name: presName() + '.pdf', slides: true, maxMB: 10 }); toast('Prezentácia je uložená (PDF do 10 MB).'); }
+    const lang = presLang;
+    try {
+      const d = lang ? await translatedDoc(doc, lang) : doc;
+      await Host.exportPdf({ html: RDPres.html(d), name: presName() + (lang ? langSuf(lang) : '') + '.pdf', slides: true, maxMB: 10 }); toast('Prezentácia je uložená (PDF do 10 MB).'); }
     catch (e) { toast('Export zlyhal: ' + e.message); }
   }
   const SL_TITLE = { people: 'POSTAVY', photos: 'FOTOGALÉRIA', info: 'ZÁKLADNÉ ÚDAJE' };
@@ -518,7 +522,8 @@
       h('div', { class: 'cbar-t' }, h('h3', {}, 'Castingová prezentácia'), h('p', { class: 'note-s' }, 'Snímky 16:9 ako castingové PDF – postavy sa berú z Postáv v scenári (fotka, vek, rola, popis, videá). Farba = farba prezentácií knižnice.')),
       h('div', { class: 'btns' },
         h('button', { onclick: () => presPreview() }, ico('eye', 'Náhľad')),
-        h('button', { class: 'pri', onclick: presExport }, ico('export', 'PDF do 10 MB')))),
+        h('button', { class: 'pri', onclick: presExport }, ico('export', 'PDF do 10 MB'))),
+      h('div', { style: 'flex-basis:100%;margin-top:8px' }, h('div', { class: 'note-s', style: 'margin-bottom:4px' }, 'Preložiť prezentáciu pri exporte do jazyka (AI – kľúč v Nastaveniach › AI); nechajte prázdne pre pôvodný jazyk'), langField(() => presLang, (v) => { presLang = v; }))),
       h('div', { class: 'card' }, h('div', { class: 'grid2' }, h('label', {}, 'Riadok nad názvom'), sub)));
     P.slides.forEach((sl, i) => page.append(presSlide(sl, i)));
     page.append(h('div', { class: 'btns' }, Object.entries(RDPres.KINDS).map(([k, lab]) => h('button', { class: 'sadd', onclick: () => presAdd(k) }, ico('plus', lab)))));
@@ -2731,7 +2736,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     if (RDDisp.ensure(doc, dispoDefaults())) dcommit();
     const doc0 = doc, lang = expLang; expLang = '';
     toast('Pripravujem dispozície (PDF)…');
-    const base = RDDisp.fileBase(doc0) + (lang ? '_' + lang.toUpperCase() : '') + (o && o.lists === 'only' ? '_VYPISY' : '');
+    const base = RDDisp.fileBase(doc0) + (lang ? langSuf(lang) : '') + (o && o.lists === 'only' ? '_VYPISY' : '');
     try { const doc = lang ? await translatedDoc(doc0, lang) : doc0; await Host.exportPdf({ html: RDDisp.html(doc, o), name: base + '.pdf', watermark: doc.watermark || '', footer: (doc.footer || '').trim() || base }); }
     catch (e) { toast('PDF zlyhalo: ' + e.message); }
   }
@@ -4055,10 +4060,16 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
   // ---------- export ----------
   // ---------- export in another language (AI translates a copy of the scenario; the original stays untouched) ----------
   let expLang = '';
-  const EXP_LANGS = [['', 'Pôvodný jazyk'], ['en', 'English'], ['de', 'Deutsch'], ['cs', 'Čeština'], ['hu', 'Magyar'], ['pl', 'Polski'], ['fr', 'Français'], ['es', 'Español'], ['it', 'Italiano']];
-  const LANG_NAME = { en: 'English', de: 'German', cs: 'Czech', hu: 'Hungarian', pl: 'Polish', fr: 'French', es: 'Spanish', it: 'Italian' };
+  const EXP_LANGS = ['English', 'German', 'Czech', 'Hungarian', 'Polish', 'French', 'Spanish', 'Italian', 'Ukrainian', 'Russian', 'Romanian', 'Croatian', 'Serbian', 'Dutch', 'Portuguese', 'Slovak'];
+  const langSuf = (l) => '_' + String(l).replace(/[^\p{L}]/gu, '').slice(0, 3).toUpperCase();
+  // any language: type its name (the datalist only suggests); empty = original
+  function langField(get, set) {
+    const dl = h('datalist', { id: 'langlist' }, EXP_LANGS.map((n) => h('option', { value: n })));
+    const inp = h('input', { list: 'langlist', value: get() || '', placeholder: 'napr. English, Deutsch, 日本語 … (prázdne = pôvodný jazyk)', style: 'width:100%', oninput: () => set(inp.value.trim()) });
+    return h('div', {}, inp, dl);
+  }
   const TKEYS = new Set(['text', 'notes', 'note', 'title', 'label', 'desc', 'story', 'hear', 'role', 'prod', 'props', 'pp', 'sub', 'value', 'notice', 'terms', 'placeNote', 'vehicle', 'retName', 'fromName', 'toName']);
-  const TSKIP = new Set(['photos', 'media', 'videos', 'log', 'gone', 'nextcloud', 'online', 'imported', 'route', 'retRoute', 'pres']);
+  const TSKIP = new Set(['photos', 'media', 'videos', 'log', 'gone', 'nextcloud', 'online', 'imported', 'route', 'retRoute', 'm', 'map', 'tl']);
   const trMemo = new Map();
   async function translatedDoc(src, lang) {
     const copy = JSON.parse(JSON.stringify(src)), slots = [];
@@ -4071,7 +4082,8 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
         else walk(v, depth + 1);
       }
     })(copy, 0);
-    const name = LANG_NAME[lang] || lang, uniq = [...new Set(slots.map(([o, k]) => o[k]))].filter((t) => !trMemo.has(lang + '|' + t));
+    const tl = { 'VŠETKY FOTKY': 'VŠETKY FOTKY', 'NEBUDE ÚČINKOVAŤ': 'NEBUDE ÚČINKOVAŤ' }; copy.tl = tl; for (const k of Object.keys(tl)) slots.push([tl, k]);
+    const name = lang, uniq = [...new Set(slots.map(([o, k]) => o[k]))].filter((t) => !trMemo.has(lang + '|' + t));
     const SYS = `You translate texts of a TV production script (reality show) into ${name}. You get a JSON array of strings; return ONLY a JSON array of the same length with the same order, each item translated. Keep HTML tags, line breaks, numbers, times, URLs, e-mails, phone numbers and proper names (people, places, companies, show titles) unchanged. Keep abbreviations common in TV production (TMZ, PP, MODERÁTOR → translate role names naturally). Do not add explanations.`;
     const batches = []; let cur = [], len = 0;
     for (const t of uniq) { if (cur.length && (len + t.length > 3000 || cur.length >= 40)) { batches.push(cur); cur = []; len = 0; } cur.push(t); len += t.length; }
@@ -4088,6 +4100,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       b.forEach((t, j) => trMemo.set(lang + '|' + t, typeof out[j] === 'string' && out[j].trim() ? out[j] : t));
     }
     for (const [o, k] of slots) { const t = trMemo.get(lang + '|' + o[k]); if (t != null) o[k] = t; }
+    for (const k of Object.keys(tl)) tl[k] = String(tl[k]).toUpperCase();
     return copy;
   }
   const hasLogs = () => doc.days.some((d) => d.blocks.some((b) => (b.log && b.log.length) || b.prod));
@@ -4109,8 +4122,8 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
         h('p', { class: 'note-s', style: 'margin-top:8px' }, `Názov súboru: ${RD.fileBase(doc)}.…`)));
     }
     function langPick() {
-      const sel = h('select', { onchange: () => { expLang = sel.value; } }, EXP_LANGS.map(([v, n]) => h('option', { value: v, selected: v === expLang }, n)));
-      return h('div', { class: 'share-mode', style: 'margin:12px 0 0' }, h('div', { class: 'note-s', style: 'margin-bottom:6px' }, 'Jazyk exportu – AI preloží kópiu (scenár v appke sa nezmení; kľúč v Nastaveniach › AI)'), sel);
+      const sel = langField(() => expLang, (v) => { expLang = v; });
+      return h('div', { class: 'share-mode', style: 'margin:12px 0 0' }, h('div', { class: 'note-s', style: 'margin-bottom:6px' }, 'Jazyk exportu – ľubovoľný; AI preloží kópiu (scenár v appke sa nezmení; kľúč v Nastaveniach › AI)'), sel);
     }
     function step2(what) {
       expLang = '';
@@ -4201,14 +4214,14 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
   async function exportPdf(opts) {
     const doc0 = doc, lang = expLang; expLang = '';
     toast('Pripravujem PDF…');
-    const base = RD.fileBase(doc0) + (lang ? '_' + lang.toUpperCase() : '');
+    const base = RD.fileBase(doc0) + (lang ? langSuf(lang) : '');
     try { const doc = lang ? await translatedDoc(doc0, lang) : doc0; await Host.exportPdf({ html: window.RDPrint.html(doc, opts || {}), name: base + '.pdf', watermark: doc.watermark || '', footer: RD.footerText(doc, base) }); }
     catch (e) { toast('PDF zlyhalo: ' + e.message); }
   }
   async function exportDocx(opts) {
     const doc0 = doc, lang = expLang; expLang = '';
     toast('Pripravujem Word…');
-    const base = RD.fileBase(doc0) + (lang ? '_' + lang.toUpperCase() : '');
+    const base = RD.fileBase(doc0) + (lang ? langSuf(lang) : '');
     try { const doc = lang ? await translatedDoc(doc0, lang) : doc0; const u8 = await window.RDDocx.build(doc, Object.assign({ footer: RD.footerText(doc, base) }, opts || {})); await Host.exportFile({ name: base + '.docx', base64: Host.b64(u8), mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }); }
     catch (e) { console.error(e); toast('Word zlyhal: ' + e.message); }
   }
