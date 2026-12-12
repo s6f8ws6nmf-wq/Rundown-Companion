@@ -485,6 +485,7 @@ ipcMain.handle('rd:libCreate', (e, { name, color, logo, stars, crew }) => {
 });
 // casting prezentácie: <knižnica>/CASTING/<názov>.presentation.json (snímok projektu: podnik, miesto, postavy, údaje, snímky) – z nich sa dá založiť scenár
 ipcMain.handle('rd:castingSave', (e, { show, name, text }) => {
+  if (!fs.existsSync(libDirOf(show))) return '';      // prezentácia nezakladá novú knižnicu (napr. nový neuložený scenár s názvom relácie)
   const d = path.join(libDirOf(show), 'CASTING'); fs.mkdirSync(d, { recursive: true });
   const f = path.join(d, (safeName(name) || 'Prezentácia') + '.presentation.json'); writeAtomic(f, String(text || '')); backupSoon(); return f;
 });
@@ -508,8 +509,20 @@ ipcMain.handle('rd:libDelete', async (e, { name }) => {
   const root = projectsDir(), st = stOf(e), d = libDirOf(n);
   const mine = rundownFiles(root, 0).filter((f) => !isArchived(f) && !isSystem(f)).filter((f) => { const i = scenarioInfo(f); return i && (safeName(i.show) || 'Bez relácie').toLowerCase() === n.toLowerCase(); });
   if (st && st.file && mine.includes(st.file)) throw new Error('Jeden zo scenárov tejto knižnice je práve otvorený – najprv ho zatvorte alebo otvorte iný.');
-  for (const f of mine) { if (f.startsWith(d + path.sep)) continue; const dir = path.dirname(f); try { if (path.dirname(dir) === libRoot() || dir === root) await shell.trashItem(f); else await shell.trashItem(dir); } catch (_) {} }
-  if (fs.existsSync(d) && path.dirname(d) === libRoot()) await shell.trashItem(d);
+  // všetky súbory knižnice si zapamätáme ako zmazané – inak ich Nextcloud / záloha vrátia a knižnica sa objaví znova
+  const gone = [], walk = (p) => { try { const s = fs.statSync(p); if (s.isDirectory()) { for (const x of fs.readdirSync(p)) walk(path.join(p, x)); } else gone.push(path.relative(root, p).split(path.sep).join('/')); } catch (_) {} };
+  for (const f of mine) walk(path.dirname(f) === root ? f : (f.startsWith(d + path.sep) ? d : path.dirname(f)));
+  walk(d);
+  const S = syncOn() ? getSync() : null, M = mirrorOn() ? getMirror() : null;
+  if (S) await S.pause(); if (M) M.pause();
+  try {
+    for (const f of mine) { if (f.startsWith(d + path.sep)) continue; const dir = path.dirname(f); try { if (path.dirname(dir) === libRoot() || dir === root) await shell.trashItem(f); else await shell.trashItem(dir); } catch (_) {} }
+    if (fs.existsSync(d) && path.dirname(d) === libRoot()) await shell.trashItem(d);
+  } finally {
+    const uniq = [...new Set(gone)];
+    getSync().dropped(uniq); if (S) S.resume();
+    getMirror().dropped(uniq); if (M) M.resume();
+  }
   prefs.web = prefs.web || {}; prefs.web.libs = (prefs.web.libs || []).filter((x) => x.toLowerCase() !== n.toLowerCase()); savePrefs(); backupSoon(); buildMenu();
   return { ok: true, n: mine.length };
 });
