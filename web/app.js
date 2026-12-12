@@ -2639,9 +2639,10 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
   }
   async function exportDispoPdf(o) {
     if (RDDisp.ensure(doc, dispoDefaults())) dcommit();
+    const doc0 = doc, lang = expLang; expLang = '';
     toast('Pripravujem dispozície (PDF)…');
-    const base = RDDisp.fileBase(doc) + (o && o.lists === 'only' ? '_VYPISY' : '');
-    try { await Host.exportPdf({ html: RDDisp.html(doc, o), name: base + '.pdf', watermark: doc.watermark || '', footer: (doc.footer || '').trim() || base }); }
+    const base = RDDisp.fileBase(doc0) + (lang ? '_' + lang.toUpperCase() : '') + (o && o.lists === 'only' ? '_VYPISY' : '');
+    try { const doc = lang ? await translatedDoc(doc0, lang) : doc0; await Host.exportPdf({ html: RDDisp.html(doc, o), name: base + '.pdf', watermark: doc.watermark || '', footer: (doc.footer || '').trim() || base }); }
     catch (e) { toast('PDF zlyhalo: ' + e.message); }
   }
   // adresár knižnice: štáb a lokácie (úprava, „všade“, mazanie)
@@ -2822,8 +2823,9 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
   }
   async function exportDispoXlsx(o) {
     if (RDDisp.ensure(doc, dispoDefaults())) dcommit();
+    const doc0 = doc, lang = expLang; expLang = '';
     toast('Pripravujem dispozície (Excel)…');
-    try { const u8 = await RDDisp.xlsx(doc, o); await Host.exportFile({ name: RDDisp.fileBase(doc) + (o && o.lists === 'only' ? '_VYPISY' : '') + '.xlsx', base64: Host.b64(u8), mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }); }
+    try { const doc = lang ? await translatedDoc(doc0, lang) : doc0; const u8 = await RDDisp.xlsx(doc, o); await Host.exportFile({ name: RDDisp.fileBase(doc) + (o && o.lists === 'only' ? '_VYPISY' : '') + '.xlsx', base64: Host.b64(u8), mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }); }
     catch (e) { console.error(e); toast('Excel zlyhal: ' + e.message); }
   }
 
@@ -3960,6 +3962,43 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
   }
 
   // ---------- export ----------
+  // ---------- export in another language (AI translates a copy of the scenario; the original stays untouched) ----------
+  let expLang = '';
+  const EXP_LANGS = [['', 'Pôvodný jazyk'], ['en', 'English'], ['de', 'Deutsch'], ['cs', 'Čeština'], ['hu', 'Magyar'], ['pl', 'Polski'], ['fr', 'Français'], ['es', 'Español'], ['it', 'Italiano']];
+  const LANG_NAME = { en: 'English', de: 'German', cs: 'Czech', hu: 'Hungarian', pl: 'Polish', fr: 'French', es: 'Spanish', it: 'Italian' };
+  const TKEYS = new Set(['text', 'notes', 'note', 'title', 'label', 'desc', 'story', 'hear', 'role', 'prod', 'props', 'pp', 'sub', 'value', 'notice', 'terms', 'placeNote', 'vehicle', 'retName', 'fromName', 'toName']);
+  const TSKIP = new Set(['photos', 'media', 'videos', 'log', 'gone', 'nextcloud', 'online', 'imported', 'route', 'retRoute', 'pres']);
+  const trMemo = new Map();
+  async function translatedDoc(src, lang) {
+    const copy = JSON.parse(JSON.stringify(src)), slots = [];
+    (function walk(o, depth) {
+      if (!o || typeof o !== 'object' || depth > 12) return;
+      if (Array.isArray(o)) { for (const x of o) walk(x, depth + 1); return; }
+      for (const [k, v] of Object.entries(o)) {
+        if (TSKIP.has(k)) continue;
+        if (typeof v === 'string') { if (TKEYS.has(k) && /\p{L}{3}/u.test(v) && !/^(https?:|data:|www\.)/i.test(v.trim()) && v.length < 20000) slots.push([o, k]); }
+        else walk(v, depth + 1);
+      }
+    })(copy, 0);
+    const name = LANG_NAME[lang] || lang, uniq = [...new Set(slots.map(([o, k]) => o[k]))].filter((t) => !trMemo.has(lang + '|' + t));
+    const SYS = `You translate texts of a TV production script (reality show) into ${name}. You get a JSON array of strings; return ONLY a JSON array of the same length with the same order, each item translated. Keep HTML tags, line breaks, numbers, times, URLs, e-mails, phone numbers and proper names (people, places, companies, show titles) unchanged. Keep abbreviations common in TV production (TMZ, PP, MODERÁTOR → translate role names naturally). Do not add explanations.`;
+    const batches = []; let cur = [], len = 0;
+    for (const t of uniq) { if (cur.length && (len + t.length > 3000 || cur.length >= 40)) { batches.push(cur); cur = []; len = 0; } cur.push(t); len += t.length; }
+    if (cur.length) batches.push(cur);
+    const parseArr = (r) => { const m = /\[[\s\S]*\]/.exec(String(r).replace(/^```[a-z]*\s*|```\s*$/gim, '')); if (!m) return null; try { const a = JSON.parse(m[0]); return Array.isArray(a) ? a : null; } catch (_) { return null; } };
+    for (let i = 0; i < batches.length; i++) {
+      toast(`Prekladám do jazyka ${name}… ${i + 1} / ${batches.length}`);
+      const b = batches[i];
+      let out = parseArr(await aiCall(SYS, JSON.stringify(b)));
+      if (!out || out.length !== b.length) {            // answer does not fit → one by one
+        out = [];
+        for (const t of b) { const one = parseArr(await aiCall(SYS, JSON.stringify([t]))); out.push(one && typeof one[0] === 'string' ? one[0] : t); }
+      }
+      b.forEach((t, j) => trMemo.set(lang + '|' + t, typeof out[j] === 'string' && out[j].trim() ? out[j] : t));
+    }
+    for (const [o, k] of slots) { const t = trMemo.get(lang + '|' + o[k]); if (t != null) o[k] = t; }
+    return copy;
+  }
   const hasLogs = () => doc.days.some((d) => d.blocks.some((b) => (b.log && b.log.length) || b.prod));
   // export: first what (scenár / jeden deň / dispozície / kópia), then the format
   let dispoListsMode = 'with';
@@ -3978,7 +4017,12 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
         big('Kópia súboru', 'Pre TC Logger (.rundown) alebo text pre Clauda (.txt)', () => step2('subor'))),
         h('p', { class: 'note-s', style: 'margin-top:8px' }, `Názov súboru: ${RD.fileBase(doc)}.…`)));
     }
+    function langPick() {
+      const sel = h('select', { onchange: () => { expLang = sel.value; } }, EXP_LANGS.map(([v, n]) => h('option', { value: v, selected: v === expLang }, n)));
+      return h('div', { class: 'share-mode', style: 'margin:12px 0 0' }, h('div', { class: 'note-s', style: 'margin-bottom:6px' }, 'Jazyk exportu – AI preloží kópiu (scenár v appke sa nezmení; kľúč v Nastaveniach › AI)'), sel);
+    }
     function step2(what) {
+      expLang = '';
       const body = h('div', {});
       if (what === 'scenar' || what === 'den') {
         let daySel = null;
@@ -3987,7 +4031,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
         body.append(h('div', { class: 'exp' },
           big('PDF', 'Na čítanie a zdieľanie – odkazy ostanú klikateľné', done(() => exportPdf(o()))),
           big('Word (.docx) / Pages', 'Otvoríte v Pages alebo Worde a upravíte', done(() => exportDocx(o())))),
-          h('label', { class: 'chk', style: 'display:flex;gap:8px;margin-top:12px' }, logs, 'Pridať logy a poznámky z výroby (z TC Loggera)'));
+          h('label', { class: 'chk', style: 'display:flex;gap:8px;margin-top:12px' }, logs, 'Pridať logy a poznámky z výroby (z TC Loggera)'), langPick());
       } else if (what === 'dispo') {
         const lm = h('div', { class: 'seg' });
         const drawLm = () => { lm.innerHTML = ''; for (const [v, n] of [['with', 'S výpismi'], ['without', 'Bez výpisov'], ['only', 'Iba výpisy']]) lm.append(h('button', { class: dispoListsMode === v ? 'on' : '', onclick: () => { dispoListsMode = v; drawLm(); } }, n)); };
@@ -3997,7 +4041,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
           h('div', { class: 'exp' },
           big('PDF', 'Dispozície na rozoslanie štábu', done(() => exportDispoPdf(lo()))),
           big('Excel (.xlsx)', 'Tabuľka na ďalšie úpravy', done(() => exportDispoXlsx(lo()))),
-          big('Online odkaz', 'Stále aktuálne PDF cez Nextcloud', done(() => { go('dispo'); setTimeout(openOnline, 50); }))));
+          big('Online odkaz', 'Stále aktuálne PDF cez Nextcloud', done(() => { go('dispo'); setTimeout(openOnline, 50); }))), langPick());
       } else {
         body.append(h('div', { class: 'exp' },
           big('Súbor pre TC Logger (.rundown)', 'Kópia scenára – TC Logger z nej načíta scény', done(() => Host.exportFile({ name: RD.fileBase(doc) + '.rundown', text: RD.serialize(doc), mime: 'application/json' }))),
@@ -4064,15 +4108,17 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     asHtml();
   }
   async function exportPdf(opts) {
+    const doc0 = doc, lang = expLang; expLang = '';
     toast('Pripravujem PDF…');
-    const base = RD.fileBase(doc);
-    try { await Host.exportPdf({ html: window.RDPrint.html(doc, opts || {}), name: base + '.pdf', watermark: doc.watermark || '', footer: RD.footerText(doc, base) }); }
+    const base = RD.fileBase(doc0) + (lang ? '_' + lang.toUpperCase() : '');
+    try { const doc = lang ? await translatedDoc(doc0, lang) : doc0; await Host.exportPdf({ html: window.RDPrint.html(doc, opts || {}), name: base + '.pdf', watermark: doc.watermark || '', footer: RD.footerText(doc, base) }); }
     catch (e) { toast('PDF zlyhalo: ' + e.message); }
   }
   async function exportDocx(opts) {
+    const doc0 = doc, lang = expLang; expLang = '';
     toast('Pripravujem Word…');
-    const base = RD.fileBase(doc);
-    try { const u8 = await window.RDDocx.build(doc, Object.assign({ footer: RD.footerText(doc, base) }, opts || {})); await Host.exportFile({ name: base + '.docx', base64: Host.b64(u8), mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }); }
+    const base = RD.fileBase(doc0) + (lang ? '_' + lang.toUpperCase() : '');
+    try { const doc = lang ? await translatedDoc(doc0, lang) : doc0; const u8 = await window.RDDocx.build(doc, Object.assign({ footer: RD.footerText(doc, base) }, opts || {})); await Host.exportFile({ name: base + '.docx', base64: Host.b64(u8), mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }); }
     catch (e) { console.error(e); toast('Word zlyhal: ' + e.message); }
   }
 
