@@ -3913,7 +3913,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
         Host.versions ? h('button', { class: 'ib pc-arc', title: 'Verzie – aktuálna a staršie', onclick: (e) => { e.stopPropagation(); openVersions(it); } }, ico('clock')) : '',
         Host.archiveMove ? (l.archive ? h('button', { class: 'ib pc-arc', title: 'Vrátiť z archívu do knižnice relácie', onclick: (e) => { e.stopPropagation(); restoreScenario(it); } }, ico('up'))
           : h('button', { class: 'ib pc-arc', title: 'Archivovať – scenár sa presunie do archívu (zmizne z knižnice, ostane v Archíve relácií; dá sa vrátiť)', onclick: (e) => { e.stopPropagation(); archiveScenario(it); } }, ico('archive'))) : '',
-        !it.current && Host.trashScenario ? h('button', { class: 'ib pc-del', title: 'Vymazať scenár (presunie sa do Koša, odkiaľ sa dá vrátiť)', onclick: (e) => { e.stopPropagation(); trashScenario(it); } }, ico('trash')) : ''));
+        Host.trashScenario ? h('button', { class: 'ib pc-del', title: it.current ? 'Otvorený scenár sa nedá vymazať – najprv otvorte iný alebo prejdite do Knižníc' : 'Vymazať scenár (presunie sa do Koša, odkiaľ sa dá vrátiť)', onclick: (e) => { e.stopPropagation(); if (it.current) { toast('Tento scenár je otvorený – najprv otvorte iný (alebo Knižnice a projekty z menu) a potom ho vymažte.'); return; } trashScenario(it); } }, ico('trash')) : ''));
       icons(files);
     };
     let dragIt = null;
@@ -4754,7 +4754,13 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     const startCard = h('div', { class: 'card' }, h('h3', {}, 'Po spustení'), (() => {
       const sg = h('div', { class: 'seg' });
       const draw = () => { sg.innerHTML = ''; for (const [v, n] of [['lib', 'Knižnice a projekty'], ['last', 'Posledný otvorený scenár']]) sg.append(h('button', { class: (prefs.start || 'lib') === v ? 'on' : '', onclick: () => { prefs.start = v; Host.prefSet({ key: 'start', value: v }); draw(); } }, n)); };
-      draw(); return sg; })(), h('p', { class: 'note-s', style: 'margin-top:8px' }, 'Čo appka ukáže, keď ju otvoríte.'));
+      draw(); return sg; })(), h('p', { class: 'note-s', style: 'margin-top:8px' }, 'Čo appka ukáže, keď ju otvoríte.'),
+      h('h4', { style: 'margin:14px 0 6px' }, 'Prvý aktívny modul'),
+      (() => {
+        const sg = h('div', { class: 'seg' });
+        const draw = () => { sg.innerHTML = ''; for (const [v, n] of [['', 'Naposledy použitý'], ...MODS.map((m) => [m[0], m[1]])]) sg.append(h('button', { class: (prefs.startMod || '') === v ? 'on' : '', onclick: () => { prefs.startMod = v; Host.prefSet({ key: 'startMod', value: v }); draw(); } }, n)); };
+        draw(); return sg; })(),
+      h('p', { class: 'note-s', style: 'margin-top:8px' }, 'Modul (Casting, Scenár, Produkcia, Archív), ktorý bude po otvorení appky aktívny.'));
     // AI for „Vytvoriť cez AI“ (Koncept): provider, key, model – the key is stored encrypted only on this device
     const aiCard = (() => {
       const A = Object.assign({ provider: 'gemini', key: '', model: '', url: '' }, prefs.ai || {});
@@ -4885,6 +4891,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
   // Mac: download of a new version (progress from main.js)
   Host.on('update', (u) => { const b = $('updBox'); if (!u || u.pct < 0 || !u.text) { b.hidden = true; return; } b.hidden = false; $('updText').textContent = u.text; $('updBar').style.width = Math.max(2, Math.min(100, u.pct)) + '%'; });
 
+  let startModDone = false;
   function start(data) {
     try { doc = data && data.text ? (data.text.trim().startsWith('{') ? RD.normalize(data.text) : RD.fromText(data.text).project) : RD.newProject(); }
     catch (e) { toast('Súbor sa nedá otvoriť: ' + e.message); doc = RD.newProject(); }
@@ -4901,6 +4908,8 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     if (sc === 'dispo') view = 'dispo';
     else if (sc && doc.days[0]) view = doc.days[0].id;
     if (data && data.browse && Host.libTree && !sc) view = 'projects';
+    else if (!sc && prefs.startMod && !startModDone) view = prefs.startMod === 'cast' ? 'people' : prefs.startMod === 'prod' ? 'dispo' : prefs.startMod === 'arc' ? 'projects' : view;
+    startModDone = true;
     if (innerWidth <= 900 || sc) document.body.classList.add('noside');
     render();
     libLoad().then(() => { if (applyLib(doc)) { commit(doc); render(); } });
@@ -4924,6 +4933,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     try { const t = await Host.prefGet({ key: 'theme' }); if (t) applyTheme(t); } catch (_) {}
     if (Host.libTree) libRefresh();
     try { const t = await Host.prefGet({ key: 'start' }); if (t) prefs.start = t; } catch (_) {}
+    try { const t = await Host.prefGet({ key: 'startMod' }); if (t && MODS.some((m) => m[0] === t)) { prefs.startMod = t; mod = t; keepMod(); } } catch (_) {}
     try { const c = await Host.prefGet({ key: 'blockColors' }); if (c) { prefs.blockColors = c; applyBlockColors(c); } } catch (_) {}
     try { if (localStorage.getItem('rd.arcOn') && innerWidth > 1100) toggleArc(true); } catch (_) {}
     try { const n = await Host.prefGet({ key: 'nc' }); if (n && n.server) ncAcc = { server: n.server, user: n.user || '', key: n.key || '' }; } catch (_) {}
