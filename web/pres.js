@@ -55,7 +55,7 @@
       if (opts.only && sl.id !== opts.only) continue;
       if (sl.kind === 'title') {
         const m = sl.photos[0];
-        pages.push(`${head(sl.title)}<div class="hero">${m ? `<img src="${esc(src(m))}">` : ''}${sl.link ? `<a class="yt" href="${esc(sl.link)}">${PLAY}</a>` : ''}</div>${sl.text ? `<div class="cap">${rich(sl.text)}</div>` : ''}`);
+        pages.push(`${head(sl.title)}<div class="hero">${m ? `<img src="${esc(src(m))}">` : ''}${sl.link ? `<a class="yt" href="${esc(sl.link)}">${PLAY}</a>` : ''}</div>${sl.map ? `<div class="map"><img src="${esc(sl.map)}">${sl.addr ? `<div class="mapc">${esc(sl.addr)}</div>` : ''}</div>` : ''}${sl.text ? `<div class="cap">${rich(sl.text)}</div>` : ''}`);
       } else if (sl.kind === 'text') {
         const has = sl.photos.length;
         pages.push(`${head(sl.title, has ? 700 : 1232)}<div class="txt" style="width:${has ? 700 : 1232}px">${rich(sl.text)}</div>${has ? `<div class="right">${grid(sl.photos, 516, 616)}</div>` : ''}${sl.link ? `<a class="all" href="${esc(sl.link)}">VIAC</a>` : ''}`);
@@ -78,6 +78,8 @@ body{font-family:Helvetica,Arial,'Liberation Sans',sans-serif;color:#222;-webkit
 .bar{position:absolute;left:24px;top:36px;height:40px;background:${C};color:#fff;font:italic 30px/40px Helvetica,Arial,sans-serif;padding:0 8px;text-transform:uppercase;white-space:nowrap;overflow:hidden}
 .hero{position:absolute;left:24px;top:86px;width:1232px;height:600px;overflow:hidden}.hero img{width:100%;height:100%;object-fit:cover}
 .yt{position:absolute;left:20px;top:20px}.yt svg{width:68px;height:48px}
+.map{position:absolute;right:44px;bottom:54px;width:400px;height:300px;border:6px solid #fff;background:#fff;box-shadow:0 2px 12px rgba(0,0,0,.4);overflow:hidden}.map img{width:100%;height:100%;object-fit:cover;display:block}
+.mapc{position:absolute;left:0;right:0;bottom:0;background:rgba(255,255,255,.93);font-size:13px;line-height:1.3;padding:5px 8px;color:#222}
 .cap{position:absolute;left:24px;bottom:12px;right:24px;font-size:12px;color:#333}
 .txt{position:absolute;left:24px;top:92px;height:600px;overflow:hidden;font-size:13.5px;line-height:1.45;text-align:justify;columns:auto}
 .txt p{margin:0 0 9px}.right{position:absolute;left:740px;top:36px}

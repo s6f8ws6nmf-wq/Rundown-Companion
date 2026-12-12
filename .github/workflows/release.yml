@@ -14,7 +14,22 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # súbory idú priamo do vydania (koncept) – bez artefaktov Actions (tie zaplnili kvótu úložiska a build padal)
+  draft:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Koncept vydania
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VER=$(node -p "require('./package.json').version")
+          TAG="v$VER-${GITHUB_SHA::7}"
+          NOTES=$(node -p "require('./version.json').notes")
+          gh release delete "$TAG" --yes --cleanup-tag 2>/dev/null || true
+          gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "Rundown Companion $VER (${GITHUB_SHA::7})" --notes "$NOTES"
   mac:
+    needs: [draft]
     runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
@@ -45,10 +60,16 @@ jobs:
             ditto -c -k --keepParent "$app" "out/Rundown-Companion-$n.zip"
           done
           ls -la out
-      - uses: actions/upload-artifact@v4
-        with: { name: mac, path: out/* }
+      - name: Nahrať do vydania
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VER=$(node -p "require('./package.json').version")
+          TAG="v$VER-${GITHUB_SHA::7}"
+          gh release upload "$TAG" out/* --clobber
 
   windows:
+    needs: [draft]
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -83,10 +104,18 @@ jobs:
           }
           if (!$ok) { exit 1 }
           Get-ChildItem out
-      - uses: actions/upload-artifact@v4
-        with: { name: windows, path: out/* }
+      - name: Nahrať do vydania
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $VER = node -p "require('./package.json').version"
+          $TAG = "v$VER-$($env:GITHUB_SHA.Substring(0,7))"
+          $files = (Get-ChildItem out).FullName
+          gh release upload $TAG @files --clobber
 
   ios:
+    needs: [draft]
     runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
@@ -110,21 +139,23 @@ jobs:
           ls Payload/RundownCompanion.app/web | head
           zip -qry ../Rundown-Companion.ipa Payload
           ls -la ../Rundown-Companion.ipa
-      - uses: actions/upload-artifact@v4
-        with: { name: ios, path: Rundown-Companion.ipa }
+      - name: Nahrať do vydania
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VER=$(node -p "require('./package.json').version")
+          TAG="v$VER-${GITHUB_SHA::7}"
+          gh release upload "$TAG" Rundown-Companion.ipa --clobber
 
   release:
     needs: [mac, windows, ios]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with: { path: art }
-      - name: Publish GitHub Release
+      - name: Zverejniť vydanie
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           VER=$(node -p "require('./package.json').version")
           TAG="v$VER-${GITHUB_SHA::7}"
-          NOTES=$(node -p "require('./version.json').notes")
-          gh release create "$TAG" art/mac/* art/windows/* art/ios/Rundown-Companion.ipa --title "Rundown Companion $VER (${GITHUB_SHA::7})" --notes "$NOTES" --latest
+          gh release edit "$TAG" --draft=false --latest

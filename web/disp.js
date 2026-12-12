@@ -206,17 +206,23 @@
   // Mapy.com (Seznam) – free API key (Basic tariff, paid use is off unless you turn it on) → precise Slovak addresses;
   // without a key (or when it fails) OpenStreetMap
   let mapyKey = '';
+  async function mapyGeocode(q) {
+    const ck = 'm|' + norm(q), cache = store('rd.geo'); if (cache[ck]) return cache[ck];
+    const r = await Host.http({ url: `https://api.mapy.com/v1/geocode?lang=sk&limit=1&query=${encodeURIComponent(q)}&apikey=${encodeURIComponent(mapyKey)}`, headers: { Accept: 'application/json' } });
+    if (r.status !== 200) throw new Error('Mapy.com: chyba ' + r.status + (r.status === 401 || r.status === 403 ? ' (skontrolujte kľúč v Nastaveniach)' : ''));
+    let j = {}; try { j = JSON.parse(r.text); } catch (_) {}
+    const it = j.items && j.items[0];
+    if (!it || !it.position) return null;
+    const g = { lat: it.position.lat, lon: it.position.lon, name: [it.name, it.location].filter(Boolean).join(', '), approx: !/address|street/i.test(it.type || '') };
+    cache[ck] = g; keep('rd.geo', cache); return g;
+  }
+  // coordinates of an address: Mapy.com when it is on (falls back to OpenStreetMap), otherwise OpenStreetMap
+  async function locate(addr) {
+    if (mapyKey) { try { const g = await mapyGeocode(addr); if (g) return g; } catch (_) {} }
+    return geocode(addr);
+  }
   async function routeMapy(from, to) {
-    const gc = async (q) => {
-      const ck = 'm|' + norm(q), cache = store('rd.geo'); if (cache[ck]) return cache[ck];
-      const r = await Host.http({ url: `https://api.mapy.com/v1/geocode?lang=sk&limit=1&query=${encodeURIComponent(q)}&apikey=${encodeURIComponent(mapyKey)}`, headers: { Accept: 'application/json' } });
-      if (r.status !== 200) throw new Error('Mapy.com: chyba ' + r.status + (r.status === 401 || r.status === 403 ? ' (skontrolujte kľúč v Nastaveniach)' : ''));
-      let j = {}; try { j = JSON.parse(r.text); } catch (_) {}
-      const it = j.items && j.items[0];
-      if (!it || !it.position) return null;
-      const g = { lat: it.position.lat, lon: it.position.lon, name: [it.name, it.location].filter(Boolean).join(', '), approx: !/address|street/i.test(it.type || '') };
-      cache[ck] = g; keep('rd.geo', cache); return g;
-    };
+    const gc = mapyGeocode;
     const a = await gc(from); if (!a) throw new Error(`Adresu „${from}“ sa nepodarilo nájsť na mape.`);
     const b = await gc(to); if (!b) throw new Error(`Adresu „${to}“ sa nepodarilo nájsť na mape.`);
     const r = await Host.http({ url: `https://api.mapy.com/v1/routing/route?routeType=car_fast&lang=sk&start=${a.lon},${a.lat}&end=${b.lon},${b.lat}&apikey=${encodeURIComponent(mapyKey)}`, headers: { Accept: 'application/json' } });
@@ -468,5 +474,5 @@
       { name: 'xl/_rels/workbook.xml.rels', data: wbRels }, { name: 'xl/styles.xml', data: styles }, { name: 'xl/worksheets/sheet1.xml', data: sheet }]);
   }
 
-  root.RDDisp = { suggest, listsOf, setMapyKey: (k) => { mapyKey = String(k || '').trim(); }, usesMapy: () => !!mapyKey, mapsUrl, lodgingOf, crewName, ensure, sync, plan, terms, title, fileBase, html, xlsx, geocode, route, updateRoutes, routeKey, toMin, fmt, dur, travel };
+  root.RDDisp = { suggest, listsOf, setMapyKey: (k) => { mapyKey = String(k || '').trim(); }, usesMapy: () => !!mapyKey, mapsUrl, lodgingOf, crewName, ensure, sync, plan, terms, title, fileBase, html, xlsx, geocode, locate, route, updateRoutes, routeKey, toMin, fmt, dur, travel };
 })(typeof window !== 'undefined' ? window : globalThis);

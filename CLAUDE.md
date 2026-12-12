@@ -200,3 +200,7 @@ macOS 11.7 Big Sur → Electron 32.3.3. iPhone/iPad iOS 16+, sideload cez Sidelo
 - ☰ (`#btnSide`) iba pod 901 px; na širšej obrazovke je bočný panel vždy (na želanie).
 - 1.4.32 Aktualizácie: `ghSigned` = `net.request` + udalosť `redirect` (ako TC Logger) – `net.fetch` s `redirect:'manual'` hádže „Redirect was cancelled“, preto sťahovanie aktualizácie vždy zlyhalo.
   Verzie ≤ 1.4.29 hľadali aktualizácie bez tokenu (súkromný repo → 404) → treba raz nainštalovať ručne. V cloude proxy odstraňuje hlavičku Authorization pre Electron → token sa tu nedá overiť (curl dostane prihlásenie od proxy).
+- 1.4.33 Vydávanie: workflow už NEPOUŽÍVA artefakty Actions (plná kvóta úložiska → `upload-artifact` padal a vydania 1.4.31/32 nevznikli). Job `draft` vytvorí koncept vydania, mac/windows/ios
+  nahrávajú súbory cez `gh release upload`, `release` ho zverejní (`--draft=false --latest`). Staré artefakty (8 GB) sa dajú zmazať v Settings › Actions; kvóta sa prepočítava 6–12 h.
+- 1.4.33 Prezentácia: úvodná snímka má `addr`, `zoom`, `map` (JPEG data URL, výrez dlaždíc OpenStreetMap 800×600 + špendlík, `presMapRender` v app.js, `RDDisp.locate` = Mapy.com → OSM geokódovanie);
+  v PDF `.map` vpravo dole s adresou.
