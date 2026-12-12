@@ -854,8 +854,10 @@ async function checkUpdate(manual) {
   } catch (e) {
     try { fs.appendFileSync(path.join(app.getPath('userData'), 'update.log'), `${new Date().toISOString()} kontrola zlyhala: ${e && e.message}\n`); } catch (_) {}
     const authErr = /HTTP (401|403|404)/.test(String(e && e.message));
-    if (authErr) { if (manual || !tokenWarned) { tokenWarned = true; box({ type: 'warning', message: 'Aktualizácie nemajú prístup na GitHub.', detail: `Prístupový kľúč (token), ktorý aplikácia používa na čítanie súkromného repozitára, pravdepodobne vypršal (${e && e.message}).\n\nVytvorte na GitHube nový (Settings › Developer settings › Fine-grained tokens, repozitár Rundown-Companion, Contents: Read-only, bez dátumu vypršania) a vložte ho do Nastavenia › Všeobecné › Aktualizácie.` }); } }
-    else if (manual) box({ type: 'warning', message: 'Aktualizácie sa nepodarilo skontrolovať.', detail: `Skontrolujte pripojenie na internet a skúste to znova.\n\nPodrobnosti: ${e && e.message}` });
+    const RELPAGE = 'https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest';
+    const boxR = (o) => box(o).then((r) => { if (r && r.response === 0) shell.openExternal(RELPAGE); });
+    if (authErr) { if (manual || !tokenWarned) { tokenWarned = true; boxR({ type: 'warning', buttons: ['Otvoriť stránku s vydaniami', 'Zavrieť'], defaultId: 0, cancelId: 1, message: 'Aktualizácie nemajú prístup na GitHub.', detail: `Prístupový kľúč (token), ktorý aplikácia používa na čítanie súkromného repozitára, pravdepodobne vypršal (${e && e.message}).\n\nVytvorte na GitHube nový (Settings › Developer settings › Fine-grained tokens, repozitár Rundown-Companion, Contents: Read-only, bez dátumu vypršania) a vložte ho do Nastavenia › Všeobecné › Aktualizácie.` }); } }
+    else if (manual) boxR({ type: 'warning', buttons: ['Otvoriť stránku s vydaniami', 'Zavrieť'], defaultId: 0, cancelId: 1, message: 'Aktualizácie sa nepodarilo skontrolovať.', detail: `Skontrolujte pripojenie na internet a skúste to znova.\n\nPodrobnosti: ${e && e.message}` });
     return;
   }
   if (!isNewer(v.version, PKG.version)) { if (manual) box({ message: 'Máte najnovšiu verziu.', detail: `Rundown Companion ${PKG.version}` }); return; }
