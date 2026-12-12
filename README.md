@@ -28,7 +28,7 @@ Ručne: DMG z https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest
 iPhone/iPad: `Rundown-Companion.ipa` z tej istej stránky, inštalácia cez Sideloadly.
 
 ## Inštalácia na Windows (10/11, 64-bit)
-Stiahnite `Rundown-Companion-Windows-Setup.exe` z https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion-Windows-Setup.exe
+Stiahnite `Rundown-Companion-Windows-Setup-v<verzia>-b<build>.exe` z https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest
 a spustite ho (bez práv správcu, inštaluje sa do `%LOCALAPPDATA%\Programs\Rundown Companion`). Inštalátor nie je podpísaný –
 ak Windows ukáže „Windows ochránil váš počítač“, kliknite **Ďalšie informácie › Spustiť aj tak**. Ďalšie verzie sa nainštalujú samé.
 Projekty: ak je nainštalovaný iCloud pre Windows, `iCloudDrive\Rundown Companion` (rovnaké ako na Macu a iPhone), inak `Dokumenty\Rundown Companion`.

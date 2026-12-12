@@ -2963,6 +2963,44 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     if (j < 0 || j >= doc.people.length) return;
     doc.people.splice(i, 1); doc.people.splice(j, 0, q); commit(doc); renderMain();
   }
+  // Vimeo: zoznam videí z účtu cez API token (prefs.vimeoKey, predvolene VIMEO_TOKEN), hľadanie, pridanie ako odkaz na video
+  async function vimeoGet(url) {
+    const tok = (typeof prefs !== 'undefined' && prefs.vimeoKey) || VIMEO_TOKEN;
+    const r = await Host.http({ url, headers: { Authorization: 'bearer ' + tok, Accept: 'application/vnd.vimeo.*+json;version=3.4' } });
+    let j = null; try { j = JSON.parse(r.text); } catch (_) {}
+    if (r.status === 401 || r.status === 403) throw new Error('Vimeo odmietol token (skontrolujte práva: public, private).');
+    if (r.status >= 400 || !j) throw new Error('Vimeo neodpovedá (HTTP ' + r.status + ').');
+    return j;
+  }
+  function openVimeo(onAdd, who) {
+    const list = h('div', { class: 'vm-list', style: 'max-height:52vh;overflow:auto;display:flex;flex-direction:column;gap:6px;margin-top:10px' }), more = h('button', { hidden: true }, 'Načítať ďalšie');
+    const q = h('input', { type: 'search', placeholder: 'Hľadať vo svojich videách na Vimeo…', style: 'width:100%' }), msg = h('p', { class: 'note-s' }, 'Načítavam…');
+    let next = '', picked = 0;
+    const fields = 'uri,name,link,duration,pictures.sizes';
+    const row = (v) => {
+      const pic = ((v.pictures && v.pictures.sizes) || []).find((x) => x.width >= 100) || {};
+      const d = Math.round(v.duration || 0);
+      const b = h('button', { class: 'vm-row', style: 'display:flex;gap:10px;align-items:center;text-align:left;padding:6px' , onclick: () => { onAdd([{ url: v.link, title: v.name }]); picked++; b.classList.add('on'); b.disabled = true; toast(`Video „${v.name}“ je pri postave ${who || ''}.`); } },
+        pic.link ? h('img', { src: pic.link, style: 'width:96px;height:54px;object-fit:cover;border-radius:6px;flex:none' }) : h('span', { style: 'width:96px;height:54px;flex:none' }),
+        h('span', { style: 'flex:1;min-width:0' }, h('b', {}, v.name || '(bez názvu)'), h('br'), h('small', {}, `${Math.floor(d / 60)}:${String(d % 60).padStart(2, '0')}`)));
+      return b;
+    };
+    const load = async (url, append) => {
+      msg.textContent = 'Načítavam…'; more.hidden = true;
+      try {
+        const j = await vimeoGet(url); if (!append) list.innerHTML = '';
+        (j.data || []).forEach((v) => list.append(row(v)));
+        next = (j.paging && j.paging.next) ? 'https://api.vimeo.com' + j.paging.next : '';
+        msg.textContent = (j.data || []).length || append ? `Zobrazených ${list.children.length} z ${j.total || list.children.length}. Klikom pridáte video k postave.` : 'Nič sa nenašlo.';
+        more.hidden = !next;
+      } catch (e) { msg.textContent = e.message; }
+    };
+    const run = () => load(`https://api.vimeo.com/me/videos?per_page=30&sort=date&direction=desc&fields=${fields}${q.value.trim() ? '&query=' + encodeURIComponent(q.value.trim()) : ''}`);
+    let t = null; q.oninput = () => { clearTimeout(t); t = setTimeout(run, 450); };
+    more.onclick = () => next && load(next, true);
+    dialog('Videá z Vimeo', h('div', {}, q, msg, list, h('div', { class: 'btns', style: 'margin-top:10px' }, more, h('button', { onclick: closeDialog }, 'Hotovo'))));
+    run();
+  }
   function viewPeople() {
     const page = h('div', { class: 'page head' }), hostGrid = h('div', { class: 'ppl' });
     if (!dir.show || dir.show !== dirShow()) dirLoad().then((c) => { if (c && view === 'people') renderMain(); });
@@ -2995,6 +3033,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
         vids.append(vf, h('div', { class: 'mbtns', style: 'margin-top:4px' },
           h('button', { onclick: (e) => menu(e, [
             { label: 'Odkaz na video (YouTube, Vimeo, Nextcloud…)', fn: async () => { const r = await ask('Video – ' + (q.name || 'postava'), [{ label: 'Adresa', ph: 'https://…' }, { label: 'Názov (voliteľné)', ph: 'napr. ukážka z kuchyne' }]); if (r && r[0]) addV([{ url: /^https?:/i.test(r[0]) ? r[0] : 'https://' + r[0], title: r[1] }]); } },
+            { label: 'Z Vimeo účtu…', fn: () => openVimeo(addV, q.name) },
             { label: 'Z Nextcloudu…', fn: () => openNextcloud({ name: 'video_' + q.name, onLinks: addV }) },
             { label: 'Nahrať video do Nextcloudu…', fn: () => vf.click() },
           ]) }, ico('plus', q.videos.length ? 'Ďalšie video' : 'Video'))));
@@ -4480,8 +4519,14 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     const about = h('div', { class: 'card' }, h('h3', {}, 'O aplikácii'), h('p', { class: 'note-s' }, `Rundown Companion${window.RD_APP ? ' ' + window.RD_APP.version + ' (build ' + window.RD_APP.build + ')' : ''} · formát ${RD.FORMAT} v${RD.VERSION} · ${Host.kind === 'mac' ? (WIN ? 'Windows' : 'Mac') : Host.kind === 'ios' ? 'iPhone/iPad' : 'prehliadač'}`),
         h('p', { class: 'note-s' }, 'Vývojár: ', h('b', {}, 'CREATIVISION s.r.o.'), ' · ', h('a', { href: 'mailto:domansky@creativision.sk', onclick: (e) => { e.preventDefault(); Host.openUrl({ url: 'mailto:domansky@creativision.sk?subject=' + encodeURIComponent('Rundown Companion' + (window.RD_APP ? ' ' + window.RD_APP.version : '')) }); } }, 'domansky@creativision.sk')),
         Host.kind === 'ios' ? h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: (e) => { e.currentTarget.disabled = true; iosCheckUpdate(true).finally(() => { e.currentTarget && (e.currentTarget.disabled = false); }); } }, ico('import', 'Skontrolovať aktualizácie'))) : null);
+    const langCard = (() => {
+      const box = h('div', { class: 'seg' });
+      const draw = () => { box.innerHTML = ''; for (const [k, n] of [['sk', 'Slovenčina'], ['en', 'English']]) box.append(h('button', { type: 'button', class: (window.I18N && window.I18N.lang) === k ? 'on' : '', onclick: () => { if (window.I18N) { window.I18N.setLang(k); draw(); toast(k === 'en' ? 'Language: English.' : 'Jazyk: slovenčina.'); } } }, n)); };
+      draw();
+      return h('div', { class: 'card' }, h('h3', {}, 'Jazyk'), h('p', { class: 'note-s' }, 'Jazyk rozhrania aplikácie – menu, tlačidlá a hlásenia. Obsah scenárov a exporty (PDF, Word) sa nemenia.'), box);
+    })();
     const TABS = [
-      ['gen', 'Všeobecné', () => [looks, Host.libTree ? startCard : null, about]],
+      ['gen', 'Všeobecné', () => [langCard, looks, Host.libTree ? startCard : null, about]],
       ['lib', 'Knižnica', () => [libCard()]],
       ['scene', 'Scenár', () => [sdCard, blockColorsCard()]],
       ['files', 'Súbory a cloud', () => [storageCard(), projDirCard(), ncSyncCard(), ncCard]],

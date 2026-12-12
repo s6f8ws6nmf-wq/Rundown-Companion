@@ -1,4 +1,7 @@
-﻿; Rundown Companion – Windows installer (Inno Setup 6). Built by .github/workflows/release.yml:
+﻿#ifndef OutName
+#define OutName "Rundown-Companion-Windows-Setup"
+#endif
+; Rundown Companion – Windows installer (Inno Setup 6). Built by .github/workflows/release.yml:
 ;   ISCC /DAppVersion=1.4.10 /DSrcDir=<packaged app> /DOutDir=out /DLangFile=<Slovak.isl or Czech.isl> build\windows.iss
 ; Per-user install (no admin): %LOCALAPPDATA%\Programs\Rundown Companion – the app updates itself there.
 #ifndef AppVersion
@@ -27,7 +30,7 @@ DisableProgramGroupPage=yes
 DisableDirPage=yes
 PrivilegesRequired=lowest
 OutputDir={#OutDir}
-OutputBaseFilename=Rundown-Companion-Windows-Setup
+OutputBaseFilename={#OutName}
 SetupIconFile=icon.ico
 UninstallDisplayIcon={app}\Rundown Companion.exe
 Compression=lzma2/max

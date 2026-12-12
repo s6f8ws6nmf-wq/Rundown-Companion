@@ -1,6 +1,7 @@
 // Rundown Companion – Mac app (Electron 32: runs on macOS 11 Big Sur) and Windows app (Windows 10/11, x64).
 // One window = one scenario file (.rundown, JSON). Projects live in iCloud Drive › Rundown Companion.
 'use strict';
+const I18N_DICT = require('./web/i18n-dict.js');
 const { app, BrowserWindow, ipcMain, dialog, Menu, shell, clipboard, net, nativeTheme, session, safeStorage } = require('electron');
 const path = require('path');
 const fs = require('fs');
@@ -21,7 +22,8 @@ const ghHead = (accept) => ({ Authorization: 'Bearer ' + GH_TOKEN, Accept: accep
 async function ghAssetUrl(name) {
   const rr = await net.fetch(RELEASE_API + '?t=' + Date.now(), { cache: 'no-store', headers: ghHead() });
   if (!rr.ok) throw new Error('GitHub HTTP ' + rr.status);
-  const a = ((await rr.json()).assets || []).find((x) => x.name === name); if (!a) throw new Error('súbor ' + name + ' vo vydaní chýba');
+  const stem = name.replace(/\.(dmg|exe)$/i, ''), ext = (/\.(dmg|exe)$/i.exec(name) || [''])[0];   // inštalátory majú v názve verziu a build
+  const as = (await rr.json()).assets || [], a = as.find((x) => x.name === name) || (ext && as.find((x) => x.name.startsWith(stem + '-') && x.name.endsWith(ext))); if (!a) throw new Error('súbor ' + name + ' vo vydaní chýba');
   return ghSigned(a.url);
 }
 // net.fetch with redirect:'manual' throws „Redirect was cancelled“ in Electron → net.request + its 'redirect' event (as in TC Logger)
@@ -752,6 +754,13 @@ const projects = () => { try { return rundownFiles(projectsDir(), 0).filter((f) 
 
 // ---------- menu ----------
 function send(cmd) { const w = BrowserWindow.getFocusedWindow(); if (w) w.webContents.send('rd:event', 'menu', cmd); }
+// jazyk rozhrania (Nastavenia › Všeobecné › Jazyk): sk (predvolené) | en – menu a dialógy hlavného procesu sa prekladajú slovníkom web/i18n-dict.js
+const T = (s) => (prefs.lang === 'en' && typeof s === 'string' ? I18N_DICT.tr(s) : s);
+for (const fn of ['showMessageBox', 'showOpenDialog', 'showSaveDialog']) {
+  const orig = dialog[fn].bind(dialog);
+  dialog[fn] = (...a) => { const i = a.length > 1 ? 1 : 0, o = a[i]; if (prefs.lang === 'en' && o && typeof o === 'object') { a[i] = Object.assign({}, o); for (const k of ['message', 'detail', 'title', 'buttonLabel']) if (o[k]) a[i][k] = T(o[k]); if (Array.isArray(o.buttons)) a[i].buttons = o.buttons.map(T); } return orig(...a); };
+}
+ipcMain.handle('rd:langSet', (e, { lang }) => { const l = lang === 'en' ? 'en' : 'sk'; if (prefs.lang !== l) { prefs.lang = l; savePrefs(); buildMenu(); } return true; });
 function buildMenu() {
   const recent = (prefs.recent || []).filter((f) => fs.existsSync(f));
   const tpl = [
@@ -802,7 +811,8 @@ function buildMenu() {
     help.push({ type: 'separator' }, appMenu[1], appMenu[2], { type: 'separator' }, appMenu[0]);
     const wi = tpl.findIndex((m) => m.role === 'windowMenu'); if (wi >= 0) tpl[wi] = { label: 'Okno', submenu: [{ role: 'minimize', label: 'Minimalizovať' }, { role: 'close', label: 'Zavrieť' }] };
   }
-  Menu.setApplicationMenu(Menu.buildFromTemplate(tpl));
+  const loc = (items) => items.map((it) => Object.assign({}, it, it.label ? { label: T(it.label) } : {}, Array.isArray(it.submenu) ? { submenu: loc(it.submenu) } : {}));
+  Menu.setApplicationMenu(Menu.buildFromTemplate(loc(tpl)));
 }
 function about() {
   dialog.showMessageBox({ message: 'Rundown Companion', buttons: ['OK', 'Napísať vývojárovi'], defaultId: 0, cancelId: 0,

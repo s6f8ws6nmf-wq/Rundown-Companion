@@ -95,7 +95,7 @@ macOS 11.7 Big Sur → Electron 32.3.3. iPhone/iPad iOS 16+, sideload cez Sidelo
   + `second-instance` (dvojklik na .rundown), `pickFile`/`openUrl` cez pathToFileURL/fileURLToPath. preload `platform`, `icloud` (ipc `rd:info` sync)
   → app.js `WIN`/`wtx()` v `h()` prepíše ⌘→Ctrl+, „na Macu“→„v počítači“, Finder→Prieskumník, iCloud→priečinok projektov (keď nie je iCloud).
   Build: release.yml job `windows` (windows-latest): `node scripts/pack.js x64 win32` (icon.ico, cloudflared-x64.exe), ZIP
-  `Rundown-Companion-Windows.zip` (priečinok „Rundown Companion“, pre aktualizácie) + Inno Setup `build/windows.iss` → `Rundown-Companion-Windows-Setup.exe`
+  `Rundown-Companion-Windows.zip` (priečinok „Rundown Companion“, pre aktualizácie) + Inno Setup `build/windows.iss` → `Rundown-Companion-Windows-Setup-v<verzia>-b<build>.exe`
   (per-user `%LOCALAPPDATA%\Programs`, asociácia .rundown v HKCU, jazyk sk/cs fallback). Aktualizácia `installUpdateWin`: tar/Expand-Archive,
   PowerShell skript počká na koniec procesu, robocopy /E, spustí exe; log `userData/update.log`. Exe nie je podpísané (SmartScreen).
 - Zdieľanie s úpravami pre každý rozsah: share.js `writeBack` – deň/scéna/dispozície zapíšu iba svoju časť (+ postavy; pri dispozíciách aj názvy/dátumy dní);

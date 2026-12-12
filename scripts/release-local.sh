@@ -43,7 +43,7 @@ for pair in "arm64:AppleSilicon" "x64:Intel"; do
   app="dist/Rundown Companion-darwin-$a/Rundown Companion.app"
   codesign --force --deep -s - "$app"
   st="stage-$a"; rm -rf "$st"; mkdir "$st"; cp -R "$app" "$st/"; ln -s /Applications "$st/Applications"
-  hdiutil create -volname "Rundown Companion" -srcfolder "$st" -ov -format UDZO "out/Rundown-Companion-$n.dmg"
+  hdiutil create -volname "Rundown Companion" -srcfolder "$st" -ov -format UDZO "out/Rundown-Companion-$n-v$VER-b$(node -p "require('./version.json').ios.build").dmg"
   ditto -c -k --keepParent "$app" "out/Rundown-Companion-$n.zip"
   rm -rf "$st"
 done
