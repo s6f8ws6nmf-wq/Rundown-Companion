@@ -152,7 +152,7 @@ function createSync({ RD, fetch, getConf, getCreds, localRoot, stateFile, trashD
   async function mkcols(D, p) { const parts = p.split('/').filter(Boolean); for (let i = 1; i <= parts.length; i++) await D.req('/' + parts.slice(0, i).join('/'), 'MKCOL'); }
 
   function pairs(conf) {
-    const root = '/' + String(conf.root || '/RUNDOWN APPS').split('/').filter(Boolean).join('/');
+    const root0 = String(conf.root || '').trim(), root = '/' + (!root0 || /^\/?Rundown Companion\/?$/i.test(root0) ? 'RUNDOWN APPS' : root0).split('/').filter(Boolean).join('/');   // starý koreň „Rundown Companion“ = nový RUNDOWN APPS
     const libs = (conf.libs || []).filter((l) => l.remote && l.name);
     const out = [{ key: 'root:' + root, root: true, remote: root, local: localRoot(), skip: new Set(libs.map((l) => l.name)) }];
     for (const l of libs) out.push({ key: 'lib:' + l.remote, remote: '/' + l.remote.split('/').filter(Boolean).join('/'), local: path.join(localRoot(), l.name) });

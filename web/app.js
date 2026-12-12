@@ -1757,7 +1757,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
   // default folder of a scenario's files: /Rundown Companion/Podklady/<RELÁCIA>/<názov>
   const ncSafeSeg = (x) => String(x || '').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
   function ncDefDir(title) {
-    return '/Rundown Companion/Podklady/' + (ncSafeSeg(doc.show) || 'Bez relácie') + '/' + (ncSafeSeg(title != null ? title : doc.title) || 'Nový scenár');
+    return '/RUNDOWN APPS/01 LIBRARY/' + (ncSafeSeg(doc.show) || 'Bez relácie') + '/' + (ncSafeSeg(title != null ? title : doc.title) || 'Nový scenár') + '/PODKLADY';
   }
   const ncMade = new Set();
   async function ncMkdirs(dir) {
@@ -3358,7 +3358,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
         if (tgt.value === 'archive') {
           if (!imp.title || /^(bez n|n[áa]zov$)/i.test(imp.title)) imp.title = base;
           if (r.json) imp.id = RD.rid('p');
-          Host.archiveSave({ name: RD.fileBase(imp).replace(/_\d{8}_\d{4}$/, ''), text: RD.serialize(imp) })
+          Host.archiveSave({ name: RD.fileBase(imp).replace(/_\d{8}_\d{4}$/, ''), text: RD.serialize(imp), show: imp.show || '' })
             .then(() => { closeDialog(); toast(`Uložené do archívu: ${imp.title} (${imp.days.length} dní).`); toggleArc(true); })
             .catch((e) => toast('Archív: ' + e.message));
           return;
@@ -4350,7 +4350,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
   function ncSyncCard() {
     if (!Host.syncNow) return null;
     const card = h('div', { class: 'card' });
-    let conf = { on: false, root: '/Rundown Companion', libs: [] };
+    let conf = { on: false, root: '/RUNDOWN APPS', libs: [] };
     const saveConf = async () => { await Host.prefSet({ key: 'ncSync', value: conf }); };
     const draw = () => {
       card.innerHTML = '';
@@ -4377,7 +4377,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       icons(card);
     };
     card.append(h('p', { class: 'note-s' }, 'Načítavam…'));
-    Promise.all([Host.prefGet({ key: 'ncSync' }).catch(() => null), Host.syncStatus().catch(() => null), Host.projDir ? Host.projDir().catch(() => null) : null]).then(([c, st, pd]) => { if (c) conf = Object.assign(conf, c); conf.libs = conf.libs || []; syncSt = st; if (pd) storageNow = pd.storage || ''; draw(); });
+    Promise.all([Host.prefGet({ key: 'ncSync' }).catch(() => null), Host.syncStatus().catch(() => null), Host.projDir ? Host.projDir().catch(() => null) : null]).then(([c, st, pd]) => { if (c) conf = Object.assign(conf, c); conf.libs = conf.libs || []; if (/^\/?Rundown Companion\/?$/i.test(String(conf.root || ''))) conf.root = '/RUNDOWN APPS'; syncSt = st; if (pd) storageNow = pd.storage || ''; draw(); });
     return card;
   }
   let setTab = 'gen';

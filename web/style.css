@@ -1010,3 +1010,7 @@ body.arc-on #arcPanel .arc-prev{max-width:1000px;margin:0 auto}
 #mods{flex:1;min-width:0}
 #top #mods button{flex:1;justify-content:center}
 #libsw>button .lsi{display:inline-flex;flex:none}#libsw>button .lsi svg{width:19px;height:19px;stroke-width:2}
+.proj-tools{margin-bottom:18px}
+.proj-libh{margin:4px 0 16px;row-gap:10px}
+.proj-libh h3{padding-left:2px}
+.proj-card{margin-bottom:12px}

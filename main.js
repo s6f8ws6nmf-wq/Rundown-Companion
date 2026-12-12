@@ -665,9 +665,10 @@ ipcMain.handle('rd:archiveList', (e) => {
   }).filter(Boolean).sort((a, b) => b.mtime - a.mtime);
 });
 ipcMain.handle('rd:archiveRead', (e, { path: f }) => { if (!inProjects(f)) throw new Error('Súbor nie je v priečinku projektov.'); return fs.readFileSync(f, 'utf8'); });
-ipcMain.handle('rd:archiveSave', (e, { name, text, replace }) => {
-  const dir = path.join(projectsDir(), ARCHIVE); fs.mkdirSync(dir, { recursive: true });
+ipcMain.handle('rd:archiveSave', (e, { name, text, replace, show }) => {
+  // nová štruktúra: <knižnica>/ARCHIVE/<scenár>/ (bez relácie: Bez relácie), nikdy staré 03 Archive
   const clean = String(name || 'Scenar').replace(/[\/\\:*?"<>|]/g, '-');
+  const dir = path.join(libDirOf(show), 'ARCHIVE', clean); fs.mkdirSync(dir, { recursive: true });
   const f = replace ? path.join(dir, clean + '.rundown') : uniqueFile(dir, clean, '.rundown');   // replace = always only the newest version
   writeAtomic(f, text); buildMenu(); return { path: f };
 });
@@ -1330,7 +1331,7 @@ async function importLib(buf, w) {
   if (!scen.length) throw new Error('V súbore nie sú žiadne scenáre.');
   const name = safeName(man.name || files[0].name.split('/')[0]) || 'Knižnica';
   // scenarios → 01 Rundown/<názov scenára>/, adresár → 02 Addressbook/<RELÁCIA>/adresar.json
-  const dir = runDir(), exists = showFiles(name).length > 0;
+  const dir = runDir(name), exists = showFiles(name).length > 0;
   const r = process.env.RDC_PICK_DIR ? { response: 0 } : await (w ? dialog.showMessageBox(w, o()) : dialog.showMessageBox(o()));
   function o() { return { type: 'question', buttons: ['Pridať do mojich projektov', 'Zrušiť'], defaultId: 0, cancelId: 1, message: `Knižnica „${name}“ – ${scen.length} ${scen.length === 1 ? 'scenár' : scen.length < 5 ? 'scenáre' : 'scenárov'}`,
     detail: (exists ? `Knižnicu „${name}“ už máte. Scenáre, ktoré už máte, sa zlúčia (novšie zmeny vyhrajú), nové sa pridajú. Nič sa nezmaže.` : 'Pridá sa ako nová knižnica do priečinka projektov.') + `\n\n${dir}` }; }
