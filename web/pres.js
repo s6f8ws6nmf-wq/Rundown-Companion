@@ -12,7 +12,7 @@
   let curTL = {}; const TL = (s) => curTL[s] || s;
   const ALLIC = '<svg viewBox="0 0 100 100" width="50" height="50"><rect width="100" height="100" rx="23" fill="#F7F9FC"/><g transform="translate(50 52) scale(.98)"><rect x="-13" y="-44" width="26" height="44" rx="13" transform="rotate(0)" fill="#FFA400" fill-opacity=".82"/><rect x="-13" y="-44" width="26" height="44" rx="13" transform="rotate(45)" fill="#FFD60A" fill-opacity=".82"/><rect x="-13" y="-44" width="26" height="44" rx="13" transform="rotate(90)" fill="#9BD63F" fill-opacity=".82"/><rect x="-13" y="-44" width="26" height="44" rx="13" transform="rotate(135)" fill="#4FDDB0" fill-opacity=".82"/><rect x="-13" y="-44" width="26" height="44" rx="13" transform="rotate(180)" fill="#3D93FF" fill-opacity=".82"/><rect x="-13" y="-44" width="26" height="44" rx="13" transform="rotate(225)" fill="#B063E6" fill-opacity=".82"/><rect x="-13" y="-44" width="26" height="44" rx="13" transform="rotate(270)" fill="#FF4F86" fill-opacity=".82"/><rect x="-13" y="-44" width="26" height="44" rx="13" transform="rotate(315)" fill="#F2515A" fill-opacity=".82"/></g></svg>';
   const PLAY = '<svg viewBox="0 0 34 24" width="34" height="24"><rect width="34" height="24" rx="6" fill="#E53935"/><path d="M13.5 7.2Q13.5 6 14.6 6.6L21.6 11.2Q22.6 12 21.6 12.8L14.6 17.4Q13.5 18 13.5 16.8Z" fill="#fff"/></svg>';
-  const KINDS = { title: 'Úvodná snímka', text: 'Text a fotky', people: 'Postavy', photos: 'Fotogaléria', info: 'Základné údaje' };
+  const KINDS = { title: 'Úvodná snímka', text: 'Text a fotky', people: 'Postavy', photos: 'Fotogaléria', info: 'Základné údaje', image: 'Snímka z PDF' };
   const VENUE_DEF = ['Počet miest vnútri', 'Počet miest na terase', 'Zamestnancov na smene', 'Zamestnancov spolu', 'Otváracia doba', 'Typ kuchyne', 'Počet jedál v menu', 'Priemerný počet hostí za deň'];
 
   function defaults(p) {
@@ -44,6 +44,7 @@
   function slots(sl) {
     const n = Math.min((sl.photos || []).length, sl.kind === 'title' ? 1 : 9);
     if (sl.kind === 'title') return { w: 1232, h: 600, rects: n ? [{ x: 0, y: 0, w: 1232, h: 600 }] : [] };
+    if (sl.kind === 'image') return { w: 1280, h: 720, rects: n ? [{ x: 0, y: 0, w: 1280, h: 720 }] : [] };
     const w = sl.kind === 'photos' ? 1232 : 516, h = sl.kind === 'photos' ? (sl.link ? 560 : 616) : 616;
     return { w, h, rects: layout(n, w, h) };
   }
@@ -98,7 +99,10 @@
     const head = (t, w) => `<div class="sub">${esc(sub)}</div><div class="bar" style="width:${w || 1232}px">${esc(t)}</div>`;
     for (const sl of P.slides) {
       if (opts.only && sl.id !== opts.only) continue;
-      if (sl.kind === 'title') {
+      if (sl.kind === 'image') {            // celá snímka z importovaného PDF (obrázok na celú plochu)
+        const m = sl.photos[0];
+        pages.push(`<img class="full" src="${esc(src(m))}">`);
+      } else if (sl.kind === 'title') {
         const m = sl.photos[0];
         pages.push(`${head(sl.title)}<div class="hero">${m ? `<img src="${esc(src(m))}"${fit(m)}>` : ''}${sl.link ? `<a class="yt" href="${esc(sl.link)}">${PLAY}</a>` : ''}</div>${sl.map ? `<div class="map"><img src="${esc(sl.map)}">${sl.addr ? `<div class="mapc">${esc(sl.addr)}</div>` : ''}</div>` : ''}${sl.text ? `<div class="cap">${rich(sl.text)}</div>` : ''}`);
       } else if (sl.kind === 'text') {
@@ -138,6 +142,7 @@ body{font-family:Helvetica,Arial,'Liberation Sans',sans-serif;color:#222;-webkit
 .sub{position:absolute;left:24px;top:14px;font-size:15px;color:#333}
 .bar{position:absolute;left:24px;top:36px;height:40px;background:${C};color:#fff;font:italic 30px/40px Helvetica,Arial,sans-serif;padding:0 8px;text-transform:uppercase;white-space:nowrap;overflow:hidden}
 .hero{position:absolute;left:24px;top:86px;width:1232px;height:600px;overflow:hidden}.hero img{width:100%;height:100%;object-fit:cover}
+.full{position:absolute;left:0;top:0;width:1280px;height:720px;object-fit:contain;background:#fff}
 .yt{position:absolute;left:20px;top:20px}.yt svg{width:68px;height:48px}
 .map{position:absolute;right:44px;top:106px;width:300px;border:4px solid #fff;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.35);overflow:hidden}.map img{width:100%;height:225px;object-fit:cover;display:block}
 .mapc{background:#fff;font-size:12px;line-height:1.3;padding:5px 6px 3px;color:#222;text-align:left}

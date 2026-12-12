@@ -281,7 +281,7 @@
       const sl = presOf().slides;
       if (sl.length) box.append(h('div', { class: 'souts' }, sl.map((x, i) => h('div', { class: 'so', title: x.title, onclick: () => { go('pres'); setTimeout(() => { const el = document.getElementById('sl-' + x.id); if (el) { el.scrollIntoView({ block: 'start' }); el.classList.add('flash'); } }, 60); } },
         h('span', { class: 'dot' }), `${i + 1}. ${x.title || RDPres.KINDS[x.kind]}`))));
-      box.append(h('div', { class: 'souts' }, Object.entries(RDPres.KINDS).map(([k, lab]) => h('div', { class: 'so', title: 'Pridať snímku: ' + lab, onclick: () => presAdd(k) }, '+ ' + lab))));
+      box.append(h('div', { class: 'souts' }, Object.entries(RDPres.KINDS).filter(([k]) => k !== 'image').map(([k, lab]) => h('div', { class: 'so', title: 'Pridať snímku: ' + lab, onclick: () => presAdd(k) }, '+ ' + lab))));
     }
     if (mod === 'prod') {
       {
@@ -489,6 +489,36 @@
     catch (e) { toast('Export zlyhal: ' + e.message); }
   }
   const SL_TITLE = { people: 'POSTAVY', photos: 'FOTOGALÉRIA', info: 'ZÁKLADNÉ ÚDAJE' };
+  // finished presentation (PDF) → one slide per page: the page as a picture (shown 1:1 in the preview and in the export) + its text (title, searchable)
+  async function presImportPdf() {
+    const pick = h('input', { type: 'file', accept: '.pdf,application/pdf', hidden: true });
+    pick.addEventListener('change', async () => {
+      const file = pick.files[0]; pick.remove(); if (!file) return;
+      try {
+        toast('Čítam prezentáciu…');
+        const lib = await window.RDImport.loadPdfjs();
+        const pdf = await lib.getDocument({ data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false }).promise;
+        const P = presOf(), made = [];
+        for (let n = 1; n <= pdf.numPages; n++) {
+          toast(`Prezentácia – strana ${n} z ${pdf.numPages}…`);
+          const pg = await pdf.getPage(n), v0 = pg.getViewport({ scale: 1 }), sc = 1280 / v0.width, vp = pg.getViewport({ scale: sc });
+          const cv = document.createElement('canvas'); cv.width = Math.round(vp.width); cv.height = Math.round(vp.height);
+          const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height);
+          await pg.render({ canvasContext: cx, viewport: vp }).promise;
+          const tc = await pg.getTextContent(); const lines = []; let line = '', ly = null;
+          for (const it of tc.items) { const y = it.transform ? Math.round(it.transform[5]) : 0; if (ly !== null && Math.abs(y - ly) > 2) { if (line.trim()) lines.push(line.trim()); line = ''; } line += it.str; ly = y; }
+          if (line.trim()) lines.push(line.trim());
+          made.push({ id: RD.rid('s'), kind: 'image', title: (lines[0] || `Snímka ${n}`).slice(0, 120), text: lines.slice(1).join('\n').slice(0, 20000), link: '', people: [],
+            photos: [{ id: RD.rid('m'), kind: 'photo', url: '', thumb: cv.toDataURL('image/jpeg', 0.8), title: `strana ${n}`, w: cv.width, h: cv.height }] });
+        }
+        const replace = P.slides.length && confirm(`Nahradiť doterajšie snímky (${P.slides.length}) importovanou prezentáciou?\n\nOK = nahradiť (doterajšie sa dajú vrátiť cez ⌘Z)\nZrušiť = pridať nové na koniec`);
+        if (replace) P.slides.length = 0;
+        P.slides.push(...made); pcommit(); go('pres');
+        toast(`Prezentácia „${file.name}“ je rozdelená na ${made.length} snímok a ${replace ? 'nahradila doterajšie' : 'pridaná na koniec'}.`);
+      } catch (e) { toast('Import prezentácie zlyhal: ' + e.message); }
+    });
+    document.body.append(pick); pick.click();
+  }
   function presAdd(k, after) {
     const P = presOf(), sl = { id: RD.rid('s'), kind: k, title: SL_TITLE[k] || '', text: '', link: '', photos: [], people: [] };
     const i = after ? P.slides.findIndex((x) => x.id === after) : -1;
@@ -527,7 +557,8 @@
       h('div', { style: 'flex-basis:100%;margin-top:8px' }, h('div', { class: 'note-s', style: 'margin-bottom:4px' }, 'Preložiť prezentáciu pri exporte do jazyka (AI – kľúč v Nastaveniach › AI); nechajte prázdne pre pôvodný jazyk'), langField(() => presLang, (v) => { presLang = v; }))),
       h('div', { class: 'card' }, h('div', { class: 'grid2' }, h('label', {}, 'Riadok nad názvom'), sub)));
     P.slides.forEach((sl, i) => page.append(presSlide(sl, i)));
-    page.append(h('div', { class: 'btns' }, Object.entries(RDPres.KINDS).map(([k, lab]) => h('button', { class: 'sadd', onclick: () => presAdd(k) }, ico('plus', lab)))));
+    page.append(h('div', { class: 'btns' }, Object.entries(RDPres.KINDS).filter(([k]) => k !== 'image').map(([k, lab]) => h('button', { class: 'sadd', onclick: () => presAdd(k) }, ico('plus', lab))),
+      h('button', { class: 'sadd', title: 'Hotovú prezentáciu v PDF rozseká na snímky (každá strana = snímka)', onclick: presImportPdf }, ico('import', 'Importovať prezentáciu (PDF)'))));
     return page;
   }
   // Mapka na úvodnej snímke: výrez z dlaždíc OpenStreetMap (800 × 600 px) okolo adresy, červený špendlík, uloží sa ako JPEG v snímke
@@ -3550,6 +3581,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       if (!o) byId.set(p.id, { p, names: [f.name] }); else { o.p = RD.merge(o.p, p); o.names.push(f.name); }
     }
     const items = [], rows = [], matched = new Set();
+    const times = new Map(); for (const f of picked) { try { const q = RD.normalize(f.text); times.set(q.id, Math.max(times.get(q.id) || 0, f.mtime || 0)); } catch (_) {} }
     const z = (v) => String(v).padStart(2, '0');
     for (const { p, names } of byId.values()) {
       const it = { id: p.id, show: p.show, title: p.title, name: String(names[0]).replace(/\.(rundown|bak)/gi, ''), season: p.season, episode: p.episode, days: p.days || [] };
@@ -3563,18 +3595,22 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
         base = `${show}_S${z(m.s.num)}E${z(m.i + 1)}_${info.name}${info.place ? `(${info.place})` : ''}${info.year ? '_' + info.year : ''}`;
       } else base = RD.fileBase(p).replace(/_\d{8}_\d{4}$/, '');
       rows.push({ base, ok: !!(m.s && m.i >= 0), src: names[0], title: p.title });
-      items.push({ text: RD.serialize(p), base, folder: base, show });
+      items.push({ text: RD.serialize(p), base, folder: base, show, mtime: times.get(p.id) || 0, label: p.title || base });
     }
     if (!items.length) { toast(bad.length ? 'V súboroch nie je žiadny scenár (' + bad.length + ' nečitateľných).' : 'Nenašiel som žiadne scenáre.'); return; }
     const res = await Host.scenAdd({ items });
-    const added = res.filter((x) => x.ok && !x.merged).length, merged = res.filter((x) => x.ok && x.merged).length;
+    const added = res.filter((x) => x.ok && x.status === 'new').length, merged = res.filter((x) => x.ok && x.status === 'merged').length;
+    const identical = res.filter((x) => x.ok && x.status === 'identical').length;
+    const vers = res.map((x, i) => (x.ok && x.status === 'version' ? `${items[i].label}  →  ${x.title || ''}${x.same ? '' : ' (podobný scenár)'} · ${x.versions}× uložené ako verzia` : '')).filter(Boolean);
+    const failed = res.filter((x) => !x.ok).length;
     const miss = [];
     for (const sn of seasons) if ([...matched].some((k) => k.startsWith(sn.num + ':'))) sn.eps.forEach((e, i) => { if (!matched.has(sn.num + ':' + i)) miss.push(`S${z(sn.num)}E${z(i + 1)} ${e}`); });
     const unm = rows.filter((r) => !r.ok).map((r) => `${r.title || r.src}  (${r.src})`);
     if (after) after();
     dialog('Import scenárov', h('div', {},
-      h('p', {}, `Prečítaných súborov: ${picked.length}${bad.length ? ` (nečitateľných: ${bad.length})` : ''} · scenárov: ${items.length} · nových: ${added} · zlúčených s existujúcimi: ${merged}. Originály ostali na mieste.`),
+      h('p', {}, `Prečítaných súborov: ${picked.length}${bad.length ? ` (nečitateľných: ${bad.length})` : ''} · scenárov: ${items.length} · nových: ${added} · zlúčených: ${merged} · rovnakých (preskočené): ${identical} · s verziou: ${vers.length}${failed ? ` · chýb: ${failed}` : ''}. Originály ostali na mieste.`),
       h('p', { class: 'note-s' }, 'Súbory sú pomenované <relácia>_SxxExx_<epizóda>(<miesto>)_<rok> podľa zoznamu epizód (Nastavenia › Archív › Série).'),
+      vers.length ? h('div', {}, h('b', {}, `Rovnaký alebo podobný scenár už existoval – novší ostal aktuálny, starší je v Verziách (${vers.length}):`), h('pre', { style: 'white-space:pre-wrap;max-height:160px;overflow:auto;font-size:12px' }, vers.join('\n'))) : null,
       unm.length ? h('div', {}, h('b', {}, `Bez priradenia k epizóde (${unm.length}):`), h('pre', { style: 'white-space:pre-wrap;max-height:160px;overflow:auto;font-size:12px' }, unm.join('\n'))) : null,
       miss.length ? h('div', {}, h('b', {}, `Epizódy zo zoznamu, ku ktorým chýba scenár (${miss.length}):`), h('pre', { style: 'white-space:pre-wrap;max-height:200px;overflow:auto;font-size:12px' }, miss.join('\n'))) : null,
       h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: closeDialog }, 'Hotovo'))), true);

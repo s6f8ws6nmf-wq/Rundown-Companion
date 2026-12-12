@@ -1423,26 +1423,57 @@ ipcMain.handle('rd:scenPick', async (e) => {
   const out = []; for (const p of r.filePaths) collectScen(p, out, 0);
   return out;
 });
+// same or similar scenario already exists → compare, the newer one stays current and the older one is saved as a version (nothing is lost)
+const foldT = (x) => String(x || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+const SIMW = new Set('scenar final verzia version v1 v2 v3 na noze nanoze restauracia restaurant penzion hotel'.split(' '));
+const simToks = (x) => new Set(foldT(x).split(' ').filter((w) => w.length >= 3 && !SIMW.has(w) && !/^\d+$/.test(w)));
+function similarScen(a, b) {
+  if (a.id === b.id) return true;
+  if ((safeName(a.show) || 'Bez relácie').toLowerCase() !== (safeName(b.show) || 'Bez relácie').toLowerCase()) return false;
+  if (a.season && a.episode && String(a.season) === String(b.season) && String(a.episode) === String(b.episode)) return true;
+  const ta = foldT(a.title), tb = foldT(b.title);
+  if (ta && ta === tb) return true;
+  const A = simToks(a.title), B = simToks(b.title); if (!A.size || !B.size) return false;
+  let hit = 0; for (const w of A) if (B.has(w)) hit++;
+  return hit / Math.min(A.size, B.size) >= 0.8 && hit >= 1 && Math.min(A.size, B.size) >= 1 && hit / Math.max(A.size, B.size) >= 0.5;
+}
+function saveVersionText(id, text, at) {
+  const dir = versionDir(id); fs.mkdirSync(dir, { recursive: true });
+  let have = []; try { have = fs.readdirSync(dir).filter((n) => /\.rundown$/.test(n)); } catch (_) {}
+  for (const n of have) { try { if (fs.readFileSync(path.join(dir, n), 'utf8') === text) return false; } catch (_) {} }
+  let t = Math.floor((at || Date.now()) / 1000) * 1000; while (have.includes(vstamp(t) + '.rundown')) t += 1000;
+  writeAtomic(path.join(dir, vstamp(t) + '.rundown'), text); return true;
+}
 ipcMain.handle('rd:scenAdd', (e, { items }) => {
-  const byId = new Map();
-  for (const f of rundownFiles(projectsDir(), 0)) if (!isArchived(f) && !isSystem(f)) { try { byId.set(RD.normalize(fs.readFileSync(f, 'utf8')).id, f); } catch (_) {} }
+  const ex = [];
+  for (const f of rundownFiles(projectsDir(), 0)) if (!isArchived(f) && !isSystem(f)) { try { const p = RD.normalize(fs.readFileSync(f, 'utf8')); ex.push({ f, id: p.id, show: p.show, title: p.title, season: p.season, episode: p.episode }); } catch (_) {} }
   const res = [];
   for (const it of Array.isArray(items) ? items : []) {
     try {
       const p = RD.normalize(String(it.text || ''));
-      const have = byId.get(p.id);
+      const at = Number(it.mtime) || Date.now();
+      const have = ex.find((x) => x.id === p.id) || ex.find((x) => similarScen(x, p));
       if (have) {
-        const mine = RD.normalize(fs.readFileSync(have, 'utf8'));
-        writeAtomic(have, RD.serialize(RD.merge(mine, p)));
-        for (const st of wins.values()) if (st.file === have) st.lastWrite = 0;
-        res.push({ ok: true, merged: true, path: have }); continue;
+        const mine = RD.normalize(fs.readFileSync(have.f, 'utf8'));
+        const mineText = RD.serialize(mine), mineAt = fs.statSync(have.f).mtimeMs;
+        const sameId = mine.id === p.id;
+        let cur;
+        if (sameId) cur = RD.merge(mine, p);
+        else { const q = JSON.parse(JSON.stringify(p)); q.id = mine.id; const newer = (Number(p.m) || at) > (Number(mine.m) || mineAt); cur = newer ? q : mine; }
+        const curText = RD.serialize(cur);
+        let nv = 0;
+        const vp = JSON.parse(JSON.stringify(p)); vp.id = mine.id;
+        for (const [txt, when] of [[mineText, mineAt], [RD.serialize(vp), at]]) if (txt !== curText && saveVersionText(mine.id, txt, when)) nv++;
+        if (curText !== mineText) { writeAtomic(have.f, curText); for (const st of wins.values()) if (st.file === have.f) st.lastWrite = 0; }
+        res.push({ ok: true, status: curText === mineText && !nv ? 'identical' : nv ? 'version' : 'merged', merged: true, versions: nv, path: have.f, title: mine.title, same: sameId });
+        continue;
       }
       const base = safeName(it.base) || 'Scenar';
       const dir = uniqueDir(path.join(runDir(p.show || 'Bez relácie'), safeName(it.folder) || base));
       fs.mkdirSync(dir, { recursive: true });
       const out = path.join(dir, base + '.rundown');
-      fs.writeFileSync(out, RD.serialize(p)); byId.set(p.id, out);
-      res.push({ ok: true, merged: false, path: out });
+      fs.writeFileSync(out, RD.serialize(p)); ex.push({ f: out, id: p.id, show: p.show, title: p.title, season: p.season, episode: p.episode });
+      res.push({ ok: true, status: 'new', merged: false, path: out });
     } catch (err) { res.push({ ok: false, error: err.message }); }
   }
   buildMenu();
