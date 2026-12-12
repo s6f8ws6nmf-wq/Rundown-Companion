@@ -19,6 +19,8 @@ function createSync({ RD, fetch, getConf, getCreds, localRoot, stateFile, trashD
   // nová štruktúra (RUNDOWN APPS): všetko v 00–04 priečinkoch okrem skrytých súborov (exporty PDF/XLSX, CASTING, logá, library/locations/crew/stars.json)
   const NEWDIR = /^(00 SYSTEM|01 LIBRARY|02 LOCATIONS|03 CREW|04 STARS)\//;
   const isOurs = (name, rel) => (rel && NEWDIR.test(rel) && /\.(rundown|json|pdf|xlsx|docx|png|jpe?g)$/i.test(name)) || /\.rundown$/i.test(name) || / – dispozície\.pdf$/i.test(name) || ['adresar.json', 'serie.json', 'dispozicie-archiv.json', 'archiv-epizody.json', 'kniznice.json'].includes(name);
+  // koreňový pár (RUNDOWN APPS) synchronizuje IBA strom 00–04, nič iné (staré priečinky a voľné súbory sa nenahrávajú ani nestiahnu)
+  const inTree = (name, rel) => NEWDIR.test(rel || '') && /\.(rundown|json|pdf|xlsx|docx|png|jpe?g)$/i.test(name);
   const BIN = (rel) => /\.(pdf|xlsx|docx|png|jpe?g)$/i.test(rel);                  // the dispozície PDF next to a scenario: bytes, no merge (local wins)
   const read = (f, rel) => (BIN(rel) ? fs.readFileSync(f) : fs.readFileSync(f, 'utf8'));
   const same = (x, y) => (Buffer.isBuffer(x) ? x.equals(y) : x === y);
@@ -37,7 +39,7 @@ function createSync({ RD, fetch, getConf, getCreds, localRoot, stateFile, trashD
   }
   const tag = (x, t) => { const m = new RegExp(`<(?:[\\w-]+:)?${t}(?:\\s[^>]*)?>([\\s\\S]*?)</(?:[\\w-]+:)?${t}>`).exec(x); return m ? m[1] : ''; };
   // remote files under a folder (recursive Depth: 1, max depth 4) → Map(rel → {etag})
-  async function remoteList(D, root) {
+  async function remoteList(D, root, strict) {
     const out = new Map(); const basePath = new URL(D.base).pathname.replace(/\/+$/, '');
     const walk = async (rel, depth) => {
       const r = await D.req(root + (rel ? '/' + rel : '') + '/', 'PROPFIND', { headers: { Depth: '1', 'Content-Type': 'application/xml' },
@@ -54,22 +56,22 @@ function createSync({ RD, fetch, getConf, getCreds, localRoot, stateFile, trashD
         if (rr === rel) continue;                                     // the folder itself
         const name = rr.split('/').pop();
         if (!name || name.startsWith('.')) continue;
-        if (/<(?:[\w-]+:)?collection\s*\/?>/.test(tag(x, 'resourcetype'))) { if (depth < 6) await walk(rr, depth + 1); }
-        else if (isOurs(name, rr)) out.set(rr, { etag: tag(x, 'getetag').replace(/&quot;|"/g, '') });
+        if (/<(?:[\w-]+:)?collection\s*\/?>/.test(tag(x, 'resourcetype'))) { if (strict && depth === 0 && !NEWDIR.test(rr + '/')) continue; if (depth < 6) await walk(rr, depth + 1); }
+        else if (strict ? inTree(name, rr) : isOurs(name, rr)) out.set(rr, { etag: tag(x, 'getetag').replace(/&quot;|"/g, '') });
       }
     };
     await walk('', 0);
     return out;
   }
-  function localList(dir, skipTop) {
+  function localList(dir, skipTop, strict) {
     const out = new Map();
     const walk = (d, rel, depth) => {
       let list = []; try { list = fs.readdirSync(d, { withFileTypes: true }); } catch (_) { return; }
       for (const x of list) {
         if (x.name.startsWith('.')) continue;
         const f = path.join(d, x.name), r = rel ? rel + '/' + x.name : x.name;
-        if (x.isDirectory()) { if (!rel && skipTop.has(x.name)) continue; if (depth < 6) walk(f, r, depth + 1); }
-        else if (x.isFile() && isOurs(x.name, r)) { const s = fs.statSync(f); out.set(r, { file: f, sig: Math.round(s.mtimeMs) + ':' + s.size }); }
+        if (x.isDirectory()) { if (!rel && skipTop.has(x.name)) continue; if (strict && !rel && !NEWDIR.test(x.name + '/')) continue; if (depth < 6) walk(f, r, depth + 1); }
+        else if (x.isFile() && (strict ? inTree(x.name, r) : isOurs(x.name, r))) { const s = fs.statSync(f); out.set(r, { file: f, sig: Math.round(s.mtimeMs) + ':' + s.size }); }
       }
     };
     walk(dir, '', 0);
@@ -100,9 +102,9 @@ function createSync({ RD, fetch, getConf, getCreds, localRoot, stateFile, trashD
 
   async function syncPair(D, pair, cnt) {
     const st = state[pair.key] = state[pair.key] || {};
-    const remote = await remoteList(D, pair.remote);
+    const remote = await remoteList(D, pair.remote, pair.root);
     if (remote.missing) { if (!pair.root) throw new Error(`Zdieľaný priečinok ${pair.remote} v Nextcloude už neexistuje.`); await mkcols(D, pair.remote); }
-    const local = localList(pair.local, pair.skip || new Set());
+    const local = localList(pair.local, pair.skip || new Set(), pair.root);
     const made = new Set();
     const put = async (rel, text) => {
       const dir = rel.split('/').slice(0, -1);
@@ -110,7 +112,7 @@ function createSync({ RD, fetch, getConf, getCreds, localRoot, stateFile, trashD
       const r = await D.req(pair.remote + '/' + rel, 'PUT', { headers: { 'Content-Type': 'application/octet-stream' }, body: Buffer.isBuffer(text) ? text : Buffer.from(text, 'utf8') });
       if (!r.ok) throw new Error(`Nahranie ${rel} zlyhalo (HTTP ${r.status}).`);
       let et = (r.headers.get('oc-etag') || r.headers.get('etag') || '').replace(/"/g, '');
-      if (!et) { const l = await remoteList(D, pair.remote).catch(() => new Map()); et = (l.get(rel) || {}).etag || ''; }
+      if (!et) { const l = await remoteList(D, pair.remote, pair.root).catch(() => new Map()); et = (l.get(rel) || {}).etag || ''; }
       cnt.up++; return et;
     };
     const get = async (rel) => { const r = await D.req(pair.remote + '/' + rel, 'GET'); if (!r.ok) throw new Error(`Stiahnutie ${rel} zlyhalo (HTTP ${r.status}).`); return { text: BIN(rel) ? Buffer.from(await r.arrayBuffer()) : await r.text(), etag: (r.headers.get('oc-etag') || r.headers.get('etag') || '').replace(/"/g, '') }; };
@@ -197,6 +199,27 @@ function createSync({ RD, fetch, getConf, getCreds, localRoot, stateFile, trashD
   const pause = async () => { paused = true; clearTimeout(timer); try { await running; } catch (_) {} };
   const resume = () => { paused = false; };
   const dropped = (rels) => { const d = drops(); for (const r of rels) d[r] = Date.now(); saveState(); };
-  return { now, soon, status: () => status, folders, reset: () => { const d = state._drop; state = d ? { _drop: d } : {}; saveState(); }, mergeText, pause, resume, dropped };
+  // Nextcloud upratanie: zoznam (dry) / zmazanie všetkého v koreni RUNDOWN APPS mimo stromu 00–04 + starého priečinka „Rundown Companion“
+  async function clean(conf, dry) {
+    const D = dav(), basePath = new URL(D.base).pathname.replace(/\/+$/, '');
+    const root = '/' + String((conf && conf.root) || 'RUNDOWN APPS').split('/').filter(Boolean).join('/');
+    const tree = new Set(['00 SYSTEM', '01 LIBRARY', '02 LOCATIONS', '03 CREW', '04 STARS']);
+    const items = [];
+    const ls = async (p) => {
+      const r = await D.req(p + '/', 'PROPFIND', { headers: { Depth: '1', 'Content-Type': 'application/xml' }, body: '<?xml version="1.0"?><d:propfind xmlns:d="DAV:"><d:prop><d:resourcetype/></d:prop></d:propfind>' });
+      if (r.status === 404) return []; if (r.status !== 207) throw new Error('Nextcloud: zoznam zlyhal (HTTP ' + r.status + ').');
+      const xml = await r.text(), out = [];
+      for (const x of xml.split(/<(?:[\w-]+:)?response>/).slice(1)) {
+        const href = decodeURIComponent(tag(x, 'href').trim().replace(/^https?:\/\/[^/]+/, '')); if (!href.startsWith(basePath)) continue;
+        const full = href.slice(basePath.length).replace(/\/+$/, ''); if (full === p) continue; out.push(full);
+      }
+      return out;
+    };
+    for (const f of await ls(root)) { const n = f.split('/').pop(); if (!tree.has(n)) items.push(f); }
+    if (root.toLowerCase() !== '/rundown companion') for (const f of await ls('')) if (f.toLowerCase() === '/rundown companion') items.push(f);
+    if (!dry) for (const f of items) { const r = await D.req(f, 'DELETE'); if (![200, 204, 404].includes(r.status)) throw new Error('Nextcloud: zmazanie ' + f + ' zlyhalo (HTTP ' + r.status + ').'); }
+    return items;
+  }
+  return { now, soon, clean, status: () => status, folders, reset: () => { const d = state._drop; state = d ? { _drop: d } : {}; saveState(); }, mergeText, pause, resume, dropped };
 }
 module.exports = { createSync };

@@ -232,10 +232,11 @@
   // prepínač knižníc (relácií) – vľavo od modulov, oddelený; knižnica určuje, v čom sa pracuje
   let libMetas = {};
   async function libRefresh() { try { const t = await Host.libTree(); libMetas = {}; for (const l of t) if (!l.archive) libMetas[l.name.toLowerCase()] = l; } catch (_) {} drawLibSw(); }
+  const actLib = () => { let v = ''; try { v = localStorage.getItem('rd.lib') || ''; } catch (_) {} return v || String(doc.show || '').trim(); };   // vybraná knižnica (prepínač hore)
   function drawLibSw() {
     const box = $('libsw'), sep = $('libsep'); if (!box) return;
     const on = !!Host.libTree; box.hidden = !on; if (sep) sep.hidden = !on; if (!on) return;
-    const cur = String(doc.show || '').trim(), m = (libMetas[cur.toLowerCase()] || {}).meta || {};
+    const cur = actLib(), m = (libMetas[cur.toLowerCase()] || {}).meta || {};
     box.innerHTML = '';
     box.append(h('button', { title: 'Knižnica (relácia) – určuje, v čom pracujete. Kliknite pre zmenu.', onclick: openLibPop },
       m.logo ? h('img', { src: m.logo, alt: '' }) : h('i', { class: 'lsi', style: `color:${m.color || RD.themeColor(doc)}` }, ico('library')), h('span', {}, cur || 'Knižnica'), ico('down')));
@@ -247,8 +248,8 @@
     const r = btn.getBoundingClientRect(), pop = h('div', { class: 'libpop', style: `left:${r.left}px;top:${r.bottom + 6}px` });
     const close = () => { pop.remove(); document.removeEventListener('mousedown', away, true); };
     const away = (e) => { if (!pop.contains(e.target) && !btn.contains(e.target)) close(); };
-    const cur = String(doc.show || '').trim().toLowerCase();
-    for (const l of Object.values(libMetas)) pop.append(h('button', { class: l.name.toLowerCase() === cur ? 'on' : '', onclick: () => { close(); libSel = l.name; try { localStorage.setItem('rd.lib', l.name); } catch (_) {} go('projects'); } },
+    const cur = actLib().toLowerCase();
+    for (const l of Object.values(libMetas)) pop.append(h('button', { class: l.name.toLowerCase() === cur ? 'on' : '', onclick: () => { close(); libSel = l.name; try { localStorage.setItem('rd.lib', l.name); localStorage.setItem('rd.show', l.name); } catch (_) {} if (!doc.days.some((d) => d.blocks.length) && !doc.title.trim().replace(/^NÁZOV$/, '')) { doc.show = l.name; commit(doc); } drawLibSw(); go('projects'); } },
       l.meta && l.meta.logo ? h('img', { src: l.meta.logo, alt: '' }) : h('i', { class: 'lsd', style: `background:${(l.meta && l.meta.color) || '#888'}` }), `${l.name} (${l.files.length})`));
     pop.append(h('hr'), h('button', { onclick: () => { close(); openLibSettings('', (nm) => { libSel = nm; go('projects'); libRefresh(); }); } }, ico('plus', 'Nová knižnica…')),
       h('button', { onclick: () => { close(); go('projects'); } }, ico('folder', 'Prehliadač knižníc')));
@@ -2895,20 +2896,25 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     const card = h('div', { class: 'card' });
     const draw = () => {
       card.innerHTML = '';
-      const L = libOf(doc.show);
-      card.append(h('h3', {}, 'Knižnica – ' + (doc.show || 'bez relácie')),
-        h('p', { class: 'note-s' }, 'Farby a nastavenia relácie, v ktorej je otvorený scenár. Platia pre všetky jej scenáre (synchronizujú sa cez iCloud / Nextcloud).'),
-        ...LIBCOL.map(([k, n]) => h('div', { class: 'lib-col' }, h('b', {}, n), swatches(L[k] || doc[k] || RD.themeColor(doc), async (c) => {
-          libSet.libs[libKey(doc.show)] = Object.assign({}, libOf(doc.show), { [k]: c, m: Date.now() }); await libSave(); if (applyLib(doc)) { commit(doc); render(); }
-        }))),
-        h('div', { class: 'btns' }, Host.libRename && doc.show ? h('button', { onclick: async () => {
-          const r = await ask('Premenovať knižnicu', [{ label: 'Nový názov relácie', value: doc.show }]); if (!r || !r[0].trim()) return;
-          const to = r[0].trim().toUpperCase(), from = doc.show;
-          try { const x = await Host.libRename({ from, to }); const o = libSet.libs[libKey(from)]; if (o) { libSet.libs[libKey(to)] = o; delete libSet.libs[libKey(from)]; await libSave(); } toast(`Knižnica ${from} → ${to} (${x.count} scenárov).`); setTimeout(draw, 900); } catch (e) { toast(e.message); }
-        } }, ico('edit', 'Premenovať knižnicu')) : null));
+      const names = [...new Set([...Object.values(libMetas).map((l) => l.name), String(doc.show || '').trim()].filter(Boolean))].sort((a, b) => a.localeCompare(b, 'sk'));
+      card.append(h('h3', {}, 'Knižnice – farby'),
+        h('p', { class: 'note-s' }, 'Farby scenárov, dispozícií a prezentácií pre každú knižnicu (reláciu). Platia pre všetky jej scenáre (synchronizujú sa cez iCloud / Nextcloud).'));
+      for (const nm of names) {
+        const L = libOf(nm), cur = String(doc.show || '').trim().toLowerCase() === nm.toLowerCase();
+        card.append(h('div', { class: 'lib-block' }, h('h4', {}, nm, cur ? h('small', {}, ' · otvorený scenár') : null),
+          ...LIBCOL.map(([k, n]) => h('div', { class: 'lib-col' }, h('b', {}, n), swatches(L[k] || (cur ? doc[k] : '') || RD.themeColor(Object.assign({}, doc, { show: nm })), async (c) => {
+            libSet.libs[libKey(nm)] = Object.assign({}, libOf(nm), { [k]: c, m: Date.now() }); await libSave();
+            if (cur && applyLib(doc)) { commit(doc); render(); } else toast(`${nm}: farba uložená.`);
+          }))),
+          Host.libRename ? h('div', { class: 'btns' }, h('button', { onclick: async () => {
+            const r = await ask('Premenovať knižnicu', [{ label: 'Nový názov relácie', value: nm }]); if (!r || !r[0].trim()) return;
+            const to = r[0].trim().toUpperCase();
+            try { const x = await Host.libRename({ from: nm, to }); const o = libSet.libs[libKey(nm)]; if (o) { libSet.libs[libKey(to)] = o; delete libSet.libs[libKey(nm)]; await libSave(); } toast(`Knižnica ${nm} → ${to} (${x.count} scenárov).`); libRefresh().then(draw); } catch (e) { toast(e.message); }
+          } }, ico('edit', 'Premenovať'))) : null));
+      }
       icons(card);
     };
-    libLoad().then(draw); card.append(h('p', { class: 'note-s' }, 'Načítavam…'));
+    Promise.all([libLoad(), libRefresh()]).then(draw); card.append(h('p', { class: 'note-s' }, 'Načítavam…'));
     return card;
   }
   function colorPicker(p) {
@@ -4373,7 +4379,14 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
           conf.libs.push({ remote: p, name: nm }); await saveConf(); openSettings(); toast(`Knižnica „${nm}“ pripojená – synchronizujem.`);
         } }, ico('plus', 'Pripojiť zdieľanú knižnicu…')));
       const stx = h('p', { class: 'note-s ncstat' }, syncText(syncSt));
-      card.append(h('div', { class: 'btns', style: 'margin-top:10px' }, h('button', { class: 'pri', disabled: !conf.on, onclick: async () => { stx.textContent = 'Synchronizujem…'; syncSt = await Host.syncNow(); stx.textContent = syncText(syncSt); } }, ico('import', 'Synchronizovať teraz'))), stx);
+      card.append(h('div', { class: 'btns', style: 'margin-top:10px' }, h('button', { class: 'pri', disabled: !conf.on, onclick: async () => { stx.textContent = 'Synchronizujem…'; syncSt = await Host.syncNow(); stx.textContent = syncText(syncSt); } }, ico('import', 'Synchronizovať teraz')),
+        Host.ncClean ? h('button', { class: 'dng', disabled: !conf.on, title: 'Zmaže z Nextcloudu všetko mimo stromu 00 SYSTEM … 04 STARS (aj starý priečinok Rundown Companion)', onclick: async () => {
+          let r; try { r = await Host.ncClean({ dry: true }); } catch (e) { toast(e.message); return; }
+          if (!r.items.length) { toast('Na Nextcloude nie je nič navyše – iba strom 00–04.'); return; }
+          dialog('Vyčistiť Nextcloud?', h('div', {}, h('p', {}, 'Z Nextcloudu sa zmaže (do koša Nextcloudu) všetko, čo je mimo stromu 00 SYSTEM · 01 LIBRARY · 02 LOCATIONS · 03 CREW · 04 STARS:'),
+            h('ul', { class: 'note-s' }, r.items.map((x) => h('li', {}, x))),
+            h('div', { class: 'btns' }, h('button', { class: 'pri danger', onclick: async () => { closeDialog(); try { const d = await Host.ncClean({ dry: false }); toast(`Zmazané z Nextcloudu: ${d.items.length} položiek.`); } catch (e) { toast(e.message); } } }, ico('trash', 'Zmazať z Nextcloudu')), h('button', { onclick: closeDialog }, 'Zrušiť'))));
+        } }, ico('trash', 'Vyčistiť Nextcloud')) : null), stx);
       icons(card);
     };
     card.append(h('p', { class: 'note-s' }, 'Načítavam…'));
@@ -4558,7 +4571,8 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     try { doc = data && data.text ? (data.text.trim().startsWith('{') ? RD.normalize(data.text) : RD.fromText(data.text).project) : RD.newProject(); }
     catch (e) { toast('Súbor sa nedá otvoriť: ' + e.message); doc = RD.newProject(); }
     if (data && data.isNew && data.title && !/^(untitled|bez n|nov)/i.test(data.title)) doc.title = data.title;
-    if (!data || !data.text) { let sh = (data && data.show) || ''; try { sh = sh || localStorage.getItem('rd.show') || ''; } catch (_) {} if (sh) doc.show = sh; addDefaultHosts(doc); try { const c = localStorage.getItem(colorKey(doc.show)); if (c) doc.color = c; } catch (_) {} }
+    if (!data || !data.text) { let sh = (data && data.show) || ''; try { sh = sh || localStorage.getItem('rd.lib') || localStorage.getItem('rd.show') || ''; } catch (_) {} if (sh) doc.show = sh; addDefaultHosts(doc); try { const c = localStorage.getItem(colorKey(doc.show)); if (c) doc.color = c; } catch (_) {} }
+    if (data && data.text && doc.show) { try { localStorage.setItem('rd.lib', doc.show); } catch (_) {} }   // otvorený scenár = jeho knižnica je vybraná
     hist.length = 0; lastSnap = JSON.stringify(doc);
     view = doc.days.some((d) => d.blocks.length) ? 'all' : 'head';      // an opened scenario starts in Scenár (all days in one scroll)
     // a shared link that may edit only one day / scene / the dispozície: open right there, without the rest of the scenario

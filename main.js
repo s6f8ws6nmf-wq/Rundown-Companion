@@ -442,7 +442,7 @@ ipcMain.handle('rd:libTree', (e) => {
   const libs = new Map();
   const add = (n, p) => { const k = n.toLowerCase(); if (!libs.has(k)) libs.set(k, { name: n, path: p || libDirOf(n), files: [], meta: libMeta(n) }); return libs.get(k); };
   try { for (const x of fs.readdirSync(libRoot(), { withFileTypes: true })) if (x.isDirectory() && !x.name.startsWith('.')) add(x.name, path.join(libRoot(), x.name)); } catch (_) {}
-  for (const n of (prefs.web && prefs.web.libs) || []) add(n);
+  for (const n of (prefs.web && prefs.web.libs) || []) if (fs.existsSync(libDirOf(n))) add(n);   // záznam bez priečinka = duch (napr. zmazaná knižnica)
   for (const f of rundownFiles(root, 0).filter((x) => !isArchived(x) && !isSystem(x)).map((x) => scenarioInfo(x, st)).filter(Boolean)) add(safeName(f.show) || 'Bez relácie').files.push(f);
   const out = [...libs.values()];
   for (const l of out) l.files.sort((a, b) => b.mtime - a.mtime);
@@ -1232,6 +1232,7 @@ function getSync() {
   return syncSrv;
 }
 ipcMain.handle('rd:syncNow', () => getSync().now());
+ipcMain.handle('rd:ncClean', async (e, { dry }) => { const items = await getSync().clean(Object.assign({ root: '/' + ROOT_NAME }, prefs.web && prefs.web.ncSync), !!dry); return { items }; });
 ipcMain.handle('rd:backupNow', async () => ({ mirror: mirrorOn() ? getMirror().now() : null, sync: syncOn() ? await getSync().now() : null }));
 ipcMain.handle('rd:backupStatus', () => ({ mirror: mirrorOn() ? getMirror().status() : null, sync: syncOn() ? getSync().status() : null, icloud: fs.existsSync(ICLOUD), nc: !!(prefs.web && prefs.web.nc && prefs.web.nc.user), backup: Object.assign(backupConf(), { path: backupDir() }) }));
 // miesto zálohy (pri Nextcloude ako hlavnom úložisku): iCloud, lokálny priečinok alebo vypnutá. Stav zrkadla sa vynuluje – nový cieľ sa najprv iba dopĺňa, nič sa nemaže.
