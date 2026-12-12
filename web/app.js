@@ -4082,9 +4082,9 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
         else walk(v, depth + 1);
       }
     })(copy, 0);
-    const tl = { 'VŠETKY FOTKY': 'VŠETKY FOTKY', 'NEBUDE ÚČINKOVAŤ': 'NEBUDE ÚČINKOVAŤ' }; copy.tl = tl; for (const k of Object.keys(tl)) slots.push([tl, k]);
+    const tl = { 'VŠETKY FOTKY': 'VŠETKY FOTKY', 'NEBUDE ÚČINKOVAŤ': 'NEBUDE ÚČINKOVAŤ' }; for (const k of ((window.RDDisp && RDDisp.LABELS) || [])) tl[k] = k; copy.tl = tl; const tl0 = Object.keys(tl); for (const k of Object.keys(tl)) slots.push([tl, k]);
     const name = lang, uniq = [...new Set(slots.map(([o, k]) => o[k]))].filter((t) => !trMemo.has(lang + '|' + t));
-    const SYS = `You translate texts of a TV production script (reality show) into ${name}. You get a JSON array of strings; return ONLY a JSON array of the same length with the same order, each item translated. Keep HTML tags, line breaks, numbers, times, URLs, e-mails, phone numbers and proper names (people, places, companies, show titles) unchanged. Keep abbreviations common in TV production (TMZ, PP, MODERÁTOR → translate role names naturally). Do not add explanations.`;
+    const SYS = `You translate texts of a TV production script (reality show) into ${name}. You get a JSON array of strings; return ONLY a JSON array of the same length with the same order, each item translated. Keep HTML tags, line breaks, numbers, times, URLs, e-mails, phone numbers and proper names (people, places, companies, show titles) unchanged. Keep abbreviations common in TV production (TMZ, PP, MODERÁTOR → translate role names naturally). Keep placeholders such as {0} unchanged. Do not add explanations.`;
     const batches = []; let cur = [], len = 0;
     for (const t of uniq) { if (cur.length && (len + t.length > 3000 || cur.length >= 40)) { batches.push(cur); cur = []; len = 0; } cur.push(t); len += t.length; }
     if (cur.length) batches.push(cur);
@@ -4100,7 +4100,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       b.forEach((t, j) => trMemo.set(lang + '|' + t, typeof out[j] === 'string' && out[j].trim() ? out[j] : t));
     }
     for (const [o, k] of slots) { const t = trMemo.get(lang + '|' + o[k]); if (t != null) o[k] = t; }
-    for (const k of Object.keys(tl)) tl[k] = String(tl[k]).toUpperCase();
+    for (const k of tl0) if (k === k.toUpperCase()) tl[k] = String(tl[k]).toUpperCase();
     return copy;
   }
   const hasLogs = () => doc.days.some((d) => d.blocks.some((b) => (b.log && b.log.length) || b.prod));
