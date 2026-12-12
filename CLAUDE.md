@@ -204,3 +204,4 @@ macOS 11.7 Big Sur → Electron 32.3.3. iPhone/iPad iOS 16+, sideload cez Sidelo
   nahrávajú súbory cez `gh release upload`, `release` ho zverejní (`--draft=false --latest`). Staré artefakty (8 GB) sa dajú zmazať v Settings › Actions; kvóta sa prepočítava 6–12 h.
 - 1.4.33 Prezentácia: úvodná snímka má `addr`, `zoom`, `map` (JPEG data URL, výrez dlaždíc OpenStreetMap 800×600 + špendlík, `presMapRender` v app.js, `RDDisp.locate` = Mapy.com → OSM geokódovanie);
   v PDF `.map` vpravo dole s adresou.
+- 1.4.34 Casting: view 'venue' (Údaje o podniku, `p.venue {m, fields[{label,value,note}]}`, merge podľa m), snímka kind 'info', `presAdd(k, after)`; menu Prihlášky › Postavy › Údaje › Prezentácia (adresár postáv z menu preč). Kľúče GROQ_KEY/VIMEO_TOKEN/MAPY_KEY natvrdo v app.js (súkromné repo); Vimeo zatiaľ bez použitia.

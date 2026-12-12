@@ -49,6 +49,7 @@
 
   // preset Mapy.com key (private repository – the user wants it built in); a key entered in Settings wins
   const MAPY_KEY = 'QZLSQ6AEyJcW7prK8t-9V1odUmlII9Y8zx8OP8pBnJE';
+  const GROQ_KEY = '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', VIMEO_TOKEN = '11c0c6ef0e102cb39097f3500bd92b562463b6b2';   // prednastavené (repo je súkromné)
   // ---------- state ----------
   let doc = RD.newProject();
   let view = 'head';
@@ -221,7 +222,7 @@
   // modules in the top bar: each one has its own menu in the sidebar
   const MODS = [['cast', 'Casting', 'user', 'Casting – postavy, adresár postáv'], ['scen', 'Scenár', 'film', 'Scenár – úvod, postavy, dni a scény'], ['prod', 'Produkcia', 'route', 'Produkcia – dispozície, štáb, lokácie, výpisy'], ['arc', 'Archív', 'archive', 'Archív – postavy, relácie, dispozície']];
   let mod = (() => { try { return localStorage.getItem('rd.mod') || 'scen'; } catch (_) { return 'scen'; } })();
-  const modOf = (v) => v === 'dispo' || v === 'lists' ? 'prod' : v === 'pres' || v === 'talent' ? 'cast' : v === 'people' && (mod === 'cast' || mod === 'scen') ? mod : v === 'projects' ? mod : 'scen';
+  const modOf = (v) => v === 'dispo' || v === 'lists' ? 'prod' : v === 'pres' || v === 'talent' || v === 'venue' ? 'cast' : v === 'people' && (mod === 'cast' || mod === 'scen') ? mod : v === 'projects' ? mod : 'scen';
   const keepMod = () => { try { localStorage.setItem('rd.mod', mod); } catch (_) {} };
   function drawMods() {
     const nav = $('mods'); if (!nav) return;
@@ -247,13 +248,14 @@
     s.append(h('div', { class: 'smodh' }, (MODS.find((x) => x[0] === mod) || MODS[1])[1]));
     const box = h('div', { class: 'sgbox' }); s.append(box);
     if (mod === 'cast') {
-      box.append(h('button', { class: 'sv' + (view === 'people' ? ' on' : ''), title: 'Postavy tohto scenára', onclick: () => go('people') }, ico('user', `Postavy v scenári (${doc.people.length})`)));
-      box.append(h('button', { class: 'sv', title: 'Všetky postavy relácie s fotkou a videami – uložené v iCloude / Nextcloude', onclick: () => openDir('people') }, ico('box', 'Adresár postáv')));
       box.append(h('button', { class: 'sv' + (view === 'talent' ? ' on' : ''), title: 'Nové prihlášky do relácie z talentovej stránky (prihlásenie menom a heslom)', onclick: () => go('talent') }, ico('import', 'Prihlášky')));
+      box.append(h('button', { class: 'sv' + (view === 'people' ? ' on' : ''), title: 'Postavy tohto scenára – ukladajú sa do adresára postáv', onclick: () => go('people') }, ico('user', `Postavy (${doc.people.length})`)));
+      box.append(h('button', { class: 'sv' + (view === 'venue' ? ' on' : ''), title: 'Základné údaje o podniku – počet miest, zamestnanci, poznámky', onclick: () => go('venue') }, ico('box', 'Údaje o podniku')));
       box.append(h('button', { class: 'sv' + (view === 'pres' ? ' on' : ''), title: 'Castingová prezentácia – snímky 16:9, PDF do 10 MB', onclick: () => go('pres') }, ico('photo', 'Prezentácia')));
       const sl = presOf().slides;
       if (sl.length) box.append(h('div', { class: 'souts' }, sl.map((x, i) => h('div', { class: 'so', title: x.title, onclick: () => { go('pres'); setTimeout(() => { const el = document.getElementById('sl-' + x.id); if (el) { el.scrollIntoView({ block: 'start' }); el.classList.add('flash'); } }, 60); } },
         h('span', { class: 'dot' }), `${i + 1}. ${x.title || RDPres.KINDS[x.kind]}`))));
+      box.append(h('div', { class: 'souts' }, Object.entries(RDPres.KINDS).map(([k, lab]) => h('div', { class: 'so', title: 'Pridať snímku: ' + lab, onclick: () => presAdd(k) }, '+ ' + lab))));
     }
     if (mod === 'prod') {
       {
@@ -456,6 +458,33 @@
     try { await Host.exportPdf({ html: RDPres.html(doc), name: presName() + '.pdf', slides: true, maxMB: 10 }); toast('Prezentácia je uložená (PDF do 10 MB).'); }
     catch (e) { toast('Export zlyhal: ' + e.message); }
   }
+  const SL_TITLE = { people: 'POSTAVY', photos: 'FOTOGALÉRIA', info: 'ZÁKLADNÉ ÚDAJE' };
+  function presAdd(k, after) {
+    const P = presOf(), sl = { id: RD.rid('s'), kind: k, title: SL_TITLE[k] || '', text: '', link: '', photos: [], people: [] };
+    const i = after ? P.slides.findIndex((x) => x.id === after) : -1;
+    if (i >= 0) P.slides.splice(i + 1, 0, sl); else P.slides.push(sl);
+    pcommit(); go('pres'); setTimeout(() => { const el = document.getElementById('sl-' + sl.id); if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 80);
+  }
+  // Casting › Podnik: basic facts about the restaurant (label / value / note) – shown on the „Základné údaje“ slide
+  function viewVenue() {
+    if (!doc.venue) doc.venue = { m: 0, fields: RDPres.VENUE_DEF.map((l) => ({ id: RD.rid('v'), label: l, value: '', note: '' })) };
+    const V = doc.venue, vc = () => { V.m = Date.now(); commit(doc, { side: false }); };
+    const page = h('div', { class: 'page' });
+    const list = h('div', {});
+    const draw = () => {
+      list.innerHTML = '';
+      V.fields.forEach((f, i) => list.append(h('div', { class: 'card', style: 'display:grid;grid-template-columns:minmax(150px,1fr) minmax(120px,1fr) 2fr auto;gap:8px;align-items:start;padding:10px' },
+        h('input', { value: f.label, placeholder: 'Položka', oninput: (e) => { f.label = e.target.value; vc(); } }),
+        h('input', { value: f.value, placeholder: 'Hodnota', oninput: (e) => { f.value = e.target.value; vc(); } }),
+        h('textarea', { rows: '1', placeholder: 'Poznámka k položke', style: 'font:inherit;width:100%', oninput: (e) => { f.note = e.target.value; vc(); } }),
+        h('button', { class: 'ib', title: 'Odstrániť položku', onclick: () => { V.fields.splice(i, 1); vc(); draw(); } }, ico('trash')))));
+      list.querySelectorAll('textarea').forEach((t, i) => { t.value = V.fields[i].note; });
+      icons(list);
+    };
+    page.append(h('div', { class: 'card cbar' }, h('div', { class: 'cbar-t' }, h('h3', {}, 'Údaje o podniku'), h('p', { class: 'note-s' }, 'Základné údaje o reštaurácii – počet miest, zamestnanci na smene… Zobrazia sa na snímke „Základné údaje“ v prezentácii.'))),
+      list, h('div', { class: 'btns' }, h('button', { onclick: () => { V.fields.push({ id: RD.rid('v'), label: '', value: '', note: '' }); vc(); draw(); } }, ico('plus', 'Pridať položku'))));
+    draw(); return page;
+  }
   function viewPres() {
     const P = presOf();
     const page = h('div', { class: 'page pres' });
@@ -467,9 +496,7 @@
         h('button', { class: 'pri', onclick: presExport }, ico('export', 'PDF do 10 MB')))),
       h('div', { class: 'card' }, h('div', { class: 'grid2' }, h('label', {}, 'Riadok nad názvom'), sub)));
     P.slides.forEach((sl, i) => page.append(presSlide(sl, i)));
-    page.append(h('div', { class: 'btns' }, Object.entries(RDPres.KINDS).map(([k, lab]) => h('button', { class: 'sadd', onclick: () => {
-      P.slides.push({ id: RD.rid('s'), kind: k, title: k === 'people' ? 'POSTAVY' : k === 'photos' ? 'FOTOGALÉRIA' : '', text: '', link: '', photos: [], people: [] }); pcommit(); render();
-    } }, ico('plus', lab)))));
+    page.append(h('div', { class: 'btns' }, Object.entries(RDPres.KINDS).map(([k, lab]) => h('button', { class: 'sadd', onclick: () => presAdd(k) }, ico('plus', lab)))));
     return page;
   }
   // Mapka na úvodnej snímke: výrez z dlaždíc OpenStreetMap (800 × 600 px) okolo adresy, červený špendlík, uloží sa ako JPEG v snímke
@@ -551,6 +578,7 @@
       body.append(h('label', {}, 'Mapka – adresa'), h('div', {}, addr, h('div', { class: 'btns' }, zoom, h('button', { onclick: makeMap }, ico('pin', sl.map ? 'Obnoviť mapku' : 'Vložiť mapku')), prev)));
       drawMap();
     }
+    if (sl.kind === 'info') body.append(h('p', { class: 'note-s' }, 'Údaje sa berú z Casting › Údaje o podniku.'));
     if (sl.kind !== 'people') {
       body.append(h('label', {}, sl.kind === 'title' ? 'Video (odkaz)' : sl.kind === 'photos' ? 'Všetky fotky (odkaz)' : 'Odkaz'),
         h('input', { value: sl.link, placeholder: 'https://…', style: 'width:100%', oninput: (e) => { sl.link = e.target.value.trim(); pcommit(); } }));
@@ -915,6 +943,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     else if (view === 'concept') m.append(viewConcept());
     else if (view === 'pres') m.append(viewPres());
     else if (view === 'talent') m.append(viewTalent());
+    else if (view === 'venue') m.append(viewVenue());
     else if (view === 'dispo') m.append(viewDispo());
     else if (view === 'lists') m.append(viewLists());
     else if (view === 'projects') m.append(viewProjects());
@@ -4426,6 +4455,9 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     try { const sd = await Host.prefGet({ key: 'sceneDef' }); if (sd) prefs.sceneDef = Object.assign(prefs.sceneDef, sd); } catch (_) {}
     try { const g = await Host.prefGet({ key: 'ai' }); if (g) prefs.ai = g; } catch (_) {}
     try { const g = await Host.prefGet({ key: 'groq' }); if (g) { prefs.groqKey = g.key || ''; prefs.groqModel = g.model || prefs.groqModel; } } catch (_) {}
+    if (!prefs.groqKey) prefs.groqKey = GROQ_KEY;
+    if (!prefs.ai || !prefs.ai.key) prefs.ai = { provider: 'groq', key: GROQ_KEY, model: '', url: '' };
+    prefs.vimeoKey = VIMEO_TOKEN;
     try { const g = await Host.prefGet({ key: 'mapy' }); if (g) { prefs.mapyKey = g.key || ''; prefs.mapyUse = g.use || 'mapy'; } else prefs.mapyUse = 'mapy'; RDDisp.setMapyKey(prefs.mapyUse === 'mapy' ? (prefs.mapyKey || MAPY_KEY) : ''); } catch (_) {}
     try { const t = await Host.prefGet({ key: 'theme' }); if (t) applyTheme(t); } catch (_) {}
     try { const t = await Host.prefGet({ key: 'start' }); if (t) prefs.start = t; } catch (_) {}

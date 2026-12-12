@@ -10,7 +10,8 @@
   const src = (m) => (m ? (/^data:image\//.test(m.url) ? m.url : m.thumb || m.url) : '') || '';
   const rich = (t) => { t = String(t || ''); if (!/<[a-z]/i.test(t)) return esc(t).replace(/\n/g, '<br>'); return RD && RD.cleanHtml ? RD.cleanHtml(t) : t; };
   const PLAY = '<svg viewBox="0 0 34 24" width="34" height="24"><rect width="34" height="24" rx="6" fill="#E53935"/><path d="M13.5 7.2Q13.5 6 14.6 6.6L21.6 11.2Q22.6 12 21.6 12.8L14.6 17.4Q13.5 18 13.5 16.8Z" fill="#fff"/></svg>';
-  const KINDS = { title: 'Úvodná snímka', text: 'Text a fotky', people: 'Postavy', photos: 'Fotogaléria' };
+  const KINDS = { title: 'Úvodná snímka', text: 'Text a fotky', people: 'Postavy', photos: 'Fotogaléria', info: 'Základné údaje' };
+  const VENUE_DEF = ['Počet miest vnútri', 'Počet miest na terase', 'Zamestnancov na smene', 'Zamestnancov spolu', 'Otváracia doba', 'Typ kuchyne', 'Počet jedál v menu', 'Priemerný počet hostí za deň'];
 
   function defaults(p) {
     const pl = (p.place && p.place.photos) || [];
@@ -18,6 +19,7 @@
     return [
       { id: rid('s'), kind: 'title', title: name.toUpperCase(), text: '', link: '', photos: pl.slice(0, 1), people: [] },
       { id: rid('s'), kind: 'text', title: 'O PODNIKU', text: (p.place && p.place.text) || '', link: '', photos: pl.slice(1, 5), people: [] },
+      { id: rid('s'), kind: 'info', title: 'ZÁKLADNÉ ÚDAJE', text: '', link: '', photos: [], people: [] },
       { id: rid('s'), kind: 'people', title: 'POSTAVY', text: '', link: '', photos: [], people: [] },
       { id: rid('s'), kind: 'photos', title: 'FOTOGALÉRIA', text: '', link: '', photos: [], people: [] },
     ];
@@ -59,6 +61,9 @@
       } else if (sl.kind === 'text') {
         const has = sl.photos.length;
         pages.push(`${head(sl.title, has ? 700 : 1232)}<div class="txt" style="width:${has ? 700 : 1232}px">${rich(sl.text)}</div>${has ? `<div class="right">${grid(sl.photos, 516, 616)}</div>` : ''}${sl.link ? `<a class="all" href="${esc(sl.link)}">VIAC</a>` : ''}`);
+      } else if (sl.kind === 'info') {
+        const rows = ((p.venue && p.venue.fields) || []).filter((f) => f.label && (f.value || f.note)), has = sl.photos.length, w = has ? 700 : 1232;
+        pages.push(`${head(sl.title, w)}<div class="inf" style="width:${w}px">${rows.length ? rows.map((f) => `<div class="ir"><div class="il">${esc(f.label)}</div><div class="iv">${esc(f.value)}</div>${f.note ? `<div class="in">${esc(f.note)}</div>` : ''}</div>`).join('') : '<div class="in">Údaje doplňte v Casting › Podnik.</div>'}</div>${has ? `<div class="right">${grid(sl.photos, 516, 616)}</div>` : ''}${sl.text ? `<div class="cap">${rich(sl.text)}</div>` : ''}`);
       } else if (sl.kind === 'people') {
         const ids = sl.people && sl.people.length ? sl.people : null;
         const list = (ids ? ids.map((id) => p.people.find((q) => q.id === id)).filter(Boolean) : p.people.filter((q) => !q.host)).filter((q) => q.name);
@@ -78,8 +83,10 @@ body{font-family:Helvetica,Arial,'Liberation Sans',sans-serif;color:#222;-webkit
 .bar{position:absolute;left:24px;top:36px;height:40px;background:${C};color:#fff;font:italic 30px/40px Helvetica,Arial,sans-serif;padding:0 8px;text-transform:uppercase;white-space:nowrap;overflow:hidden}
 .hero{position:absolute;left:24px;top:86px;width:1232px;height:600px;overflow:hidden}.hero img{width:100%;height:100%;object-fit:cover}
 .yt{position:absolute;left:20px;top:20px}.yt svg{width:68px;height:48px}
-.map{position:absolute;right:44px;bottom:54px;width:400px;height:300px;border:6px solid #fff;background:#fff;box-shadow:0 2px 12px rgba(0,0,0,.4);overflow:hidden}.map img{width:100%;height:100%;object-fit:cover;display:block}
-.mapc{position:absolute;left:0;right:0;bottom:0;background:rgba(255,255,255,.93);font-size:13px;line-height:1.3;padding:5px 8px;color:#222}
+.map{position:absolute;right:44px;top:106px;width:300px;border:4px solid #fff;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.35);overflow:hidden}.map img{width:100%;height:225px;object-fit:cover;display:block}
+.mapc{background:#fff;font-size:12px;line-height:1.3;padding:5px 6px 3px;color:#222;text-align:left}
+.inf{position:absolute;left:24px;top:96px;font-size:15px}.ir{display:grid;grid-template-columns:300px 1fr;gap:2px 14px;padding:8px 0;border-bottom:1px solid rgba(0,0,0,.14)}
+.il{font-weight:bold;color:#333}.iv{color:#111}.in{grid-column:2;font-size:12px;color:#555;font-style:italic}
 .cap{position:absolute;left:24px;bottom:12px;right:24px;font-size:12px;color:#333}
 .txt{position:absolute;left:24px;top:92px;height:600px;overflow:hidden;font-size:13.5px;line-height:1.45;text-align:justify;columns:auto}
 .txt p{margin:0 0 9px}.right{position:absolute;left:740px;top:36px}
@@ -95,5 +102,5 @@ body{font-family:Helvetica,Arial,'Liberation Sans',sans-serif;color:#222;-webkit
 @media screen{body{zoom:var(--z,1);background:#888}.s{margin-bottom:10px}}`;
     return `<!DOCTYPE html><html lang="sk"><head><meta charset="utf-8"><title>${esc(p.title || 'Prezentácia')}</title><style>${css}</style></head><body>${pages.map((x) => `<div class="s"><div class="wm">${wm}</div>${x}</div>`).join('')}</body></html>`;
   }
-  return { html, defaults, KINDS };
+  return { html, defaults, KINDS, VENUE_DEF };
 });
