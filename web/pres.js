@@ -27,7 +27,7 @@
   }
   // photo collage in a box: layouts by count → rectangles [{x,y,w,h}]
   function layout(count, w, h) {
-    const n = Math.min(count, 9), g = 8, out = [];
+    const n = Math.min(count, 9), g = 16, out = [];
     if (!n) return out;
     if (n === 1) out.push({ x: 0, y: 0, w, h });
     else if (n === 2) { const a = (h - g) / 2; out.push({ x: 0, y: 0, w, h: a }, { x: 0, y: a + g, w, h: a }); }
@@ -52,6 +52,17 @@
     if (!c.r) return ' style="object-fit:contain"';
     const pos = `${(c.x * 100).toFixed(1)}% ${(c.y * 100).toFixed(1)}%`;
     return ` style="object-position:${pos};transform-origin:${pos};transform:scale(${c.z || 1})"`;
+  }
+  // gallery as a 5 × 2 board: tiles can span cells, be empty (omitted) or hold text; wide gaps between tiles
+  const GAP = 16;
+  function tileRect(t, w, h) {
+    const cw = (w - GAP * 4) / 5, ch = (h - GAP) / 2;
+    return { x: t.c * (cw + GAP), y: t.r * (ch + GAP), w: t.w * cw + (t.w - 1) * GAP, h: t.h * ch + (t.h - 1) * GAP };
+  }
+  function board(tiles, w, h) {
+    const out = tiles.filter((t) => (t.t === 'text' ? String(t.text || '').trim() : t.m)).map((t) => { const r = tileRect(t, w, h), st = `left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px`;
+      return t.t === 'text' ? `<div class="ph tx" style="${st}"><div class="tt">${rich(t.text)}</div></div>` : `<div class="ph" style="${st}"><img src="${esc(src(t.m))}"${fit(t.m)}></div>`; });
+    return `<div class="grid" style="width:${w}px;height:${h}px">${out.join('')}</div>`;
   }
   function grid(ph, w, h) {
     const rs = layout(ph.length, w, h); if (!rs.length) return '';
@@ -115,7 +126,7 @@
         if (!chunks.length) chunks.push([]);
         chunks.forEach((ch) => pages.push(`${head(sl.title)}${ch.wide ? `<div class="pplw">${ch.wide.map((c) => `<div class="pcol">${c.map(personWide).join('')}</div>`).join('')}</div>` : `<div class="ppl">${ch.map((q) => person(q, 290)).join('')}</div>`}${sl.text ? `<div class="cap">${rich(sl.text)}</div>` : ''}`));
       } else {
-        pages.push(`${head(sl.title)}<div class="gal">${grid(sl.photos, 1232, sl.link ? 560 : 616)}</div>${sl.link ? `<a class="all" href="${esc(sl.link)}">${ALLIC}VŠETKY FOTKY</a>` : ''}`);
+        pages.push(`${head(sl.title)}<div class="gal">${Array.isArray(sl.grid) ? board(sl.grid, 1232, sl.link ? 560 : 616) : grid(sl.photos, 1232, sl.link ? 560 : 616)}</div>${sl.link ? `<a class="all" href="${esc(sl.link)}">${ALLIC}VŠETKY FOTKY</a>` : ''}`);
       }
     }
     const css = `@page{size:1280px 720px;margin:0}*{box-sizing:border-box}html,body{margin:0;padding:0}
@@ -134,7 +145,7 @@ body{font-family:Helvetica,Arial,'Liberation Sans',sans-serif;color:#222;-webkit
 .cap{position:absolute;left:24px;bottom:12px;right:24px;font-size:12px;color:#333}
 .txt{position:absolute;left:24px;top:92px;height:600px;overflow:hidden;font-size:13.5px;line-height:1.45;text-align:justify;columns:auto}
 .txt p{margin:0 0 9px}.right{position:absolute;left:740px;top:36px}
-.grid{position:relative}.ph{position:absolute;overflow:hidden;background:#bbb}.ph img{width:100%;height:100%;object-fit:cover;display:block}
+.grid{position:relative}.ph{position:absolute;overflow:hidden;background:#bbb}.ph img{width:100%;height:100%;object-fit:cover;display:block}.ph.tx{background:#fff;display:flex;align-items:center}.ph.tx .tt{padding:14px 18px;font:20px/1.35 Helvetica,Arial,sans-serif;color:#222;width:100%}
 .gal{position:absolute;left:24px;top:86px}
 .all{position:absolute;right:24px;bottom:14px;background:#E53935;color:#fff;text-decoration:none;font:bold 30px/54px Helvetica,Arial,sans-serif;letter-spacing:.5px;padding:0 26px 0 18px;border-radius:8px;box-shadow:0 3px 10px rgba(0,0,0,.35);border:3px solid #fff;outline:3px solid #E53935}.all svg{vertical-align:-5px;margin-right:12px}
 .ppl{position:absolute;left:24px;top:90px;right:24px;display:flex;gap:24px}
@@ -148,5 +159,16 @@ body{font-family:Helvetica,Arial,'Liberation Sans',sans-serif;color:#222;-webkit
 @media screen{body{zoom:var(--z,1);background:#888}.s{margin-bottom:10px}}`;
     return `<!DOCTYPE html><html lang="sk"><head><meta charset="utf-8"><title>${esc(p.title || 'Prezentácia')}</title><style>${css}</style></head><body>${pages.map((x) => `<div class="s"><div class="wm">${wm}</div>${x}</div>`).join('')}</body></html>`;
   }
-  return { html, defaults, KINDS, VENUE_DEF, layout, slots };
+  // starting board from the automatic layout: n photos → tiles in 5 × 2 cells
+  function autoBoard(photos) {
+    const ph = photos.slice(0, 10), n = ph.length, out = [];
+    const split = (k) => { const b = Math.floor(5 / k), x = 5 - b * k, a = []; for (let i = 0; i < k; i++) a.push(b + (i < x ? 1 : 0)); return a; };
+    const mk = (m, c, r, w, h) => out.push({ id: rid('g'), c, r, w, h, t: 'photo', m, text: '' });
+    if (n === 1) mk(ph[0], 0, 0, 5, 2);
+    else if (n === 2) { mk(ph[0], 0, 0, 5, 1); mk(ph[1], 0, 1, 5, 1); }
+    else if (n === 3) { mk(ph[0], 0, 0, 3, 2); mk(ph[1], 3, 0, 2, 1); mk(ph[2], 3, 1, 2, 1); }
+    else if (n >= 4) { let i = 0; [Math.ceil(n / 2), Math.floor(n / 2)].forEach((k, r) => { let c = 0; for (const w of split(k)) { mk(ph[i++], c, r, w, 1); c += w; } }); }
+    return out;
+  }
+  return { html, defaults, KINDS, VENUE_DEF, layout, slots, autoBoard, tileRect, GAP };
 });

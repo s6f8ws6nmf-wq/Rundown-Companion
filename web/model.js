@@ -210,6 +210,7 @@
     if (x.pres && Array.isArray(x.pres.slides)) p.pres = { m: Number(x.pres.m) || 0, sub: S(x.pres.sub, 200), slides: x.pres.slides.filter((o) => o && typeof o === 'object').map((sl) => ({
       id: S(sl.id, 64) || rid('s'), kind: ['title', 'text', 'people', 'photos', 'info'].includes(sl.kind) ? sl.kind : 'text', title: S(sl.title, 120), text: S(sl.text, 20000),
       link: S(sl.link, 1000), photos: arr(sl.photos).map(normMedia).filter(Boolean), people: strs(sl.people),
+      grid: Array.isArray(sl.grid) ? sl.grid.filter((t) => t && typeof t === 'object').slice(0, 10).map((t) => { const q = (v, a, b) => Math.min(b, Math.max(a, Math.round(Number(v)) || a)); return { id: S(t.id, 64) || rid('g'), c: q(t.c, 0, 4), r: q(t.r, 0, 1), w: q(t.w, 1, 5), h: q(t.h, 1, 2), t: t.t === 'text' ? 'text' : 'photo', m: t.t === 'text' ? null : normMedia(t.m), text: S(t.text, 3000) }; }) : undefined,
       addr: S(sl.addr, 300), zoom: Math.max(12, Math.min(18, Number(sl.zoom) || 16)), map: typeof sl.map === 'string' && /^data:image\//.test(sl.map) && sl.map.length < 900000 ? sl.map : '' })) };
     // Casting › Podnik: basic facts about the restaurant {m, fields[{id, label, value, note}]} (newer m wins in merge)
     if (x.venue && Array.isArray(x.venue.fields)) p.venue = { m: Number(x.venue.m) || 0, fields: x.venue.fields.filter((o) => o && typeof o === 'object').map((f) => ({ id: S(f.id, 64) || rid('v'), label: S(f.label, 120), value: S(f.value, 400), note: S(f.note, 1000) })) };
