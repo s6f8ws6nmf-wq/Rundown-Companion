@@ -554,10 +554,32 @@
   function presSlide(sl, i) {
     const P = doc.pres;
     const photos = h('div', { class: 'cphotos' });
+    // layout of the photos on the slide: drag one onto another to swap places, click to crop (position + zoom in its frame)
     const drawPh = () => {
       photos.innerHTML = '';
-      sl.photos.forEach((m, k) => photos.append(h('div', { class: 'cph' }, h('img', { src: m.thumb || m.url, alt: '' }),
-        h('button', { class: 'ib', title: 'Odstrániť fotku', onclick: () => { sl.photos.splice(k, 1); pcommit(); drawPh(); } }, ico('x')))));
+      const S = window.RDPres.slots(sl), W = 380, k0 = W / S.w;
+      if (S.rects.length) {
+        const box = h('div', { class: 'phlay', style: `position:relative;width:${W}px;height:${Math.round(S.h * k0)}px;background:#ddd;border-radius:4px;overflow:hidden` });
+        let dragK = -1;
+        S.rects.forEach((r, k) => {
+          const m = sl.photos[k], c = m.crop;
+          const pos = c && c.r ? `${(c.x * 100).toFixed(1)}% ${(c.y * 100).toFixed(1)}%` : '50% 50%';
+          const im = h('img', { src: m.thumb || m.url, alt: '', draggable: 'false', style: `width:100%;height:100%;display:block;object-fit:${c && !c.r ? 'contain' : 'cover'};object-position:${pos};transform-origin:${pos};transform:scale(${c && c.r ? c.z : 1});pointer-events:none` });
+          const cell = h('div', { class: 'phcell', draggable: 'true', title: 'Kliknite – orezať a posunúť v rámčeku · potiahnite na inú fotku – vymeniť miesta',
+            style: `position:absolute;left:${r.x * k0}px;top:${r.y * k0}px;width:${r.w * k0}px;height:${r.h * k0}px;overflow:hidden;cursor:pointer;outline:1px solid #fff` },
+            im, h('span', { style: 'position:absolute;left:4px;top:4px;background:#0009;color:#fff;font:600 11px sans-serif;padding:1px 6px;border-radius:9px' }, String(k + 1)),
+            h('button', { class: 'ib', style: 'position:absolute;right:2px;top:2px', title: 'Odstrániť fotku', onclick: (e) => { e.stopPropagation(); sl.photos.splice(k, 1); pcommit(); drawPh(); } }, ico('x')));
+          cell.addEventListener('click', () => openCrop(m, 2, () => { pcommit(); drawPh(); }, r.w / r.h));
+          cell.addEventListener('dragstart', (e) => { dragK = k; try { e.dataTransfer.setData('text/plain', 'ph' + k); } catch (_) {} });
+          cell.addEventListener('dragover', (e) => { if (dragK >= 0) e.preventDefault(); });
+          cell.addEventListener('drop', (e) => { if (dragK < 0 || dragK === k) return; e.preventDefault(); e.stopPropagation(); const t = sl.photos[dragK]; sl.photos[dragK] = sl.photos[k]; sl.photos[k] = t; dragK = -1; pcommit(); drawPh(); });
+          box.append(cell);
+        });
+        photos.append(box, h('p', { class: 'note-s', style: 'margin:4px 0 0' }, sl.photos.length > S.rects.length ? `Na snímke je vidieť prvých ${S.rects.length} fotiek.` : 'Poradie = pozície na snímke: potiahnite fotku na inú, tým sa vymenia. Kliknutím ju orežete.'));
+      }
+      // the rest (not shown on the slide) – small thumbnails
+      sl.photos.slice(S.rects.length).forEach((m, j) => { const k = j + S.rects.length; photos.append(h('div', { class: 'cph' }, h('img', { src: m.thumb || m.url, alt: '' }),
+        h('button', { class: 'ib', title: 'Odstrániť fotku', onclick: () => { sl.photos.splice(k, 1); pcommit(); drawPh(); } }, ico('x')))); });
       icons(photos);
     };
     const addPh = (files) => addPhotoFiles(files, `Prezentacia_${sl.title}`, (out) => { sl.photos.push(...out); pcommit(); drawPh(); });
@@ -605,7 +627,7 @@
     }
     if (sl.kind === 'info') body.append(h('p', { class: 'note-s' }, 'Údaje sa berú z Casting › Údaje o podniku.'));
     if (sl.kind !== 'people') {
-      body.append(h('label', {}, sl.kind === 'title' ? 'Video (odkaz)' : sl.kind === 'photos' ? 'Všetky fotky (odkaz)' : 'Odkaz'),
+      body.append(h('label', {}, sl.kind === 'title' ? 'Video (odkaz)' : 'Všetky fotky (odkaz)'),
         h('input', { value: sl.link, placeholder: 'https://…', style: 'width:100%', oninput: (e) => { sl.link = e.target.value.trim(); pcommit(); } }));
       body.append(h('label', {}, 'Fotky'), h('div', {}, photos, h('button', { onclick: () => pick.click() }, ico('photo', 'Pridať fotky')),
         (ncUserMode() || doc.nextcloud.url) ? h('button', { onclick: () => openNextcloud({ name: 'Prezentacia', onPhotos: (l) => { sl.photos.push(...l); pcommit(); drawPh(); } }) }, ico('cloud', 'Z Nextcloudu')) : null));
@@ -1477,15 +1499,17 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
   }
   const CROPS = [['auto', 'Automaticky'], [0, 'Celá fotka'], [3 / 2, 'Na šírku 3:2'], [4 / 3, '4:3'], [16 / 9, '16:9'], [1, 'Štvorec'], [3 / 4, 'Na výšku 3:4']];
   // Orezať: whole photo or a frame – ratio, drag the picture, zoom
-  function openCrop(m, count, done) {
-    let auto = !m.crop;
-    const c = Object.assign({}, RD.cropOf(m, count));
+  function openCrop(m, count, done, fixed) {   // fixed = ratio of the slot (presentation): only position and zoom
+    let auto = !m.crop && !fixed;
+    const c = Object.assign({}, RD.cropOf(m, count), fixed ? { r: fixed } : {});
+    if (fixed && !m.crop) { c.x = 0.5; c.y = 0.5; c.z = 1; }
     const img = h('img', { src: m.thumb || m.url, draggable: 'false' });
     const frame = h('div', { class: 'cropframe' }, img);
     const zoom = h('input', { type: 'range', min: '1', max: '4', step: '0.01', value: String(c.z) });
     const zoomRow = h('label', { class: 'croprow' }, 'Priblíženie ', zoom);
     const seg = h('div', { class: 'seg cropseg' });
     const hint = h('div', { class: 'note-s' });
+    if (fixed) seg.hidden = true;
     let nw = 0, nh = 0;
     const draw = () => {
       [...seg.children].forEach((x) => x.classList.toggle('on', x.dataset.v === (auto ? 'auto' : String(c.r))));
@@ -1775,8 +1799,8 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     if (!ncUserMode() || doc.nextcloud.dir) return;
     const inp = h('input', { value: ncDefDir(doc.title || ''), style: 'width:100%' });
     const msg = h('p', { class: 'note-s' });
-    dialog('Priečinok epizódy v Nextcloude', h('div', {},
-      h('p', { class: 'note-s' }, 'Sem sa budú nahrávať fotky a súbory tejto epizódy a tu sa otvorí prehliadač Nextcloudu. Priečinok sa vytvorí, ak ešte neexistuje.'),
+    dialog('Kam ukladať fotky a videá?', h('div', {},
+      h('p', { class: 'note-s' }, 'Sem sa budú nahrávať všetky fotky a videá, ktoré počas písania pridáte, a tu sa otvorí prehliadač Nextcloudu, v ktorom si súbory prezriete a pridáte. Zadajte priečinok (vytvorí sa, ak ešte neexistuje) alebo vyberte existujúci.'),
       inp, msg,
       h('div', { class: 'btns' },
         h('button', { class: 'pri', onclick: async () => {
@@ -3544,6 +3568,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     start({ text: '', isNew: true, show });
     doc.title = r[0].trim(); presOf(); doc.pres.sub = doc.title; doc.pres.m = Date.now();
     commit(doc); go('pres'); toast(`Nová prezentácia „${doc.title}“ – scenár sa založil automaticky.`);
+    setTimeout(ncEpisodeSplash, 600);
   }
   function autoArcSoon() {
     if (Host.kind === 'remote' || !Host.sharedWrite) return;

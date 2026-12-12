@@ -1,0 +1,55 @@
+name: RundownCompanion
+options:
+  bundleIdPrefix: sk.creativision
+  deploymentTarget:
+    iOS: "16.0"
+targets:
+  RundownCompanion:
+    type: application
+    platform: iOS
+    sources:
+      - Sources
+      - Resources
+      - path: ../web
+        type: folder
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: sk.creativision.rundown
+        PRODUCT_NAME: RundownCompanion
+        MARKETING_VERSION: "1.4.30"
+        CURRENT_PROJECT_VERSION: "62"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        SWIFT_VERSION: "5.0"
+        CODE_SIGNING_ALLOWED: "NO"
+        CODE_SIGNING_REQUIRED: "NO"
+        CODE_SIGN_IDENTITY: ""
+    info:
+      path: Sources/Info.plist
+      properties:
+        CFBundleDisplayName: Rundown
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        UILaunchScreen: {}
+        LSSupportsOpeningDocumentsInPlace: true
+        UISupportsDocumentBrowser: true
+        UIFileSharingEnabled: true
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        NSPhotoLibraryUsageDescription: "Fotky z knižnice sa vkladajú do scén scenára."
+        NSCameraUsageDescription: "Fotku z miesta natáčania môžete odfotiť priamo do scény."
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: true
+        UTExportedTypeDeclarations:
+          - UTTypeIdentifier: sk.creativision.rundown
+            UTTypeDescription: Scenár Rundown Companion
+            UTTypeConformsTo: [public.json, public.data, public.content]
+            UTTypeTagSpecification:
+              public.filename-extension: [rundown]
+              public.mime-type: [application/x-rundown]
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: Scenár Rundown Companion
+            CFBundleTypeRole: Editor
+            LSHandlerRank: Owner
+            LSItemContentTypes: [sk.creativision.rundown]

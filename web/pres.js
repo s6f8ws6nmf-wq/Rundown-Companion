@@ -9,6 +9,7 @@
   const col = (p) => (p && /^#[0-9a-f]{6}$/i.test(p.presColor || '') ? p.presColor : RD && RD.themeColor ? RD.themeColor(p) : '#3B4D6B');
   const src = (m) => (m ? (/^data:image\//.test(m.url) ? m.url : m.thumb || m.url) : '') || '';
   const rich = (t) => { t = String(t || ''); if (!/<[a-z]/i.test(t)) return esc(t).replace(/\n/g, '<br>'); return RD && RD.cleanHtml ? RD.cleanHtml(t) : t; };
+  const ALLIC = '<svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10.5" r="1.6"/><path d="M21 16l-5-5-8 8"/></svg>';
   const PLAY = '<svg viewBox="0 0 34 24" width="34" height="24"><rect width="34" height="24" rx="6" fill="#E53935"/><path d="M13.5 7.2Q13.5 6 14.6 6.6L21.6 11.2Q22.6 12 21.6 12.8L14.6 17.4Q13.5 18 13.5 16.8Z" fill="#fff"/></svg>';
   const KINDS = { title: 'Úvodná snímka', text: 'Text a fotky', people: 'Postavy', photos: 'Fotogaléria', info: 'Základné údaje' };
   const VENUE_DEF = ['Počet miest vnútri', 'Počet miest na terase', 'Zamestnancov na smene', 'Zamestnancov spolu', 'Otváracia doba', 'Typ kuchyne', 'Počet jedál v menu', 'Priemerný počet hostí za deň'];
@@ -24,19 +25,37 @@
       { id: rid('s'), kind: 'photos', title: 'FOTOGALÉRIA', text: '', link: '', photos: [], people: [] },
     ];
   }
-  // photo collage in a box: layouts by count
-  function grid(ph, w, h) {
-    const n = Math.min(ph.length, 9); if (!n) return '';
-    const im = (m, x, y, ww, hh) => `<div class="ph" style="left:${x}px;top:${y}px;width:${ww}px;height:${hh}px"><img src="${esc(src(m))}"></div>`;
-    const g = 8, out = [];
-    if (n === 1) out.push(im(ph[0], 0, 0, w, h));
-    else if (n === 2) { const a = (h - g) / 2; out.push(im(ph[0], 0, 0, w, a), im(ph[1], 0, a + g, w, a)); }
-    else if (n === 3) { const a = Math.round(w * 0.58), b = w - a - g, c = (h - g) / 2; out.push(im(ph[0], 0, 0, a, h), im(ph[1], a + g, 0, b, c), im(ph[2], a + g, c + g, b, c)); }
+  // photo collage in a box: layouts by count → rectangles [{x,y,w,h}]
+  function layout(count, w, h) {
+    const n = Math.min(count, 9), g = 8, out = [];
+    if (!n) return out;
+    if (n === 1) out.push({ x: 0, y: 0, w, h });
+    else if (n === 2) { const a = (h - g) / 2; out.push({ x: 0, y: 0, w, h: a }, { x: 0, y: a + g, w, h: a }); }
+    else if (n === 3) { const a = Math.round(w * 0.58), b = w - a - g, c = (h - g) / 2; out.push({ x: 0, y: 0, w: a, h }, { x: a + g, y: 0, w: b, h: c }, { x: a + g, y: c + g, w: b, h: c }); }
     else {
-      const cols = n <= 4 ? 2 : n <= 6 ? 3 : 3, rows = Math.ceil(n / cols), cw = (w - g * (cols - 1)) / cols, rh = (h - g * (rows - 1)) / rows;
+      const cols = n <= 4 ? 2 : 3, rows = Math.ceil(n / cols), cw = (w - g * (cols - 1)) / cols, rh = (h - g * (rows - 1)) / rows;
       for (let i = 0; i < n; i++) { const r = Math.floor(i / cols), c = i % cols, last = r === rows - 1, inRow = last ? n - r * cols : cols, ww = (w - g * (inRow - 1)) / inRow;
-        out.push(im(ph[i], c * ((last ? ww : cw) + g), r * (rh + g), last ? ww : cw, rh)); }
+        out.push({ x: c * ((last ? ww : cw) + g), y: r * (rh + g), w: last ? ww : cw, h: rh }); }
     }
+    return out;
+  }
+  // box of the photos on a slide: { w, h, rects }  (title: one big picture)
+  function slots(sl) {
+    const n = Math.min((sl.photos || []).length, sl.kind === 'title' ? 1 : 9);
+    if (sl.kind === 'title') return { w: 1232, h: 600, rects: n ? [{ x: 0, y: 0, w: 1232, h: 600 }] : [] };
+    const w = sl.kind === 'photos' ? 1232 : 516, h = sl.kind === 'photos' ? (sl.link ? 560 : 616) : 616;
+    return { w, h, rects: layout(n, w, h) };
+  }
+  // own crop of a photo: position + zoom inside its box (or whole picture)
+  function fit(m) {
+    const c = m && m.crop; if (!c) return '';
+    if (!c.r) return ' style="object-fit:contain"';
+    const pos = `${(c.x * 100).toFixed(1)}% ${(c.y * 100).toFixed(1)}%`;
+    return ` style="object-position:${pos};transform-origin:${pos};transform:scale(${c.z || 1})"`;
+  }
+  function grid(ph, w, h) {
+    const rs = layout(ph.length, w, h); if (!rs.length) return '';
+    const out = rs.map((r, i) => `<div class="ph" style="left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px"><img src="${esc(src(ph[i]))}"${fit(ph[i])}></div>`);
     return `<div class="grid" style="width:${w}px;height:${h}px">${out.join('')}</div>`;
   }
   function person(q, w) {
@@ -69,13 +88,13 @@
       if (opts.only && sl.id !== opts.only) continue;
       if (sl.kind === 'title') {
         const m = sl.photos[0];
-        pages.push(`${head(sl.title)}<div class="hero">${m ? `<img src="${esc(src(m))}">` : ''}${sl.link ? `<a class="yt" href="${esc(sl.link)}">${PLAY}</a>` : ''}</div>${sl.map ? `<div class="map"><img src="${esc(sl.map)}">${sl.addr ? `<div class="mapc">${esc(sl.addr)}</div>` : ''}</div>` : ''}${sl.text ? `<div class="cap">${rich(sl.text)}</div>` : ''}`);
+        pages.push(`${head(sl.title)}<div class="hero">${m ? `<img src="${esc(src(m))}"${fit(m)}>` : ''}${sl.link ? `<a class="yt" href="${esc(sl.link)}">${PLAY}</a>` : ''}</div>${sl.map ? `<div class="map"><img src="${esc(sl.map)}">${sl.addr ? `<div class="mapc">${esc(sl.addr)}</div>` : ''}</div>` : ''}${sl.text ? `<div class="cap">${rich(sl.text)}</div>` : ''}`);
       } else if (sl.kind === 'text') {
         const has = sl.photos.length;
-        pages.push(`${head(sl.title, has ? 700 : 1232)}<div class="txt" style="width:${has ? 700 : 1232}px">${rich(sl.text)}</div>${has ? `<div class="right">${grid(sl.photos, 516, 616)}</div>` : ''}${sl.link ? `<a class="all" href="${esc(sl.link)}">VIAC</a>` : ''}`);
+        pages.push(`${head(sl.title, has ? 700 : 1232)}<div class="txt" style="width:${has ? 700 : 1232}px">${rich(sl.text)}</div>${has ? `<div class="right">${grid(sl.photos, 516, 616)}</div>` : ''}${sl.link ? `<a class="all" href="${esc(sl.link)}">${ALLIC}VŠETKY FOTKY</a>` : ''}`);
       } else if (sl.kind === 'info') {
         const rows = ((p.venue && p.venue.fields) || []).filter((f) => f.label && (f.value || f.note)), has = sl.photos.length, w = has ? 700 : 1232;
-        pages.push(`${head(sl.title, w)}<div class="inf" style="width:${w}px">${rows.length ? rows.map((f) => `<div class="ir"><div class="il">${esc(f.label)}</div><div class="iv">${esc(f.value)}</div>${f.note ? `<div class="in">${esc(f.note)}</div>` : ''}</div>`).join('') : '<div class="in">Údaje doplňte v Casting › Podnik.</div>'}</div>${has ? `<div class="right">${grid(sl.photos, 516, 616)}</div>` : ''}${sl.text ? `<div class="cap">${rich(sl.text)}</div>` : ''}`);
+        pages.push(`${head(sl.title, w)}<div class="inf" style="width:${w}px">${rows.length ? rows.map((f) => `<div class="ir"><div class="il">${esc(f.label)}</div><div class="iv">${esc(f.value)}</div>${f.note ? `<div class="in">${esc(f.note)}</div>` : ''}</div>`).join('') : '<div class="in">Údaje doplňte v Casting › Podnik.</div>'}</div>${has ? `<div class="right">${grid(sl.photos, 516, 616)}</div>` : ''}${sl.text ? `<div class="cap">${rich(sl.text)}</div>` : ''}${sl.link ? `<a class="all" href="${esc(sl.link)}">${ALLIC}VŠETKY FOTKY</a>` : ''}`);
       } else if (sl.kind === 'people') {
         const ids = sl.people && sl.people.length ? sl.people : null;
         const list = (ids ? ids.map((id) => p.people.find((q) => q.id === id)).filter(Boolean) : p.people.filter((q) => !q.host)).filter((q) => q.name);
@@ -96,7 +115,7 @@
         if (!chunks.length) chunks.push([]);
         chunks.forEach((ch) => pages.push(`${head(sl.title)}${ch.wide ? `<div class="pplw">${ch.wide.map((c) => `<div class="pcol">${c.map(personWide).join('')}</div>`).join('')}</div>` : `<div class="ppl">${ch.map((q) => person(q, 290)).join('')}</div>`}${sl.text ? `<div class="cap">${rich(sl.text)}</div>` : ''}`));
       } else {
-        pages.push(`${head(sl.title)}<div class="gal">${grid(sl.photos, 1232, sl.link ? 560 : 616)}</div>${sl.link ? `<a class="all" href="${esc(sl.link)}">VŠETKY FOTKY</a>` : ''}`);
+        pages.push(`${head(sl.title)}<div class="gal">${grid(sl.photos, 1232, sl.link ? 560 : 616)}</div>${sl.link ? `<a class="all" href="${esc(sl.link)}">${ALLIC}VŠETKY FOTKY</a>` : ''}`);
       }
     }
     const css = `@page{size:1280px 720px;margin:0}*{box-sizing:border-box}html,body{margin:0;padding:0}
@@ -117,7 +136,7 @@ body{font-family:Helvetica,Arial,'Liberation Sans',sans-serif;color:#222;-webkit
 .txt p{margin:0 0 9px}.right{position:absolute;left:740px;top:36px}
 .grid{position:relative}.ph{position:absolute;overflow:hidden;background:#bbb}.ph img{width:100%;height:100%;object-fit:cover;display:block}
 .gal{position:absolute;left:24px;top:86px}
-.all{position:absolute;right:24px;bottom:18px;background:${C};color:#fff;text-decoration:none;font:italic 26px/40px Helvetica,Arial,sans-serif;padding:0 14px}
+.all{position:absolute;right:24px;bottom:14px;background:#E53935;color:#fff;text-decoration:none;font:bold 30px/54px Helvetica,Arial,sans-serif;letter-spacing:.5px;padding:0 26px 0 18px;border-radius:8px;box-shadow:0 3px 10px rgba(0,0,0,.35);border:3px solid #fff;outline:3px solid #E53935}.all svg{vertical-align:-5px;margin-right:12px}
 .ppl{position:absolute;left:24px;top:90px;right:24px;display:flex;gap:24px}
 .pplw{position:absolute;left:24px;top:90px;right:24px;display:flex;gap:24px}.pcol{flex:1;min-width:0;display:flex;flex-direction:column;gap:16px}
 .perw{display:flex;gap:14px;font-size:11px;line-height:1.38}.perw .pph{flex:none;width:170px;height:220px}.pwt{flex:1;min-width:0}.pwt .pn{margin-top:0}.perw .pd{max-height:none;overflow:visible}
@@ -129,5 +148,5 @@ body{font-family:Helvetica,Arial,'Liberation Sans',sans-serif;color:#222;-webkit
 @media screen{body{zoom:var(--z,1);background:#888}.s{margin-bottom:10px}}`;
     return `<!DOCTYPE html><html lang="sk"><head><meta charset="utf-8"><title>${esc(p.title || 'Prezentácia')}</title><style>${css}</style></head><body>${pages.map((x) => `<div class="s"><div class="wm">${wm}</div>${x}</div>`).join('')}</body></html>`;
   }
-  return { html, defaults, KINDS, VENUE_DEF };
+  return { html, defaults, KINDS, VENUE_DEF, layout, slots };
 });
