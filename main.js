@@ -503,13 +503,15 @@ function setShowOf(f, show) {
   writeAtomic(f, RD.serialize(p));
 }
 ipcMain.handle('rd:libDelete', async (e, { name }) => {
+  // zmaže knižnicu: jej priečinok a všetky jej scenáre idú do Koša (dajú sa vrátiť), zo zoznamu zmizne
   const n = safeName(name); if (!n) throw new Error('Chýba názov knižnice.');
-  const root = projectsDir();
-  if (rundownFiles(root, 0).some((f) => !isArchived(f) && !isSystem(f) && (() => { const i = scenarioInfo(f); return i && (safeName(i.show) || 'Bez relácie').toLowerCase() === n.toLowerCase(); })())) throw new Error('Knižnica nie je prázdna – najprv presuňte alebo archivujte scenáre.');
-  const d = libDirOf(n);
+  const root = projectsDir(), st = stOf(e), d = libDirOf(n);
+  const mine = rundownFiles(root, 0).filter((f) => !isArchived(f) && !isSystem(f)).filter((f) => { const i = scenarioInfo(f); return i && (safeName(i.show) || 'Bez relácie').toLowerCase() === n.toLowerCase(); });
+  if (st && st.file && mine.includes(st.file)) throw new Error('Jeden zo scenárov tejto knižnice je práve otvorený – najprv ho zatvorte alebo otvorte iný.');
+  for (const f of mine) { if (f.startsWith(d + path.sep)) continue; const dir = path.dirname(f); try { if (path.dirname(dir) === libRoot() || dir === root) await shell.trashItem(f); else await shell.trashItem(dir); } catch (_) {} }
   if (fs.existsSync(d) && path.dirname(d) === libRoot()) await shell.trashItem(d);
   prefs.web = prefs.web || {}; prefs.web.libs = (prefs.web.libs || []).filter((x) => x.toLowerCase() !== n.toLowerCase()); savePrefs(); backupSoon(); buildMenu();
-  return { ok: true };
+  return { ok: true, n: mine.length };
 });
 ipcMain.handle('rd:libRename', (e, { from, to }) => {
   const a = safeName(from), b = safeName(to); if (!a || !b) throw new Error('Zadajte názov knižnice.');

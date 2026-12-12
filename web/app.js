@@ -3588,8 +3588,9 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     icons(body);
   }
   function delLib(l) {
-    dialog('Zmazať knižnicu?', h('div', {}, h('p', {}, `Knižnica „${l.name}“ je prázdna. Jej priečinok sa presunie do Koša a zo zoznamu zmizne; s Nextcloud synchronizáciou sa zmaže aj tam.`),
-      h('div', { class: 'btns' }, h('button', { class: 'pri danger', onclick: async () => { closeDialog(); try { await Host.libDelete({ name: l.name }); toast('Knižnica je zmazaná.'); libSel = ''; load(); } catch (e) { toast(e.message); } } }, ico('trash', 'Zmazať')),
+    const n = l.files.length;
+    dialog('Zmazať knižnicu?', h('div', {}, h('p', {}, n ? `Knižnica „${l.name}“ má ${n} scenárov. Celý jej priečinok vrátane scenárov, archívu a prezentácií sa presunie do Koša${WIN ? '' : ' na Macu'}, odkiaľ ho viete vrátiť. S Nextcloud synchronizáciou sa zmaže aj tam (do koša Nextcloudu).` : `Knižnica „${l.name}“ je prázdna. Jej priečinok sa presunie do Koša a zo zoznamu zmizne.`),
+      h('div', { class: 'btns' }, h('button', { class: 'pri danger', onclick: async () => { closeDialog(); try { await Host.libDelete({ name: l.name }); toast('Knižnica je v Koši.'); libSel = ''; load(); libRefresh(); } catch (e) { toast(e.message); } } }, ico('trash', n ? `Zmazať aj ${n} scenárov` : 'Zmazať')),
         h('button', { onclick: closeDialog }, 'Zrušiť'))));
   }
   async function restoreScenario(it) {
@@ -3635,7 +3636,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
         l.path && !l.archive && Host.libExport ? h('button', { title: 'Celá knižnica v jednom súbore (.rundownlib) – pošlite ho mailom, AirDropom, cez USB; otvorí sa na Macu aj vo Windows', onclick: () => sendLibrary(l) }, ico('share', 'Poslať knižnicu')) : null,
         !l.archive && Host.libRename ? h('button', { title: 'Premenovať knižnicu – zmení sa názov relácie vo všetkých jej scenároch', onclick: () => renameLib(l) }, ico('edit', 'Premenovať')) : null,
         l.path ? h('button', { title: 'Ukázať priečinok knižnice na disku', onclick: () => Host.libReveal({ path: l.path }) }, ico('folder', 'Na disku')) : null,
-        !l.archive && !l.files.length && Host.libDelete ? h('button', { class: 'ib pc-del', title: 'Zmazať prázdnu knižnicu (priečinok ide do Koša)', onclick: () => delLib(l) }, ico('trash')) : null));
+        !l.archive && Host.libDelete ? h('button', { class: 'pc-del', title: 'Zmazať knižnicu (priečinok aj scenáre idú do Koša, dajú sa vrátiť)', onclick: () => delLib(l) }, ico('trash', 'Zmazať')) : null));
       if (l.path) files.append(h('p', { class: 'pc-path lib-where' }, 'Na disku: ' + l.path + (l.archive ? '' : '  ·  Nextcloud: /RUNDOWN APPS/01 LIBRARY/' + l.name)));
       if (l.archive) {      // archív: hľadať vo všetkých knižniciach alebo iba vo vybraných
         const names = [...new Set(l.files.map((x) => safeLib(x.show)))].sort((a, b) => a.localeCompare(b, 'sk'));
