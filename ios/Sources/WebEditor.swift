@@ -108,7 +108,7 @@ struct WebEditor: UIViewRepresentable {
             case "archiveRead":
                 if let t = Archive.read(a["path"] as? String ?? "") { done(true, t) } else { done(false, "Súbor sa nedá prečítať.") }
             case "archiveSave":
-                if let f = Archive.save(name: a["name"] as? String ?? "Scenar", text: a["text"] as? String ?? "", replace: a["replace"] as? Bool ?? false) { done(true, ["path": f]) } else { done(false, "Uloženie do archívu zlyhalo.") }
+                if let f = Archive.save(name: a["name"] as? String ?? "Scenar", text: a["text"] as? String ?? "", replace: a["replace"] as? Bool ?? false, show: a["show"] as? String ?? "") { done(true, ["path": f]) } else { done(false, "Uloženie do archívu zlyhalo.") }
             case "sharedRead":
                 done(true, Archive.sharedRead(a["name"] as? String ?? ""))
             case "sharedWrite":
@@ -174,7 +174,7 @@ enum Archive {
         let fm = FileManager.default
         guard let items = try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles]) else { return }
         for u in items {
-            if (try? u.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true { if depth < 2 { scan(u, depth: depth + 1, into: &out) } }
+            if (try? u.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true { if depth < 5 { scan(u, depth: depth + 1, into: &out) } }
             else if u.pathExtension.lowercased() == "rundown" { out.append(u) }
         }
     }
@@ -191,7 +191,7 @@ enum Archive {
         scan(documents, depth: 0, into: &urls)
         return urls.map { u in
             let m = (try? u.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate)?.timeIntervalSince1970 ?? 0
-            return ["path": u.path, "name": u.deletingPathExtension().lastPathComponent, "mtime": m * 1000, "needsRead": true, "folder": u.deletingLastPathComponent().lastPathComponent]
+            return ["path": u.path, "name": u.deletingPathExtension().lastPathComponent, "mtime": m * 1000, "needsRead": true, "folder": u.deletingLastPathComponent().lastPathComponent, "archived": u.path.contains("/ARCHIVE/") || u.path.contains("/03 Archive/")]
         }
     }
     static func read(_ path: String) -> String? {
@@ -201,10 +201,13 @@ enum Archive {
         NSFileCoordinator().coordinate(readingItemAt: URL(fileURLWithPath: path), options: [], error: nil) { u in out = try? String(contentsOf: u, encoding: .utf8) }
         return out
     }
-    static func save(name: String, text: String, replace: Bool = false) -> String? {
+    static func save(name: String, text: String, replace: Bool = false, show: String = "") -> String? {
         let f = folder(); let ok = f?.startAccessingSecurityScopedResource() ?? false
         defer { if ok { f?.stopAccessingSecurityScopedResource() } }
-        let dir = (ok ? f! : documents).appendingPathComponent("03 Archive", isDirectory: true)
+        let lib = show.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-").trimmingCharacters(in: .whitespaces)
+        // nová štruktúra: 01 LIBRARY/<knižnica>/ARCHIVE, bez relácie 03 Archive
+        let base = (ok ? f! : documents)
+        let dir = lib.isEmpty ? base.appendingPathComponent("03 Archive", isDirectory: true) : base.appendingPathComponent("01 LIBRARY", isDirectory: true).appendingPathComponent(lib, isDirectory: true).appendingPathComponent("ARCHIVE", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let clean = name.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-")
         var u = dir.appendingPathComponent(clean + ".rundown"); var n = 2

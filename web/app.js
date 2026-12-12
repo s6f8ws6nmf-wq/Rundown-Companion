@@ -118,7 +118,7 @@
   function commitSave() { doc.m = Date.now(); clearTimeout(saveT); saveT = setTimeout(save, 300); }
   async function save() {
     $('saveState').textContent = 'Ukladám…';
-    try { await Host.save({ text: RD.serialize(doc), title: doc.title, base: RD.fileBase(doc), show: doc.show }); $('saveState').textContent = 'Uložené'; dirty = false; onlineSoon(); autoArcSoon(); dispoPdfSoon(); }
+    try { await Host.save({ text: RD.serialize(doc), title: doc.title, base: RD.fileBase(doc), show: doc.show }); $('saveState').textContent = 'Uložené'; dirty = false; onlineSoon(); castingSoon(); autoArcSoon(); dispoPdfSoon(); }
     catch (e) { $('saveState').textContent = 'Neuložené!'; toast('Uloženie zlyhalo: ' + e.message); }
   }
 
@@ -275,6 +275,7 @@
       box.append(h('button', { class: 'sv' + (view === 'people' ? ' on' : ''), title: 'Postavy tohto scenára – ukladajú sa do adresára postáv', onclick: () => go('people') }, ico('user', `Postavy (${doc.people.length})`)));
       box.append(h('button', { class: 'sv' + (view === 'venue' ? ' on' : ''), title: 'Základné údaje o podniku – počet miest, zamestnanci, poznámky', onclick: () => go('venue') }, ico('box', 'Údaje o podniku')));
       box.append(h('button', { class: 'sv' + (view === 'pres' ? ' on' : ''), title: 'Castingová prezentácia – snímky 16:9, PDF do 10 MB', onclick: () => go('pres') }, ico('photo', 'Prezentácia')));
+      box.append(h('button', { class: 'sv', title: 'Nový podnik: založí prezentáciu aj začiatok scenára', onclick: newPresentation }, ico('plus', 'Nová prezentácia')));
       const sl = presOf().slides;
       if (sl.length) box.append(h('div', { class: 'souts' }, sl.map((x, i) => h('div', { class: 'so', title: x.title, onclick: () => { go('pres'); setTimeout(() => { const el = document.getElementById('sl-' + x.id); if (el) { el.scrollIntoView({ block: 'start' }); el.classList.add('flash'); } }, 60); } },
         h('span', { class: 'dot' }), `${i + 1}. ${x.title || RDPres.KINDS[x.kind]}`))));
@@ -2074,9 +2075,30 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
   const dirOld = (scope) => scope === 'all' ? 'adresar.json' : dirShow().replace(/[\/\\:*?"<>|]+/g, '-').replace(/^\.+/, '').trim().slice(0, 80) + '/adresar.json';
   const dirFile = (scope) => ADDR + dirOld(scope);
   async function sharedGet(name, old) {
-    let t = null; try { t = Host.sharedRead ? await Host.sharedRead({ name }) : null; } catch (_) {}
+    let t = null;
+    if (!Host.libTree && ADDR_W.test(name)) return addrComposeW(name);    // iOS / prehliadač: adresár rozdelený na lokácie, štáb, postavy
+    try { t = Host.sharedRead ? await Host.sharedRead({ name }) : null; } catch (_) {}
+    if (t == null && /^00 SYSTEM\//.test(name)) { try { t = await Host.sharedRead({ name: name.replace(/^00 SYSTEM\//, '04 System/') }); } catch (_) {} }
     if (t == null && old) { try { t = await Host.sharedRead({ name: old }); } catch (_) {} }
     return t;
+  }
+  // rovnaké rozdelenie ako main.js (addrCompose/addrSplit), pre zariadenia bez jadra v main procese
+  const ADDR_W = /^02 Addressbook\/(?:(.+)\/)?adresar\.json$/;
+  const addrFiles = (lib) => [['02 LOCATIONS/locations.json', 'places'], [lib ? `03 CREW/${lib}/crew.json` : '03 CREW/crew.json', 'crew'], [lib ? `04 STARS/${lib}/stars.json` : '04 STARS/stars.json', 'people']];
+  async function addrComposeW(name) {
+    const lib = (ADDR_W.exec(name) || [])[1] || '';
+    let out = { crew: [], places: [], people: [], gone: {} }, any = false;
+    const legacy = lib ? [`${lib}/adresar.json`] : ['adresar.json'];
+    for (const n of [...legacy, ...addrFiles(lib).map((x) => x[0])]) { try { const t = await Host.sharedRead({ name: n }); if (t) { any = true; out = dirMerge(out, JSON.parse(t)); } } catch (_) {} }
+    return any ? JSON.stringify(Object.assign({ format: 'rundown-companion-adresar', version: 1 }, out)) : null;
+  }
+  async function addrSplitW(name, text) {
+    const lib = (ADDR_W.exec(name) || [])[1] || '', d = JSON.parse(text);
+    for (const [n, key] of addrFiles(lib)) {
+      let old = {}; try { const t = await Host.sharedRead({ name: n }); if (t) old = JSON.parse(t); } catch (_) {}
+      const m = dirMerge({ [key]: old[key] || [], gone: old.gone || {} }, { [key]: d[key] || [], gone: d.gone || {} });
+      await Host.sharedWrite({ name: n, text: JSON.stringify({ format: 'rundown-companion-' + key, version: 1, [key]: m[key], gone: m.gone }, null, 1) });
+    }
   }
   const normA = (a) => String(a || '').toLowerCase().replace(/\s+/g, ' ').trim();
   const dirFix = (v) => ({ crew: Array.isArray(v && v.crew) ? v.crew.filter((x) => x && x.id) : [], places: Array.isArray(v && v.places) ? v.places.filter((x) => x && x.id) : [], people: Array.isArray(v && v.people) ? v.people.filter((x) => x && x.id) : [], gone: v && v.gone && typeof v.gone === 'object' ? v.gone : {} });
@@ -2115,7 +2137,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
         try {
           const merged = dirMerge(dir[scope], await dirReadFile(scope));        // someone else (other device) may have changed it
           dir[scope] = merged;
-          await Host.sharedWrite({ name: dirFile(scope), text: JSON.stringify(Object.assign({ format: 'rundown-companion-adresar', version: 1 }, merged), null, 1) });
+          { const txt = JSON.stringify(Object.assign({ format: 'rundown-companion-adresar', version: 1 }, merged), null, 1); if (!Host.libTree) await addrSplitW(dirFile(scope), txt); else await Host.sharedWrite({ name: dirFile(scope), text: txt }); }
         } catch (_) {}
       }
     }, 800);
@@ -3409,7 +3431,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
         const r = await Host.archiveMove({ path: it.path });
         toast(`„${name}“ je v archíve.`, { label: 'Vrátiť', fn: async () => { try { await Host.archiveRestore({ path: r.path }); arcItems = null; if (view === 'projects') renderMain(); } catch (e) { toast(e.message); } } });
       } else {
-        await Host.archiveSave({ name: arcName(doc), text: RD.serialize(doc), replace: true });
+        await Host.archiveSave({ name: arcName(doc), text: RD.serialize(doc), replace: true, show: doc.show || '' });
         toast(`„${name}“ je v archíve (posledná verzia).`);
       }
     } catch (e) { toast('Archív: ' + e.message); return; }
@@ -3426,13 +3448,50 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     return m[p.id];
   }
   let autoArcT = null, lastDispoArc = '', lastDocArc = '';
+  // Casting: prezentácia sa ukladá do <knižnica>/CASTING/<podnik>.presentation.json (Mac/Windows) – z nej sa dá založiť scenár aj bez hotového scenára
+  let castingT = null, lastCasting = '';
+  const castingSnap = () => JSON.stringify({ format: 'rundown-companion-presentation', version: 1, id: doc.id, title: doc.title, show: doc.show, season: doc.season, episode: doc.episode, place: doc.place, people: doc.people, venue: doc.venue || null, pres: doc.pres, presColor: doc.presColor || '' });
+  function castingSoon() {
+    if (!Host.castingSave || Host.kind === 'remote' || !doc.pres || !doc.title || !doc.show) return;
+    clearTimeout(castingT);
+    castingT = setTimeout(async () => { try { const t = castingSnap(); if (t !== lastCasting) { await Host.castingSave({ show: doc.show, name: doc.title, text: t }); lastCasting = t; } } catch (_) {} }, 4000);
+  }
+  // nový scenár: ponúknuť načítanie podnikov z prezentácií knižnice (názov, miesto, postavy, údaje o podniku, snímky)
+  async function pickCasting(show) {
+    if (!Host.castingList || !show) return false;
+    let list = []; try { list = await Host.castingList({ show }); } catch (_) {}
+    if (!list.length) return false;
+    return new Promise((done) => {
+      const rows = list.map((c) => h('button', { class: 'sv', onclick: async () => {
+        try {
+          const j = JSON.parse(await Host.castingRead({ path: c.path }));
+          doc.title = j.title || doc.title; if (j.place) doc.place = j.place; if (j.venue) doc.venue = j.venue; if (j.season) doc.season = j.season; if (j.episode) doc.episode = j.episode;
+          if (Array.isArray(j.people)) doc.people = j.people; if (j.pres) doc.pres = j.pres; if (j.presColor) doc.presColor = j.presColor;
+          commit(doc); render(); closeDialog(); toast(`Načítané z prezentácie „${c.title || c.name}“.`); done(true);
+        } catch (e) { toast('Prezentáciu sa nepodarilo načítať: ' + e.message); }
+      } }, ico('photo', `${c.title || c.name}`), h('small', { style: 'margin-left:auto;opacity:.7' }, `${c.slides} snímok · ${c.people} postáv`)));
+      dialog('Načítať z prezentácie', h('div', {}, h('p', { class: 'note-s' }, 'V Casting › Prezentácia tejto knižnice sú uložené podniky. Vyberte, z ktorého sa majú do nového scenára natiahnuť názov, miesto, postavy, údaje o podniku a snímky.'),
+        h('div', { class: 'mv-libs', style: 'display:grid;gap:6px' }, rows), h('div', { class: 'btns' }, h('button', { onclick: () => { closeDialog(); done(false); } }, 'Bez prezentácie'))));
+      icons($('dlgBody'));
+    });
+  }
+  // Casting › Nová prezentácia: založí nový scenár (začiatok: názov podniku, miesto, prezentácia) – scenár sa dá potom rozpísať
+  async function newPresentation() {
+    const show = String(doc.show || localStorage.getItem('rd.lib') || '').trim(); if (!show) { toast('Najprv vyberte knižnicu (vľavo hore).'); return; }
+    const r = await ask('Nová prezentácia', [{ label: 'Názov podniku (reštaurácie)', ph: 'napr. Reštaurácia Pri piecke' }]); if (!r || !r[0].trim()) return;
+    clearTimeout(saveT); if (dirty) await save();
+    if (Host.newHere) await Host.newHere();
+    start({ text: '', isNew: true, show });
+    doc.title = r[0].trim(); presOf(); doc.pres.sub = doc.title; doc.pres.m = Date.now();
+    commit(doc); go('pres'); toast(`Nová prezentácia „${doc.title}“ – scenár sa založil automaticky.`);
+  }
   function autoArcSoon() {
     if (Host.kind === 'remote' || !Host.sharedWrite) return;
     clearTimeout(autoArcT);
     autoArcT = setTimeout(async () => {
       try {
         if (hasDispo(doc)) { const k = JSON.stringify(dispoOnly(doc)); if (k !== lastDispoArc) { await archiveDispo(doc, true); lastDispoArc = k; } }
-        if (!Host.libTree && Host.archiveSave && doc.title) { const t = RD.serialize(doc); if (t !== lastDocArc) { await Host.archiveSave({ name: arcName(doc), text: t, replace: true }); lastDocArc = t; arcItems = null; } }
+        if (!Host.libTree && Host.archiveSave && doc.title) { const t = RD.serialize(doc); if (t !== lastDocArc) { await Host.archiveSave({ name: arcName(doc), text: t, replace: true, show: doc.show || '' }); lastDocArc = t; arcItems = null; } }
       } catch (_) {}
     }, 15000);
   }
@@ -3620,7 +3679,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     start({ text: '', isNew: true, show });
     rememberShow(show);
     go('head'); toast(`Nový scenár v knižnici ${show}.`);
-    setTimeout(ncEpisodeSplash, 400);
+    pickCasting(show).finally(() => setTimeout(ncEpisodeSplash, 400));
   }
 
   // ---------- archive of past episodes: a panel on the right, always at hand ----------
@@ -4114,6 +4173,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
   function storageCard() {
     if (!Host.storageSet) return null;
     const card = h('div', { class: 'card' });
+    let bk = {};
     const draw = (i) => {
       storageNow = i.storage || '';
       card.innerHTML = '';
@@ -4129,9 +4189,10 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
         const t = (x) => (x && x.at ? new Date(x.at).toLocaleTimeString('sk-SK', { hour: '2-digit', minute: '2-digit' }) : '');
         const parts = [];
         if (b.sync) parts.push('Nextcloud: ' + syncText(b.sync));
-        if (b.mirror) parts.push(b.mirror.state === 'error' ? `iCloud: chyba (${t(b.mirror)}): ${b.mirror.msg}` : b.mirror.state === 'ok' ? `iCloud: zhodné ${t(b.mirror)}` + (b.mirror.copied || b.mirror.merged || b.mirror.del ? ` – skopírované ${b.mirror.copied}, zlúčené ${b.mirror.merged}, odstránené ${b.mirror.del}` : '') + '.' : 'iCloud: čaká.');
+        if (b.mirror) parts.push(b.mirror.state === 'error' ? `Záloha: chyba (${t(b.mirror)}): ${b.mirror.msg}` : b.mirror.state === 'ok' ? `Záloha: zhodné ${t(b.mirror)}` + (b.mirror.copied || b.mirror.merged || b.mirror.del ? ` – skopírované ${b.mirror.copied}, zlúčené ${b.mirror.merged}, odstránené ${b.mirror.del}` : '') + '.' : 'iCloud: čaká.');
         if (i.storage === 'icloud' && !b.nc) parts.push('Záloha do Nextcloudu čaká na prihlásenie (karta Nextcloud nižšie).');
-        if (i.storage === 'nextcloud' && !b.icloud) parts.push('iCloud Drive v tomto počítači nie je – záloha do iCloudu sa nerobí.');
+        if (i.storage === 'nextcloud' && b.backup && b.backup.kind === 'icloud' && !b.icloud) parts.push('iCloud Drive v tomto počítači nie je – záloha do iCloudu sa nerobí.');
+        if (i.storage === 'nextcloud' && b.backup && b.backup.kind === 'off') parts.push('Záloha je vypnutá.');
         bst.textContent = parts.join(' ');
       };
       card.append(h('h3', {}, 'Úložisko knižníc'),
@@ -4140,13 +4201,17 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
           : i.storage === 'nextcloud' ? 'Hlavné: Nextcloud – knižnice sú v počítači mimo iCloudu a appka ich drží zhodné s Nextcloudom. Záloha: iCloud Drive › Rundown Companion (vidí ho aj iPhone) – rovnaké súbory, zmeny z iPhonu sa zlúčia späť.'
           : 'Zatiaľ nevybrané – používa sa priečinok projektov nižšie. Pri zmene sa appka spýta, či má doterajšie scenáre skopírovať; nič sa nemaže.'),
         h('div', { class: 'projdir' }, h('b', {}, 'Priečinok'), h('code', {}, i.path)),
+        i.storage === 'nextcloud' && Host.backupSet ? h('div', { class: 'bk' }, h('b', {}, 'Záloha (mimo Nextcloudu)'), (() => {
+          const bseg = h('div', { class: 'seg' }), cur = bk.kind || 'icloud';
+          for (const [v, n] of [['icloud', 'iCloud'], ['local', 'Lokálny priečinok'], ['off', 'Vypnutá']]) bseg.append(h('button', { class: cur === v ? 'on' : '', onclick: async () => { try { await Host.backupSet({ kind: v }); toast('Záloha: ' + n + '.'); openSettings(); } catch (e) { toast(ipcErr(e)); } } }, n));
+          return bseg; })(), bk.kind === 'local' && bk.path ? h('code', {}, bk.path) : null, h('p', { class: 'note-s' }, 'Záloha je zrkadlo hlavného úložiska. V prehliadačoch knižníc a archívu sa nezobrazuje.')) : null,
         i.storage && Host.backupNow ? h('div', { class: 'btns', style: 'margin-top:8px' }, h('button', { onclick: async (e) => { const btn = e.currentTarget; btn.disabled = true; bst.textContent = 'Zálohujem…'; try { showSt(Object.assign(await Host.backupNow(), await Host.backupStatus().then((x) => ({ icloud: x.icloud, nc: x.nc })))); } catch (er) { bst.textContent = ipcErr(er); } btn.disabled = false; } }, ico('import', 'Zálohovať teraz'))) : null,
         bst);
       if (i.storage && Host.backupStatus) Host.backupStatus().then(showSt).catch(() => {});
       icons(card);
     };
     card.append(h('p', { class: 'note-s' }, 'Načítavam…'));
-    Host.projDir().then(draw).catch(() => {});
+    Promise.all([Host.projDir(), Host.backupStatus ? Host.backupStatus().then((b) => { bk = b.backup || {}; }).catch(() => {}) : null]).then(([i]) => draw(i)).catch(() => {});
     return card;
   }
   // seasons (série) – the archive is grouped by year and season

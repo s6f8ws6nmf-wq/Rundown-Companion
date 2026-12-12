@@ -83,7 +83,7 @@ function createSync({ RD, fetch, getConf, getCreds, localRoot, stateFile, trashD
       return RD.serialize(RD.merge(a, b));
     }
     const a = JSON.parse(mine), b = JSON.parse(theirs);
-    if (/(^|\/)(serie|archiv-epizody|kniznice|library)\.json$/.test(rel)) return (a.m || 0) >= (b.m || 0) ? mine : theirs;   // seasons: newer list wins
+    if (/(^|\/)(serie|archiv-epizody|kniznice|library)\.json$/.test(rel) || /\.presentation\.json$/.test(rel)) return (a.m || 0) >= (b.m || 0) ? mine : theirs;   // seasons: newer list wins
     if (/(^|\/)dispozicie-archiv\.json$/.test(rel)) {                   // archive of dispozície: union, the newer item wins
       const map = new Map((a.items || []).map((x) => [x.id, x]));
       for (const x of b.items || []) { const o = map.get(x.id); if (!o || (x.at || 0) > (o.at || 0)) map.set(x.id, x); }

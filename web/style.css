@@ -958,3 +958,22 @@ iframe.darc-view{width:100%;height:min(70vh,700px);border:1px solid var(--line);
 .tl-tab th { position: sticky; top: 0; background: var(--soft, #f4f5f8); text-align: left; padding: 6px 8px; font-size: 12px; white-space: nowrap; }
 .tl-tab td { padding: 6px 8px; border-top: 1px solid var(--line, #eceef2); vertical-align: top; }
 .tl-act { white-space: nowrap; text-align: right; } .tl-act button.on { opacity: .55; }
+
+/* 1.4.37 zarovnanie: popisky na úrovni prvého riadku poľa, riadky tlačidiel s rovnakou výškou a medzerou, jednotné odsadenie položiek menu */
+.grid2{align-items:start}
+.grid2>label{padding-top:9px;line-height:1.2}
+.grid2>label:has(+ .ctitle),.grid2>label:has(+ select){padding-top:9px}
+.btns{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.btns>button,.btns>select,.btns>label{min-height:36px;box-sizing:border-box}
+.btns>select{padding:0 28px 0 10px}
+.page .card .btns{margin-top:6px}
+.sgbox .sv{align-items:center;min-height:34px}
+.sgbox .sv i,.sgbox .sv svg{flex:none}
+.souts .so{padding-left:10px}
+.arc-head{align-items:flex-start}
+.proj-libh{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.proj-libh h3{margin-right:auto}
+.proj-card{align-items:center}
+.pc-path{max-width:46vw}
+.csec-h{display:flex;align-items:center;gap:8px}
+.csec-h .ctitle{flex:1;min-width:0}

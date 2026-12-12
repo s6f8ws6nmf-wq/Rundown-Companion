@@ -420,6 +420,17 @@ ipcMain.handle('rd:libCreate', (e, { name, color, logo, stars, crew }) => {
   prefs.web = prefs.web || {}; prefs.web.libs = [...new Set([...(prefs.web.libs || []), n])]; savePrefs(); backupSoon(); buildMenu();
   return { path: d, name: n };
 });
+// casting prezentácie: <knižnica>/CASTING/<názov>.presentation.json (snímok projektu: podnik, miesto, postavy, údaje, snímky) – z nich sa dá založiť scenár
+ipcMain.handle('rd:castingSave', (e, { show, name, text }) => {
+  const d = path.join(libDirOf(show), 'CASTING'); fs.mkdirSync(d, { recursive: true });
+  const f = path.join(d, (safeName(name) || 'Prezentácia') + '.presentation.json'); writeAtomic(f, String(text || '')); backupSoon(); return f;
+});
+ipcMain.handle('rd:castingList', (e, { show }) => {
+  const d = path.join(libDirOf(show), 'CASTING'); let out = [];
+  try { out = fs.readdirSync(d).filter((n) => /\.presentation\.json$/i.test(n)).map((n) => { const f = path.join(d, n); const j = readJson(f); return { path: f, name: n.replace(/\.presentation\.json$/i, ''), title: j.title || '', mtime: fs.statSync(f).mtimeMs, slides: ((j.pres && j.pres.slides) || []).length, people: (j.people || []).length }; }); } catch (_) {}
+  return out.sort((a, b) => b.mtime - a.mtime);
+});
+ipcMain.handle('rd:castingRead', (e, { path: f }) => { if (!inProjects(f) || !/\.presentation\.json$/i.test(f)) throw new Error('Prezentácia sa nenašla.'); return fs.readFileSync(f, 'utf8'); });
 ipcMain.handle('rd:libMeta', (e, { name }) => libMeta(name));
 // a library is the show of its scenarios: rename = new show in every scenario of it; move = new show of one scenario.
 // An open scenario is changed in its window (event 'setShow'), the others in the file (atomic, newer m).
@@ -1101,10 +1112,18 @@ let syncSrv = null;
 const syncOn = () => { const st = storage(), w = prefs.web || {}; if (st) return !!(w.nc && w.nc.user); return !!(w.ncSync && w.ncSync.on && w.nc && w.nc.user); };
 let mirrorSrv = null;
 const icloudLib = () => path.join(ICLOUD, ROOT_NAME);
-const mirrorOn = () => storage() === 'nextcloud' && fs.existsSync(ICLOUD) && path.resolve(projectsDir()) !== path.resolve(icloudLib());
+// kam sa zálohuje, keď je hlavné úložisko Nextcloud: prefs.web.backup {kind: 'icloud' (predvolené) | 'local' | 'off', dir}
+const backupConf = () => Object.assign({ kind: 'icloud', dir: '' }, (prefs.web && prefs.web.backup) || {});
+function backupDir() {
+  const b = backupConf();
+  if (b.kind === 'off') return '';
+  if (b.kind === 'local') return b.dir && fs.existsSync(path.dirname(b.dir)) ? (path.basename(b.dir) === ROOT_NAME ? b.dir : path.join(b.dir, ROOT_NAME)) : '';
+  return fs.existsSync(ICLOUD) ? icloudLib() : '';
+}
+const mirrorOn = () => { const d = backupDir(); return storage() === 'nextcloud' && !!d && path.resolve(projectsDir()) !== path.resolve(d); };
 function getMirror() {
   if (!mirrorSrv) mirrorSrv = require('./mirror.js').createMirror({
-    getDirs: () => (mirrorOn() ? { a: projectsDir(), b: icloudLib() } : null),
+    getDirs: () => (mirrorOn() ? { a: projectsDir(), b: backupDir() } : null),
     stateFile: path.join(app.getPath('userData'), 'icloud-mirror-state.json'), trashDir: path.join(app.getPath('userData'), 'iCloud-kos'), writeAtomic,
     mergeText: (rel, a, b) => getSync().mergeText(rel, a, b),
     onWrite: (f) => { for (const st of wins.values()) if (st.file === f) st.lastWrite = 0; },
@@ -1126,7 +1145,21 @@ function getSync() {
 }
 ipcMain.handle('rd:syncNow', () => getSync().now());
 ipcMain.handle('rd:backupNow', async () => ({ mirror: mirrorOn() ? getMirror().now() : null, sync: syncOn() ? await getSync().now() : null }));
-ipcMain.handle('rd:backupStatus', () => ({ mirror: mirrorOn() ? getMirror().status() : null, sync: syncOn() ? getSync().status() : null, icloud: fs.existsSync(ICLOUD), nc: !!(prefs.web && prefs.web.nc && prefs.web.nc.user) }));
+ipcMain.handle('rd:backupStatus', () => ({ mirror: mirrorOn() ? getMirror().status() : null, sync: syncOn() ? getSync().status() : null, icloud: fs.existsSync(ICLOUD), nc: !!(prefs.web && prefs.web.nc && prefs.web.nc.user), backup: Object.assign(backupConf(), { path: backupDir() }) }));
+// miesto zálohy (pri Nextcloude ako hlavnom úložisku): iCloud, lokálny priečinok alebo vypnutá. Stav zrkadla sa vynuluje – nový cieľ sa najprv iba dopĺňa, nič sa nemaže.
+ipcMain.handle('rd:backupSet', async (e, { kind }) => {
+  const w = BrowserWindow.fromWebContents(e.sender); let dir = backupConf().dir;
+  if (kind === 'local') {
+    const r = process.env.RDC_PICK_DIR ? { filePaths: [process.env.RDC_PICK_DIR] } : await dialog.showOpenDialog(w, { title: 'Priečinok pre zálohu', properties: ['openDirectory', 'createDirectory'] });
+    if (r.canceled || !r.filePaths[0]) return backupConf();
+    dir = r.filePaths[0];
+  } else if (kind === 'icloud' && !fs.existsSync(ICLOUD)) throw new Error(WIN ? 'iCloud pre Windows nie je nainštalovaný.' : 'iCloud Drive nie je zapnutý.');
+  else if (kind !== 'icloud' && kind !== 'off') throw new Error('Neznáma voľba zálohy.');
+  prefs.web = prefs.web || {}; prefs.web.backup = { kind, dir }; savePrefs();
+  try { fs.unlinkSync(path.join(app.getPath('userData'), 'icloud-mirror-state.json')); } catch (_) {}
+  mirrorSrv = null; if (mirrorOn()) getMirror().soon(300);
+  return Object.assign(backupConf(), { path: backupDir() });
+});
 ipcMain.handle('rd:syncStatus', () => getSync().status());
 ipcMain.handle('rd:ncFolders', (e, { path: p }) => getSync().folders(p));
 
