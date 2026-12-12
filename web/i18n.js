@@ -3,7 +3,7 @@
 'use strict';
 (function () {
   const { tr } = window.I18N_DICT;
-  const LANGS = ['sk', 'en', 'cs', 'de'];
+  const LANGS = ['sk', 'en', 'cs', 'de', 'hu', 'pl'];
   let lang = 'sk'; try { const l = localStorage.getItem('rd.lang'); lang = LANGS.includes(l) ? l : 'sk'; } catch (_) {}
   const T = (s) => tr(s, lang);
   const SKIP = '[contenteditable=""], [contenteditable="true"], textarea, .rich, .no-tr, script, style';

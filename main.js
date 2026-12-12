@@ -767,12 +767,12 @@ const projects = () => { try { return rundownFiles(projectsDir(), 0).filter((f) 
 // ---------- menu ----------
 function send(cmd) { const w = BrowserWindow.getFocusedWindow(); if (w) w.webContents.send('rd:event', 'menu', cmd); }
 // jazyk rozhrania (Nastavenia › Všeobecné › Jazyk): sk (predvolené) | en | cs | de – menu a dialógy hlavného procesu sa prekladajú slovníkom web/i18n-dict.js
-const T = (s) => (['en', 'cs', 'de'].includes(prefs.lang) && typeof s === 'string' ? I18N_DICT.tr(s, prefs.lang) : s);
+const T = (s) => (['en', 'cs', 'de', 'hu', 'pl'].includes(prefs.lang) && typeof s === 'string' ? I18N_DICT.tr(s, prefs.lang) : s);
 for (const fn of ['showMessageBox', 'showOpenDialog', 'showSaveDialog']) {
   const orig = dialog[fn].bind(dialog);
-  dialog[fn] = (...a) => { const i = a.length > 1 ? 1 : 0, o = a[i]; if (['en', 'cs', 'de'].includes(prefs.lang) && o && typeof o === 'object') { a[i] = Object.assign({}, o); for (const k of ['message', 'detail', 'title', 'buttonLabel']) if (o[k]) a[i][k] = T(o[k]); if (Array.isArray(o.buttons)) a[i].buttons = o.buttons.map(T); } return orig(...a); };
+  dialog[fn] = (...a) => { const i = a.length > 1 ? 1 : 0, o = a[i]; if (['en', 'cs', 'de', 'hu', 'pl'].includes(prefs.lang) && o && typeof o === 'object') { a[i] = Object.assign({}, o); for (const k of ['message', 'detail', 'title', 'buttonLabel']) if (o[k]) a[i][k] = T(o[k]); if (Array.isArray(o.buttons)) a[i].buttons = o.buttons.map(T); } return orig(...a); };
 }
-ipcMain.handle('rd:langSet', (e, { lang }) => { const l = ['en', 'cs', 'de'].includes(lang) ? lang : 'sk'; if (prefs.lang !== l) { prefs.lang = l; savePrefs(); buildMenu(); } return true; });
+ipcMain.handle('rd:langSet', (e, { lang }) => { const l = ['en', 'cs', 'de', 'hu', 'pl'].includes(lang) ? lang : 'sk'; if (prefs.lang !== l) { prefs.lang = l; savePrefs(); buildMenu(); } return true; });
 function buildMenu() {
   const recent = (prefs.recent || []).filter((f) => fs.existsSync(f));
   const tpl = [

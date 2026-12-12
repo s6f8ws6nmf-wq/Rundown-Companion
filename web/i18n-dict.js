@@ -1,5 +1,5 @@
 // Slovak → English / Czech / German translator (data in i18n-data.js, i18n-data-cs.js, i18n-data-de.js – same Slovak keys).
-// Used by the web UI (i18n.js) and by the main process (menus, dialogs). tr(text, lang) – lang 'en' (default), 'cs' or 'de'; other → text unchanged.
+// Used by the web UI (i18n.js) and by the main process (menus, dialogs). tr(text, lang) – lang 'en' (default), 'cs', 'de', 'hu' or 'pl'; other → text unchanged.
 (function (root) {
   'use strict';
   const isNode = typeof module !== 'undefined' && module.exports;
@@ -7,6 +7,8 @@
     en: () => (isNode ? require('./i18n-data.js') : root.I18N_DATA),
     cs: () => (isNode ? require('./i18n-data-cs.js') : (root.I18N_DATA_LANGS || {}).cs),
     de: () => (isNode ? require('./i18n-data-de.js') : (root.I18N_DATA_LANGS || {}).de),
+    hu: () => (isNode ? require('./i18n-data-hu.js') : (root.I18N_DATA_LANGS || {}).hu),
+    pl: () => (isNode ? require('./i18n-data-pl.js') : (root.I18N_DATA_LANGS || {}).pl),
   };
   const LANGS = {};
   function lang(l) {
@@ -36,6 +38,6 @@
     return en == null ? s : m[1] + en + m[3];
   }
   const en = lang('en') || { DICT: {}, RULES: [] };
-  const api = { DICT: en.DICT, RULES: en.RULES, tr, LANGS: ['sk', 'en', 'cs', 'de'] };
+  const api = { DICT: en.DICT, RULES: en.RULES, tr, LANGS: ['sk', 'en', 'cs', 'de', 'hu', 'pl'] };
   if (isNode) module.exports = api; else root.I18N_DICT = api;
 })(typeof window !== 'undefined' ? window : globalThis);
