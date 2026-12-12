@@ -1,7 +1,7 @@
 // Rundown Companion – Mac app (Electron 32: runs on macOS 11 Big Sur) and Windows app (Windows 10/11, x64).
 // One window = one scenario file (.rundown, JSON). Projects live in iCloud Drive › Rundown Companion.
 'use strict';
-const { app, BrowserWindow, ipcMain, dialog, Menu, shell, clipboard, net, nativeTheme, session } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, Menu, shell, clipboard, net, nativeTheme, session, safeStorage } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
@@ -331,6 +331,68 @@ ipcMain.handle('rd:http', async (e, { url, method, headers, body, base64, redire
 const talentSes = () => session.fromPartition('persist:talent');
 let talentWin = null;
 const talentSend = (data) => { for (const w of BrowserWindow.getAllWindows()) if (w !== talentWin && !w.isDestroyed()) w.webContents.send('rd:event', 'talentPage', data); };
+
+// ---- Prihlášky: automatické prihlásenie (meno, heslo, TOTP z autentifikátora) – uložené šifrovane (macOS kľúčenka cez safeStorage) ----
+const talentCredFile = () => path.join(app.getPath('userData'), 'talent-cred.json');
+const credSeal = (s) => { if (!s) return ''; try { if (safeStorage.isEncryptionAvailable()) return 'ss:' + safeStorage.encryptString(s).toString('base64'); } catch (_) {} return enc(s); };
+const credOpen = (v) => { if (!v) return ''; try { if (v.startsWith('ss:')) return safeStorage.decryptString(Buffer.from(v.slice(3), 'base64')); } catch (_) { return ''; } return dec(v); };
+const credRead = () => { try { const o = JSON.parse(fs.readFileSync(talentCredFile(), 'utf8')); return { user: credOpen(o.user), pass: credOpen(o.pass), totp: credOpen(o.totp) }; } catch (_) { return { user: '', pass: '', totp: '' }; } };
+ipcMain.handle('rd:talentCredGet', () => { const c = credRead(); return { user: c.user, hasPass: !!c.pass, hasTotp: !!c.totp }; });
+ipcMain.handle('rd:talentCredSet', (e, { user, pass, totp, keepPass, keepTotp }) => {
+  const old = credRead();
+  const o = { user: credSeal(String(user || '').trim()), pass: credSeal(keepPass && !pass ? old.pass : String(pass || '')), totp: credSeal(keepTotp && !totp ? old.totp : String(totp || '').trim()) };
+  fs.writeFileSync(talentCredFile(), JSON.stringify(o), { mode: 0o600 }); return true;
+});
+ipcMain.handle('rd:talentCredClear', () => { try { fs.unlinkSync(talentCredFile()); } catch (_) {} return true; });
+const B32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+function totpCode(spec, now) {   // spec = base32 kľúč alebo otpauth://totp/...?secret=...
+  let secret = String(spec || '').trim(), digits = 6, period = 30, algo = 'sha1';
+  if (/^otpauth:/i.test(secret)) { try { const u = new URL(secret); secret = u.searchParams.get('secret') || ''; digits = +u.searchParams.get('digits') || 6; period = +u.searchParams.get('period') || 30; algo = (u.searchParams.get('algorithm') || 'sha1').toLowerCase(); } catch (_) {} }
+  const s = secret.replace(/[\s=-]/g, '').toUpperCase(); if (!s) return '';
+  let bits = ''; for (const ch of s) { const i = B32.indexOf(ch); if (i < 0) return ''; bits += i.toString(2).padStart(5, '0'); }
+  const bytes = Buffer.from(bits.match(/.{8}/g) ? bits.match(/.{8}/g).map((b) => parseInt(b, 2)) : []);
+  const ctr = Buffer.alloc(8); ctr.writeBigUInt64BE(BigInt(Math.floor((now || Date.now()) / 1000 / period)));
+  const h = crypto.createHmac(['sha1', 'sha256', 'sha512'].includes(algo) ? algo : 'sha1', bytes).update(ctr).digest();
+  const o = h[h.length - 1] & 15, n = ((h[o] & 0x7f) << 24) | (h[o + 1] << 16) | (h[o + 2] << 8) | h[o + 3];
+  return String(n % 10 ** digits).padStart(digits, '0');
+}
+ipcMain.handle('rd:talentTotpTest', (e, { totp }) => totpCode(totp));
+// vyplní prihlasovací formulár / pole na kód v okne stránky (každý krok najviac 3× za 3 minúty, aby sa pri chybnom hesle nezamklo konto)
+const autoTries = { user: [], otp: [] };
+const canTry = (k) => { const t = Date.now(); autoTries[k] = autoTries[k].filter((x) => t - x < 180000); return autoTries[k].length < 3; };
+const markTry = (k) => autoTries[k].push(Date.now());
+const FILL_JS = (data) => `(() => { const d = ${JSON.stringify(data)};
+  const vis = (el) => { const r = el.getBoundingClientRect(); const cs = getComputedStyle(el); return r.width > 4 && r.height > 4 && cs.visibility !== 'hidden' && cs.display !== 'none' && !el.disabled && !el.readOnly; };
+  const setV = (el, v) => { const p = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value'); p.set.call(el, v); el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); };
+  const submit = (el) => { const f = el.form; const b = (f || document).querySelector('button[type=submit],input[type=submit]') || [...(f || document).querySelectorAll('button')].find((x) => vis(x) && /prihl|login|sign|pokra|ďalej|dalej|continue|next|overi|verify|potvrd|odosl/i.test(x.textContent || x.value || ''));
+    if (b) b.click(); else if (f && f.requestSubmit) f.requestSubmit(); else el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', keyCode: 13, bubbles: true })); };
+  const inputs = [...document.querySelectorAll('input')].filter(vis);
+  const pw = inputs.find((i) => i.type === 'password');
+  const otp = inputs.find((i) => i.autocomplete === 'one-time-code' || (!['password', 'email', 'hidden', 'checkbox', 'radio', 'search'].includes(i.type) && /otp|totp|2fa|mfa|authenticator|verif|overen|kód|kod|code|token/i.test([i.name, i.id, i.placeholder, i.getAttribute('aria-label')].join(' ')) && !/user|login|meno|mail/i.test(i.name + i.id)));
+  if (otp && d.otp) { if (otp.value) return 'otp-filled'; otp.focus(); setV(otp, d.otp); setTimeout(() => submit(otp), 250); return 'otp'; }
+  if (pw && d.user && d.pass) {
+    const all = [...document.querySelectorAll('input')].filter(vis); const idx = all.indexOf(pw);
+    const u = all.slice(0, idx).reverse().find((i) => ['text', 'email', 'tel', ''].includes(i.type));
+    if (pw.value) return 'pw-filled';
+    if (u && !u.value) setV(u, d.user); pw.focus(); setV(pw, d.pass); setTimeout(() => submit(pw), 250); return 'login';
+  }
+  if (!pw && d.user) { const u = inputs.find((i) => ['text', 'email', ''].includes(i.type) && /user|login|meno|mail|account/i.test([i.name, i.id, i.placeholder, i.autocomplete].join(' '))); if (u && !u.value) { setV(u, d.user); setTimeout(() => submit(u), 250); return 'user'; } }
+  return '';
+})()`;
+async function talentAuto(wc) {
+  const c = credRead(); if (!c.user && !c.totp) return;
+  for (let i = 0; i < 12; i++) {
+    await new Promise((r) => setTimeout(r, 900));
+    if (wc.isDestroyed()) return;
+    const otp = c.totp && canTry('otp') ? totpCode(c.totp) : '', ok = canTry('user');
+    let st = '';
+    try { st = await wc.executeJavaScript(FILL_JS({ user: ok ? c.user : '', pass: ok ? c.pass : '', otp: '' })); } catch (_) { return; }
+    if (st === 'login' || st === 'user') { markTry('user'); return; }
+    if (!otp) continue;
+    try { st = await wc.executeJavaScript(FILL_JS({ user: '', pass: '', otp })); } catch (_) { return; }
+    if (st === 'otp') { markTry('otp'); return; }
+  }
+}
 ipcMain.handle('rd:talentOpen', (e, { url }) => {
   const u = /^https?:\/\//i.test(String(url || '')) ? url : '';
   if (talentWin && !talentWin.isDestroyed()) { if (u) talentWin.loadURL(u); talentWin.show(); talentWin.focus(); return true; }
@@ -338,6 +400,7 @@ ipcMain.handle('rd:talentOpen', (e, { url }) => {
     webPreferences: { partition: 'persist:talent', contextIsolation: true, nodeIntegration: false, sandbox: true } });
   const wc = talentWin.webContents;
   wc.on('did-finish-load', async () => {
+    talentAuto(wc).catch(() => {});
     try { const html = await wc.executeJavaScript('document.documentElement.outerHTML'); talentSend({ html, url: wc.getURL() }); } catch (_) {}
   });
   talentWin.on('closed', () => { talentWin = null; });

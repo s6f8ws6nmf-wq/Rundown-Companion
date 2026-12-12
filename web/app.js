@@ -733,6 +733,13 @@
     const pw = h('input', { type: 'password', placeholder: 'heslo', style: 'width:100%' });
     const url = h('input', { placeholder: TALENT_URL, style: 'width:100%' });
     const list = h('div', { class: 'tl-list' });
+    const cuser = h('input', { placeholder: 'prihlasovacie meno', autocapitalize: 'off', spellcheck: 'false', style: 'width:100%' });
+    const cpass = h('input', { type: 'password', placeholder: 'heslo', style: 'width:100%', autocomplete: 'off' });
+    const ctotp = h('input', { placeholder: 'tajný kľúč alebo otpauth://…', spellcheck: 'false', style: 'width:100%', autocomplete: 'off' });
+    const credMsg = h('span', { class: 'note-s' });
+    let credNow = { user: '', hasPass: false, hasTotp: false };
+    const credInfo = () => { credMsg.textContent = credNow.hasPass || credNow.hasTotp ? `Uložené: ${credNow.user || '—'}${credNow.hasPass ? ' · heslo' : ''}${credNow.hasTotp ? ' · kľúč 2FA' : ''}` : 'Nič uložené.'; cpass.placeholder = credNow.hasPass ? '•••••• (uložené)' : 'heslo'; ctotp.placeholder = credNow.hasTotp ? '•••••• (uložené)' : 'tajný kľúč alebo otpauth://…'; };
+    if (TALENT_WIN && Host.talentCredGet) Host.talentCredGet().then((c) => { credNow = c; cuser.value = c.user || ''; credInfo(); }).catch(() => {});
     let fq = '';
     const draw = () => {
       list.innerHTML = '';
@@ -756,8 +763,14 @@
     };
     const loadBtn = h('button', { class: 'pri', onclick: async () => { await save(); talentJar = {}; loadBtn.disabled = true; if (await talentLoad(msg)) draw(); loadBtn.disabled = false; } }, ico('refresh', 'Načítať prihlášky'));
     const form = TALENT_WIN ? h('details', { class: 'card tl-login' }, h('summary', {}, ico('user', 'Stránka prihlášok')),
-      h('p', { class: 'note-s' }, 'Stránka sa otvorí v samostatnom okne ako normálna webová stránka – prihláste sa tam svojím menom a heslom (prihlásenie si aplikácia pamätá). Keď otvoríte zoznam prihlásených, načíta sa sem sám; „Načítať prihlášky“ ho neskôr obnoví.'),
+      h('p', { class: 'note-s' }, 'Stránka sa otvorí v samostatnom okne ako normálna webová stránka – prihláste sa tam (alebo uložte údaje nižšie a prihlásenie aj dvojfaktorový kód vyplní aplikácia sama; prihlásenie si aplikácia pamätá). Keď otvoríte zoznam prihlásených, načíta sa sem sám; „Načítať prihlášky“ ho neskôr obnoví.'),
       h('div', { class: 'grid2' }, h('label', {}, 'Stránka'), url),
+      h('p', { class: 'note-s' }, 'Automatické prihlásenie: meno a heslo sa uložia šifrovane (macOS kľúčenka) a okno ich samo vyplní. Dvojfaktorový kód z autentifikátora (TOTP) aplikácia vygeneruje a vyplní tiež – vložte tajný kľúč, ktorý stránka ukázala pri zapnutí overenia (text pod QR kódom alebo odkaz otpauth://…). Kódy z SMS ani push schválenia sa automatizovať nedajú.'),
+      h('div', { class: 'grid2' }, h('label', {}, 'Meno'), cuser, h('label', {}, 'Heslo'), cpass, h('label', {}, 'Kľúč 2FA (TOTP)'), ctotp),
+      h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: async () => { const r = await Host.talentCredSet({ user: cuser.value, pass: cpass.value, totp: ctotp.value, keepPass: credNow.hasPass, keepTotp: credNow.hasTotp });
+          if (r) { credNow = await Host.talentCredGet(); cpass.value = ''; ctotp.value = ''; credInfo(); toast('Prihlasovacie údaje sú uložené.'); } } }, 'Uložiť prihlásenie'),
+        h('button', { onclick: async () => { const t = ctotp.value.trim(); if (!t) { toast(credNow.hasTotp ? 'Kľúč je uložený – pre test ho vložte znova.' : 'Vložte kľúč 2FA.'); return; } const c = await Host.talentTotpTest({ totp: t }); toast(c ? 'Aktuálny kód: ' + c + ' (porovnajte s autentifikátorom)' : 'Kľúč nie je platný.'); } }, 'Vyskúšať kód'),
+        h('button', { class: 'dng', onclick: async () => { await Host.talentCredClear(); credNow = { user: '', hasPass: false, hasTotp: false }; cuser.value = ''; credInfo(); toast('Uložené prihlásenie je zmazané.'); } }, 'Zmazať údaje'), credMsg),
       h('div', { class: 'btns' }, h('button', { onclick: async () => { await save(); talentOpenWin(); } }, ico('open', 'Otvoriť stránku')),
         h('button', { onclick: async () => { await save(); toast('Uložené.'); } }, 'Uložiť'),
         h('button', { class: 'dng', onclick: async () => { await Host.talentLogout().catch(() => {}); talentRows.rows = []; draw(); toast('Odhlásené.'); } }, 'Odhlásiť')))
