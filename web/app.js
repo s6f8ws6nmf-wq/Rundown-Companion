@@ -4794,7 +4794,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     })() : null;
     const langCard = (() => {
       const box = h('div', { class: 'seg' });
-      const draw = () => { box.innerHTML = ''; for (const [k, n] of [['sk', 'Slovenčina'], ['en', 'English']]) box.append(h('button', { type: 'button', class: (window.I18N && window.I18N.lang) === k ? 'on' : '', onclick: () => { if (window.I18N) { window.I18N.setLang(k); draw(); toast(k === 'en' ? 'Language: English.' : 'Jazyk: slovenčina.'); } } }, n)); };
+      const draw = () => { box.innerHTML = ''; for (const [k, n] of [['sk', 'Slovenčina'], ['en', 'English'], ['cs', 'Čeština'], ['de', 'Deutsch']]) box.append(h('button', { type: 'button', class: (window.I18N && window.I18N.lang) === k ? 'on' : '', onclick: () => { if (window.I18N) { window.I18N.setLang(k); draw(); toast({ en: 'Language: English.', cs: 'Jazyk: čeština.', de: 'Sprache: Deutsch.' }[k] || 'Jazyk: slovenčina.'); } } }, n)); };
       draw();
       return h('div', { class: 'card' }, h('h3', {}, 'Jazyk'), h('p', { class: 'note-s' }, 'Jazyk rozhrania aplikácie – menu, tlačidlá a hlásenia. Obsah scenárov a exporty (PDF, Word) sa nemenia.'), box);
     })();
