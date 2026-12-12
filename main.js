@@ -456,7 +456,8 @@ ipcMain.handle('rd:libTree', (e) => {
   const add = (n, p) => { const k = n.toLowerCase(); if (!libs.has(k)) libs.set(k, { name: n, path: p || libDirOf(n), files: [], meta: libMeta(n) }); return libs.get(k); };
   try { for (const x of fs.readdirSync(libRoot(), { withFileTypes: true })) if (x.isDirectory() && !x.name.startsWith('.')) add(x.name, path.join(libRoot(), x.name)); } catch (_) {}
   for (const n of (prefs.web && prefs.web.libs) || []) if (fs.existsSync(libDirOf(n))) add(n);   // záznam bez priečinka = duch (napr. zmazaná knižnica)
-  for (const f of rundownFiles(root, 0).filter((x) => !isArchived(x) && !isSystem(x)).map((x) => scenarioInfo(x, st)).filter(Boolean)) add(safeName(f.show) || 'Bez relácie').files.push(f);
+  // a scenario in 01 LIBRARY/<knižnica>/… belongs to that folder (not to the show written inside the file – old files would create extra libraries); elsewhere by its show
+  for (const f of rundownFiles(root, 0).filter((x) => !isArchived(x) && !isSystem(x)).map((x) => scenarioInfo(x, st)).filter(Boolean)) { const rp = relParts(f.path); add(rp[0] === L_LIB && rp.length >= 3 ? rp[1] : (safeName(f.show) || 'Bez relácie')).files.push(f); }
   const out = [...libs.values()];
   for (const l of out) l.files.sort((a, b) => b.mtime - a.mtime);
   out.sort((a, b) => a.name.localeCompare(b.name, 'sk'));

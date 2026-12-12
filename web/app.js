@@ -4891,6 +4891,8 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     if (data && data.isNew && data.title && !/^(untitled|bez n|nov)/i.test(data.title)) doc.title = data.title;
     if (!data || !data.text) { let sh = (data && data.show) || ''; try { sh = sh || localStorage.getItem('rd.lib') || localStorage.getItem('rd.show') || ''; } catch (_) {} if (sh) doc.show = sh; addDefaultHosts(doc); try { const c = localStorage.getItem(colorKey(doc.show)); if (c) doc.color = c; } catch (_) {} }
     if (data && data.text && doc.show) { try { localStorage.setItem('rd.lib', doc.show); } catch (_) {} }   // otvorený scenár = jeho knižnica je vybraná
+    // old scenarios remember /Rundown Companion/… as the folder of their files – uploads would create that folder again → move it into RUNDOWN APPS
+    if (doc.nextcloud && /^\/?_?Rundown Companion(\/|$)/i.test(String(doc.nextcloud.dir || ''))) { try { doc.nextcloud.dir = ncDefDir(); } catch (_) { doc.nextcloud.dir = ''; } }
     hist.length = 0; lastSnap = JSON.stringify(doc);
     view = doc.days.some((d) => d.blocks.length) ? 'all' : 'head';      // an opened scenario starts in Scenár (all days in one scroll)
     // a shared link that may edit only one day / scene / the dispozície: open right there, without the rest of the scenario
