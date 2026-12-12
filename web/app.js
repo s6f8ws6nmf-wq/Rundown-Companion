@@ -273,7 +273,7 @@
     const box = h('div', { class: 'sgbox' }); s.append(box);
     if (mod === 'cast') {
       box.append(h('button', { class: 'sv' + (view === 'talent' ? ' on' : ''), title: 'Nové prihlášky do relácie z talentovej stránky (prihlásenie menom a heslom)', onclick: () => go('talent') }, ico('import', 'Prihlášky')));
-      box.append(h('button', { class: 'sv' + (view === 'cdir' ? ' on' : ''), title: 'Adresár všetkých prihlásených – import z Excelu, ukladá sa do 00 SYSTEM/casting', onclick: () => go('cdir') }, ico('user', 'Adresár')));
+      box.append(h('button', { class: 'sv' + (view === 'cdir' ? ' on' : ''), title: 'Adresár prihlášok – import z Excelu, ukladá sa do 00 SYSTEM/casting', onclick: () => go('cdir') }, ico('user', 'Adresár prihlášok')));
       box.append(h('button', { class: 'sv' + (view === 'people' ? ' on' : ''), title: 'Postavy tohto scenára – ukladajú sa do adresára postáv', onclick: () => go('people') }, ico('user', `Postavy (${doc.people.length})`)));
       box.append(h('button', { class: 'sv' + (view === 'venue' ? ' on' : ''), title: 'Základné údaje o podniku – počet miest, zamestnanci, poznámky', onclick: () => go('venue') }, ico('box', 'Údaje o podniku')));
       box.append(h('button', { class: 'sv' + (view === 'pres' ? ' on' : ''), title: 'Castingová prezentácia – snímky 16:9, PDF do 10 MB', onclick: () => go('pres') }, ico('photo', 'Prezentácia')));
@@ -920,7 +920,7 @@
       list.append(h('div', { class: 'tl-bar' }, h('span', { class: 'note-s' }, `${total} z ${cs.length} kontaktov · ★ = majiteľ`)), h('div', { class: 'tl-wrap' }, tb));
       if (total > rows.length) list.append(h('button', { onclick: () => { all = true; draw(); } }, `Zobraziť všetkých ${total}`));
     };
-    page.append(h('div', { class: 'card cbar' }, h('div', { class: 'cbar-t' }, h('h3', {}, 'Adresár castingu'),
+    page.append(h('div', { class: 'card cbar' }, h('div', { class: 'cbar-t' }, h('h3', {}, 'Adresár prihlášok'),
       h('p', { class: 'note-s' }, 'Kontakty všetkých prihlásených (export z talentovej stránky v Exceli). Ukladá sa na disk do 00 SYSTEM/casting/contacts.json, takže ho vidia všetky knižnice aj zariadenia. Opätovný import kontakty iba dopĺňa a aktualizuje (podľa e-mailu), vaše poznámky ostanú.')),
       h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: () => file.click() }, ico('import', 'Importovať Excel (.xlsx)')), file)), msg,
       h('div', { class: 'tl-bar', style: 'gap:8px;flex-wrap:wrap' }, search, stSel, shSel, sSel), list);
