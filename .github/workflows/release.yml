@@ -57,7 +57,10 @@ jobs:
             codesign --force --deep -s - "$app"
             st="stage-$a"; rm -rf "$st"; mkdir "$st"; cp -R "$app" "$st/"; ln -s /Applications "$st/Applications"
             VER=$(node -p "require('./package.json').version"); BLD=$(node -p "require('./version.json').ios.build")
-            hdiutil create -volname "Rundown Companion" -srcfolder "$st" -ov -format UDZO "out/Rundown-Companion-$n-v$VER-b$BLD.dmg"
+            for t in 1 2 3 4; do   # hdiutil občas zlyhá s „Resource busy“ – pokus zopakujeme
+              hdiutil create -volname "Rundown Companion" -srcfolder "$st" -ov -format UDZO "out/Rundown-Companion-$n-v$VER-b$BLD.dmg" && break
+              echo "hdiutil pokus $t zlyhal"; [ "$t" = 4 ] && exit 1; sleep 15; hdiutil detach -all -force >/dev/null 2>&1 || true
+            done
             ditto -c -k --keepParent "$app" "out/Rundown-Companion-$n.zip"
           done
           ls -la out
