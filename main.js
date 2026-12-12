@@ -19,20 +19,26 @@ const RELEASE_API = GH_REPO + '/releases/latest';
 const GH_TOKEN = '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';
 // a token pasted in Settings (Aktualizácie) wins – the built-in one expires (GitHub fine-grained tokens have an end date)
 const ghTok = () => (prefs && prefs.ghToken && String(prefs.ghToken).trim()) || GH_TOKEN;
-const ghHead = (accept) => ({ Authorization: 'Bearer ' + ghTok(), Accept: accept || 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'Rundown-Companion' });
+// the repository is public → first WITHOUT a token (an expired token makes GitHub answer 401 even for public repos); the token only as a fallback (private repo, rate limit)
+const ghHead = (accept, auth) => Object.assign(auth === false ? {} : { Authorization: 'Bearer ' + ghTok() }, { Accept: accept || 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'Rundown-Companion' });
+async function ghFetch(url, accept) {
+  try { const r = await net.fetch(url, { cache: 'no-store', headers: ghHead(accept, false) }); if (r.ok) return r; } catch (_) {}
+  return net.fetch(url, { cache: 'no-store', headers: ghHead(accept, true) });
+}
 // asset of the latest release → short-lived signed download URL (no token needed, works in the browser too)
 async function ghAssetUrl(name) {
-  const rr = await net.fetch(RELEASE_API + '?t=' + Date.now(), { cache: 'no-store', headers: ghHead() });
+  const rr = await ghFetch(RELEASE_API + '?t=' + Date.now());
   if (!rr.ok) throw new Error('GitHub HTTP ' + rr.status);
   const stem = name.replace(/\.(dmg|exe)$/i, ''), ext = (/\.(dmg|exe)$/i.exec(name) || [''])[0];   // inštalátory majú v názve verziu a build
   const as = (await rr.json()).assets || [], a = as.find((x) => x.name === name) || (ext && as.find((x) => x.name.startsWith(stem + '-') && x.name.endsWith(ext))); if (!a) throw new Error('súbor ' + name + ' vo vydaní chýba');
   return ghSigned(a.url);
 }
 // net.fetch with redirect:'manual' throws „Redirect was cancelled“ in Electron → net.request + its 'redirect' event (as in TC Logger)
-function ghSigned(assetApiUrl) {
+function ghSigned(assetApiUrl) { return ghSigned1(assetApiUrl, false).catch(() => ghSigned1(assetApiUrl, true)); }
+function ghSigned1(assetApiUrl, auth) {
   return new Promise((resolve, reject) => {
     const req = net.request({ url: assetApiUrl, redirect: 'manual' });
-    for (const [k, v] of Object.entries(ghHead('application/octet-stream'))) req.setHeader(k, v);
+    for (const [k, v] of Object.entries(ghHead('application/octet-stream', auth))) req.setHeader(k, v);
     req.on('redirect', (_code, _method, url) => { resolve(url); try { req.abort(); } catch (_) {} });
     req.on('response', (res) => reject(new Error('GitHub HTTP ' + res.statusCode)));
     req.on('error', reject);
@@ -843,14 +849,14 @@ async function checkUpdate(manual) {
   try {
     // the version offered = the version of the published release (its ZIP exists), not version.json alone:
     // version.json changes on push, the release is built minutes later → otherwise the old ZIP gets installed again
-    const rr = await net.fetch(RELEASE_API + '?t=' + Date.now(), { cache: 'no-store', headers: ghHead() });
+    const rr = await ghFetch(RELEASE_API + '?t=' + Date.now());
     if (!rr.ok) throw new Error('HTTP ' + rr.status);
     try { const ex = rr.headers.get('github-authentication-token-expiration'); if (ex && prefs.ghExp !== ex) { prefs.ghExp = ex; savePrefs(); } } catch (_) {}
     const rel = await rr.json();
     const m = /^v?(\d+\.\d+\.\d+)/.exec(rel.tag_name || ''); if (!m) throw new Error('bez verzie');
     const asset = (rel.assets || []).find((a) => a.name === zipName());
     v = { version: m[1], url: '', api: asset ? asset.url : '', notes: '' };
-    try { const r = await net.fetch(UPDATE_URL + '&t=' + Date.now(), { cache: 'no-store', headers: ghHead('application/vnd.github.raw+json') }); const j = await r.json(); if (j.version === v.version) v.notes = j.notes || ''; } catch (_) {}
+    try { const r = await ghFetch(UPDATE_URL + '&t=' + Date.now(), 'application/vnd.github.raw+json'); const j = await r.json(); if (j.version === v.version) v.notes = j.notes || ''; } catch (_) {}
   } catch (e) {
     try { fs.appendFileSync(path.join(app.getPath('userData'), 'update.log'), `${new Date().toISOString()} kontrola zlyhala: ${e && e.message}\n`); } catch (_) {}
     const authErr = /HTTP (401|403|404)/.test(String(e && e.message));
