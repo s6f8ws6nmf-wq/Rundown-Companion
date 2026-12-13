@@ -504,7 +504,7 @@
       if (ncUserMode()) {
         home = await ncPickFolder('Domovský priečinok prezentácie – sem sa uložia všetky obrázky a súbory', (doc.nextcloud && doc.nextcloud.dir) || ncRoot || '/');
         if (!home) return;
-      } else if (!confirm('Nie ste prihlásený do Nextcloudu – fotky z PDF sa uložia iba v scenári (nie v priečinku). Pokračovať?\n\nPrihlásenie: Nastavenia › Súbory a cloud › Nextcloud.')) return;
+      }      // bez Nextcloudu sa fotky uložia iba v scenári (bez otázky)
       // progress bar in its own dialog (a toast vanished after 3 s and was hidden behind the folder picker)
       const PG = progress('Čítam prezentáciu…'); PG.set('Čítam prezentáciu…', 0.02);
       const note = h('p', { class: 'note-s' }, 'Prezentácia sa rozdeľuje na snímky, fotky a texty. Nezatvárajte aplikáciu.');
@@ -512,14 +512,14 @@
       try {
         // the PDF gets its own scenario with its own folder (RUNDOWN APPS › knižnica › názov) – ready for writing; the chosen home folder (Nextcloud) stays the folder of all its files
         const guess = file.name.replace(/\.pdf$/i, '').replace(/[_]+/g, ' ').replace(/\s+/g, ' ').trim() || 'Nová prezentácia';
-        const blank = !doc.days.some((d) => d.blocks.length) && !(doc.pres && doc.pres.slides && doc.pres.slides.length) && (!doc.title || /^(n[áa]zov|bez n|nov)/i.test(doc.title.trim()));
+        const blank = !doc.days.some((d) => d.blocks.length) && !(doc.pres && doc.pres.m) && (!doc.title || /^(n[áa]zov|bez n|nov)/i.test(doc.title.trim()));
         if (!blank && Host.newHere) { const show = String(doc.show || localStorage.getItem('rd.lib') || ''); clearTimeout(saveT); if (dirty) await save(); await Host.newHere(); start({ text: '', isNew: true, show }); dialog('Import prezentácie', box); }
         if (!doc.title || /^(n[áa]zov|bez n|nov)/i.test(doc.title.trim())) doc.title = guess;
         if (home && ncUserMode()) { doc.nextcloud.dir = home; }
         const lib = await window.RDImport.loadPdfjs();
         const buf = await file.arrayBuffer();
         const pdf = await lib.getDocument({ data: new Uint8Array(buf.slice(0)), isEvalSupported: false }).promise;
-        const had = !!(doc.pres && doc.pres.slides && doc.pres.slides.length);       // untouched starting slides (no saved presentation yet) are replaced without asking
+        const fresh = !(doc.pres && doc.pres.m);       // untouched starting slides (no saved presentation yet) are replaced, a saved presentation gets the new slides at the end
         const P = presOf(), made = [], base = ncSafeSeg(file.name.replace(/\.pdf$/i, '')) || 'Prezentacia';
         const up = async (blob, name) => { if (!home) return ''; try { return await ncUpload(new File([blob], name + '.jpg', { type: blob.type || 'image/jpeg' }), name, home); } catch (e) { toast('Nextcloud: ' + e.message); return ''; } };
         const toBlob = (cv, q) => new Promise((r) => cv.toBlob(r, 'image/jpeg', q));
@@ -577,21 +577,20 @@
           PG.set(`Strana ${n} z ${NP} – hotovo`, fr(1));
         }
         PG.set('Ukladám scenár a priečinok…', 0.96);
-        const replace = !had || (P.slides.length && confirm(`Nahradiť doterajšie snímky (${P.slides.length}) importovanou prezentáciou?\n\nOK = nahradiť (doterajšie sa dajú vrátiť cez ⌘Z)\nZrušiť = pridať nové na koniec`));
-        if (!made.length) { closeDialog(); toast('V PDF som nenašiel žiadny text ani fotky.'); return; }
-        if (replace) P.slides.length = 0;
+        if (!made.length) { dialog('Import prezentácie', h('div', {}, h('p', { class: 'err' }, 'V PDF som nenašiel žiadny text ani fotky (je to možno sken bez textu).'), h('div', { class: 'btns' }, h('button', { onclick: closeDialog }, 'Zavrieť')))); return; }
+        if (fresh) P.slides.length = 0;
         if (!doc.title || /^(n[áa]zov|bez n)/i.test(doc.title.trim())) doc.title = base.replace(/_/g, ' ').trim() || doc.title;
         if (!P.sub) P.sub = doc.title;
         P.slides.push(...made); pcommit(); castingSoon(); go('pres');
         // the scenario file + its folder now, the original PDF into <scenár>/PODKLADY
         let where = '';
-        try { clearTimeout(saveT); await save(); if (Host.attachFile) where = await Host.attachFile({ name: file.name, base64: Host.b64(new Uint8Array(buf)) }) || ''; } catch (_) {}
+        try { clearTimeout(saveT); await save(); if (Host.castingSave && doc.show && doc.title) { const t = castingSnap(); await Host.castingSave({ show: doc.show, name: doc.title, text: t }); lastCasting = t; } if (Host.attachFile) where = await Host.attachFile({ name: file.name, base64: Host.b64(new Uint8Array(buf)) }) || ''; } catch (_) {}
         PG.set('Hotovo', 1);
         dialog('Import prezentácie', h('div', {}, PG.el,
           h('p', {}, `Prezentácia „${doc.title}“: ${made.length} snímok, ${nPh} fotiek.`),
           h('p', { class: 'note-s' }, `Scenár „${doc.title}“ sa založil v knižnici ${doc.show || ''} a je pripravený na písanie${where ? ' (originál PDF je v jeho priečinku PODKLADY)' : ''}.${home ? ' Obrázky a súbory sú v priečinku ' + home + '.' : ''}`),
           h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: () => { closeDialog(); go('pres'); } }, 'Zobraziť prezentáciu'), h('button', { onclick: () => { closeDialog(); go('head'); } }, 'Písať scenár'))));
-      } catch (e) { closeDialog(); toast('Import prezentácie zlyhal: ' + e.message); }
+      } catch (e) { dialog('Import prezentácie', h('div', {}, h('p', { class: 'err' }, 'Import zlyhal: ' + (e && e.message || e)), h('div', { class: 'btns' }, h('button', { onclick: closeDialog }, 'Zavrieť')))); }
     };
     if (fileArg && fileArg.name) { run(fileArg); return; }
     pick.addEventListener('change', () => { const f = pick.files[0]; pick.remove(); run(f); });
