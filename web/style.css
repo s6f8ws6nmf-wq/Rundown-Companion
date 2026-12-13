@@ -1043,3 +1043,10 @@ body.noscen #btnCheck, body.noscen #btnShare, body.noscen #btnPreview, body.nosc
 .crop-h{position:absolute;width:14px;height:14px;background:#fff;border:1px solid #333;border-radius:3px}
 .crop-h.nw{left:-8px;top:-8px;cursor:nwse-resize}.crop-h.ne{right:-8px;top:-8px;cursor:nesw-resize}.crop-h.sw{left:-8px;bottom:-8px;cursor:nesw-resize}.crop-h.se{right:-8px;bottom:-8px;cursor:nwse-resize}
 .crop-box > .note-s{text-align:center}
+
+/* Casting: prehliadač prezentácií navrchu, oddelený od ostatných položiek */
+#side .ssep{height:1px;background:var(--line,rgba(128,128,128,.25));margin:8px 6px 10px}
+/* sprievodca prvým spustením */
+.wz-dots{display:flex;gap:6px;margin-bottom:10px}.wz-dots i{width:22px;height:4px;border-radius:2px;background:rgba(128,128,128,.3)}.wz-dots i.on{background:var(--acc)}
+.wz-card{display:flex;gap:12px;align-items:flex-start;text-align:left;width:100%;padding:12px;margin:0 0 8px;border-radius:12px;white-space:normal}
+.wz-card .wl-t p{margin:2px 0 0}

@@ -309,6 +309,8 @@
     s.append(h('div', { class: 'smodh' }, (MODS.find((x) => x[0] === mod) || MODS[1])[1]));
     const box = h('div', { class: 'sgbox' }); s.append(box);
     if (mod === 'cast') {
+      box.append(h('button', { class: 'sv' + (view === 'presbrowser' ? ' on' : ''), title: 'Prehliadač prezentácií – podľa knižníc, oddelený od scenárov; otvoriť, zaradiť, importovať PDF', onclick: openPresBrowser }, ico('list', 'Prehliadač prezentácií')));
+      box.append(h('div', { class: 'ssep' }));
       box.append(h('button', { class: 'sv' + (view === 'talent' ? ' on' : ''), title: 'Nové prihlášky do relácie z talentovej stránky (prihlásenie menom a heslom)', onclick: () => go('talent') }, ico('import', 'Prihlášky')));
       box.append(h('button', { class: 'sv' + (view === 'cdir' ? ' on' : ''), title: 'Adresár prihlášok – import z Excelu, ukladá sa do 00 SYSTEM/casting', onclick: () => go('cdir') }, ico('envelope', 'Adresár prihlášok')));
       if (!noScen) {
@@ -316,7 +318,6 @@
         box.append(h('button', { class: 'sv' + (view === 'venue' ? ' on' : ''), title: 'Základné údaje o podniku – počet miest, zamestnanci, poznámky', onclick: () => go('venue') }, ico('box', 'Údaje o podniku')));
         box.append(h('button', { class: 'sv' + (view === 'pres' ? ' on' : ''), title: 'Castingová prezentácia – snímky 16:9, PDF do 10 MB', onclick: () => go('pres') }, ico('photo', 'Prezentácia')));
       }
-      box.append(h('button', { class: 'sv' + (view === 'presbrowser' ? ' on' : ''), title: 'Prehliadač prezentácií – podľa knižníc, oddelený od scenárov; otvoriť, zaradiť, importovať PDF', onclick: openPresBrowser }, ico('list', 'Prehliadač prezentácií')));
       box.append(h('button', { class: 'sv', title: 'Nový podnik: založí prezentáciu aj začiatok scenára', onclick: newPresentation }, ico('plus', 'Nová prezentácia')));
       const sl = noScen ? [] : presOf().slides;
       if (sl.length) box.append(h('div', { class: 'souts' }, sl.map((x, i) => h('div', { class: 'so', title: x.title, onclick: () => { go('pres'); setTimeout(() => { const el = document.getElementById('sl-' + x.id); if (el) { el.scrollIntoView({ block: 'start' }); el.classList.add('flash'); } }, 60); } },
@@ -2262,6 +2263,90 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       row('spark', 'AI na scenáre', 'Vytvoriť cez AI, Scenár lite – kľúč pre Google Gemini, Groq alebo inú AI.', 'Zadať kľúč', () => openSettings('ai')),
       row('route', 'Mapy.com', 'Trasy a časy presunov v dispozíciách – kľúč je prednastavený.', 'Nastavenia', () => openSettings()),
       h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: () => { done(); closeDialog(); } }, 'Začať'))));
+  }
+
+  // First run (a new user / a new computer): where the libraries live – Nextcloud (pulls the team's RUNDOWN APPS), the Nextcloud desktop app folder, iCloud or only this computer.
+  // Shown once; also from Nastavenia › Pomoc. Never for someone who already works (a chosen storage, a login or scenarios).
+  async function firstRunWizard(force) {
+    if (!Host.storageSet) return;
+    const mark = () => { try { localStorage.setItem('rd.welcome2', '1'); } catch (_) {} Host.prefSet({ key: 'welcome2', value: Date.now() }).catch(() => {}); };
+    if (!force) {
+      let seen = false; try { seen = !!(await Host.prefGet({ key: 'welcome2' })) || !!localStorage.getItem('rd.welcome2'); } catch (_) {}
+      if (seen || document.querySelector('#dlg:not([hidden])')) return;
+      let busy = ncUserMode();
+      try { const pd = await Host.projDir(); if (pd && pd.storage) busy = true; } catch (_) {}
+      try { const t = await Host.libTree(); if (t.some((l) => (l.files || []).length)) busy = true; } catch (_) {}
+      if (busy) { mark(); return; }
+    }
+    mark();
+    let nca = {}, bk = {}; try { nca = (Host.ncClient && await Host.ncClient()) || {}; } catch (_) {} try { bk = (Host.backupStatus && await Host.backupStatus()) || {}; } catch (_) {}
+    const W = { srv: ncAcc.server || '', usr: ncAcc.user || '', pw: '', root: '/RUNDOWN APPS', found: null, libs: [], err: '' };
+    const dots = (n) => h('div', { class: 'wz-dots' }, ...[0, 1, 2].map((i) => h('i', { class: i === n ? 'on' : '' })));
+    const card = (icon, t, d, fn, off) => h('button', { class: 'wz-card', disabled: !!off, onclick: fn }, h('div', { class: 'wl-ic' }, ico(icon)), h('div', { class: 'wl-t' }, h('b', {}, t), h('p', { class: 'note-s' }, d)));
+    const skip = h('button', { onclick: closeDialog }, 'Preskočiť – nastavím neskôr');
+    const stepWelcome = () => dialog('Vitajte v Rundown Companion', h('div', { class: 'welcome' }, dots(0),
+      h('p', {}, 'Za pár minút si nastavíte, kde budú vaše knižnice a scenáre. Ak sa pripájate do tímu, ktorý už má v Nextcloude priečinok RUNDOWN APPS, appka si z neho hneď stiahne knižnice a uvidíte presne to isté ako kolegovia.'),
+      h('ol', { class: 'note-s steps' }, h('li', {}, 'Vyberiete úložisko (Nextcloud, iCloud alebo len tento počítač).'), h('li', {}, 'Prihlásite sa (pri Nextcloude).'), h('li', {}, 'Appka stiahne knižnice a môžete pracovať.')),
+      h('p', { class: 'note-s' }, 'Všetko sa dá neskôr zmeniť v Nastaveniach › Súbory a cloud. Hesla ostávajú zašifrované iba v tomto zariadení.'),
+      h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: stepWhere }, 'Začať'), skip)));
+    const finish = async (msg) => {
+      try { await libRefresh(); } catch (_) {}
+      const names = (await Host.libTree().catch(() => [])).filter((l) => !l.archive);
+      dialog('Hotovo', h('div', { class: 'welcome' }, dots(2), h('p', {}, msg),
+        names.length ? h('div', {}, h('b', {}, 'Knižnice, ktoré vidíte:'), h('ul', { class: 'note-s' }, names.map((l) => h('li', {}, `${l.name} – ${(l.files || []).length} scenárov`)))) : h('p', { class: 'note-s' }, 'Zatiaľ tu nie je žiadna knižnica – založíte ju tlačidlom „Nová knižnica“ alebo prvým scenárom.'),
+        h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: () => { closeDialog(); go('projects'); } }, 'Otvoriť knižnice'), h('button', { onclick: closeDialog }, 'Zavrieť'))));
+    };
+    const useStorage = async (v, label) => {
+      const PG = progress(label); dialog('Nastavujem úložisko…', h('div', {}, PG.el)); PG.set(label, null);
+      try { await Host.storageSet({ value: v }); if (Host.syncNow && v !== 'ncapp') { PG.set('Sťahujem knižnice…', null); try { syncSt = await Host.syncNow(); } catch (_) {} } await finish(`Úložisko je nastavené.${syncSt && v === 'nextcloud' ? ' ' + syncText(syncSt) : ''}`); }
+      catch (e) { dialog('Nepodarilo sa', h('div', {}, h('p', { class: 'err' }, ipcErr(e)), h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: stepWhere }, 'Späť'), skip))); }
+    };
+    const stepWhere = () => dialog('Kde budú vaše knižnice?', h('div', { class: 'welcome' }, dots(1),
+      card('cloud', 'Nextcloud – tím', 'Prihlásite sa do Nextcloudu. Ak tam už je priečinok RUNDOWN APPS, appka z neho stiahne knižnice a bude ich držať zhodné s ostatnými.', stepNc),
+      nca.local && !nca.vfs ? card('folder', 'Aplikácia Nextcloud v tomto počítači', `Našiel som priečinok RUNDOWN APPS, ktorý už synchronizuje aplikácia Nextcloud (${nca.local}). Použijem ho priamo.`, () => useStorage('ncapp', 'Pripájam priečinok aplikácie Nextcloud…')) : null,
+      bk.icloud ? card('cloud', 'iCloud Drive', 'Knižnice budú v iCloud Drive (priečinok Rundown Companion) – vidí ich aj iPhone a iPad.', () => useStorage('icloud', 'Nastavujem iCloud…')) : null,
+      card('box', 'Iba tento počítač', 'Všetko ostane v priečinku projektov v tomto počítači. Cloud môžete pridať kedykoľvek neskôr.', async () => { await finish('Pracujete lokálne – knižnice sú v priečinku projektov tohto počítača. Cloud pridáte v Nastaveniach › Súbory a cloud.'); }),
+      h('div', { class: 'btns' }, h('button', { onclick: stepWelcome }, 'Späť'), skip)));
+    const stepNc = () => {
+      const srv = h('input', { value: W.srv, placeholder: 'https://cloud.vasa-firma.sk', style: 'width:100%', oninput: (e) => { W.srv = e.target.value; } });
+      const usr = h('input', { value: W.usr, placeholder: 'prihlasovacie meno', autocapitalize: 'off', spellcheck: 'false', style: 'width:100%', oninput: (e) => { W.usr = e.target.value; } });
+      const pw = h('input', { type: 'password', value: W.pw, placeholder: 'heslo aplikácie', style: 'width:100%', oninput: (e) => { W.pw = e.target.value; } });
+      const msg = h('p', { class: 'note-s' }, W.err); if (W.err) msg.className = 'err';
+      dialog('Prihlásenie do Nextcloudu', h('div', { class: 'welcome' }, dots(1),
+        h('p', { class: 'note-s' }, 'Zadajte adresu Nextcloudu a svoje meno. Namiesto hesla použite „heslo aplikácie“ – bezpečnejšie je a funguje aj pri dvojstupňovom overení:'),
+        h('ol', { class: 'note-s steps' }, h('li', {}, 'Otvorte Nextcloud v prehliadači a prihláste sa.'), h('li', {}, 'Vpravo hore váš profil › Nastavenia › Zabezpečenie.'), h('li', {}, 'Dole „Zariadenia a relácie“ › názov „Rundown Companion“ › Vytvoriť nové heslo aplikácie.'), h('li', {}, 'Skopírované heslo vložte sem.')),
+        h('div', { class: 'grid2' }, h('label', {}, 'Adresa servera'), srv, h('label', {}, 'Meno'), usr, h('label', {}, 'Heslo aplikácie'), pw), msg,
+        h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: async (ev) => {
+          const b = ev.currentTarget; let sv = srv.value.trim().replace(/\/+$/, ''); if (!sv || !usr.value.trim() || !pw.value) { msg.textContent = 'Vyplňte adresu, meno aj heslo.'; msg.className = 'err'; return; }
+          if (!/^https?:\/\//i.test(sv)) sv = 'https://' + sv;
+          Object.assign(W, { srv: sv, usr: usr.value.trim(), pw: pw.value, err: '' }); b.disabled = true; msg.textContent = 'Overujem prihlásenie a hľadám RUNDOWN APPS…'; msg.className = 'note-s';
+          const keep = ncAcc; ncAcc = { server: W.srv, user: W.usr, key: W.pw }; ncMode = '';
+          try {
+            const root = await ncList('/');
+            const hit = root.find((x) => x.folder && /^rundown apps$/i.test(x.name));
+            W.found = !!hit; W.root = hit ? hit.path.replace(/\/$/, '') : '/RUNDOWN APPS'; W.libs = [];
+            if (hit) { try { const l = await ncList(W.root + '/01 LIBRARY'); W.libs = l.filter((x) => x.folder).map((x) => x.name); } catch (_) {} }
+            stepFound();
+          } catch (e) { ncAcc = keep; W.err = e.message; b.disabled = false; msg.textContent = e.message; msg.className = 'err'; }
+        } }, 'Overiť a pokračovať'), h('button', { onclick: stepWhere }, 'Späť'), skip)));
+      setTimeout(() => (W.srv ? pw : srv).focus(), 50);
+    };
+    const stepFound = () => dialog(W.found ? 'Našiel som váš RUNDOWN APPS' : 'Prihlásenie funguje', h('div', { class: 'welcome' }, dots(1),
+      W.found ? h('div', {}, h('p', {}, `V Nextcloude je priečinok ${W.root}.`), W.libs.length ? h('div', {}, h('b', {}, 'Knižnice, ktoré sa stiahnu:'), h('ul', { class: 'note-s' }, W.libs.map((n) => h('li', {}, n)))) : h('p', { class: 'note-s' }, 'Zatiaľ v ňom nie sú žiadne knižnice – naplnia sa, keď ich niekto založí.'),
+        h('p', { class: 'note-s' }, 'Pripojením dostanete rovnaké knižnice a scenáre ako ostatní a zmeny sa budú zlučovať.'))
+        : h('p', {}, 'Priečinok RUNDOWN APPS na tomto Nextcloude ešte nie je. Založí sa pri prvom uložení. Ak ho máte pod iným názvom alebo v podpriečinku, vyberte ho nižšie.'),
+      h('div', { class: 'btns' },
+        h('button', { class: 'pri', onclick: async () => {
+          const PG = progress('Pripájam…'); dialog('Pripájam Nextcloud…', h('div', {}, PG.el)); PG.set('Ukladám prihlásenie…', null);
+          try {
+            await Host.prefSet({ key: 'nc', value: { server: ncAcc.server, user: ncAcc.user, key: ncAcc.key } });
+            ncRoot = W.root; await Host.prefSet({ key: 'ncSync', value: { on: true, root: W.root, libs: [] } });
+            await useStorage('nextcloud', 'Sťahujem knižnice z Nextcloudu…');
+          } catch (e) { dialog('Nepodarilo sa', h('div', {}, h('p', { class: 'err' }, ipcErr(e)), h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: stepNc }, 'Späť'), skip))); }
+        } }, W.found ? 'Pripojiť a stiahnuť knižnice' : 'Pripojiť'),
+        h('button', { onclick: async () => { const p = await ncPickFolder('Priečinok RUNDOWN APPS v Nextcloude', W.root.split('/').slice(0, -1).join('/') || '/'); if (p) { W.root = p; W.found = true; try { const l = await ncList(p + '/01 LIBRARY'); W.libs = l.filter((x) => x.folder).map((x) => x.name); } catch (_) { W.libs = []; } } stepFound(); } }, 'Vybrať iný priečinok…'),
+        h('button', { onclick: stepNc }, 'Späť'))));
+    stepWelcome();
   }
 
   // login: server, user, password – remembered on this device
@@ -5482,6 +5567,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
   function helpCard() {
     const card = h('div', { class: 'card help' }, h('h3', {}, 'Pomoc – čo appka vie'));
     for (const [t, items] of HELP) card.append(h('details', {}, h('summary', {}, t), h('ul', {}, items.map((x) => h('li', {}, x)))));
+    if (Host.storageSet) card.append(h('div', { class: 'btns', style: 'margin-top:10px' }, h('button', { onclick: () => { firstRunWizard(true); } }, ico('spark', 'Spustiť úvodné nastavenie (úložisko, Nextcloud)'))));
     return card;
   }
   function diagCard() {
@@ -5773,7 +5859,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     let data = null;
     try { data = await Host.load(); } catch (e) { toast('Načítanie zlyhalo: ' + e.message); }
     start(data);
-    setTimeout(welcomeSplash, 1200);
+    setTimeout(() => (Host.storageSet ? firstRunWizard() : welcomeSplash()), 1200);
     // iPhone/iPad: tell about a new version (installed with Sideloadly); the Mac app updates itself
     if (Host.kind === 'ios' && window.RD_APP) setTimeout(() => iosCheckUpdate(false), 4000);
   })();
