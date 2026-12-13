@@ -746,6 +746,37 @@
   }
   // ---------- Recenzie z Google Máp (Places API New): vyhľadanie podniku → hodnotenie, počet recenzií a recenzie → snímka „Recenzie“ ----------
   const googleKey = () => String(prefs.googleKey || '').trim();
+  const serpKey = () => String(prefs.serpKey || '').trim();
+  // source of the reviews: Google Places API (own Cloud key, billing) or SerpApi (free plan, no card); with both keys the user chooses (prefs.reviewsSrc)
+  const reviewsSrc = () => (prefs.reviewsSrc === 'serp' && serpKey()) ? 'serp' : (prefs.reviewsSrc === 'google' && googleKey()) ? 'google' : googleKey() ? 'google' : serpKey() ? 'serp' : '';
+  const reviewsReady = () => !!reviewsSrc();
+  const reviewsSearch = (q) => (reviewsSrc() === 'serp' ? serpSearch(q) : placesSearch(q));
+  async function serpGet(params) {
+    const r = await Host.http({ url: 'https://serpapi.com/search.json?' + new URLSearchParams(Object.assign({ api_key: serpKey(), hl: 'sk' }, params)).toString() });
+    let j = {}; try { j = JSON.parse(r.text); } catch (_) {}
+    if (r.status === 401 || r.status === 403) throw new Error('SerpApi odmietol kľúč – skontrolujte ho v Nastaveniach › Casting.');
+    if (r.status === 429) throw new Error('SerpApi: bezplatný limit vyhľadávaní je vyčerpaný.');
+    if (j.error && !/hasn't returned any results|no results/i.test(j.error)) throw new Error('SerpApi: ' + j.error);
+    if (r.status >= 400 && !j.error) throw new Error('SerpApi neodpovedá (HTTP ' + r.status + ').');
+    return j;
+  }
+  // SerpApi (Google Maps): 1 search = the places, 1 search more = the reviews of the chosen one (loaded only when it is chosen, to save the free searches)
+  async function serpSearch(query) {
+    if (!serpKey()) throw new Error('Chýba SerpApi kľúč (Nastavenia › Casting).');
+    const j = await serpGet({ engine: 'google_maps', type: 'search', q: query });
+    const list = j.place_results ? [j.place_results] : (j.local_results || []);
+    return list.slice(0, 5).map((p) => {
+      const did = p.data_id || '';
+      return { name: p.title || '', addr: p.address || '', rating: Number(p.rating) || 0, count: Number(p.reviews) || 0, url: p.link || (p.place_id ? 'https://www.google.com/maps/place/?q=place_id:' + p.place_id : ''), items: [],
+        load: did ? async () => {
+          const r = await serpGet({ engine: 'google_maps_reviews', data_id: did, sort_by: 'qualityScore' });
+          const pi = r.place_info || {};
+          return { items: (r.reviews || []).map((v) => ({ id: RD.rid('r'), author: (v.user && v.user.name) || '', rating: Number(v.rating) || 0,
+            text: String((v.extracted_snippet && (v.extracted_snippet.original || v.extracted_snippet.translated)) || v.snippet || '').trim(), when: v.date || '', on: true })).filter((x) => x.text),
+            rating: Number(pi.rating) || 0, count: Number(pi.reviews) || 0 };
+        } : null };
+    });
+  }
   async function placesSearch(query) {
     const key = googleKey(); if (!key) throw new Error('Chýba Google API kľúč (Nastavenia › Casting).');
     const r = await Host.http({ url: 'https://places.googleapis.com/v1/places:searchText', method: 'POST',
@@ -763,19 +794,19 @@
   // what to search for: venue name + the address from the title slide (or the base of the call sheet)
   const presPlaceQuery = () => { const t = (doc.pres && doc.pres.slides || []).find((x) => x.kind === 'title'); return [(doc.title || '').replace(/\s*\/\s*/g, ' '), (t && t.addr) || ''].map((x) => x.trim()).filter(Boolean).join(' '); };
   async function presReviewsLoad(sl, query, auto) {
-    const found = await placesSearch(query);
-    if (!found.length) throw new Error(`Google nenašiel „${query}“. Skúste doplniť mesto.`);
-    const use = (pl) => { sl.reviews = { place: pl.name, addr: pl.addr, url: pl.url, rating: pl.rating, count: pl.count, at: Date.now(), items: pl.items }; if (!sl.title) sl.title = 'RECENZIE'; pcommit(); };
-    if (auto || found.length === 1) { use(found[0]); return found[0]; }
+    const found = await reviewsSearch(query);
+    if (!found.length) throw new Error(`Nenašiel som „${query}“ v Google Mapách. Skúste doplniť mesto.`);
+    const use = async (pl) => { if (pl.load) { const x = await pl.load(); pl.items = x.items; if (x.rating) pl.rating = x.rating; if (x.count) pl.count = x.count; } sl.reviews = { place: pl.name, addr: pl.addr, url: pl.url, rating: pl.rating, count: pl.count, at: Date.now(), items: pl.items }; if (!sl.title) sl.title = 'RECENZIE'; pcommit(); };
+    if (auto || found.length === 1) { await use(found[0]); return found[0]; }
     return new Promise((ok) => {
-      const list = h('div', { class: 'ncl' }, found.map((pl) => h('button', { class: 'sv', style: 'display:block;width:100%;text-align:left;margin:4px 0', onclick: () => { use(pl); closeDialog(); ok(pl); } },
+      const list = h('div', { class: 'ncl' }, found.map((pl) => h('button', { class: 'sv', style: 'display:block;width:100%;text-align:left;margin:4px 0', onclick: async () => { closeDialog(); try { await use(pl); ok(pl); } catch (e) { toast('Recenzie: ' + e.message); ok(null); } } },
         h('b', {}, pl.name), ` – ${pl.rating ? String(pl.rating).replace('.', ',') + ' ★ (' + pl.count + ')' : 'bez hodnotenia'}`, h('br'), h('small', {}, pl.addr))));
       dialog('Ktorý podnik?', h('div', {}, list, h('div', { class: 'btns' }, h('button', { onclick: () => { closeDialog(); ok(null); } }, 'Zrušiť'))));
     });
   }
   // after a new presentation: the first „Recenzie“ slide without data gets the reviews of the venue by itself (the user checks the venue name)
   async function presReviewsAuto(sl) {
-    if (!googleKey() || !doc.title) return;
+    if (!reviewsReady() || !doc.title) return;
     const P = presOf(); sl = sl || P.slides.find((x) => x.kind === 'reviews' && !(x.reviews && x.reviews.items && x.reviews.items.length)); if (!sl) return;
     try { const pl = await presReviewsLoad(sl, presPlaceQuery(), true); toast(`Recenzie: ${pl.name} (${pl.addr}) – skontrolujte, či ide o správny podnik.`); if (view === 'pres') render(); }
     catch (e) { toast('Recenzie sa nenačítali: ' + e.message); }
@@ -785,10 +816,10 @@
     const draw = () => {
       box.innerHTML = ''; const R = sl.reviews;
       const q = h('input', { value: (R && R.q) || presPlaceQuery(), placeholder: 'Názov podniku a mesto', style: 'width:100%' });
-      const go1 = h('button', { class: 'pri' }, ico('refresh', R ? 'Načítať znova' : 'Načítať z Google'));
-      go1.onclick = async () => { go1.disabled = true; try { const pl = await presReviewsLoad(sl, q.value.trim()); if (pl) { sl.reviews.q = q.value.trim(); pcommit(); toast(`Načítané: ${pl.name}, ${pl.items.length} recenzií (Google dá najviac 5).`); } } catch (e) { toast('Recenzie: ' + e.message); } go1.disabled = false; draw(); };
-      box.append(q, h('div', { class: 'btns' }, go1, h('button', { onclick: () => openSettings('cast') }, 'Google kľúč…')),
-        googleKey() ? null : h('p', { class: 'note-s' }, 'Najprv vložte Google API kľúč (Nastavenia › Casting).'));
+      const go1 = h('button', { class: 'pri' }, ico('refresh', R ? 'Načítať znova' : 'Načítať z Google Máp'));
+      go1.onclick = async () => { go1.disabled = true; try { const pl = await presReviewsLoad(sl, q.value.trim()); if (pl) { sl.reviews.q = q.value.trim(); pcommit(); toast(`Načítané: ${pl.name}, ${pl.items.length} recenzií.`); } } catch (e) { toast('Recenzie: ' + e.message); } go1.disabled = false; draw(); };
+      box.append(q, h('div', { class: 'btns' }, go1, h('button', { onclick: () => openSettings('cast') }, 'Kľúč pre recenzie…')),
+        reviewsReady() ? h('p', { class: 'note-s' }, 'Zdroj: ' + (reviewsSrc() === 'serp' ? 'SerpApi' : 'Google Places API') + '.') : h('p', { class: 'note-s' }, 'Najprv vložte kľúč pre recenzie – Google Places alebo SerpApi (Nastavenia › Casting).'));
       if (!R) { icons(box); return; }
       const num = (v, f, mx) => h('input', { type: 'number', value: v, min: '0', max: String(mx), step: f, style: 'width:80px', oninput: (e) => { const n = Number(e.target.value.replace(',', '.')) || 0; if (mx === 5) R.rating = Math.min(5, n); else R.count = Math.round(n); pcommit(); } });
       box.append(h('p', { class: 'note-s' }, `${R.place}${R.addr ? ' – ' + R.addr : ''}`), h('div', { class: 'btns' }, h('label', {}, 'Hodnotenie '), num(R.rating, '0.1', 5), h('label', {}, ' Počet recenzií '), num(R.count, '1', 1e6)));
@@ -5677,6 +5708,20 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       gkey, h('div', { class: 'btns' },
         h('button', { class: 'pri', onclick: async () => { prefs.googleKey = gkey.value.trim(); await Host.prefSet({ key: 'google', value: { key: prefs.googleKey } }); toast(prefs.googleKey ? 'Google kľúč je uložený.' : 'Google kľúč je odstránený.'); } }, 'Uložiť'),
         h('button', { onclick: async () => { prefs.googleKey = gkey.value.trim(); try { const f = await placesSearch('kaviareň Bratislava'); toast(`Kľúč funguje (${f.length} výsledkov).`); } catch (e) { toast('Kľúč nefunguje: ' + e.message); } } }, 'Vyskúšať')));
+    const skey = h('input', { type: 'password', value: prefs.serpKey || '', placeholder: 'SerpApi kľúč (API key)', style: 'width:100%' });
+    const srcSeg = h('div', { class: 'seg' });
+    const drawSrc = () => { srcSeg.innerHTML = ''; for (const [v, n] of [['', 'Automaticky'], ['google', 'Google Places'], ['serp', 'SerpApi']]) srcSeg.append(h('button', { class: (prefs.reviewsSrc || '') === v ? 'on' : '', onclick: async () => { prefs.reviewsSrc = v; await Host.prefSet({ key: 'reviewsSrc', value: { v } }); drawSrc(); } }, n)); };
+    drawSrc();
+    const serpCard = h('div', { class: 'card' }, h('h3', {}, 'Recenzie cez SerpApi (bez karty)'),
+      h('p', { class: 'note-s' }, 'Alternatíva ku Google kľúču: SerpApi číta Google Mapy za vás. Má bezplatný plán s obmedzeným počtom vyhľadávaní mesačne (podmienky si overte na serpapi.com). Jedna prezentácia = 2 vyhľadávania. Vráti prvú stranu najrelevantnejších recenzií.'),
+      h('ol', { class: 'note-s steps' },
+        step('Otvorte serpapi.com a založte si bezplatný účet (e-mail a overenie telefónom).', 'https://serpapi.com/users/sign_up'),
+        step('V „Your Account“ skopírujte „Your Private API Key“.', 'https://serpapi.com/manage-api-key'),
+        step('Vložte ho sem a kliknite Uložiť.')),
+      skey, h('div', { class: 'btns' },
+        h('button', { class: 'pri', onclick: async () => { prefs.serpKey = skey.value.trim(); await Host.prefSet({ key: 'serp', value: { key: prefs.serpKey } }); toast(prefs.serpKey ? 'SerpApi kľúč je uložený.' : 'SerpApi kľúč je odstránený.'); } }, 'Uložiť'),
+        h('button', { onclick: async () => { prefs.serpKey = skey.value.trim(); try { const f = await serpSearch('kaviareň Bratislava'); toast(`Kľúč funguje (${f.length} výsledkov, spotrebovalo sa 1 vyhľadávanie).`); } catch (e) { toast('Kľúč nefunguje: ' + e.message); } } }, 'Vyskúšať')),
+      h('p', { class: 'note-s', style: 'margin-top:8px' }, 'Ak máte vložené oba kľúče, zdroj recenzií vyberiete tu:'), srcSeg);
     const vkey = h('input', { type: 'password', value: prefs.vimeoOwn || '', placeholder: 'Vimeo token (prázdne = vstavaný token)', style: 'width:100%' });
     const vimeoCard = h('div', { class: 'card' }, h('h3', {}, 'Vimeo – nahrávanie videí'),
       h('p', { class: 'note-s' }, 'Prehliadanie aj nahrávanie videí používa vstavaný token. Ak ho Vimeo pri nahrávaní odmietne, chýbajú mu práva Upload, Edit, Create alebo Private – vtedy sem vložte nový token s týmito právami:'),
@@ -5749,7 +5794,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       ['files', 'Súbory a cloud', () => [storageCard(), projDirCard(), ncSyncCard(), ncCard]],
       ['arc', 'Archív', () => [h('div', { class: 'card' }, h('h3', {}, 'Archív relácií'), h('label', { class: 'chk', title: 'Pod názvom epizódy ukáže aj názov súboru' }, h('input', { type: 'checkbox', checked: arcFiles, onchange: (e) => { arcFiles = e.target.checked; try { localStorage.setItem('rd.arcFiles', arcFiles ? '1' : ''); } catch (_) {} if (document.body.classList.contains('arc-on')) renderArc(); } }), ' Zobrazovať aj názvy súborov')), seasonsCard()]],
       ['dispo', 'Dispozície', () => [mapCard]],
-      ['cast', 'Casting', () => [googleCard, vimeoCard]],
+      ['cast', 'Casting', () => [serpCard, googleCard, vimeoCard]],
       ['ai', 'AI', () => aiCards],
       ['help', 'Pomoc', () => [helpCard(), diagCard()]],
     ];
@@ -5879,6 +5924,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     prefs.vimeoKey = VIMEO_TOKEN;
     try { const v = await Host.prefGet({ key: 'vimeo' }); if (v && v.key) { prefs.vimeoOwn = v.key; prefs.vimeoKey = v.key; } } catch (_) {}
     try { const gg = await Host.prefGet({ key: 'google' }); if (gg && gg.key) prefs.googleKey = gg.key; } catch (_) {}
+    try { const sg = await Host.prefGet({ key: 'serp' }); if (sg && sg.key) prefs.serpKey = sg.key; const rs = await Host.prefGet({ key: 'reviewsSrc' }); if (rs && rs.v) prefs.reviewsSrc = rs.v; } catch (_) {}
     try { const g = await Host.prefGet({ key: 'mapy' }); if (g) { prefs.mapyKey = g.key || ''; prefs.mapyUse = g.use || 'mapy'; } else prefs.mapyUse = 'mapy'; RDDisp.setMapyKey(prefs.mapyUse === 'mapy' ? (prefs.mapyKey || MAPY_KEY) : ''); } catch (_) {}
     try { const t = await Host.prefGet({ key: 'theme' }); if (t) applyTheme(t); } catch (_) {}
     if (Host.libTree) libRefresh();
