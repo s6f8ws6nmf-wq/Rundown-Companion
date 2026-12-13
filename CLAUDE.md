@@ -225,3 +225,7 @@ macOS 11.7 Big Sur → Electron 32.3.3. iPhone/iPad iOS 16+, sideload cez Sidelo
 - 1.4.71 Aplikácia Nextcloud (desktop klient): `ncClientCfg` číta `nextcloud.cfg` (Mac ~/Library/Preferences/Nextcloud, Win %APPDATA%\\Nextcloud, test `RDC_NCCFG`), `ncClient()` nájde lokálny priečinok
   pre `/RUNDOWN APPS` (`ncRemoteRoot`, rovnaký server). Úložisko `storage 'ncapp'` (`useNcApp`, `prefs.web.ncAppDir`): projectsDir = priečinok klienta, `syncOn()` false (WebDAV sync appky vypnutý),
   záloha (mirror) zostáva voliteľná. `ncClientCheck` pri štarte raz upozorní na súbeh (`ncAppAsked`). `copyMissing` hĺbka 6 aj pdf/png/jpg/xlsx/docx. UI: storageCard tretia voľba, ipc `rd:ncClient`.
+- 1.4.72 Log a Pomoc: `logger.js` (ako TC Logger, `~/Library/Logs/Rundown Companion/app.log`, rotácia 4 MB, maskuje kľúče/tokeny), `log` v main.js; obal `ipcMain.handle` zapíše každú chybu IPC,
+  uncaughtException, sync/záloha/upratovanie/presuny/archív/kôš/úložisko, chyby editora (`Host.log` → ipc `rd:log`). `saveDiagnostics` → plocha `RundownCompanion-diagnostika-*.txt`
+  (verzia, systém, úložisko, sync/záloha stav, aplikácia Nextcloud, náhľad Upratať, strom priečinkov s počtami scenárov/.bak/iba v cloude, update.log, log). Nastavenia › Pomoc (`HELP`, `helpCard`, `diagCard`),
+  menu Pomoc (`send('help')` → `openSettings('help')`), ipc `rd:saveDiag/helpAction`. SxxExx: `epCodeChip`/`setEpCode` (karta archívu `arcCard` aj `pc-ep` v Projektoch) → `arcOver` + ipc `rd:scenarioSetEp` (otvorený cez udalosť `setEp`).

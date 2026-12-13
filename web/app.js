@@ -3722,6 +3722,41 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       } }, 'Uložiť'), o.s || o.t ? h('button', { onclick: async () => { delete arcOver[it.id]; if (Host.sharedWrite) await Host.sharedWrite({ name: SYS + 'archiv-epizody.json', text: JSON.stringify({ items: arcOver, m: Date.now() }, null, 1) }); closeDialog(); if (after) after(); } }, 'Automaticky') : null,
         h('button', { onclick: closeDialog }, 'Zrušiť'))));
   }
+  // SxxExx typed by hand (archive cards, the cards in Knižnice a projekty): click the code, write S03E05 (also „3 5“, „s3e5“), Enter.
+  // Saved into the scenario itself (season / episode – Mac/Windows) and into archiv-epizody.json (the name is taken from the list of episodes). Empty = automatic again.
+  const z2 = (v) => String(v).padStart(2, '0');
+  async function setEpCode(it, txt) {
+    const t = String(txt || '').trim().replace(/\s+/g, ' ');
+    let s = 0, e = 0;
+    if (t) { const m = /^s?\s*(\d{1,3})\s*(?:e|x|×|-|\/|\.|,|\s)\s*(\d{1,3})$/i.exec(t); if (!m) { toast('Zadajte napr. S03E05.'); return false; } s = +m[1]; e = +m[2]; }
+    await seasonsLoad();
+    const o = Object.assign({}, arcOver[it.id] || {});
+    if (s) { o.s = s; o.e = e; } else { delete o.s; delete o.e; }
+    if (it.id) { if (o.s || o.t) arcOver[it.id] = o; else delete arcOver[it.id]; }
+    try {
+      if (it.id && Host.sharedWrite) await Host.sharedWrite({ name: SYS + 'archiv-epizody.json', text: JSON.stringify({ items: arcOver, m: Date.now() }, null, 1) });
+      if (it.path && Host.scenarioSetEp) await Host.scenarioSetEp({ path: it.path, season: s ? String(s) : '', episode: e ? String(e) : '' });
+    } catch (er) { toast(ipcErr(er)); return false; }
+    it.season = s ? String(s) : ''; it.episode = e ? String(e) : ''; it.ep = s ? `S${z2(s)}E${z2(e)}` : '';
+    if (it.id && it.id === doc.id) { doc.season = it.season; doc.episode = it.episode; }
+    toast(s ? `Epizóda: S${z2(s)}E${z2(e)}` : 'Epizóda sa určí automaticky.');
+    return true;
+  }
+  // the code as a chip; click = a small field in its place
+  function epCodeChip(it, code, after, cls) {
+    const chip = h('span', { class: 'ep-code' + (cls ? ' ' + cls : '') + (code ? '' : ' empty'), title: 'Kliknite a prepíšte SxxExx (prázdne = automaticky)' }, code || 'SxxExx');
+    chip.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      const inp = h('input', { class: 'ep-in', value: code || '', placeholder: 'S03E05', spellcheck: 'false' });
+      let done = false;
+      const fin = async (save) => { if (done) return; done = true; if (save && inp.value.trim() !== (code || '') && (await setEpCode(it, inp.value))) { if (after) after(); return; } inp.replaceWith(chip); };
+      inp.addEventListener('click', (x) => x.stopPropagation());
+      inp.addEventListener('keydown', (x) => { x.stopPropagation(); if (x.key === 'Enter') fin(true); if (x.key === 'Escape') fin(false); });
+      inp.addEventListener('blur', () => fin(true));
+      chip.replaceWith(inp); inp.focus(); inp.select();
+    });
+    return chip;
+  }
   async function archiveLoad(it) { return RD.normalize(await Host.archiveRead({ path: it.path })); }
   // "Vzor z archívu" select used by the Claude and Import dialogs
   function refPicker(onPick) {
@@ -4184,7 +4219,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       if (!shown.length) files.append(h('div', { class: 'empty' }, l.files.length ? 'Nič sa nenašlo.' : 'Knižnica je prázdna – založte nový scenár.'));
       for (const it of shown) files.append(h('div', { class: 'proj-card' + (it.current ? ' cur' : ''), onclick: () => openScenario(it),
         draggable: !l.archive && Host.scenarioSetShow ? 'true' : null, ondragstart: (e) => { dragIt = it; e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', it.title || it.name); } catch (_) {} }, ondragend: () => { dragIt = null; } },
-        h('div', { class: 'pc-ep' }, it.ep || ''),
+        h('div', { class: 'pc-ep' }, it.id ? epCodeChip(it, it.ep || '', () => drawFiles(), 'pc') : (it.ep || '')),
         h('div', { class: 'pc-t' }, h('b', {}, it.title || it.name), h('small', {}, `${it.days} dní · ${it.scenes} scén · ${new Date(it.mtime).toLocaleDateString('sk-SK')}${it.logs ? ' · logy z výroby' : ''}`), it.path && Host.libReveal ? h('span', { class: 'pc-path', title: it.path }, it.path) : null),
         it.path && Host.libReveal ? h('button', { class: 'ib pc-arc', title: 'Ukázať súbor na disku – tam ho môžete upraviť alebo zmazať', onclick: (e) => { e.stopPropagation(); Host.libReveal({ path: it.path }); } }, ico('folder')) : '',
         it.current ? h('span', { class: 'arc-log', style: 'background:var(--acc)' }, 'otvorený') : h('button', { onclick: (e) => { e.stopPropagation(); openScenario(it); } }, 'Otvoriť'),
@@ -4411,7 +4446,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       icons(body);
     };
     card.append(h('div', { class: 'arc-top', onclick: () => { card.classList.toggle('open'); if (card.classList.contains('open')) fill(); } },
-      (() => { const e = (m && m.e) || epInfo(it); return h('div', { class: 'arc-t' }, h('small', {}, [it.show, e.place].filter(Boolean).join(' · ')), h('b', {}, e.name + (e.code ? ` (${e.code})` : '')),
+      (() => { const e = (m && m.e) || epInfo(it); return h('div', { class: 'arc-t' }, h('small', {}, [it.show, e.place].filter(Boolean).join(' · ')), h('b', {}, e.name, ' ', epCodeChip(it, e.code, () => { arcItems = null; renderArc(); })),
         arcFiles ? h('small', { class: 'arc-file' }, (it.folder ? it.folder + '/' : '') + it.name + '.rundown') : null); })(),
       h('div', { class: 'arc-m' }, `${it.days.length} dní · ${scenes} scén`, it.cur ? h('span', { class: 'arc-log', style: 'background:var(--acc)' }, 'otvorený') : null, it.logs ? h('span', { class: 'arc-log' }, 'logy z výroby') : null, h('small', {}, new Date(it.mtime).toLocaleDateString('sk-SK') + (it.folder ? ' · ' + it.folder : '')))),
       m && m.why ? h('div', { class: 'arc-why' }, m.why) : '',
@@ -4989,6 +5024,61 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     Promise.all([Host.prefGet({ key: 'ncSync' }).catch(() => null), Host.syncStatus().catch(() => null), Host.projDir ? Host.projDir().catch(() => null) : null]).then(([c, st, pd]) => { if (c) conf = Object.assign(conf, c); conf.libs = conf.libs || []; if (/^\/?Rundown Companion\/?$/i.test(String(conf.root || ''))) conf.root = '/RUNDOWN APPS'; syncSt = st; if (pd) storageNow = pd.storage || ''; draw(); });
     return card;
   }
+  // Nastavenia › Pomoc: what each part of the app does (as in Timecode Logger) + diagnostics for the developer
+  const HELP = [
+    ['Knižnice a projekty', [
+      'Knižnica = relácia (NA NOŽE, HOTEL SK…). Každý scenár má vlastný priečinok: 01 LIBRARY/<knižnica>/<scenár>/, archivované sú v 01 LIBRARY/<knižnica>/ARCHIVE/<scenár>/.',
+      'Nový scenár, Nová knižnica – tlačidlá v hlavičke prehliadača knižníc (⇧⌘O). Logo a farby knižnice: Nastavenia › Knižnica (logo sa skopíruje do všetkých scenárov knižnice).',
+      'Import scenárov: tlačidlo „Importovať scenáre / .bak“ alebo pretiahnite súbory či celý priečinok myšou na stránku. Appka pomenuje scenáre podľa zoznamu epizód (Nastavenia › Archív › Série), podobný scenár uloží ako verziu a ukáže, ktoré epizódy chýbajú.',
+      'Na karte scenára: priečinok (ukázať vo Finderi), presunúť do inej knižnice (alebo pretiahnuť kartu na knižnicu vľavo), verzie (hodiny), archivovať, vymazať (ide do Koša, dá sa vrátiť).',
+      'Upratať knižnice – zlúči duplicity, každý scenár dá do vlastného priečinka a staré priečinky (01 Rundown, 03 Archive, Archív) prenesie do novej štruktúry. Najprv ukáže zoznam, nič sa nemaže natrvalo.',
+      'Poslať knižnicu – celá knižnica v jednom súbore .rundownlib (e‑mail, AirDrop); u kolegu sa pridá dvojklikom.']],
+    ['Scenár', [
+      'Úvod a hlavička – relácia, názov, séria a epizóda (S03E05), dátumy výroby, vodoznak a päta exportu.',
+      'Scenár – dni a bloky: scéna, PLAYOUT, delenie a zlúčenie štábu, pás (aj DOTÁČANIE / PREDTÁČANIE), poznámka, klapka z Timecode Loggera. Blok pridáte cez „+“ medzi blokmi alebo na konci dňa, presúvate za úchyt.',
+      'Postavy – fotky, vek, rola, videá; ukladajú sa aj do adresára postáv. Moderátor má vlastnú kartu.',
+      'Hľadať (⌘F) – v celom scenári bez ohľadu na diakritiku. Kontrola (⌘K) – chýbajúce údaje, kolízie štábu, AI kontrola cez Groq.',
+      'Verzie – appka si odloží predošlý stav pri novom sedení (nie po každej zmene); obnovia sa ako nový scenár.']],
+    ['Casting', [
+      'Prihlášky – stránka prihlášok v samostatnom okne (prihlásenie ostáva), „Do postáv“ prenesie uchádzača do scenára. Adresár prihlášok = všetky prihlášky na jednom mieste.',
+      'Údaje o podniku a Prezentácia – castingové snímky 16:9 a PDF do 10 MB. Import hotovej prezentácie z PDF: strany sa rozsekajú na snímky, fotky a texty sa vyrežú a uložia do domovského priečinka v Nextcloude.',
+      'Prehliadač prezentácií – všetky prezentácie podľa knižníc, oddelené od scenárov; dajú sa zaradiť ku knižnici, sérii a epizóde.']],
+    ['Produkcia', [
+      'Dispozície – odchody, zraz a príchod podľa trasy (Mapy.com / OpenStreetMap), štáb, autá, ubytovanie, vlastné riadky; PDF a Excel, online verzia cez Nextcloud. Import starých dispozícií z .xlsx alebo PDF.',
+      'Adresár štábu a lokácií – spoločné kontakty a adresy pre všetky scenáre knižnice.',
+      'Výpisy – rekvizity, PP a postavy zo všetkých scén. Archív dispozícií – dispozície starších epizód, prevzatie štábu a áut.']],
+    ['Archív', [
+      'Archív relácií – archivované scenáre podľa sérií, hľadanie v celom texte aj cez AI, náhľad, „Vrátiť do knižnice“.',
+      'Archív postáv – adresár postáv zo všetkých scenárov. Archív dispozícií – pozri Produkcia.']],
+    ['Export, import a zdieľanie', [
+      'Export – PDF (aj s logom z výroby z Timecode Loggera), Word, text pre Clauda, prezentácia, dispozície. AI export môže preložiť do ľubovoľného jazyka.',
+      'Import – scenár z PDF, Wordu, Pages alebo textu; scenáre .rundown / .bak do knižníc; hotová prezentácia z PDF.',
+      'Zdieľať – odkaz na celý scenár, deň, scénu alebo dispozície (čítanie alebo úpravy), funguje aj mimo Wi‑Fi.']],
+    ['Úložisko a synchronizácia (Nastavenia › Súbory a cloud)', [
+      'Aplikácia Nextcloud – odporúčané, keď máte v počítači aplikáciu Nextcloud: Rundown Companion pracuje v jej priečinku a synchronizuje iba ona (rýchle presuny, žiadne duplicity).',
+      'Nextcloud (appka sama) – bez aplikácie Nextcloud, appka synchronizuje sama každú minútu a po uložení. Nepoužívajte spolu s aplikáciou Nextcloud na ten istý priečinok.',
+      'iCloud – priečinok v iCloud Drive, Nextcloud je záloha. Záloha (zrkadlo) – druhá kópia v iCloude alebo v lokálnom priečinku.',
+      'Synchronizácia nikdy nezmaže súbor, ktorý je iba v cloude (iCloud ho dočasne nestiahol), a keď naraz zmizne veľa súborov, nezmaže nič a ohlási to.']],
+    ['Aktualizácie a pomoc', [
+      'Mac a Windows sa aktualizujú samé (Nastavenia › Všeobecné). iPhone/iPad: nová .ipa cez Sideloadly.',
+      'Keď niečo nefunguje: „Uložiť diagnostiku na plochu“ nižšie a pošlite súbor vývojárovi. Obsahuje log aplikácie, nastavenia bez hesiel a kľúčov a prehľad priečinkov knižníc.']],
+  ];
+  function helpCard() {
+    const card = h('div', { class: 'card help' }, h('h3', {}, 'Pomoc – čo appka vie'));
+    for (const [t, items] of HELP) card.append(h('details', {}, h('summary', {}, t), h('ul', {}, items.map((x) => h('li', {}, x)))));
+    return card;
+  }
+  function diagCard() {
+    const card = h('div', { class: 'card' }, h('h3', {}, 'Diagnostika'));
+    if (!Host.saveDiag) { card.append(h('p', { class: 'note-s' }, 'Diagnostika sa ukladá v aplikácii na Macu alebo vo Windows.')); return card; }
+    card.append(h('p', { class: 'note-s' }, 'Súbor s logom aplikácie, nastaveniami (bez hesiel a kľúčov) a prehľadom priečinkov knižníc – uloží sa na plochu, pošlite ho vývojárovi.'),
+      h('div', { class: 'btns' },
+        h('button', { class: 'pri', onclick: async (e) => { const b = e.currentTarget; b.disabled = true; try { await Host.saveDiag(); } catch (er) { toast(ipcErr(er)); } b.disabled = false; } }, ico('doc', 'Uložiť diagnostiku na plochu')),
+        Host.helpAction ? h('button', { onclick: () => Host.helpAction({ what: 'logs' }) }, ico('folder', 'Zobraziť logy')) : '',
+        Host.helpAction ? h('button', { onclick: () => Host.helpAction({ what: 'mail' }) }, ico('open', 'Napísať vývojárovi')) : ''),
+      h('p', { class: 'note-s', style: 'margin-top:10px' }, 'Rundown Companion · © CREATIVISION s. r. o. · domansky@creativision.sk'));
+    return card;
+  }
   let setTab = 'gen';
   async function openSettings(tab) {
     if (typeof tab === 'string') setTab = tab;
@@ -5107,6 +5197,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       ['arc', 'Archív', () => [h('div', { class: 'card' }, h('h3', {}, 'Archív relácií'), h('label', { class: 'chk', title: 'Pod názvom epizódy ukáže aj názov súboru' }, h('input', { type: 'checkbox', checked: arcFiles, onchange: (e) => { arcFiles = e.target.checked; try { localStorage.setItem('rd.arcFiles', arcFiles ? '1' : ''); } catch (_) {} if (document.body.classList.contains('arc-on')) renderArc(); } }), ' Zobrazovať aj názvy súborov')), seasonsCard()]],
       ['dispo', 'Dispozície', () => [mapCard]],
       ['ai', 'AI', () => aiCards],
+      ['help', 'Pomoc', () => [helpCard(), diagCard()]],
     ];
     const tabs = h('div', { class: 'set-tabs' }), pages = h('div', { class: 'set-pages' });
     const show = (k) => {
@@ -5163,12 +5254,15 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
 
   // commands from the native menu (Mac) / toolbar (iOS)
   const CMD = { check: openCheck, claude: () => openClaude(curDay() ? curDay().id : ''), export: openExport, pdf: () => exportPdf({ logs: hasLogs() }), docx: () => exportDocx({ logs: hasLogs() }),
-    settings: openSettings, undo, addDay, find: openFind, import: () => askImport(), archive: () => toggleArc(true), projects: () => go('projects'),
+    settings: openSettings, help: () => openSettings('help'), undo, addDay, find: openFind, import: () => askImport(), archive: () => toggleArc(true), projects: () => go('projects'),
     undoSmart: () => { const a = document.activeElement; if (a && (a.isContentEditable || /^(INPUT|TEXTAREA)$/.test(a.tagName))) document.execCommand('undo'); else undo(); }, head: () => go('head'), people: () => go('people'), save,
     addScene: () => { const d = curDay() || doc.days[0]; go(d.id); insertBlock(d, d.blocks.length, 'scene'); } };
   Host.on('menu', (name) => { if (CMD[name]) CMD[name](); });
+  // errors of the editor go into the app log (Pomoc › Uložiť diagnostiku)
+  if (Host.log) { addEventListener('error', (e) => Host.log('error', 'ui', `${e.message} @${String(e.filename || '').split('/').pop()}:${e.lineno}`)); addEventListener('unhandledrejection', (e) => Host.log('warn', 'ui', String((e.reason && e.reason.message) || e.reason))); }
   // the same file changed on another device (iCloud) – merge, newer block wins
   Host.on('libLogo', (r) => { if (!r || libKey(doc.show) !== libKey(r.show)) return; if (r.logo) doc.logo = r.logo; else if (doc.logo === r.old) doc.logo = ''; else return; commit(doc); render(); });
+  Host.on('setEp', (r) => { if (!r) return; doc.season = r.season || ''; doc.episode = r.episode || ''; commit(doc); render(); });
   Host.on('setShow', (show) => { if (!show) return; doc.show = show; commit(doc); rememberShow && rememberShow(show); render(); });
   Host.on('external', (text) => {
     try { const other = RD.normalize(text); if (other.id !== doc.id) return; doc = RD.merge(doc, other); lastSnap = JSON.stringify(doc); render(); toast('Načítané zmeny z iného zariadenia.'); }

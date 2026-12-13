@@ -13,6 +13,14 @@ const cloudph = require('./cloudph.js');
 app.commandLine.appendSwitch('use-mock-keychain');   // ad-hoc signed app: never touch the keychain
 const PKG = require('./package.json');
 if (process.platform === 'win32') app.setAppUserModelId('sk.creativision.rundown');
+// diagnostics log (Nastavenia › Pomoc › Uložiť diagnostiku na plochu): app events, sync, moves and every error of the IPC calls
+const log = require('./logger.js').createLogger(app.getPath('logs'));
+{
+  const handle = ipcMain.handle.bind(ipcMain);
+  ipcMain.handle = (ch, fn) => handle(ch, async (...a) => { try { return await fn(...a); } catch (err) { log.error('ipc', `${ch.replace(/^rd:/, '')}: ${err && err.message}`); throw err; } });
+}
+process.on('uncaughtException', (err) => { log.error('crash', (err && err.stack) || String(err)); });
+process.on('unhandledRejection', (err) => { log.warn('promise', (err && err.message) || String(err)); });
 const GH_REPO = 'https://api.github.com/repos/s6f8ws6nmf-wq/Rundown-Companion';
 const UPDATE_URL = GH_REPO + '/contents/version.json?ref=main';
 const RELEASE_API = GH_REPO + '/releases/latest';
@@ -551,6 +559,14 @@ function setShowOf(f, show) {
   const p = RD.normalize(fs.readFileSync(f, 'utf8')); p.show = show; p.m = Date.now();
   writeAtomic(f, RD.serialize(p));
 }
+// season / episode typed by hand (SxxExx in the archive or the library browser): an open scenario changes in its window, a closed one in the file
+ipcMain.handle('rd:scenarioSetEp', (e, { path: f, season, episode }) => {
+  const file = path.resolve(String(f || '')); if (!inProjects(file) || !/\.rundown$/i.test(file) || !fs.existsSync(file)) throw new Error('Scenár sa nenašiel.');
+  const se = String(season || '').replace(/\D/g, '').slice(0, 3), ep = String(episode || '').replace(/\D/g, '').slice(0, 3);
+  for (const st of wins.values()) if (st.file && path.resolve(st.file) === file && st.win && !st.win.isDestroyed()) { st.win.webContents.send('rd:event', 'setEp', { season: se, episode: ep }); return true; }
+  const p = RD.normalize(fs.readFileSync(file, 'utf8')); p.season = se; p.episode = ep; p.m = Date.now();
+  writeAtomic(file, RD.serialize(p)); log.info('epizoda', `${path.relative(projectsDir(), file)}: S${se}E${ep}`); backupSoon(); return true;
+});
 ipcMain.handle('rd:libDelete', async (e, { name }) => {
   // zmaže knižnicu: jej priečinok a všetky jej scenáre idú do Koša (dajú sa vrátiť), zo zoznamu zmizne
   const n = safeName(name); if (!n) throw new Error('Chýba názov knižnice.');
@@ -627,6 +643,7 @@ ipcMain.handle('rd:scenarioSetShow', async (e, { path: f, show }) => {
     to = await syncSafe([whole ? path.dirname(file) : file], async () => whole ? path.join(moveFolder(path.dirname(file), lib), path.basename(file)) : moveScenario(file, uniqueDir(path.join(lib, folderName(titleOf(file), file)))));
   }
   prefs.web = prefs.web || {}; if (!(prefs.web.libs || []).some((x) => x.toLowerCase() === b.toLowerCase())) { prefs.web.libs = [...(prefs.web.libs || []), b]; savePrefs(); }
+  log.info('presun', `${path.relative(projectsDir(), file)} → ${path.relative(projectsDir(), to)}`);
   buildMenu(); backupSoon();
   return { ok: true, path: to };
 });
@@ -641,6 +658,7 @@ ipcMain.handle('rd:trashScenario', async (e, { path: f, force }) => {
     if (st === me) { setRep(st.win, ''); st.win.setTitle('Rundown Companion'); } else { try { st.win.close(); } catch (_) {} }
   }
   // a scenario folder that holds only this scenario goes to the Trash as a whole (with its attachments), otherwise only the file
+  log.info('kos', path.relative(projectsDir(), t) + (force ? ' (otvorený)' : ''));
   let target = t;
   try { if (inScenarioFolder(t) && fs.readdirSync(path.dirname(t)).filter((n) => /\.rundown$/i.test(n)).length === 1) target = path.dirname(t); } catch (_) {}
   try { await syncSafe([target], () => shell.trashItem(target)); }
@@ -671,6 +689,7 @@ const libNameOf = (f) => { const r = relParts(f); return r[0] === L_LIB && r.len
 ipcMain.handle('rd:archiveMove', (e, { path: f }) => {
   const arc = path.join(libDirOf(libNameOf(f)), 'ARCHIVE');          // <knižnica>/ARCHIVE/<scenár>/
   const whole = inScenarioFolder(f) && fs.readdirSync(path.dirname(f)).filter((n) => /\.rundown$/i.test(n)).length === 1;
+  log.info('archiv', 'archivovať ' + path.relative(projectsDir(), path.resolve(String(f || ''))));
   return syncSafe([whole ? path.dirname(f) : f], async () => {
     if (whole) { const to = moveFolder(path.dirname(f), arc); return { path: path.join(to, path.basename(f)) }; }
     return { path: moveScenario(f, uniqueDir(path.join(arc, folderName(titleOf(f), f)))) };
@@ -680,6 +699,7 @@ ipcMain.handle('rd:archiveRestore', (e, { path: f }) => {
   const dir = path.dirname(path.resolve(String(f || ''))), lib = libDirOf(libNameOf(f));
   const single = fs.readdirSync(dir).filter((n) => /\.rundown$/i.test(n)).length === 1;
   const whole = single && [path.join(projectsDir(), ARCHIVE), path.join(lib, 'ARCHIVE')].includes(path.dirname(dir));
+  log.info('archiv', 'vrátiť ' + path.relative(projectsDir(), path.resolve(String(f || ''))));
   return syncSafe([whole ? dir : path.resolve(String(f || ''))], async () => {
     if (whole) { const to = moveFolder(dir, lib); return { path: path.join(to, path.basename(f)) }; }
     return { path: moveScenario(f, uniqueDir(path.join(lib, folderName(titleOf(f), f)))) };
@@ -913,7 +933,7 @@ function buildMenu() {
       { type: 'separator' }, { label: 'Kontrola scenára…', accelerator: 'CmdOrCtrl+K', click: () => send('check') }, { label: 'Claude – poslať / vložiť…', accelerator: 'CmdOrCtrl+J', click: () => send('claude') }] },
     { label: 'Zobraziť', submenu: [{ role: 'zoomIn', label: 'Zväčšiť' }, { role: 'zoomOut', label: 'Zmenšiť' }, { role: 'resetZoom', label: 'Skutočná veľkosť' }, { type: 'separator' }, { role: 'togglefullscreen', label: 'Celá obrazovka' }, { role: 'toggleDevTools', label: 'Vývojárske nástroje' }] },
     { role: 'windowMenu', label: 'Okno' },
-    { role: 'help', label: 'Pomoc', submenu: [{ label: 'Stránka aplikácie (GitHub)', click: () => shell.openExternal('https://github.com/s6f8ws6nmf-wq/Rundown-Companion') }] },
+    { role: 'help', label: 'Pomoc', submenu: [{ label: 'Pomoc – popis funkcií', click: () => send('help') }, { label: 'Uložiť diagnostiku na plochu…', click: () => saveDiagnostics() }, { label: 'Zobraziť logy', click: () => shell.openPath(log.dir) }, { type: 'separator' }, { label: 'Stránka aplikácie (GitHub)', click: () => shell.openExternal('https://github.com/s6f8ws6nmf-wq/Rundown-Companion') }] },
   ];
   if (!MAC) {        // Windows: no app menu – its items go to Súbor and Pomoc, labels for Explorer
     const appMenu = tpl.shift().submenu;
@@ -1121,6 +1141,7 @@ if (WIN) {
 let pending = [];
 app.on('open-file', (e, f) => { e.preventDefault(); if (app.isReady()) openFile(f); else pending.push(f); });
 app.whenReady().then(() => {
+  log.info('app', `štart ${PKG.version} · ${MAC ? 'macOS' : WIN ? 'Windows' : 'OS'} ${process.getSystemVersion ? process.getSystemVersion() : os.release()} · ${process.arch} · úložisko ${storage() || '-'} · ${projectsDir()} · sync ${syncOn() ? 'áno' : 'nie'} · záloha ${mirrorOn() ? 'áno' : 'nie'}`);
   applyNativeTheme();
   buildMenu();
   const argFiles = argFilesOf(process.argv);
@@ -1184,6 +1205,7 @@ async function setProjDir(e, dir) {
     if (r.response === 0) copied = copyMissing(old, dir || defaultDir());
   }
   prefs.projectsDir = dir || ''; savePrefs(); buildMenu();
+  log.info('ulozisko', `priečinok projektov: ${old} → ${dir || defaultDir()} (skopírované ${copied})`);
   if (syncSrv) { syncSrv.reset(); if (syncOn()) syncSrv.now(); }
   for (const x of BrowserWindow.getAllWindows()) if (!x.isDestroyed()) x.webContents.send('rd:event', 'projdir', projInfo());
   return Object.assign(projInfo(), { copied });
@@ -1271,6 +1293,7 @@ async function tidyProjects(dry) {
     for (const { f, lib } of oldAddr) { const t = addrCompose(lib); if (t) addrSplit(lib, t); const to = path.join(root, L_SYS, BAKD, path.relative(root, f)); fs.mkdirSync(path.dirname(to), { recursive: true }); fs.renameSync(f, to); touched.add(path.relative(root, f).split(path.sep)[0].toLowerCase()); }
   } });
   if (dry) return { items: acts.map((a) => ({ kind: a.kind, text: a.text })) };
+  log.info('upratat', `spustené: ${acts.length} krokov`); for (const a of acts) log.info('upratat', a.text);
   let done = 0; const errors = [];
   const S = syncOn() ? getSync() : null, M = mirrorOn() ? getMirror() : null;
   if (S) await S.pause(); if (M) M.pause();
@@ -1288,6 +1311,7 @@ async function tidyProjects(dry) {
     getMirror().dropped(gone); if (M) M.resume();
   }
   buildMenu();
+  log.info('upratat', `hotovo ${done}` + (errors.length ? `, chyby: ${errors.join(' | ')}` : ''));
   if (M) M.now();
   if (S) S.now();
   return { done, errors };
@@ -1331,6 +1355,7 @@ ipcMain.handle('rd:storageSet', async (e, { value }) => {
     }
   }
   savePrefs(); buildMenu();
+  log.info('ulozisko', `${prev || '-'} → ${v || '-'}: ${now} (skopírované ${copied})`);
   if (syncSrv) { syncSrv.reset(); if (syncOn()) syncSrv.now(); } else if (syncOn()) getSync().now();
   if (mirrorOn()) getMirror().now();
   for (const x of BrowserWindow.getAllWindows()) if (!x.isDestroyed()) x.webContents.send('rd:event', 'projdir', projInfo());
@@ -1358,7 +1383,7 @@ function getMirror() {
     stateFile: path.join(app.getPath('userData'), 'icloud-mirror-state.json'), trashDir: path.join(app.getPath('userData'), 'iCloud-kos'), writeAtomic,
     mergeText: (rel, a, b) => getSync().mergeText(rel, a, b),
     onWrite: (f) => { for (const st of wins.values()) if (st.file === f) st.lastWrite = 0; },
-    onStatus: (s) => { for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send('rd:event', 'backup', s); },
+    onStatus: (s) => { if (s.state === 'error') log.warn('zaloha', s.msg); else if (s.state === 'ok' && (s.copied || s.merged || s.del)) log.info('zaloha', `skopírované ${s.copied}, zlúčené ${s.merged}, odstránené ${s.del}`); for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send('rd:event', 'backup', s); },
   });
   return mirrorSrv;
 }
@@ -1370,7 +1395,7 @@ function getSync() {
     getCreds: () => { const n = prefs.web && prefs.web.nc; if (!n || !n.server || !n.user || !n.key) return null; const pass = typeof n.key === 'string' && n.key.startsWith('k:') ? dec(n.key) : n.key; return pass ? { server: n.server, user: n.user, pass } : null; },
     localRoot: projectsDir, stateFile: path.join(app.getPath('userData'), 'ncsync-state.json'), trashDir: path.join(app.getPath('userData'), 'Nextcloud-kos'),
     onLocalWrite: (f) => { for (const st of wins.values()) if (st.file === f) st.lastWrite = 0; },
-    onStatus: (s) => { if (s.state !== 'syncing' && (s.down || s.del)) { buildMenu(); if (mirrorOn()) getMirror().soon(500); } for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send('rd:event', 'ncsync', s); },
+    onStatus: (s) => { if (s.state === 'error') log.warn('sync', s.msg); else if (s.state === 'ok' && (s.up || s.down || s.merged || s.del)) log.info('sync', `nahraté ${s.up}, stiahnuté ${s.down}, zlúčené ${s.merged}, zmazané ${s.del}`); if (s.state !== 'syncing' && (s.down || s.del)) { buildMenu(); if (mirrorOn()) getMirror().soon(500); } for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send('rd:event', 'ncsync', s); },
   });
   return syncSrv;
 }
@@ -1430,9 +1455,72 @@ async function useNcApp(w, ask) {
     if (r.response === 0) copied = copyMissing(old, c.local);
   }
   prefs.web = prefs.web || {}; prefs.web.storage = 'ncapp'; prefs.web.ncAppDir = c.local; savePrefs(); buildMenu();
+  log.info('ulozisko', `aplikácia Nextcloud: ${c.local} (skopírované ${copied})`);
   mirrorSrv = null; if (mirrorOn()) getMirror().soon(1000);
   return Object.assign(projInfo(), { copied });
 }
+// ---------- Pomoc: diagnostics file on the Desktop (as in Timecode Logger) – the app log, settings without keys / passwords, the folders of the libraries ----------
+async function saveDiagnostics(w) {
+  const lines = [], add = (k, v) => lines.push(`${k}: ${typeof v === 'string' ? v : JSON.stringify(v)}`);
+  add('Rundown Companion', PKG.version);
+  add('Electron', process.versions.electron);
+  add(MAC ? 'macOS' : WIN ? 'Windows' : 'OS', (process.getSystemVersion ? process.getSystemVersion() : '') + ` (kernel ${os.release()})`);
+  add('CPU', `${os.cpus()[0] ? os.cpus()[0].model : '?'} × ${os.cpus().length}, arch ${process.arch}`);
+  add('RAM', `${Math.round(os.totalmem() / 1e9)} GB, voľné ${Math.round(os.freemem() / 1e9)} GB`);
+  try { const s = fs.statfsSync ? fs.statfsSync(projectsDir()) : null; if (s) add('Disk (voľné)', `${Math.round(s.bavail * s.bsize / 1e9)} GB`); } catch (_) {}
+  const w0 = prefs.web || {};
+  add('Úložisko', storage() || '(nevybrané)');
+  add('Priečinok projektov', projectsDir());
+  add('Druh priečinka', projDirKind());
+  add('iCloud Drive', fs.existsSync(ICLOUD) ? ICLOUD : 'nie je');
+  add('Nextcloud prihlásenie', w0.nc && w0.nc.user ? 'áno' : 'nie');
+  add('Synchronizácia appky (WebDAV)', syncOn() ? 'zapnutá' : 'vypnutá');
+  try { add('Stav synchronizácie', syncOn() ? getSync().status() : null); } catch (_) {}
+  add('Nastavenie synchronizácie', w0.ncSync ? { on: !!w0.ncSync.on, root: w0.ncSync.root || '', libs: (w0.ncSync.libs || []).map((l) => l.name) } : null);
+  add('Záloha (zrkadlo)', mirrorOn() ? Object.assign(backupConf(), { path: backupDir() }) : 'vypnutá');
+  try { add('Stav zálohy', mirrorOn() ? getMirror().status() : null); } catch (_) {}
+  try { const c = ncClient(); add('Aplikácia Nextcloud', c.found ? { priečinok: c.local || '(RUNDOWN APPS nesynchronizuje)', virtuálneSúbory: !!c.vfs, používa: !!c.using } : 'nenájdená'); } catch (e) { add('Aplikácia Nextcloud', 'chyba: ' + e.message); }
+  add('Ďalšie nastavenia', { lang: w0.lang, theme: w0.theme, start: w0.start, startMod: w0.startMod, libs: w0.libs, autoUpdate: prefs.autoUpdate });
+  // what „Upratať knižnice“ would do (only reads)
+  try { const t = await tidyProjects(true); const n = (k) => t.items.filter((x) => x.kind === k).length; add('Upratať knižnice (náhľad)', { duplicity: n('dup'), presunúť: n('move'), doArchívu: n('arc'), zálohyAiné: n('bak') }); lines.push(...t.items.slice(0, 200).map((x) => '   ' + x.text)); } catch (e) { add('Upratať knižnice', 'chyba: ' + e.message); }
+  // the folders of the projects folder: number of scenarios (.rundown), presentations, iCloud placeholders, .bak copies
+  lines.push('', '================ PRIEČINKY ================');
+  const root = projectsDir();
+  const count = (d, depth) => { const c = { r: 0, p: 0, ph: 0, bak: 0 }; let l = []; try { l = fs.readdirSync(d, { withFileTypes: true }); } catch (_) { return c; }
+    for (const x of l) { if (x.isDirectory()) { if (x.name.startsWith('.') || depth > 7) continue; const s = count(path.join(d, x.name), depth + 1); c.r += s.r; c.p += s.p; c.ph += s.ph; c.bak += s.bak; }
+      else if (/\.rundown$/i.test(x.name)) c.r++; else if (/\.presentation\.json$/i.test(x.name)) c.p++; else if (cloudph.ph(x.name) || /\.nextcloud$/i.test(x.name)) c.ph++; else if (/\.bak$/i.test(x.name)) c.bak++; }
+    return c; };
+  const tree = (d, depth, pre) => {
+    let l = []; try { l = fs.readdirSync(d, { withFileTypes: true }).filter((x) => x.isDirectory() && !x.name.startsWith('.')).sort((a, b) => a.name.localeCompare(b.name, 'sk')); } catch (_) { return; }
+    for (const x of l) {
+      const p = path.join(d, x.name), c = count(p, 0);
+      lines.push(`${pre}${x.name}/  ${c.r} scenárov${c.p ? `, ${c.p} prezentácií` : ''}${c.ph ? `, ${c.ph} iba v cloude` : ''}${c.bak ? `, ${c.bak} .bak` : ''}`);
+      const r = path.relative(root, p).split(path.sep);
+      if (depth < 1 || (r[0] === L_LIB && depth < 3)) tree(p, depth + 1, pre + '   ');
+    }
+  };
+  tree(root, 0, '');
+  let upd = ''; try { upd = fs.readFileSync(path.join(app.getPath('userData'), 'update.log'), 'utf8').split('\n').slice(-40).join('\n'); } catch (_) {}
+  const body = log.clean(lines.join('\n')) + '\n\n================ AKTUALIZÁCIE ================\n' + upd + '\n\n================ LOG ================\n' + log.tail(3000);
+  const d = new Date(), p2 = (n) => String(n).padStart(2, '0');
+  const file = path.join(app.getPath('desktop'), `RundownCompanion-diagnostika-${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}_${p2(d.getHours())}-${p2(d.getMinutes())}.txt`);
+  fs.writeFileSync(file, body, 'utf8');
+  log.info('diag', 'diagnostika uložená: ' + file);
+  if (!process.env.RDC_EXPORT_DIR) {
+    shell.showItemInFolder(file);
+    const win = w || BrowserWindow.getFocusedWindow() || BrowserWindow.getAllWindows()[0];
+    if (win) dialog.showMessageBox(win, { type: 'info', message: 'Diagnostika je uložená na ploche.', detail: path.basename(file) + '\n\nPošlite tento súbor – je v ňom log aplikácie, nastavenia (bez hesiel a kľúčov) a prehľad priečinkov knižníc (názvy priečinkov, nie texty scenárov).' });
+  }
+  return file;
+}
+ipcMain.handle('rd:saveDiag', (e) => saveDiagnostics(BrowserWindow.fromWebContents(e.sender)));
+ipcMain.on('rd:log', (e, { level, area, msg }) => log.write(['info', 'warn', 'error'].includes(level) ? level : 'info', String(area || 'ui').slice(0, 20), String(msg || '').slice(0, 2000)));
+ipcMain.handle('rd:helpAction', (e, { what }) => {
+  if (what === 'logs') return shell.openPath(log.dir);
+  if (what === 'mail') return shell.openExternal('mailto:domansky@creativision.sk?subject=' + encodeURIComponent('Rundown Companion ' + PKG.version));
+  if (what === 'web') return shell.openExternal('https://github.com/s6f8ws6nmf-wq/Rundown-Companion');
+  return null;
+});
 ipcMain.handle('rd:syncNow', () => getSync().now());
 ipcMain.handle('rd:ncClean', async (e, { dry }) => { const items = await getSync().clean(Object.assign({ root: '/' + ROOT_NAME }, prefs.web && prefs.web.ncSync), !!dry); return { items }; });
 ipcMain.handle('rd:backupNow', async () => ({ mirror: mirrorOn() ? getMirror().now() : null, sync: syncOn() ? await getSync().now() : null }));
