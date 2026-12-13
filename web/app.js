@@ -550,24 +550,26 @@
   // finished presentation (PDF) → one slide per page; every page is cut into its pictures (photos) and its text; all the artifacts (original PDF,
   // pages, cut photos) are saved into the chosen Nextcloud „home folder“, the slides link to them
   async function presImportPdf(fileArg) {
-    let home = null;
-    const pick = h('input', { type: 'file', accept: '.pdf,application/pdf', hidden: true });
-    const run = async (file) => {
+    let home = null, T = 'Import prezentácie';
+    const pick = h('input', { type: 'file', accept: '.pdf,application/pdf', multiple: true, hidden: true });
+    const run = async (file, ctx) => {
+      ctx = ctx || {};
       if (!file) return;
       // the file is chosen first (a file dialog may be opened only right after a click), then the home folder
-      if (ncUserMode()) {
+      if (ncUserMode() && !ctx.batch) {
         home = await ncPickFolder('Domovský priečinok prezentácie – sem sa uložia všetky obrázky a súbory', (doc.nextcloud && doc.nextcloud.dir) || ncRoot || '/');
         if (!home) return;
       }      // bez Nextcloudu sa fotky uložia iba v scenári (bez otázky)
       // progress bar in its own dialog (a toast vanished after 3 s and was hidden behind the folder picker)
-      const PG = progress('Čítam prezentáciu…'); PG.set('Čítam prezentáciu…', 0.02);
+      if (ctx.batch) T = `Import prezentácií – ${ctx.i} z ${ctx.n}`;
+      const PG = progress(ctx.batch ? `Čítam ${file.name}…` : 'Čítam prezentáciu…'); PG.set(ctx.batch ? `Čítam ${file.name}…` : 'Čítam prezentáciu…', 0.02);
       const note = h('p', { class: 'note-s' }, 'Prezentácia sa rozdeľuje na snímky, fotky a texty. Nezatvárajte aplikáciu.');
-      const box = h('div', {}, PG.el, note); dialog('Import prezentácie', box);
+      const box = h('div', {}, PG.el, note); dialog(T, box);
       try {
         // the PDF gets its own scenario with its own folder (RUNDOWN APPS › knižnica › názov) – ready for writing; the chosen home folder (Nextcloud) stays the folder of all its files
         const guess = file.name.replace(/\.pdf$/i, '').replace(/[_]+/g, ' ').replace(/\s+/g, ' ').trim() || 'Nová prezentácia';
         const blank = !doc.days.some((d) => d.blocks.length) && !(doc.pres && doc.pres.m) && (!doc.title || /^(n[áa]zov|bez n|nov)/i.test(doc.title.trim()));
-        if (!blank && Host.newHere) { const show = String(doc.show || localStorage.getItem('rd.lib') || ''); clearTimeout(saveT); if (dirty) await save(); await Host.newHere(); start({ text: '', isNew: true, show }); dialog('Import prezentácie', box); }
+        if (!blank && Host.newHere) { const show = String(doc.show || localStorage.getItem('rd.lib') || ''); clearTimeout(saveT); if (dirty) await save(); await Host.newHere(); start({ text: '', isNew: true, show }); dialog(T, box); }
         if (!doc.title || /^(n[áa]zov|bez n|nov)/i.test(doc.title.trim())) doc.title = guess;
         if (home && ncUserMode()) { doc.nextcloud.dir = home; }
         const lib = await window.RDImport.loadPdfjs();
@@ -628,12 +630,12 @@
             doc.venue.m = Date.now();
           }
           const kind = S.kind, text = String(S.text || '').slice(0, 20000);
-          made.push({ id: RD.rid('s'), kind, title: (S.title || (S.kind === 'title' ? A.title : '') || `Snímka ${n}`).slice(0, 120), text: kind === 'title' && !photos.length ? text : kind === 'title' ? '' : text, link: '', people: ids, photos: kind === 'title' ? photos.slice(0, 1) : photos });
+          made.push({ id: RD.rid('s'), kind, title: (S.title || (S.kind === 'title' ? A.title : '') || `Snímka ${n}`).slice(0, 120), text: kind === 'title' && !photos.length ? text : kind === 'title' ? '' : text, link: '', people: ids, photos: kind === 'title' ? photos.slice(0, 1) : photos, addr: S.addr || '', zoom: 16 });
           PG.set(`Strana ${n} z ${NP} – hotovo`, fr(1));
         }
         if (A.sub && !P.sub) P.sub = A.sub;
         PG.set('Ukladám scenár a priečinok…', 0.96);
-        if (!made.length) { dialog('Import prezentácie', h('div', {}, h('p', { class: 'err' }, 'V PDF som nenašiel žiadny text ani fotky (je to možno sken bez textu).'), h('div', { class: 'btns' }, h('button', { onclick: closeDialog }, 'Zavrieť')))); return; }
+        if (!made.length) { if (ctx.batch) { ctx.results.push({ name: file.name, err: 'v PDF nie je text ani fotky (sken?)' }); return; } dialog(T, h('div', {}, h('p', { class: 'err' }, 'V PDF som nenašiel žiadny text ani fotky (je to možno sken bez textu).'), h('div', { class: 'btns' }, h('button', { onclick: closeDialog }, 'Zavrieť')))); return; }
         if (fresh) P.slides.length = 0;
         if (!doc.title || /^(n[áa]zov|bez n)/i.test(doc.title.trim())) doc.title = base.replace(/_/g, ' ').trim() || doc.title;
         if (!P.sub) P.sub = doc.title;
@@ -642,14 +644,30 @@
         let where = '';
         try { clearTimeout(saveT); await save(); if (Host.castingSave && doc.show && doc.title) { const t = castingSnap(); await Host.castingSave({ show: doc.show, name: doc.title, text: t }); lastCasting = t; } if (Host.attachFile) where = await Host.attachFile({ name: file.name, base64: Host.b64(new Uint8Array(buf)) }) || ''; } catch (_) {}
         PG.set('Hotovo', 1);
-        dialog('Import prezentácie', h('div', {}, PG.el,
+        if (ctx.batch) { ctx.results.push({ name: file.name, title: doc.title, slides: made.length, ph: nPh, ppl: nPpl }); return; }
+        dialog(T, h('div', {}, PG.el,
           h('p', {}, `Prezentácia „${doc.title}“: ${made.length} snímok, ${nPh} fotiek` + (nPpl ? `, ${nPpl} ${nPpl === 1 ? 'postava' : nPpl < 5 ? 'postavy' : 'postáv'}` : '') + (nInf ? `, ${nInf} údajov o podniku` : '') + '. Všetko sa dá upravovať v Castingu (Postavy, Údaje, Prezentácia).'),
           h('p', { class: 'note-s' }, `Scenár „${doc.title}“ sa založil v knižnici ${doc.show || ''} a je pripravený na písanie${where ? ' (originál PDF je v jeho priečinku PODKLADY)' : ''}.${home ? ' Obrázky a súbory sú v priečinku ' + home + '.' : ''}`),
           h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: () => { closeDialog(); go('pres'); } }, 'Zobraziť prezentáciu'), h('button', { onclick: () => { closeDialog(); go('head'); } }, 'Písať scenár'))));
-      } catch (e) { dialog('Import prezentácie', h('div', {}, h('p', { class: 'err' }, 'Import zlyhal: ' + (e && e.message || e)), h('div', { class: 'btns' }, h('button', { onclick: closeDialog }, 'Zavrieť')))); }
+      } catch (e) { if (ctx.batch) { ctx.results.push({ name: file.name, err: (e && e.message) || String(e) }); return; } dialog(T, h('div', {}, h('p', { class: 'err' }, 'Import zlyhal: ' + (e && e.message || e)), h('div', { class: 'btns' }, h('button', { onclick: closeDialog }, 'Zavrieť')))); }
     };
+    // more PDFs at once: every one becomes its own scenario + presentation in the library, one after another; one summary at the end
+    const runAll = async (list) => {
+      list = [...list].filter((f) => f && (/\.pdf$/i.test(f.name) || f.type === 'application/pdf'));
+      if (!list.length) { toast('Vyberte súbory PDF.'); return; }
+      if (list.length === 1) return run(list[0]);
+      if (ncUserMode()) { home = await ncPickFolder('Domovský priečinok prezentácií – sem sa uložia obrázky a súbory všetkých prezentácií', (doc.nextcloud && doc.nextcloud.dir) || ncRoot || '/'); if (!home) return; }
+      const ctx = { batch: true, n: list.length, results: [] };
+      for (const [k, f] of list.entries()) { ctx.i = k + 1; await run(f, ctx); }
+      const ok = ctx.results.filter((x) => !x.err), bad = ctx.results.filter((x) => x.err);
+      dialog('Import prezentácií – hotovo', h('div', {}, h('p', {}, `Z ${ctx.n} súborov sa naimportovalo ${ok.length}${bad.length ? `, ${bad.length} sa nepodarilo` : ''}.`),
+        h('ul', { class: 'note-s' }, ...ctx.results.map((x) => h('li', {}, x.err ? `${x.name} – ${x.err}` : `${x.title}: ${x.slides} snímok, ${x.ph} fotiek${x.ppl ? ', ' + x.ppl + ' postáv' : ''}`))),
+        h('p', { class: 'note-s' }, `Každá prezentácia je vlastný scenár v knižnici ${doc.show || actLib() || ''}.`),
+        h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: () => { closeDialog(); go(Host.castingList ? 'presbrowser' : 'pres'); } }, Host.castingList ? 'Prehliadač prezentácií' : 'Zobraziť'), h('button', { onclick: closeDialog }, 'Zavrieť'))));
+    };
+    if (Array.isArray(fileArg)) { runAll(fileArg); return; }
     if (fileArg && fileArg.name) { run(fileArg); return; }
-    pick.addEventListener('change', () => { const f = pick.files[0]; pick.remove(); run(f); });
+    pick.addEventListener('change', () => { const l = [...pick.files]; pick.remove(); runAll(l); });
     document.body.append(pick); pick.click();
   }
   function presAdd(k, after) {
@@ -4890,17 +4908,54 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     libSel = r.name; go('projects');
     toast(`Knižnica „${r.name}“ pridaná: ${r.added} nových scenárov` + (r.merged ? `, ${r.merged} zlúčených` : '') + '.');
   }
+  // more scenario PDFs at once → every one becomes a new scenario in the chosen library (read without AI by colours and columns, like „Prečítať bez AI“)
+  async function importScenarioPdfs(files) {
+    files = [...(files || [])].filter((f) => f);
+    if (!files.length) { const pick = h('input', { type: 'file', accept: '.pdf,application/pdf,.rundown', multiple: true, hidden: true });
+      pick.addEventListener('change', () => { const l = [...pick.files]; pick.remove(); importScenarioPdfs(l); }); document.body.append(pick); pick.click(); return; }
+    if (!Host.scenAdd) { toast('Import viacerých scenárov funguje v aplikácii pre Mac a Windows.'); return; }
+    const show = actLib() || doc.show || ''; if (!show) { toast('Najprv vyberte knižnicu (vľavo hore).'); return; }
+    const PG = progress('Čítam scenáre…'); dialog('Import scenárov z PDF', h('div', {}, PG.el));
+    const out = [], bad = [];
+    for (const [k, f] of files.entries()) {
+      PG.set(`Scenár ${k + 1} z ${files.length}: ${f.name}`, k / files.length);
+      try {
+        if (/\.rundown$/i.test(f.name)) { out.push({ name: f.name, text: await f.text(), mtime: f.lastModified }); continue; }
+        if (!/\.pdf$/i.test(f.name)) { bad.push(`${f.name} (iba PDF a .rundown)`); continue; }
+        const buf = await f.arrayBuffer();
+        const pages = await window.RDImport.pdfLayout(buf.slice(0), (i, n) => PG.set(`Scenár ${k + 1} z ${files.length}: ${f.name} – strana ${i} z ${n}`, (k + i / n) / files.length));
+        const p = window.RDImport.layoutToProject(pages, RD, f.name);
+        const q = RD.fromText(RD.toText(p), blankLike()).project;
+        if (!q.days.some((d) => d.blocks.length)) { bad.push(`${f.name} (nenašiel som scény)`); continue; }
+        q.id = RD.rid('p'); q.show = q.show || show; if (!q.title || /^(bez n|n[áa]zov$)/i.test(q.title)) q.title = f.name.replace(/\.pdf$/i, '').replace(/_/g, ' ');
+        out.push({ name: f.name.replace(/\.pdf$/i, '') + '.rundown', text: RD.serialize(q), mtime: f.lastModified });
+      } catch (e) { bad.push(`${f.name} (${e.message})`); }
+    }
+    closeDialog();
+    if (bad.length) toast(`Nepodarilo sa prečítať: ${bad.join('; ')}`);
+    if (!out.length) return;
+    await importScenarios(() => { libRefresh(); if (view === 'projects') renderMain(); renderSide(); }, out);
+  }
   function askImport(file) {
+    if (Array.isArray(file)) {      // more files dropped at once
+      const pdfs = file.filter((f) => /\.pdf$/i.test(f.name));
+      if (pdfs.length > 1) { dialog('Import – čo s týmito súbormi?', h('div', {}, h('p', { class: 'note-s' }, `${pdfs.length} súborov PDF`), h('div', { class: 'exp' },
+        h('button', { onclick: () => { closeDialog(); importScenarioPdfs(pdfs); } }, h('b', {}, 'Scenáre → nové scenáre v knižnici'), h('small', {}, 'Každé PDF sa prečíta bez AI a uloží ako samostatný scenár')),
+        h('button', { onclick: () => { closeDialog(); presImportPdf(pdfs); } }, h('b', {}, 'Prezentácie → nové prezentácie'), h('small', {}, 'Každé PDF sa rozseká na snímky, postavy a údaje a uloží ako samostatný scenár s prezentáciou')))));
+        return; }
+      file = file[0];
+    }
     if (file && /\.rundownlib$/i.test(file.name)) { receiveLibrary(file); return; }
     if (file && /\.(rundown|bak)$/i.test(file.name) && Host.scenAdd) { file.text().then((text) => importScenarios(() => { if (view === 'projects') renderMain(); }, [{ name: file.name, text, mtime: file.lastModified }])); return; }
     const xl = file && /\.(xlsx|xlsm|xls)$/i.test(file.name);
     const big = (title, sub, fn, off) => h('button', { onclick: fn, disabled: !!off }, h('b', {}, title), h('small', {}, sub));
     dialog('Import – čo a kam importujete?', h('div', {}, file ? h('p', { class: 'note-s' }, `Súbor: ${file.name}`) : null, h('div', { class: 'exp' },
+      Host.scenAdd ? big('Viac scenárov z PDF naraz → nové scenáre v knižnici', `Vyberiete viac PDF (alebo .rundown) a každé sa prečíta bez AI a uloží ako samostatný scenár v knižnici ${actLib() || '(vyberte knižnicu vľavo hore)'}`, () => { closeDialog(); importScenarioPdfs(); }) : null,
       Host.newHere ? big('Scenár z PDF, Wordu, textu → nový scenár v knižnici', `Vyberiete súbor a vznikne nový scenár v knižnici ${actLib() || '(vyberte knižnicu vľavo hore)'} – PDF sa prečíta bez AI podľa farieb a stĺpcov`, () => openImport(file || null, 'new'), xl) : null,
       big(noScen ? 'Scenár → do otvoreného scenára (žiadny nie je otvorený)' : 'Scenár → do tohto scenára', 'Scény a postavy z PDF, Wordu, Pages, textu – pridajú sa sem (dni s rovnakým názvom sa doplnia)', () => openImport(file || null), xl || noScen),
       big('Starý scenár → do archívu', 'Minulá relácia ako vzor pre ďalšie scenáre', () => openImport(file || null, 'archive'), xl),
       Host.scenAdd ? big('Scenáre (.rundown, .bak) → do knižníc', 'Viac súborov alebo celý priečinok naraz – zaradia sa do knižníc, pomenujú podľa zoznamu epizód, podobné sa uložia ako verzie', () => { closeDialog(); importScenarios(() => { if (view === 'projects') renderMain(); }); }) : null,
-      big('Hotová prezentácia (PDF) → do prezentácií', 'PDF sa rozseká na snímky, fotky a text; uloží sa do domovského priečinka v Nextcloude a pridá do zoznamu prezentácií', () => { closeDialog(); presImportPdf(file && /\.pdf$/i.test(file.name) ? file : null); }, xl),
+      big('Hotové prezentácie (PDF, aj viac naraz) → do prezentácií', 'Každé PDF sa rozseká na snímky, fotky, postavy a text; uloží sa do domovského priečinka v Nextcloude a pridá do zoznamu prezentácií', () => { closeDialog(); presImportPdf(file && /\.pdf$/i.test(file.name) ? file : null); }, xl),
       big('Dispozície → do Dispozícií', 'Existujúce dispozície z Excelu (.xlsx) alebo PDF – vypíšu sa do tabuľky, doplní sa hlavička a štáb', () => { closeDialog(); go('dispo'); setTimeout(() => importDispo(file || null), 60); }))));
   }
   // Náhľad: the PDF of the scenario – or of the dispozície when they are open – without saving anything
@@ -5539,7 +5594,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
   $('btnPreview').addEventListener('click', openPreview);
   // drop a document anywhere on the window
   document.addEventListener('dragover', (e) => { if (e.dataTransfer && [...e.dataTransfer.types].includes('Files')) e.preventDefault(); });
-  document.addEventListener('drop', (e) => { const f = e.dataTransfer && e.dataTransfer.files[0]; if (!f || e.target.closest('.drop')) return; e.preventDefault(); if (/\.(pdf|docx|pages|txt|md|rtf|rundown|rundownlib|json|xlsx|xlsm)$/i.test(f.name)) askImport(f); });
+  document.addEventListener('drop', (e) => { const fl = e.dataTransfer ? [...e.dataTransfer.files] : []; const f = fl[0]; if (!f || e.target.closest('.drop')) return; e.preventDefault(); if (fl.length > 1 && fl.filter((x) => /\.pdf$/i.test(x.name)).length > 1) { askImport(fl); return; } if (/\.(pdf|docx|pages|txt|md|rtf|rundown|rundownlib|json|xlsx|xlsm)$/i.test(f.name)) askImport(f); });
   $('btnSettings').addEventListener('click', openSettings);
   if (Host.kind === 'remote') document.body.classList.add('remote');
   if (Host.shareCreate) { $('btnShare').hidden = false; $('btnShare').addEventListener('click', () => openShare()); }

@@ -1,10 +1,10 @@
 {
-  "version": "1.4.81",
-  "notes": "Horná lišta: tlačidlá Kontrola, Zdieľať, Náhľad, Export a hľadanie sú vždy vidieť. Bez otvoreného scenára sú zosvetlené a po kliknutí appka povie, že treba najprv otvoriť scenár.",
+  "version": "1.4.82",
+  "notes": "Import viacerých súborov naraz: viac prezentácií (PDF) aj viac scenárov (PDF/.rundown) – Import › „Viac scenárov z PDF naraz“ alebo „Hotové prezentácie“, alebo pustite naraz viac PDF do okna. Presnejší názov podniku a adresa pri importe prezentácií. Tlačidlá hornej lišty sú vždy vidieť.",
   "ios": {
-    "version": "1.4.81",
-    "build": 95,
+    "version": "1.4.82",
+    "build": 96,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Horná lišta: tlačidlá Kontrola, Zdieľať, Náhľad, Export a hľadanie sú vždy vidieť. Bez otvoreného scenára sú zosvetlené a po kliknutí appka povie, že treba najprv otvoriť scenár."
+    "notes": "Import viacerých súborov naraz: viac prezentácií (PDF) aj viac scenárov (PDF/.rundown) – Import › „Viac scenárov z PDF naraz“ alebo „Hotové prezentácie“, alebo pustite naraz viac PDF do okna. Presnejší názov podniku a adresa pri importe prezentácií. Tlačidlá hornej lišty sú vždy vidieť."
   }
 }

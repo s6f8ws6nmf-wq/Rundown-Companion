@@ -116,7 +116,8 @@
 
     const out = { title: '', sub, slides: [] };
     pages.forEach((pg, n) => {
-      const cells = pg.cells.filter((c) => !rep.has(key(c.t)) && clean(c.t));
+      // repeated text (watermark, line above the title) is dropped – except on the first page, where the title bar often repeats the name of the place
+      const cells = pg.cells.filter((c) => (n === 0 ? c.size < 150 : !rep.has(key(c.t))) && clean(c.t));
       const rows = rowsOf(cells);
       const W = pg.W, H = pg.H;
       // title: the biggest row in the upper part of the page (whole page on the first one)
@@ -218,6 +219,10 @@
       sl.text = text; sl.photos = imgs.map((_, i) => i);
       if (n === 0) sl.kind = 'title';
       else if (imgs.length && text.length < 15) sl.kind = 'photos';      // fotogaléria nemá text – stránka s odsekmi ostane „Text a fotky“
+      if (n === 0 && tRow) {      // line(s) above the title = the place (town) → address of the title slide (map + search of reviews)
+        const above = rest.filter((r) => r.y < tRow.y - 1);
+        if (above.length) { sl.addr = above.map((r) => r.t).join(', ').slice(0, 200); sl.text = rest.filter((r) => !above.includes(r)).map((r) => r.t).join('\n'); }
+      }
       if (!title && !text && !imgs.length) return;
       out.slides.push(sl);
     });
