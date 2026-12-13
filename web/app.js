@@ -103,6 +103,13 @@
   let noScen = false, pristine = '';
   const SIG_SKIP = new Set(['m', 'logo', 'show', 'color', 'dispoColor', 'presColor', 'nextcloud', 'gone']);
   const docSig = (p, dispo) => JSON.stringify(p, (k, v) => (SIG_SKIP.has(k) || (k === 'dispo' && !dispo) || ((k === 'pres' || k === 'concept' || k === 'venue') && v && !v.m) ? undefined : v));
+  // without an open scenario the buttons of the top bar stay visible (dimmed) – a click explains why nothing happens
+  document.addEventListener('click', (e) => {
+    if (!noScen) return; const b = e.target.closest && e.target.closest('#btnCheck, #btnShare, #btnPreview, #btnExport, #findWrap'); if (!b) return;
+    e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+    toast('Najprv otvorte scenár (Scenár › zoznam epizód) alebo prezentáciu – táto funkcia pracuje s otvoreným dokumentom.');
+  }, true);
+  document.addEventListener('focusin', (e) => { if (noScen && e.target.closest && e.target.closest('#findWrap')) { e.target.blur(); toast('Hľadanie funguje v otvorenom scenári.'); } }, true);
   const needsScen = (v) => !['projects', 'presbrowser', 'talent', 'cdir', 'noscen'].includes(v);
   const noScenView = (m) => (m === 'cast' ? 'presbrowser' : m === 'prod' ? 'noscen' : 'projects');
 

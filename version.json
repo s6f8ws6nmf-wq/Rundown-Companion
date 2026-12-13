@@ -1,10 +1,10 @@
 {
-  "version": "1.4.80",
-  "notes": "Import scenára z PDF, Wordu alebo textu do knižnice: nová voľba „nový scenár v knižnici“ – vyberiete súbor a vznikne nový scenár (predtým sa v knižnici dali vybrať iba .rundown a .bak). Pri importe bez otvoreného scenára sa ponúka nový scenár namiesto pridania do otvoreného.",
+  "version": "1.4.81",
+  "notes": "Horná lišta: tlačidlá Kontrola, Zdieľať, Náhľad, Export a hľadanie sú vždy vidieť. Bez otvoreného scenára sú zosvetlené a po kliknutí appka povie, že treba najprv otvoriť scenár.",
   "ios": {
-    "version": "1.4.80",
-    "build": 94,
+    "version": "1.4.81",
+    "build": 95,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Import scenára z PDF, Wordu alebo textu do knižnice: nová voľba „nový scenár v knižnici“ – vyberiete súbor a vznikne nový scenár (predtým sa v knižnici dali vybrať iba .rundown a .bak). Pri importe bez otvoreného scenára sa ponúka nový scenár namiesto pridania do otvoreného."
+    "notes": "Horná lišta: tlačidlá Kontrola, Zdieľať, Náhľad, Export a hľadanie sú vždy vidieť. Bez otvoreného scenára sú zosvetlené a po kliknutí appka povie, že treba najprv otvoriť scenár."
   }
 }
