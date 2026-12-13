@@ -3602,17 +3602,26 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
   }
   // ---------- seasons (série) of NA NOŽE: archive grouped by year and season ----------
   // shared file serie.json next to the libraries (syncs like adresar.json): {seasons:[{id, num, year, eps:[názov (miesto)]}], m}
-  let seasons = null;
+  // every library has its own list: NA NOŽE (and scenarios without a show) = `seasons` (the original serie.json), other libraries = serLists[<knižnica>] (serie.json › libs)
+  let seasons = null, serLists = {};
+  const serIsDef = (show) => !String(show || '').trim() || /na\s*no[zž]e/.test(fold(show));
+  const serKey = (show) => Object.keys(serLists).find((k) => fold(k) === fold(show)) || String(show || '').trim();
+  const seasonsOf = (show) => (serIsDef(show) ? seasons || [] : serLists[serKey(show)] || []);
+  const allSeasons = () => [...(seasons || []), ...Object.values(serLists).flat()];
+  const seasonLib = (x) => { for (const [k, l] of Object.entries(serLists)) if (l.includes(x)) return k; return ''; };
   async function seasonsLoad() {
     if (seasons) return seasons;
     let v = null; try { v = JSON.parse((await sharedGet(SYS + 'serie.json', 'serie.json')) || 'null'); } catch (_) {}
     try { arcOver = JSON.parse((await sharedGet(SYS + 'archiv-epizody.json')) || '{}').items || {}; } catch (_) { arcOver = {}; }
-    seasons = (v && Array.isArray(v.seasons) ? v.seasons : []).map((x) => ({ id: x.id || RD.rid('s'), num: Number(x.num) || 0, year: String(x.year || ''), eps: Array.isArray(x.eps) ? x.eps.map(String) : [] }));
+    const norm = (a) => (Array.isArray(a) ? a : []).map((x) => ({ id: x.id || RD.rid('s'), num: Number(x.num) || 0, year: String(x.year || ''), eps: Array.isArray(x.eps) ? x.eps.map(String) : [] }));
+    seasons = norm(v && v.seasons); serLists = {};
+    if (v && v.libs && typeof v.libs === 'object') for (const [k, a] of Object.entries(v.libs)) { const l = norm(a); if (l.length) serLists[k] = l; }
     return seasons;
   }
   async function seasonsSave() {
     seasons.sort((a, b) => a.num - b.num);
-    if (Host.sharedWrite) await Host.sharedWrite({ name: SYS + 'serie.json', text: JSON.stringify({ seasons, m: Date.now() }, null, 1) });
+    const libs = {}; for (const [k, l] of Object.entries(serLists)) { l.sort((a, b) => a.num - b.num); if (l.length) libs[k] = l; }
+    if (Host.sharedWrite) await Host.sharedWrite({ name: SYS + 'serie.json', text: JSON.stringify({ seasons, libs, m: Date.now() }, null, 1) });
   }
   const seasonName = (x) => x ? `${x.num}. séria${x.year ? ' (' + x.year + ')' : ''}` : 'Nezatriedené';
   const alnum = (x) => fold(x).replace(/[^a-z0-9]+/g, ' ').trim();
@@ -3639,13 +3648,11 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
   const toks = (x) => alnum(x).split(' ').filter((w) => w.length >= 3 && !STOPW.has(w) && !/^\d+$/.test(w));
   const stem = (w) => (w.length >= 6 ? w.slice(0, w.length - 2) : w);
   function epMatch(it) {
-    const L = seasons || [];
+    const L = seasonsOf(it.show), def = serIsDef(it.show);
     const o = arcOver[it.id];
     if (o && o.s) { const x = L.find((q) => q.num === Number(o.s)); if (x) return { s: x, i: o.e ? Number(o.e) - 1 : -1 }; }
     if (!L.length) return { s: null, i: -1 };
-    const show = fold(it.show);
-    if (show && !/na\s*no[zž]e/.test(show)) return { s: null, i: -1 };
-    if (/hotel\s*sk/.test(fold([it.title, it.name].join(' ')))) return { s: null, i: -1 };
+    if (def && /hotel\s*sk/.test(fold([it.title, it.name].join(' ')))) return { s: null, i: -1 };
     const T = new Set(toks([it.title, String(it.name || '').replace(/_/g, ' ')].join(' ')).map(stem));
     let best = null, bi = -1, bs = 0;
     for (const x of L) x.eps.forEach((e, i) => {
@@ -3707,7 +3714,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       if (m.s && m.i >= 0) {
         if (!p.season) p.season = String(m.s.num);
         if (!p.episode) p.episode = String(m.i + 1);
-        matched.add(m.s.num + ':' + m.i);
+        matched.add(m.s.id + ':' + m.i);
         base = `${show}_S${z(m.s.num)}E${z(m.i + 1)}_${info.name}${info.place ? `(${info.place})` : ''}${info.year ? '_' + info.year : ''}`;
       } else base = RD.fileBase(p).replace(/_\d{8}_\d{4}$/, '');
       rows.push({ base, ok: !!(m.s && m.i >= 0), src: names[0], title: p.title });
@@ -3720,7 +3727,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     const vers = res.map((x, i) => (x.ok && x.status === 'version' ? `${items[i].label}  →  ${x.title || ''}${x.same ? '' : ' (podobný scenár)'} · ${x.versions}× uložené ako verzia` : '')).filter(Boolean);
     const failed = res.filter((x) => !x.ok).length;
     const miss = [];
-    for (const sn of seasons) if ([...matched].some((k) => k.startsWith(sn.num + ':'))) sn.eps.forEach((e, i) => { if (!matched.has(sn.num + ':' + i)) miss.push(`S${z(sn.num)}E${z(i + 1)} ${e}`); });
+    for (const sn of allSeasons()) if ([...matched].some((k) => k.startsWith(sn.id + ':'))) sn.eps.forEach((e, i) => { if (!matched.has(sn.id + ':' + i)) miss.push(`S${z(sn.num)}E${z(i + 1)} ${e}`); });
     const unm = rows.filter((r) => !r.ok).map((r) => `${r.title || r.src}  (${r.src})`);
     if (after) after();
     dialog('Import scenárov', h('div', {},
@@ -3735,9 +3742,10 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
   async function arcEdit(it, after) {
     await seasonsLoad();
     const e = epInfo(it), o = arcOver[it.id] || {};
-    const sSel = h('select', {}, h('option', { value: '' }, '– automaticky –'), ...[...seasons].sort((a, b) => a.num - b.num).map((x) => h('option', { value: x.num, selected: Number(o.s) === x.num }, seasonName(x))));
+    const SL = seasonsOf(it.show);
+    const sSel = h('select', {}, h('option', { value: '' }, '– automaticky –'), ...[...SL].sort((a, b) => a.num - b.num).map((x) => h('option', { value: x.num, selected: Number(o.s) === x.num }, seasonName(x))));
     const eSel = h('select', {});
-    const fillE = () => { const x = seasons.find((q) => q.num === Number(sSel.value)); eSel.innerHTML = ''; eSel.append(h('option', { value: '' }, '–')); if (x) x.eps.forEach((ep, i) => eSel.append(h('option', { value: i + 1, selected: Number(o.e) === i + 1 }, `${i + 1}. ${ep}`))); };
+    const fillE = () => { const x = SL.find((q) => q.num === Number(sSel.value)); eSel.innerHTML = ''; eSel.append(h('option', { value: '' }, '–')); if (x) x.eps.forEach((ep, i) => eSel.append(h('option', { value: i + 1, selected: Number(o.e) === i + 1 }, `${i + 1}. ${ep}`))); };
     sSel.addEventListener('change', () => { o.e = ''; fillE(); }); fillE();
     const tIn = h('input', { value: o.t || '', placeholder: e.name });
     dialog('Upraviť epizódu', h('div', {},
@@ -4016,9 +4024,9 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     async function classify(c) {       // library + season + episode of the presentation
       await seasonsLoad();
       const lib = h('select', {}, tree.map((l) => h('option', { value: l.name, selected: l.name === c.show }, l.name)));
-      const sSel = h('select', {}, h('option', { value: '' }, '– bez série –'), ...[...seasons].sort((a, b) => a.num - b.num).map((x) => h('option', { value: x.num, selected: Number(c.season) === x.num }, `${x.num}. séria${x.year ? ' (' + x.year + ')' : ''}`)));
-      const eSel = h('select', {}); const fillE = () => { const x = seasons.find((z) => z.num === Number(sSel.value)); eSel.innerHTML = ''; eSel.append(h('option', { value: '' }, '–')); if (x) x.eps.forEach((ep, i) => eSel.append(h('option', { value: i + 1, selected: Number(c.episode) === i + 1 }, `${i + 1}. ${ep}`))); };
-      sSel.onchange = fillE; fillE();
+      const sSel = h('select', {}); const fillS = () => { sSel.innerHTML = ''; sSel.append(h('option', { value: '' }, '– bez série –'), ...[...seasonsOf(lib.value)].sort((a, b) => a.num - b.num).map((x) => h('option', { value: x.num, selected: Number(c.season) === x.num }, `${x.num}. séria${x.year ? ' (' + x.year + ')' : ''}`))); };
+      const eSel = h('select', {}); const fillE = () => { const x = seasonsOf(lib.value).find((z) => z.num === Number(sSel.value)); eSel.innerHTML = ''; eSel.append(h('option', { value: '' }, '–')); if (x) x.eps.forEach((ep, i) => eSel.append(h('option', { value: i + 1, selected: Number(c.episode) === i + 1 }, `${i + 1}. ${ep}`))); };
+      sSel.onchange = fillE; lib.onchange = () => { fillS(); fillE(); }; fillS(); fillE();
       dialog('Zaradiť prezentáciu', h('div', {}, h('p', {}, h('b', {}, c.title || c.name)),
         h('div', { class: 'grid2' }, h('label', {}, 'Knižnica'), lib, h('label', {}, 'Séria'), sSel, h('label', {}, 'Epizóda'), eSel),
         h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: async () => {
@@ -4113,7 +4121,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       const groups = new Map();
       for (const x of items) { const sn = seasonOf(x); const k = sn ? sn.id : '-'; if (!groups.has(k)) groups.set(k, { s: sn, items: [] }); groups.get(k).items.push(x); }
       for (const g of [...groups.values()].sort((a, b) => (b.s ? b.s.num : -1) - (a.s ? a.s.num : -1))) {
-        if (seasons.length) list.append(h('div', { class: 'arc-grp' }, h('b', {}, g.s ? (g.s.year ? g.s.year + ' · ' : '') + g.s.num + '. séria' : 'Nezatriedené'), h('small', {}, String(g.items.length))));
+        if (allSeasons().length) list.append(h('div', { class: 'arc-grp' }, h('b', {}, g.s ? (g.s.year ? g.s.year + ' · ' : '') + g.s.num + '. séria' : 'Nezatriedené'), h('small', {}, String(g.items.length))));
         for (const x of g.items) {
           const p = () => RD.normalize(JSON.stringify(x.p));
           list.append(h('div', { class: 'arc-card darc-card' },
@@ -4378,11 +4386,11 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     pn.append(filt, list);
     const fillFilters = () => {
       // the selects were empty when the seasons had been loaded before (fillFilters ran only on the first load) → filled on every first draw
-      const L = seasons || [];
+      const L = allSeasons();
       fS.hidden = !L.length;
       const years = [...new Set(L.map((x) => x.year).concat((arcItems || []).map((it) => epInfo(it).year)).filter(Boolean).map(String))].sort().reverse();
       fY.innerHTML = ''; fY.append(h('option', { value: '' }, 'Všetky roky'), ...years.map((y) => h('option', { value: y, selected: y === arcYear }, y)));
-      fS.innerHTML = ''; fS.append(h('option', { value: '' }, 'Všetky série'), ...[...L].sort((a, b) => b.num - a.num).map((x) => h('option', { value: x.id, selected: x.id === arcSeason }, seasonName(x))), h('option', { value: '-', selected: arcSeason === '-' }, 'Nezatriedené'));
+      fS.innerHTML = ''; fS.append(h('option', { value: '' }, 'Všetky série'), ...[...L].sort((a, b) => b.num - a.num).map((x) => h('option', { value: x.id, selected: x.id === arcSeason }, (seasonLib(x) ? seasonLib(x) + ': ' : '') + seasonName(x))), h('option', { value: '-', selected: arcSeason === '-' }, 'Nezatriedené'));
     };
     const draw = async () => {
       if (!seasons) await seasonsLoad();
@@ -4421,10 +4429,12 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
         const sNum = (x) => (x.s ? x.s.num : x.e.sn);
         const yr = (x) => (x.s || x.e.sn || arcSort === 'year' ? x.e.year : '') || '';
         const rest = shown.filter((x) => (arcSort === 'season' ? !sNum(x) : !x.e.year)), main = shown.filter((x) => !rest.includes(x));
-        main.sort((a, b) => dir * (yr(a).localeCompare(yr(b)) || sNum(a) - sNum(b) || a.e.epn - b.e.epn) || byName(a, b));
-        let lastY = null, lastS = null;
+        const lk = (x) => (serIsDef(x.it.show) ? '' : serKey(x.it.show));      // each library with its own list has its own block
+        main.sort((a, b) => lk(a).localeCompare(lk(b)) || dir * (yr(a).localeCompare(yr(b)) || sNum(a) - sNum(b) || a.e.epn - b.e.epn) || byName(a, b));
+        let lastY = null, lastS = null, lastL = '';
         for (const x of main) {
           const y = yr(x);
+          if (lk(x) !== lastL) { lastL = lk(x); lastY = null; lastS = null; if (lastL) list.append(h('div', { class: 'arc-year' }, h('b', {}, lastL))); }
           if (y !== lastY) { list.append(h('div', { class: 'arc-year' }, h('b', {}, y || 'Bez roku'))); lastY = y; lastS = null; }
           if (arcSort === 'season' && sNum(x) !== lastS) { const n = sNum(x); list.append(h('div', { class: 'arc-grp' }, h('b', {}, n + '. séria'), h('small', {}, String(main.filter((q) => sNum(q) === n && yr(q) === y).length)))); lastS = n; }
           list.append(arcCard(x.it, x));
@@ -4916,11 +4926,15 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     return card;
   }
   // seasons (série) – the archive is grouped by year and season
+  let serSel = '';      // library whose list is edited in Nastavenia ('' = NA NOŽE)
   function seasonsCard() {
     const card = h('div', { class: 'card' });
+    let libNames = [];
+    const cur = () => (serSel ? serLists[serKey(serSel)] || (serLists[serSel] = []) : seasons);
     const draw = () => {
       card.innerHTML = '';
-      const L = [...seasons].sort((a, b) => b.num - a.num);
+      const seasonsX = cur();
+      const L = [...seasonsX].sort((a, b) => b.num - a.num);
       const rows = h('div', { class: 'dlist' });
       for (const x of L) rows.append(h('div', { class: 'season-row' },
         h('b', {}, `${x.num}. séria`),
@@ -4931,17 +4945,21 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
           dialog(`${x.num}. séria – epizódy`, h('div', {}, h('p', { class: 'note-s' }, 'Jedna epizóda na riadok, napr. „Reštaurácia u Lipy (Mesto)“. Scenár sa zaradí, keď jeho názov obsahuje názov podniku.'), ta,
             h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: async () => { x.eps = ta.value.split('\n').map((t) => t.trim()).filter(Boolean); await seasonsSave(); closeDialog(); openSettings(); } }, 'Uložiť'), h('button', { onclick: () => { closeDialog(); openSettings(); } }, 'Zrušiť'))));
         } }, 'Epizódy…'),
-        h('button', { class: 'ib', title: 'Odstrániť sériu', onclick: async () => { seasons.splice(seasons.indexOf(x), 1); await seasonsSave(); draw(); } }, ico('x'))));
+        h('button', { class: 'ib', title: 'Odstrániť sériu', onclick: async () => { seasonsX.splice(seasonsX.indexOf(x), 1); await seasonsSave(); draw(); } }, ico('x'))));
       if (!L.length) rows.append(h('p', { class: 'note-s' }, 'Zatiaľ žiadne série – archív sa zobrazuje bez delenia.'));
+      const names = [...new Set(['NA NOŽE', ...libNames, ...Object.keys(serLists)])];
+      const libSel = h('select', { title: 'Knižnica, ktorej zoznam sérií a epizód upravujete', onchange: (e) => { serSel = serIsDef(e.target.value) ? '' : e.target.value; draw(); } },
+        names.map((n) => h('option', { value: n, selected: serSel ? n === serKey(serSel) : n === 'NA NOŽE' }, n)));
       card.append(h('h3', {}, 'Série a roky (archív)'),
-        h('p', { class: 'note-s' }, 'Archív relácií sa delí podľa rokov a sérií NA NOŽE. Scenár sa zaradí podľa poľa Séria (Úvod a hlavička), inak podľa názvu podniku v zozname epizód; ostatné scenáre NA NOŽE patria do najnovšej série. HOTEL SK a iné relácie sú Nezatriedené.'),
+        h('p', { class: 'note-s' }, 'Každá knižnica má vlastný zoznam sérií a epizód – vyberte ju nižšie. Archív sa delí podľa rokov a sérií. Scenár sa zaradí podľa poľa Séria a Epizóda (názov sa potom berie presne zo zoznamu), inak podľa názvu podniku v zozname; ostatné scenáre knižnice so zoznamom patria do najnovšej série. Knižnica bez zoznamu je Nezatriedené.'),
+        h('div', { class: 'grid2', style: 'margin-bottom:8px' }, h('label', {}, 'Knižnica'), libSel),
         rows,
         h('div', { class: 'btns', style: 'margin-top:8px' },
           h('button', { onclick: async () => {
             const n = L.length ? L[0].num + 1 : 1, y = String(new Date().getFullYear());
             const r = await ask('Nová séria', [{ label: 'Číslo série', value: String(n) }, { label: 'Rok', value: y }]); if (!r) { openSettings(); return; }
             const num = parseInt(r[0], 10); if (!num) { openSettings(); return; }
-            if (!seasons.some((x) => x.num === num)) seasons.push({ id: RD.rid('s'), num, year: r[1].trim(), eps: [] });
+            if (!cur().some((x) => x.num === num)) cur().push({ id: RD.rid('s'), num, year: r[1].trim(), eps: [] });
             await seasonsSave(); openSettings();
           } }, ico('plus', 'Pridať sériu')),
           h('button', { title: 'Vložte zoznam sérií a epizód (napr. skopírovaný z tabuľky)', onclick: () => {
@@ -4949,14 +4967,14 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
             dialog('Vložiť zoznam sérií', h('div', {}, h('p', { class: 'note-s' }, 'Riadok „1. séria (2023)“ začína sériu, pod ním epizódy (jedna na riadok). Dajú sa vložiť aj riadky skopírované z tabuľky (číslo, číslo, názov, réžia, premiéra) – vezme sa názov. Rovnaká séria sa nahradí.'), ta,
               h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: async () => {
                 const got = parseSeasons(ta.value); if (!got.length) { toast('Nenašiel som žiadny riadok „N. séria (rok)“.'); return; }
-                for (const g of got) { const o = seasons.find((x) => x.num === g.num); if (o) { o.year = g.year || o.year; o.eps = g.eps; } else seasons.push(Object.assign({ id: RD.rid('s') }, g)); }
+                for (const g of got) { const o = cur().find((x) => x.num === g.num); if (o) { o.year = g.year || o.year; o.eps = g.eps; } else cur().push(Object.assign({ id: RD.rid('s') }, g)); }
                 await seasonsSave(); closeDialog(); toast(`Uložené: ${got.length} sérií, ${got.reduce((a, g) => a + g.eps.length, 0)} epizód.`); arcItems = null; openSettings();
               } }, 'Uložiť'), h('button', { onclick: () => { closeDialog(); openSettings(); } }, 'Zrušiť'))));
           } }, ico('import', 'Vložiť zoznam…'))));
       icons(card);
     };
     card.append(h('p', { class: 'note-s' }, 'Načítavam…'));
-    seasonsLoad().then(draw);
+    seasonsLoad().then(async () => { try { if (Host.libTree) libNames = (await Host.libTree()).filter((x) => !x.archive).map((x) => x.name); } catch (_) {} draw(); });
     return card;
   }
   // Upratať: first the list of what will happen, then one click
