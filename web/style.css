@@ -1050,3 +1050,11 @@ body.noscen #btnCheck, body.noscen #btnShare, body.noscen #btnPreview, body.nosc
 .wz-dots{display:flex;gap:6px;margin-bottom:10px}.wz-dots i{width:22px;height:4px;border-radius:2px;background:rgba(128,128,128,.3)}.wz-dots i.on{background:var(--acc)}
 .wz-card{display:flex;gap:12px;align-items:flex-start;text-align:left;width:100%;padding:12px;margin:0 0 8px;border-radius:12px;white-space:normal}
 .wz-card .wl-t p{margin:2px 0 0}
+
+/* ťahanie kariet na knižnice */
+.ldrop{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0 10px;padding:8px 10px;border:1px dashed rgba(128,128,128,.4);border-radius:10px}
+.ldrop small{width:100%;color:var(--mut);margin-bottom:2px}
+.ldchip{padding:4px 10px;border-radius:999px;background:var(--hover,rgba(128,128,128,.12));font-size:12px;font-weight:600}
+.ldchip.drop-on,.proj-libs .sv.drop-on{outline:2px solid var(--acc);background:var(--acc-s)}
+.dragging{opacity:.5}
+body.dragcard .ldrop{border-color:var(--acc)}

@@ -1,10 +1,10 @@
 {
-  "version": "1.4.87",
-  "notes": "Prvé spustenie: sprievodca nastavením úložiska (Nextcloud s automatickým stiahnutím knižníc z existujúceho RUNDOWN APPS, aplikácia Nextcloud, iCloud alebo iba tento počítač) – ukáže sa raz novému používateľovi, znova z Nastavení › Pomoc. Casting: Prehliadač prezentácií je prvá položka menu, oddelená od ostatných.",
+  "version": "1.4.88",
+  "notes": "Prehliadač prezentácií: kliknutie na knižnicu prepne aj hlavnú knižnicu a nová/importovaná prezentácia ide presne do nej; prezentáciu možno presunúť do inej knižnice ťahaním myšou na knižnicu vľavo. Ťahanie na knižnice aj v archíve scenárov a v archíve dispozícií.",
   "ios": {
-    "version": "1.4.87",
-    "build": 101,
+    "version": "1.4.88",
+    "build": 102,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Prvé spustenie: sprievodca nastavením úložiska (Nextcloud s automatickým stiahnutím knižníc z existujúceho RUNDOWN APPS, aplikácia Nextcloud, iCloud alebo iba tento počítač) – ukáže sa raz novému používateľovi, znova z Nastavení › Pomoc. Casting: Prehliadač prezentácií je prvá položka menu, oddelená od ostatných."
+    "notes": "Prehliadač prezentácií: kliknutie na knižnicu prepne aj hlavnú knižnicu a nová/importovaná prezentácia ide presne do nej; prezentáciu možno presunúť do inej knižnice ťahaním myšou na knižnicu vľavo. Ťahanie na knižnice aj v archíve scenárov a v archíve dispozícií."
   }
 }

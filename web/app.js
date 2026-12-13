@@ -571,7 +571,7 @@
         // the PDF gets its own scenario with its own folder (RUNDOWN APPS › knižnica › názov) – ready for writing; the chosen home folder (Nextcloud) stays the folder of all its files
         const guess = file.name.replace(/\.pdf$/i, '').replace(/[_]+/g, ' ').replace(/\s+/g, ' ').trim() || 'Nová prezentácia';
         const blank = !doc.days.some((d) => d.blocks.length) && !(doc.pres && doc.pres.m) && (!doc.title || /^(n[áa]zov|bez n|nov)/i.test(doc.title.trim()));
-        if (!blank && Host.newHere) { const show = String(doc.show || localStorage.getItem('rd.lib') || ''); clearTimeout(saveT); if (dirty) await save(); await Host.newHere(); start({ text: '', isNew: true, show }); dialog(T, box); }
+        if (!blank && Host.newHere) { const show = String((view === 'presbrowser' && presSel) || actLib() || doc.show || ''); clearTimeout(saveT); if (dirty) await save(); await Host.newHere(); start({ text: '', isNew: true, show }); dialog(T, box); }
         if (!doc.title || /^(n[áa]zov|bez n|nov)/i.test(doc.title.trim())) doc.title = guess;
         if (home && ncUserMode()) { doc.nextcloud.dir = home; }
         const lib = await window.RDImport.loadPdfjs();
@@ -4390,6 +4390,18 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
   // ---------- browser of presentations (separate from the scenario browser): libraries on the left, presentations of the library on the right ----------
   // a presentation = <knižnica>/CASTING/<podnik>.presentation.json (saved automatically with the scenario, by the PDF import, by the import of a scenario)
   let presSel = '', presQuery = '';
+  // drag & drop of cards (presentations, archived scenarios, archived dispozície) onto libraries: payload lives here, the strip of library chips is the drop target
+  let dragAny = null;
+  const dragCard = (el, payload) => { el.draggable = true; el.addEventListener('dragstart', (e) => { dragAny = payload; e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', payload.label || ''); } catch (_) {} el.classList.add('dragging'); document.body.classList.add('dragcard'); }); el.addEventListener('dragend', () => { dragAny = null; el.classList.remove('dragging'); document.body.classList.remove('dragcard'); }); };
+  async function libDropStrip(kind, onDrop, hint) {
+    let tree = []; try { tree = (await Host.libTree()).filter((x) => !x.archive); } catch (_) {}
+    const strip = h('div', { class: 'ldrop' }, h('small', {}, hint));
+    for (const l of tree) strip.append(h('span', { class: 'ldchip',
+      ondragover: (e) => { if (dragAny && dragAny.kind === kind) { e.preventDefault(); e.currentTarget.classList.add('drop-on'); } },
+      ondragleave: (e) => e.currentTarget.classList.remove('drop-on'),
+      ondrop: (e) => { e.preventDefault(); e.currentTarget.classList.remove('drop-on'); const d = dragAny; dragAny = null; if (d && d.kind === kind) onDrop(d, l.name); } }, l.name));
+    return strip;
+  }
   const openPresBrowser = () => go('presbrowser');
   function viewPresBrowser() {
     const page = h('div', { class: 'page proj' });
@@ -4399,9 +4411,17 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     const epLabel = (c) => (c.season || c.episode ? `S${String(c.season || '').padStart(2, '0')}E${String(c.episode || '').padStart(2, '0')}` : '');
     const drawLibs = () => {
       libs.innerHTML = '';
-      for (const l of tree) libs.append(h('button', { class: 'sv' + (l.name === presSel ? ' on' : ''), onclick: () => { presSel = l.name; drawLibs(); drawFiles(); } },
+      for (const l of tree) libs.append(h('button', { class: 'sv' + (l.name === presSel ? ' on' : ''), title: 'Zobraziť prezentácie knižnice – prepne aj hlavnú knižnicu; prezentáciu sem môžete pretiahnuť myšou',
+        ondragover: (e) => { if (dragAny && dragAny.kind === 'pres') { e.preventDefault(); e.currentTarget.classList.add('drop-on'); } },
+        ondragleave: (e) => e.currentTarget.classList.remove('drop-on'),
+        ondrop: (e) => { e.preventDefault(); e.currentTarget.classList.remove('drop-on'); const d = dragAny; dragAny = null; if (d && d.kind === 'pres') moveTo(d.c, l.name); },
+        onclick: async () => { presSel = l.name; drawLibs(); drawFiles(); await switchLib(l.name); } },
         l.meta && l.meta.logo ? h('img', { src: l.meta.logo, alt: '' }) : h('i', { class: 'lsd', style: `background:${(l.meta && l.meta.color) || '#888'}` }), h('span', { class: 'lib-n' }, l.name), h('small', {}, String(all.filter((c) => c.show === l.name).length))));
       icons(libs);
+    };
+    const moveTo = async (c, show) => {
+      if (!show || !Host.castingMove || String(show).toLowerCase() === String(c.show || '').toLowerCase()) return;
+      try { await Host.castingMove({ path: c.path, show }); toast(`Prezentácia „${c.title || c.name}“ je v knižnici ${show}.`); await load(); } catch (e) { toast(e.message); }
     };
     async function openOne(c) {
       try {
@@ -4436,12 +4456,12 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       files.innerHTML = '';
       const rows = all.filter((c) => c.show === presSel && (!presQuery || (c.title + ' ' + c.name).toLowerCase().includes(presQuery.toLowerCase())));
       if (!rows.length) files.append(h('div', { class: 'empty' }, all.some((c) => c.show === presSel) ? 'Nič sa nenašlo.' : 'Táto knižnica nemá prezentácie – vytvorte novú alebo importujte PDF.'));
-      for (const c of rows) files.append(h('div', { class: 'proj-card', onclick: () => openOne(c) },
+      for (const c of rows) files.append(((el) => { if (Host.castingMove) dragCard(el, { kind: 'pres', c, label: c.title || c.name }); return el; })(h('div', { class: 'proj-card', title: Host.castingMove ? 'Potiahnite na knižnicu vľavo – presunie sa do nej' : '', onclick: () => openOne(c) },
         h('div', { class: 'pc-ep' }, epLabel(c)),
         h('div', { class: 'pc-t' }, h('b', {}, c.title || c.name), h('small', {}, `${c.slides} snímok · ${c.people} postáv · ${new Date(c.mtime).toLocaleDateString('sk-SK')}`)),
         h('button', { onclick: (e) => { e.stopPropagation(); openOne(c); } }, 'Otvoriť'),
         Host.castingMeta ? h('button', { class: 'ib pc-arc', title: 'Zaradiť – knižnica, séria, epizóda', onclick: (e) => { e.stopPropagation(); classify(c); } }, ico('move')) : null,
-        Host.castingDelete ? h('button', { class: 'ib pc-del', title: 'Vymazať prezentáciu (Kôš) – scenár ostane', onclick: async (e) => { e.stopPropagation(); if (!confirm(`Vymazať prezentáciu „${c.title || c.name}“? Scenár ostane.`)) return; try { await Host.castingDelete({ path: c.path }); await load(); } catch (er) { toast(er.message); } } }, ico('trash')) : null));
+        Host.castingDelete ? h('button', { class: 'ib pc-del', title: 'Vymazať prezentáciu (Kôš) – scenár ostane', onclick: async (e) => { e.stopPropagation(); if (!confirm(`Vymazať prezentáciu „${c.title || c.name}“? Scenár ostane.`)) return; try { await Host.castingDelete({ path: c.path }); await load(); } catch (er) { toast(er.message); } } }, ico('trash')) : null)));
       icons(files);
     };
     async function load() {
@@ -4463,7 +4483,8 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
   }
   // Casting › Nová prezentácia: založí nový scenár (začiatok: názov podniku, miesto, prezentácia) – scenár sa dá potom rozpísať
   async function newPresentation() {
-    const show = String(doc.show || localStorage.getItem('rd.lib') || '').trim(); if (!show) { toast('Najprv vyberte knižnicu (vľavo hore).'); return; }
+    const show = String((view === 'presbrowser' && presSel) || actLib() || doc.show || '').trim(); if (!show) { toast('Najprv vyberte knižnicu (vľavo hore).'); return; }
+    if (libKey(show) !== libKey(actLib())) await switchLib(show);
     const r = await ask('Nová prezentácia', [{ label: 'Názov podniku (reštaurácie)', ph: 'napr. Reštaurácia Pri piecke' }]); if (!r || !r[0].trim()) return;
     clearTimeout(saveT); if (dirty) await save();
     if (Host.newHere) await Host.newHere();
@@ -4520,7 +4541,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
         if (allSeasons().length) list.append(h('div', { class: 'arc-grp' }, h('b', {}, g.s ? (g.s.year ? g.s.year + ' · ' : '') + g.s.num + '. séria' : 'Nezatriedené'), h('small', {}, String(g.items.length))));
         for (const x of g.items) {
           const p = () => RD.normalize(JSON.stringify(x.p));
-          list.append(h('div', { class: 'arc-card darc-card' },
+          list.append(((el) => { dragCard(el, { kind: 'dispo', x, label: x.title || '' }); return el; })(h('div', { class: 'arc-card darc-card' },
             h('div', { class: 'arc-top' }, (() => { const e = epInfo(x); return h('div', { class: 'arc-t' }, h('small', {}, [x.show, e.place].filter(Boolean).join(' · ')), h('b', {}, (e.name || 'Bez názvu') + (e.code ? ` (${e.code})` : ''))); })(),
               h('div', { class: 'arc-m' }, `${(x.p.dispo && x.p.dispo.days || []).length} dní · ${(x.p.dispo && x.p.dispo.crew || []).length} ľudí v štábe`, h('small', {}, 'archivované ' + new Date(x.at).toLocaleDateString('sk-SK')))),
             h('div', { class: 'btns arc-acts' },
@@ -4534,11 +4555,15 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
                 for (const k of ['client', 'placeName', 'placeAddr']) if (!D[k] && src[k]) { D[k] = src[k]; n++; }
                 snapshot(); dcommit(); closeDialog(); if (view === 'dispo') renderMain(); toast(n ? `Prevzaté: ${n} položiek.` : 'Všetko už v dispozíciách je.', n ? { label: 'Vrátiť', fn: undo } : null);
               } }, ico('copy', 'Prevziať štáb a autá')),
-              h('button', { class: 'ib', title: 'Odstrániť z archívu dispozícií', onclick: async () => { const all = await darcLoad(); await darcSave(all.filter((y) => y.id !== x.id)); draw(); } }, ico('trash')))));
+              h('button', { class: 'ib', title: 'Odstrániť z archívu dispozícií', onclick: async () => { const all = await darcLoad(); await darcSave(all.filter((y) => y.id !== x.id)); draw(); } }, ico('trash'))))));
         }
       }
       icons(list);
     };
+    if (Host.libTree) body.append(await libDropStrip('dispo', async (d, lib) => {
+      const all = await darcLoad(), i = all.findIndex((y) => y.id === d.x.id); if (i < 0) return;
+      all[i].show = lib; all[i].p = Object.assign({}, all[i].p, { show: lib }); await darcSave(all); toast(`Dispozície „${d.x.title || ''}“ sú v knižnici ${lib}.`); draw();
+    }, 'Dispozície pretiahnite na knižnicu, do ktorej patria:'));
     body.append(h('div', { class: 'arc-tools' },
       h('button', { class: 'pri', title: 'Uloží dispozície otvoreného scenára do archívu (nahradí jeho staršiu verziu v archíve)', onclick: async () => { if (await archiveDispo(doc)) draw(); } }, ico('archive', 'Archivovať tieto dispozície')),
       h('input', { type: 'search', placeholder: 'Hľadať reláciu alebo názov…', oninput: (e) => { q = e.target.value; draw(); } })), list);
@@ -4769,6 +4794,9 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       h('button', { class: 'ib', title: 'Zavrieť archív', onclick: () => toggleArc(false) }, ico('x')));
     pn.append(head);
     if (arcShow) { pn.append(await arcPreview(arcShow)); icons(pn); return; }
+    if (Host.scenarioSetShow && Host.libTree) pn.append(await libDropStrip('arc', async (d, lib) => {
+      try { await Host.scenarioSetShow({ path: d.it.path, show: lib }); toast(`„${d.it.title || d.it.name}“ je v knižnici ${lib} (mimo archívu).`); arcItems = null; libRefresh(); renderArc(); } catch (e) { toast(e.message); }
+    }, 'Scenár z archívu pretiahnite na knižnicu – vráti sa do nej:'));
     let qT = null;
     const q = h('input', { type: 'search', placeholder: 'Hľadať – napr. futbal, kotlík, Rajo, reštaurácia…', value: arcQuery, oninput: (e) => { arcQuery = e.target.value; arcAiHits = null; clearTimeout(qT); qT = setTimeout(draw, 200); }, onkeydown: (e) => { if (e.key === 'Enter' && e.metaKey) arcAiSearch(draw); } });
     pn.append(h('div', { class: 'arc-tools' },
@@ -4888,6 +4916,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
   function arcCard(it, m) {
     const scenes = it.days.reduce((a, d) => a + d.scenes, 0);
     const card = h('div', { class: 'arc-card' });
+    if (Host.scenarioSetShow && Host.libTree && it.path) dragCard(card, { kind: 'arc', it, label: it.title || it.name || '' });
     const a = annOf(it);
     const body = h('div', { class: 'arc-days' });
     const fill = () => {
