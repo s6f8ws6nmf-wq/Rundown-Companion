@@ -258,6 +258,7 @@
   function setMod(k) {
     mod = k; keepMod();
     if (k !== 'arc' && document.body.classList.contains('arc-on')) toggleArc(false);
+    if (k === 'arc' && !document.body.classList.contains('arc-on') && $('arcPanel')) { toggleArc(true); return; }      // the Archív module = the archive on the whole page
     if (k === 'cast' && view !== 'people') return go('people');
     if (k === 'prod' && view !== 'dispo' && view !== 'lists') return go('dispo');
     if (k === 'scen' && modOf(view) !== 'scen') return go('all');
@@ -278,6 +279,7 @@
       box.append(h('button', { class: 'sv' + (view === 'people' ? ' on' : ''), title: 'Postavy tohto scenára – ukladajú sa do adresára postáv', onclick: () => go('people') }, ico('user', `Postavy (${doc.people.length})`)));
       box.append(h('button', { class: 'sv' + (view === 'venue' ? ' on' : ''), title: 'Základné údaje o podniku – počet miest, zamestnanci, poznámky', onclick: () => go('venue') }, ico('box', 'Údaje o podniku')));
       box.append(h('button', { class: 'sv' + (view === 'pres' ? ' on' : ''), title: 'Castingová prezentácia – snímky 16:9, PDF do 10 MB', onclick: () => go('pres') }, ico('photo', 'Prezentácia')));
+      box.append(h('button', { class: 'sv', title: 'Zoznam všetkých prezentácií vo všetkých knižniciach – otvoriť, importovať PDF, vymazať', onclick: openPresBrowser }, ico('list', 'Prezentácie – zoznam')));
       box.append(h('button', { class: 'sv', title: 'Nový podnik: založí prezentáciu aj začiatok scenára', onclick: newPresentation }, ico('plus', 'Nová prezentácia')));
       const sl = presOf().slides;
       if (sl.length) box.append(h('div', { class: 'souts' }, sl.map((x, i) => h('div', { class: 'so', title: x.title, onclick: () => { go('pres'); setTimeout(() => { const el = document.getElementById('sl-' + x.id); if (el) { el.scrollIntoView({ block: 'start' }); el.classList.add('flash'); } }, 60); } },
@@ -561,7 +563,7 @@
         }
         const replace = P.slides.length && confirm(`Nahradiť doterajšie snímky (${P.slides.length}) importovanou prezentáciou?\n\nOK = nahradiť (doterajšie sa dajú vrátiť cez ⌘Z)\nZrušiť = pridať nové na koniec`);
         if (replace) P.slides.length = 0;
-        P.slides.push(...made); pcommit(); go('pres');
+        P.slides.push(...made); pcommit(); castingSoon(); go('pres');
         toast(`Prezentácia „${file.name}“: ${made.length} snímok, ${nPh} fotiek${home ? ' – uložené v ' + home : ''}.`);
       } catch (e) { toast('Import prezentácie zlyhal: ' + e.message); }
     });
@@ -601,6 +603,7 @@
       h('div', { class: 'cbar-t' }, h('h3', {}, 'Castingová prezentácia'), h('p', { class: 'note-s' }, 'Snímky 16:9 ako castingové PDF – postavy sa berú z Postáv v scenári (fotka, vek, rola, popis, videá). Farba = farba prezentácií knižnice.')),
       h('div', { class: 'btns' },
         h('button', { onclick: () => presPreview() }, ico('eye', 'Náhľad')),
+        Host.castingList ? h('button', { title: 'Zoznam všetkých prezentácií vo všetkých knižniciach', onclick: openPresBrowser }, ico('list', 'Prezentácie – zoznam')) : null,
         h('button', { class: 'pri', onclick: presExport }, ico('export', 'PDF do 10 MB'))),
       h('div', { style: 'flex-basis:100%;margin-top:8px' }, h('div', { class: 'note-s', style: 'margin-bottom:4px' }, 'Preložiť prezentáciu pri exporte do jazyka (AI – kľúč v Nastaveniach › AI); nechajte prázdne pre pôvodný jazyk'), langField(() => presLang, (v) => { presLang = v; }))),
       h('div', { class: 'card' }, h('div', { class: 'grid2' }, h('label', {}, 'Riadok nad názvom'), sub)));
@@ -3836,8 +3839,21 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
   let libSel = '', projQuery = '';
   const arcLibs = new Set(), safeLib = (s) => String(s || '').trim() || 'Bez relácie';
   function trashScenario(it) {
-    dialog('Vymazať scenár?', h('div', {}, h('p', {}, `„${it.title || it.name}“ sa presunie do Koša${WIN ? '' : ' na Macu'}. Odtiaľ ho môžete vrátiť; s Nextcloud synchronizáciou sa zmaže aj tam (do koša Nextcloudu).`),
-      h('div', { class: 'btns' }, h('button', { class: 'pri danger', onclick: async () => { closeDialog(); try { await Host.trashScenario({ path: it.path }); toast('Scenár je v Koši.'); renderMain(); } catch (e) { toast(e.message); } } }, ico('trash', 'Vymazať')),
+    const open = !!(it.current || it.cur || (it.id && it.id === doc.id));
+    dialog('Vymazať scenár?', h('div', {},
+      open ? h('p', { class: 'err' }, 'POZOR: tento scenár je práve otvorený. Ak ho vymažete, okno sa prepne na zoznam knižníc a neuložené zmeny sa stratia.') : null,
+      h('p', {}, `„${it.title || it.name}“ sa presunie do Koša${WIN ? '' : ' na Macu'}. Odtiaľ ho môžete vrátiť; s Nextcloud synchronizáciou sa zmaže aj tam (do koša Nextcloudu).`),
+      h('div', { class: 'btns' }, h('button', { class: 'pri danger', onclick: async () => {
+        closeDialog();
+        try {
+          if (open) { clearTimeout(saveT); dirty = false; }
+          await Host.trashScenario({ path: it.path, force: true });
+          toast('Scenár je v Koši.'); arcItems = null;
+          if (open) { start({ text: '', isNew: true, browse: true }); return; }
+          if (document.body.classList.contains('arc-on')) renderArc();
+          if (view === 'projects') renderMain();
+        } catch (e) { toast(e.message); }
+      } }, ico('trash', 'Vymazať')),
         h('button', { onclick: closeDialog }, 'Zrušiť'))));
   }
   // archive a scenario: Mac/Windows move the file to Archív/<RELÁCIA> (leaves the library, stays in the archive panel);
@@ -3895,6 +3911,44 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
         h('div', { class: 'mv-libs', style: 'display:grid;gap:6px' }, rows), h('div', { class: 'btns' }, h('button', { onclick: () => { closeDialog(); done(false); } }, 'Bez prezentácie'))));
       icons($('dlgBody'));
     });
+  }
+  // browser of presentations: everything in <knižnica>/CASTING of all libraries (a presentation is saved there automatically with its scenario / on import)
+  async function openPresBrowser() {
+    if (!Host.castingList || !Host.libTree) { toast('Zoznam prezentácií funguje v aplikácii pre Mac a Windows.'); return; }
+    const body = h('div', {}); let q = '';
+    const box = h('div', { class: 'mv-libs', style: 'display:grid;gap:6px;max-height:60vh;overflow:auto' });
+    let all = [], tree = [];
+    const draw = () => {
+      box.innerHTML = '';
+      const f = (x) => RD.fold ? RD.fold(x) : String(x || '').toLowerCase();
+      const rows = all.filter((c) => !q || String(c.title + ' ' + c.name + ' ' + c.show).toLowerCase().includes(q.toLowerCase()));
+      if (!rows.length) box.append(h('p', { class: 'note-s' }, all.length ? 'Nič sa nenašlo.' : 'Zatiaľ žiadne prezentácie – vytvoria sa pri písaní prezentácie, pri importe PDF alebo pri importe scenára s prezentáciou.'));
+      for (const c of rows) box.append(h('div', { class: 'proj-card', style: 'margin-bottom:0' },
+        h('div', { class: 'pc-t' }, h('b', {}, c.title || c.name), h('small', {}, `${c.show} · ${c.slides} snímok · ${c.people} postáv · ${new Date(c.mtime).toLocaleDateString('sk-SK')}`)),
+        h('button', { class: 'pri', onclick: () => openPresentation(c) }, 'Otvoriť'),
+        Host.castingDelete ? h('button', { class: 'ib pc-del', title: 'Vymazať prezentáciu (Kôš)', onclick: async () => { if (!confirm(`Vymazať prezentáciu „${c.title || c.name}“? Scenár ostane.`)) return; try { await Host.castingDelete({ path: c.path }); all = all.filter((x) => x !== c); draw(); } catch (e) { toast(e.message); } } }, ico('trash')) : null));
+      icons(box);
+    };
+    const search = h('input', { type: 'search', placeholder: 'Hľadať prezentáciu…', style: 'width:100%', oninput: (e) => { q = e.target.value; draw(); } });
+    body.append(search, box, h('div', { class: 'btns' }, h('button', { onclick: () => { closeDialog(); presImportPdf(); } }, ico('import', 'Importovať prezentáciu (PDF)')), h('button', { onclick: closeDialog }, 'Zavrieť')));
+    dialog('Prezentácie', body, true); icons($('dlgBody'));
+    box.append(h('p', { class: 'note-s' }, 'Načítavam…'));
+    try { tree = (await Host.libTree()).filter((x) => !x.archive); for (const l of tree) { const li = await Host.castingList({ show: l.name }); all.push(...li.map((c) => Object.assign({ show: l.name }, c))); } all.sort((a, b) => b.mtime - a.mtime); } catch (e) { toast(e.message); }
+    draw();
+    async function openPresentation(c) {
+      try {
+        const j = JSON.parse(await Host.castingRead({ path: c.path }));
+        const own = tree.flatMap((l) => l.files || []).find((x) => j.id && x.id === j.id);
+        closeDialog();
+        if (own) { openScenario(own); return; }       // the scenario of this presentation exists – open it
+        clearTimeout(saveT); if (dirty) await save();
+        if (Host.newHere) await Host.newHere();
+        start({ text: '', isNew: true, show: c.show });
+        doc.title = j.title || c.name; if (j.place) doc.place = j.place; if (j.venue) doc.venue = j.venue; if (j.season) doc.season = j.season; if (j.episode) doc.episode = j.episode;
+        if (Array.isArray(j.people)) doc.people = j.people; if (j.pres) doc.pres = j.pres; if (j.presColor) doc.presColor = j.presColor;
+        commit(doc); setMod('cast'); go('pres'); toast(`Prezentácia „${doc.title}“ je otvorená (založil sa scenár).`);
+      } catch (e) { toast('Prezentáciu sa nepodarilo otvoriť: ' + e.message); }
+    }
   }
   // Casting › Nová prezentácia: založí nový scenár (začiatok: názov podniku, miesto, prezentácia) – scenár sa dá potom rozpísať
   async function newPresentation() {
@@ -4093,7 +4147,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
         Host.versions ? h('button', { class: 'ib pc-arc', title: 'Verzie – aktuálna a staršie', onclick: (e) => { e.stopPropagation(); openVersions(it); } }, ico('clock')) : '',
         Host.archiveMove ? (l.archive ? h('button', { class: 'ib pc-arc', title: 'Vrátiť z archívu do knižnice relácie', onclick: (e) => { e.stopPropagation(); restoreScenario(it); } }, ico('up'))
           : h('button', { class: 'ib pc-arc', title: 'Archivovať – scenár sa presunie do archívu (zmizne z knižnice, ostane v Archíve relácií; dá sa vrátiť)', onclick: (e) => { e.stopPropagation(); archiveScenario(it); } }, ico('archive'))) : '',
-        Host.trashScenario ? h('button', { class: 'ib pc-del', title: it.current ? 'Otvorený scenár sa nedá vymazať – najprv otvorte iný alebo prejdite do Knižníc' : 'Vymazať scenár (presunie sa do Koša, odkiaľ sa dá vrátiť)', onclick: (e) => { e.stopPropagation(); if (it.current) { toast('Tento scenár je otvorený – najprv otvorte iný (alebo Knižnice a projekty z menu) a potom ho vymažte.'); return; } trashScenario(it); } }, ico('trash')) : ''));
+        Host.trashScenario ? h('button', { class: 'ib pc-del', title: it.current ? 'Vymazať scenár – je otvorený, appka sa najprv opýta' : 'Vymazať scenár (presunie sa do Koša, odkiaľ sa dá vrátiť)', onclick: (e) => { e.stopPropagation(); trashScenario(it); } }, ico('trash')) : ''));
       icons(files);
     };
     let dragIt = null;
@@ -4321,6 +4375,9 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       body,
       h('div', { class: 'btns arc-acts' },
         h('button', { class: 'pri', onclick: () => { arcShow = it; renderArc(); } }, ico('list', 'Zobraziť')),
+        Host.archiveRestore && it.archived ? h('button', { title: 'Vrátiť scenár z archívu späť do knižnice relácie', onclick: async () => { await restoreScenario(it); arcItems = null; renderArc(); } }, ico('up', 'Vrátiť do knižnice')) : null,
+        Host.archiveMove && !it.archived && it.path && !it.cur ? h('button', { title: 'Presunúť do archívu', onclick: async () => { await archiveScenario(it); renderArc(); } }, ico('archive', 'Do archívu')) : null,
+        Host.trashScenario && it.path ? h('button', { class: 'dng', title: 'Vymazať scenár (presunie sa do Koša)', onclick: () => trashScenario(it) }, ico('trash', 'Vymazať')) : null,
         it.id ? h('button', { title: 'Upraviť sériu, epizódu alebo názov (keď sa nezaradil správne)', onclick: () => arcEdit(it, () => renderArc()) }, ico('edit', 'Epizóda')) : null,
         Host.versions && it.id ? h('button', { title: 'Verzie – aktuálna a staršie (v hľadaní sa neukazujú)', onclick: () => openVersions(it) }, ico('clock', 'Verzie')) : null,
         h('button', { onclick: async () => { try { refSel.p = await archiveLoad(it); refSel.path = it.path; openClaude(curDay() ? curDay().id : ''); } catch (e) { toast(e.message); } } }, ico('spark', 'Vzor pre Clauda')),

@@ -503,6 +503,11 @@ ipcMain.handle('rd:castingSave', (e, { show, name, text }) => {
   const d = path.join(libDirOf(show), 'CASTING'); fs.mkdirSync(d, { recursive: true });
   const f = path.join(d, (safeName(name) || 'Prezentácia') + '.presentation.json'); writeAtomic(f, String(text || '')); backupSoon(); return f;
 });
+ipcMain.handle('rd:castingDelete', async (e, { path: f }) => {
+  if (!inProjects(f) || !/\.presentation\.json$/i.test(f) || !fs.existsSync(f)) throw new Error('Prezentácia sa nenašla.');
+  try { await shell.trashItem(path.resolve(f)); } catch (_) { fs.unlinkSync(f); }
+  backupSoon(); return true;
+});
 ipcMain.handle('rd:castingList', (e, { show }) => {
   const d = path.join(libDirOf(show), 'CASTING'); let out = [];
   try { out = fs.readdirSync(d).filter((n) => /\.presentation\.json$/i.test(n)).map((n) => { const f = path.join(d, n); const j = readJson(f); return { path: f, name: n.replace(/\.presentation\.json$/i, ''), title: j.title || '', mtime: fs.statSync(f).mtimeMs, slides: ((j.pres && j.pres.slides) || []).length, people: (j.people || []).length }; }); } catch (_) {}
@@ -585,11 +590,24 @@ ipcMain.handle('rd:scenarioSetShow', (e, { path: f, show }) => {
   setShowOf(file, b); return { ok: true };
 });
 // delete a scenario from the projects browser = move it to the Trash / Recycle Bin (it can be put back from there)
-ipcMain.handle('rd:trashScenario', async (e, { path: f }) => {
+ipcMain.handle('rd:trashScenario', async (e, { path: f, force }) => {
   const t = path.resolve(String(f || ''));
   if (!inProjects(t) || !/\.rundown$/i.test(t) || !fs.existsSync(t)) throw new Error('Scenár sa nenašiel.');
-  for (const st of wins.values()) if (st.file && path.resolve(st.file) === t) throw new Error('Scenár je otvorený – najprv ho zatvorte.');
-  await shell.trashItem(t);
+  const me = stOf(e);
+  for (const st of [...wins.values()]) if (st.file && path.resolve(st.file) === t) {
+    if (!force) throw new Error('Scenár je otvorený – najprv ho zatvorte.');
+    unwatch(st); st.file = null; st.isNew = true; st.touched = false;       // the open window lets go of the file (nothing is written back)
+    if (st === me) { setRep(st.win, ''); st.win.setTitle('Rundown Companion'); } else { try { st.win.close(); } catch (_) {} }
+  }
+  // a scenario folder that holds only this scenario goes to the Trash as a whole (with its attachments), otherwise only the file
+  let target = t;
+  try { if (inScenarioFolder(t) && fs.readdirSync(path.dirname(t)).filter((n) => /\.rundown$/i.test(n)).length === 1) target = path.dirname(t); } catch (_) {}
+  try { await shell.trashItem(target); }
+  catch (err) {            // Trash not available (e.g. a synced / network folder) → our own recoverable folder, nothing is lost
+    const keep = path.join(projectsDir(), L_SYS, 'KOS', vstamp(Date.now())); fs.mkdirSync(keep, { recursive: true });
+    fs.renameSync(target, path.join(keep, path.basename(target)));
+  }
+  buildMenu(); backupSoon();
   return true;
 });
 // archive a scenario = move it to <projects>/Archív/<RELÁCIA>/ (leaves the library, stays in the archive); restore = back to its library
@@ -1468,6 +1486,16 @@ function saveVersionText(id, text, at) {
   let t = Math.floor((at || Date.now()) / 1000) * 1000; while (have.includes(vstamp(t) + '.rundown')) t += 1000;
   writeAtomic(path.join(dir, vstamp(t) + '.rundown'), text); return true;
 }
+// a scenario with a presentation also appears in the list of presentations of its library (<knižnica>/CASTING), an existing one is not overwritten
+function addCastingFrom(p) {
+  try {
+    if (!p || !p.pres || !Array.isArray(p.pres.slides) || !p.pres.slides.length || !p.title || !p.show) return;
+    const d = path.join(libDirOf(p.show), 'CASTING'), f = path.join(d, (safeName(p.title) || 'Prezentácia') + '.presentation.json');
+    if (fs.existsSync(f)) return;
+    fs.mkdirSync(d, { recursive: true });
+    writeAtomic(f, JSON.stringify({ format: 'rundown-companion-presentation', version: 1, id: p.id, title: p.title, show: p.show, season: p.season, episode: p.episode, place: p.place, people: p.people, venue: p.venue || null, pres: p.pres, presColor: p.presColor || '' }));
+  } catch (_) {}
+}
 ipcMain.handle('rd:scenAdd', (e, { items }) => {
   const ex = [];
   for (const f of rundownFiles(projectsDir(), 0)) if (!isArchived(f) && !isSystem(f)) { try { const p = RD.normalize(fs.readFileSync(f, 'utf8')); ex.push({ f, id: p.id, show: p.show, title: p.title, season: p.season, episode: p.episode }); } catch (_) {} }
@@ -1488,6 +1516,7 @@ ipcMain.handle('rd:scenAdd', (e, { items }) => {
         let nv = 0;
         const vp = JSON.parse(JSON.stringify(p)); vp.id = mine.id;
         for (const [txt, when] of [[mineText, mineAt], [RD.serialize(vp), at]]) if (txt !== curText && saveVersionText(mine.id, txt, when)) nv++;
+        addCastingFrom(cur);
         if (curText !== mineText) { writeAtomic(have.f, curText); for (const st of wins.values()) if (st.file === have.f) st.lastWrite = 0; }
         res.push({ ok: true, status: curText === mineText && !nv ? 'identical' : nv ? 'version' : 'merged', merged: true, versions: nv, path: have.f, title: mine.title, same: sameId });
         continue;
@@ -1497,6 +1526,7 @@ ipcMain.handle('rd:scenAdd', (e, { items }) => {
       fs.mkdirSync(dir, { recursive: true });
       const out = path.join(dir, base + '.rundown');
       fs.writeFileSync(out, RD.serialize(p)); ex.push({ f: out, id: p.id, show: p.show, title: p.title, season: p.season, episode: p.episode });
+      addCastingFrom(p);
       res.push({ ok: true, status: 'new', merged: false, path: out });
     } catch (err) { res.push({ ok: false, error: err.message }); }
   }
