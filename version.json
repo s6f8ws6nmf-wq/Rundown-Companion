@@ -1,10 +1,10 @@
 {
-  "version": "1.4.76",
-  "notes": "Knižnica s „Ž“ (NA NOŽE) sa po prepnutí na aplikáciu Nextcloud už nezobrazuje dvakrát. Archív už nie je v hornej lište – otvára sa v prehliadači knižníc kliknutím na Archív (s Archívom postáv a dispozícií).",
+  "version": "1.4.77",
+  "notes": "Import prezentácie z PDF ju naozaj prečíta: pomenuje ju podľa názvu na prvej strane, rozpozná postavy (fotka, meno, vek, rola, popis, „nebude účinkovať“) a uloží ich do Postáv, základné údaje do Údajov o podniku a snímky rozdelí na úvodnú, text, postavy, údaje a fotogalériu – všetko sa dá upravovať.",
   "ios": {
-    "version": "1.4.76",
-    "build": 90,
+    "version": "1.4.77",
+    "build": 91,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Knižnica s „Ž“ (NA NOŽE) sa po prepnutí na aplikáciu Nextcloud už nezobrazuje dvakrát. Archív už nie je v hornej lište – otvára sa v prehliadači knižníc kliknutím na Archív (s Archívom postáv a dispozícií)."
+    "notes": "Import prezentácie z PDF ju naozaj prečíta: pomenuje ju podľa názvu na prvej strane, rozpozná postavy (fotka, meno, vek, rola, popis, „nebude účinkovať“) a uloží ich do Postáv, základné údaje do Údajov o podniku a snímky rozdelí na úvodnú, text, postavy, údaje a fotogalériu – všetko sa dá upravovať."
   }
 }

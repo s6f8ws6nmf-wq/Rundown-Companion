@@ -237,3 +237,7 @@ macOS 11.7 Big Sur → Electron 32.3.3. iPhone/iPad iOS 16+, sideload cez Sidelo
   scenár max 600 px (Úvod › logo, Orezať) – ak má knižnica logo, mení sa logo knižnice (`setLibLogo`), inak by ho `applyLib` prepísal.
 - 1.4.76 Názvy knižníc NFC: macOS/aplikácia Nextcloud píše priečinky rozložene (Z + ˇ) → `safeName`, libTree `add`, `prefs.web.libs` (deduplikácia) aj web `actLib`/`libKey` normalizujú `.normalize('NFC')` – inak dvakrát NA NOŽE (prázdna sa nedala zmazať).
   Modul Archív z hornej lišty zrušený (na želanie): klik na pseudo-knižnicu Archív v Projektoch = `toggleArc(true)`, hlavička archívu má Archív postáv a Archív dispozícií; uložené `rd.mod`/`startMod` 'arc' → Scenár.
+- 1.4.77 Import prezentácie z PDF (`presImportPdf`): 1. prechod pdf.js – bunky textu (poloha, veľkosť; medzery-položky sa vynechajú, inak spoja štítok s hodnotou) a viditeľné obrázky (CTM × orezanie `clip` – fotky „cover“ sú väčšie ako rámik);
+  `web/presimport.js` (`RDPresImport.analyze`): opakujúci sa text = vodoznak/riadok nad názvom (`sub`), nadpis = najväčší riadok hore, postavy = fotka + meno pod ňou/vedľa (`splitName`: „Meno (52)“, „Meno, 52 rokov“, „Meno – rola“), bez fotiek = mená s vekom ako kotvy stĺpcov,
+  údaje = „Štítok: hodnota“ alebo dva stĺpce (+ poznámka pod hodnotou); názov prezentácie/scenára = nadpis 1. strany. 2. prechod vykreslí strany, vyreže fotky a portréty (600 px) → `doc.people` (rovnaké meno doplní), `doc.venue`, snímky s `people` id.
+  Testované na PDF exporte z appky a vlastnom „cudzom“ PDF – skutočnú prezentáciu agentúry som nevidel.

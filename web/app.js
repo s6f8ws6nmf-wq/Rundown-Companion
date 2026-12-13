@@ -571,58 +571,97 @@
         const up = async (blob, name) => { if (!home) return ''; try { return await ncUpload(new File([blob], name + '.jpg', { type: blob.type || 'image/jpeg' }), name, home); } catch (e) { toast('Nextcloud: ' + e.message); return ''; } };
         const toBlob = (cv, q) => new Promise((r) => cv.toBlob(r, 'image/jpeg', q));
         if (home) { try { await ncUpload(new File([buf], file.name, { type: 'application/pdf' }), base + '_povodne', home); } catch (e) { toast('Originál PDF sa nenahral: ' + e.message); } }
-        const OP = lib.OPS; let nPh = 0;
-        for (let n = 1; n <= pdf.numPages; n++) {
-          const NP = pdf.numPages, fr = (k) => 0.04 + 0.9 * ((n - 1 + k) / NP);
-          PG.set(`Strana ${n} z ${NP} – čítam…`, fr(0));
+        const OP = lib.OPS; let nPh = 0, nPpl = 0, nInf = 0;
+        const NP = pdf.numPages, info = [];
+        // 1. pass: text (with position and size) and where the pictures lie – cheap, without drawing
+        for (let n = 1; n <= NP; n++) {
+          PG.set(`Strana ${n} z ${NP} – čítam text…`, 0.04 + 0.3 * ((n - 1) / NP));
           const pg = await pdf.getPage(n), v0 = pg.getViewport({ scale: 1 }), sc = 2560 / v0.width, vp = pg.getViewport({ scale: sc });
-          const cv = document.createElement('canvas'); cv.width = Math.round(vp.width); cv.height = Math.round(vp.height);
-          const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height);
-          await pg.render({ canvasContext: cx, viewport: vp }).promise;
-          PG.set(`Strana ${n} z ${NP} – hľadám fotky…`, fr(0.35));
-          // where the pictures lie on the page (position of every painted image)
-          const ol = await pg.getOperatorList(); const boxes = []; let ctm = [1, 0, 0, 1, 0, 0]; const st = [];
+          const W = Math.round(vp.width), H = Math.round(vp.height);
+          // where the pictures are visible: image square × transformation, cut by the clipping path (a photo „cover“ in a frame is bigger than the frame)
+          const ol = await pg.getOperatorList(); const boxes = []; let ctm = [1, 0, 0, 1, 0, 0], clip = [0, 0, W, H], path = null; const st = [];
+          const bb = (m, pts) => { const q = pts.map(([x, y]) => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]]); return [Math.min(...q.map((v) => v[0])), Math.min(...q.map((v) => v[1])), Math.max(...q.map((v) => v[0])), Math.max(...q.map((v) => v[1]))]; };
+          const isect = (a, b) => [Math.max(a[0], b[0]), Math.max(a[1], b[1]), Math.min(a[2], b[2]), Math.min(a[3], b[3])];
           for (let i = 0; i < ol.fnArray.length; i++) {
             const fn = ol.fnArray[i], ar = ol.argsArray[i];
-            if (fn === OP.save) st.push(ctm.slice()); else if (fn === OP.restore) ctm = st.pop() || [1, 0, 0, 1, 0, 0];
+            if (fn === OP.save) st.push([ctm.slice(), clip.slice()]); else if (fn === OP.restore) { const t = st.pop(); if (t) [ctm, clip] = t; else { ctm = [1, 0, 0, 1, 0, 0]; clip = [0, 0, W, H]; } }
             else if (fn === OP.transform) ctm = lib.Util.transform(ctm, ar);
+            else if (fn === OP.constructPath) { const mm = ar[2]; path = mm && mm.length === 4 ? bb(lib.Util.transform(vp.transform, ctm), [[mm[0], mm[2]], [mm[1], mm[3]], [mm[0], mm[3]], [mm[1], mm[2]]]) : null; }
+            else if ((fn === OP.clip || fn === OP.eoClip) && path) clip = isect(clip, path);
             else if (fn === OP.paintImageXObject || fn === OP.paintInlineImageXObject || fn === OP.paintJpegXObject) {
-              const m = lib.Util.transform(vp.transform, ctm), pts = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([x, y]) => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]]);
-              const x0 = Math.max(0, Math.min(...pts.map((q) => q[0]))), y0 = Math.max(0, Math.min(...pts.map((q) => q[1]))), x1 = Math.min(cv.width, Math.max(...pts.map((q) => q[0]))), y1 = Math.min(cv.height, Math.max(...pts.map((q) => q[1])));
+              const [x0, y0, x1, y1] = isect(bb(lib.Util.transform(vp.transform, ctm), [[0, 0], [1, 0], [0, 1], [1, 1]]), clip);
               const w = x1 - x0, hh = y1 - y0;
-              if (w >= 120 && hh >= 120 && w * hh < cv.width * cv.height * 0.92) boxes.push({ x: x0, y: y0, w, h: hh });
+              if (w >= 120 && hh >= 120 && w * hh < W * H * 0.97) boxes.push({ x: x0, y: y0, w, h: hh });
             }
           }
           const uniq = []; for (const b of boxes) if (!uniq.some((u) => Math.abs(u.x - b.x) < 12 && Math.abs(u.y - b.y) < 12 && Math.abs(u.w - b.w) < 24 && Math.abs(u.h - b.h) < 24)) uniq.push(b);
-          const top = uniq.sort((a, b) => b.w * b.h - a.w * a.h).slice(0, 9).sort((a, b) => (Math.round(a.y / 60) - Math.round(b.y / 60)) || a.x - b.x);
-          // text of the page: the biggest line = title, the rest = text
-          const tc = await pg.getTextContent(); const L = []; let cur = null;
-          for (const it of tc.items) { if (!it.str || !it.transform) continue; const y = Math.round(it.transform[5]), ht = it.height || Math.abs(it.transform[3]) || 0;
-            if (cur && Math.abs(y - cur.y) <= 2) { cur.t += it.str; cur.ht = Math.max(cur.ht, ht); } else { cur = { y, t: it.str, ht }; L.push(cur); } }
-          const lines = L.map((q) => ({ t: q.t.trim(), ht: q.ht })).filter((q) => q.t);
-          const mx = Math.max(0, ...lines.map((q) => q.ht)), ti = lines.findIndex((q) => q.ht >= mx * 0.9);
-          const title = ti >= 0 ? lines[ti].t : '', rest = lines.filter((_, i) => i !== ti).map((q) => q.t);
+          // a picture inside a bigger one (e.g. a play icon on a photo) is not a photo of its own
+          const imgs = uniq.filter((b) => !uniq.some((o) => o !== b && o.w * o.h > b.w * b.h && b.x >= o.x - 2 && b.y >= o.y - 2 && b.x + b.w <= o.x + o.w + 2 && b.y + b.h <= o.y + o.h + 2))
+            .sort((a, b) => b.w * b.h - a.w * a.h).slice(0, 12).sort((a, b) => (Math.round(a.y / 60) - Math.round(b.y / 60)) || a.x - b.x);
+          // text pieces: items on one baseline close to each other = one cell
+          const tc = await pg.getTextContent(), its = [];
+          for (const it of tc.items) {
+            if (!it.str || !it.str.trim() || !it.transform) continue;      // a space item spans the gap between columns – without it label and value stay apart
+            const m = lib.Util.transform(vp.transform, it.transform), size = Math.hypot(m[2], m[3]) || 1;
+            its.push({ t: it.str, x0: m[4], x1: m[4] + (it.width || 0) * sc, y: m[5], size });
+          }
+          its.sort((a, b) => (Math.abs(a.y - b.y) <= Math.min(a.size, b.size) * 0.3 ? 0 : a.y - b.y) || a.x0 - b.x0);
+          const cells = [];
+          for (const it of its) {
+            const c = cells[cells.length - 1];
+            if (c && Math.abs(c.y - it.y) <= Math.min(c.size, it.size) * 0.3 && it.x0 - c.x1 < Math.max(c.size, it.size) * 0.9 && it.x0 >= c.x0) {
+              const gap = it.x0 - c.x1; c.t += (gap > c.size * 0.15 && !/\s$/.test(c.t) && !/^\s/.test(it.t) ? ' ' : '') + it.t; c.x1 = Math.max(c.x1, it.x1); c.size = Math.max(c.size, it.size);
+            } else cells.push(Object.assign({}, it));
+          }
+          info.push({ W, H, cells: cells.filter((c) => c.t.trim()), imgs });
+        }
+        const A = window.RDPresImport.analyze(info);
+        if (A.title && (!doc.title || doc.title === guess || /^(n[áa]zov|bez n|nov)/i.test(doc.title.trim()))) doc.title = A.title.slice(0, 120);
+        // 2. pass: draw the pages, cut out the photos and portraits
+        const pplIds = new Map(doc.people.map((q) => [String(q.name || '').toLowerCase().trim(), q]));
+        for (const S of A.slides) {
+          const n = S.page + 1, fr = (k) => 0.35 + 0.6 * ((n - 1 + k) / NP), I = info[S.page];
+          PG.set(`Strana ${n} z ${NP} – fotky…`, fr(0));
+          const pg = await pdf.getPage(n), v0 = pg.getViewport({ scale: 1 }), vp = pg.getViewport({ scale: 2560 / v0.width });
+          const cv = document.createElement('canvas'); cv.width = I.W; cv.height = I.H;
+          const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height);
+          await pg.render({ canvasContext: cx, viewport: vp }).promise;
           const pnum = String(n).padStart(2, '0');
           const pageBlob = await toBlob((() => { const c = document.createElement('canvas'); c.width = 1280; c.height = Math.round(1280 * cv.height / cv.width); c.getContext('2d').drawImage(cv, 0, 0, c.width, c.height); return c; })(), 0.85);
-          PG.set(`Strana ${n} z ${NP} – ukladám${home ? ' do priečinka' : ''}…`, fr(0.6));
           await up(pageBlob, `${base}_strana_${pnum}`);
+          const cut = (b, max) => { const c = document.createElement('canvas'), sx = Math.min(1, max / b.w); c.width = Math.round(b.w * sx); c.height = Math.round(b.h * sx); c.getContext('2d').drawImage(cv, b.x, b.y, b.w, b.h, 0, 0, c.width, c.height); return c; };
           const photos = [];
-          for (const [k, b] of top.entries()) {
-            const c = document.createElement('canvas'), sx = Math.min(1, 1400 / b.w); c.width = Math.round(b.w * sx); c.height = Math.round(b.h * sx);
-            c.getContext('2d').drawImage(cv, b.x, b.y, b.w, b.h, 0, 0, c.width, c.height);
-            const blob = await toBlob(c, 0.88); nPh++;
+          for (const [k, i] of S.photos.entries()) {
+            const c = cut(I.imgs[i], 1400), blob = await toBlob(c, 0.88); nPh++;
             const m = { id: RD.rid('m'), kind: 'photo', url: '', title: '', w: c.width, h: c.height };
             const thumb = document.createElement('canvas'), ts = Math.min(1, 900 / c.width); thumb.width = Math.round(c.width * ts); thumb.height = Math.round(c.height * ts);
             thumb.getContext('2d').drawImage(c, 0, 0, thumb.width, thumb.height); m.thumb = thumb.toDataURL('image/jpeg', 0.8);
             m.url = await up(blob, `${base}_strana_${pnum}_foto_${k + 1}`);
             photos.push(m);
           }
-          const restTxt = rest.join('\n').slice(0, 20000);
-          if (!title && !restTxt && !photos.length) continue;      // prázdna strana
-          const kind = n === 1 ? 'title' : photos.length && restTxt.length < 120 ? 'photos' : 'text';
-          made.push({ id: RD.rid('s'), kind, title: (title || `Snímka ${n}`).slice(0, 120), text: kind === 'title' ? '' : restTxt, link: '', people: [], photos: kind === 'title' ? photos.slice(0, 1) : photos });
+          const ids = [];
+          for (const q of S.people) {      // postavy – do zoznamu postáv scenára (rovnaké meno = doplní sa existujúca)
+            const k = q.name.toLowerCase().trim(); let P0 = pplIds.get(k);
+            const photo = q.img >= 0 ? cut(I.imgs[q.img], 600).toDataURL('image/jpeg', 0.86) : '';
+            if (!P0) { P0 = { id: RD.rid('p'), name: q.name, age: '', role: '', desc: '', story: '', hear: '', photo: '', absent: false, videos: [] }; doc.people.push(P0); pplIds.set(k, P0); nPpl++; }
+            if (!P0.age && q.age) P0.age = q.age; if (!P0.role && q.role) P0.role = q.role; if (!P0.desc && q.desc) P0.desc = q.desc;
+            if (!P0.photo && photo) P0.photo = photo; if (q.absent) P0.absent = true;
+            ids.push(P0.id);
+          }
+          if (S.fields.length) {      // základné údaje → Casting › Údaje o podniku (rovnaký štítok = doplní hodnotu)
+            if (!doc.venue) doc.venue = { m: 0, fields: RDPres.VENUE_DEF.map((l) => ({ id: RD.rid('v'), label: l, value: '', note: '' })) };
+            for (const f of S.fields) {
+              const o = doc.venue.fields.find((x) => x.label.toLowerCase() === f.label.toLowerCase());
+              if (o) { if (!o.value) o.value = f.value; if (!o.note) o.note = f.note; } else doc.venue.fields.push({ id: RD.rid('v'), label: f.label, value: f.value, note: f.note });
+              nInf++;
+            }
+            doc.venue.m = Date.now();
+          }
+          const kind = S.kind, text = String(S.text || '').slice(0, 20000);
+          made.push({ id: RD.rid('s'), kind, title: (S.title || (S.kind === 'title' ? A.title : '') || `Snímka ${n}`).slice(0, 120), text: kind === 'title' && !photos.length ? text : kind === 'title' ? '' : text, link: '', people: ids, photos: kind === 'title' ? photos.slice(0, 1) : photos });
           PG.set(`Strana ${n} z ${NP} – hotovo`, fr(1));
         }
+        if (A.sub && !P.sub) P.sub = A.sub;
         PG.set('Ukladám scenár a priečinok…', 0.96);
         if (!made.length) { dialog('Import prezentácie', h('div', {}, h('p', { class: 'err' }, 'V PDF som nenašiel žiadny text ani fotky (je to možno sken bez textu).'), h('div', { class: 'btns' }, h('button', { onclick: closeDialog }, 'Zavrieť')))); return; }
         if (fresh) P.slides.length = 0;
@@ -634,7 +673,7 @@
         try { clearTimeout(saveT); await save(); if (Host.castingSave && doc.show && doc.title) { const t = castingSnap(); await Host.castingSave({ show: doc.show, name: doc.title, text: t }); lastCasting = t; } if (Host.attachFile) where = await Host.attachFile({ name: file.name, base64: Host.b64(new Uint8Array(buf)) }) || ''; } catch (_) {}
         PG.set('Hotovo', 1);
         dialog('Import prezentácie', h('div', {}, PG.el,
-          h('p', {}, `Prezentácia „${doc.title}“: ${made.length} snímok, ${nPh} fotiek.`),
+          h('p', {}, `Prezentácia „${doc.title}“: ${made.length} snímok, ${nPh} fotiek` + (nPpl ? `, ${nPpl} ${nPpl === 1 ? 'postava' : nPpl < 5 ? 'postavy' : 'postáv'}` : '') + (nInf ? `, ${nInf} údajov o podniku` : '') + '. Všetko sa dá upravovať v Castingu (Postavy, Údaje, Prezentácia).'),
           h('p', { class: 'note-s' }, `Scenár „${doc.title}“ sa založil v knižnici ${doc.show || ''} a je pripravený na písanie${where ? ' (originál PDF je v jeho priečinku PODKLADY)' : ''}.${home ? ' Obrázky a súbory sú v priečinku ' + home + '.' : ''}`),
           h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: () => { closeDialog(); go('pres'); } }, 'Zobraziť prezentáciu'), h('button', { onclick: () => { closeDialog(); go('head'); } }, 'Písať scenár'))));
       } catch (e) { dialog('Import prezentácie', h('div', {}, h('p', { class: 'err' }, 'Import zlyhal: ' + (e && e.message || e)), h('div', { class: 'btns' }, h('button', { onclick: closeDialog }, 'Zavrieť')))); }
