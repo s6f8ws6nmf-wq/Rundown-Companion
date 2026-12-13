@@ -64,6 +64,8 @@
     try { localStorage.setItem('rd.theme', t); } catch (_) {}
   }
   function setTitle() {
+    document.body.classList.toggle('noscen', noScen);
+    if (noScen) { $('docShow').textContent = doc.show || ''; $('docEp').textContent = ''; $('docTitle').textContent = 'Žiadny otvorený scenár'; document.title = 'Rundown Companion'; return; }
     $('docShow').textContent = doc.show || '';
     $('docEp').textContent = RD.epCode(doc);
     $('docTitle').textContent = doc.title || 'Bez názvu';
@@ -96,11 +98,20 @@
   function findBlock(id) { for (const d of doc.days) { const i = d.blocks.findIndex((b) => b.id === id); if (i >= 0) return { d, b: d.blocks[i], i }; } return null; }
   const curDay = () => doc.days.find((d) => d.id === view) || null;
 
+  // no scenario open (Mac/Windows: after the start, after switching the library in the top bar) – the modules work with the chosen library;
+  // a new scenario is written to disk only once it has some content (before, empty „NÁZOV“ scenarios appeared from logo/colour/default changes)
+  let noScen = false, pristine = '';
+  const SIG_SKIP = new Set(['m', 'logo', 'show', 'color', 'dispoColor', 'presColor', 'nextcloud', 'gone']);
+  const docSig = (p, dispo) => JSON.stringify(p, (k, v) => (SIG_SKIP.has(k) || (k === 'dispo' && !dispo) || ((k === 'pres' || k === 'concept' || k === 'venue') && v && !v.m) ? undefined : v));
+  const needsScen = (v) => !['projects', 'presbrowser', 'talent', 'cdir', 'noscen'].includes(v);
+  const noScenView = (m) => (m === 'cast' ? 'presbrowser' : m === 'prod' ? 'noscen' : 'projects');
+
   // every edit goes through here
   function commit(obj, opts) {
     const t = Date.now();
     if (obj) obj.m = t;
     doc.m = t;
+    if (noScen && docSig(doc, false) !== pristine) { noScen = false; document.body.classList.remove('noscen'); }      // something real was written → it is a scenario now
     $('saveState').textContent = 'Neuložené'; dirty = true;
     clearTimeout(saveT); saveT = setTimeout(save, 700);
     clearTimeout(histT); histT = setTimeout(snapshot, 500);
@@ -117,8 +128,9 @@
   }
   function commitSave() { doc.m = Date.now(); clearTimeout(saveT); saveT = setTimeout(save, 300); }
   async function save() {
+    if (pristine && docSig(doc, !noScen) === pristine) { $('saveState').textContent = ''; dirty = false; return; }      // a new, still empty scenario – no file yet
     $('saveState').textContent = 'Ukladám…';
-    try { await Host.save({ text: RD.serialize(doc), title: doc.title, base: RD.fileBase(doc), show: doc.show }); $('saveState').textContent = 'Uložené'; dirty = false; onlineSoon(); castingSoon(); autoArcSoon(); dispoPdfSoon(); }
+    try { await Host.save({ text: RD.serialize(doc), title: doc.title, base: RD.fileBase(doc), show: doc.show }); $('saveState').textContent = 'Uložené'; dirty = false; pristine = ''; if (noScen) { noScen = false; setTitle(); renderSide(); } onlineSoon(); castingSoon(); autoArcSoon(); dispoPdfSoon(); }
     catch (e) { $('saveState').textContent = 'Neuložené!'; toast('Uloženie zlyhalo: ' + e.message); }
   }
 
@@ -222,7 +234,7 @@
   // modules in the top bar: each one has its own menu in the sidebar
   const MODS = [['cast', 'Casting', 'user', 'Casting – postavy, adresár postáv'], ['scen', 'Scenár', 'film', 'Scenár – úvod, postavy, dni a scény'], ['prod', 'Produkcia', 'route', 'Produkcia – dispozície, štáb, lokácie, výpisy'], ['arc', 'Archív', 'archive', 'Archív – postavy, relácie, dispozície']];
   let mod = (() => { try { return localStorage.getItem('rd.mod') || 'scen'; } catch (_) { return 'scen'; } })();
-  const modOf = (v) => v === 'dispo' || v === 'lists' ? 'prod' : v === 'pres' || v === 'presbrowser' || v === 'talent' || v === 'cdir' || v === 'venue' ? 'cast' : v === 'people' && (mod === 'cast' || mod === 'scen') ? mod : v === 'projects' ? mod : 'scen';
+  const modOf = (v) => v === 'dispo' || v === 'lists' || v === 'noscen' ? 'prod' : v === 'pres' || v === 'presbrowser' || v === 'talent' || v === 'cdir' || v === 'venue' ? 'cast' : v === 'people' && (mod === 'cast' || mod === 'scen') ? mod : v === 'projects' ? mod : 'scen';
   const keepMod = () => { try { localStorage.setItem('rd.mod', mod); } catch (_) {} };
   function drawMods() {
     const nav = $('mods'); if (!nav) return;
@@ -249,11 +261,27 @@
     const close = () => { pop.remove(); document.removeEventListener('mousedown', away, true); };
     const away = (e) => { if (!pop.contains(e.target) && !btn.contains(e.target)) close(); };
     const cur = actLib().toLowerCase();
-    for (const l of Object.values(libMetas)) pop.append(h('button', { class: l.name.toLowerCase() === cur ? 'on' : '', onclick: () => { close(); libSel = l.name; try { localStorage.setItem('rd.lib', l.name); localStorage.setItem('rd.show', l.name); } catch (_) {} if (!doc.days.some((d) => d.blocks.length) && !doc.title.trim().replace(/^NÁZOV$/, '')) { doc.show = l.name; commit(doc); } drawLibSw(); go('projects'); } },
+    for (const l of Object.values(libMetas)) pop.append(h('button', { class: l.name.toLowerCase() === cur ? 'on' : '', onclick: () => { close(); switchLib(l.name); } },
       l.meta && l.meta.logo ? h('img', { src: l.meta.logo, alt: '' }) : h('i', { class: 'lsd', style: `background:${(l.meta && l.meta.color) || '#888'}` }), `${l.name} (${l.files.length})`));
-    pop.append(h('hr'), h('button', { onclick: () => { close(); openLibSettings('', (nm) => { libSel = nm; go('projects'); libRefresh(); }); } }, ico('plus', 'Nová knižnica…')),
+    const curLib = actLib();
+    pop.append(h('hr'), curLib ? h('button', { onclick: () => { close(); newScenario(curLib); } }, ico('plus', `Nový scenár v ${curLib}`)) : null,
+      h('button', { onclick: () => { close(); openLibSettings('', (nm) => { libRefresh(); switchLib(nm); }); } }, ico('plus', 'Nová knižnica…')),
       h('button', { onclick: () => { close(); go('projects'); } }, ico('folder', 'Prehliadač knižníc')));
     document.body.append(pop); icons(pop); setTimeout(() => document.addEventListener('mousedown', away, true), 0);
+  }
+  // switch the library (top bar): a scenario of another library is saved and closed – the modules then work with the new library
+  // (Casting › prezentácie, prihlášky; Produkcia › adresáre; Scenár › zoznam epizód knižnice), a scenario is opened only when you choose one
+  async function switchLib(name) {
+    if (!name) return;
+    libSel = name; try { localStorage.setItem('rd.lib', name); localStorage.setItem('rd.show', name); } catch (_) {}
+    if (libKey(doc.show) === libKey(name)) { drawLibSw(); if (view === 'projects') renderMain(); return; }
+    const was = !noScen && !pristine ? (doc.title || '').trim() : '';
+    clearTimeout(saveT); if (dirty) await save();
+    if (Host.newHere) await Host.newHere();
+    start({ text: '', isNew: true, show: name, lib: true });
+    await libRefresh(); renderSide();
+    if (document.body.classList.contains('arc-on')) { arcItems = null; renderArc(); }
+    toast(was ? `Knižnica ${name}. Scenár „${was}“ je uložený a zavretý.` : `Knižnica ${name}.`);
   }
   function setMod(k) {
     mod = k; keepMod();
@@ -276,18 +304,21 @@
     if (mod === 'cast') {
       box.append(h('button', { class: 'sv' + (view === 'talent' ? ' on' : ''), title: 'Nové prihlášky do relácie z talentovej stránky (prihlásenie menom a heslom)', onclick: () => go('talent') }, ico('import', 'Prihlášky')));
       box.append(h('button', { class: 'sv' + (view === 'cdir' ? ' on' : ''), title: 'Adresár prihlášok – import z Excelu, ukladá sa do 00 SYSTEM/casting', onclick: () => go('cdir') }, ico('envelope', 'Adresár prihlášok')));
-      box.append(h('button', { class: 'sv' + (view === 'people' ? ' on' : ''), title: 'Postavy tohto scenára – ukladajú sa do adresára postáv', onclick: () => go('people') }, ico('user', `Postavy (${doc.people.length})`)));
-      box.append(h('button', { class: 'sv' + (view === 'venue' ? ' on' : ''), title: 'Základné údaje o podniku – počet miest, zamestnanci, poznámky', onclick: () => go('venue') }, ico('box', 'Údaje o podniku')));
-      box.append(h('button', { class: 'sv' + (view === 'pres' ? ' on' : ''), title: 'Castingová prezentácia – snímky 16:9, PDF do 10 MB', onclick: () => go('pres') }, ico('photo', 'Prezentácia')));
+      if (!noScen) {
+        box.append(h('button', { class: 'sv' + (view === 'people' ? ' on' : ''), title: 'Postavy tohto scenára – ukladajú sa do adresára postáv', onclick: () => go('people') }, ico('user', `Postavy (${doc.people.length})`)));
+        box.append(h('button', { class: 'sv' + (view === 'venue' ? ' on' : ''), title: 'Základné údaje o podniku – počet miest, zamestnanci, poznámky', onclick: () => go('venue') }, ico('box', 'Údaje o podniku')));
+        box.append(h('button', { class: 'sv' + (view === 'pres' ? ' on' : ''), title: 'Castingová prezentácia – snímky 16:9, PDF do 10 MB', onclick: () => go('pres') }, ico('photo', 'Prezentácia')));
+      }
       box.append(h('button', { class: 'sv' + (view === 'presbrowser' ? ' on' : ''), title: 'Prehliadač prezentácií – podľa knižníc, oddelený od scenárov; otvoriť, zaradiť, importovať PDF', onclick: openPresBrowser }, ico('list', 'Prehliadač prezentácií')));
       box.append(h('button', { class: 'sv', title: 'Nový podnik: založí prezentáciu aj začiatok scenára', onclick: newPresentation }, ico('plus', 'Nová prezentácia')));
-      const sl = presOf().slides;
+      const sl = noScen ? [] : presOf().slides;
       if (sl.length) box.append(h('div', { class: 'souts' }, sl.map((x, i) => h('div', { class: 'so', title: x.title, onclick: () => { go('pres'); setTimeout(() => { const el = document.getElementById('sl-' + x.id); if (el) { el.scrollIntoView({ block: 'start' }); el.classList.add('flash'); } }, 60); } },
         h('span', { class: 'dot' }), `${i + 1}. ${x.title || RDPres.KINDS[x.kind]}`))));
-      box.append(h('div', { class: 'souts' }, Object.entries(RDPres.KINDS).filter(([k]) => k !== 'image').map(([k, lab]) => h('div', { class: 'so', title: 'Pridať snímku: ' + lab, onclick: () => presAdd(k) }, '+ ' + lab))));
+      if (!noScen) box.append(h('div', { class: 'souts' }, Object.entries(RDPres.KINDS).filter(([k]) => k !== 'image').map(([k, lab]) => h('div', { class: 'so', title: 'Pridať snímku: ' + lab, onclick: () => presAdd(k) }, '+ ' + lab))));
     }
     if (mod === 'prod') {
-      {
+      if (noScen) box.append(h('button', { class: 'sv' + (view === 'noscen' ? ' on' : ''), title: 'Produkcia bez otvoreného scenára', onclick: () => go('noscen') }, ico('route', 'Produkcia')));
+      else {
         // Dispozície + their days (collapsible like the groups): click a day = jump to it
         const dd = doc.dispo && doc.dispo.days.length ? doc.dispo.days : doc.days.map((d) => ({ dayId: d.id }));
         const open = !sfold.dispoDays;
@@ -298,7 +329,16 @@
       }
       box.append(h('button', { class: 'sv', title: 'Štáb relácie – uložený v iCloude / Nextcloude', onclick: () => openDir('crew') }, ico('box', 'Adresár štábu')));
       box.append(h('button', { class: 'sv', title: 'Predvolené lokácie – základňa, hotely, miesta natáčania; ponúkajú sa v dispozíciách', onclick: () => openDir('places') }, ico('home', 'Adresár lokácií')));
-      { const L = RD.sceneLists(doc); box.append(h('button', { class: 'sv' + (view === 'lists' ? ' on' : ''), title: 'Výpisy rekvizít, PP a postáv – kedy (deň, čas, scéna) ich treba', onclick: () => go('lists') }, ico('list', `Výpisy (${L.props.length + L.pp.length})`))); }
+      if (!noScen) { const L = RD.sceneLists(doc); box.append(h('button', { class: 'sv' + (view === 'lists' ? ' on' : ''), title: 'Výpisy rekvizít, PP a postáv – kedy (deň, čas, scéna) ich treba', onclick: () => go('lists') }, ico('list', `Výpisy (${L.props.length + L.pp.length})`))); }
+    }
+    if (mod === 'scen' && noScen) {
+      // no scenario open: the episodes of the chosen library (newest first) – click = open, or start a new one
+      const lib = actLib(), L = libMetas[lib.toLowerCase()], fl = (L && L.files) || [];
+      if (lib) box.append(h('button', { class: 'sv', title: `Nový scenár (epizóda) v knižnici ${lib}`, onclick: () => newScenario(lib) }, ico('plus', 'Nový scenár')));
+      box.append(h('button', { class: 'sv' + (view === 'projects' ? ' on' : ''), title: 'Knižnice a scenáre – otvoriť, presunúť, premenovať', onclick: () => go('projects') }, ico('folder', 'Knižnice a scenáre')));
+      if (fl.length) box.append(h('div', { class: 'souts' }, fl.slice(0, 60).map((it) => h('div', { class: 'so', title: 'Otvoriť: ' + (it.title || it.name), onclick: () => openScenario(it) }, h('span', { class: 'dot' }), listTitle(it) || it.title || it.name))));
+      else box.append(h('p', { class: 'note-s', style: 'padding:6px 10px' }, lib ? `V knižnici ${lib} zatiaľ nie je žiadny scenár.` : 'Vyberte knižnicu vľavo hore.'));
+      s.scrollTop = top; icons(s); return;
     }
     if (mod === 'scen') {
       box.append(h('button', { class: 'sv' + (view === 'concept' ? ' on' : ''), title: 'Nápady v odrážkach – základ scenára aj pre AI', onclick: () => go('concept') }, ico('spark', 'Koncept')));
@@ -374,6 +414,7 @@
     const f = $('findIn'); f.focus(); f.select(); showFind();      // synchronously – iOS opens the keyboard only inside the tap
   }
   function go(v, blockId) {
+    if (noScen && needsScen(v)) { const tm = modOf(v); v = noScenView(tm); blockId = null; if (v === 'projects') { mod = tm; keepMod(); } }      // nothing open: the module shows its library page
     if (view === 'all' && blockId && doc.days.some((d) => d.id === v)) v = 'all';     // the whole scenario stays, it just scrolls to the block
     view = v; document.body.classList.remove('side-open');
     if (document.body.classList.contains('arc-on')) toggleArc(false);      // the full-screen archive does not stay over the page the user went to
@@ -393,7 +434,19 @@
   }
 
   // ---------- main ----------
-  function render() { setTitle(); renderSide(); renderMain(); }
+  function render() { if (noScen && needsScen(view)) view = noScenView(mod); setTitle(); renderSide(); renderMain(); }
+  // Produkcia without an open scenario: the address books work, dispozície and výpisy belong to a scenario
+  function viewNoScen() {
+    const lib = actLib();
+    return h('div', { class: 'page' }, h('div', { class: 'card' },
+      h('h3', {}, 'Produkcia' + (lib ? ' – ' + lib : '')),
+      h('p', { class: 'note-s' }, 'Nie je otvorený žiadny scenár. Adresár štábu a lokácií funguje aj bez neho; dispozície a výpisy patria k scenáru epizódy – otvorte ho alebo založte nový.'),
+      h('div', { class: 'btns' },
+        h('button', { onclick: () => openDir('crew') }, ico('box', 'Adresár štábu')),
+        h('button', { onclick: () => openDir('places') }, ico('home', 'Adresár lokácií')),
+        h('button', { onclick: () => { mod = 'scen'; keepMod(); go('projects'); } }, ico('folder', 'Otvoriť scenár…')),
+        lib ? h('button', { class: 'pri', onclick: () => newScenario(lib) }, ico('plus', 'Nový scenár')) : null)));
+  }
   // ---------- Koncept (module Scenár): ideas in bullet points + photos, in fields of your own; the base for AI ----------
   const CONCEPT_DEF = ['Obsahový koncept', 'Prestavba', 'Nápady na scény'];
   const newItem = (text, lvl) => ({ id: RD.rid('i'), text: text || '', lvl: lvl || 0 });
@@ -1296,6 +1349,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     else if (view === 'lists') m.append(viewLists());
     else if (view === 'projects') m.append(viewProjects());
     else if (view === 'presbrowser') m.append(viewPresBrowser());
+    else if (view === 'noscen') m.append(viewNoScen());
     else if (view === 'all') { if (!doc.days.length) { view = 'head'; m.append(viewHead()); } else for (const d of doc.days) m.append(viewDay(d)); }
     else { const d = curDay(); if (!d) { view = 'head'; m.append(viewHead()); } else m.append(viewDay(d)); }
     icons(m);
@@ -2336,10 +2390,18 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     const page = h('div', { class: 'page head' });
     const inp = (obj, key, ph, extra) => h('input', Object.assign({ value: obj[key] || '', placeholder: ph || '', style: 'width:100%', oninput: (e) => { obj[key] = e.target.value; commit(p); } }, extra || {}));
     const epPrev = h('b', { class: 'epcode' }, RD.epCode(p));
-    const logo = h('div', { class: 'logo-prev', title: 'Kliknite pre logo relácie', onclick: () => pickPhotos((l) => { p.logo = l[0].thumb; commit(p); renderMain(); }, 'logo') });
+    // the logo: chosen and cropped here; when the library has its own logo, the change goes to the library (all its scenarios take it over)
+    const setLogo = async (d) => {
+      if (!d) return;
+      if (libOf(p.show).logo) { const n = await setLibLogo(p.show, d); p.logo = d; renderMain(); toast(`Logo knižnice ${p.show} je zmenené (${n} scenárov).`); return; }
+      p.logo = d; commit(p); renderMain();
+    };
+    const logoIn = h('input', { type: 'file', accept: 'image/*', hidden: true, onchange: async () => { const f = logoIn.files[0]; logoIn.value = ''; if (!f) return; try { await setLogo(await cropLogo(await fileUrl(f), 600)); } catch (e) { toast(e.message); } } });
+    const logo = h('div', { class: 'logo-prev', title: 'Kliknite pre logo relácie – vyberiete obrázok a orežete ho', onclick: () => logoIn.click() });
     if (p.logo) logo.append(h('img', { src: p.logo })); else logo.append('Logo relácie');
+    const logoBox = h('div', { class: 'logo-wrap' }, logo, logoIn, p.logo ? h('button', { type: 'button', class: 'logo-crop', title: 'Orezať logo', onclick: async () => setLogo(await cropLogo(p.logo, 600)) }, ico('crop', 'Orezať')) : null);
     page.append(h('div', { class: 'card' }, h('h3', {}, 'Relácia'),
-      h('div', { style: 'display:flex;gap:12px;flex-wrap:wrap' }, logo,
+      h('div', { style: 'display:flex;gap:12px;flex-wrap:wrap' }, logoBox,
         h('div', { class: 'grid2', style: 'flex:1;min-width:260px' },
           h('label', {}, 'Relácia'), inp(p, 'show', 'NA NOŽE, HOTEL SK…', { list: 'showList', onchange: () => rememberShow(p.show) }),
           h('datalist', { id: 'showList' }, knownShows().map((x) => h('option', { value: x }))),
@@ -3168,12 +3230,88 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
   const libOf = (show) => libSet.libs[libKey(show)] || {};
   // the library decides the colours of every scenario in it
   function applyLib(p) { const L = libOf(p.show); let ch = false; for (const [k] of LIBCOL) if (L[k] && p[k] !== L[k]) { p[k] = L[k]; ch = true; } if (L.logo && p.logo !== L.logo) { p.logo = L.logo; ch = true; } return ch; }
-  // library logo: shrink the picture, remember it in the library settings and copy it into all scenarios of the library
-  const logoFromFile = async (f) => {
-    const img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = URL.createObjectURL(f); }).catch(() => null); if (!img) throw new Error('Obrázok sa nepodarilo načítať.');
-    const sc = Math.min(1, 256 / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width * sc); c.height = Math.round(img.height * sc);
-    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); return c.toDataURL('image/png');
-  };
+  // logo cropping (scenario and library): a rectangle over the picture – drag it, pull its corners, or draw a new one outside it;
+  // „Orezať okraje“ cuts away the plain/transparent background around the logo. Resolves with a data URL (PNG with transparency, else JPEG) or null.
+  function cropLogo(src, max) {
+    return new Promise((resolve) => {
+      const img = new Image();
+      img.onerror = () => { toast('Obrázok sa nepodarilo načítať.'); resolve(null); };
+      img.onload = () => {
+        const W = img.naturalWidth, H = img.naturalHeight, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+        const sc = Math.min(1, Math.min(560, innerWidth - 80) / W, Math.min(380, innerHeight - 260) / H);
+        let r = { x: 0, y: 0, w: W, h: H }, drag = null;
+        const rect = h('div', { class: 'crop-rect' }, ...['nw', 'ne', 'sw', 'se'].map((k) => h('span', { class: 'crop-h ' + k, 'data-k': k })));
+        const stage = h('div', { class: 'crop-stage', style: `width:${Math.round(W * sc)}px;height:${Math.round(H * sc)}px` }, h('img', { src, alt: '', draggable: 'false' }), rect);
+        const info = h('small', { class: 'note-s' });
+        const draw = () => { rect.style.cssText = `left:${r.x * sc}px;top:${r.y * sc}px;width:${r.w * sc}px;height:${r.h * sc}px`; info.textContent = `Výrez ${Math.round(r.w)} × ${Math.round(r.h)} px z ${W} × ${H} px`; };
+        const pt = (e) => { const b = stage.getBoundingClientRect(); return [clamp((e.clientX - b.left) / sc, 0, W), clamp((e.clientY - b.top) / sc, 0, H)]; };
+        stage.addEventListener('pointerdown', (e) => {
+          e.preventDefault(); stage.setPointerCapture(e.pointerId);
+          const [px, py] = pt(e), k = e.target.dataset && e.target.dataset.k;
+          drag = { k: k || (e.target === rect ? 'move' : 'se'), px, py, r0: Object.assign({}, r) };
+          if (!k && e.target !== rect) { r = { x: px, y: py, w: 4, h: 4 }; drag.r0 = { x: px, y: py, w: 0, h: 0 }; draw(); }      // outside = draw a new rectangle
+        });
+        stage.addEventListener('pointermove', (e) => {
+          if (!drag) return;
+          const [px, py] = pt(e), o = drag.r0;
+          if (drag.k === 'move') { r.x = clamp(o.x + px - drag.px, 0, W - o.w); r.y = clamp(o.y + py - drag.py, 0, H - o.h); }
+          else {
+            let x1 = o.x, y1 = o.y, x2 = o.x + o.w, y2 = o.y + o.h;
+            if (drag.k.includes('w')) x1 = px; if (drag.k.includes('e')) x2 = px; if (drag.k.includes('n')) y1 = py; if (drag.k.includes('s')) y2 = py;
+            r = { x: Math.min(x1, x2), y: Math.min(y1, y2), w: Math.max(4, Math.abs(x2 - x1)), h: Math.max(4, Math.abs(y2 - y1)) };
+            r.w = Math.min(r.w, W - r.x); r.h = Math.min(r.h, H - r.y);
+          }
+          draw();
+        });
+        const up = () => { drag = null; }; stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
+        const trim = () => {
+          const s2 = Math.min(1, 700 / Math.max(W, H)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(W * s2)); c.height = Math.max(1, Math.round(H * s2));
+          const g = c.getContext('2d'); g.drawImage(img, 0, 0, c.width, c.height);
+          let d; try { d = g.getImageData(0, 0, c.width, c.height).data; } catch (_) { toast('Okraje sa pri tomto obrázku nedajú zistiť.'); return; }
+          const bg = [d[0], d[1], d[2], d[3]];      // the top-left pixel = the background
+          let x0 = c.width, y0 = c.height, x1 = -1, y1 = -1;
+          for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) {
+            const i = (y * c.width + x) * 4, a = d[i + 3];
+            const ink = bg[3] < 32 ? a > 32 : a > 32 && Math.abs(d[i] - bg[0]) + Math.abs(d[i + 1] - bg[1]) + Math.abs(d[i + 2] - bg[2]) > 48;
+            if (ink) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+          }
+          if (x1 < 0) { toast('Na obrázku sa nenašlo nič okrem pozadia.'); return; }
+          const pad = Math.round(Math.max(x1 - x0, y1 - y0) * 0.03);
+          x0 = Math.max(0, x0 - pad); y0 = Math.max(0, y0 - pad); x1 = Math.min(c.width - 1, x1 + pad); y1 = Math.min(c.height - 1, y1 + pad);
+          r = { x: x0 / s2, y: y0 / s2, w: Math.min(W, (x1 - x0 + 1) / s2), h: Math.min(H, (y1 - y0 + 1) / s2) }; draw();
+        };
+        const square = () => {
+          const s = Math.min(Math.max(r.w, r.h), W, H), cx = r.x + r.w / 2, cy = r.y + r.h / 2;
+          r = { x: clamp(cx - s / 2, 0, W - s), y: clamp(cy - s / 2, 0, H - s), w: s, h: s }; draw();
+        };
+        const result = () => {
+          const s3 = Math.min(1, (max || 512) / Math.max(r.w, r.h)), c = document.createElement('canvas');
+          c.width = Math.max(1, Math.round(r.w * s3)); c.height = Math.max(1, Math.round(r.h * s3));
+          const g = c.getContext('2d'); g.drawImage(img, r.x, r.y, r.w, r.h, 0, 0, c.width, c.height);
+          let alpha = true; try { const d = g.getImageData(0, 0, c.width, c.height).data; alpha = false; for (let i = 3; i < d.length; i += 4) if (d[i] < 250) { alpha = true; break; } } catch (_) {}
+          return alpha ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', 0.92);
+        };
+        const kd = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(null); } else if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); done(result()); } };
+        const ov = h('div', { class: 'crop-ov' }, h('div', { class: 'crop-box' },
+          h('h3', {}, 'Orezať logo'),
+          h('p', { class: 'note-s' }, 'Potiahnite výrez alebo jeho rohy; ťahom mimo neho nakreslíte nový. Enter = použiť, Esc = zrušiť.'),
+          stage, info,
+          h('div', { class: 'btns' },
+            h('button', { type: 'button', title: 'Odreže jednofarebné alebo priehľadné pozadie okolo loga', onclick: trim }, ico('crop', 'Orezať okraje')),
+            h('button', { type: 'button', onclick: square }, 'Štvorec'),
+            h('button', { type: 'button', onclick: () => { r = { x: 0, y: 0, w: W, h: H }; draw(); } }, 'Celý obrázok')),
+          h('div', { class: 'btns' },
+            h('button', { type: 'button', onclick: () => done(null) }, 'Zrušiť'),
+            h('button', { type: 'button', class: 'pri', onclick: () => done(result()) }, ico('check', 'Použiť')))));
+        function done(v) { ov.remove(); document.removeEventListener('keydown', kd, true); resolve(v); }
+        document.body.append(ov); document.addEventListener('keydown', kd, true); draw(); icons(ov);
+      };
+      img.src = src;
+    });
+  }
+  const fileUrl = (f) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(new Error('Súbor sa nedá prečítať.')); r.readAsDataURL(f); });
+  // library logo: crop it, remember it in the library settings and copy it into all scenarios of the library (null = cancelled)
+  const logoFromFile = async (f) => cropLogo(await fileUrl(f), 512);
   async function setLibLogo(nm, data) {
     const old = libOf(nm).logo || '';
     libSet.libs[libKey(nm)] = Object.assign({}, libOf(nm), { logo: data, m: Date.now() }); await libSave();
@@ -3186,11 +3324,13 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     const draw = () => { prev.innerHTML = ''; const lg = libOf(nm).logo; if (lg) prev.append(h('img', { src: lg, alt: '', style: 'max-width:100%;max-height:100%' })); else prev.append(h('small', {}, 'bez loga')); };
     const inp = h('input', { type: 'file', accept: 'image/png,image/jpeg', hidden: true, onchange: async () => {
       const f = inp.files[0]; inp.value = ''; if (!f) return;
-      try { const n = await setLibLogo(nm, await logoFromFile(f)); draw(); toast(`Logo knižnice ${nm} je uložené a skopírované do scenárov (${n}).`); if (after) after(); } catch (e) { toast(e.message); }
+      try { const d = await logoFromFile(f); if (!d) return; const n = await setLibLogo(nm, d); draw(); toast(`Logo knižnice ${nm} je uložené a skopírované do scenárov (${n}).`); if (after) after(); } catch (e) { toast(e.message); }
     } });
+    const recrop = async () => { const lg = libOf(nm).logo; if (!lg) { toast('Knižnica zatiaľ nemá logo.'); return; } const d = await cropLogo(lg, 512); if (!d) return; const n = await setLibLogo(nm, d); draw(); toast(`Logo je orezané (${n} scenárov).`); if (after) after(); };
     draw();
     return h('div', { class: 'lib-col', style: 'align-items:center;gap:10px' }, h('b', {}, 'Logo'), prev,
       h('button', { type: 'button', onclick: () => inp.click() }, ico('photo', 'Vybrať logo')),
+      h('button', { type: 'button', title: 'Orezať terajšie logo', onclick: recrop }, ico('crop', 'Orezať')),
       h('button', { type: 'button', onclick: async () => { if (!libOf(nm).logo) return; const n = await setLibLogo(nm, ''); draw(); toast(`Logo je odstránené (${n} scenárov).`); if (after) after(); } }, 'Odstrániť'),
       inp, h('small', { class: 'note-s' }, 'Skopíruje sa do všetkých scenárov knižnice.'));
   }
@@ -3216,10 +3356,9 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     const crew = h('input', { type: 'checkbox', checked: true });
     const logoPrev = h('div', { class: 'cphotos' });
     const logoIn = h('input', { type: 'file', accept: 'image/png,image/jpeg', hidden: true, onchange: async () => {
-      const f = logoIn.files[0]; if (!f) return;
-      const img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = URL.createObjectURL(f); }).catch(() => null); if (!img) { toast('Obrázok sa nepodarilo načítať.'); return; }
-      const sc = Math.min(1, 256 / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width * sc); c.height = Math.round(img.height * sc);
-      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); logoData = c.toDataURL('image/png'); logoPrev.innerHTML = ''; logoPrev.append(h('div', { class: 'cph', style: 'width:80px;height:80px;background:#fff' }, h('img', { src: logoData, alt: '' })));
+      const f = logoIn.files[0]; logoIn.value = ''; if (!f) return;
+      let d = null; try { d = await logoFromFile(f); } catch (e) { toast(e.message); return; } if (!d) return;
+      logoData = d; logoPrev.innerHTML = ''; logoPrev.append(h('div', { class: 'cph', style: 'width:80px;height:80px;background:#fff;display:flex;align-items:center;justify-content:center' }, h('img', { src: logoData, alt: '', style: 'max-width:100%;max-height:100%' })));
     } });
     dialog(isNew ? 'Nová knižnica (relácia)' : 'Nastavenia knižnice – ' + show, h('div', {},
       isNew ? h('div', {}, h('label', { class: 'note-s' }, 'Názov relácie'), name) : null,
@@ -5351,6 +5490,9 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     if (data && data.isNew && data.title && !/^(untitled|bez n|nov)/i.test(data.title)) doc.title = data.title;
     if (!data || !data.text) { let sh = (data && data.show) || ''; try { sh = sh || localStorage.getItem('rd.lib') || localStorage.getItem('rd.show') || ''; } catch (_) {} if (sh) doc.show = sh; addDefaultHosts(doc); try { const c = localStorage.getItem(colorKey(doc.show)); if (c) doc.color = c; } catch (_) {} }
     if (data && data.text && doc.show) { try { localStorage.setItem('rd.lib', doc.show); } catch (_) {} }   // otvorený scenár = jeho knižnica je vybraná
+    // start / Knižnice / switching the library = nothing is open, the modules work with the library; a new empty scenario gets a file only with content
+    noScen = !!(Host.libTree && Host.newHere && data && !data.text && (data.browse || data.lib));
+    pristine = data && data.text ? '' : docSig(doc, false);
     // old scenarios remember /Rundown Companion/… as the folder of their files – uploads would create that folder again → move it into RUNDOWN APPS
     if (doc.nextcloud && /^\/?_?Rundown Companion(\/|$)/i.test(String(doc.nextcloud.dir || ''))) { try { doc.nextcloud.dir = ncDefDir(); } catch (_) { doc.nextcloud.dir = ''; } }
     hist.length = 0; lastSnap = JSON.stringify(doc);
@@ -5365,7 +5507,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     startModDone = true;
     if (innerWidth <= 900 || sc) document.body.classList.add('noside');
     render();
-    libLoad().then(() => { if (applyLib(doc)) { commit(doc); render(); } });
+    libLoad().then(() => { if (applyLib(doc)) { if (!pristine) commit(doc); render(); } });
     if (sc === 'scene' && data.id) go(view, data.id);
     $('saveState').textContent = data && data.text ? 'Uložené' : '';
   }

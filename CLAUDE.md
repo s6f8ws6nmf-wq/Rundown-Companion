@@ -229,3 +229,9 @@ macOS 11.7 Big Sur → Electron 32.3.3. iPhone/iPad iOS 16+, sideload cez Sidelo
   uncaughtException, sync/záloha/upratovanie/presuny/archív/kôš/úložisko, chyby editora (`Host.log` → ipc `rd:log`). `saveDiagnostics` → plocha `RundownCompanion-diagnostika-*.txt`
   (verzia, systém, úložisko, sync/záloha stav, aplikácia Nextcloud, náhľad Upratať, strom priečinkov s počtami scenárov/.bak/iba v cloude, update.log, log). Nastavenia › Pomoc (`HELP`, `helpCard`, `diagCard`),
   menu Pomoc (`send('help')` → `openSettings('help')`), ipc `rd:saveDiag/helpAction`. SxxExx: `epCodeChip`/`setEpCode` (karta archívu `arcCard` aj `pc-ep` v Projektoch) → `arcOver` + ipc `rd:scenarioSetEp` (otvorený cez udalosť `setEp`).
+- 1.4.75 Bez otvoreného scenára (Mac/Windows): `noScen` (štart / `browse` / prepnutie knižnice `switchLib` → `start({lib:true})`), body `.noscen` skryje Kontrolu, Náhľad, Export, hľadanie.
+  Moduly: Scenár = zoznam epizód knižnice v bočnom paneli + Nový scenár (`view 'projects'`), Casting = `presbrowser`/prihlášky, Produkcia = `viewNoScen` (adresáre). `go`/`render` mapujú pohľady scenára cez `needsScen`/`noScenView`.
+  Prepínač knižníc (`switchLib`): scenár inej knižnice sa uloží a zavrie (`Host.newHere`), v ponuke „Nový scenár v …“. Nový prázdny scenár sa NEUKLADÁ, kým nemá obsah: `pristine` = `docSig` (bez m, loga, farieb, show, nextcloud,
+  pres/concept/venue bez `m`, dispo iba pri otvorenom scenári) – `save()` ho preskočí; `applyLib` pri štarte prázdneho scenára necommituje (predtým vznikali prázdne „NÁZOV“ scenáre).
+  Orezanie loga `cropLogo(src, max)` – vlastné okno `.crop-ov` (nad dialógom), výrez ťahaním/rohmi, „Orezať okraje“ (pozadie z ľavého horného pixelu), PNG ak je priehľadnosť, inak JPEG; knižnica max 512 px (`logoFromFile`, `logoRow` › Orezať),
+  scenár max 600 px (Úvod › logo, Orezať) – ak má knižnica logo, mení sa logo knižnice (`setLibLogo`), inak by ho `applyLib` prepísal.
