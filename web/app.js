@@ -4786,15 +4786,18 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
   function storageCard() {
     if (!Host.storageSet) return null;
     const card = h('div', { class: 'card' });
-    let bk = {};
+    let bk = {}, nca = {};
     const draw = (i) => {
       storageNow = i.storage || '';
       card.innerHTML = '';
       const seg = h('div', { class: 'seg' });
-      for (const [v, n] of [['icloud', 'iCloud'], ['nextcloud', 'Nextcloud']]) seg.append(h('button', { class: i.storage === v ? 'on' : '', onclick: async () => {
+      // 'ncapp' = the Nextcloud desktop app syncs the folder, this app does not (two syncs of one folder fight each other)
+      const opts = [['icloud', 'iCloud'], ['nextcloud', 'Nextcloud (appka sama)']].concat(nca.local || i.storage === 'ncapp' ? [['ncapp', 'Aplikácia Nextcloud']] : []);
+      for (const [v, n] of opts) seg.append(h('button', { class: i.storage === v ? 'on' : '', onclick: async () => {
         if (i.storage === v) return;
         if (v === 'nextcloud' && !ncUserMode()) { toast('Najprv sa prihláste do Nextcloudu – karta Nextcloud nižšie (server, meno, heslo aplikácie).'); return; }
-        try { const r = await Host.storageSet({ value: v }); toast((v === 'icloud' ? 'Úložisko: iCloud.' : 'Úložisko: Nextcloud.') + (r.copied ? ` Skopírovaných ${r.copied} súborov.` : '')); openSettings(); } catch (e) { toast(ipcErr(e)); }
+        if (v === 'nextcloud' && nca.local && !confirm('Aplikácia Nextcloud v tomto počítači už synchronizuje priečinok RUNDOWN APPS. Keď ho bude synchronizovať aj Rundown Companion, budú si prekážať (staré kópie, duplicity). Naozaj?')) return;
+        try { const r = await Host.storageSet({ value: v }); toast((v === 'icloud' ? 'Úložisko: iCloud.' : v === 'ncapp' ? 'Úložisko: priečinok aplikácie Nextcloud – synchronizuje iba ona.' : 'Úložisko: Nextcloud.') + (r.copied ? ` Skopírovaných ${r.copied} súborov.` : '')); openSettings(); } catch (e) { toast(ipcErr(e)); }
       } }, n));
       const bst = h('p', { class: 'note-s ncstat' });
       const showSt = (b) => {
@@ -4804,17 +4807,21 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
         if (b.sync) parts.push('Nextcloud: ' + syncText(b.sync));
         if (b.mirror) parts.push(b.mirror.state === 'error' ? `Záloha: chyba (${t(b.mirror)}): ${b.mirror.msg}` : b.mirror.state === 'ok' ? `Záloha: zhodné ${t(b.mirror)}` + (b.mirror.copied || b.mirror.merged || b.mirror.del ? ` – skopírované ${b.mirror.copied}, zlúčené ${b.mirror.merged}, odstránené ${b.mirror.del}` : '') + '.' : 'iCloud: čaká.');
         if (i.storage === 'icloud' && !b.nc) parts.push('Záloha do Nextcloudu čaká na prihlásenie (karta Nextcloud nižšie).');
-        if (i.storage === 'nextcloud' && b.backup && b.backup.kind === 'icloud' && !b.icloud) parts.push('iCloud Drive v tomto počítači nie je – záloha do iCloudu sa nerobí.');
-        if (i.storage === 'nextcloud' && b.backup && b.backup.kind === 'off') parts.push('Záloha je vypnutá.');
+        if ((i.storage === 'nextcloud' || i.storage === 'ncapp') && b.backup && b.backup.kind === 'icloud' && !b.icloud) parts.push('iCloud Drive v tomto počítači nie je – záloha do iCloudu sa nerobí.');
+        if ((i.storage === 'nextcloud' || i.storage === 'ncapp') && b.backup && b.backup.kind === 'off') parts.push('Záloha je vypnutá.');
         bst.textContent = parts.join(' ');
       };
       card.append(h('h3', {}, 'Úložisko knižníc'),
         h('p', { class: 'note-s' }, 'Kde sú knižnice, scenáre, archív a adresáre. Vyberte hlavné úložisko – druhý cloud je záloha a appka drží v oboch vždy rovnaké súbory (zmeny z ktorejkoľvek strany sa zlúčia, nič sa nestratí).'), seg,
-        h('p', { class: 'note-s', style: 'margin-top:8px' }, i.storage === 'icloud' ? 'Hlavné: iCloud Drive (priečinok Rundown Companion). Záloha: Nextcloud – appka sama synchronizuje každú minútu a po uložení.'
+        nca.local && nca.appSync && !nca.using ? h('p', { class: 'err', style: 'margin-top:8px' }, `Pozor: priečinok RUNDOWN APPS synchronizuje aj aplikácia Nextcloud (${nca.local}). Dve synchronizácie naraz si prekážajú – vyberte „Aplikácia Nextcloud“.`) : '',
+        i.storage === 'ncapp' && nca.vfs ? h('p', { class: 'err', style: 'margin-top:8px' }, 'Aplikácia Nextcloud má zapnuté virtuálne súbory – scenáre, ktoré nie sú stiahnuté, appka nevidí. V aplikácii Nextcloud nastavte pre priečinok RUNDOWN APPS „Vždy dostupné v tomto zariadení“.') : '',
+        i.storage === 'ncapp' && nca.found && !nca.local ? h('p', { class: 'err', style: 'margin-top:8px' }, 'Aplikácia Nextcloud teraz priečinok RUNDOWN APPS nesynchronizuje (je pozastavená alebo odhlásená).') : '',
+        h('p', { class: 'note-s', style: 'margin-top:8px' }, i.storage === 'ncapp' ? 'Hlavné: priečinok aplikácie Nextcloud – synchronizuje ho iba aplikácia Nextcloud (rýchlo, presuny posiela ako presuny), Rundown Companion sám nesynchronizuje. Odkazy, podklady a online dispozície cez prihlásenie v karte Nextcloud fungujú ďalej.'
+          : i.storage === 'icloud' ? 'Hlavné: iCloud Drive (priečinok Rundown Companion). Záloha: Nextcloud – appka sama synchronizuje každú minútu a po uložení.'
           : i.storage === 'nextcloud' ? 'Hlavné: Nextcloud – knižnice sú v počítači mimo iCloudu a appka ich drží zhodné s Nextcloudom. Záloha: iCloud Drive › Rundown Companion (vidí ho aj iPhone) – rovnaké súbory, zmeny z iPhonu sa zlúčia späť.'
           : 'Zatiaľ nevybrané – používa sa priečinok projektov nižšie. Pri zmene sa appka spýta, či má doterajšie scenáre skopírovať; nič sa nemaže.'),
         h('div', { class: 'projdir' }, h('b', {}, 'Priečinok'), h('code', {}, i.path)),
-        i.storage === 'nextcloud' && Host.backupSet ? h('div', { class: 'bk' }, h('b', {}, 'Záloha (mimo Nextcloudu)'), (() => {
+        (i.storage === 'nextcloud' || i.storage === 'ncapp') && Host.backupSet ? h('div', { class: 'bk' }, h('b', {}, 'Záloha (mimo Nextcloudu)'), (() => {
           const bseg = h('div', { class: 'seg' }), cur = bk.kind || 'icloud';
           for (const [v, n] of [['icloud', 'iCloud'], ['local', 'Lokálny priečinok'], ['off', 'Vypnutá']]) bseg.append(h('button', { class: cur === v ? 'on' : '', onclick: async () => { try { await Host.backupSet({ kind: v }); toast('Záloha: ' + n + '.'); openSettings(); } catch (e) { toast(ipcErr(e)); } } }, n));
           return bseg; })(), bk.kind === 'local' && bk.path ? h('code', {}, bk.path) : null, h('p', { class: 'note-s' }, 'Záloha je zrkadlo hlavného úložiska. V prehliadačoch knižníc a archívu sa nezobrazuje.')) : null,
@@ -4824,7 +4831,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       icons(card);
     };
     card.append(h('p', { class: 'note-s' }, 'Načítavam…'));
-    Promise.all([Host.projDir(), Host.backupStatus ? Host.backupStatus().then((b) => { bk = b.backup || {}; }).catch(() => {}) : null]).then(([i]) => draw(i)).catch(() => {});
+    Promise.all([Host.projDir(), Host.backupStatus ? Host.backupStatus().then((b) => { bk = b.backup || {}; }).catch(() => {}) : null, Host.ncClient ? Host.ncClient().then((c) => { nca = c || {}; }).catch(() => {}) : null]).then(([i]) => draw(i)).catch(() => {});
     return card;
   }
   // seasons (série) – the archive is grouped by year and season
@@ -4891,7 +4898,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     const card = h('div', { class: 'card' });
     const draw = (i) => {
       card.innerHTML = '';
-      const kind = i.kind === 'nextcloud' ? 'Nextcloud (v počítači)' : i.kind === 'custom' ? 'Vlastný priečinok' : i.kind === 'icloud' ? 'iCloud Drive' : 'Dokumenty (bez cloudu)';
+      const kind = i.kind === 'ncapp' ? 'Priečinok aplikácie Nextcloud' : i.kind === 'nextcloud' ? 'Nextcloud (v počítači)' : i.kind === 'custom' ? 'Vlastný priečinok' : i.kind === 'icloud' ? 'iCloud Drive' : 'Dokumenty (bez cloudu)';
       card.append(h('h3', {}, 'Priečinok projektov'),
         h('p', { class: 'note-s' }, 'Tu sú knižnice (relácie), scenáre, archív a adresáre štábu a postáv. Namiesto iCloudu môžete vybrať priečinok, ktorý synchronizuje iný cloud – Nextcloud, OneDrive, Dropbox, Google Drive… (ich aplikácia musí bežať v počítači). Na iPhone otvoríte ten istý priečinok v Súboroch cez aplikáciu toho cloudu.'),
         h('div', { class: 'projdir' }, h('b', {}, kind), h('code', {}, i.path)),
@@ -4950,7 +4957,8 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       card.append(h('h3', {}, 'Synchronizácia s Nextcloudom'),
         h('p', { class: 'note-s' }, 'Appka sama drží priečinok projektov (knižnice, scenáre, adresáre) zhodný s priečinkom v Nextcloude – bez aplikácie Nextcloud, na Macu aj vo Windows. Synchronizuje sa po uložení, každú minútu a pri spustení. Keď sa ten istý scenár zmení na dvoch počítačoch, zmeny sa zlúčia po scénach (novšia vyhrá).'));
       if (!ncUserMode()) { card.append(h('p', { class: 'err' }, 'Najprv sa prihláste do Nextcloudu (karta Nextcloud nižšie – server, meno, heslo aplikácie).')); return; }
-      if (storageNow) { conf.on = true; card.append(h('p', { class: 'note-s' }, storageNow === 'icloud' ? 'Zapnuté – Nextcloud je záloha iCloudu (karta Úložisko knižníc hore).' : 'Zapnuté – Nextcloud je hlavné úložisko (karta Úložisko knižníc hore).')); }
+      if (storageNow === 'ncapp') { card.append(h('p', { class: 'note-s' }, 'Vypnuté – priečinok synchronizuje aplikácia Nextcloud (karta Úložisko knižníc hore). Prihlásenie nižšie ostáva pre odkazy, podklady a online dispozície.')); }
+      else if (storageNow) { conf.on = true; card.append(h('p', { class: 'note-s' }, storageNow === 'icloud' ? 'Zapnuté – Nextcloud je záloha iCloudu (karta Úložisko knižníc hore).' : 'Zapnuté – Nextcloud je hlavné úložisko (karta Úložisko knižníc hore).')); }
       if (!storageNow) card.append(h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: conf.on, onchange: async (e) => { conf.on = e.target.checked; await saveConf(); draw(); if (conf.on) toast('Synchronizácia zapnutá.'); } }), ' Synchronizovať priečinok projektov s Nextcloudom'));
       card.append(h('div', { class: 'grid2', style: 'margin-top:8px' }, h('label', {}, 'Predvolený priečinok v Nextcloude'),
         h('div', { class: 'btns' }, h('code', {}, conf.root), h('button', { onclick: async () => { const p = await ncPickFolder('Priečinok projektov v Nextcloude', conf.root.split('/').slice(0, -1).join('/') || '/'); if (p) { conf.root = p; await saveConf(); } openSettings(); } }, 'Zmeniť…'))));

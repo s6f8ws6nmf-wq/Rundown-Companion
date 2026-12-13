@@ -222,3 +222,6 @@ macOS 11.7 Big Sur → Electron 32.3.3. iPhone/iPad iOS 16+, sideload cez Sidelo
 - 1.4.70 iCloud zástupné súbory: na Big Sur iCloud nahradí súbor iba v cloude skrytým `.<meno>.icloud` → sync.js/mirror.js ho brali ako zmazaný a MAZALI druhú stranu.
   `cloudph.js` (`ph(name)`, `fetch(file)` = `brctl download`): localList/list ich zaznamenajú do `ph` a preskočia, `rundownFiles` požiada o stiahnutie. Poistka `noDel`: ak by sa naraz mazalo
   > max(5, 20 % stavu) súborov pravidlom „zmazané na jednej strane“, nemaže sa nič (hlásenie v stave). `dropped` (Upratať, presuny, mazanie v appke) poistka neblokuje. Test: mock fetch do createSync.
+- 1.4.71 Aplikácia Nextcloud (desktop klient): `ncClientCfg` číta `nextcloud.cfg` (Mac ~/Library/Preferences/Nextcloud, Win %APPDATA%\\Nextcloud, test `RDC_NCCFG`), `ncClient()` nájde lokálny priečinok
+  pre `/RUNDOWN APPS` (`ncRemoteRoot`, rovnaký server). Úložisko `storage 'ncapp'` (`useNcApp`, `prefs.web.ncAppDir`): projectsDir = priečinok klienta, `syncOn()` false (WebDAV sync appky vypnutý),
+  záloha (mirror) zostáva voliteľná. `ncClientCheck` pri štarte raz upozorní na súbeh (`ncAppAsked`). `copyMissing` hĺbka 6 aj pdf/png/jpg/xlsx/docx. UI: storageCard tretia voľba, ipc `rd:ncClient`.

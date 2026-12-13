@@ -63,13 +63,14 @@ const customDir = () => (prefs.projectsDir && fs.existsSync(prefs.projectsDir) ?
 // 'nextcloud' = a local folder outside iCloud that the app keeps in sync with Nextcloud, '' = as before
 const storage = () => (prefs.web && prefs.web.storage) || '';
 const ncLocal = () => (customDir() && !customDir().startsWith(ICLOUD) ? customDir() : path.join(os.homedir(), ROOT_NAME));
-function projDirKind() { const d = projectsDir(); return storage() === 'nextcloud' ? 'nextcloud' : customDir() && d === customDir() ? 'custom' : d.startsWith(ICLOUD) ? 'icloud' : 'documents'; }
+function projDirKind() { const d = projectsDir(); return storage() === 'ncapp' ? 'ncapp' : storage() === 'nextcloud' ? 'nextcloud' : customDir() && d === customDir() ? 'custom' : d.startsWith(ICLOUD) ? 'icloud' : 'documents'; }
 // nová štruktúra priečinkov (existujúce súbory sa NEPRESÚVAJÚ – staré rozloženie sa naďalej číta)
 const L_SYS = '00 SYSTEM', L_LIB = '01 LIBRARY', L_LOC = '02 LOCATIONS', L_CREW = '03 CREW', L_STARS = '04 STARS';
 let skeletonFor = '';
 function projectsDir() {
   const st = storage();
-  const base = process.env.RDC_DIR || (st === 'icloud' && fs.existsSync(ICLOUD) ? path.join(ICLOUD, ROOT_NAME) : st === 'nextcloud' ? ncLocal() : customDir() || defaultDir());
+  const nca = st === 'ncapp' && prefs.web && prefs.web.ncAppDir && fs.existsSync(path.dirname(prefs.web.ncAppDir)) ? prefs.web.ncAppDir : '';
+  const base = process.env.RDC_DIR || (st === 'icloud' && fs.existsSync(ICLOUD) ? path.join(ICLOUD, ROOT_NAME) : nca || (st === 'nextcloud' || st === 'ncapp' ? ncLocal() : customDir() || defaultDir()));
   try { fs.mkdirSync(base, { recursive: true }); } catch (_) {}
   if (skeletonFor !== base) { skeletonFor = base; for (const n of [L_SYS, L_LIB, L_LOC, L_CREW, L_STARS]) { try { fs.mkdirSync(path.join(base, n), { recursive: true }); } catch (_) {} } }
   return base;
@@ -1147,6 +1148,7 @@ app.whenReady().then(() => {
   // Nextcloud sync: at start, every minute and a few seconds after each save
   if (syncOn()) setTimeout(() => getSync().now(), 3000);
   if (mirrorOn()) setTimeout(() => getMirror().now(), 2000);
+  setTimeout(ncClientCheck, 4000);
   setInterval(() => { if (syncOn()) getSync().now(); if (mirrorOn()) getMirror().now(); }, 60 * 1000);
 });
 app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) newWindow(); });
@@ -1162,8 +1164,8 @@ function copyMissing(from, to) {
     for (const x of list) {
       if (x.name.startsWith('.')) continue;
       const fa = path.join(a, x.name), fb = path.join(b, x.name);
-      if (x.isDirectory() && depth < 4) walk(fa, fb, depth + 1);
-      else if (x.isFile() && /\.(rundown|json)$/i.test(x.name) && !fs.existsSync(fb)) { fs.mkdirSync(b, { recursive: true }); fs.copyFileSync(fa, fb); n++; }
+      if (x.isDirectory() && depth < 6) walk(fa, fb, depth + 1);
+      else if (x.isFile() && /\.(rundown|json|pdf|png|jpe?g|xlsx|docx)$/i.test(x.name) && !fs.existsSync(fb)) { fs.mkdirSync(b, { recursive: true }); fs.copyFileSync(fa, fb); n++; }
     }
   };
   walk(from, to, 0); return n;
@@ -1311,6 +1313,7 @@ ipcMain.handle('rd:projDirReset', (e) => setProjDir(e, ''));
 // preferred storage: iCloud or Nextcloud – then only that one is used
 ipcMain.handle('rd:storageSet', async (e, { value }) => {
   const w = BrowserWindow.fromWebContents(e.sender);
+  if (value === 'ncapp') { const r = await useNcApp(w, true); for (const x of BrowserWindow.getAllWindows()) if (!x.isDestroyed()) x.webContents.send('rd:event', 'projdir', projInfo()); return r; }
   const v = value === 'icloud' || value === 'nextcloud' ? value : '';
   if (v === 'nextcloud' && !(prefs.web && prefs.web.nc && prefs.web.nc.user)) throw new Error('Najprv sa prihláste do Nextcloudu (nižšie: server, meno, heslo aplikácie).');
   if (v === 'icloud' && !fs.existsSync(ICLOUD)) throw new Error(WIN ? 'iCloud pre Windows nie je nainštalovaný.' : 'iCloud Drive nie je zapnutý.');
@@ -1337,7 +1340,7 @@ ipcMain.handle('rd:storageSet', async (e, { value }) => {
 // ---------- Nextcloud sync of the projects folder (sync.js) ----------
 let syncSrv = null;
 // with a preferred storage the other cloud is the backup: iCloud primary → Nextcloud sync on (when logged in); Nextcloud primary → sync on + mirror to iCloud
-const syncOn = () => { const st = storage(), w = prefs.web || {}; if (st) return !!(w.nc && w.nc.user); return !!(w.ncSync && w.ncSync.on && w.nc && w.nc.user); };
+const syncOn = () => { const st = storage(), w = prefs.web || {}; if (st === 'ncapp') return false; if (st) return !!(w.nc && w.nc.user); return !!(w.ncSync && w.ncSync.on && w.nc && w.nc.user); };
 let mirrorSrv = null;
 const icloudLib = () => path.join(ICLOUD, ROOT_NAME);
 // kam sa zálohuje, keď je hlavné úložisko Nextcloud: prefs.web.backup {kind: 'icloud' (predvolené) | 'local' | 'off', dir}
@@ -1348,7 +1351,7 @@ function backupDir() {
   if (b.kind === 'local') return b.dir && fs.existsSync(path.dirname(b.dir)) ? (path.basename(b.dir) === ROOT_NAME ? b.dir : path.join(b.dir, ROOT_NAME)) : '';
   return fs.existsSync(ICLOUD) ? icloudLib() : '';
 }
-const mirrorOn = () => { const d = backupDir(); return storage() === 'nextcloud' && !!d && path.resolve(projectsDir()) !== path.resolve(d); };
+const mirrorOn = () => { const d = backupDir(); return (storage() === 'nextcloud' || storage() === 'ncapp') && !!d && path.resolve(projectsDir()) !== path.resolve(d); };
 function getMirror() {
   if (!mirrorSrv) mirrorSrv = require('./mirror.js').createMirror({
     getDirs: () => (mirrorOn() ? { a: projectsDir(), b: backupDir() } : null),
@@ -1370,6 +1373,65 @@ function getSync() {
     onStatus: (s) => { if (s.state !== 'syncing' && (s.down || s.del)) { buildMenu(); if (mirrorOn()) getMirror().soon(500); } for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send('rd:event', 'ncsync', s); },
   });
   return syncSrv;
+}
+// ---------- the Nextcloud desktop app: when it syncs RUNDOWN APPS, it must be the only one syncing it ----------
+// (the app's own WebDAV sync + the Nextcloud app on the same server folder = two syncs fighting: copies coming back, conflicts, slow moves).
+// storage 'ncapp' = the folder of the Nextcloud app is the projects folder, the app's own sync is off (moves are fast: the Nextcloud app sends them as moves).
+function ncClientCfg() {
+  const f = MAC ? path.join(os.homedir(), 'Library', 'Preferences', 'Nextcloud', 'nextcloud.cfg') : WIN ? path.join(process.env.APPDATA || '', 'Nextcloud', 'nextcloud.cfg') : path.join(os.homedir(), '.config', 'Nextcloud', 'nextcloud.cfg');
+  let t = ''; try { t = fs.readFileSync(process.env.RDC_NCCFG || f, 'utf8'); } catch (_) { return null; }
+  const unq = (v) => { v = String(v).trim(); if (/^".*"$/.test(v)) v = v.slice(1, -1); return v.replace(/\\x([0-9a-fA-F]{1,4})/g, (m, x) => String.fromCharCode(parseInt(x, 16))).replace(/\\\\/g, '\\'); };
+  const acc = {}, folders = {};
+  for (const line of t.split(/\r?\n/)) {
+    let m = /^(\d+)\\(Folders|FoldersWithPlaceholders|Multifolders)\\(\d+)\\(localPath|targetPath|paused|virtualFilesMode)=(.*)$/.exec(line);
+    if (m) { const k = m[1] + '/' + m[2] + '/' + m[3]; (folders[k] = folders[k] || { acc: m[1], vfs: m[2] === 'FoldersWithPlaceholders' })[m[4]] = unq(m[5]); continue; }
+    m = /^(\d+)\\(url|dav_user)=(.*)$/.exec(line); if (m) (acc[m[1]] = acc[m[1]] || {})[m[2]] = unq(m[3]);
+  }
+  return Object.values(folders).filter((x) => x.localPath).map((x) => Object.assign(x, (acc[x.acc] || {})));
+}
+const ncRemoteRoot = () => { const r0 = String((((prefs.web || {}).ncSync || {}).root) || '').trim(); return '/' + (!r0 || /^\/?Rundown Companion\/?$/i.test(r0) ? ROOT_NAME : r0).split('/').filter(Boolean).join('/'); };
+function ncClient() {
+  const list = ncClientCfg(); if (!list) return { found: false };
+  const root = ncRemoteRoot(), host = (() => { try { return new URL(((prefs.web || {}).nc || {}).server || '').host.toLowerCase(); } catch (_) { return ''; } })();
+  let hit = null;
+  for (const x of list) {
+    if (String(x.paused) === 'true') continue;
+    let h2 = ''; try { h2 = new URL(x.url || '').host.toLowerCase(); } catch (_) {}
+    if (host && h2 && host !== h2) continue;                        // another Nextcloud server
+    const tp = '/' + String(x.targetPath || '/').split('/').filter(Boolean).join('/');
+    if (!(root === tp || tp === '/' || root.startsWith(tp + '/'))) continue;
+    const local = path.join(x.localPath, ...root.slice(tp === '/' ? 0 : tp.length).split('/').filter(Boolean));
+    hit = { local, vfs: !!x.vfs || (!!x.virtualFilesMode && x.virtualFilesMode !== 'off') }; break;
+  }
+  if (!hit) return { found: true, local: '' };
+  return { found: true, local: hit.local, exists: fs.existsSync(hit.local), vfs: hit.vfs, using: storage() === 'ncapp', same: path.resolve(projectsDir()) === path.resolve(hit.local), appSync: syncOn() };
+}
+ipcMain.handle('rd:ncClient', () => ncClient());
+// a second sync of the same folder: asked once at start (Nastavenia › Súbory a cloud › Úložisko has the same choice)
+function ncClientCheck() {
+  try {
+    const c = ncClient(); if (!c.local || !c.exists || c.using || !c.appSync || (prefs.web || {}).ncAppAsked) return;
+    prefs.web.ncAppAsked = Date.now(); savePrefs();
+    const w = BrowserWindow.getAllWindows()[0];
+    dialog.showMessageBox(w, { type: 'warning', message: 'Priečinok RUNDOWN APPS synchronizujú naraz dve aplikácie', buttons: ['Nechať synchronizovať iba aplikáciu Nextcloud', 'Neskôr'], defaultId: 0, cancelId: 1,
+      detail: `Aplikácia Nextcloud v tomto počítači synchronizuje priečinok:\n${c.local}\n\nRundown Companion ho synchronizuje s tým istým priečinkom v Nextcloude sám. Dve synchronizácie naraz si prekážajú – vracajú staré kópie, robia duplicity a presuny trvajú dlho.\n\nOdporúčanie: Rundown Companion bude pracovať priamo v priečinku aplikácie Nextcloud a sám synchronizovať prestane. Súbory, ktoré tam ešte nie sú, sa skopírujú; nič sa nemaže ani nepresúva.` })
+      .then((r) => { if (r.response === 0) useNcApp(w).then((x) => { for (const ww of BrowserWindow.getAllWindows()) if (!ww.isDestroyed()) ww.webContents.send('rd:event', 'projdir', x); }).catch((e) => dialog.showErrorBox('Nepodarilo sa', e.message)); });
+  } catch (_) {}
+}
+async function useNcApp(w, ask) {
+  const c = ncClient(); if (!c.local) throw new Error('Aplikácia Nextcloud v tomto počítači nesynchronizuje priečinok ' + ncRemoteRoot() + '.');
+  const old = projectsDir();
+  try { fs.mkdirSync(c.local, { recursive: true }); fs.accessSync(c.local, fs.constants.W_OK); } catch (_) { throw new Error('Do priečinka aplikácie Nextcloud sa nedá zapisovať: ' + c.local); }
+  let copied = 0;
+  if (path.resolve(old) !== path.resolve(c.local) && rundownFiles(old, 0).length) {
+    const r = !ask || process.env.RDC_PICK_DIR ? { response: 0 } : await dialog.showMessageBox(w, { type: 'question', message: 'Skopírovať doterajšie scenáre do priečinka aplikácie Nextcloud?', buttons: ['Skopírovať', 'Nekopírovať', 'Zrušiť'], defaultId: 0, cancelId: 2,
+      detail: `Doterajší priečinok:\n${old}\n\nPriečinok aplikácie Nextcloud:\n${c.local}\n\nKopírujú sa iba súbory, ktoré tam ešte nie sú. Nič sa nemaže – doterajší priečinok ostane, kým ho nezmažete sami.` });
+    if (r.response === 2) return projInfo();
+    if (r.response === 0) copied = copyMissing(old, c.local);
+  }
+  prefs.web = prefs.web || {}; prefs.web.storage = 'ncapp'; prefs.web.ncAppDir = c.local; savePrefs(); buildMenu();
+  mirrorSrv = null; if (mirrorOn()) getMirror().soon(1000);
+  return Object.assign(projInfo(), { copied });
 }
 ipcMain.handle('rd:syncNow', () => getSync().now());
 ipcMain.handle('rd:ncClean', async (e, { dry }) => { const items = await getSync().clean(Object.assign({ root: '/' + ROOT_NAME }, prefs.web && prefs.web.ncSync), !!dry); return { items }; });
