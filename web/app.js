@@ -3616,9 +3616,9 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
   }
   // ---------- import scenarios from files / a folder (.rundown, .rundown.bak, .bak): duplicates merge, the file name follows the list of episodes ----------
   // <relácia>_SxxExx_<názov epizódy>(<miesto>)_<rok>; the originals are not touched, existing files are not moved
-  async function importScenarios(after) {
-    if (!Host.scenPick) { toast('Import scenárov funguje v aplikácii pre Mac a Windows.'); return; }
-    const picked = await Host.scenPick();
+  async function importScenarios(after, dropped) {
+    if (!Host.scenAdd || (!dropped && !Host.scenPick)) { toast('Import scenárov funguje v aplikácii pre Mac a Windows.'); return; }
+    const picked = dropped || await Host.scenPick();
     if (!picked) return;
     await seasonsLoad();
     const byId = new Map(), bad = [];
@@ -3979,6 +3979,30 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
   let projSort = (() => { try { return JSON.parse(localStorage.getItem('rd.projSort')) || { k: 'date', desc: true }; } catch (_) { return { k: 'date', desc: true }; } })();
   function viewProjects() {
     const page = h('div', { class: 'page proj' });
+    // drag any number of .rundown / .bak files (or a folder of them) onto the page → import
+    const isScen = (n) => /\.(rundown|bak)$/i.test(n);
+    const dropFiles = async (dt) => {
+      const out = [];
+      const walk = async (en) => {
+        if (en.isFile) await new Promise((res) => en.file(async (f) => { if (isScen(f.name)) { try { out.push({ name: f.name, text: await f.text(), mtime: f.lastModified }); } catch (_) {} } res(); }, res));
+        else if (en.isDirectory) { const r = en.createReader(); for (;;) { const ents = await new Promise((res) => r.readEntries(res, () => res([]))); if (!ents.length) break; for (const x of ents) await walk(x); } }
+      };
+      const ents = [...(dt.items || [])].map((i) => (i.webkitGetAsEntry ? i.webkitGetAsEntry() : null)).filter(Boolean);
+      if (ents.length) for (const en of ents) await walk(en);
+      else for (const f of dt.files || []) if (isScen(f.name)) out.push({ name: f.name, text: await f.text(), mtime: f.lastModified });
+      return out;
+    };
+    const hasScen = (dt) => !!dt && [...(dt.items || [])].some((i) => i.kind === 'file') && !hasImageFiles(dt);
+    page.addEventListener('dragover', (e) => { if (hasScen(e.dataTransfer) && !dragIt) { e.preventDefault(); page.classList.add('drop-on'); } });
+    page.addEventListener('dragleave', (e) => { if (e.target === page) page.classList.remove('drop-on'); });
+    page.addEventListener('drop', async (e) => {
+      page.classList.remove('drop-on');
+      if (dragIt || !hasScen(e.dataTransfer)) return;
+      e.preventDefault();
+      const got = await dropFiles(e.dataTransfer);
+      if (!got.length) { toast('Pustite súbory .rundown alebo .bak (alebo priečinok s nimi).'); return; }
+      importScenarios(() => { load(); }, got);
+    });
     const libs = h('div', { class: 'proj-libs' }), files = h('div', { class: 'proj-files' });
     const q = h('input', { type: 'search', placeholder: 'Hľadať scenár…', value: projQuery, oninput: (e) => { projQuery = e.target.value; drawFiles(); } });
     // sort: by date (last change), name, episode – ascending / descending (remembered)
@@ -3989,7 +4013,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
         n, projSort.k === k ? h('span', { class: 'sort-dir' }, projSort.desc ? '↓' : '↑') : null));
     };
     drawSort();
-    page.append(h('div', { class: 'arc-head' }, h('div', {}, h('h2', {}, 'Projekty'), h('p', { class: 'note-s' }, 'Knižnica = relácia (NA NOŽE, HOTEL SK…), v nej scenáre jednotlivých epizód. Všetko je v priečinku projektov (Nastavenia › Priečinok projektov).')),
+    page.append(h('div', { class: 'arc-head' }, h('div', {}, h('h2', {}, 'Projekty'), h('p', { class: 'note-s' }, 'Knižnica = relácia (NA NOŽE, HOTEL SK…), v nej scenáre jednotlivých epizód. Všetko je v priečinku projektov (Nastavenia › Priečinok projektov). Viac súborov .rundown alebo .bak (aj celý priečinok) naraz pustite sem myšou, alebo použite „Importovať scenáre / .bak“.')),
       h('div', { class: 'btns' },
         h('button', { onclick: () => openLibSettings('', (nm) => { libSel = nm; load(); }) }, ico('plus', 'Nová knižnica')),
         Host.scenPick ? h('button', { title: 'Vybrať scenáre alebo priečinok (.rundown aj záloha .bak) – skopírujú sa do knižníc a pomenujú podľa zoznamu epizód', onclick: () => importScenarios(() => { load(); }) }, ico('import', 'Importovať scenáre / .bak')) : null,

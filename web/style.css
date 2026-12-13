@@ -1014,3 +1014,5 @@ body.arc-on #arcPanel .arc-prev{max-width:1000px;margin:0 auto}
 .proj-libh{margin:4px 0 16px;row-gap:10px}
 .proj-libh h3{padding-left:2px}
 .proj-card{margin-bottom:12px}
+
+.page.proj.drop-on{outline:3px dashed var(--acc);outline-offset:-6px}
