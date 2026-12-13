@@ -10,14 +10,15 @@
   const INFO_RE = /údaje|udaje|info|fakty|základn|zakladn|o podniku|parametr/i;
   const ROLE_RE = /majite|spolumaj|konate|kuchár|kuchar|šéf|sef|čašn|casn|servír|servir|barman|recepčn|recepcn|manažér|manazer|manžel|manzel|partner|syn\b|dcér|dcer|otec|mama|matka|brat|sestra|zamestnan|pomocn|upratov|brigád|brigad|pekár|pekar|cukrár|cukrar|vedúc|veduc|someliér|hostiteľ|investor|nájomc|kamarát|priateľ|kolega|babka|dedo|teta|strýk|moderátor/i;
   const ABSENT_RE = /nebude\s+účinkovať|nebude\s+ucinkovat/i;
-  const NAME_RE = /^[A-ZÁÄČĎÉÍĹĽŇÓÔŔŠŤÚÝŽ][\p{L}'’.-]*(?:\s+[A-ZÁÄČĎÉÍĹĽŇÓÔŔŠŤÚÝŽ][\p{L}'’.-]*){0,3}$/u;
+  const TOK = "[„\"“”']?[A-ZÁÄČĎÉÍĹĽŇÓÔŔŠŤÚÝŽ][\\p{L}'’.-]*[“”\"']?";
+  const NAME_RE = new RegExp(`^${TOK}(?:\\s+${TOK}){0,3}$`, 'u');
   const clean = (s) => String(s || '').replace(/\s+/g, ' ').trim();
   const key = (s) => clean(s).toLowerCase();
 
   // „Ján Novák (52)“, „Ján Novák, 52 rokov“, „Ján Novák – 52“ → {name, age, rest}
   function splitName(line) {
     let t = clean(line), age = '', rest = '';
-    let m = t.match(/^(.*?)\s*[(,–—-]\s*(\d{1,2})\s*(?:r\.|rokov|roky|ročn\w*|r)?\s*\)?\s*(?:[,–—:-]\s*(.*))?$/u);
+    let m = t.match(/^(.*?)\s*[(,–—-]\s*(\d{1,2}\??)\s*(?:r\.|rokov|roky|ročn\w*|r)?\s*\)?\s*(?:[,–—:-]\s*(.*))?$/u);
     if (m && m[1]) { t = m[1].trim(); age = m[2]; rest = (m[3] || '').trim(); }
     else { m = t.match(/^(.*?)\s*[–—:-]\s+(.+)$/u); if (m) { t = m[1].trim(); rest = m[2].trim(); } }
     if (!t || t.length > 50 || /[.!?;]$/.test(t) || !NAME_RE.test(t) || t.split(' ').length > 4) return null;
@@ -52,6 +53,58 @@
     return rows.filter((r) => r.t);
   }
 
+  // one page of the PDF (pdf.js): text cells with position and size, visible pictures (clip), links (videos) – page pixels, page 2560 px wide
+  async function pageInfo(lib, pg) {
+    const OP = lib.OPS, v0 = pg.getViewport({ scale: 1 }), sc = 2560 / v0.width, vp = pg.getViewport({ scale: sc });
+    const W = Math.round(vp.width), H = Math.round(vp.height);
+    // where the pictures are visible: image square × transformation, cut by the clipping path (a photo „cover“ in a frame is bigger than the frame)
+    const ol = await pg.getOperatorList(); const boxes = []; let ctm = [1, 0, 0, 1, 0, 0], clip = [0, 0, W, H], path = null; const st = [];
+    const bb = (m, pts) => { const q = pts.map(([x, y]) => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]]); return [Math.min(...q.map((v) => v[0])), Math.min(...q.map((v) => v[1])), Math.max(...q.map((v) => v[0])), Math.max(...q.map((v) => v[1]))]; };
+    const isect = (a, b) => [Math.max(a[0], b[0]), Math.max(a[1], b[1]), Math.min(a[2], b[2]), Math.min(a[3], b[3])];
+    for (let i = 0; i < ol.fnArray.length; i++) {
+      const fn = ol.fnArray[i], ar = ol.argsArray[i];
+      if (fn === OP.save) st.push([ctm.slice(), clip.slice()]); else if (fn === OP.restore) { const t = st.pop(); if (t) [ctm, clip] = t; else { ctm = [1, 0, 0, 1, 0, 0]; clip = [0, 0, W, H]; } }
+      else if (fn === OP.transform) ctm = lib.Util.transform(ctm, ar);
+      else if (fn === OP.constructPath) { const mm = ar[2]; path = mm && mm.length === 4 ? bb(lib.Util.transform(vp.transform, ctm), [[mm[0], mm[2]], [mm[1], mm[3]], [mm[0], mm[3]], [mm[1], mm[2]]]) : null; }
+      else if ((fn === OP.clip || fn === OP.eoClip) && path) clip = isect(clip, path);
+      else if (fn === OP.paintImageXObject || fn === OP.paintInlineImageXObject || fn === OP.paintJpegXObject) {
+        const [x0, y0, x1, y1] = isect(bb(lib.Util.transform(vp.transform, ctm), [[0, 0], [1, 0], [0, 1], [1, 1]]), clip);
+        const w = x1 - x0, hh = y1 - y0;
+        if (w >= 120 && hh >= 120 && w * hh < W * H * 0.97) boxes.push({ x: x0, y: y0, w, h: hh });
+      }
+    }
+    const uniq = []; for (const b of boxes) if (!uniq.some((u) => Math.abs(u.x - b.x) < 12 && Math.abs(u.y - b.y) < 12 && Math.abs(u.w - b.w) < 24 && Math.abs(u.h - b.h) < 24)) uniq.push(b);
+    // a picture inside a bigger one (e.g. a play icon on a photo) is not a photo of its own
+    const imgs = uniq.filter((b) => !uniq.some((o) => o !== b && o.w * o.h > b.w * b.h && b.x >= o.x - 2 && b.y >= o.y - 2 && b.x + b.w <= o.x + o.w + 2 && b.y + b.h <= o.y + o.h + 2))
+      .sort((a, b) => b.w * b.h - a.w * a.h).slice(0, 12).sort((a, b) => (Math.round(a.y / 60) - Math.round(b.y / 60)) || a.x - b.x);
+    // text pieces: items on one baseline close to each other = one cell
+    const tc = await pg.getTextContent(), its = [];
+    for (const it of tc.items) {
+      if (!it.str || !it.str.trim() || !it.transform) continue;      // a space item spans the gap between columns – without it label and value stay apart
+      const m = lib.Util.transform(vp.transform, it.transform), size = Math.hypot(m[2], m[3]) || 1;
+      its.push({ t: it.str, x0: m[4], x1: m[4] + (it.width || 0) * sc, y: m[5], size });
+    }
+    its.sort((a, b) => (Math.abs(a.y - b.y) <= Math.min(a.size, b.size) * 0.3 ? 0 : a.y - b.y) || a.x0 - b.x0);
+    const cells = [];
+    for (const it of its) {
+      const c = cells[cells.length - 1];
+      if (c && Math.abs(c.y - it.y) <= Math.min(c.size, it.size) * 0.3 && it.x0 - c.x1 < Math.max(c.size, it.size) * 0.9 && it.x0 >= c.x0) {
+        const gap = it.x0 - c.x1; c.t += (gap > c.size * 0.15 && !/\s$/.test(c.t) && !/^\s/.test(it.t) ? ' ' : '') + it.t; c.x1 = Math.max(c.x1, it.x1); c.size = Math.max(c.size, it.size);
+      } else cells.push(Object.assign({}, it));
+    }
+    // links (Keynote draws a round play button as many thin link strips) → one box per address and place
+    const links = [];
+    try {
+      for (const a of await pg.getAnnotations()) {
+        const url = a.url || a.unsafeUrl; if (!url || !a.rect) continue;
+        const r = vp.convertToViewportRectangle(a.rect), b = { x0: Math.min(r[0], r[2]), y0: Math.min(r[1], r[3]), x1: Math.max(r[0], r[2]), y1: Math.max(r[1], r[3]) };
+        const o = links.find((l) => l.url === url && b.x0 <= l.x1 + 20 && b.x1 >= l.x0 - 20 && b.y0 <= l.y1 + 20 && b.y1 >= l.y0 - 20);
+        if (o) { o.x0 = Math.min(o.x0, b.x0); o.y0 = Math.min(o.y0, b.y0); o.x1 = Math.max(o.x1, b.x1); o.y1 = Math.max(o.y1, b.y1); } else links.push(Object.assign({ url }, b));
+      }
+    } catch (_) {}
+    return { W, H, cells: cells.filter((c) => c.t.trim()), imgs, links };
+  }
+
   function analyze(pages) {
     // text that repeats on most pages = watermark / subtitle of the presentation (not content)
     const cnt = new Map();
@@ -80,11 +133,15 @@
       const imgs = pg.imgs.slice();
       const small = imgs.filter((b) => b.w < W * 0.5 && b.h > H * 0.12);
       const tCells = new Set(tRow ? tRow.cells : []), freeC = cells.filter((c) => !tCells.has(c)), usedC = new Set();
+      // the next photo under this one (in the same column) ends its text – otherwise two people one under another melt into one
+      const nextBelow = (b) => Math.min(Infinity, ...small.filter((o) => o !== b && o.y > b.y + b.h * 0.5 && o.x < b.x + b.w && o.x + o.w > b.x).map((o) => o.y));
+      const rightOf = (b, c, reach) => c.x0 >= b.x + b.w - 2 && c.x0 < b.x + b.w + W * 0.12 && c.y > b.y - 4 && c.y < Math.min(b.y + b.h + H * reach, nextBelow(b) - 4) && !small.some((o) => o !== b && ((o.x > b.x + b.w && c.x0 >= o.x - 4) || (c.x0 >= o.x - 8 && c.x0 < o.x + o.w * 0.5 && c.y > o.y + o.h - 2 && c.y < o.y + o.h + H * 0.25)));      // nie text pod susednou fotkou
       const groupOf = (b, side) => {
         const cs = freeC.filter((c) => !usedC.has(c) && (side === 'below'
           ? c.y > b.y + b.h - 2 && c.y < b.y + b.h + H * 0.7 && c.x0 >= b.x - b.w * 0.15 && c.x0 < b.x + b.w * 0.7 && !small.some((o) => o !== b && o.y > b.y + b.h && c.y > o.y && c.x0 >= o.x - 4 && c.x0 < o.x + o.w)
-          : c.x0 >= b.x + b.w - 2 && c.x0 < b.x + b.w + W * 0.12 && c.y > b.y - 4 && c.y < b.y + b.h + H * 0.35 && !small.some((o) => o !== b && o.x > b.x + b.w && c.x0 >= o.x)));
-        return rowsOf(cs);
+          : rightOf(b, c, 0.35)));
+        const rs = rowsOf(cs), k = rs.findIndex((r, i) => i > 0 && (splitName(r.t) || {}).age);      // ďalšie „Meno (vek)“ = ďalšia postava
+        return k > 0 ? rs.slice(0, k) : rs;
       };
       const ppl = [];
       for (const b of small.sort((a, c) => a.y - c.y || a.x - c.x)) {
@@ -92,13 +149,19 @@
         for (const side of ['below', 'right']) {
           const g = groupOf(b, side); if (!g.length) continue;
           const nm = splitName(g[0].t); if (!nm) continue;
-          if (!best || g.length > best.g.length) best = { g, nm };
+          if (side === 'right' && g[0].y > b.y + b.h * 0.6) continue;      // meno vedľa fotky je hore pri nej
+          if (!best || g.length > best.g.length) best = { g, nm, side };
         }
         if (!best) continue;
-        const { g, nm } = best, lines = g.slice(1).map((r) => r.t);
+        const { g, nm, side } = best, lines = g.slice(1).map((r) => r.t);
         let role = nm.rest, age = nm.age || '';
         if (!role) role = roleOf(lines, small.length === 1 ? title : '');
-        if (!age) { const a = ageIn(role) || (lines[0] ? ageIn(lines[0]) : ''); if (a) age = a; }
+        if (!age) age = ageIn(role);      // vek iba z mena alebo pozície – „žije tu 30 rokov“ v popise nie je vek
+        // name + position under the photo, the description to the right of it (Majitelia)
+        if (side === 'below' && !lines.length) {
+          const rc = freeC.filter((c) => !usedC.has(c) && !g.some((r) => r.cells.includes(c)) && rightOf(b, c, 0.4));
+          const rr = rowsOf(rc); if (rr.length && !splitName(rr[0].t)) { lines.push(...rr.map((x) => x.t)); rc.forEach((c) => usedC.add(c)); }
+        }
         const absent = lines.some((l) => ABSENT_RE.test(l));
         ppl.push({ name: nm.name, age, role: clean(role).slice(0, 120), desc: lines.filter((l) => !ABSENT_RE.test(l)).join('\n'), absent, img: imgs.indexOf(b) });
         g.forEach((r) => r.cells.forEach((c) => usedC.add(c)));
@@ -163,5 +226,5 @@
     if (!out.sub && first && first.kind === 'title' && first.text && first.text.split('\n')[0].length <= 80) out.sub = first.text.split('\n')[0];
     return out;
   }
-  return { analyze, splitName, rowsOf };
+  return { analyze, pageInfo, splitName, rowsOf };
 });

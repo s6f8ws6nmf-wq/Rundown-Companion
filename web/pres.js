@@ -12,7 +12,7 @@
   let curTL = {}; const TL = (s) => curTL[s] || s;
   const ALLIC = '<svg viewBox="0 0 100 100" width="50" height="50"><rect width="100" height="100" rx="23" fill="#F7F9FC"/><g transform="translate(50 52) scale(.98)"><rect x="-13" y="-44" width="26" height="44" rx="13" transform="rotate(0)" fill="#FFA400" fill-opacity=".82"/><rect x="-13" y="-44" width="26" height="44" rx="13" transform="rotate(45)" fill="#FFD60A" fill-opacity=".82"/><rect x="-13" y="-44" width="26" height="44" rx="13" transform="rotate(90)" fill="#9BD63F" fill-opacity=".82"/><rect x="-13" y="-44" width="26" height="44" rx="13" transform="rotate(135)" fill="#4FDDB0" fill-opacity=".82"/><rect x="-13" y="-44" width="26" height="44" rx="13" transform="rotate(180)" fill="#3D93FF" fill-opacity=".82"/><rect x="-13" y="-44" width="26" height="44" rx="13" transform="rotate(225)" fill="#B063E6" fill-opacity=".82"/><rect x="-13" y="-44" width="26" height="44" rx="13" transform="rotate(270)" fill="#FF4F86" fill-opacity=".82"/><rect x="-13" y="-44" width="26" height="44" rx="13" transform="rotate(315)" fill="#F2515A" fill-opacity=".82"/></g></svg>';
   const PLAY = '<svg viewBox="0 0 34 24" width="34" height="24"><rect width="34" height="24" rx="6" fill="#E53935"/><path d="M13.5 7.2Q13.5 6 14.6 6.6L21.6 11.2Q22.6 12 21.6 12.8L14.6 17.4Q13.5 18 13.5 16.8Z" fill="#fff"/></svg>';
-  const KINDS = { title: 'Úvodná snímka', text: 'Text a fotky', people: 'Postavy', photos: 'Fotogaléria', info: 'Základné údaje', image: 'Snímka z PDF' };
+  const KINDS = { title: 'Úvodná snímka', text: 'Text a fotky', people: 'Postavy', photos: 'Fotogaléria', info: 'Základné údaje', reviews: 'Recenzie (Google)', image: 'Snímka z PDF' };
   const VENUE_DEF = ['Počet miest vnútri', 'Počet miest na terase', 'Zamestnancov na smene', 'Zamestnancov spolu', 'Otváracia doba', 'Typ kuchyne', 'Počet jedál v menu', 'Priemerný počet hostí za deň'];
 
   function defaults(p) {
@@ -23,6 +23,7 @@
       { id: rid('s'), kind: 'text', title: 'O PODNIKU', text: (p.place && p.place.text) || '', link: '', photos: pl.slice(1, 5), people: [] },
       { id: rid('s'), kind: 'info', title: 'ZÁKLADNÉ ÚDAJE', text: '', link: '', photos: [], people: [] },
       { id: rid('s'), kind: 'people', title: 'POSTAVY', text: '', link: '', photos: [], people: [] },
+      { id: rid('s'), kind: 'reviews', title: 'RECENZIE', text: '', link: '', photos: [], people: [] },
       { id: rid('s'), kind: 'photos', title: 'FOTOGALÉRIA', text: '', link: '', photos: [], people: [] },
     ];
   }
@@ -90,6 +91,18 @@
     return `<div class="perw${q.absent ? ' abs' : ''}"><div class="pph">${ph}${q.absent ? '<span class="x"></span>' : ''}<div class="plays">${vids}</div></div>
       <div class="pwt"><div class="pn">${esc(q.name)}${q.age ? ` (${esc(q.age)})` : ''}</div>${q.role ? `<div class="pr">${esc(q.role)}</div>` : ''}<div class="pd">${rich(q.desc)}</div>${q.story ? `<div class="red">${esc(storyOf(q))}</div>` : ''}${q.absent ? '<div class="red">' + TL('NEBUDE ÚČINKOVAŤ') + '</div>' : ''}</div></div>`;
   }
+  // recenzie ako karty (podobne ako screenshoty z Google Máp): vľavo celkové hodnotenie, vpravo karty v dvoch stĺpcoch
+  const stars = (n, sz) => { const k = Math.round(n * 2) / 2; let o = ''; for (let i = 1; i <= 5; i++) { const f = k >= i ? 1 : k >= i - 0.5 ? 0.5 : 0; o += `<svg viewBox="0 0 24 24" width="${sz}" height="${sz}"><defs><linearGradient id="g${i}_${f}"><stop offset="${f * 100}%" stop-color="#F5B301"/><stop offset="${f * 100}%" stop-color="#D0D3D9"/></linearGradient></defs><path d="M12 2l3.1 6.6 7.2.9-5.3 5 1.4 7.1L12 18l-6.4 3.6L7 14.5 1.7 9.5l7.2-.9z" fill="url(#g${i}_${f})"/></svg>`; } return `<span class="stars">${o}</span>`; };
+  function reviewsHtml(r) {
+    const items = ((r && r.items) || []).filter((x) => x.on !== false && x.text);
+    if (!r || (!items.length && !r.rating)) return '<div class="in" style="position:absolute;left:24px;top:100px;font-size:15px">Recenzie načítajte v Casting › Prezentácia (tlačidlo „Načítať z Google“).</div>';
+    const n = items.length, cols = n > 3 ? 2 : 1, per = Math.ceil(n / cols), cw = cols === 2 ? 480 : 760;
+    const fs = n > 6 ? 14 : n > 4 ? 16 : 19, clamp = n > 6 ? 5 : n > 4 ? 6 : n > 2 ? 7 : 9;
+    const card = (x) => `<div class="rv"><div class="rvh"><div class="rva">${esc((x.author || '?').trim().charAt(0).toUpperCase())}</div><div><div class="rvn">${esc(x.author)}</div><div class="rvm">${x.rating ? stars(x.rating, 15) : ''}${x.when ? `<span>${esc(x.when)}</span>` : ''}</div></div></div><div class="rvt" style="font-size:${fs}px;-webkit-line-clamp:${clamp}">${esc(x.text)}</div></div>`;
+    const col = (a) => `<div class="rvc" style="width:${cw}px">${a.map(card).join('')}</div>`;
+    const badge = r.rating ? `<div class="rvb"><div class="rvr">${String(Math.round(r.rating * 10) / 10).replace('.', ',')}</div>${stars(r.rating, 26)}<div class="rvk">${r.count ? esc(r.count + ' recenzií') : ''}</div>${r.place ? `<div class="rvp">${esc(r.place)}</div>` : ''}<div class="rvg">Google Mapy</div></div>` : '';
+    return `<div class="rvw">${badge}<div class="rvs">${col(items.slice(0, per))}${cols === 2 ? col(items.slice(per)) : ''}</div></div>${r.url ? `<a class="all" style="padding-left:26px" href="${esc(r.url)}">${TL('VŠETKY RECENZIE')}</a>` : ''}`;
+  }
   function html(p, opts) {
     opts = opts || {}; curTL = (p && p.tl) || {};
     const P = p.pres && p.pres.slides && p.pres.slides.length ? p.pres : { slides: defaults(p) };
@@ -111,6 +124,8 @@
       } else if (sl.kind === 'info') {
         const rows = ((p.venue && p.venue.fields) || []).filter((f) => f.label && (f.value || f.note)), has = sl.photos.length, w = has ? 700 : 1232;
         pages.push(`${head(sl.title, w)}<div class="inf" style="width:${w}px">${rows.length ? rows.map((f) => `<div class="ir"><div class="il">${esc(f.label)}</div><div class="iv">${esc(f.value)}</div>${f.note ? `<div class="in">${esc(f.note)}</div>` : ''}</div>`).join('') : '<div class="in">Údaje doplňte v Casting › Podnik.</div>'}</div>${has ? `<div class="right">${grid(sl.photos, 516, 616)}</div>` : ''}${sl.text ? `<div class="cap">${rich(sl.text)}</div>` : ''}${sl.link ? `<a class="all" href="${esc(sl.link)}">${ALLIC}${TL('VŠETKY FOTKY')}</a>` : ''}`);
+      } else if (sl.kind === 'reviews') {
+        pages.push(`${head(sl.title)}${reviewsHtml(sl.reviews)}`);
       } else if (sl.kind === 'people') {
         const ids = sl.people && sl.people.length ? sl.people : null;
         const list = (ids ? ids.map((id) => p.people.find((q) => q.id === id)).filter(Boolean) : p.people.filter((q) => !q.host)).filter((q) => q.name);
@@ -153,6 +168,15 @@ body{font-family:Helvetica,Arial,'Liberation Sans',sans-serif;color:#222;-webkit
 .txt p{margin:0 0 9px}.right{position:absolute;left:740px;top:36px}
 .grid{position:relative}.ph{position:absolute;overflow:hidden;background:#bbb}.ph img{width:100%;height:100%;object-fit:cover;display:block}.ph.tx{background:#fff;display:flex;align-items:center}.ph.tx .tt{padding:14px 18px;font:20px/1.35 Helvetica,Arial,sans-serif;color:#222;width:100%}
 .gal{position:absolute;left:24px;top:86px}
+.rvw{position:absolute;left:24px;top:96px;right:24px;display:flex;gap:28px;align-items:flex-start}
+.rvb{flex:none;width:210px;background:#fff;border-radius:10px;box-shadow:0 2px 8px rgba(0,0,0,.18);padding:18px 14px;text-align:center}
+.rvr{font:bold 64px/1 Helvetica,Arial,sans-serif;color:#222}.rvk{font-size:15px;color:#555;margin-top:6px}.rvp{font-size:13px;color:#333;margin-top:10px;font-weight:bold}.rvg{font-size:11px;color:#888;margin-top:4px}
+.stars{display:inline-flex;gap:1px;vertical-align:middle}.stars svg{display:block}
+.rvs{flex:1;display:flex;gap:16px}.rvc{display:flex;flex-direction:column;gap:16px}
+.rv{background:#fff;border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,.18);padding:16px 18px}
+.rvh{display:flex;gap:10px;align-items:center;margin-bottom:6px}.rva{flex:none;width:34px;height:34px;border-radius:50%;background:${C};color:#fff;font:bold 17px/34px Helvetica,Arial,sans-serif;text-align:center}
+.rvn{font-weight:bold;font-size:16px;color:#222}.rvm{display:flex;gap:8px;align-items:center;font-size:13px;color:#666}
+.rvt{color:#333;line-height:1.38;display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden}
 .all{position:absolute;right:24px;bottom:12px;background:${C};color:#fff;text-decoration:none;font:bold 30px/58px Helvetica,Arial,sans-serif;letter-spacing:.5px;padding:0 26px 0 4px;border-radius:12px;box-shadow:0 3px 10px rgba(0,0,0,.25);display:flex;align-items:center;height:58px}.all svg{margin:0 14px 0 4px;border-radius:12px;flex:none}
 .ppl{position:absolute;left:24px;top:90px;right:24px;display:flex;gap:24px}
 .pplw{position:absolute;left:24px;top:90px;right:24px;display:flex;gap:24px}.pcol{flex:1;min-width:0;display:flex;flex-direction:column;gap:16px}
@@ -176,5 +200,5 @@ body{font-family:Helvetica,Arial,'Liberation Sans',sans-serif;color:#222;-webkit
     else if (n >= 4) { let i = 0; [Math.ceil(n / 2), Math.floor(n / 2)].forEach((k, r) => { let c = 0; for (const w of split(k)) { mk(ph[i++], c, r, w, 1); c += w; } }); }
     return out;
   }
-  return { html, defaults, KINDS, VENUE_DEF, layout, slots, autoBoard, tileRect, GAP };
+  return { html, defaults, reviewsHtml, KINDS, VENUE_DEF, layout, slots, autoBoard, tileRect, GAP };
 });

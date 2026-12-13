@@ -1007,7 +1007,8 @@ body.arc-on #arcPanel .arc-prev{max-width:1000px;margin:0 auto}
 /* hlavička: názov scenára preč, prepínač knižníc a moduly vyplnia celú šírku */
 #top .ttl{display:none}
 #libsw{margin-left:4px}
-#mods{flex:1;min-width:0}
+#mods{flex:1;min-width:0;max-width:440px}
+#top .acts{margin-left:auto}
 #top #mods button{flex:1;justify-content:center}
 #libsw>button .lsi{display:inline-flex;flex:none}#libsw>button .lsi svg{width:19px;height:19px;stroke-width:2}
 .proj-tools{margin-bottom:18px}

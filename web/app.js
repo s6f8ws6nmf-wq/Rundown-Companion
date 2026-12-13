@@ -539,7 +539,7 @@
       await Host.exportPdf({ html: RDPres.html(d), name: presName() + (lang ? langSuf(lang) : '') + '.pdf', slides: true, maxMB: 10 }); toast('Prezentácia je uložená (PDF do 10 MB).'); }
     catch (e) { toast('Export zlyhal: ' + e.message); }
   }
-  const SL_TITLE = { people: 'POSTAVY', photos: 'FOTOGALÉRIA', info: 'ZÁKLADNÉ ÚDAJE' };
+  const SL_TITLE = { people: 'POSTAVY', photos: 'FOTOGALÉRIA', info: 'ZÁKLADNÉ ÚDAJE', reviews: 'RECENZIE' };
   // finished presentation (PDF) → one slide per page; every page is cut into its pictures (photos) and its text; all the artifacts (original PDF,
   // pages, cut photos) are saved into the chosen Nextcloud „home folder“, the slides link to them
   async function presImportPdf(fileArg) {
@@ -571,49 +571,12 @@
         const up = async (blob, name) => { if (!home) return ''; try { return await ncUpload(new File([blob], name + '.jpg', { type: blob.type || 'image/jpeg' }), name, home); } catch (e) { toast('Nextcloud: ' + e.message); return ''; } };
         const toBlob = (cv, q) => new Promise((r) => cv.toBlob(r, 'image/jpeg', q));
         if (home) { try { await ncUpload(new File([buf], file.name, { type: 'application/pdf' }), base + '_povodne', home); } catch (e) { toast('Originál PDF sa nenahral: ' + e.message); } }
-        const OP = lib.OPS; let nPh = 0, nPpl = 0, nInf = 0;
+        let nPh = 0, nPpl = 0, nInf = 0;
         const NP = pdf.numPages, info = [];
         // 1. pass: text (with position and size) and where the pictures lie – cheap, without drawing
         for (let n = 1; n <= NP; n++) {
           PG.set(`Strana ${n} z ${NP} – čítam text…`, 0.04 + 0.3 * ((n - 1) / NP));
-          const pg = await pdf.getPage(n), v0 = pg.getViewport({ scale: 1 }), sc = 2560 / v0.width, vp = pg.getViewport({ scale: sc });
-          const W = Math.round(vp.width), H = Math.round(vp.height);
-          // where the pictures are visible: image square × transformation, cut by the clipping path (a photo „cover“ in a frame is bigger than the frame)
-          const ol = await pg.getOperatorList(); const boxes = []; let ctm = [1, 0, 0, 1, 0, 0], clip = [0, 0, W, H], path = null; const st = [];
-          const bb = (m, pts) => { const q = pts.map(([x, y]) => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]]); return [Math.min(...q.map((v) => v[0])), Math.min(...q.map((v) => v[1])), Math.max(...q.map((v) => v[0])), Math.max(...q.map((v) => v[1]))]; };
-          const isect = (a, b) => [Math.max(a[0], b[0]), Math.max(a[1], b[1]), Math.min(a[2], b[2]), Math.min(a[3], b[3])];
-          for (let i = 0; i < ol.fnArray.length; i++) {
-            const fn = ol.fnArray[i], ar = ol.argsArray[i];
-            if (fn === OP.save) st.push([ctm.slice(), clip.slice()]); else if (fn === OP.restore) { const t = st.pop(); if (t) [ctm, clip] = t; else { ctm = [1, 0, 0, 1, 0, 0]; clip = [0, 0, W, H]; } }
-            else if (fn === OP.transform) ctm = lib.Util.transform(ctm, ar);
-            else if (fn === OP.constructPath) { const mm = ar[2]; path = mm && mm.length === 4 ? bb(lib.Util.transform(vp.transform, ctm), [[mm[0], mm[2]], [mm[1], mm[3]], [mm[0], mm[3]], [mm[1], mm[2]]]) : null; }
-            else if ((fn === OP.clip || fn === OP.eoClip) && path) clip = isect(clip, path);
-            else if (fn === OP.paintImageXObject || fn === OP.paintInlineImageXObject || fn === OP.paintJpegXObject) {
-              const [x0, y0, x1, y1] = isect(bb(lib.Util.transform(vp.transform, ctm), [[0, 0], [1, 0], [0, 1], [1, 1]]), clip);
-              const w = x1 - x0, hh = y1 - y0;
-              if (w >= 120 && hh >= 120 && w * hh < W * H * 0.97) boxes.push({ x: x0, y: y0, w, h: hh });
-            }
-          }
-          const uniq = []; for (const b of boxes) if (!uniq.some((u) => Math.abs(u.x - b.x) < 12 && Math.abs(u.y - b.y) < 12 && Math.abs(u.w - b.w) < 24 && Math.abs(u.h - b.h) < 24)) uniq.push(b);
-          // a picture inside a bigger one (e.g. a play icon on a photo) is not a photo of its own
-          const imgs = uniq.filter((b) => !uniq.some((o) => o !== b && o.w * o.h > b.w * b.h && b.x >= o.x - 2 && b.y >= o.y - 2 && b.x + b.w <= o.x + o.w + 2 && b.y + b.h <= o.y + o.h + 2))
-            .sort((a, b) => b.w * b.h - a.w * a.h).slice(0, 12).sort((a, b) => (Math.round(a.y / 60) - Math.round(b.y / 60)) || a.x - b.x);
-          // text pieces: items on one baseline close to each other = one cell
-          const tc = await pg.getTextContent(), its = [];
-          for (const it of tc.items) {
-            if (!it.str || !it.str.trim() || !it.transform) continue;      // a space item spans the gap between columns – without it label and value stay apart
-            const m = lib.Util.transform(vp.transform, it.transform), size = Math.hypot(m[2], m[3]) || 1;
-            its.push({ t: it.str, x0: m[4], x1: m[4] + (it.width || 0) * sc, y: m[5], size });
-          }
-          its.sort((a, b) => (Math.abs(a.y - b.y) <= Math.min(a.size, b.size) * 0.3 ? 0 : a.y - b.y) || a.x0 - b.x0);
-          const cells = [];
-          for (const it of its) {
-            const c = cells[cells.length - 1];
-            if (c && Math.abs(c.y - it.y) <= Math.min(c.size, it.size) * 0.3 && it.x0 - c.x1 < Math.max(c.size, it.size) * 0.9 && it.x0 >= c.x0) {
-              const gap = it.x0 - c.x1; c.t += (gap > c.size * 0.15 && !/\s$/.test(c.t) && !/^\s/.test(it.t) ? ' ' : '') + it.t; c.x1 = Math.max(c.x1, it.x1); c.size = Math.max(c.size, it.size);
-            } else cells.push(Object.assign({}, it));
-          }
-          info.push({ W, H, cells: cells.filter((c) => c.t.trim()), imgs });
+          info.push(await window.RDPresImport.pageInfo(lib, await pdf.getPage(n)));
         }
         const A = window.RDPresImport.analyze(info);
         if (A.title && (!doc.title || doc.title === guess || /^(n[áa]zov|bez n|nov)/i.test(doc.title.trim()))) doc.title = A.title.slice(0, 120);
@@ -686,7 +649,8 @@
     const P = presOf(), sl = { id: RD.rid('s'), kind: k, title: SL_TITLE[k] || '', text: '', link: '', photos: [], people: [] };
     const i = after ? P.slides.findIndex((x) => x.id === after) : -1;
     if (i >= 0) P.slides.splice(i + 1, 0, sl); else P.slides.push(sl);
-    pcommit(); go('pres'); setTimeout(() => { const el = document.getElementById('sl-' + sl.id); if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 80);
+    pcommit(); go('pres'); if (k === 'reviews') presReviewsAuto(sl);
+    setTimeout(() => { const el = document.getElementById('sl-' + sl.id); if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 80);
   }
   // Casting › Podnik: basic facts about the restaurant (label / value / note) – shown on the „Základné údaje“ slide
   function viewVenue() {
@@ -751,6 +715,68 @@
     c.font = '12px Helvetica,Arial,sans-serif'; const t = '© OpenStreetMap'; const tw = c.measureText(t).width;
     c.fillStyle = 'rgba(255,255,255,.85)'; c.fillRect(W - tw - 12, 0, tw + 12, 20); c.fillStyle = '#333'; c.fillText(t, W - tw - 6, 14);
     return cv.toDataURL('image/jpeg', 0.85);
+  }
+  // ---------- Recenzie z Google Máp (Places API New): vyhľadanie podniku → hodnotenie, počet recenzií a recenzie → snímka „Recenzie“ ----------
+  const googleKey = () => String(prefs.googleKey || '').trim();
+  async function placesSearch(query) {
+    const key = googleKey(); if (!key) throw new Error('Chýba Google API kľúč (Nastavenia › Casting).');
+    const r = await Host.http({ url: 'https://places.googleapis.com/v1/places:searchText', method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Goog-Api-Key': key, 'X-Goog-FieldMask': 'places.id,places.displayName,places.formattedAddress,places.rating,places.userRatingCount,places.googleMapsUri,places.reviews' },
+      body: JSON.stringify({ textQuery: query, languageCode: 'sk', maxResultCount: 5 }) });
+    let j = {}; try { j = JSON.parse(r.text); } catch (_) {}
+    if (r.status !== 200) {
+      const m = (j.error && j.error.message) || ('HTTP ' + r.status);
+      throw new Error(r.status === 400 || r.status === 403 ? `Google odmietol požiadavku: ${m} (kľúč musí mať zapnuté „Places API (New)“ a fakturáciu v Google Cloud).` : m);
+    }
+    return (j.places || []).map((p) => ({ name: (p.displayName && p.displayName.text) || '', addr: p.formattedAddress || '', rating: p.rating || 0, count: p.userRatingCount || 0, url: p.googleMapsUri || '',
+      items: (p.reviews || []).map((v) => ({ id: RD.rid('r'), author: (v.authorAttribution && v.authorAttribution.displayName) || '', rating: v.rating || 0,
+        text: String((v.text && v.text.text) || (v.originalText && v.originalText.text) || '').trim(), when: v.relativePublishTimeDescription || '', on: true })).filter((x) => x.text) }));
+  }
+  // what to search for: venue name + the address from the title slide (or the base of the call sheet)
+  const presPlaceQuery = () => { const t = (doc.pres && doc.pres.slides || []).find((x) => x.kind === 'title'); return [(doc.title || '').replace(/\s*\/\s*/g, ' '), (t && t.addr) || ''].map((x) => x.trim()).filter(Boolean).join(' '); };
+  async function presReviewsLoad(sl, query, auto) {
+    const found = await placesSearch(query);
+    if (!found.length) throw new Error(`Google nenašiel „${query}“. Skúste doplniť mesto.`);
+    const use = (pl) => { sl.reviews = { place: pl.name, addr: pl.addr, url: pl.url, rating: pl.rating, count: pl.count, at: Date.now(), items: pl.items }; if (!sl.title) sl.title = 'RECENZIE'; pcommit(); };
+    if (auto || found.length === 1) { use(found[0]); return found[0]; }
+    return new Promise((ok) => {
+      const list = h('div', { class: 'ncl' }, found.map((pl) => h('button', { class: 'sv', style: 'display:block;width:100%;text-align:left;margin:4px 0', onclick: () => { use(pl); closeDialog(); ok(pl); } },
+        h('b', {}, pl.name), ` – ${pl.rating ? String(pl.rating).replace('.', ',') + ' ★ (' + pl.count + ')' : 'bez hodnotenia'}`, h('br'), h('small', {}, pl.addr))));
+      dialog('Ktorý podnik?', h('div', {}, list, h('div', { class: 'btns' }, h('button', { onclick: () => { closeDialog(); ok(null); } }, 'Zrušiť'))));
+    });
+  }
+  // after a new presentation: the first „Recenzie“ slide without data gets the reviews of the venue by itself (the user checks the venue name)
+  async function presReviewsAuto(sl) {
+    if (!googleKey() || !doc.title) return;
+    const P = presOf(); sl = sl || P.slides.find((x) => x.kind === 'reviews' && !(x.reviews && x.reviews.items && x.reviews.items.length)); if (!sl) return;
+    try { const pl = await presReviewsLoad(sl, presPlaceQuery(), true); toast(`Recenzie: ${pl.name} (${pl.addr}) – skontrolujte, či ide o správny podnik.`); if (view === 'pres') render(); }
+    catch (e) { toast('Recenzie sa nenačítali: ' + e.message); }
+  }
+  function reviewsEditor(sl) {
+    const box = h('div', {});
+    const draw = () => {
+      box.innerHTML = ''; const R = sl.reviews;
+      const q = h('input', { value: (R && R.q) || presPlaceQuery(), placeholder: 'Názov podniku a mesto', style: 'width:100%' });
+      const go1 = h('button', { class: 'pri' }, ico('refresh', R ? 'Načítať znova' : 'Načítať z Google'));
+      go1.onclick = async () => { go1.disabled = true; try { const pl = await presReviewsLoad(sl, q.value.trim()); if (pl) { sl.reviews.q = q.value.trim(); pcommit(); toast(`Načítané: ${pl.name}, ${pl.items.length} recenzií (Google dá najviac 5).`); } } catch (e) { toast('Recenzie: ' + e.message); } go1.disabled = false; draw(); };
+      box.append(q, h('div', { class: 'btns' }, go1, h('button', { onclick: () => openSettings('cast') }, 'Google kľúč…')),
+        googleKey() ? null : h('p', { class: 'note-s' }, 'Najprv vložte Google API kľúč (Nastavenia › Casting).'));
+      if (!R) { icons(box); return; }
+      const num = (v, f, mx) => h('input', { type: 'number', value: v, min: '0', max: String(mx), step: f, style: 'width:80px', oninput: (e) => { const n = Number(e.target.value.replace(',', '.')) || 0; if (mx === 5) R.rating = Math.min(5, n); else R.count = Math.round(n); pcommit(); } });
+      box.append(h('p', { class: 'note-s' }, `${R.place}${R.addr ? ' – ' + R.addr : ''}`), h('div', { class: 'btns' }, h('label', {}, 'Hodnotenie '), num(R.rating, '0.1', 5), h('label', {}, ' Počet recenzií '), num(R.count, '1', 1e6)));
+      R.items.forEach((x, k) => {
+        const tx = h('textarea', { rows: '3', style: 'width:100%;font:inherit', oninput: (e) => { x.text = e.target.value; pcommit(); } }); tx.value = x.text;
+        const st = h('select', { onchange: (e) => { x.rating = Number(e.target.value); pcommit(); } }, [5, 4, 3, 2, 1, 0].map((n) => h('option', { value: n, selected: n === x.rating }, n ? '★'.repeat(n) : 'bez hviezdičiek')));
+        box.append(h('div', { class: 'card', style: 'margin:6px 0;padding:8px' },
+          h('div', { class: 'btns' }, h('label', { class: 'chk', title: 'Zobraziť na snímke' }, h('input', { type: 'checkbox', checked: x.on !== false, onchange: (e) => { x.on = e.target.checked; pcommit(); } }), ' Na snímke'),
+            h('input', { value: x.author, placeholder: 'Meno', style: 'width:160px', oninput: (e) => { x.author = e.target.value; pcommit(); } }), st,
+            h('input', { value: x.when, placeholder: 'pred rokom', style: 'width:110px', oninput: (e) => { x.when = e.target.value; pcommit(); } }),
+            h('button', { class: 'ib', title: 'Odstrániť recenziu', onclick: () => { R.items.splice(k, 1); pcommit(); draw(); } }, ico('trash'))), tx));
+      });
+      box.append(h('div', { class: 'btns' }, h('button', { onclick: () => { R.items.push({ id: RD.rid('r'), author: '', rating: 5, text: '', when: '', on: true }); pcommit(); draw(); } }, ico('plus', 'Pridať recenziu ručne'))));
+      icons(box);
+    };
+    draw(); return box;
   }
   function presSlide(sl, i) {
     const P = doc.pres;
@@ -855,7 +881,7 @@
     const title = h('input', { class: 'ctitle', value: sl.title, placeholder: 'NADPIS SNÍMKY', oninput: (e) => { sl.title = e.target.value; pcommit(); } });
     const move = (d) => { const j = i + d; if (j < 0 || j >= P.slides.length) return; P.slides.splice(i, 1); P.slides.splice(j, 0, sl); pcommit(); render(); };
     const body = h('div', { class: 'grid2' });
-    if (sl.kind !== 'photos') {
+    if (sl.kind !== 'photos' && sl.kind !== 'reviews') {
       const ta = h('textarea', { rows: sl.kind === 'text' ? '8' : '2', placeholder: sl.kind === 'text' ? 'Text snímky (odseky oddeľte prázdnym riadkom)' : 'Popis pod snímkou (nepovinné)', style: 'width:100%;font:inherit' });
       ta.value = RD.htmlToText ? RD.htmlToText(sl.text) : sl.text; ta.addEventListener('input', () => { sl.text = ta.value; pcommit(); });
       body.append(h('label', {}, 'Text'), ta);
@@ -893,7 +919,8 @@
       drawMap();
     }
     if (sl.kind === 'info') body.append(h('p', { class: 'note-s' }, 'Údaje sa berú z Casting › Údaje o podniku.'));
-    if (sl.kind !== 'people') {
+    if (sl.kind === 'reviews') body.append(h('label', {}, 'Recenzie'), reviewsEditor(sl));
+    if (sl.kind !== 'people' && sl.kind !== 'reviews') {
       body.append(h('label', {}, sl.kind === 'title' ? 'Video (odkaz)' : 'Všetky fotky (odkaz)'),
         h('input', { value: sl.link, placeholder: 'https://…', style: 'width:100%', oninput: (e) => { sl.link = e.target.value.trim(); pcommit(); } }));
       body.append(h('label', {}, 'Fotky'), h('div', {}, photos, h('button', { onclick: () => pick.click() }, ico('photo', 'Pridať fotky')),
@@ -4246,6 +4273,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     start({ text: '', isNew: true, show });
     doc.title = r[0].trim(); presOf(); doc.pres.sub = doc.title; doc.pres.m = Date.now();
     commit(doc); go('pres'); toast(`Nová prezentácia „${doc.title}“ – scenár sa založil automaticky.`);
+    presReviewsAuto();
     setTimeout(ncEpisodeSplash, 600);
   }
   function autoArcSoon() {
@@ -5372,6 +5400,18 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
           step('Tarif Basic je zadarmo (250 000 kreditov mesačne, trasa = 4 kredity). Platená spotreba ostáva vypnutá – keď sa kredity minú, služba sa do konca mesiaca zastaví a appka použije OpenStreetMap. Nič sa nezaplatí.'))),
       h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: async () => { prefs.mapyKey = mkey.value.trim(); prefs.mapyUse = mapUse; RDDisp.setMapyKey(mapUse === 'mapy' ? (prefs.mapyKey || MAPY_KEY) : ''); await Host.prefSet({ key: 'mapy', value: { key: prefs.mapyKey, use: mapUse } });
         toast(mapUse === 'mapy' && !prefs.mapyKey ? 'Bez kľúča sa použije OpenStreetMap – vložte kľúč Mapy.com.' : RDDisp.usesMapy() ? 'Uložené – mapy: Mapy.com.' : 'Uložené – mapy: OpenStreetMap.'); } }, 'Uložiť')));
+    const gkey = h('input', { type: 'password', value: prefs.googleKey || '', placeholder: 'Google API kľúč (Places API – New)', style: 'width:100%' });
+    const googleCard = h('div', { class: 'card' }, h('h3', {}, 'Recenzie z Google Máp'),
+      h('p', { class: 'note-s' }, 'Snímka „Recenzie“ v prezentácii si podľa názvu podniku sama načíta hodnotenie, počet recenzií a recenzie z Google Máp. Google dáva najviac 5 recenzií na miesto. Potrebný je vlastný kľúč:'),
+      h('ol', { class: 'note-s steps' },
+        step('Otvorte Google Cloud Console, prihláste sa a vytvorte projekt (napr. Rundown Companion).', 'https://console.cloud.google.com/projectcreate'),
+        step('Zapnite fakturáciu (Google vyžaduje kartu; bezplatný mesačný limit na pár desiatok načítaní stačí, v Cloud Console si nastavte rozpočet s upozornením).', 'https://console.cloud.google.com/billing'),
+        step('V knižnici API zapnite „Places API (New)“.', 'https://console.cloud.google.com/apis/library/places.googleapis.com'),
+        step('V „Poverenia“ vytvorte API kľúč, v obmedzeniach ho nechajte iba pre Places API (New), a skopírujte ho.', 'https://console.cloud.google.com/apis/credentials'),
+        step('Vložte ho sem a kliknite Uložiť.')),
+      gkey, h('div', { class: 'btns' },
+        h('button', { class: 'pri', onclick: async () => { prefs.googleKey = gkey.value.trim(); await Host.prefSet({ key: 'google', value: { key: prefs.googleKey } }); toast(prefs.googleKey ? 'Google kľúč je uložený.' : 'Google kľúč je odstránený.'); } }, 'Uložiť'),
+        h('button', { onclick: async () => { prefs.googleKey = gkey.value.trim(); try { const f = await placesSearch('kaviareň Bratislava'); toast(`Kľúč funguje (${f.length} výsledkov).`); } catch (e) { toast('Kľúč nefunguje: ' + e.message); } } }, 'Vyskúšať')));
     // tabs like in Timecode Logger: one topic at a time, the last tab is remembered
     const looks = h('div', { class: 'card' }, h('h3', {}, 'Vzhľad'), seg, h('p', { class: 'note-s', style: 'margin-top:8px' }, 'Automaticky = podľa nastavenia systému (deň svetlý, noc tmavý). Exporty PDF a Word vyzerajú vždy ako tlačený scenár.'));
     const startCard = h('div', { class: 'card' }, h('h3', {}, 'Po spustení'), (() => {
@@ -5434,6 +5474,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       ['files', 'Súbory a cloud', () => [storageCard(), projDirCard(), ncSyncCard(), ncCard]],
       ['arc', 'Archív', () => [h('div', { class: 'card' }, h('h3', {}, 'Archív relácií'), h('label', { class: 'chk', title: 'Pod názvom epizódy ukáže aj názov súboru' }, h('input', { type: 'checkbox', checked: arcFiles, onchange: (e) => { arcFiles = e.target.checked; try { localStorage.setItem('rd.arcFiles', arcFiles ? '1' : ''); } catch (_) {} if (document.body.classList.contains('arc-on')) renderArc(); } }), ' Zobrazovať aj názvy súborov')), seasonsCard()]],
       ['dispo', 'Dispozície', () => [mapCard]],
+      ['cast', 'Casting', () => [googleCard]],
       ['ai', 'AI', () => aiCards],
       ['help', 'Pomoc', () => [helpCard(), diagCard()]],
     ];
@@ -5560,6 +5601,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     if (!prefs.groqKey) prefs.groqKey = GROQ_KEY;
     if (!prefs.ai || !prefs.ai.key) prefs.ai = { provider: 'groq', key: GROQ_KEY, model: '', url: '' };
     prefs.vimeoKey = VIMEO_TOKEN;
+    try { const gg = await Host.prefGet({ key: 'google' }); if (gg && gg.key) prefs.googleKey = gg.key; } catch (_) {}
     try { const g = await Host.prefGet({ key: 'mapy' }); if (g) { prefs.mapyKey = g.key || ''; prefs.mapyUse = g.use || 'mapy'; } else prefs.mapyUse = 'mapy'; RDDisp.setMapyKey(prefs.mapyUse === 'mapy' ? (prefs.mapyKey || MAPY_KEY) : ''); } catch (_) {}
     try { const t = await Host.prefGet({ key: 'theme' }); if (t) applyTheme(t); } catch (_) {}
     if (Host.libTree) libRefresh();

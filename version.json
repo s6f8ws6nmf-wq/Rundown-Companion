@@ -1,10 +1,10 @@
 {
-  "version": "1.4.78",
-  "notes": "Import prezentácie z PDF: pozícia postavy (majiteľ, kuchár…) sa vyplní aj z prvej vety popisu („Majiteľ a šéfkuchár. …“) alebo z nadpisu strany s jednou postavou („Majiteľka“).",
+  "version": "1.4.79",
+  "notes": "Recenzie z Google Máp: snímka „Recenzie“ si podľa názvu podniku načíta hodnotenie, počet recenzií a recenzie (Nastavenia › Casting › Google kľúč) a pri novej prezentácii sa vloží sama. Import PDF prezentácie presnejšie číta postavy (prezývky, vek s otáznikom, text pod fotkou susednej postavy). Horná lišta modulov sa už neroztiahne bez otvoreného scenára.",
   "ios": {
-    "version": "1.4.78",
-    "build": 92,
+    "version": "1.4.79",
+    "build": 93,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Import prezentácie z PDF: pozícia postavy (majiteľ, kuchár…) sa vyplní aj z prvej vety popisu („Majiteľ a šéfkuchár. …“) alebo z nadpisu strany s jednou postavou („Majiteľka“)."
+    "notes": "Recenzie z Google Máp: snímka „Recenzie“ si podľa názvu podniku načíta hodnotenie, počet recenzií a recenzie (Nastavenia › Casting › Google kľúč) a pri novej prezentácii sa vloží sama. Import PDF prezentácie presnejšie číta postavy (prezývky, vek s otáznikom, text pod fotkou susednej postavy). Horná lišta modulov sa už neroztiahne bez otvoreného scenára."
   }
 }
