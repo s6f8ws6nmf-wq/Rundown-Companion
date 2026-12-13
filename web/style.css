@@ -473,9 +473,9 @@ input.sublab:focus{box-shadow:none;background:var(--acc-s)}
 #arcPanel{display:none;width:340px;flex:none;overflow:auto;background:var(--surface);border-left:1px solid var(--line);padding:0 12px calc(30px + var(--safe-b))}
 body.arc-on #arcPanel{display:block}
 @media (max-width:1000px){ #arcPanel{position:absolute;inset:0 0 0 auto;z-index:15;box-shadow:-8px 0 30px rgba(0,0,0,.2);width:min(360px,92vw)} }
-.arc-ph{position:sticky;top:0;background:var(--surface);display:flex;justify-content:space-between;align-items:center;padding:12px 0 8px;z-index:2}
-.arc-ph b{font-size:15px}
-.arc-ph button{border:0;border-radius:50%}
+.arc-ph{position:sticky;top:0;background:var(--surface);display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 0 8px;z-index:2}
+.arc-ph b{font-size:15px;margin-right:auto}
+.arc-ph .ib{border:0;border-radius:50%}
 .arc-tools{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
 .arc-tools button{font-size:12.5px}
 #arcPanel input[type=search]{width:100%;margin-bottom:10px}

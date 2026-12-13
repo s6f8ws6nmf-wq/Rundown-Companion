@@ -89,6 +89,8 @@ const inICloud = (f) => !!f && f.startsWith(ICLOUD);
 const prefsFile = () => path.join(app.getPath('userData'), 'prefs.json');
 let prefs = {};
 try { prefs = JSON.parse(fs.readFileSync(prefsFile(), 'utf8')) || {}; } catch (_) {}
+// library names once in NFC and without duplicates that differed only in how „Ž“ was written (one library showed twice, the empty copy could not be deleted)
+try { if (prefs.web && Array.isArray(prefs.web.libs)) { const seen = new Set(); prefs.web.libs = prefs.web.libs.map((x) => String(x).normalize('NFC')).filter((x) => { const k = x.toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; }); } } catch (_) {}
 const savePrefs = () => { try { fs.mkdirSync(path.dirname(prefsFile()), { recursive: true }); fs.writeFileSync(prefsFile(), JSON.stringify(prefs, null, 1)); } catch (_) {} };
 let localKey = null;
 function key() {
@@ -460,7 +462,8 @@ ipcMain.handle('rd:copy', (e, { text }) => { clipboard.writeText(text); });
 ipcMain.handle('rd:paste', () => clipboard.readText());
 
 // ---------- libraries: a folder per show (NA NOŽE, HOTEL SK…) in the iCloud folder, scenarios (episodes) inside ----------
-const safeName = (n) => String(n || '').replace(/[\/\\:*?"<>|]+/g, '-').replace(/^\.+/, '').trim().slice(0, 80);
+// NFC: macOS / the Nextcloud app write folder names with letters like „Ž“ decomposed (Z + ˇ) – compared as text it was another library
+const safeName = (n) => String(n || '').normalize('NFC').replace(/[\/\\:*?"<>|]+/g, '-').replace(/^\.+/, '').trim().slice(0, 80);
 function libDir(show) { const n = safeName(show); return n ? path.join(projectsDir(), n) : projectsDir(); }
 function scenarioInfo(f, st) {
   try {
@@ -474,7 +477,7 @@ ipcMain.handle('rd:libTree', (e) => {
   // a library (relácia) = folder in 01 LIBRARY (+ the show of scenarios found elsewhere, + libraries created empty, prefs.web.libs)
   const st = stOf(e), root = projectsDir();
   const libs = new Map();
-  const add = (n, p) => { const k = n.toLowerCase(); if (!libs.has(k)) libs.set(k, { name: n, path: p || libDirOf(n), files: [], meta: libMeta(n) }); return libs.get(k); };
+  const add = (n, p) => { n = String(n).normalize('NFC'); const k = n.toLowerCase(); if (!libs.has(k)) libs.set(k, { name: n, path: p || libDirOf(n), files: [], meta: libMeta(n) }); return libs.get(k); };
   try { for (const x of fs.readdirSync(libRoot(), { withFileTypes: true })) if (x.isDirectory() && !x.name.startsWith('.')) add(x.name, path.join(libRoot(), x.name)); } catch (_) {}
   for (const n of (prefs.web && prefs.web.libs) || []) if (fs.existsSync(libDirOf(n))) add(n);   // záznam bez priečinka = duch (napr. zmazaná knižnica)
   // a scenario in 01 LIBRARY/<knižnica>/… belongs to that folder (not to the show written inside the file – old files would create extra libraries); elsewhere by its show

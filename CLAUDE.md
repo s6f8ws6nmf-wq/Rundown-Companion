@@ -235,3 +235,5 @@ macOS 11.7 Big Sur → Electron 32.3.3. iPhone/iPad iOS 16+, sideload cez Sidelo
   pres/concept/venue bez `m`, dispo iba pri otvorenom scenári) – `save()` ho preskočí; `applyLib` pri štarte prázdneho scenára necommituje (predtým vznikali prázdne „NÁZOV“ scenáre).
   Orezanie loga `cropLogo(src, max)` – vlastné okno `.crop-ov` (nad dialógom), výrez ťahaním/rohmi, „Orezať okraje“ (pozadie z ľavého horného pixelu), PNG ak je priehľadnosť, inak JPEG; knižnica max 512 px (`logoFromFile`, `logoRow` › Orezať),
   scenár max 600 px (Úvod › logo, Orezať) – ak má knižnica logo, mení sa logo knižnice (`setLibLogo`), inak by ho `applyLib` prepísal.
+- 1.4.76 Názvy knižníc NFC: macOS/aplikácia Nextcloud píše priečinky rozložene (Z + ˇ) → `safeName`, libTree `add`, `prefs.web.libs` (deduplikácia) aj web `actLib`/`libKey` normalizujú `.normalize('NFC')` – inak dvakrát NA NOŽE (prázdna sa nedala zmazať).
+  Modul Archív z hornej lišty zrušený (na želanie): klik na pseudo-knižnicu Archív v Projektoch = `toggleArc(true)`, hlavička archívu má Archív postáv a Archív dispozícií; uložené `rd.mod`/`startMod` 'arc' → Scenár.

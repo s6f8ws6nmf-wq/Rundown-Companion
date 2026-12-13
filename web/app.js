@@ -232,8 +232,8 @@
 
   // ---------- sidebar ----------
   // modules in the top bar: each one has its own menu in the sidebar
-  const MODS = [['cast', 'Casting', 'user', 'Casting – postavy, adresár postáv'], ['scen', 'Scenár', 'film', 'Scenár – úvod, postavy, dni a scény'], ['prod', 'Produkcia', 'route', 'Produkcia – dispozície, štáb, lokácie, výpisy'], ['arc', 'Archív', 'archive', 'Archív – postavy, relácie, dispozície']];
-  let mod = (() => { try { return localStorage.getItem('rd.mod') || 'scen'; } catch (_) { return 'scen'; } })();
+  const MODS = [['cast', 'Casting', 'user', 'Casting – postavy, adresár postáv'], ['scen', 'Scenár', 'film', 'Scenár – úvod, postavy, dni a scény'], ['prod', 'Produkcia', 'route', 'Produkcia – dispozície, štáb, lokácie, výpisy']];      // Archív nie je modul – otvára sa v prehliadači knižníc (Archív)
+  let mod = (() => { try { const m = localStorage.getItem('rd.mod'); return m && m !== 'arc' ? m : 'scen'; } catch (_) { return 'scen'; } })();
   const modOf = (v) => v === 'dispo' || v === 'lists' || v === 'noscen' ? 'prod' : v === 'pres' || v === 'presbrowser' || v === 'talent' || v === 'cdir' || v === 'venue' ? 'cast' : v === 'people' && (mod === 'cast' || mod === 'scen') ? mod : v === 'projects' ? mod : 'scen';
   const keepMod = () => { try { localStorage.setItem('rd.mod', mod); } catch (_) {} };
   function drawMods() {
@@ -244,7 +244,7 @@
   // prepínač knižníc (relácií) – vľavo od modulov, oddelený; knižnica určuje, v čom sa pracuje
   let libMetas = {};
   async function libRefresh() { try { const t = await Host.libTree(); libMetas = {}; for (const l of t) if (!l.archive) libMetas[l.name.toLowerCase()] = l; } catch (_) {} drawLibSw(); }
-  const actLib = () => { let v = ''; try { v = localStorage.getItem('rd.lib') || ''; } catch (_) {} return v || String(doc.show || '').trim(); };   // vybraná knižnica (prepínač hore)
+  const actLib = () => { let v = ''; try { v = localStorage.getItem('rd.lib') || ''; } catch (_) {} return String(v || doc.show || '').normalize('NFC').trim(); };   // vybraná knižnica (prepínač hore)
   function drawLibSw() {
     const box = $('libsw'), sep = $('libsep'); if (!box) return;
     const on = !!Host.libTree; box.hidden = !on; if (sep) sep.hidden = !on; if (!on) return;
@@ -285,8 +285,7 @@
   }
   function setMod(k) {
     mod = k; keepMod();
-    if (k !== 'arc' && document.body.classList.contains('arc-on')) toggleArc(false);
-    if (k === 'arc' && !document.body.classList.contains('arc-on') && $('arcPanel')) { toggleArc(true); return; }      // the Archív module = the archive on the whole page
+    if (document.body.classList.contains('arc-on')) toggleArc(false);
     if (k === 'cast' && view !== 'people') return go('people');
     if (k === 'prod' && view !== 'dispo' && view !== 'lists') return go('dispo');
     if (k === 'scen' && modOf(view) !== 'scen') return go('all');
@@ -346,11 +345,6 @@
       box.append(h('button', { class: 'sv' + (view === 'people' ? ' on' : ''), onclick: () => go('people') }, ico('user', `Postavy (${doc.people.length})`)));
       box.append(h('button', { class: 'sv' + (view === 'all' ? ' on' : ''), title: 'Celý otvorený scenár – všetky dni za sebou v jednom rolovaní', onclick: () => go('all') }, ico('film', 'Scenár')));
       box.append(h('button', { class: 'sv', title: 'Scenár lite – z každej scény iba kľúčové veci, uloží sa ako samostatný scenár', onclick: () => openLite() }, ico('list', 'Scenár lite')));
-    }
-    if (mod === 'arc') {
-      box.append(h('button', { class: 'sv', title: 'Postavy s fotkou zapamätané pre ďalšie scenáre – uložené v iCloude', onclick: () => openDir('people') }, ico('arcppl', 'Archív postáv')));
-      box.append(h('button', { class: 'sv' + (document.body.classList.contains('arc-on') ? ' on' : ''), title: 'Scenáre predošlých epizód – podľa sérií a rokov', onclick: () => toggleArc() }, ico('arcscen', 'Archív relácií')));
-      box.append(h('button', { class: 'sv', title: 'Dispozície archivovaných scenárov – zobraziť, PDF, prevziať štáb a autá', onclick: () => openDispoArc() }, ico('arcdisp', 'Archív dispozícií')));
     }
     if (mod !== 'scen') { s.scrollTop = top; icons(s); return; }
     const days = h('div', { class: 'sdays' });
@@ -3223,7 +3217,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
   const colorKey = (show) => 'rd.color.' + (show || '').toUpperCase();
   // ---------- library settings (04 System/kniznice.json, synced): colours of scenarios / dispozície / casting presentations ----------
   let libSet = { libs: {}, m: 0 };
-  const libKey = (show) => String(show || '').toUpperCase().trim() || '(BEZ RELÁCIE)';
+  const libKey = (show) => String(show || '').normalize('NFC').toUpperCase().trim() || '(BEZ RELÁCIE)';
   const LIBCOL = [['color', 'Scenár'], ['dispoColor', 'Dispozície'], ['presColor', 'Prezentácie (casting)']];
   async function libLoad() { try { const v = JSON.parse((await sharedGet(SYS + 'kniznice.json')) || 'null'); if (v && v.libs) libSet = v; } catch (_) {} return libSet; }
   async function libSave() { libSet.m = Date.now(); try { if (Host.sharedWrite) await Host.sharedWrite({ name: SYS + 'kniznice.json', text: JSON.stringify(libSet, null, 1) }); } catch (_) {} }
@@ -4366,7 +4360,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       for (const l of tree) libs.append(h('button', { class: 'sv' + (l.name === libSel ? ' on' : '') + (l.archive ? ' lib-arc' : ''),
         ondragover: (e) => { if (!l.archive && dragIt && Host.scenarioSetShow) { e.preventDefault(); e.currentTarget.classList.add('drop-on'); } },
         ondragleave: (e) => e.currentTarget.classList.remove('drop-on'),
-        ondrop: (e) => { e.preventDefault(); e.currentTarget.classList.remove('drop-on'); if (dragIt) moveTo(dragIt, l.name); }, title: l.archive ? 'Archivované scenáre – sú aj v paneli Archív relácií (podľa sérií a rokov)' : l.name, onclick: () => { libSel = l.name; drawLibs(); drawFiles(); } }, ico(l.archive ? 'arcscen' : 'film'), h('span', { class: 'lib-n' }, l.name), h('small', {}, String(l.files.length))));
+        ondrop: (e) => { e.preventDefault(); e.currentTarget.classList.remove('drop-on'); if (dragIt) moveTo(dragIt, l.name); }, title: l.archive ? 'Archivované scenáre – sú aj v paneli Archív relácií (podľa sérií a rokov)' : l.name, onclick: () => { libSel = l.name; drawLibs(); drawFiles(); if (l.archive) toggleArc(true); } }, ico(l.archive ? 'arcscen' : 'film'), h('span', { class: 'lib-n' }, l.name), h('small', {}, String(l.files.length))));
       if (!tree.length) libs.append(h('p', { class: 'note-s' }, 'Zatiaľ žiadne knižnice.'));
       icons(libs);
     };
@@ -4505,7 +4499,10 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
   }
   async function renderArc() {
     const pn = $('arcPanel'); pn.innerHTML = '';
-    const head = h('div', { class: 'arc-ph' }, h('b', {}, 'Archív relácií'), h('button', { class: 'ib', title: 'Zavrieť archív', onclick: () => toggleArc(false) }, ico('x')));
+    const head = h('div', { class: 'arc-ph' }, h('b', {}, 'Archív relácií'),
+      h('button', { title: 'Postavy s fotkou zapamätané pre ďalšie scenáre', onclick: () => openDir('people') }, ico('arcppl', 'Archív postáv')),
+      h('button', { title: 'Dispozície archivovaných scenárov – zobraziť, PDF, prevziať štáb a autá', onclick: () => openDispoArc() }, ico('arcdisp', 'Archív dispozícií')),
+      h('button', { class: 'ib', title: 'Zavrieť archív', onclick: () => toggleArc(false) }, ico('x')));
     pn.append(head);
     if (arcShow) { pn.append(await arcPreview(arcShow)); icons(pn); return; }
     let qT = null;
@@ -5503,7 +5500,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     if (sc === 'dispo') view = 'dispo';
     else if (sc && doc.days[0]) view = doc.days[0].id;
     if (data && data.browse && Host.libTree && !sc) view = 'projects';
-    else if (!sc && prefs.startMod && !startModDone) view = prefs.startMod === 'cast' ? 'people' : prefs.startMod === 'prod' ? 'dispo' : prefs.startMod === 'arc' ? 'projects' : view;
+    else if (!sc && prefs.startMod && !startModDone) view = prefs.startMod === 'cast' ? 'people' : prefs.startMod === 'prod' ? 'dispo' : view;
     startModDone = true;
     if (innerWidth <= 900 || sc) document.body.classList.add('noside');
     render();
@@ -5528,7 +5525,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     try { const t = await Host.prefGet({ key: 'theme' }); if (t) applyTheme(t); } catch (_) {}
     if (Host.libTree) libRefresh();
     try { const t = await Host.prefGet({ key: 'start' }); if (t) prefs.start = t; } catch (_) {}
-    try { const t = await Host.prefGet({ key: 'startMod' }); if (t && MODS.some((m) => m[0] === t)) { prefs.startMod = t; mod = t; keepMod(); } } catch (_) {}
+    try { const t = await Host.prefGet({ key: 'startMod' }); if (t && t !== 'arc' && MODS.some((m) => m[0] === t)) { prefs.startMod = t; mod = t; keepMod(); } } catch (_) {}
     try { const c = await Host.prefGet({ key: 'blockColors' }); if (c) { prefs.blockColors = c; applyBlockColors(c); } } catch (_) {}
     try { const n = await Host.prefGet({ key: 'nc' }); if (n && n.server) ncAcc = { server: n.server, user: n.user || '', key: n.key || '' }; } catch (_) {}
     let data = null;
