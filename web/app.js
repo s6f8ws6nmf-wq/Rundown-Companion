@@ -49,7 +49,7 @@
 
   // preset Mapy.com key (private repository – the user wants it built in); a key entered in Settings wins
   const MAPY_KEY = 'QZLSQ6AEyJcW7prK8t-9V1odUmlII9Y8zx8OP8pBnJE';
-  const GROQ_KEY = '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', VIMEO_TOKEN = '11c0c6ef0e102cb39097f3500bd92b562463b6b2';   // prednastavené (repo je súkromné)
+  const GROQ_KEY = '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', VIMEO_TOKEN = '11c0c6ef0e102cb39097f3500bd92b562463b6b2', GEMINI_KEY = 'AQ.Ab8RN6IXrgj7l87SOebcqSYpzofGcoIyppIc-3ZahLeOv59ZYg';   // prednastavené (repo je súkromné)
   // ---------- state ----------
   let doc = RD.newProject();
   let view = 'head';
@@ -1286,7 +1286,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     icons($('dlgBody'));
   }
   // providers: Gemini (Google), Groq, any OpenAI-compatible API; key and model in Settings › AI
-  const AI_PROV = { gemini: { name: 'Google Gemini', model: 'gemini-2.5-flash' }, groq: { name: 'Groq', model: 'llama-3.3-70b-versatile' }, openai: { name: 'OpenAI / iné kompatibilné API', model: 'gpt-4.1-mini', url: 'https://api.openai.com/v1/chat/completions' } };
+  const AI_PROV = { gemini: { name: 'Google Gemini', model: 'gemini-flash-latest' }, groq: { name: 'Groq', model: 'llama-3.3-70b-versatile' }, openai: { name: 'OpenAI / iné kompatibilné API', model: 'gpt-4.1-mini', url: 'https://api.openai.com/v1/chat/completions' } };
   async function aiCall(system, user) {
     const A = prefs.ai || {}, prov = A.provider || 'gemini', key = A.key || (prov === 'groq' ? prefs.groqKey : ''), model = A.model || AI_PROV[prov].model;
     if (!key) throw new Error('Chýba API kľúč – zadajte ho v Nastaveniach › AI.');
@@ -5874,7 +5874,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     try { const g = await Host.prefGet({ key: 'ai' }); if (g) prefs.ai = g; } catch (_) {}
     try { const g = await Host.prefGet({ key: 'groq' }); if (g) { prefs.groqKey = g.key || ''; prefs.groqModel = g.model || prefs.groqModel; } } catch (_) {}
     if (!prefs.groqKey) prefs.groqKey = GROQ_KEY;
-    if (!prefs.ai || !prefs.ai.key) prefs.ai = { provider: 'groq', key: GROQ_KEY, model: '', url: '' };
+    if (!prefs.ai || !prefs.ai.key) prefs.ai = { provider: 'gemini', key: GEMINI_KEY, model: '', url: '' };      // predvolená AI = Gemini (vstavaný kľúč); Groq ostáva na kontrolu scenára
     prefs.vimeoKey = VIMEO_TOKEN;
     try { const v = await Host.prefGet({ key: 'vimeo' }); if (v && v.key) { prefs.vimeoOwn = v.key; prefs.vimeoKey = v.key; } } catch (_) {}
     try { const gg = await Host.prefGet({ key: 'google' }); if (gg && gg.key) prefs.googleKey = gg.key; } catch (_) {}

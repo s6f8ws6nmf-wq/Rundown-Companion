@@ -1,10 +1,10 @@
 {
-  "version": "1.4.88",
-  "notes": "Prehliadač prezentácií: kliknutie na knižnicu prepne aj hlavnú knižnicu a nová/importovaná prezentácia ide presne do nej; prezentáciu možno presunúť do inej knižnice ťahaním myšou na knižnicu vľavo. Ťahanie na knižnice aj v archíve scenárov a v archíve dispozícií.",
+  "version": "1.4.89",
+  "notes": "Vstavaný kľúč Google Gemini – „Vytvoriť cez AI“ a Scenár lite ho používajú predvolene (vlastný kľúč v Nastaveniach › AI má prednosť).",
   "ios": {
-    "version": "1.4.88",
-    "build": 102,
+    "version": "1.4.89",
+    "build": 103,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Prehliadač prezentácií: kliknutie na knižnicu prepne aj hlavnú knižnicu a nová/importovaná prezentácia ide presne do nej; prezentáciu možno presunúť do inej knižnice ťahaním myšou na knižnicu vľavo. Ťahanie na knižnice aj v archíve scenárov a v archíve dispozícií."
+    "notes": "Vstavaný kľúč Google Gemini – „Vytvoriť cez AI“ a Scenár lite ho používajú predvolene (vlastný kľúč v Nastaveniach › AI má prednosť)."
   }
 }
