@@ -587,7 +587,19 @@ ipcMain.handle('rd:scenarioSetShow', (e, { path: f, show }) => {
   const file = path.resolve(String(f || '')); if (path.relative(projectsDir(), file).startsWith('..') || !/\.rundown$/i.test(file)) throw new Error('Scenár nie je v priečinku projektov.');
   // the library it leaves stays in the browser even when it is empty now
   try { const i = scenarioInfo(file); const a = i && safeName(i.show); if (a) { prefs.web = prefs.web || {}; if (!(prefs.web.libs || []).some((x) => x.toLowerCase() === a.toLowerCase())) { prefs.web.libs = [...(prefs.web.libs || []), a]; savePrefs(); } } } catch (_) {}
-  setShowOf(file, b); return { ok: true };
+  setShowOf(file, b);
+  // the library is the folder 01 LIBRARY/<knižnica> → the scenario (its folder, when it is alone in it) moves there; open windows follow
+  const lib = libDirOf(b); fs.mkdirSync(lib, { recursive: true });
+  let to = file;
+  const inLib = path.dirname(path.dirname(file)) === lib || path.dirname(file) === lib;
+  if (!inLib) {
+    const single = fs.readdirSync(path.dirname(file)).filter((n) => /\.rundown$/i.test(n)).length === 1;
+    if (inScenarioFolder(file) && single) to = path.join(moveFolder(path.dirname(file), lib), path.basename(file));
+    else to = moveScenario(file, uniqueDir(path.join(lib, folderName(titleOf(file), file))));
+  }
+  prefs.web = prefs.web || {}; if (!(prefs.web.libs || []).some((x) => x.toLowerCase() === b.toLowerCase())) { prefs.web.libs = [...(prefs.web.libs || []), b]; savePrefs(); }
+  buildMenu(); backupSoon();
+  return { ok: true, path: to };
 });
 // delete a scenario from the projects browser = move it to the Trash / Recycle Bin (it can be put back from there)
 ipcMain.handle('rd:trashScenario', async (e, { path: f, force }) => {
