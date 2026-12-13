@@ -53,6 +53,44 @@
     return rows.filter((r) => r.t);
   }
 
+  // rows → paragraphs: wrapped lines are joined, a new paragraph starts after a bigger gap, after a short last line or at a bullet; bullets stay one per line
+  const BUL = /^\s*(?:[•·▪●◦–—-]|\d{1,2}[.)])\s+/;
+  function paragraphs(rows) {
+    rows = rows.slice().sort((a, b) => a.y - b.y || a.x0 - b.x0);
+    if (rows.length < 2) return rows.map((r) => r.t).join('\n');
+    const gaps = []; for (let i = 1; i < rows.length; i++) { const g = rows[i].y - rows[i - 1].y; if (g > 0) gaps.push(g); }
+    const step = gaps.length ? gaps.slice().sort((a, b) => a - b)[Math.floor(gaps.length / 2)] : 0;
+    const x1 = Math.max(...rows.map((r) => r.x1)), x0 = Math.min(...rows.map((r) => r.x0)), full = (x1 - x0) * 0.8;
+    const out = []; let cur = '', prev = null;
+    for (const r of rows) {
+      let brk = !prev;
+      if (prev) {
+        const gap = r.y - prev.y, head = r.size > prev.size * 1.15 || prev.size > r.size * 1.15 || (prev.t.length < 60 && prev.t === prev.t.toUpperCase() && /[A-ZÁČĎÉÍĹĽŇÓŔŠŤÚÝŽ]/.test(prev.t));
+        brk = BUL.test(r.t) || head || (step && gap > step * 1.45) || (prev.x1 - prev.x0 < full && /[.!?:)“"”]$/.test(prev.t));
+      }
+      if (brk) { if (cur) out.push({ t: cur, b: BUL.test(cur) }); cur = r.t; } else cur += (/[a-zá-žA-ZÁ-Ž]-$/.test(cur) ? '' : ' ') + r.t;
+      prev = r;
+    }
+    if (cur) out.push({ t: cur, b: BUL.test(cur) });
+    return out.map((q, i) => (i ? (q.b && out[i - 1].b ? '\n' : '\n\n') : '') + q.t).join('');
+  }
+  // text in two columns (rows with a wide gap between cells): the left column first, then the right one
+  function flow(rows, W) {
+    const bs = [];
+    for (const r of rows) for (let i = 1; i < r.cells.length; i++) if (r.cells[i].x0 - r.cells[i - 1].x1 > W * 0.1) bs.push((r.cells[i].x0 + r.cells[i - 1].x1) / 2);
+    if (bs.length < 4) return paragraphs(rows);
+    bs.sort((a, b) => a - b); const bx = bs[Math.floor(bs.length / 2)];
+    const L = [], R = [];
+    for (const r of rows) for (const c of r.cells) (c.x0 < bx ? L : R).push(c);
+    return [paragraphs(rowsOf(L)), paragraphs(rowsOf(R))].filter(Boolean).join('\n\n');
+  }
+  // photos in reading order: row by row (images with similar top edge = one row), left to right
+  function readOrder(imgs) {
+    const ix = imgs.map((_, i) => i).sort((a, b) => imgs[a].y - imgs[b].y), rows = [];
+    for (const i of ix) { const r = rows.find((q) => Math.abs(imgs[q[0]].y - imgs[i].y) < Math.min(imgs[q[0]].h, imgs[i].h) * 0.4); if (r) r.push(i); else rows.push([i]); }
+    return rows.flatMap((r) => r.sort((a, b) => imgs[a].x - imgs[b].x));
+  }
+
   // one page of the PDF (pdf.js): text cells with position and size, visible pictures (clip), links (videos) – page pixels, page 2560 px wide
   async function pageInfo(lib, pg) {
     const OP = lib.OPS, v0 = pg.getViewport({ scale: 1 }), sc = 2560 / v0.width, vp = pg.getViewport({ scale: sc });
@@ -221,17 +259,17 @@
       }
       if (fields.length >= 3 || (fields.length >= 2 && INFO_RE.test(title))) {
         sl.kind = 'info'; sl.fields = fields;
-        sl.text = rest.filter((r) => !used.has(r)).map((r) => r.t).join('\n');
-        sl.photos = imgs.map((_, i) => i);
+        sl.text = paragraphs(rest.filter((r) => !used.has(r)));
+        sl.photos = readOrder(imgs);
         out.slides.push(sl); return;
       }
-      const text = rest.map((r) => r.t).join('\n');
-      sl.text = text; sl.photos = imgs.map((_, i) => i);
+      const text = flow(rest, W);
+      sl.text = text; sl.photos = readOrder(imgs);
       if (n === 0) sl.kind = 'title';
       else if (imgs.length && text.length < 15) sl.kind = 'photos';      // fotogaléria nemá text – stránka s odsekmi ostane „Text a fotky“
       if (n === 0 && tRow) {      // line(s) above the title = the place (town) → address of the title slide (map + search of reviews)
         const above = rest.filter((r) => r.y < tRow.y - 1);
-        if (above.length) { sl.addr = above.map((r) => r.t).join(', ').slice(0, 200); sl.text = rest.filter((r) => !above.includes(r)).map((r) => r.t).join('\n'); }
+        if (above.length) { sl.addr = above.map((r) => r.t).join(', ').slice(0, 200); sl.text = paragraphs(rest.filter((r) => !above.includes(r))); }
       }
       if (n === 0 && (pg.links || []).length) sl.link = pg.links[0].url;      // play button on the title page = the presentation video
       if (!title && !text && !imgs.length) return;

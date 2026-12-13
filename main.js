@@ -738,6 +738,77 @@ ipcMain.handle('rd:pickFile', async (e, { title }) => {
   return r.canceled || !r.filePaths[0] ? '' : pathToFileURL(r.filePaths[0]).href;
 });
 
+// ---------- Videos: upload of big files (streamed from disk, never whole in memory) to Vimeo (tus, into a chosen folder) or Nextcloud (WebDAV) ----------
+const upEmit = (st, data) => { try { if (st && st.win && !st.win.isDestroyed()) st.win.webContents.send('rd:event', 'upProg', data); } catch (_) {} };
+ipcMain.handle('rd:videoPick', async (e) => {
+  const st = stOf(e);
+  const r = await dialog.showOpenDialog(st.win, { title: 'Vyberte video', properties: ['openFile', 'multiSelections'], filters: [{ name: 'Video', extensions: ['mp4', 'mov', 'm4v', 'mkv', 'avi', 'webm', 'mts', 'mxf'] }, { name: 'Všetky súbory', extensions: ['*'] }] });
+  if (r.canceled) return [];
+  return r.filePaths.map((f) => ({ path: f, name: path.basename(f), size: fs.statSync(f).size }));
+});
+const readChunk = async (file, pos, len) => { const fh = await fs.promises.open(file, 'r'); try { const b = Buffer.alloc(len); const { bytesRead } = await fh.read(b, 0, len, pos); return b.subarray(0, bytesRead); } finally { await fh.close(); } };
+const vimeoApi = async (token, method, url, body) => {
+  const r = await net.fetch(url.startsWith('http') ? url : (process.env.RDC_VIMEO_BASE || 'https://api.vimeo.com') + url, { method, headers: { Authorization: 'bearer ' + token, Accept: 'application/vnd.vimeo.*+json;version=3.4', 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+  const t = await r.text(); let j = null; try { j = JSON.parse(t); } catch (_) {}
+  if (r.status === 401 || r.status === 403) throw new Error('Vimeo odmietol token – potrebuje práva Upload, Edit, Create (a Private). Vytvorte nový token vo Vimeo › Developer › My apps.');
+  if (r.status >= 400) throw new Error((j && (j.developer_message || j.error)) || 'Vimeo HTTP ' + r.status);
+  return j || {};
+};
+ipcMain.handle('rd:vimeoUpload', async (e, { path: file, name, token, folder, newFolder, privacy, id }) => {
+  const st = stOf(e), size = fs.statSync(file).size, emit = (p, msg) => upEmit(st, { id, p, msg });
+  emit(0, 'Vimeo: zakladám nahrávanie…');
+  const v = await vimeoApi(token, 'POST', '/me/videos', { upload: { approach: 'tus', size }, name: name || path.basename(file), privacy: { view: privacy || 'unlisted' } });
+  const link = v.upload && v.upload.upload_link; if (!link) throw new Error('Vimeo nevrátil adresu na nahrávanie.');
+  const CH = 16 * 1024 * 1024; let off = 0, fails = 0;
+  while (off < size) {
+    const buf = await readChunk(file, off, Math.min(CH, size - off));
+    try {
+      const r = await net.fetch(link, { method: 'PATCH', headers: { 'Tus-Resumable': '1.0.0', 'Upload-Offset': String(off), 'Content-Type': 'application/offset+octet-stream' }, body: buf });
+      if (r.status >= 300) throw new Error('HTTP ' + r.status);
+      off = parseInt(r.headers.get('upload-offset'), 10) || off + buf.length; fails = 0;
+    } catch (err) {
+      if (++fails > 4) throw new Error('Nahrávanie na Vimeo zlyhalo: ' + err.message);
+      try { const h = await net.fetch(link, { method: 'HEAD', headers: { 'Tus-Resumable': '1.0.0' } }); off = parseInt(h.headers.get('upload-offset'), 10) || off; } catch (_) {}
+      await new Promise((r) => setTimeout(r, 1500 * fails));
+    }
+    emit(off / size, `Vimeo: ${Math.round(off / size * 100)} % (${Math.round(off / 1048576)} z ${Math.round(size / 1048576)} MB)`);
+  }
+  const vid = String(v.uri || '').split('/').pop();
+  let fid = folder;
+  if (!fid && newFolder) { const c = await vimeoApi(token, 'POST', '/me/projects', { name: newFolder }); fid = String(c.uri || '').split('/').pop(); }
+  if (fid && vid) { emit(1, 'Vimeo: presúvam do zložky…'); await vimeoApi(token, 'PUT', `/me/projects/${fid}/videos/${vid}`); }
+  emit(1, 'Hotovo');
+  return { url: v.link || 'https://vimeo.com/' + vid, uri: v.uri, folder: fid || '' };
+});
+ipcMain.handle('rd:ncUploadFile', async (e, { path: file, remote, id }) => {
+  const st = stOf(e);
+  const n = prefs.web && prefs.web.nc; if (!n || !n.server || !n.user || !n.key) throw new Error('Najprv sa prihláste do Nextcloudu.');
+  const pass = typeof n.key === 'string' && n.key.startsWith('k:') ? dec(n.key) : n.key;
+  const base = String(n.server).trim().replace(/\/+$/, '').replace(/\/index\.php$/, '') + '/remote.php/dav/files/' + encodeURIComponent(n.user);
+  const enc = (p) => p.split('/').map(encodeURIComponent).join('/'), auth = 'Basic ' + Buffer.from(n.user + ':' + pass).toString('base64');
+  const size = fs.statSync(file).size, dir = '/' + String(remote).split('/').filter(Boolean).slice(0, -1).join('/');
+  let acc = ''; for (const seg of dir.split('/').filter(Boolean)) { acc += '/' + seg; await net.fetch(base + enc(acc), { method: 'MKCOL', headers: { Authorization: auth } }).catch(() => {}); }
+  upEmit(st, { id, p: 0, msg: 'Nextcloud: nahrávam…' });
+  // chunked upload (Nextcloud „chunking v2“): works for any size and survives a restart of the connection
+  const up = `${new URL(base).origin}${new URL(base).pathname.replace(/files\/.*$/, '')}uploads/${encodeURIComponent(n.user)}/rd-${Date.now()}`;
+  const hdr = { Authorization: auth }, dest = base + enc(remote);
+  let ok = (await net.fetch(up, { method: 'MKCOL', headers: Object.assign({ Destination: dest }, hdr) })).status < 300;
+  if (!ok) {   // no chunking support → one streamed PUT
+    const r = await net.fetch(dest, { method: 'PUT', headers: Object.assign({ 'Content-Length': String(size) }, hdr), body: require('stream').Readable.toWeb(fs.createReadStream(file)), duplex: 'half' });
+    if (r.status >= 300) throw new Error('Nextcloud HTTP ' + r.status);
+    upEmit(st, { id, p: 1, msg: 'Hotovo' }); return { path: remote };
+  }
+  const CH = 20 * 1024 * 1024; let off = 0, k = 1;
+  while (off < size) {
+    const buf = await readChunk(file, off, Math.min(CH, size - off));
+    let tries = 0;
+    for (;;) { try { const r = await net.fetch(`${up}/${String(k).padStart(5, '0')}`, { method: 'PUT', headers: Object.assign({ Destination: dest }, hdr), body: buf }); if (r.status >= 300) throw new Error('HTTP ' + r.status); break; } catch (err) { if (++tries > 3) throw new Error('Nextcloud: ' + err.message); await new Promise((r) => setTimeout(r, 1500 * tries)); } }
+    off += buf.length; k++; upEmit(st, { id, p: off / size, msg: `Nextcloud: ${Math.round(off / size * 100)} % (${Math.round(off / 1048576)} z ${Math.round(size / 1048576)} MB)` });
+  }
+  const r = await net.fetch(`${up}/.file`, { method: 'MOVE', headers: Object.assign({ Destination: dest }, hdr) });
+  if (r.status >= 300) throw new Error('Nextcloud nezložil súbor (HTTP ' + r.status + ').');
+  upEmit(st, { id, p: 1, msg: 'Hotovo' }); return { path: remote };
+});
 // ---------- archive: every scenario in the iCloud folder (and its subfolders, e.g. „Archív“) ----------
 // folders in the projects folder (Rundown Companion): 01 Rundown/<scenár>/ (scenár + PDF dispozícií), 02 Addressbook (adresáre štábu a účinkujúcich),
 // 03 Archive (archivované a importované), 04 System (série, archív dispozícií, verzie a ostatné).

@@ -3566,11 +3566,80 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
         more.hidden = !next;
       } catch (e) { msg.textContent = e.message; }
     };
-    const run = () => load(`https://api.vimeo.com/me/videos?per_page=30&sort=date&direction=desc&fields=${fields}${q.value.trim() ? '&query=' + encodeURIComponent(q.value.trim()) : ''}`);
+    let fold = '';
+    const fsel = h('select', { style: 'margin-top:6px;width:100%', onchange: (e) => { fold = e.target.value; run(); } }, h('option', { value: '' }, 'Všetky videá'));
+    (async () => { try { let u = 'https://api.vimeo.com/me/projects?per_page=100&fields=uri,name'; while (u) { const j = await vimeoGet(u); (j.data || []).forEach((f) => fsel.append(h('option', { value: String(f.uri).split('/').pop() }, 'Zložka: ' + f.name))); u = j.paging && j.paging.next ? 'https://api.vimeo.com' + j.paging.next : ''; } } catch (_) { fsel.hidden = true; } })();
+    const run = () => load(`https://api.vimeo.com${fold ? '/me/projects/' + fold + '/videos' : '/me/videos'}?per_page=30&sort=date&direction=desc&fields=${fields}${q.value.trim() ? '&query=' + encodeURIComponent(q.value.trim()) : ''}`);
     let t = null; q.oninput = () => { clearTimeout(t); t = setTimeout(run, 450); };
     more.onclick = () => next && load(next, true);
-    dialog('Videá z Vimeo', h('div', {}, q, msg, list, h('div', { class: 'btns', style: 'margin-top:10px' }, more, h('button', { onclick: closeDialog }, 'Hotovo'))));
+    dialog('Videá z Vimeo', h('div', {}, q, fsel, msg, list, h('div', { class: 'btns', style: 'margin-top:10px' }, more, h('button', { onclick: closeDialog }, 'Hotovo'))));
     run();
+  }
+  // Upload videos (big files, streamed by the Mac/Windows app): to Vimeo (chosen folder, or a new one) or to Nextcloud (chosen folder)
+  const upState = { dest: localStorage.getItem('rd.upDest') || 'vimeo', vfolder: localStorage.getItem('rd.upVF') || '', privacy: localStorage.getItem('rd.upPriv') || 'unlisted', nc: localStorage.getItem('rd.upNc') || '', files: [], folders: null, newName: '' };
+  async function openVideoUpload(onAdd, who) {
+    if (!Host.videoPick) { toast('Nahrávanie veľkých videí funguje v appke pre Mac a Windows. Tu vložte odkaz na video.'); return; }
+    const S = upState; let busy = false;
+    const tok = () => (typeof prefs !== 'undefined' && prefs.vimeoKey) || VIMEO_TOKEN;
+    const loadFolders = async () => {
+      if (S.folders) return; S.folders = [];
+      try { let url = '/me/projects?per_page=100&fields=uri,name'; while (url) { const j = await vimeoGet('https://api.vimeo.com' + url); S.folders.push(...(j.data || []).map((f) => ({ id: String(f.uri).split('/').pop(), name: f.name }))); url = j.paging && j.paging.next || ''; } S.folders.sort((a, b) => a.name.localeCompare(b.name, 'sk')); } catch (e) { S.folderErr = e.message; }
+    };
+    const show = async () => {
+      if (S.dest === 'vimeo') await loadFolders();
+      const sz = (n) => n > 1073741824 ? (n / 1073741824).toFixed(1) + ' GB' : Math.round(n / 1048576) + ' MB';
+      const files = h('div', { class: 'note-s' }, S.files.length ? S.files.map((f) => `${f.name} (${sz(f.size)})`).join(' · ') : 'Zatiaľ nie je vybrané žiadne video.');
+      const pickB = h('button', { onclick: async () => { const l = await Host.videoPick(); if (l && l.length) { S.files = l; show(); } } }, ico('folder', S.files.length ? 'Iné video…' : 'Vybrať video…'));
+      const dseg = h('div', { class: 'seg', style: 'margin-top:12px' }, ...[['vimeo', 'Vimeo'], ['nc', 'Nextcloud']].map(([k, l]) => h('button', { class: S.dest === k ? 'on' : '', onclick: () => { S.dest = k; localStorage.setItem('rd.upDest', k); show(); } }, l)));
+      let opts;
+      if (S.dest === 'vimeo') {
+        const fs_ = h('select', { onchange: (e) => { S.vfolder = e.target.value; localStorage.setItem('rd.upVF', S.vfolder); show(); } },
+          h('option', { value: '' }, '— bez zložky (Domov) —'), ...(S.folders || []).map((f) => h('option', { value: f.id, selected: S.vfolder === f.id }, f.name)), h('option', { value: '+', selected: S.vfolder === '+' }, '+ Nová zložka…'));
+        const pv = h('select', { onchange: (e) => { S.privacy = e.target.value; localStorage.setItem('rd.upPriv', S.privacy); } },
+          ...[['unlisted', 'Neverejné – prístup iba cez odkaz'], ['anybody', 'Verejné'], ['nobody', 'Súkromné – iba ja']].map(([v, l]) => h('option', { value: v, selected: S.privacy === v }, l)));
+        opts = h('div', { style: 'display:flex;flex-direction:column;gap:6px;margin:12px 0' }, h('label', {}, 'Zložka na Vimeo'), fs_,
+          S.vfolder === '+' ? h('input', { placeholder: 'Názov novej zložky', value: S.newName, oninput: (e) => { S.newName = e.target.value; } }) : null,
+          h('label', {}, 'Kto ho uvidí'), pv, S.folderErr ? h('p', { class: 'err' }, S.folderErr) : null);
+      } else {
+        const ok = ncUserMode();
+        if (!S.nc) S.nc = (doc.nextcloud && doc.nextcloud.dir ? doc.nextcloud.dir.replace(/\/PODKLADY$/, '') + '/VIDEA' : ncRoot + '/VIDEA');
+        opts = ok ? h('div', { style: 'display:flex;flex-direction:column;gap:6px;margin:12px 0' }, h('label', {}, 'Priečinok v Nextcloude'), h('div', { class: 'row' }, h('code', { style: 'flex:1;word-break:break-all' }, S.nc),
+          h('button', { onclick: async () => { const v = await ncPickFolder('Priečinok na videá', S.nc); if (v) { S.nc = v; localStorage.setItem('rd.upNc', v); } show(); } }, ico('folder', 'Zmeniť…'))))
+          : h('p', { class: 'err' }, 'Najprv sa prihláste do Nextcloudu (Nastavenia › Nextcloud).');
+      }
+      const PG = progress('Pripravené.'); PG.el.hidden = true; PG.el.style.margin = '8px 0';
+      const go_ = h('button', { class: 'pri', onclick: async () => {
+        if (busy) return; if (!S.files.length) { toast('Najprv vyberte video.'); return; }
+        if (S.dest === 'vimeo' && S.vfolder === '+' && !S.newName.trim()) { toast('Zadajte názov novej zložky.'); return; }
+        if (S.dest === 'nc' && !ncUserMode()) { toast('Najprv sa prihláste do Nextcloudu.'); return; }
+        busy = true; go_.disabled = true; PG.el.hidden = false; const added = [];
+        const id = RD.rid('u'); Host.on('upProg', (d) => { if (d && d.id === id) PG.set(`${cur} – ${d.msg}`, d.p); });
+        let cur = '';
+        try {
+          for (const [k, f] of S.files.entries()) {
+            cur = `Video ${k + 1}/${S.files.length}: ${f.name}`; PG.set(cur, 0);
+            const title = f.name.replace(/\.[^.]+$/, '');
+            if (S.dest === 'vimeo') {
+              const r = await Host.vimeoUpload({ path: f.path, name: title, token: tok(), folder: S.vfolder && S.vfolder !== '+' ? S.vfolder : '', newFolder: S.vfolder === '+' ? S.newName.trim() : '', privacy: S.privacy, id });
+              if (r.folder && S.vfolder === '+') { S.vfolder = r.folder; S.folders = null; S.newName = ''; }
+              added.push({ url: r.url, title });
+            } else {
+              const stamp = new Date().toISOString().replace(/\D/g, '').slice(0, 14), ext = (/\.[^.]+$/.exec(f.name) || [''])[0].toLowerCase();
+              const nm = ((who ? who + '_' : '') + title).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 70) + '_' + stamp + ext;
+              const path = S.nc.replace(/\/$/, '') + '/' + nm;
+              await Host.ncUploadFile({ path: f.path, remote: path, id });
+              const stt = await ncStat(path).catch(() => null);
+              added.push({ url: await ncLink({ name: nm, path, folder: false, fileid: stt && stt.fileid }, true), title });
+            }
+          }
+          if (added.length) onAdd(added);
+          localStorage.setItem('rd.upDest', S.dest); S.files = [];
+          closeDialog(); toast(S.dest === 'vimeo' ? `Na Vimeo nahrané: ${added.length}. Vimeo ešte pár minút spracúva video.` : `Do Nextcloudu nahrané: ${added.length}.`);
+        } catch (e) { busy = false; go_.disabled = false; PG.set('Chyba: ' + (e && e.message || e), 0); PG.el.classList.add('err'); }
+      } }, 'Nahrať');
+      dialog('Nahrať video' + (who ? ' – ' + who : ''), h('div', {}, h('div', { class: 'row' }, pickB), files, dseg, opts, PG.el, h('div', { class: 'btns' }, go_, h('button', { onclick: closeDialog }, 'Zavrieť'))));
+    };
+    show();
   }
   function viewPeople() {
     const page = h('div', { class: 'page head' }), hostGrid = h('div', { class: 'ppl' });
@@ -3606,7 +3675,8 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
             { label: 'Odkaz na video (YouTube, Vimeo, Nextcloud…)', fn: async () => { const r = await ask('Video – ' + (q.name || 'postava'), [{ label: 'Adresa', ph: 'https://…' }, { label: 'Názov (voliteľné)', ph: 'napr. ukážka z kuchyne' }]); if (r && r[0]) addV([{ url: /^https?:/i.test(r[0]) ? r[0] : 'https://' + r[0], title: r[1] }]); } },
             { label: 'Z Vimeo účtu…', fn: () => openVimeo(addV, q.name) },
             { label: 'Z Nextcloudu…', fn: () => openNextcloud({ name: 'video_' + q.name, onLinks: addV }) },
-            { label: 'Nahrať video do Nextcloudu…', fn: () => vf.click() },
+            { label: 'Nahrať video na Vimeo alebo do Nextcloudu…', fn: () => openVideoUpload(addV, q.name) },
+            ...(Host.videoPick ? [] : [{ label: 'Nahrať video do Nextcloudu…', fn: () => vf.click() }]),
           ]) }, ico('plus', q.videos.length ? 'Ďalšie video' : 'Video'))));
         icons(vids);
       };
@@ -5491,6 +5561,16 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       gkey, h('div', { class: 'btns' },
         h('button', { class: 'pri', onclick: async () => { prefs.googleKey = gkey.value.trim(); await Host.prefSet({ key: 'google', value: { key: prefs.googleKey } }); toast(prefs.googleKey ? 'Google kľúč je uložený.' : 'Google kľúč je odstránený.'); } }, 'Uložiť'),
         h('button', { onclick: async () => { prefs.googleKey = gkey.value.trim(); try { const f = await placesSearch('kaviareň Bratislava'); toast(`Kľúč funguje (${f.length} výsledkov).`); } catch (e) { toast('Kľúč nefunguje: ' + e.message); } } }, 'Vyskúšať')));
+    const vkey = h('input', { type: 'password', value: prefs.vimeoOwn || '', placeholder: 'Vimeo token (prázdne = vstavaný, iba na čítanie)', style: 'width:100%' });
+    const vimeoCard = h('div', { class: 'card' }, h('h3', {}, 'Vimeo – nahrávanie videí'),
+      h('p', { class: 'note-s' }, 'Prehliadanie videí a zložiek funguje s vstavaným tokenom. Na nahrávanie videí z appky (a ich zaradenie do zložky) potrebuje token práva Upload, Edit, Create a Private:'),
+      h('ol', { class: 'note-s steps' },
+        step('Otvorte Vimeo › Developer › My apps a vytvorte aplikáciu (napr. Rundown Companion).', 'https://developer.vimeo.com/apps'),
+        step('V aplikácii otvorte „Generate access token“, zvoľte Authenticated a zaškrtnite Public, Private, Create, Edit, Upload, Video Files.'),
+        step('Token skopírujte, vložte sem a kliknite Uložiť.')),
+      vkey, h('div', { class: 'btns' },
+        h('button', { class: 'pri', onclick: async () => { prefs.vimeoOwn = vkey.value.trim(); prefs.vimeoKey = prefs.vimeoOwn || VIMEO_TOKEN; await Host.prefSet({ key: 'vimeo', value: { key: prefs.vimeoOwn } }); toast(prefs.vimeoOwn ? 'Vimeo token je uložený.' : 'Použije sa vstavaný token (iba čítanie).'); } }, 'Uložiť'),
+        h('button', { onclick: async () => { prefs.vimeoKey = vkey.value.trim() || VIMEO_TOKEN; try { const j = await vimeoGet('https://api.vimeo.com/me?fields=name,upload_quota.space.free'); toast('Vimeo: prihlásený ako ' + (j.name || '?') + (j.upload_quota && j.upload_quota.space ? `, voľné miesto ${Math.round(j.upload_quota.space.free / 1073741824)} GB` : '') + '.'); } catch (e) { toast('Vimeo: ' + e.message); } } }, 'Vyskúšať')));
     // tabs like in Timecode Logger: one topic at a time, the last tab is remembered
     const looks = h('div', { class: 'card' }, h('h3', {}, 'Vzhľad'), seg, h('p', { class: 'note-s', style: 'margin-top:8px' }, 'Automaticky = podľa nastavenia systému (deň svetlý, noc tmavý). Exporty PDF a Word vyzerajú vždy ako tlačený scenár.'));
     const startCard = h('div', { class: 'card' }, h('h3', {}, 'Po spustení'), (() => {
@@ -5553,7 +5633,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       ['files', 'Súbory a cloud', () => [storageCard(), projDirCard(), ncSyncCard(), ncCard]],
       ['arc', 'Archív', () => [h('div', { class: 'card' }, h('h3', {}, 'Archív relácií'), h('label', { class: 'chk', title: 'Pod názvom epizódy ukáže aj názov súboru' }, h('input', { type: 'checkbox', checked: arcFiles, onchange: (e) => { arcFiles = e.target.checked; try { localStorage.setItem('rd.arcFiles', arcFiles ? '1' : ''); } catch (_) {} if (document.body.classList.contains('arc-on')) renderArc(); } }), ' Zobrazovať aj názvy súborov')), seasonsCard()]],
       ['dispo', 'Dispozície', () => [mapCard]],
-      ['cast', 'Casting', () => [googleCard]],
+      ['cast', 'Casting', () => [googleCard, vimeoCard]],
       ['ai', 'AI', () => aiCards],
       ['help', 'Pomoc', () => [helpCard(), diagCard()]],
     ];
@@ -5680,6 +5760,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     if (!prefs.groqKey) prefs.groqKey = GROQ_KEY;
     if (!prefs.ai || !prefs.ai.key) prefs.ai = { provider: 'groq', key: GROQ_KEY, model: '', url: '' };
     prefs.vimeoKey = VIMEO_TOKEN;
+    try { const v = await Host.prefGet({ key: 'vimeo' }); if (v && v.key) { prefs.vimeoOwn = v.key; prefs.vimeoKey = v.key; } } catch (_) {}
     try { const gg = await Host.prefGet({ key: 'google' }); if (gg && gg.key) prefs.googleKey = gg.key; } catch (_) {}
     try { const g = await Host.prefGet({ key: 'mapy' }); if (g) { prefs.mapyKey = g.key || ''; prefs.mapyUse = g.use || 'mapy'; } else prefs.mapyUse = 'mapy'; RDDisp.setMapyKey(prefs.mapyUse === 'mapy' ? (prefs.mapyKey || MAPY_KEY) : ''); } catch (_) {}
     try { const t = await Host.prefGet({ key: 'theme' }); if (t) applyTheme(t); } catch (_) {}

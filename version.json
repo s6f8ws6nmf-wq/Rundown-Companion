@@ -1,10 +1,10 @@
 {
-  "version": "1.4.83",
-  "notes": "Import prezentácie z PDF priradí videá (play odkazy Vimeo) postavám a úvodnej snímke. Dve postavy s rovnakým menom na jednej snímke sa už nezlúčia.",
+  "version": "1.4.84",
+  "notes": "Nahrávanie videí z appky: Vimeo (do zvolenej alebo novej zložky, voľba kto ho uvidí) aj Nextcloud (zvolený priečinok), veľké súbory po častiach s ukazovateľom priebehu. Prehliadač Vimeo videí má filter podľa zložky, token na nahrávanie sa vkladá v Nastaveniach › Casting. Import prezentácie delí texty na odseky a odrážky a radí fotky v čítacom poradí.",
   "ios": {
-    "version": "1.4.83",
-    "build": 97,
+    "version": "1.4.84",
+    "build": 98,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Import prezentácie z PDF priradí videá (play odkazy Vimeo) postavám a úvodnej snímke. Dve postavy s rovnakým menom na jednej snímke sa už nezlúčia."
+    "notes": "Nahrávanie videí z appky: Vimeo (do zvolenej alebo novej zložky, voľba kto ho uvidí) aj Nextcloud (zvolený priečinok), veľké súbory po častiach s ukazovateľom priebehu. Prehliadač Vimeo videí má filter podľa zložky, token na nahrávanie sa vkladá v Nastaveniach › Casting. Import prezentácie delí texty na odseky a odrážky a radí fotky v čítacom poradí."
   }
 }
