@@ -1,10 +1,10 @@
 {
-  "version": "1.4.90",
-  "notes": "Recenzie z Google Máp aj cez SerpApi (bezplatný plán, bez karty): Nastavenia › Casting › „Recenzie cez SerpApi“. Appka načíta hodnotenie, počet a prvú stranu najrelevantnejších recenzií; pri oboch kľúčoch sa zdroj dá zvoliť.",
+  "version": "1.4.91",
+  "notes": "Vstavaný kľúč SerpApi – recenzie z Google Máp sa načítajú hneď, bez nastavovania (vlastný kľúč v Nastaveniach › Casting má prednosť).",
   "ios": {
-    "version": "1.4.90",
-    "build": 104,
+    "version": "1.4.91",
+    "build": 105,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Recenzie z Google Máp aj cez SerpApi (bezplatný plán, bez karty): Nastavenia › Casting › „Recenzie cez SerpApi“. Appka načíta hodnotenie, počet a prvú stranu najrelevantnejších recenzií; pri oboch kľúčoch sa zdroj dá zvoliť."
+    "notes": "Vstavaný kľúč SerpApi – recenzie z Google Máp sa načítajú hneď, bez nastavovania (vlastný kľúč v Nastaveniach › Casting má prednosť)."
   }
 }

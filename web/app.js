@@ -49,7 +49,7 @@
 
   // preset Mapy.com key (private repository – the user wants it built in); a key entered in Settings wins
   const MAPY_KEY = 'QZLSQ6AEyJcW7prK8t-9V1odUmlII9Y8zx8OP8pBnJE';
-  const GROQ_KEY = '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', VIMEO_TOKEN = '11c0c6ef0e102cb39097f3500bd92b562463b6b2', GEMINI_KEY = 'AQ.Ab8RN6IXrgj7l87SOebcqSYpzofGcoIyppIc-3ZahLeOv59ZYg';   // prednastavené (repo je súkromné)
+  const GROQ_KEY = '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', VIMEO_TOKEN = '11c0c6ef0e102cb39097f3500bd92b562463b6b2', GEMINI_KEY = 'AQ.Ab8RN6IXrgj7l87SOebcqSYpzofGcoIyppIc-3ZahLeOv59ZYg', SERP_KEY = '5256794c1e0361d9984aea4644eeefab0a0bad2a39cea62c131f2c3a28ee8d13';   // prednastavené (repo je súkromné)
   // ---------- state ----------
   let doc = RD.newProject();
   let view = 'head';
@@ -5708,7 +5708,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       gkey, h('div', { class: 'btns' },
         h('button', { class: 'pri', onclick: async () => { prefs.googleKey = gkey.value.trim(); await Host.prefSet({ key: 'google', value: { key: prefs.googleKey } }); toast(prefs.googleKey ? 'Google kľúč je uložený.' : 'Google kľúč je odstránený.'); } }, 'Uložiť'),
         h('button', { onclick: async () => { prefs.googleKey = gkey.value.trim(); try { const f = await placesSearch('kaviareň Bratislava'); toast(`Kľúč funguje (${f.length} výsledkov).`); } catch (e) { toast('Kľúč nefunguje: ' + e.message); } } }, 'Vyskúšať')));
-    const skey = h('input', { type: 'password', value: prefs.serpKey || '', placeholder: 'SerpApi kľúč (API key)', style: 'width:100%' });
+    const skey = h('input', { type: 'password', value: prefs.serpOwn || '', placeholder: 'SerpApi kľúč (prázdne = vstavaný kľúč)', style: 'width:100%' });
     const srcSeg = h('div', { class: 'seg' });
     const drawSrc = () => { srcSeg.innerHTML = ''; for (const [v, n] of [['', 'Automaticky'], ['google', 'Google Places'], ['serp', 'SerpApi']]) srcSeg.append(h('button', { class: (prefs.reviewsSrc || '') === v ? 'on' : '', onclick: async () => { prefs.reviewsSrc = v; await Host.prefSet({ key: 'reviewsSrc', value: { v } }); drawSrc(); } }, n)); };
     drawSrc();
@@ -5719,8 +5719,8 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
         step('V „Your Account“ skopírujte „Your Private API Key“.', 'https://serpapi.com/manage-api-key'),
         step('Vložte ho sem a kliknite Uložiť.')),
       skey, h('div', { class: 'btns' },
-        h('button', { class: 'pri', onclick: async () => { prefs.serpKey = skey.value.trim(); await Host.prefSet({ key: 'serp', value: { key: prefs.serpKey } }); toast(prefs.serpKey ? 'SerpApi kľúč je uložený.' : 'SerpApi kľúč je odstránený.'); } }, 'Uložiť'),
-        h('button', { onclick: async () => { prefs.serpKey = skey.value.trim(); try { const f = await serpSearch('kaviareň Bratislava'); toast(`Kľúč funguje (${f.length} výsledkov, spotrebovalo sa 1 vyhľadávanie).`); } catch (e) { toast('Kľúč nefunguje: ' + e.message); } } }, 'Vyskúšať')),
+        h('button', { class: 'pri', onclick: async () => { prefs.serpOwn = skey.value.trim(); prefs.serpKey = prefs.serpOwn || SERP_KEY; await Host.prefSet({ key: 'serp', value: { key: prefs.serpOwn } }); toast(prefs.serpOwn ? 'SerpApi kľúč je uložený.' : 'Použije sa vstavaný kľúč.'); } }, 'Uložiť'),
+        h('button', { onclick: async () => { prefs.serpKey = skey.value.trim() || SERP_KEY; try { const f = await serpSearch('kaviareň Bratislava'); toast(`Kľúč funguje (${f.length} výsledkov, spotrebovalo sa 1 vyhľadávanie).`); } catch (e) { toast('Kľúč nefunguje: ' + e.message); } } }, 'Vyskúšať')),
       h('p', { class: 'note-s', style: 'margin-top:8px' }, 'Ak máte vložené oba kľúče, zdroj recenzií vyberiete tu:'), srcSeg);
     const vkey = h('input', { type: 'password', value: prefs.vimeoOwn || '', placeholder: 'Vimeo token (prázdne = vstavaný token)', style: 'width:100%' });
     const vimeoCard = h('div', { class: 'card' }, h('h3', {}, 'Vimeo – nahrávanie videí'),
@@ -5923,8 +5923,9 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     window.RDAI.setBackend(prefs.ai);      // kontrola, prevod a hľadanie v archíve idú cez vybranú AI (Gemini), nie cez Groq      // predvolená AI = Gemini (vstavaný kľúč); Groq ostáva na kontrolu scenára
     prefs.vimeoKey = VIMEO_TOKEN;
     try { const v = await Host.prefGet({ key: 'vimeo' }); if (v && v.key) { prefs.vimeoOwn = v.key; prefs.vimeoKey = v.key; } } catch (_) {}
+    prefs.serpKey = prefs.serpKey || SERP_KEY;
     try { const gg = await Host.prefGet({ key: 'google' }); if (gg && gg.key) prefs.googleKey = gg.key; } catch (_) {}
-    try { const sg = await Host.prefGet({ key: 'serp' }); if (sg && sg.key) prefs.serpKey = sg.key; const rs = await Host.prefGet({ key: 'reviewsSrc' }); if (rs && rs.v) prefs.reviewsSrc = rs.v; } catch (_) {}
+    try { const sg = await Host.prefGet({ key: 'serp' }); if (sg && sg.key) prefs.serpOwn = sg.key; prefs.serpKey = prefs.serpOwn || SERP_KEY; const rs = await Host.prefGet({ key: 'reviewsSrc' }); if (rs && rs.v) prefs.reviewsSrc = rs.v; } catch (_) {}
     try { const g = await Host.prefGet({ key: 'mapy' }); if (g) { prefs.mapyKey = g.key || ''; prefs.mapyUse = g.use || 'mapy'; } else prefs.mapyUse = 'mapy'; RDDisp.setMapyKey(prefs.mapyUse === 'mapy' ? (prefs.mapyKey || MAPY_KEY) : ''); } catch (_) {}
     try { const t = await Host.prefGet({ key: 'theme' }); if (t) applyTheme(t); } catch (_) {}
     if (Host.libTree) libRefresh();
