@@ -1,10 +1,10 @@
 {
-  "version": "1.4.84",
-  "notes": "Nahrávanie videí z appky: Vimeo (do zvolenej alebo novej zložky, voľba kto ho uvidí) aj Nextcloud (zvolený priečinok), veľké súbory po častiach s ukazovateľom priebehu. Prehliadač Vimeo videí má filter podľa zložky, token na nahrávanie sa vkladá v Nastaveniach › Casting. Import prezentácie delí texty na odseky a odrážky a radí fotky v čítacom poradí.",
+  "version": "1.4.85",
+  "notes": "Vimeo: vstavaný token sa používa aj na nahrávanie videí; v Nastaveniach je len voliteľná výmena za vlastný.",
   "ios": {
-    "version": "1.4.84",
-    "build": 98,
+    "version": "1.4.85",
+    "build": 99,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Nahrávanie videí z appky: Vimeo (do zvolenej alebo novej zložky, voľba kto ho uvidí) aj Nextcloud (zvolený priečinok), veľké súbory po častiach s ukazovateľom priebehu. Prehliadač Vimeo videí má filter podľa zložky, token na nahrávanie sa vkladá v Nastaveniach › Casting. Import prezentácie delí texty na odseky a odrážky a radí fotky v čítacom poradí."
+    "notes": "Vimeo: vstavaný token sa používa aj na nahrávanie videí; v Nastaveniach je len voliteľná výmena za vlastný."
   }
 }

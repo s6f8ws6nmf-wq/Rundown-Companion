@@ -5561,15 +5561,15 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       gkey, h('div', { class: 'btns' },
         h('button', { class: 'pri', onclick: async () => { prefs.googleKey = gkey.value.trim(); await Host.prefSet({ key: 'google', value: { key: prefs.googleKey } }); toast(prefs.googleKey ? 'Google kľúč je uložený.' : 'Google kľúč je odstránený.'); } }, 'Uložiť'),
         h('button', { onclick: async () => { prefs.googleKey = gkey.value.trim(); try { const f = await placesSearch('kaviareň Bratislava'); toast(`Kľúč funguje (${f.length} výsledkov).`); } catch (e) { toast('Kľúč nefunguje: ' + e.message); } } }, 'Vyskúšať')));
-    const vkey = h('input', { type: 'password', value: prefs.vimeoOwn || '', placeholder: 'Vimeo token (prázdne = vstavaný, iba na čítanie)', style: 'width:100%' });
+    const vkey = h('input', { type: 'password', value: prefs.vimeoOwn || '', placeholder: 'Vimeo token (prázdne = vstavaný token)', style: 'width:100%' });
     const vimeoCard = h('div', { class: 'card' }, h('h3', {}, 'Vimeo – nahrávanie videí'),
-      h('p', { class: 'note-s' }, 'Prehliadanie videí a zložiek funguje s vstavaným tokenom. Na nahrávanie videí z appky (a ich zaradenie do zložky) potrebuje token práva Upload, Edit, Create a Private:'),
+      h('p', { class: 'note-s' }, 'Prehliadanie aj nahrávanie videí používa vstavaný token. Ak ho Vimeo pri nahrávaní odmietne, chýbajú mu práva Upload, Edit, Create alebo Private – vtedy sem vložte nový token s týmito právami:'),
       h('ol', { class: 'note-s steps' },
         step('Otvorte Vimeo › Developer › My apps a vytvorte aplikáciu (napr. Rundown Companion).', 'https://developer.vimeo.com/apps'),
         step('V aplikácii otvorte „Generate access token“, zvoľte Authenticated a zaškrtnite Public, Private, Create, Edit, Upload, Video Files.'),
         step('Token skopírujte, vložte sem a kliknite Uložiť.')),
       vkey, h('div', { class: 'btns' },
-        h('button', { class: 'pri', onclick: async () => { prefs.vimeoOwn = vkey.value.trim(); prefs.vimeoKey = prefs.vimeoOwn || VIMEO_TOKEN; await Host.prefSet({ key: 'vimeo', value: { key: prefs.vimeoOwn } }); toast(prefs.vimeoOwn ? 'Vimeo token je uložený.' : 'Použije sa vstavaný token (iba čítanie).'); } }, 'Uložiť'),
+        h('button', { class: 'pri', onclick: async () => { prefs.vimeoOwn = vkey.value.trim(); prefs.vimeoKey = prefs.vimeoOwn || VIMEO_TOKEN; await Host.prefSet({ key: 'vimeo', value: { key: prefs.vimeoOwn } }); toast(prefs.vimeoOwn ? 'Vimeo token je uložený.' : 'Použije sa vstavaný token.'); } }, 'Uložiť'),
         h('button', { onclick: async () => { prefs.vimeoKey = vkey.value.trim() || VIMEO_TOKEN; try { const j = await vimeoGet('https://api.vimeo.com/me?fields=name,upload_quota.space.free'); toast('Vimeo: prihlásený ako ' + (j.name || '?') + (j.upload_quota && j.upload_quota.space ? `, voľné miesto ${Math.round(j.upload_quota.space.free / 1073741824)} GB` : '') + '.'); } catch (e) { toast('Vimeo: ' + e.message); } } }, 'Vyskúšať')));
     // tabs like in Timecode Logger: one topic at a time, the last tab is remembered
     const looks = h('div', { class: 'card' }, h('h3', {}, 'Vzhľad'), seg, h('p', { class: 'note-s', style: 'margin-top:8px' }, 'Automaticky = podľa nastavenia systému (deň svetlý, noc tmavý). Exporty PDF a Word vyzerajú vždy ako tlačený scenár.'));
