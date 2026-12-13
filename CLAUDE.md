@@ -261,3 +261,5 @@ macOS 11.7 Big Sur → Electron 32.3.3. iPhone/iPad iOS 16+, sideload cez Sidelo
 - 1.4.92: Globálne vyhľadávanie (`findHits` + `findFar` v app.js): sekcie Scenár / Dispozície / Prezentácia (otvorený scenár, synchrónne) a Archív scenárov / Archív dispozícií / Prezentácie v knižniciach (asynchrónne, cache `arcFull`, `castFull`).
 
 - 1.4.93: Vyhľadávanie je aktívne aj bez otvoreného scenára (`noscen` ho už nezosvetľuje ani neblokuje).
+
+- 1.4.94: Tlačidlá Späť/Dopredu v hornej lište (`nav`, `navPush`, `navStep` v app.js; história sa plní v `go()`, záznamy iného scenára sa preskakujú).

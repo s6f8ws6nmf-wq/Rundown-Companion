@@ -1,10 +1,10 @@
 {
-  "version": "1.4.93",
-  "notes": "Vyhľadávanie hore funguje aj bez otvoreného scenára.",
+  "version": "1.4.94",
+  "notes": "Hore pribudli tlačidlá Späť a Dopredu – vrátia vás na stránky, na ktorých ste boli.",
   "ios": {
-    "version": "1.4.93",
-    "build": 107,
+    "version": "1.4.94",
+    "build": 108,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Vyhľadávanie hore funguje aj bez otvoreného scenára."
+    "notes": "Hore pribudli tlačidlá Späť a Dopredu – vrátia vás na stránky, na ktorých ste boli."
   }
 }

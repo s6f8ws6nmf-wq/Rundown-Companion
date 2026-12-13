@@ -485,10 +485,30 @@
     document.body.classList.add('find-open');
     const f = $('findIn'); f.focus(); f.select(); showFind();      // synchronously – iOS opens the keyboard only inside the tap
   }
+  // history of the pages visited (top-bar back / forward); an entry of another scenario is skipped unless the page does not depend on one
+  const nav = { list: [], i: -1, busy: false }, navFree = (v) => ['projects', 'presbrowser', 'talent', 'cdir', 'noscen'].includes(v);
+  function navPush(v, blockId) {
+    if (nav.busy) return;
+    const e = { v, b: blockId || null, mod, doc: doc && doc.id }, c = nav.list[nav.i];
+    if (c && c.v === e.v && c.doc === e.doc && !e.b) return;
+    nav.list.splice(nav.i + 1); nav.list.push(e); if (nav.list.length > 60) nav.list.shift(); nav.i = nav.list.length - 1; navBtns();
+  }
+  const navOk = (e) => e && (navFree(e.v) || e.doc === doc.id);
+  function navBtns() {
+    const can = (d) => { for (let k = nav.i + d; k >= 0 && k < nav.list.length; k += d) if (navOk(nav.list[k])) return true; return false; };
+    const b = $('navBack'), f = $('navFwd'); if (b) b.disabled = !can(-1); if (f) f.disabled = !can(1);
+  }
+  function navStep(d) {
+    for (let k = nav.i + d; k >= 0 && k < nav.list.length; k += d) {
+      const e = nav.list[k]; if (!navOk(e)) continue;
+      nav.i = k; nav.busy = true; try { mod = e.mod || mod; go(e.v, e.b); } finally { nav.busy = false; } navBtns(); return;
+    }
+  }
   function go(v, blockId) {
     if (noScen && needsScen(v)) { const tm = modOf(v); v = noScenView(tm); blockId = null; if (v === 'projects') { mod = tm; keepMod(); } }      // nothing open: the module shows its library page
     if (view === 'all' && blockId && doc.days.some((d) => d.id === v)) v = 'all';     // the whole scenario stays, it just scrolls to the block
-    view = v; document.body.classList.remove('side-open');
+    if (!nav.list.length && !nav.busy) { nav.list.push({ v: view, b: null, mod, doc: doc && doc.id }); nav.i = 0; }
+    view = v; document.body.classList.remove('side-open'); navPush(v, blockId);
     if (document.body.classList.contains('arc-on')) toggleArc(false);      // the full-screen archive does not stay over the page the user went to
     if (v !== 'projects' && modOf(v) !== mod) { mod = modOf(v); keepMod(); }
     render();
@@ -5891,6 +5911,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
   document.querySelector('#top .ttl').addEventListener('click', () => go('head'));
   $('btnCheck').addEventListener('click', openCheck);
   $('btnFind').addEventListener('click', () => openFind());
+  $('navBack').addEventListener('click', () => navStep(-1)); $('navFwd').addEventListener('click', () => navStep(1)); navBtns();
   $('findIn').addEventListener('input', () => { findQ = $('findIn').value; showFind(); });
   $('findIn').addEventListener('focus', () => showFind());
   $('findIn').addEventListener('keydown', (e) => {
