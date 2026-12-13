@@ -398,15 +398,85 @@
       }
     }
     for (const q2 of doc.people) { const m = hit(textsOf(q2, [], 0).join(' · ')); if (m) hits.push({ where: 'Postavy › ' + (q2.name || ''), m, go: () => go('people') }); }
-    { const rest = Object.assign({}, doc, { days: [], people: [], dispo: null, gone: null }); const m = hit(textsOf(rest, [], 0).join(' · ')); if (m) hits.push({ where: 'Úvod a hlavička', m, go: () => go('head') }); }
+    { const rest = Object.assign({}, doc, { days: [], people: [], dispo: null, gone: null, pres: null, venue: null }); const m = hit(textsOf(rest, [], 0).join(' · ')); if (m) hits.push({ where: 'Úvod a hlavička', m, go: () => go('head') }); }
+    if (doc.dispo) { const m = hit(textsOf(doc.dispo, [], 0).join(' · ')); if (m) hits.push({ sec: 'dispo', where: 'Dispozície', m, go: () => go('dispo') }); }
+    { const P = doc.pres, sl = P && P.slides ? P.slides : [];
+      sl.forEach((x, i) => { const m = hit(textsOf(x, [], 0).join(' · ')); if (m) hits.push({ sec: 'pres', where: 'Snímka ' + (i + 1) + (x.title ? ' › ' + x.title : ''), m, go: () => go('pres') }); });
+      if (doc.venue) { const m = hit(textsOf(doc.venue, [], 0).join(' · ')); if (m) hits.push({ sec: 'pres', where: 'Údaje o podniku', m, go: () => go('pres') }); } }
+    for (const x of hits) if (!x.sec) x.sec = 'scen';
     return hits;
   }
+  // search outside the open scenario: archive of scenarios, archive of dispositions, presentations of all libraries (async, cached)
+  const findSnip = (txt, n) => { const t = String(txt || '').normalize('NFC'), i = fnorm(t).indexOf(n); if (i < 0) return null; let a = Math.max(0, i - 40); if (a) { const sp = t.indexOf(' ', a); if (sp > 0 && sp < i) a = sp + 1; } return [(a ? '…' : '') + t.slice(a, i), t.slice(i, i + n.length), t.slice(i + n.length, i + n.length + 70)]; };
+  const castFull = new Map();
+  async function findFar(q) {
+    const n = fnorm(q.trim()), out = { arc: [], darc: [], lib: [] }; if (!n) return out;
+    try {
+      for (const it of await archiveList(false)) {
+        const T = await arcText(it); if (!T || !T.txt.includes(n)) continue;
+        const nm = (it.show ? it.show + ' › ' : '') + (it.title || it.name || '');
+        const sc = T.scenes.find((x) => x.txt.includes(n));
+        const m = (sc && findSnip(sc.raw, n)) || findSnip(it.title || '', n) || ['', q.trim(), ''];
+        out.arc.push({ where: nm + (sc ? ' – ' + sc.where : ''), m, go: () => { toggleArc(true); arcShow = it; renderArc(); } });
+        if (out.arc.length >= 30) break;
+      }
+    } catch (_) {}
+    try {
+      for (const x of await darcLoad()) {
+        const m = findSnip(textsOf(x.p || x, [], 0).join(' · '), n); if (!m) continue;
+        out.darc.push({ where: (x.show ? x.show + ' › ' : '') + (x.title || ''), m, go: () => openDispoArc() });
+        if (out.darc.length >= 30) break;
+      }
+    } catch (_) {}
+    try {
+      if (Host.libTree && Host.castingList && Host.castingRead) {
+        for (const l of (await Host.libTree()).filter((z) => !z.archive)) for (const c of await Host.castingList({ show: l.name })) {
+          const k = c.path + '|' + (c.mtime || 0);
+          if (!castFull.has(k)) { let t = ''; try { const j = JSON.parse(await Host.castingRead({ path: c.path })); t = textsOf({ t: j.title, pr: j.pres, v: j.venue, pe: j.people, pl: j.place }, [], 0).join(' · '); } catch (_) {} castFull.set(k, t); }
+          const m = findSnip(castFull.get(k), n) || findSnip(c.name || '', n); if (!m) continue;
+          out.lib.push({ where: l.name + ' › ' + (c.name || ''), m, go: () => openOneCast(Object.assign({ show: l.name }, c)) });
+          if (out.lib.length >= 30) break;
+        }
+      }
+    } catch (_) {}
+    return out;
+  }
+  async function openOneCast(c) {
+    try {
+      const j = JSON.parse(await Host.castingRead({ path: c.path }));
+      const tree = await Host.libTree(); const own = tree.flatMap((l) => l.files || []).find((x) => j.id && x.id === j.id);
+      if (own) { await openScenario(own); go('pres'); return; }
+      clearTimeout(saveT); if (dirty) await save();
+      start({ text: '', isNew: true, show: c.show });
+      doc.title = j.title || c.name; if (j.place) doc.place = j.place; if (j.venue) doc.venue = j.venue; if (j.season) doc.season = j.season; if (j.episode) doc.episode = j.episode;
+      if (Array.isArray(j.people)) doc.people = j.people; if (j.pres) doc.pres = j.pres; if (j.presColor) doc.presColor = j.presColor;
+      commit(doc); setMod('cast'); go('pres'); toast(`Prezentácia „${doc.title}“ je otvorená.`);
+    } catch (e) { toast('Prezentáciu sa nepodarilo otvoriť: ' + e.message); }
+  }
+  const FSEC = [['scen', 'Scenár'], ['dispo', 'Dispozície'], ['pres', 'Prezentácia'], ['arc', 'Archív scenárov'], ['darc', 'Archív dispozícií'], ['lib', 'Prezentácie v knižniciach']];
+  let findTok = 0, findT = 0;
   function drawFind(box) {
     box.innerHTML = '';
     if (!findQ.trim()) return;
-    const hits = findHits(findQ);
-    box.append(h('div', { class: 'fcount' }, hits.length ? `${hits.length >= 200 ? '200+' : hits.length} ${hits.length === 1 ? 'výsledok' : hits.length < 5 ? 'výsledky' : 'výsledkov'}` : 'Nič sa nenašlo'));
-    for (const x of hits) box.append(h('button', { class: 'fhit', onclick: () => { closeFind(); x.go(); } }, h('b', {}, x.where), h('span', {}, x.m[0], h('mark', {}, x.m[1]), x.m[2])));
+    const tok = ++findTok, q = findQ;
+    const local = findHits(q), secs = {}; for (const x of local) (secs[x.sec] = secs[x.sec] || []).push(x);
+    const sum = h('div', { class: 'fcount' });
+    const wrap = h('div', {});
+    box.append(sum, wrap);
+    const paint = (far) => {
+      if (tok !== findTok) return;
+      wrap.innerHTML = '';
+      const all = Object.assign({}, secs, far || {}); let total = 0;
+      for (const [k, name] of FSEC) {
+        const arr = all[k]; if (!arr || !arr.length) continue; total += arr.length;
+        wrap.append(h('div', { class: 'fsec' }, h('b', {}, name), h('small', {}, String(arr.length))));
+        for (const x of arr) wrap.append(h('button', { class: 'fhit', onclick: () => { closeFind(); x.go(); } }, h('b', {}, x.where), h('span', {}, x.m[0], h('mark', {}, x.m[1]), x.m[2])));
+      }
+      sum.textContent = total ? `${total} ${total === 1 ? 'výsledok' : total < 5 ? 'výsledky' : 'výsledkov'}${far ? '' : ' · hľadám aj v archíve a knižniciach…'}` : (far ? 'Nič sa nenašlo' : 'Hľadám aj v archíve a knižniciach…');
+    };
+    paint(null);
+    clearTimeout(findT);
+    findT = setTimeout(async () => { const far = await findFar(q); paint(far); }, 350);
   }
   // the search field in the top bar (on a phone a magnifier that opens the field over the bar); results drop down under it
   function showFind() { const pop = $('findPop'); drawFind(pop); pop.hidden = !findQ.trim(); $('findWrap').classList.toggle('has', !!findQ); }

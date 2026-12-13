@@ -1,10 +1,10 @@
 {
-  "version": "1.4.91",
-  "notes": "Vstavaný kľúč SerpApi – recenzie z Google Máp sa načítajú hneď, bez nastavovania (vlastný kľúč v Nastaveniach › Casting má prednosť).",
+  "version": "1.4.92",
+  "notes": "Vyhľadávanie hore hľadá v scenári, dispozíciách, prezentácii, archíve scenárov, archíve dispozícií aj v prezentáciách všetkých knižníc – výsledky sú rozdelené do sekcií.",
   "ios": {
-    "version": "1.4.91",
-    "build": 105,
+    "version": "1.4.92",
+    "build": 106,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Vstavaný kľúč SerpApi – recenzie z Google Máp sa načítajú hneď, bez nastavovania (vlastný kľúč v Nastaveniach › Casting má prednosť)."
+    "notes": "Vyhľadávanie hore hľadá v scenári, dispozíciách, prezentácii, archíve scenárov, archíve dispozícií aj v prezentáciách všetkých knižníc – výsledky sú rozdelené do sekcií."
   }
 }

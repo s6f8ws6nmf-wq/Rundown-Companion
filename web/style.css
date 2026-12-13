@@ -1058,3 +1058,6 @@ body.noscen #btnCheck, body.noscen #btnShare, body.noscen #btnPreview, body.nosc
 .ldchip.drop-on,.proj-libs .sv.drop-on{outline:2px solid var(--acc);background:var(--acc-s)}
 .dragging{opacity:.5}
 body.dragcard .ldrop{border-color:var(--acc)}
+.fsec{display:flex;align-items:center;justify-content:space-between;margin:10px 10px 2px;padding-top:8px;border-top:1px solid var(--line);font-size:11px;text-transform:uppercase;letter-spacing:.06em;opacity:.8}
+.fsec:first-child{border-top:0;margin-top:2px;padding-top:0}
+.fsec small{font-size:11px;opacity:.7}
