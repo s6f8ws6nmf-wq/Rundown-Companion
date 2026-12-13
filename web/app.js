@@ -4170,7 +4170,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
         !l.archive && Host.libRename ? h('button', { title: 'Premenovať knižnicu – zmení sa názov relácie vo všetkých jej scenároch', onclick: () => renameLib(l) }, ico('edit', 'Premenovať')) : null,
         l.path ? h('button', { title: 'Ukázať priečinok knižnice na disku', onclick: () => Host.libReveal({ path: l.path }) }, ico('folder', 'Na disku')) : null,
         !l.archive && Host.libDelete ? h('button', { class: 'pc-del', title: 'Zmazať knižnicu (priečinok aj scenáre idú do Koša, dajú sa vrátiť)', onclick: () => delLib(l) }, ico('trash', 'Zmazať')) : null));
-      if (l.path) files.append(h('p', { class: 'pc-path lib-where' }, 'Na disku: ' + l.path + (l.archive ? '' : '  ·  Nextcloud: /RUNDOWN APPS/01 LIBRARY/' + l.name)));
+      if (l.path) files.append(h('p', { class: 'pc-path lib-where' }, l.archive ? 'Archív má každá knižnica vo svojom priečinku: 01 LIBRARY/<knižnica>/ARCHIVE/<scenár>/' : 'Na disku: ' + l.path + '  ·  Nextcloud: /RUNDOWN APPS/01 LIBRARY/' + l.name));
       if (l.archive) {      // archív: hľadať vo všetkých knižniciach alebo iba vo vybraných
         const names = [...new Set(l.files.map((x) => safeLib(x.show)))].sort((a, b) => a.localeCompare(b, 'sk'));
         files.append(h('div', { class: 'arc-chips' }, h('button', { type: 'button', class: arcLibs.size ? '' : 'on', onclick: () => { arcLibs.clear(); drawFiles(); } }, 'Všetky knižnice'),
@@ -4878,8 +4878,8 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     body.innerHTML = '';
     if (!r.items.length) { body.append(h('p', {}, 'Všetko je v poriadku – žiadne duplicity, všetky scenáre sú v priečinkoch svojich knižníc.')); return; }
     const n = (k) => r.items.filter((x) => x.kind === k).length;
-    body.append(h('p', {}, `Duplicity: ${n('dup')} · presunúť scenáre do knižníc: ${n('move')}`),
-      h('p', { class: 'note-s' }, 'Duplicity sa zlúčia do najnovšej kópie (nič sa nestratí), staré kópie idú do Koša. Nextcloud a iCloud sa zosynchronizujú samé. Zdieľané knižnice od kolegov sa nemenia.'),
+    body.append(h('p', {}, `Duplicity: ${n('dup')} · scenáre do vlastného priečinka v knižnici: ${n('move')} · do archívu knižnice: ${n('arc')}` + (n('bak') ? ' · zálohy .bak' : '')),
+      h('p', { class: 'note-s' }, 'Jediné usporiadanie: 01 LIBRARY/<knižnica>/<scenár>/ a archív 01 LIBRARY/<knižnica>/ARCHIVE/<scenár>/. Scenár ostane v knižnici, v ktorej ho vidíte; archivovaný ostane archivovaný. Duplicity sa zlúčia do najnovšej kópie (nič sa nestratí), staré kópie idú do Koša. Zálohy .bak sa presunú do skrytého priečinka 00 SYSTEM/.zalohy, prázdne priečinky sa odstránia. Nextcloud a iCloud sa zosynchronizujú samé. Zdieľané knižnice od kolegov sa nemenia.'),
       h('div', { class: 'tidy-list' }, r.items.slice(0, 300).map((x) => h('div', { class: 'tidy-' + x.kind }, x.text))),
       h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: async (e) => {
         e.target.disabled = true; e.target.textContent = 'Upratujem…';

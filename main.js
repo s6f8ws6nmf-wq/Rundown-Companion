@@ -136,10 +136,21 @@ function unwatch(st) {
 }
 const stOf = (e) => wins.get(e.sender.id);
 
+// the backup of the previous content: not next to the file (Finder was full of .bak copies), but in the hidden 00 SYSTEM/.zalohy/<same path>.bak;
+// files in hidden folders (.verzie…) get none, files outside the projects folder keep it beside them
+const BAKD = '.zalohy';
+function bakPath(file) {
+  try {
+    const r = path.relative(projectsDir(), path.resolve(file));
+    if (!r || r.startsWith('..') || path.isAbsolute(r)) return file + '.bak';
+    if (r.split(path.sep).some((x) => x.startsWith('.'))) return '';
+    return path.join(projectsDir(), L_SYS, BAKD, r + '.bak');
+  } catch (_) { return file + '.bak'; }
+}
 function writeAtomic(file, data) {
   const tmp = file + '.tmp-' + process.pid;
   fs.writeFileSync(tmp, data);
-  try { if (fs.existsSync(file)) fs.copyFileSync(file, file + '.bak'); } catch (_) {}
+  try { if (fs.existsSync(file)) { const b = bakPath(file); if (b) { fs.mkdirSync(path.dirname(b), { recursive: true }); fs.copyFileSync(file, b); } } } catch (_) {}
   fs.renameSync(tmp, file);
 }
 function uniqueFile(dir, base, ext) {
@@ -461,9 +472,8 @@ ipcMain.handle('rd:libTree', (e) => {
   const out = [...libs.values()];
   for (const l of out) l.files.sort((a, b) => b.mtime - a.mtime);
   out.sort((a, b) => a.name.localeCompare(b.name, 'sk'));
-  const arcDirs = [...ARCHIVES.map((n) => path.join(root, n)), ...out.map((l) => path.join(l.path, 'ARCHIVE'))].filter((d) => fs.existsSync(d));
-  const arcFiles = arcDirs.flatMap((d) => rundownFiles(d, 0));
-  if (arcFiles.length || fs.existsSync(path.join(root, ARCHIVE))) out.push({ name: 'Archív', path: path.join(root, ARCHIVE), archive: true, files: arcFiles.map((f) => scenarioInfo(f, st)).filter(Boolean).sort((a, b) => b.mtime - a.mtime) });
+  const arcFiles = rundownFiles(root, 0).filter((x) => isArchived(x) && !isSystem(x));
+  out.push({ name: 'Archív', path: libRoot(), archive: true, files: arcFiles.map((f) => scenarioInfo(f, st)).filter(Boolean).sort((a, b) => b.mtime - a.mtime) });
   return out;
 });
 // library.json v priečinku knižnice: {color, logo (názov súboru), stars, crew}; logo = data URL pre web
@@ -654,8 +664,10 @@ function moveScenario(f, dir) {
   buildMenu(); return to;
 }
 const showOf = (f) => { try { return RD.normalize(fs.readFileSync(f, 'utf8')).show; } catch (_) { return ''; } };
+// the library of a scenario = the folder of 01 LIBRARY it is in (as the browser shows it); outside 01 LIBRARY its show
+const libNameOf = (f) => { const r = relParts(f); return r[0] === L_LIB && r.length >= 3 && !ARC_SEG.test(r[1]) ? r[1] : showOf(f); };
 ipcMain.handle('rd:archiveMove', (e, { path: f }) => {
-  const arc = path.join(libDirOf(showOf(f)), 'ARCHIVE');          // <knižnica>/ARCHIVE/<scenár>/
+  const arc = path.join(libDirOf(libNameOf(f)), 'ARCHIVE');          // <knižnica>/ARCHIVE/<scenár>/
   const whole = inScenarioFolder(f) && fs.readdirSync(path.dirname(f)).filter((n) => /\.rundown$/i.test(n)).length === 1;
   return syncSafe([whole ? path.dirname(f) : f], async () => {
     if (whole) { const to = moveFolder(path.dirname(f), arc); return { path: path.join(to, path.basename(f)) }; }
@@ -663,7 +675,7 @@ ipcMain.handle('rd:archiveMove', (e, { path: f }) => {
   });
 });
 ipcMain.handle('rd:archiveRestore', (e, { path: f }) => {
-  const dir = path.dirname(path.resolve(String(f || ''))), lib = libDirOf(showOf(f));
+  const dir = path.dirname(path.resolve(String(f || ''))), lib = libDirOf(libNameOf(f));
   const single = fs.readdirSync(dir).filter((n) => /\.rundown$/i.test(n)).length === 1;
   const whole = single && [path.join(projectsDir(), ARCHIVE), path.join(lib, 'ARCHIVE')].includes(path.dirname(dir));
   return syncSafe([whole ? dir : path.resolve(String(f || ''))], async () => {
@@ -713,7 +725,8 @@ const showOfText = (t) => { try { return JSON.parse(t).show || ''; } catch (_) {
 const ARCHIVES = [ARCHIVE, OLD_ARCHIVE];
 const topOf = (f) => path.relative(projectsDir(), path.resolve(String(f || ''))).split(path.sep)[0];
 const relParts = (f) => path.relative(projectsDir(), path.resolve(String(f || ''))).split(path.sep);
-const isArchived = (f) => ARCHIVES.includes(topOf(f)) || (topOf(f) === L_LIB && relParts(f)[2] === 'ARCHIVE');
+const ARC_SEG = /^(archive|archív|archiv|03 archive)$/i;
+const isArchived = (f) => relParts(f).slice(0, -1).some((x) => ARC_SEG.test(x));
 const isSystem = (f) => topOf(f) === SYSD || topOf(f) === L_SYS;
 function uniqueDir(base) { let d = base, n = 2; while (fs.existsSync(d)) d = `${base} ${n++}`; return d; }
 const titleOf = (f) => { try { return RD.normalize(fs.readFileSync(f, 'utf8')).title; } catch (_) { return ''; } };
@@ -750,7 +763,7 @@ function rundownFiles(dir, depth) {
   for (const x of list) {
     if (x.name.startsWith('.')) continue;
     const f = path.join(dir, x.name);
-    if (x.isDirectory() && depth < 4) out = out.concat(rundownFiles(f, depth + 1));
+    if (x.isDirectory() && depth < 6) out = out.concat(rundownFiles(f, depth + 1));
     else if (x.isFile() && /\.rundown$/i.test(x.name)) out.push(f);
   }
   return out;
@@ -1181,56 +1194,95 @@ ipcMain.handle('rd:projDirPick', async (e) => {
   if (!['Rundown Companion', ROOT_NAME].includes(path.basename(dir)) && !rundownFiles(dir, 1).length) dir = path.join(dir, ROOT_NAME);
   return setProjDir(e, dir);
 });
-// ---------- tidy the libraries: one copy of every scenario, each in 01 LIBRARY/<knižnica>/<scenár>/ ----------
-// dry = only the list of what would happen. Duplicates (same scenario id) are merged into the newest copy (RD.merge), the other copies go
-// to the Trash; a scenario outside 01 LIBRARY/<knižnica>/<scenár>/ moves into the library of its show. The sync / backup is told about every
-// path that disappears (otherwise it brings the old copy back = duplicates). Libraries, ARCHIVE, CASTING, 00 SYSTEM… are never touched.
+// ---------- tidy the libraries: one copy of every scenario, each in its own folder ----------
+// the only layout:  01 LIBRARY/<knižnica>/<scenár>/<scenár>.rundown   and archived   01 LIBRARY/<knižnica>/ARCHIVE/<scenár>/<scenár>.rundown
+// dry = only the list. Same scenario (id) several times → merged into the newest copy (RD.merge, nothing is lost), the other copies to the Trash.
+// A scenario anywhere else (01 Rundown, 03 Archive, Archív, a folder inside a folder, loose in a library…) moves into its own folder:
+// the library = the folder of 01 LIBRARY it is in (as the browser shows it), outside 01 LIBRARY its show; archived stays archived.
+// .bak copies next to the files go to the hidden 00 SYSTEM/.zalohy (not deleted). Folders left empty are removed. The sync / backup is told
+// about every path that disappears (otherwise it brings the old copy back). Shared libraries of colleagues, 00 SYSTEM, CASTING are not touched.
 async function tidyProjects(dry) {
-  const root = projectsDir(), acts = [];
+  const root = projectsDir(), lr = libRoot(), acts = [];
   const shared = new Set((((prefs.web || {}).ncSync || {}).libs || []).map((l) => String(l.name || '').toLowerCase()).filter(Boolean));
   const mine = (f) => { const r = relParts(f); return !shared.has(String(r[0] === L_LIB ? r[1] : r[0]).toLowerCase()); };
   const read = (f) => { try { return RD.normalize(fs.readFileSync(f, 'utf8')); } catch (_) { return null; } };
-  const groups = (files) => { const m = new Map(); for (const f of files) { const p = read(f); if (!p) continue; const k = p.id || f; if (!m.has(k)) m.set(k, []); m.get(k).push({ f, p, mt: fs.statSync(f).mtimeMs }); } for (const l of m.values()) l.sort((a, b) => b.mt - a.mt); return m; };
-  const rel = (f) => path.relative(root, f);
-  const gone = [], away = (f) => gone.push(path.relative(root, f).split(path.sep).join('/'));
-  const trash = async (f) => { await shell.trashItem(f); away(f); };
-  const moveWithPdf = (f, dir) => {
-    const from = path.dirname(f); moveScenario(f, dir); away(f);
-    let rest = []; try { rest = fs.readdirSync(from); } catch (_) {}
-    if (rest.some((n) => /\.rundown$/i.test(n))) return;
-    for (const n of rest) if (/ – dispozície\.pdf$/i.test(n)) {
-      const a = path.join(from, n), b = path.join(dir, n);
-      try { if (fs.existsSync(b)) fs.rmSync(a); else fs.renameSync(a, b); away(a); } catch (_) {}
-    }
+  const rel = (f) => path.relative(root, f).split(path.sep).join('/');
+  const gone = [], away = (f) => gone.push(rel(f));
+  const libOfPath = (f) => { const r = relParts(f); return r[0] === L_LIB && r.length >= 3 ? r[1] : ''; };
+  const canonical = (f, arc) => { const r = relParts(f); return r[0] === L_LIB && (arc ? r.length === 5 && r[2] === 'ARCHIVE' && !ARC_SEG.test(r[3]) && r[3] !== 'CASTING' : r.length === 4 && !ARC_SEG.test(r[2]) && r[2] !== 'CASTING'); };
+  // folders that hold other things (never moved as a whole, never removed even when empty)
+  // old top folders (01 Rundown, 03 Archive, Archív, 02 Addressbook, 04 System) and old show folders go away once empty; your own other folders stay
+  const OLD = new Set([RUN, ARCHIVE, OLD_ARCHIVE, ADDRD, SYSD].map((x) => x.toLowerCase())), touched = new Set();
+  const keepDir = (d) => { const r = path.relative(root, d).split(path.sep); return d === root || (r.length === 1 && ([L_SYS, L_LIB, L_LOC, L_CREW, L_STARS].includes(r[0]) || !(OLD.has(r[0].toLowerCase()) || touched.has(r[0].toLowerCase())))) || (r[0] === L_LIB && (r.length === 2 || (r.length === 3 && ['ARCHIVE', 'CASTING'].includes(r[2])))); };
+  const trash = async (f) => {
+    away(f);
+    try { await shell.trashItem(f); } catch (_) { const keep = path.join(root, L_SYS, 'KOS', vstamp(Date.now())); fs.mkdirSync(keep, { recursive: true }); fs.renameSync(f, uniqueFile(keep, path.basename(f), '')); }
   };
-  const live = groups(rundownFiles(root, 0).filter((x) => !isArchived(x) && !isSystem(x) && mine(x)));
-  const taken = new Set();
-  for (const l of live.values()) {
-    const keep = l[0];
-    for (const d of l.slice(1)) acts.push({ kind: 'dup', text: `Duplicita: ${rel(d.f)} → zlúčiť do ${rel(keep.f)}`, run: async () => { const a = read(keep.f), b = read(d.f); if (a && b) writeAtomic(keep.f, RD.serialize(RD.merge(a, b))); await trash(d.f); } });
-    const rp = relParts(keep.f);
-    if (rp[0] === L_LIB && rp.length >= 4) { taken.add(path.dirname(path.resolve(keep.f)).toLowerCase()); continue; }
-    const lib = libDirOf(keep.p.show);
-    let base = safeName(keep.p.title) || path.basename(keep.f, '.rundown'), dir = path.join(lib, base), n = 2;
-    while (taken.has(dir.toLowerCase()) || (fs.existsSync(dir) && fs.readdirSync(dir).some((x) => /\.rundown$/i.test(x)))) dir = path.join(lib, `${base} (${n++})`);
-    taken.add(dir.toLowerCase());
-    acts.push({ kind: 'move', text: `Presunúť: ${rel(keep.f)} → ${rel(dir)}/`, run: async () => { if (fs.existsSync(keep.f)) moveWithPdf(keep.f, dir); } });
+  const all = [];
+  for (const f of rundownFiles(root, 0).filter((x) => !isSystem(x) && mine(x))) { const p = read(f); if (p) all.push({ f, p, mt: fs.statSync(f).mtimeMs, arc: isArchived(f) }); }
+  const byId = new Map(); for (const x of all) { const k = x.p.id || x.f; if (!byId.has(k)) byId.set(k, []); byId.get(k).push(x); }
+  // 1) duplicates: the newest copy (content m, then the file time) stays where it is, the others are merged into it
+  const keepers = [];
+  for (const l of byId.values()) {
+    l.sort((a, b) => ((b.p.m || 0) - (a.p.m || 0)) || (canonical(b.f, b.arc) - canonical(a.f, a.arc)) || (a.arc - b.arc) || (b.mt - a.mt));
+    const k = l[0]; keepers.push(k);
+    for (const d of l.slice(1)) acts.push({ kind: 'dup', text: `Duplicita: ${rel(d.f)} → zlúčiť do ${rel(k.f)}`, run: async () => { const a = read(k.f), b = read(d.f); if (a && b) writeAtomic(k.f, RD.serialize(RD.merge(a, b))); await trash(d.f); } });
   }
-  // duplicates in the archives of the libraries
-  const arcDirs = []; try { for (const x of fs.readdirSync(libRoot(), { withFileTypes: true })) if (x.isDirectory() && !x.name.startsWith('.') && !shared.has(x.name.toLowerCase())) arcDirs.push(path.join(libRoot(), x.name, 'ARCHIVE')); } catch (_) {}
-  for (const l of groups(arcDirs.filter((d) => fs.existsSync(d)).flatMap((d) => rundownFiles(d, 0))).values()) for (const d of l.slice(1)) acts.push({ kind: 'dup', text: `Duplicita v archíve: ${rel(d.f)}`, run: async () => { await trash(d.f); } });
+  // 2) every scenario in its own folder; two scenarios in one folder → the one whose folder has its name stays, the other moves
+  const inDir = new Map(); for (const k of keepers) { const d = path.dirname(k.f).toLowerCase(); inDir.set(d, (inDir.get(d) || []).concat(k)); }
+  const stays = new Set();
+  for (const l of inDir.values()) { const ok = l.filter((k) => canonical(k.f, k.arc)); if (!ok.length) continue; const pick = ok.find((k) => path.basename(path.dirname(k.f)).toLowerCase() === (safeName(k.p.title) || '').toLowerCase()) || ok[0]; stays.add(pick); }
+  const taken = new Set(keepers.filter((k) => stays.has(k)).map((k) => path.dirname(k.f).toLowerCase()));
+  for (const k of keepers) {
+    if (stays.has(k)) continue;
+    const lib = libOfPath(k.f) && !ARC_SEG.test(libOfPath(k.f)) ? libOfPath(k.f) : safeName(k.p.show) || 'Bez relácie';
+    const parent = k.arc ? path.join(lr, lib, 'ARCHIVE') : path.join(lr, lib);
+    const base = folderName(k.p.title, k.f); let dir = path.join(parent, base), n = 2;
+    while (taken.has(dir.toLowerCase()) || (fs.existsSync(dir) && rundownFiles(dir, 0).length)) dir = path.join(parent, `${base} (${n++})`);
+    taken.add(dir.toLowerCase());
+    acts.push({ kind: k.arc ? 'arc' : 'move', text: `${k.arc ? 'Do archívu knižnice' : 'Presunúť'}: ${rel(k.f)} → ${rel(dir)}/`, run: async () => {
+      if (!fs.existsSync(k.f)) return;
+      const from = path.dirname(k.f), alone = !keepDir(from) && fs.readdirSync(from).filter((x) => /\.rundown$/i.test(x)).length === 1;
+      moveScenario(k.f, dir); away(k.f); touched.add(relParts(k.f)[0].toLowerCase());
+      if (!alone) return;
+      // its attachments go along: EXPORT, the PDF of the dispozície
+      for (const x of fs.readdirSync(from)) {
+        if (!(x === 'EXPORT' || / – dispozície\.pdf$/i.test(x))) continue;
+        const a = path.join(from, x), b = path.join(dir, x);
+        try { if (fs.existsSync(b)) continue; (function walk(p) { const s1 = fs.statSync(p); if (s1.isDirectory()) for (const y of fs.readdirSync(p)) walk(path.join(p, y)); else away(p); })(a); fs.renameSync(a, b); } catch (_) {}
+      }
+    } });
+  }
+  // 3) .bak copies next to the files → hidden 00 SYSTEM/.zalohy (the app keeps its backups there now)
+  const baks = () => { const out = []; (function walk(d, depth) { let l = []; try { l = fs.readdirSync(d, { withFileTypes: true }); } catch (_) { return; } for (const x of l) { if (x.name.startsWith('.')) continue; const p = path.join(d, x.name); if (x.isDirectory()) { if (depth < 7 && !(depth === 0 && x.name === L_SYS)) walk(p, depth + 1); } else if (/\.bak$/i.test(x.name) || /\.tmp-\d+$/.test(x.name)) out.push(p); } })(root, 0); return out.filter(mine); };
+  const nb = baks().length;
+  if (nb) acts.push({ kind: 'bak', text: `Zálohy .bak vedľa súborov: ${nb} → skrytý priečinok 00 SYSTEM/${BAKD} (nemažú sa)`, run: async () => {
+    for (const f of baks()) { try { if (/\.tmp-\d+$/.test(f)) { fs.unlinkSync(f); continue; } const to = path.join(root, L_SYS, BAKD, path.relative(root, f)); fs.mkdirSync(path.dirname(to), { recursive: true }); fs.renameSync(f, to); } catch (_) {} }
+  } });
+  // 4) old address books (adresar.json in 02 Addressbook, in old show folders, loose) → their contents into 02 LOCATIONS / 03 CREW / 04 STARS
+  //    (the app merged them on every read anyway), the old file to the hidden 00 SYSTEM/.zalohy
+  const oldAddr = [path.join(root, 'adresar.json'), path.join(root, ADDRD, 'adresar.json')].filter((f) => fs.existsSync(f)).map((f) => ({ f, lib: '' }));
+  for (const base of [root, path.join(root, ADDRD)]) { let l = []; try { l = fs.readdirSync(base, { withFileTypes: true }); } catch (_) {} for (const x of l) { if (!x.isDirectory() || x.name.startsWith('.') || /^0\d /.test(x.name) || ARC_SEG.test(x.name) || !mine(path.join(base, x.name, 'x'))) continue; const f = path.join(base, x.name, 'adresar.json'); if (fs.existsSync(f)) oldAddr.push({ f, lib: x.name }); } }
+  if (oldAddr.length) acts.push({ kind: 'bak', text: `Staré adresáre (adresar.json): ${oldAddr.length} → zlúčiť do 02 LOCATIONS / 03 CREW / 04 STARS, starý súbor do 00 SYSTEM/${BAKD}`, run: async () => {
+    for (const { f, lib } of oldAddr) { const t = addrCompose(lib); if (t) addrSplit(lib, t); const to = path.join(root, L_SYS, BAKD, path.relative(root, f)); fs.mkdirSync(path.dirname(to), { recursive: true }); fs.renameSync(f, to); touched.add(path.relative(root, f).split(path.sep)[0].toLowerCase()); }
+  } });
   if (dry) return { items: acts.map((a) => ({ kind: a.kind, text: a.text })) };
   let done = 0; const errors = [];
   const S = syncOn() ? getSync() : null, M = mirrorOn() ? getMirror() : null;
   if (S) await S.pause(); if (M) M.pause();
   try {
     for (const a of acts) { try { await a.run(); done++; } catch (err) { errors.push(a.text + ': ' + err.message); } }
+    // 5) folders left empty (only .DS_Store) – from the bottom up; 00–04, the libraries, ARCHIVE and CASTING stay
+    (function prune(d, depth) {
+      let l = []; try { l = fs.readdirSync(d, { withFileTypes: true }); } catch (_) { return; }
+      for (const x of l) if (x.isDirectory() && !x.name.startsWith('.') && !(depth === 0 && x.name === L_SYS) && depth < 7) prune(path.join(d, x.name), depth + 1);
+      if (keepDir(d) || !mine(path.join(d, 'x'))) return;
+      try { const rest = fs.readdirSync(d); if (rest.every((x) => x === '.DS_Store')) fs.rmSync(d, { recursive: true }); } catch (_) {}
+    })(root, 0);
   } finally {
     getSync().dropped(gone); if (S) S.resume();
     getMirror().dropped(gone); if (M) M.resume();
   }
-  // empty scenario folders left behind (01 LIBRARY/<knižnica>/<scenár>/ only – libraries stay)
-  try { for (const x of fs.readdirSync(libRoot(), { withFileTypes: true })) if (x.isDirectory() && !x.name.startsWith('.') && !shared.has(x.name.toLowerCase())) for (const y of fs.readdirSync(path.join(libRoot(), x.name), { withFileTypes: true })) if (y.isDirectory() && !['ARCHIVE', 'CASTING'].includes(y.name) && !y.name.startsWith('.')) { const d = path.join(libRoot(), x.name, y.name); if (!fs.readdirSync(d).filter((n) => n !== '.DS_Store').length) fs.rmSync(d, { recursive: true }); } } catch (_) {}
   buildMenu();
   if (M) M.now();
   if (S) S.now();
