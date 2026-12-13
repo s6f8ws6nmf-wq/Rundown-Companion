@@ -301,7 +301,8 @@
   let sideT = null;
   const renderSideSoon = () => { clearTimeout(sideT); sideT = setTimeout(renderSide, 250); };
   function renderSide() {
-    const s = $('side'); const top = s.scrollTop; s.innerHTML = '';
+    const s = $('side'); const top = s.scrollTop; const dbox = $('docBox'); s.innerHTML = '';
+    s.append(dbox);      // name of the scenario / dispositions / presentation (SxxExx + title) at the top of the side panel
     // the sidebar shows the menu of the module chosen in the top bar (Casting / Scenár / Produkcia / Archív)
     let sfold = {}; try { sfold = JSON.parse(localStorage.getItem('rd.sideFold') || '{}'); } catch (_) {}
     drawMods(); drawLibSw();

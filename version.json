@@ -1,10 +1,10 @@
 {
-  "version": "1.4.85",
-  "notes": "Vimeo: vstavaný token sa používa aj na nahrávanie videí; v Nastaveniach je len voliteľná výmena za vlastný.",
+  "version": "1.4.86",
+  "notes": "Názov scenára (relácia, SxxExx a názov) je znova vidieť – navrchu bočného panelu, kliknutím sa dá prepísať.",
   "ios": {
-    "version": "1.4.85",
-    "build": 99,
+    "version": "1.4.86",
+    "build": 100,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Vimeo: vstavaný token sa používa aj na nahrávanie videí; v Nastaveniach je len voliteľná výmena za vlastný."
+    "notes": "Názov scenára (relácia, SxxExx a názov) je znova vidieť – navrchu bočného panelu, kliknutím sa dá prepísať."
   }
 }

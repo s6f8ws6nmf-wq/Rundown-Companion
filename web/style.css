@@ -1005,7 +1005,11 @@ body.arc-on #arcPanel .arc-list>p,body.arc-on #arcPanel .arc-list>h3,body.arc-on
 body.arc-on #arcPanel input[type=search]{max-width:720px}
 body.arc-on #arcPanel .arc-prev{max-width:1000px;margin:0 auto}
 /* hlavička: názov scenára preč, prepínač knižníc a moduly vyplnia celú šírku */
-#top .ttl{display:none}
+#side .ttl{display:block;flex:none;padding:10px 12px 8px;margin:0 0 4px;border-bottom:1px solid var(--line,rgba(128,128,128,.2));border-radius:0;min-width:0}
+#side .ttl:hover{background:transparent}
+#side #docTitle{white-space:normal;font-size:15px;line-height:1.25;word-break:break-word}
+body.noscen #side .ttl{display:none}
+#side .showrow{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
 #libsw{margin-left:4px}
 #mods{flex:1;min-width:0;max-width:440px}
 #top .acts{margin-left:auto}
