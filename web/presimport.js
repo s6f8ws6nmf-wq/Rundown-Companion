@@ -192,6 +192,16 @@
       const leftover = () => rowsOf(freeC.filter((c) => !usedC.has(c))).map((r) => r.t).join('\n');
       if (ppl.length && (ppl.length >= 2 || PEOPLE_RE.test(title) || ppl[0].desc)) {
         sl.kind = 'people'; sl.people = ppl;
+        // play buttons (Vimeo links) lie on the person's photo or right next to it → the person's videos
+        const pl = pg.links || [], taken = new Set();
+        for (const q of ppl) {
+          q.videos = [];
+          if (q.img < 0) continue;
+          const o = imgs[q.img], m = Math.max(o.w, o.h) * 0.12;
+          for (const l of pl) if (!taken.has(l)) { const cx = (l.x0 + l.x1) / 2, cy = (l.y0 + l.y1) / 2; if (cx >= o.x - m && cx <= o.x + o.w + m && cy >= o.y - m && cy <= o.y + o.h + m) { q.videos.push(l.url); taken.add(l); } }
+        }
+        const free = pl.filter((l) => !taken.has(l));
+        if (free.length && ppl.length === 1 && !ppl[0].videos.length) ppl[0].videos = free.map((l) => l.url);
         sl.text = leftover();
         sl.photos = imgs.map((_, i) => i).filter((i) => !ppl.some((q) => q.img === i));
         out.slides.push(sl); return;
@@ -223,6 +233,7 @@
         const above = rest.filter((r) => r.y < tRow.y - 1);
         if (above.length) { sl.addr = above.map((r) => r.t).join(', ').slice(0, 200); sl.text = rest.filter((r) => !above.includes(r)).map((r) => r.t).join('\n'); }
       }
+      if (n === 0 && (pg.links || []).length) sl.link = pg.links[0].url;      // play button on the title page = the presentation video
       if (!title && !text && !imgs.length) return;
       out.slides.push(sl);
     });

@@ -580,7 +580,7 @@
         const up = async (blob, name) => { if (!home) return ''; try { return await ncUpload(new File([blob], name + '.jpg', { type: blob.type || 'image/jpeg' }), name, home); } catch (e) { toast('Nextcloud: ' + e.message); return ''; } };
         const toBlob = (cv, q) => new Promise((r) => cv.toBlob(r, 'image/jpeg', q));
         if (home) { try { await ncUpload(new File([buf], file.name, { type: 'application/pdf' }), base + '_povodne', home); } catch (e) { toast('Originál PDF sa nenahral: ' + e.message); } }
-        let nPh = 0, nPpl = 0, nInf = 0;
+        let nPh = 0, nPpl = 0, nInf = 0, nVid = 0;
         const NP = pdf.numPages, info = [];
         // 1. pass: text (with position and size) and where the pictures lie – cheap, without drawing
         for (let n = 1; n <= NP; n++) {
@@ -611,14 +611,15 @@
             m.url = await up(blob, `${base}_strana_${pnum}_foto_${k + 1}`);
             photos.push(m);
           }
-          const ids = [];
+          const ids = [], onSlide = new Set();
           for (const q of S.people) {      // postavy – do zoznamu postáv scenára (rovnaké meno = doplní sa existujúca)
-            const k = q.name.toLowerCase().trim(); let P0 = pplIds.get(k);
+            const k = q.name.toLowerCase().trim(); let P0 = pplIds.get(k); if (P0 && onSlide.has(P0)) P0 = null;      // two different people with the same name on one slide
             const photo = q.img >= 0 ? cut(I.imgs[q.img], 600).toDataURL('image/jpeg', 0.86) : '';
             if (!P0) { P0 = { id: RD.rid('p'), name: q.name, age: '', role: '', desc: '', story: '', hear: '', photo: '', absent: false, videos: [] }; doc.people.push(P0); pplIds.set(k, P0); nPpl++; }
             if (!P0.age && q.age) P0.age = q.age; if (!P0.role && q.role) P0.role = q.role; if (!P0.desc && q.desc) P0.desc = q.desc;
             if (!P0.photo && photo) P0.photo = photo; if (q.absent) P0.absent = true;
-            ids.push(P0.id);
+            P0.videos = P0.videos || []; for (const u of q.videos || []) if (!P0.videos.some((v) => v.url === u)) { P0.videos.push({ id: RD.rid('m'), kind: 'video', url: u, title: P0.videos.length ? `Video ${P0.videos.length + 1}` : 'Video' }); nVid++; }
+            onSlide.add(P0); ids.push(P0.id);
           }
           if (S.fields.length) {      // základné údaje → Casting › Údaje o podniku (rovnaký štítok = doplní hodnotu)
             if (!doc.venue) doc.venue = { m: 0, fields: RDPres.VENUE_DEF.map((l) => ({ id: RD.rid('v'), label: l, value: '', note: '' })) };
@@ -630,7 +631,7 @@
             doc.venue.m = Date.now();
           }
           const kind = S.kind, text = String(S.text || '').slice(0, 20000);
-          made.push({ id: RD.rid('s'), kind, title: (S.title || (S.kind === 'title' ? A.title : '') || `Snímka ${n}`).slice(0, 120), text: kind === 'title' && !photos.length ? text : kind === 'title' ? '' : text, link: '', people: ids, photos: kind === 'title' ? photos.slice(0, 1) : photos, addr: S.addr || '', zoom: 16 });
+          made.push({ id: RD.rid('s'), kind, title: (S.title || (S.kind === 'title' ? A.title : '') || `Snímka ${n}`).slice(0, 120), text: kind === 'title' && !photos.length ? text : kind === 'title' ? '' : text, link: kind === 'title' ? S.link || '' : '', people: ids, photos: kind === 'title' ? photos.slice(0, 1) : photos, addr: S.addr || '', zoom: 16 });
           PG.set(`Strana ${n} z ${NP} – hotovo`, fr(1));
         }
         if (A.sub && !P.sub) P.sub = A.sub;
@@ -646,7 +647,7 @@
         PG.set('Hotovo', 1);
         if (ctx.batch) { ctx.results.push({ name: file.name, title: doc.title, slides: made.length, ph: nPh, ppl: nPpl }); return; }
         dialog(T, h('div', {}, PG.el,
-          h('p', {}, `Prezentácia „${doc.title}“: ${made.length} snímok, ${nPh} fotiek` + (nPpl ? `, ${nPpl} ${nPpl === 1 ? 'postava' : nPpl < 5 ? 'postavy' : 'postáv'}` : '') + (nInf ? `, ${nInf} údajov o podniku` : '') + '. Všetko sa dá upravovať v Castingu (Postavy, Údaje, Prezentácia).'),
+          h('p', {}, `Prezentácia „${doc.title}“: ${made.length} snímok, ${nPh} fotiek` + (nPpl ? `, ${nPpl} ${nPpl === 1 ? 'postava' : nPpl < 5 ? 'postavy' : 'postáv'}` : '') + (nInf ? `, ${nInf} údajov o podniku` : '') + (nVid ? `, ${nVid} videí (play)` : '') + '. Všetko sa dá upravovať v Castingu (Postavy, Údaje, Prezentácia).'),
           h('p', { class: 'note-s' }, `Scenár „${doc.title}“ sa založil v knižnici ${doc.show || ''} a je pripravený na písanie${where ? ' (originál PDF je v jeho priečinku PODKLADY)' : ''}.${home ? ' Obrázky a súbory sú v priečinku ' + home + '.' : ''}`),
           h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: () => { closeDialog(); go('pres'); } }, 'Zobraziť prezentáciu'), h('button', { onclick: () => { closeDialog(); go('head'); } }, 'Písať scenár'))));
       } catch (e) { if (ctx.batch) { ctx.results.push({ name: file.name, err: (e && e.message) || String(e) }); return; } dialog(T, h('div', {}, h('p', { class: 'err' }, 'Import zlyhal: ' + (e && e.message || e)), h('div', { class: 'btns' }, h('button', { onclick: closeDialog }, 'Zavrieť')))); }

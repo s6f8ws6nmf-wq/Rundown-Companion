@@ -1,10 +1,10 @@
 {
-  "version": "1.4.82",
-  "notes": "Import viacerých súborov naraz: viac prezentácií (PDF) aj viac scenárov (PDF/.rundown) – Import › „Viac scenárov z PDF naraz“ alebo „Hotové prezentácie“, alebo pustite naraz viac PDF do okna. Presnejší názov podniku a adresa pri importe prezentácií. Tlačidlá hornej lišty sú vždy vidieť.",
+  "version": "1.4.83",
+  "notes": "Import prezentácie z PDF priradí videá (play odkazy Vimeo) postavám a úvodnej snímke. Dve postavy s rovnakým menom na jednej snímke sa už nezlúčia.",
   "ios": {
-    "version": "1.4.82",
-    "build": 96,
+    "version": "1.4.83",
+    "build": 97,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Import viacerých súborov naraz: viac prezentácií (PDF) aj viac scenárov (PDF/.rundown) – Import › „Viac scenárov z PDF naraz“ alebo „Hotové prezentácie“, alebo pustite naraz viac PDF do okna. Presnejší názov podniku a adresa pri importe prezentácií. Tlačidlá hornej lišty sú vždy vidieť."
+    "notes": "Import prezentácie z PDF priradí videá (play odkazy Vimeo) postavám a úvodnej snímke. Dve postavy s rovnakým menom na jednej snímke sa už nezlúčia."
   }
 }
