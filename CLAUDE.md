@@ -259,3 +259,5 @@ macOS 11.7 Big Sur → Electron 32.3.3. iPhone/iPad iOS 16+, sideload cez Sidelo
 - 1.4.91 `SERP_KEY` natvrdo v app.js (na želanie používateľa), `prefs.serpKey = serpOwn || SERP_KEY`; recenzie fungujú bez nastavovania (zdroj: Google kľúč ak je, inak SerpApi).
 
 - 1.4.92: Globálne vyhľadávanie (`findHits` + `findFar` v app.js): sekcie Scenár / Dispozície / Prezentácia (otvorený scenár, synchrónne) a Archív scenárov / Archív dispozícií / Prezentácie v knižniciach (asynchrónne, cache `arcFull`, `castFull`).
+
+- 1.4.93: Vyhľadávanie je aktívne aj bez otvoreného scenára (`noscen` ho už nezosvetľuje ani neblokuje).

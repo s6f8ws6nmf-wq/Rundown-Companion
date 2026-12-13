@@ -1029,7 +1029,7 @@ body.noscen #side .ttl{display:none}
 .proj-libs .sv img{width:22px;height:22px;flex:none;object-fit:contain;border-radius:5px}.proj-libs .sv .lsd{width:10px;height:10px;border-radius:50%;flex:none}
 /* no scenario open: the buttons that work with a scenario are not offered */
 body.noscen #docEp { display: none !important; }
-body.noscen #btnCheck, body.noscen #btnShare, body.noscen #btnPreview, body.noscen #btnExport, body.noscen #findWrap { opacity: .45; }      /* bez otvoreného scenára: viditeľné, ale zosvetlené (klik povie prečo) */
+body.noscen #btnCheck, body.noscen #btnShare, body.noscen #btnPreview, body.noscen #btnExport { opacity: .45; }      /* bez otvoreného scenára: viditeľné, ale zosvetlené (klik povie prečo) */
 /* logo: cropping window (over everything, also over the library dialog) */
 .logo-wrap{display:flex;flex-direction:column;align-items:center;gap:6px}
 .logo-wrap .logo-crop{font-size:12px;padding:4px 10px}

@@ -105,11 +105,10 @@
   const docSig = (p, dispo) => JSON.stringify(p, (k, v) => (SIG_SKIP.has(k) || (k === 'dispo' && !dispo) || ((k === 'pres' || k === 'concept' || k === 'venue') && v && !v.m) ? undefined : v));
   // without an open scenario the buttons of the top bar stay visible (dimmed) – a click explains why nothing happens
   document.addEventListener('click', (e) => {
-    if (!noScen) return; const b = e.target.closest && e.target.closest('#btnCheck, #btnShare, #btnPreview, #btnExport, #findWrap'); if (!b) return;
+    if (!noScen) return; const b = e.target.closest && e.target.closest('#btnCheck, #btnShare, #btnPreview, #btnExport'); if (!b) return;
     e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
     toast('Najprv otvorte scenár (Scenár › zoznam epizód) alebo prezentáciu – táto funkcia pracuje s otvoreným dokumentom.');
   }, true);
-  document.addEventListener('focusin', (e) => { if (noScen && e.target.closest && e.target.closest('#findWrap')) { e.target.blur(); toast('Hľadanie funguje v otvorenom scenári.'); } }, true);
   const needsScen = (v) => !['projects', 'presbrowser', 'talent', 'cdir', 'noscen'].includes(v);
   const noScenView = (m) => (m === 'cast' ? 'presbrowser' : m === 'prod' ? 'noscen' : 'projects');
 
@@ -482,7 +481,7 @@
   function showFind() { const pop = $('findPop'); drawFind(pop); pop.hidden = !findQ.trim(); $('findWrap').classList.toggle('has', !!findQ); }
   function closeFind() { $('findPop').hidden = true; document.body.classList.remove('find-open'); }
   function openFind() {
-    if (view === 'projects') go(doc.days.length ? 'all' : 'head');
+    if (view === 'projects' && !noScen) go(doc.days.length ? 'all' : 'head');
     document.body.classList.add('find-open');
     const f = $('findIn'); f.focus(); f.select(); showFind();      // synchronously – iOS opens the keyboard only inside the tap
   }
