@@ -4035,8 +4035,9 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       const ready = r.json || isFormat(r.text);
       const ta = h('textarea', { class: 'imp-text' }); ta.value = r.text;
       const tgt = h('select', {},
-        h('option', { value: 'add' }, 'Do tohto scenára – pridať (rovnaké dni sa doplnia)'),
-        h('option', { value: 'replace' }, 'Do tohto scenára – nahradiť dni s rovnakým názvom'),
+        noScen ? null : h('option', { value: 'add' }, 'Do tohto scenára – pridať (rovnaké dni sa doplnia)'),
+        noScen ? null : h('option', { value: 'replace' }, 'Do tohto scenára – nahradiť dni s rovnakým názvom'),
+        Host.newHere ? h('option', { value: 'new', selected: target === 'new' }, `Nový scenár v knižnici ${actLib() || '(vyberte knižnicu)'}`) : null,
         h('option', { value: 'archive', selected: target === 'archive' }, 'Do archívu – minulá relácia (vzor pre ďalšie scenáre)'));
       const ref = refPicker();
       const pb = progress(''); pb.el.hidden = true; const prog = { set textContent(v) { pb.el.hidden = !v; pb.set(v); } };
@@ -4052,6 +4053,20 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
             .catch((e) => toast('Archív: ' + e.message));
           return;
         }
+        if (tgt.value === 'new') {      // a new scenario in the chosen library (own file and folder), the imported days go into it
+          if (!imp.days.some((d) => d.blocks.length) && !imp.people.length) { toast('V texte som nenašiel scény ani postavy.'); return; }
+          (async () => {
+            const show = actLib() || doc.show || '';
+            clearTimeout(saveT); if (dirty && !pristine && !noScen) await save();
+            if (Host.newHere) await Host.newHere();
+            start({ text: '', isNew: true, show });
+            doc.title = (imp.title && !/^(bez n|n[áa]zov$)/i.test(imp.title)) ? imp.title : base;
+            const res = mergeImported(imp, 'add');
+            commit(doc); closeDialog(); go(res.first ? res.first.id : 'head'); libRefresh();
+            toast(`Nový scenár „${doc.title}“ v knižnici ${show}: ${res.nb} blokov${imp.people.length ? ', ' + imp.people.length + ' postáv' : ''}.`);
+          })().catch((e) => toast('Import zlyhal: ' + e.message));
+          return;
+        }
         snapshot();
         const res = mergeImported(imp, tgt.value);
         if (!res.nb && !imp.people.length) { toast('V texte som nenašiel scény ani postavy.'); return; }
@@ -4064,12 +4079,12 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
         const info = h('p', { class: 'note-s' });
         const sum = () => { try { const p = RD.fromText(out.value, blankLike()).project; info.textContent = `${from}: ${p.days.length} dní, ${p.days.reduce((a, d) => a + d.blocks.length, 0)} blokov, ${p.people.length} postáv. Text môžete pred vložením upraviť.`; } catch (e) { info.textContent = e.message; } };
         out.addEventListener('input', sum); sum();
-        const toArc = tgt.value === 'archive', mode = toArc ? 'add' : tgt.value;
+        const toArc = tgt.value === 'archive', mode = toArc ? (noScen || target === 'new' ? 'new' : 'add') : tgt.value;
         const go2 = (v) => { tgt.value = v; apply(out.value); };
         box.append(info, out,
           h('div', { class: 'btns' },
-            h('button', { class: 'pri', onclick: () => go2(toArc ? 'archive' : mode) }, ico('check', toArc ? 'Uložiť do archívu' : 'Vložiť do scenára')),
-            h('button', { onclick: () => go2(toArc ? mode : 'archive') }, ico(toArc ? 'plus' : 'archive', toArc ? 'Vložiť do scenára' : 'Uložiť do archívu')),
+            h('button', { class: 'pri', onclick: () => go2(toArc ? 'archive' : mode) }, ico('check', toArc ? 'Uložiť do archívu' : mode === 'new' ? 'Vytvoriť nový scenár' : 'Vložiť do scenára')),
+            h('button', { onclick: () => go2(toArc ? mode : 'archive') }, ico(toArc ? 'plus' : 'archive', toArc ? (mode === 'new' ? 'Vytvoriť nový scenár' : 'Vložiť do scenára') : 'Uložiť do archívu')),
             h('button', { onclick: () => step(r) }, 'Späť'), h('button', { onclick: closeDialog }, 'Zrušiť')));
         icons(box);
       };
@@ -4874,7 +4889,8 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     const xl = file && /\.(xlsx|xlsm|xls)$/i.test(file.name);
     const big = (title, sub, fn, off) => h('button', { onclick: fn, disabled: !!off }, h('b', {}, title), h('small', {}, sub));
     dialog('Import – čo a kam importujete?', h('div', {}, file ? h('p', { class: 'note-s' }, `Súbor: ${file.name}`) : null, h('div', { class: 'exp' },
-      big('Scenár → do tohto scenára', 'Scény a postavy z PDF, Wordu, Pages, textu – pridajú sa sem (dni s rovnakým názvom sa doplnia)', () => openImport(file || null), xl),
+      Host.newHere ? big('Scenár z PDF, Wordu, textu → nový scenár v knižnici', `Vyberiete súbor a vznikne nový scenár v knižnici ${actLib() || '(vyberte knižnicu vľavo hore)'} – PDF sa prečíta bez AI podľa farieb a stĺpcov`, () => openImport(file || null, 'new'), xl) : null,
+      big(noScen ? 'Scenár → do otvoreného scenára (žiadny nie je otvorený)' : 'Scenár → do tohto scenára', 'Scény a postavy z PDF, Wordu, Pages, textu – pridajú sa sem (dni s rovnakým názvom sa doplnia)', () => openImport(file || null), xl || noScen),
       big('Starý scenár → do archívu', 'Minulá relácia ako vzor pre ďalšie scenáre', () => openImport(file || null, 'archive'), xl),
       Host.scenAdd ? big('Scenáre (.rundown, .bak) → do knižníc', 'Viac súborov alebo celý priečinok naraz – zaradia sa do knižníc, pomenujú podľa zoznamu epizód, podobné sa uložia ako verzie', () => { closeDialog(); importScenarios(() => { if (view === 'projects') renderMain(); }); }) : null,
       big('Hotová prezentácia (PDF) → do prezentácií', 'PDF sa rozseká na snímky, fotky a text; uloží sa do domovského priečinka v Nextcloude a pridá do zoznamu prezentácií', () => { closeDialog(); presImportPdf(file && /\.pdf$/i.test(file.name) ? file : null); }, xl),

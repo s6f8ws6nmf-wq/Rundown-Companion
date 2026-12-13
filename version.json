@@ -1,10 +1,10 @@
 {
-  "version": "1.4.79",
-  "notes": "Recenzie z Google Máp: snímka „Recenzie“ si podľa názvu podniku načíta hodnotenie, počet recenzií a recenzie (Nastavenia › Casting › Google kľúč) a pri novej prezentácii sa vloží sama. Import PDF prezentácie presnejšie číta postavy (prezývky, vek s otáznikom, text pod fotkou susednej postavy). Horná lišta modulov sa už neroztiahne bez otvoreného scenára.",
+  "version": "1.4.80",
+  "notes": "Import scenára z PDF, Wordu alebo textu do knižnice: nová voľba „nový scenár v knižnici“ – vyberiete súbor a vznikne nový scenár (predtým sa v knižnici dali vybrať iba .rundown a .bak). Pri importe bez otvoreného scenára sa ponúka nový scenár namiesto pridania do otvoreného.",
   "ios": {
-    "version": "1.4.79",
-    "build": 93,
+    "version": "1.4.80",
+    "build": 94,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Recenzie z Google Máp: snímka „Recenzie“ si podľa názvu podniku načíta hodnotenie, počet recenzií a recenzie (Nastavenia › Casting › Google kľúč) a pri novej prezentácii sa vloží sama. Import PDF prezentácie presnejšie číta postavy (prezývky, vek s otáznikom, text pod fotkou susednej postavy). Horná lišta modulov sa už neroztiahne bez otvoreného scenára."
+    "notes": "Import scenára z PDF, Wordu alebo textu do knižnice: nová voľba „nový scenár v knižnici“ – vyberiete súbor a vznikne nový scenár (predtým sa v knižnici dali vybrať iba .rundown a .bak). Pri importe bez otvoreného scenára sa ponúka nový scenár namiesto pridania do otvoreného."
   }
 }
