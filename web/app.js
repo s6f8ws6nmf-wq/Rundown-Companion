@@ -222,7 +222,7 @@
   // modules in the top bar: each one has its own menu in the sidebar
   const MODS = [['cast', 'Casting', 'user', 'Casting – postavy, adresár postáv'], ['scen', 'Scenár', 'film', 'Scenár – úvod, postavy, dni a scény'], ['prod', 'Produkcia', 'route', 'Produkcia – dispozície, štáb, lokácie, výpisy'], ['arc', 'Archív', 'archive', 'Archív – postavy, relácie, dispozície']];
   let mod = (() => { try { return localStorage.getItem('rd.mod') || 'scen'; } catch (_) { return 'scen'; } })();
-  const modOf = (v) => v === 'dispo' || v === 'lists' ? 'prod' : v === 'pres' || v === 'talent' || v === 'cdir' || v === 'venue' ? 'cast' : v === 'people' && (mod === 'cast' || mod === 'scen') ? mod : v === 'projects' ? mod : 'scen';
+  const modOf = (v) => v === 'dispo' || v === 'lists' ? 'prod' : v === 'pres' || v === 'presbrowser' || v === 'talent' || v === 'cdir' || v === 'venue' ? 'cast' : v === 'people' && (mod === 'cast' || mod === 'scen') ? mod : v === 'projects' ? mod : 'scen';
   const keepMod = () => { try { localStorage.setItem('rd.mod', mod); } catch (_) {} };
   function drawMods() {
     const nav = $('mods'); if (!nav) return;
@@ -279,7 +279,7 @@
       box.append(h('button', { class: 'sv' + (view === 'people' ? ' on' : ''), title: 'Postavy tohto scenára – ukladajú sa do adresára postáv', onclick: () => go('people') }, ico('user', `Postavy (${doc.people.length})`)));
       box.append(h('button', { class: 'sv' + (view === 'venue' ? ' on' : ''), title: 'Základné údaje o podniku – počet miest, zamestnanci, poznámky', onclick: () => go('venue') }, ico('box', 'Údaje o podniku')));
       box.append(h('button', { class: 'sv' + (view === 'pres' ? ' on' : ''), title: 'Castingová prezentácia – snímky 16:9, PDF do 10 MB', onclick: () => go('pres') }, ico('photo', 'Prezentácia')));
-      box.append(h('button', { class: 'sv', title: 'Zoznam všetkých prezentácií vo všetkých knižniciach – otvoriť, importovať PDF, vymazať', onclick: openPresBrowser }, ico('list', 'Prezentácie – zoznam')));
+      box.append(h('button', { class: 'sv' + (view === 'presbrowser' ? ' on' : ''), title: 'Prehliadač prezentácií – podľa knižníc, oddelený od scenárov; otvoriť, zaradiť, importovať PDF', onclick: openPresBrowser }, ico('list', 'Prehliadač prezentácií')));
       box.append(h('button', { class: 'sv', title: 'Nový podnik: založí prezentáciu aj začiatok scenára', onclick: newPresentation }, ico('plus', 'Nová prezentácia')));
       const sl = presOf().slides;
       if (sl.length) box.append(h('div', { class: 'souts' }, sl.map((x, i) => h('div', { class: 'so', title: x.title, onclick: () => { go('pres'); setTimeout(() => { const el = document.getElementById('sl-' + x.id); if (el) { el.scrollIntoView({ block: 'start' }); el.classList.add('flash'); } }, 60); } },
@@ -497,18 +497,20 @@
   // pages, cut photos) are saved into the chosen Nextcloud „home folder“, the slides link to them
   async function presImportPdf(fileArg) {
     let home = null;
-    if (ncUserMode()) {
-      home = await ncPickFolder('Domovský priečinok prezentácie – sem sa uložia všetky obrázky a súbory', (doc.nextcloud && doc.nextcloud.dir) || ncRoot || '/');
-      if (!home) return;
-    } else if (!confirm('Nie ste prihlásený do Nextcloudu – fotky z PDF sa uložia iba v scenári (nie v priečinku). Pokračovať?\n\nPrihlásenie: Nastavenia › Súbory a cloud › Nextcloud.')) return;
     const pick = h('input', { type: 'file', accept: '.pdf,application/pdf', hidden: true });
     const run = async (file) => {
       if (!file) return;
+      // the file is chosen first (a file dialog may be opened only right after a click), then the home folder
+      if (ncUserMode()) {
+        home = await ncPickFolder('Domovský priečinok prezentácie – sem sa uložia všetky obrázky a súbory', (doc.nextcloud && doc.nextcloud.dir) || ncRoot || '/');
+        if (!home) return;
+      } else if (!confirm('Nie ste prihlásený do Nextcloudu – fotky z PDF sa uložia iba v scenári (nie v priečinku). Pokračovať?\n\nPrihlásenie: Nastavenia › Súbory a cloud › Nextcloud.')) return;
       try {
         toast('Čítam prezentáciu…');
         const lib = await window.RDImport.loadPdfjs();
         const buf = await file.arrayBuffer();
         const pdf = await lib.getDocument({ data: new Uint8Array(buf.slice(0)), isEvalSupported: false }).promise;
+        const had = !!(doc.pres && doc.pres.slides && doc.pres.slides.length);       // untouched starting slides (no saved presentation yet) are replaced without asking
         const P = presOf(), made = [], base = ncSafeSeg(file.name.replace(/\.pdf$/i, '')) || 'Prezentacia';
         const up = async (blob, name) => { if (!home) return ''; try { return await ncUpload(new File([blob], name + '.jpg', { type: blob.type || 'image/jpeg' }), name, home); } catch (e) { toast('Nextcloud: ' + e.message); return ''; } };
         const toBlob = (cv, q) => new Promise((r) => cv.toBlob(r, 'image/jpeg', q));
@@ -561,8 +563,11 @@
           const kind = n === 1 ? 'title' : photos.length && restTxt.length < 120 ? 'photos' : 'text';
           made.push({ id: RD.rid('s'), kind, title: (title || `Snímka ${n}`).slice(0, 120), text: kind === 'title' ? '' : restTxt, link: '', people: [], photos: kind === 'title' ? photos.slice(0, 1) : photos });
         }
-        const replace = P.slides.length && confirm(`Nahradiť doterajšie snímky (${P.slides.length}) importovanou prezentáciou?\n\nOK = nahradiť (doterajšie sa dajú vrátiť cez ⌘Z)\nZrušiť = pridať nové na koniec`);
+        const replace = !had || (P.slides.length && confirm(`Nahradiť doterajšie snímky (${P.slides.length}) importovanou prezentáciou?\n\nOK = nahradiť (doterajšie sa dajú vrátiť cez ⌘Z)\nZrušiť = pridať nové na koniec`));
+        if (!made.length) { toast('V PDF som nenašiel žiadny text ani fotky.'); return; }
         if (replace) P.slides.length = 0;
+        if (!doc.title || /^(n[áa]zov|bez n)/i.test(doc.title.trim())) doc.title = base.replace(/_/g, ' ').trim() || doc.title;
+        if (!P.sub) P.sub = doc.title;
         P.slides.push(...made); pcommit(); castingSoon(); go('pres');
         toast(`Prezentácia „${file.name}“: ${made.length} snímok, ${nPh} fotiek${home ? ' – uložené v ' + home : ''}.`);
       } catch (e) { toast('Import prezentácie zlyhal: ' + e.message); }
@@ -605,7 +610,7 @@
       h('div', { class: 'cbar-t' }, h('h3', {}, 'Castingová prezentácia'), h('p', { class: 'note-s' }, 'Snímky 16:9 ako castingové PDF – postavy sa berú z Postáv v scenári (fotka, vek, rola, popis, videá). Farba = farba prezentácií knižnice.')),
       h('div', { class: 'btns' },
         h('button', { onclick: () => presPreview() }, ico('eye', 'Náhľad')),
-        Host.castingList ? h('button', { title: 'Zoznam všetkých prezentácií vo všetkých knižniciach', onclick: openPresBrowser }, ico('list', 'Prezentácie – zoznam')) : null,
+        Host.castingList ? h('button', { title: 'Zoznam všetkých prezentácií vo všetkých knižniciach', onclick: openPresBrowser }, ico('list', 'Prehliadač prezentácií')) : null,
         h('button', { class: 'pri', onclick: presExport }, ico('export', 'PDF do 10 MB'))),
       h('div', { style: 'flex-basis:100%;margin-top:8px' }, h('div', { class: 'note-s', style: 'margin-bottom:4px' }, 'Preložiť prezentáciu pri exporte do jazyka (AI – kľúč v Nastaveniach › AI); nechajte prázdne pre pôvodný jazyk'), langField(() => presLang, (v) => { presLang = v; }))),
       h('div', { class: 'card' }, h('div', { class: 'grid2' }, h('label', {}, 'Riadok nad názvom'), sub)));
@@ -1270,6 +1275,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     else if (view === 'dispo') m.append(viewDispo());
     else if (view === 'lists') m.append(viewLists());
     else if (view === 'projects') m.append(viewProjects());
+    else if (view === 'presbrowser') m.append(viewPresBrowser());
     else if (view === 'all') { if (!doc.days.length) { view = 'head'; m.append(viewHead()); } else for (const d of doc.days) m.append(viewDay(d)); }
     else { const d = curDay(); if (!d) { view = 'head'; m.append(viewHead()); } else m.append(viewDay(d)); }
     icons(m);
@@ -3914,34 +3920,26 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       icons($('dlgBody'));
     });
   }
-  // browser of presentations: everything in <knižnica>/CASTING of all libraries (a presentation is saved there automatically with its scenario / on import)
-  async function openPresBrowser() {
-    if (!Host.castingList || !Host.libTree) { toast('Zoznam prezentácií funguje v aplikácii pre Mac a Windows.'); return; }
-    const body = h('div', {}); let q = '';
-    const box = h('div', { class: 'mv-libs', style: 'display:grid;gap:6px;max-height:60vh;overflow:auto' });
-    let all = [], tree = [];
-    const draw = () => {
-      box.innerHTML = '';
-      const f = (x) => RD.fold ? RD.fold(x) : String(x || '').toLowerCase();
-      const rows = all.filter((c) => !q || String(c.title + ' ' + c.name + ' ' + c.show).toLowerCase().includes(q.toLowerCase()));
-      if (!rows.length) box.append(h('p', { class: 'note-s' }, all.length ? 'Nič sa nenašlo.' : 'Zatiaľ žiadne prezentácie – vytvoria sa pri písaní prezentácie, pri importe PDF alebo pri importe scenára s prezentáciou.'));
-      for (const c of rows) box.append(h('div', { class: 'proj-card', style: 'margin-bottom:0' },
-        h('div', { class: 'pc-t' }, h('b', {}, c.title || c.name), h('small', {}, `${c.show} · ${c.slides} snímok · ${c.people} postáv · ${new Date(c.mtime).toLocaleDateString('sk-SK')}`)),
-        h('button', { class: 'pri', onclick: () => openPresentation(c) }, 'Otvoriť'),
-        Host.castingDelete ? h('button', { class: 'ib pc-del', title: 'Vymazať prezentáciu (Kôš)', onclick: async () => { if (!confirm(`Vymazať prezentáciu „${c.title || c.name}“? Scenár ostane.`)) return; try { await Host.castingDelete({ path: c.path }); all = all.filter((x) => x !== c); draw(); } catch (e) { toast(e.message); } } }, ico('trash')) : null));
-      icons(box);
+  // ---------- browser of presentations (separate from the scenario browser): libraries on the left, presentations of the library on the right ----------
+  // a presentation = <knižnica>/CASTING/<podnik>.presentation.json (saved automatically with the scenario, by the PDF import, by the import of a scenario)
+  let presSel = '', presQuery = '';
+  const openPresBrowser = () => go('presbrowser');
+  function viewPresBrowser() {
+    const page = h('div', { class: 'page proj' });
+    let tree = [], all = [];
+    const libs = h('div', { class: 'proj-libs' }), files = h('div', { class: 'proj-files' });
+    const q = h('input', { type: 'search', placeholder: 'Hľadať prezentáciu…', value: presQuery, oninput: (e) => { presQuery = e.target.value; drawFiles(); } });
+    const epLabel = (c) => (c.season || c.episode ? `S${String(c.season || '').padStart(2, '0')}E${String(c.episode || '').padStart(2, '0')}` : '');
+    const drawLibs = () => {
+      libs.innerHTML = '';
+      for (const l of tree) libs.append(h('button', { class: 'sv' + (l.name === presSel ? ' on' : ''), onclick: () => { presSel = l.name; drawLibs(); drawFiles(); } },
+        l.meta && l.meta.logo ? h('img', { src: l.meta.logo, alt: '' }) : h('i', { class: 'lsd', style: `background:${(l.meta && l.meta.color) || '#888'}` }), h('span', {}, l.name), h('small', {}, String(all.filter((c) => c.show === l.name).length))));
+      icons(libs);
     };
-    const search = h('input', { type: 'search', placeholder: 'Hľadať prezentáciu…', style: 'width:100%', oninput: (e) => { q = e.target.value; draw(); } });
-    body.append(search, box, h('div', { class: 'btns' }, h('button', { onclick: () => { closeDialog(); presImportPdf(); } }, ico('import', 'Importovať prezentáciu (PDF)')), h('button', { onclick: closeDialog }, 'Zavrieť')));
-    dialog('Prezentácie', body, true); icons($('dlgBody'));
-    box.append(h('p', { class: 'note-s' }, 'Načítavam…'));
-    try { tree = (await Host.libTree()).filter((x) => !x.archive); for (const l of tree) { const li = await Host.castingList({ show: l.name }); all.push(...li.map((c) => Object.assign({ show: l.name }, c))); } all.sort((a, b) => b.mtime - a.mtime); } catch (e) { toast(e.message); }
-    draw();
-    async function openPresentation(c) {
+    async function openOne(c) {
       try {
         const j = JSON.parse(await Host.castingRead({ path: c.path }));
         const own = tree.flatMap((l) => l.files || []).find((x) => j.id && x.id === j.id);
-        closeDialog();
         if (own) { openScenario(own); return; }       // the scenario of this presentation exists – open it
         clearTimeout(saveT); if (dirty) await save();
         if (Host.newHere) await Host.newHere();
@@ -3951,6 +3949,50 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
         commit(doc); setMod('cast'); go('pres'); toast(`Prezentácia „${doc.title}“ je otvorená (založil sa scenár).`);
       } catch (e) { toast('Prezentáciu sa nepodarilo otvoriť: ' + e.message); }
     }
+    async function classify(c) {       // library + season + episode of the presentation
+      await seasonsLoad();
+      const lib = h('select', {}, tree.map((l) => h('option', { value: l.name, selected: l.name === c.show }, l.name)));
+      const sSel = h('select', {}, h('option', { value: '' }, '– bez série –'), ...[...seasons].sort((a, b) => a.num - b.num).map((x) => h('option', { value: x.num, selected: Number(c.season) === x.num }, `${x.num}. séria${x.year ? ' (' + x.year + ')' : ''}`)));
+      const eSel = h('select', {}); const fillE = () => { const x = seasons.find((z) => z.num === Number(sSel.value)); eSel.innerHTML = ''; eSel.append(h('option', { value: '' }, '–')); if (x) x.eps.forEach((ep, i) => eSel.append(h('option', { value: i + 1, selected: Number(c.episode) === i + 1 }, `${i + 1}. ${ep}`))); };
+      sSel.onchange = fillE; fillE();
+      dialog('Zaradiť prezentáciu', h('div', {}, h('p', {}, h('b', {}, c.title || c.name)),
+        h('div', { class: 'grid2' }, h('label', {}, 'Knižnica'), lib, h('label', {}, 'Séria'), sSel, h('label', {}, 'Epizóda'), eSel),
+        h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: async () => {
+          try {
+            await Host.castingMeta({ path: c.path, season: sSel.value, episode: eSel.value });
+            if (lib.value !== c.show && Host.castingMove) await Host.castingMove({ path: c.path, show: lib.value });
+            closeDialog(); presSel = lib.value; toast('Prezentácia je zaradená.'); await load();
+          } catch (e) { toast(e.message); }
+        } }, 'Uložiť'), h('button', { onclick: closeDialog }, 'Zrušiť'))));
+    }
+    const drawFiles = () => {
+      files.innerHTML = '';
+      const rows = all.filter((c) => c.show === presSel && (!presQuery || (c.title + ' ' + c.name).toLowerCase().includes(presQuery.toLowerCase())));
+      if (!rows.length) files.append(h('div', { class: 'empty' }, all.some((c) => c.show === presSel) ? 'Nič sa nenašlo.' : 'Táto knižnica nemá prezentácie – vytvorte novú alebo importujte PDF.'));
+      for (const c of rows) files.append(h('div', { class: 'proj-card', onclick: () => openOne(c) },
+        h('div', { class: 'pc-ep' }, epLabel(c)),
+        h('div', { class: 'pc-t' }, h('b', {}, c.title || c.name), h('small', {}, `${c.slides} snímok · ${c.people} postáv · ${new Date(c.mtime).toLocaleDateString('sk-SK')}`)),
+        h('button', { onclick: (e) => { e.stopPropagation(); openOne(c); } }, 'Otvoriť'),
+        Host.castingMeta ? h('button', { class: 'ib pc-arc', title: 'Zaradiť – knižnica, séria, epizóda', onclick: (e) => { e.stopPropagation(); classify(c); } }, ico('move')) : null,
+        Host.castingDelete ? h('button', { class: 'ib pc-del', title: 'Vymazať prezentáciu (Kôš) – scenár ostane', onclick: async (e) => { e.stopPropagation(); if (!confirm(`Vymazať prezentáciu „${c.title || c.name}“? Scenár ostane.`)) return; try { await Host.castingDelete({ path: c.path }); await load(); } catch (er) { toast(er.message); } } }, ico('trash')) : null));
+      icons(files);
+    };
+    async function load() {
+      try {
+        tree = (await Host.libTree()).filter((x) => !x.archive); all = [];
+        for (const l of tree) { const li = await Host.castingList({ show: l.name }); all.push(...li.map((c) => Object.assign({ show: l.name }, c))); }
+      } catch (e) { files.append(h('p', { class: 'err' }, e.message)); return; }
+      if (!presSel || !tree.some((x) => x.name === presSel)) presSel = (tree.find((x) => x.name.toLowerCase() === String(doc.show || '').toLowerCase()) || tree[0] || {}).name || '';
+      drawLibs(); drawFiles();
+    }
+    page.append(h('div', { class: 'arc-head' }, h('div', {}, h('h2', {}, 'Prezentácie'), h('p', { class: 'note-s' }, 'Castingové prezentácie podľa knižníc – oddelené od scenárov. Prezentácia sa ukladá sama pri písaní, importe PDF aj importe scenára. Tlačidlom so šípkou ju zaradíte do inej knižnice, série a epizódy.')),
+      h('div', { class: 'btns' },
+        h('button', { class: 'pri', onclick: newPresentation }, ico('plus', 'Nová prezentácia')),
+        h('button', { onclick: () => presImportPdf() }, ico('import', 'Importovať prezentáciu (PDF)')),
+        h('button', { class: 'ib', title: 'Obnoviť', onclick: () => { load(); toast('Prezentácie sú obnovené.'); } }, ico('refresh')))),
+      h('div', { class: 'proj-wrap' }, libs, h('div', { class: 'proj-right' }, h('div', { class: 'proj-tools' }, h('div', { class: 'proj-search' }, q)), files)));
+    if (Host.castingList && Host.libTree) load(); else files.append(h('p', { class: 'note-s' }, 'Zoznam prezentácií funguje v aplikácii pre Mac a Windows.'));
+    return page;
   }
   // Casting › Nová prezentácia: založí nový scenár (začiatok: názov podniku, miesto, prezentácia) – scenár sa dá potom rozpísať
   async function newPresentation() {
@@ -4104,6 +4146,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
         Host.scenPick ? h('button', { title: 'Vybrať scenáre alebo priečinok (.rundown aj záloha .bak) – skopírujú sa do knižníc a pomenujú podľa zoznamu epizód', onclick: () => importScenarios(() => { load(); }) }, ico('import', 'Importovať scenáre / .bak')) : null,
         Host.libImport ? h('button', { title: 'Otvoriť knižnicu, ktorú vám niekto poslal (.rundownlib)', onclick: () => { const p = h('input', { type: 'file', accept: '.rundownlib', hidden: true }); p.addEventListener('change', () => { if (p.files[0]) receiveLibrary(p.files[0]); p.remove(); }); document.body.append(p); p.click(); } }, ico('import', 'Pridať prijatú knižnicu')) : null,
         h('button', { onclick: () => Host.libReveal({}) }, ico('folder', 'Vo Finderi')),
+        Host.tidyProjects ? h('button', { title: 'Zlúči duplicitné scenáre a každý scenár uloží do priečinka jeho knižnice (najprv ukáže zoznam, čo sa stane)', onclick: () => openTidy() }, ico('refresh', 'Upratať knižnice')) : null,
         h('button', { class: 'ib', title: 'Obnoviť – načítať knižnice a scenáre znova (napr. po zmene v inom zariadení)', onclick: () => { load(); toast('Knižnice sú obnovené.'); } }, ico('refresh')))),
       h('div', { class: 'proj-wrap' }, libs, h('div', { class: 'proj-right' }, h('div', { class: 'proj-tools' }, h('div', { class: 'proj-search' }, q, sortBox)), files)));
     let tree = [];
@@ -4155,7 +4198,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     let dragIt = null;
     const moveTo = async (it, show) => {
       if (!show || show.toLowerCase() === String(it.show || '').toLowerCase()) return;
-      try { await Host.scenarioSetShow({ path: it.path, show }); toast(`„${it.title || it.name}“ je v knižnici ${show}.`); libSel = show; setTimeout(load, it.current ? 900 : 100); } catch (e) { toast(e.message); }
+      try { await Host.scenarioSetShow({ path: it.path, show }); toast(`„${it.title || it.name}“ je v knižnici ${show}.`); setTimeout(load, it.current ? 900 : 100); } catch (e) { toast(e.message); }   /* the view stays in the library where the user is */
     };
     const moveDlg = (it, l) => {
       const others = tree.filter((x) => !x.archive && x.name !== l.name);
@@ -4172,7 +4215,9 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     };
     const load = async () => {
       try { tree = await Host.libTree(); } catch (e) { files.append(h('p', { class: 'err' }, e.message)); return; }
-      if (!libSel || !tree.some((x) => x.name === libSel)) libSel = (tree.find((x) => x.name.toLowerCase() === String(doc.show || '').toLowerCase()) || tree[0] || {}).name || '';
+      const same = tree.find((x) => x.name.toLowerCase() === String(libSel || '').toLowerCase());
+      if (same) libSel = same.name;        // the same library (also when written with other letters) – the view does not jump
+      else libSel = (tree.find((x) => x.name.toLowerCase() === String(doc.show || '').toLowerCase()) || tree[0] || {}).name || '';
       drawLibs(); drawFiles();
     };
     load();
@@ -4831,9 +4876,9 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     const body = h('div', {}, h('p', { class: 'note-s' }, 'Hľadám duplicity a súbory mimo priečinkov…')); dialog('Upratať priečinky projektov', body, true);
     let r; try { r = await Host.tidyProjects({ dry: true }); } catch (e) { body.innerHTML = ''; body.append(h('p', { class: 'err' }, e.message)); return; }
     body.innerHTML = '';
-    if (!r.items.length) { body.append(h('p', {}, 'Všetko je v poriadku – žiadne duplicity, všetky súbory sú v priečinkoch 01–04.')); return; }
+    if (!r.items.length) { body.append(h('p', {}, 'Všetko je v poriadku – žiadne duplicity, všetky scenáre sú v priečinkoch svojich knižníc.')); return; }
     const n = (k) => r.items.filter((x) => x.kind === k).length;
-    body.append(h('p', {}, `Duplicity: ${n('dup')} · presunúť scenáre: ${n('move')} · adresáre a systémové súbory: ${n('file')}`),
+    body.append(h('p', {}, `Duplicity: ${n('dup')} · presunúť scenáre do knižníc: ${n('move')}`),
       h('p', { class: 'note-s' }, 'Duplicity sa zlúčia do najnovšej kópie (nič sa nestratí), staré kópie idú do Koša. Nextcloud a iCloud sa zosynchronizujú samé. Zdieľané knižnice od kolegov sa nemenia.'),
       h('div', { class: 'tidy-list' }, r.items.slice(0, 300).map((x) => h('div', { class: 'tidy-' + x.kind }, x.text))),
       h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: async (e) => {
@@ -4854,7 +4899,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
           i.storage === 'icloud' ? null : h('button', { class: 'pri', onclick: async () => { try { const r = await Host.projDirPick(); if (r) { draw(r); toast(r.copied ? `Priečinok zmenený, skopírovaných ${r.copied} súborov.` : 'Priečinok projektov zmenený.'); } } catch (e) { toast(e.message); } } }, ico('folder', 'Vybrať priečinok…')),
           i.custom && !i.storage ? h('button', { onclick: async () => { try { const r = await Host.projDirReset(); if (r) { draw(r); toast(r.icloud ? 'Späť na iCloud Drive.' : 'Späť na Dokumenty.'); } } catch (e) { toast(e.message); } } }, i.icloudAvail ? 'Späť na iCloud' : 'Späť na Dokumenty') : null,
           h('button', { onclick: () => Host.libReveal({}) }, ico('folder', 'Otvoriť')),
-          Host.tidyProjects ? h('button', { title: 'Zlúči duplicitné scenáre a usporiada súbory do 01 Rundown / 02 Addressbook / 03 Archive / 04 System', onclick: () => openTidy() }, ico('refresh', 'Upratať priečinky…')) : null),
+          Host.tidyProjects ? h('button', { title: 'Zlúči duplicitné scenáre a každý scenár uloží do priečinka jeho knižnice (01 LIBRARY)', onclick: () => openTidy() }, ico('refresh', 'Upratať priečinky…')) : null),
         h('p', { class: 'note-s' }, 'Pri zmene sa appka spýta, či má doterajšie scenáre skopírovať. Nič sa nemaže. Ak vyberiete koreň cloudu (napr. „Nextcloud“), vytvorí sa v ňom priečinok „Rundown Companion“.'));
       icons(card);
     };
