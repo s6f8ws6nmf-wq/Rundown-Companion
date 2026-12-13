@@ -1,10 +1,10 @@
 {
   "version": "1.4.94",
-  "notes": "Hore pribudli tlačidlá Späť a Dopredu – vrátia vás na stránky, na ktorých ste boli.",
+  "notes": "Hore pribudli tlačidlá Späť a Dopredu – vrátia vás na stránky, na ktorých ste boli. Archív dispozícií je aj v module Produkcia.",
   "ios": {
     "version": "1.4.94",
     "build": 108,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Hore pribudli tlačidlá Späť a Dopredu – vrátia vás na stránky, na ktorých ste boli."
+    "notes": "Hore pribudli tlačidlá Späť a Dopredu – vrátia vás na stránky, na ktorých ste boli. Archív dispozícií je aj v module Produkcia."
   }
 }

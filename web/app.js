@@ -334,6 +334,7 @@
         if (dd.length && open) box.append(h('div', { class: 'souts sdispo' }, dd.map((x) => { const sd = x.dayId && doc.days.find((y) => y.id === x.dayId); const lab = (x.label || (sd && sd.label) || 'DEŇ') + (sd && sd.title ? ' – ' + sd.title : '');
           return h('div', { class: 'so', title: lab, onclick: () => { go('dispo'); setTimeout(() => { const y = x.id ? x : (doc.dispo && doc.dispo.days.find((z) => z.dayId === x.dayId)) || {}; const el = document.getElementById('dd-' + y.id); if (el) { el.scrollIntoView({ block: 'start' }); el.classList.add('flash'); } }, 60); } }, h('span', { class: 'dot' + (x.dayId ? '' : ' own') }), lab); })));
       }
+      box.append(h('button', { class: 'sv', title: 'Archív dispozícií – dispozície archivovaných scenárov (zobraziť, PDF, prevziať štáb a autá)', onclick: () => openDispoArc() }, ico('arcdisp', 'Archív dispozícií')));
       box.append(h('button', { class: 'sv', title: 'Štáb relácie – uložený v iCloude / Nextcloude', onclick: () => openDir('crew') }, ico('box', 'Adresár štábu')));
       box.append(h('button', { class: 'sv', title: 'Predvolené lokácie – základňa, hotely, miesta natáčania; ponúkajú sa v dispozíciách', onclick: () => openDir('places') }, ico('home', 'Adresár lokácií')));
       if (!noScen) { const L = RD.sceneLists(doc); box.append(h('button', { class: 'sv' + (view === 'lists' ? ' on' : ''), title: 'Výpisy rekvizít, PP a postáv – kedy (deň, čas, scéna) ich treba', onclick: () => go('lists') }, ico('list', `Výpisy (${L.props.length + L.pp.length})`))); }
