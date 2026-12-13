@@ -1326,6 +1326,13 @@ async function syncSafe(paths, fn) {
   try { return await fn(); }
   finally { try { getSync().dropped(gone); getMirror().dropped(gone); } catch (_) {} if (S) S.resume(); if (M) M.resume(); if (M) M.now(); if (S) S.now(); }
 }
+// a source file (e.g. the imported presentation PDF) → <scenár>/PODKLADY next to the scenario file
+ipcMain.handle('rd:attachFile', (e, { name, base64 }) => {
+  const st = stOf(e); if (!st || !st.file) throw new Error('Scenár ešte nie je uložený.');
+  const dir = path.join(path.dirname(st.file), 'PODKLADY'); fs.mkdirSync(dir, { recursive: true });
+  const n = safeName(name) || 'podklad.pdf', ext = path.extname(n), f = uniqueFile(dir, path.basename(n, ext), ext);
+  fs.writeFileSync(f, Buffer.from(String(base64 || ''), 'base64')); return f;
+});
 // a derived scenario (Scenár lite) → its own folder in 01 Rundown
 ipcMain.handle('rd:saveBeside', (e, { name, text }) => {
   RD.normalize(String(text || ''));

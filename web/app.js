@@ -505,8 +505,17 @@
         home = await ncPickFolder('Domovský priečinok prezentácie – sem sa uložia všetky obrázky a súbory', (doc.nextcloud && doc.nextcloud.dir) || ncRoot || '/');
         if (!home) return;
       } else if (!confirm('Nie ste prihlásený do Nextcloudu – fotky z PDF sa uložia iba v scenári (nie v priečinku). Pokračovať?\n\nPrihlásenie: Nastavenia › Súbory a cloud › Nextcloud.')) return;
+      // progress bar in its own dialog (a toast vanished after 3 s and was hidden behind the folder picker)
+      const PG = progress('Čítam prezentáciu…'); PG.set('Čítam prezentáciu…', 0.02);
+      const note = h('p', { class: 'note-s' }, 'Prezentácia sa rozdeľuje na snímky, fotky a texty. Nezatvárajte aplikáciu.');
+      const box = h('div', {}, PG.el, note); dialog('Import prezentácie', box);
       try {
-        toast('Čítam prezentáciu…');
+        // the PDF gets its own scenario with its own folder (RUNDOWN APPS › knižnica › názov) – ready for writing; the chosen home folder (Nextcloud) stays the folder of all its files
+        const guess = file.name.replace(/\.pdf$/i, '').replace(/[_]+/g, ' ').replace(/\s+/g, ' ').trim() || 'Nová prezentácia';
+        const blank = !doc.days.some((d) => d.blocks.length) && !(doc.pres && doc.pres.slides && doc.pres.slides.length) && (!doc.title || /^(n[áa]zov|bez n|nov)/i.test(doc.title.trim()));
+        if (!blank && Host.newHere) { const show = String(doc.show || localStorage.getItem('rd.lib') || ''); clearTimeout(saveT); if (dirty) await save(); await Host.newHere(); start({ text: '', isNew: true, show }); dialog('Import prezentácie', box); }
+        if (!doc.title || /^(n[áa]zov|bez n|nov)/i.test(doc.title.trim())) doc.title = guess;
+        if (home && ncUserMode()) { doc.nextcloud.dir = home; }
         const lib = await window.RDImport.loadPdfjs();
         const buf = await file.arrayBuffer();
         const pdf = await lib.getDocument({ data: new Uint8Array(buf.slice(0)), isEvalSupported: false }).promise;
@@ -517,11 +526,13 @@
         if (home) { try { await ncUpload(new File([buf], file.name, { type: 'application/pdf' }), base + '_povodne', home); } catch (e) { toast('Originál PDF sa nenahral: ' + e.message); } }
         const OP = lib.OPS; let nPh = 0;
         for (let n = 1; n <= pdf.numPages; n++) {
-          toast(`Prezentácia – strana ${n} z ${pdf.numPages}…`);
+          const NP = pdf.numPages, fr = (k) => 0.04 + 0.9 * ((n - 1 + k) / NP);
+          PG.set(`Strana ${n} z ${NP} – čítam…`, fr(0));
           const pg = await pdf.getPage(n), v0 = pg.getViewport({ scale: 1 }), sc = 2560 / v0.width, vp = pg.getViewport({ scale: sc });
           const cv = document.createElement('canvas'); cv.width = Math.round(vp.width); cv.height = Math.round(vp.height);
           const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height);
           await pg.render({ canvasContext: cx, viewport: vp }).promise;
+          PG.set(`Strana ${n} z ${NP} – hľadám fotky…`, fr(0.35));
           // where the pictures lie on the page (position of every painted image)
           const ol = await pg.getOperatorList(); const boxes = []; let ctm = [1, 0, 0, 1, 0, 0]; const st = [];
           for (let i = 0; i < ol.fnArray.length; i++) {
@@ -546,6 +557,7 @@
           const title = ti >= 0 ? lines[ti].t : '', rest = lines.filter((_, i) => i !== ti).map((q) => q.t);
           const pnum = String(n).padStart(2, '0');
           const pageBlob = await toBlob((() => { const c = document.createElement('canvas'); c.width = 1280; c.height = Math.round(1280 * cv.height / cv.width); c.getContext('2d').drawImage(cv, 0, 0, c.width, c.height); return c; })(), 0.85);
+          PG.set(`Strana ${n} z ${NP} – ukladám${home ? ' do priečinka' : ''}…`, fr(0.6));
           await up(pageBlob, `${base}_strana_${pnum}`);
           const photos = [];
           for (const [k, b] of top.entries()) {
@@ -562,15 +574,24 @@
           if (!title && !restTxt && !photos.length) continue;      // prázdna strana
           const kind = n === 1 ? 'title' : photos.length && restTxt.length < 120 ? 'photos' : 'text';
           made.push({ id: RD.rid('s'), kind, title: (title || `Snímka ${n}`).slice(0, 120), text: kind === 'title' ? '' : restTxt, link: '', people: [], photos: kind === 'title' ? photos.slice(0, 1) : photos });
+          PG.set(`Strana ${n} z ${NP} – hotovo`, fr(1));
         }
+        PG.set('Ukladám scenár a priečinok…', 0.96);
         const replace = !had || (P.slides.length && confirm(`Nahradiť doterajšie snímky (${P.slides.length}) importovanou prezentáciou?\n\nOK = nahradiť (doterajšie sa dajú vrátiť cez ⌘Z)\nZrušiť = pridať nové na koniec`));
-        if (!made.length) { toast('V PDF som nenašiel žiadny text ani fotky.'); return; }
+        if (!made.length) { closeDialog(); toast('V PDF som nenašiel žiadny text ani fotky.'); return; }
         if (replace) P.slides.length = 0;
         if (!doc.title || /^(n[áa]zov|bez n)/i.test(doc.title.trim())) doc.title = base.replace(/_/g, ' ').trim() || doc.title;
         if (!P.sub) P.sub = doc.title;
         P.slides.push(...made); pcommit(); castingSoon(); go('pres');
-        toast(`Prezentácia „${file.name}“: ${made.length} snímok, ${nPh} fotiek${home ? ' – uložené v ' + home : ''}.`);
-      } catch (e) { toast('Import prezentácie zlyhal: ' + e.message); }
+        // the scenario file + its folder now, the original PDF into <scenár>/PODKLADY
+        let where = '';
+        try { clearTimeout(saveT); await save(); if (Host.attachFile) where = await Host.attachFile({ name: file.name, base64: Host.b64(new Uint8Array(buf)) }) || ''; } catch (_) {}
+        PG.set('Hotovo', 1);
+        dialog('Import prezentácie', h('div', {}, PG.el,
+          h('p', {}, `Prezentácia „${doc.title}“: ${made.length} snímok, ${nPh} fotiek.`),
+          h('p', { class: 'note-s' }, `Scenár „${doc.title}“ sa založil v knižnici ${doc.show || ''} a je pripravený na písanie${where ? ' (originál PDF je v jeho priečinku PODKLADY)' : ''}.${home ? ' Obrázky a súbory sú v priečinku ' + home + '.' : ''}`),
+          h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: () => { closeDialog(); go('pres'); } }, 'Zobraziť prezentáciu'), h('button', { onclick: () => { closeDialog(); go('head'); } }, 'Písať scenár'))));
+      } catch (e) { closeDialog(); toast('Import prezentácie zlyhal: ' + e.message); }
     };
     if (fileArg && fileArg.name) { run(fileArg); return; }
     pick.addEventListener('change', () => { const f = pick.files[0]; pick.remove(); run(f); });
