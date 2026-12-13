@@ -4453,6 +4453,21 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     }
     return box;
   }
+  // Archív: move a scenario (also an archived one) into another library – it leaves the ARCHIVE folder and lands in the main folder of that library
+  async function arcMoveDlg(it) {
+    let libs = []; try { libs = (await Host.libTree()).filter((x) => !x.archive); } catch (_) {}
+    const go2 = async (show) => {
+      show = String(show || '').trim(); if (!show) return;
+      const wasArc = !!it.archived; closeDialog();
+      try { await Host.scenarioSetShow({ path: it.path, show }); toast(`„${it.title || it.name}“ je ${wasArc ? 'vrátený z archívu' : 'presunutý'} do knižnice ${show}.`); arcItems = null; renderArc(); if (view === 'projects') renderMain(); } catch (e) { toast(e.message); }
+    };
+    const inp = h('input', { placeholder: 'alebo nová knižnica – názov relácie' });
+    dialog(it.archived ? 'Vrátiť z archívu do knižnice' : 'Presunúť do knižnice', h('div', {},
+      h('p', { class: 'note-s' }, `Scenár „${it.title || it.name}“ – kam? ${it.archived ? 'Presunie sa z archívu do hlavného priečinka vybranej knižnice.' : ''}`),
+      h('div', { class: 'mv-libs' }, libs.map((x) => h('button', { class: x.name === it.show && !it.archived ? 'on' : '', onclick: () => go2(x.name) }, ico('film', x.name)))),
+      h('div', { class: 'row' }, inp, h('button', { class: 'pri', onclick: () => go2(inp.value.trim().toUpperCase()) }, 'Presunúť'))));
+    setTimeout(() => inp.focus(), 50);
+  }
   function arcCard(it, m) {
     const scenes = it.days.reduce((a, d) => a + d.scenes, 0);
     const card = h('div', { class: 'arc-card' });
@@ -4478,6 +4493,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       body,
       h('div', { class: 'btns arc-acts' },
         h('button', { class: 'pri', onclick: () => { arcShow = it; renderArc(); } }, ico('list', 'Zobraziť')),
+        Host.scenarioSetShow && Host.libTree && it.path && !it.cur ? h('button', { title: it.archived ? 'Vrátiť z archívu do hlavného priečinka vybranej knižnice' : 'Presunúť do inej knižnice', onclick: () => arcMoveDlg(it) }, ico('move', it.archived ? 'Vrátiť do inej…' : 'Do knižnice…')) : null,
         Host.archiveRestore && it.archived ? h('button', { title: 'Vrátiť scenár z archívu späť do knižnice relácie', onclick: async () => { await restoreScenario(it); arcItems = null; renderArc(); } }, ico('up', 'Vrátiť do knižnice')) : null,
         Host.archiveMove && !it.archived && it.path && !it.cur ? h('button', { title: 'Presunúť do archívu', onclick: async () => { await archiveScenario(it); renderArc(); } }, ico('archive', 'Do archívu')) : null,
         Host.trashScenario && it.path ? h('button', { class: 'dng', title: 'Vymazať scenár (presunie sa do Koša)', onclick: () => trashScenario(it) }, ico('trash', 'Vymazať')) : null,
