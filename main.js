@@ -8,6 +8,7 @@ const fs = require('fs');
 const os = require('os');
 const crypto = require('crypto');
 const RD = require('./web/model.js');
+const cloudph = require('./cloudph.js');
 
 app.commandLine.appendSwitch('use-mock-keychain');   // ad-hoc signed app: never touch the keychain
 const PKG = require('./package.json');
@@ -761,6 +762,7 @@ function rundownFiles(dir, depth) {
   let out = [];
   let list = []; try { list = fs.readdirSync(dir, { withFileTypes: true }); } catch (_) { return out; }
   for (const x of list) {
+    if (x.isFile() && /\.rundown$/i.test(cloudph.ph(x.name))) { cloudph.fetch(path.join(dir, cloudph.ph(x.name))); continue; }   // only in iCloud → ask macOS to download it
     if (x.name.startsWith('.')) continue;
     const f = path.join(dir, x.name);
     if (x.isDirectory() && depth < 6) out = out.concat(rundownFiles(f, depth + 1));

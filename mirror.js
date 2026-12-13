@@ -5,6 +5,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
+const cloudph = require('./cloudph.js');
 
 function createMirror({ getDirs, stateFile, trashDir, writeAtomic, mergeText, onStatus, onWrite }) {
   let state = {}; try { state = JSON.parse(fs.readFileSync(stateFile, 'utf8')) || {}; } catch (_) {}
@@ -21,6 +22,8 @@ function createMirror({ getDirs, stateFile, trashDir, writeAtomic, mergeText, on
     const walk = (d, rel, depth) => {
       let l = []; try { l = fs.readdirSync(d, { withFileTypes: true }); } catch (_) { return; }
       for (const x of l) {
+        const real = x.isFile() && cloudph.ph(x.name);
+        if (real) { const r = rel ? rel + '/' + real : real; if (isOurs(real, r)) { (out.ph = out.ph || new Set()).add(r); cloudph.fetch(path.join(d, real)); } continue; }
         if (x.name.startsWith('.')) continue;
         const f = path.join(d, x.name), r = rel ? rel + '/' + x.name : x.name;
         if (x.isDirectory()) { if (!rel && !NEWDIR.test(x.name + '/')) continue; if (depth < 6) walk(f, r, depth + 1); }
@@ -42,9 +45,15 @@ function createMirror({ getDirs, stateFile, trashDir, writeAtomic, mergeText, on
     fs.mkdirSync(d.a, { recursive: true }); fs.mkdirSync(d.b, { recursive: true });
     const A = list(d.a), B = list(d.b), cnt = { copied: 0, merged: 0, del: 0, err: [] };
     const drop = state._drop = state._drop || {};
+    const ph = new Set([...(A.ph || []), ...(B.ph || [])]);
+    // many files missing on one side at once (iCloud not downloaded, a folder moved by hand…) → nothing is deleted (see sync.js)
+    const delCand = [...new Set([...A.keys(), ...B.keys()])].filter((rel) => !drop[rel] && !ph.has(rel) && st[rel] && ((A.has(rel) && !B.has(rel) && A.get(rel).sig === st[rel].a) || (B.has(rel) && !A.has(rel) && B.get(rel).sig === st[rel].b)));
+    const noDel = delCand.length > Math.max(5, Math.round(Object.keys(st).length * 0.2));
+    let held = 0;
     for (const rel of new Set([...A.keys(), ...B.keys()])) {
       try {
         const a = A.get(rel), b = B.get(rel), S = st[rel];
+        if (ph.has(rel)) continue;                                     // only in iCloud for now (placeholder) – wait, never delete
         // removed on purpose in the projects folder (Upratať) → also in the backup, never copied back
         if (drop[rel]) { if (!a && b) { trash(b.file); delete st[rel]; delete drop[rel]; cnt.del++; continue; } delete drop[rel]; }
         const ach = a && (!S || S.a !== a.sig), bch = b && (!S || S.b !== b.sig);
@@ -58,15 +67,18 @@ function createMirror({ getDirs, stateFile, trashDir, writeAtomic, mergeText, on
           if (m == null) { cnt.err.push(rel + ': dva rôzne scenáre s rovnakým menom'); continue; }
           st[rel] = { a: put(a.file, m), b: put(b.file, m) }; cnt.merged++;
         } else if (a) {
+          if (S && !ach && noDel) { held++; continue; }
           if (S && !ach) { trash(a.file); delete st[rel]; cnt.del++; continue; }        // deleted in the other folder
           st[rel] = { a: a.sig, b: put(path.join(d.b, ...rel.split('/')), read(a.file, rel)) }; cnt.copied++;
         } else if (b) {
+          if (S && !bch && noDel) { held++; continue; }
           if (S && !bch) { trash(b.file); delete st[rel]; cnt.del++; continue; }
           st[rel] = { a: put(path.join(d.a, ...rel.split('/')), read(b.file, rel)), b: b.sig }; cnt.copied++;
         }
       } catch (e) { cnt.err.push(rel + ': ' + e.message); }
     }
-    for (const rel of Object.keys(st)) if (!A.has(rel) && !B.has(rel)) delete st[rel];
+    if (held) cnt.err.unshift(`Naraz chýba ${held} súborov v jednom z priečinkov – z bezpečnosti som nič nezmazal.`);
+    for (const rel of Object.keys(st)) if (!A.has(rel) && !B.has(rel) && !ph.has(rel)) delete st[rel];
     for (const rel of Object.keys(drop)) if (!B.has(rel)) delete drop[rel];
     saveState();
     emit({ state: cnt.err.length ? 'error' : 'ok', at: Date.now(), msg: cnt.err.slice(0, 3).join('\n'), copied: cnt.copied, merged: cnt.merged, del: cnt.del });

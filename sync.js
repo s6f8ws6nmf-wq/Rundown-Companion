@@ -6,6 +6,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
+const cloudph = require('./cloudph.js');
 
 function createSync({ RD, fetch, getConf, getCreds, localRoot, stateFile, trashDir, writeAtomic, onStatus, onLocalWrite }) {
   let state = {}; try { state = JSON.parse(fs.readFileSync(stateFile, 'utf8')) || {}; } catch (_) {}
@@ -68,6 +69,8 @@ function createSync({ RD, fetch, getConf, getCreds, localRoot, stateFile, trashD
     const walk = (d, rel, depth) => {
       let list = []; try { list = fs.readdirSync(d, { withFileTypes: true }); } catch (_) { return; }
       for (const x of list) {
+        const real = x.isFile() && cloudph.ph(x.name);
+        if (real) { const r = rel ? rel + '/' + real : real; if (strict ? inTree(real, r) : isOurs(real, r)) { (out.ph = out.ph || new Set()).add(r); cloudph.fetch(path.join(d, real)); } continue; }
         if (x.name.startsWith('.')) continue;
         const f = path.join(d, x.name), r = rel ? rel + '/' + x.name : x.name;
         if (x.isDirectory()) { if (!rel && skipTop.has(x.name)) continue; if (strict && !rel && !NEWDIR.test(x.name + '/')) continue; if (depth < 6) walk(f, r, depth + 1); }
@@ -119,8 +122,15 @@ function createSync({ RD, fetch, getConf, getCreds, localRoot, stateFile, trashD
     const writeLocal = (rel, text) => { const f = path.join(pair.local, ...rel.split('/')); fs.mkdirSync(path.dirname(f), { recursive: true }); if (Buffer.isBuffer(text)) { const t = f + '.tmp-' + process.pid; fs.writeFileSync(t, text); fs.renameSync(t, f); } else writeAtomic(f, text); if (onLocalWrite) onLocalWrite(f); cnt.down++; return f; };
     const keys = new Set([...remote.keys(), ...local.keys(), ...Object.keys(st)]);
     const drop = pair.root ? drops() : {};
+    const ph = local.ph || new Set();
+    // safety: a file missing on one side and unchanged on the other = deleted → delete it there too. When many files disappear at once
+    // (a folder renamed / moved by hand, iCloud or a disk not ready, a wrong folder), nothing is deleted – that is almost never what you wanted.
+    const delCand = [...keys].filter((rel) => !drop[rel] && !ph.has(rel) && st[rel] && ((local.has(rel) && !remote.has(rel) && local.get(rel).sig === st[rel].sig) || (remote.has(rel) && !local.has(rel) && remote.get(rel).etag === st[rel].etag)));
+    const noDel = delCand.length > Math.max(5, Math.round(Object.keys(st).length * 0.2));
+    let held = 0;
     for (const rel of keys) {
       const R = remote.get(rel), L = local.get(rel), S = st[rel];
+      if (ph.has(rel)) continue;                                       // in iCloud only for now (placeholder) – not deleted, wait for it
       if (drop[rel]) {
         if (!L) { try { if (R) { await D.req(pair.remote + '/' + rel, 'DELETE'); cnt.del++; } delete st[rel]; delete drop[rel]; } catch (e) { cnt.err.push(rel + ': ' + e.message); } continue; }
         delete drop[rel];                                              // the file is back here → normal rules
@@ -142,14 +152,17 @@ function createSync({ RD, fetch, getConf, getCreds, localRoot, stateFile, trashD
           const f = writeLocal(rel, m); cnt.down--; cnt.merged++;
           st[rel] = { etag: await put(rel, m), sig: sigOf(f) }; cnt.up--;
         } else if (L && !R) {
+          if (S && !lch && noDel) { held++; continue; }
           if (S && !lch) { fs.mkdirSync(trashDir, { recursive: true }); fs.renameSync(L.file, path.join(trashDir, Date.now() + '_' + path.basename(L.file))); delete st[rel]; cnt.del++; continue; }   // deleted in Nextcloud
           st[rel] = { etag: await put(rel, read(L.file, rel)), sig: L.sig };
         } else if (R && !L) {
+          if (S && !rch && noDel) { held++; continue; }
           if (S && !rch) { await D.req(pair.remote + '/' + rel, 'DELETE'); delete st[rel]; cnt.del++; continue; }                 // deleted here → Nextcloud trash bin
           const g = await get(rel); const f = writeLocal(rel, g.text); st[rel] = { etag: g.etag || R.etag, sig: sigOf(f) };
         } else delete st[rel];
       } catch (e) { cnt.err.push(rel + ': ' + e.message); }
     }
+    if (held) cnt.err.unshift(`Naraz chýba ${held} súborov (v počítači alebo v Nextcloude) – z bezpečnosti som nič nezmazal. Ak ste ich zmazali naozaj vy, zmažte ich aj na druhej strane.`);
   }
   async function mkcols(D, p) { const parts = p.split('/').filter(Boolean); for (let i = 1; i <= parts.length; i++) await D.req('/' + parts.slice(0, i).join('/'), 'MKCOL'); }
 

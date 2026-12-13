@@ -219,3 +219,6 @@ macOS 11.7 Big Sur → Electron 32.3.3. iPhone/iPad iOS 16+, sideload cez Sidelo
   knižnica = priečinok v 01 LIBRARY (`libNameOf` – archivovať/obnoviť podľa priečinka, nie podľa `show`). `tidyProjects`: duplicity podľa id (novší `m`), všetko mimo kanonického miesta do vlastného priečinka
   (s EXPORT a PDF dispozícií), .bak → `00 SYSTEM/.zalohy`, staré adresar.json → 02/03/04 (addrCompose/addrSplit), prázdne priečinky (aj staré 01 Rundown, 03 Archive, Archív) preč.
   `writeAtomic` robí zálohu do `00 SYSTEM/.zalohy/<cesta>.bak` (nie vedľa súboru). Test: Playwright `_electron` + `RDC_DIR` (bez xvfb-run nejde).
+- 1.4.70 iCloud zástupné súbory: na Big Sur iCloud nahradí súbor iba v cloude skrytým `.<meno>.icloud` → sync.js/mirror.js ho brali ako zmazaný a MAZALI druhú stranu.
+  `cloudph.js` (`ph(name)`, `fetch(file)` = `brctl download`): localList/list ich zaznamenajú do `ph` a preskočia, `rundownFiles` požiada o stiahnutie. Poistka `noDel`: ak by sa naraz mazalo
+  > max(5, 20 % stavu) súborov pravidlom „zmazané na jednej strane“, nemaže sa nič (hlásenie v stave). `dropped` (Upratať, presuny, mazanie v appke) poistka neblokuje. Test: mock fetch do createSync.
