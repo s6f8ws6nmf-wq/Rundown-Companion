@@ -3867,11 +3867,11 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     const local = RD.checks(doc);
     draw(local);
     const gbtn = h('button', { class: 'pri', onclick: async () => {
-      gbtn.disabled = true; gbtn.textContent = 'Groq kontroluje…';
-      try { const g = await window.RDAI.groqCheck(doc, prefs.groqKey, prefs.groqModel, { onProgress: (i, n) => { gbtn.textContent = n > 1 ? `Groq kontroluje… časť ${i} / ${n}` : 'Groq kontroluje…'; }, onWait: (sec) => { gbtn.textContent = `Groq: čakám ${sec} s na bezplatný limit…`; } }); draw(g.concat(local)); gbtn.textContent = `Groq: ${g.length} nálezov`; }
-      catch (e) { toast(e.message); gbtn.textContent = 'Skontrolovať cez Groq'; gbtn.disabled = false; if (/kľúč/.test(e.message)) openSettings(); }
-    } }, 'Skontrolovať cez Groq');
-    dialog('Kontrola scenára', h('div', {}, h('p', { class: 'note-s' }, 'Automatická kontrola: delenie a zlúčenie štábov, kamery a zvuk v dvoch štáboch naraz, poradie časov a dátumov, postavy, ktoré neúčinkujú, chýbajúce údaje. Groq navyše hľadá nezmysly a veci, ktoré sa bijú.'),
+      gbtn.disabled = true; gbtn.textContent = 'AI kontroluje…';
+      try { const g = await window.RDAI.groqCheck(doc, prefs.groqKey, prefs.groqModel, { onProgress: (i, n) => { gbtn.textContent = n > 1 ? `AI kontroluje… časť ${i} / ${n}` : 'AI kontroluje…'; }, onWait: (sec) => { gbtn.textContent = `AI: čakám ${sec} s na bezplatný limit…`; } }); draw(g.concat(local)); gbtn.textContent = `Groq: ${g.length} nálezov`; }
+      catch (e) { toast(e.message); gbtn.textContent = 'Skontrolovať cez AI'; gbtn.disabled = false; if (/kľúč/.test(e.message)) openSettings(); }
+    } }, 'Skontrolovať cez AI');
+    dialog('Kontrola scenára', h('div', {}, h('p', { class: 'note-s' }, 'Automatická kontrola: delenie a zlúčenie štábov, kamery a zvuk v dvoch štáboch naraz, poradie časov a dátumov, postavy, ktoré neúčinkujú, chýbajúce údaje. AI navyše hľadá nezmysly a veci, ktoré sa bijú.'),
       h('div', { class: 'btns' }, gbtn), list), true);
   }
 
@@ -4766,7 +4766,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       for (let i = 0; i < todo.length; i++) {
         arcBusy = `Groq číta scenáre a píše anotácie… ${i + 1} / ${todo.length}`; redraw();
         const p = await archiveLoad(todo[i]);
-        arcAnn[todo[i].path + '|' + todo[i].mtime] = await window.RDAI.groqAnnotate(p, prefs.groqKey, prefs.groqModel, { onWait: (s) => { arcBusy = `Groq: čakám ${s} s na bezplatný limit… (${i + 1} / ${todo.length})`; redraw(); } });
+        arcAnn[todo[i].path + '|' + todo[i].mtime] = await window.RDAI.groqAnnotate(p, prefs.groqKey, prefs.groqModel, { onWait: (s) => { arcBusy = `AI: čakám ${s} s na bezplatný limit… (${i + 1} / ${todo.length})`; redraw(); } });
         try { localStorage.setItem('rd.arcAI', JSON.stringify(arcAnn)); } catch (_) {}
       }
       if (arcQuery.trim()) {
@@ -5711,7 +5711,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       return h('div', { class: 'card' }, h('h3', {}, 'AI na tvorbu scenára (Vytvoriť cez AI)'),
         h('p', { class: 'note-s' }, 'Scenár › Koncept › „Vytvoriť cez AI“ pošle koncept, postavy a prehľad starých scenárov vybranej AI a ukáže náhľad. Google Gemini: kľúč na aistudio.google.com › Get API key. Kľúč ostáva iba v tomto zariadení (šifrovaný).'),
         h('div', { class: 'grid2' }, h('label', {}, 'AI'), prov, h('label', {}, 'API kľúč'), k2, h('label', {}, 'Model'), md, ...urlRow),
-        h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: async () => { prefs.ai = { provider: prov.value, key: k2.value.trim(), model: md.value.trim(), url: url.value.trim() }; await Host.prefSet({ key: 'ai', value: prefs.ai }); toast('AI je nastavená.'); } }, 'Uložiť')));
+        h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: async () => { prefs.ai = { provider: prov.value, key: k2.value.trim(), model: md.value.trim(), url: url.value.trim() }; window.RDAI.setBackend(prefs.ai); await Host.prefSet({ key: 'ai', value: prefs.ai }); toast('AI je nastavená.'); } }, 'Uložiť')));
     })();
     const aiCards = [
       aiCard,
@@ -5874,7 +5874,8 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     try { const g = await Host.prefGet({ key: 'ai' }); if (g) prefs.ai = g; } catch (_) {}
     try { const g = await Host.prefGet({ key: 'groq' }); if (g) { prefs.groqKey = g.key || ''; prefs.groqModel = g.model || prefs.groqModel; } } catch (_) {}
     if (!prefs.groqKey) prefs.groqKey = GROQ_KEY;
-    if (!prefs.ai || !prefs.ai.key) prefs.ai = { provider: 'gemini', key: GEMINI_KEY, model: '', url: '' };      // predvolená AI = Gemini (vstavaný kľúč); Groq ostáva na kontrolu scenára
+    if (!prefs.ai || !prefs.ai.key) prefs.ai = { provider: 'gemini', key: GEMINI_KEY, model: '', url: '' };
+    window.RDAI.setBackend(prefs.ai);      // kontrola, prevod a hľadanie v archíve idú cez vybranú AI (Gemini), nie cez Groq      // predvolená AI = Gemini (vstavaný kľúč); Groq ostáva na kontrolu scenára
     prefs.vimeoKey = VIMEO_TOKEN;
     try { const v = await Host.prefGet({ key: 'vimeo' }); if (v && v.key) { prefs.vimeoOwn = v.key; prefs.vimeoKey = v.key; } } catch (_) {}
     try { const gg = await Host.prefGet({ key: 'google' }); if (gg && gg.key) prefs.googleKey = gg.key; } catch (_) {}

@@ -1,10 +1,10 @@
 {
   "version": "1.4.89",
-  "notes": "Vstavaný kľúč Google Gemini – „Vytvoriť cez AI“ a Scenár lite ho používajú predvolene (vlastný kľúč v Nastaveniach › AI má prednosť).",
+  "notes": "AI je teraz Google Gemini (vstavaný kľúč, model gemini-flash-latest): „Vytvoriť cez AI“, kontrola scenára, prevod dokumentu, vzor z archívu aj AI hľadanie v archíve. Bez limitu Groq na dĺžku textu. Groq ostáva, ak v Nastaveniach › AI zvolíte Groq.",
   "ios": {
     "version": "1.4.89",
     "build": 103,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Vstavaný kľúč Google Gemini – „Vytvoriť cez AI“ a Scenár lite ho používajú predvolene (vlastný kľúč v Nastaveniach › AI má prednosť)."
+    "notes": "AI je teraz Google Gemini (vstavaný kľúč, model gemini-flash-latest): „Vytvoriť cez AI“, kontrola scenára, prevod dokumentu, vzor z archívu aj AI hľadanie v archíve. Bez limitu Groq na dĺžku textu. Groq ostáva, ak v Nastaveniach › AI zvolíte Groq."
   }
 }

@@ -87,7 +87,7 @@ Odpovedz IBA JSON objektom: {"issues":[{"id":"id scény z {…} alebo prázdne",
     const ids = new Map(); for (const d of p.days) for (const b of d.blocks) ids.set(b.id, { d, b });
     return issues.slice(0, 40).map((x) => {
       const hit = ids.get(String(x.id || '').replace(/[{}]/g, ''));
-      return { level: /^(error|warn|info)$/.test(x.level) ? x.level : 'warn', msg: String(x.msg), day: hit ? hit.d.id : '', block: hit ? hit.b.id : '', where: hit ? `${hit.d.label} › ${hit.b.title}` : '', src: 'Groq' };
+      return { level: /^(error|warn|info)$/.test(x.level) ? x.level : 'warn', msg: String(x.msg), day: hit ? hit.d.id : '', block: hit ? hit.b.id : '', where: hit ? `${hit.d.label} › ${hit.b.title}` : '', src: backend ? 'AI' : 'Groq' };
     });
   }
   async function groqModels(key) {
@@ -98,8 +98,38 @@ Odpovedz IBA JSON objektom: {"issues":[{"id":"id scény z {…} alebo prázdne",
 
   // ---------- Groq: plain text answer, waits and retries when the free limit is hit ----------
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  // when the chosen AI (Nastavenia › AI) is Google Gemini, every text call of the checks / conversion / archive search goes there instead of Groq (big context, no free-tier token-per-minute wall)
+  let backend = null;
+  const setBackend = (b) => { backend = b && b.provider === 'gemini' && b.key ? { key: b.key, model: b.model || 'gemini-flash-latest' } : null; };
+  async function geminiText(b, system, user, opts) {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(b.model)}:generateContent?key=${encodeURIComponent(b.key)}`;
+    const body = { systemInstruction: { parts: [{ text: system }] }, contents: [{ role: 'user', parts: [{ text: user }] }], generationConfig: { temperature: 0.2, maxOutputTokens: Math.max(8192, (opts.max || 6000) * 4) } };
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const r = await Host.http({ url, method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      let j = null; try { j = JSON.parse(r.text); } catch (_) {}
+      if (r.status === 200 && j) {
+        const c = (j.candidates || [])[0], t = c && c.content ? (c.content.parts || []).filter((x) => !x.thought).map((x) => x.text || '').join('') : '';
+        if (t) return t;
+        throw new Error('Gemini nevrátil odpoveď' + (c && c.finishReason ? ' (' + c.finishReason + ')' : '') + '.');
+      }
+      const m = (j && j.error && j.error.message) || '';
+      if (r.status === 400 && /API key/i.test(m)) throw new Error('Gemini odmietol API kľúč – skontrolujte ho v Nastaveniach › AI.');
+      if (r.status === 401 || r.status === 403) throw new Error('Gemini odmietol API kľúč (' + r.status + ').');
+      if (r.status === 404) throw new Error('Gemini model „' + b.model + '“ neexistuje – v Nastaveniach › AI nechajte model prázdny.');
+      if (r.status === 429 || r.status >= 500) {
+        if (/per day|daily|exceeded your current quota/i.test(m) && attempt >= 1) throw new Error('Gemini: bezplatný limit je vyčerpaný – skúste neskôr.');
+        const w = /retry in ([\d.]+)s/i.exec(m), ms = w ? Number(w[1]) * 1000 + 500 : 8000 * (attempt + 1);
+        if (ms > 120000) throw new Error('Gemini: limit je vyčerpaný – skúste neskôr.');
+        if (opts.onWait) opts.onWait(Math.ceil(ms / 1000));
+        await sleep(ms); continue;
+      }
+      throw new Error(`Gemini chyba ${r.status}${m ? ': ' + m : ''}`);
+    }
+    throw new Error('Gemini neodpovedá – skúste o chvíľu.');
+  }
   async function groqText(key, model, system, user, opts) {
     opts = opts || {};
+    if (backend) return geminiText(backend, system, user, opts);
     if (!key) throw new Error('Chýba Groq API kľúč – zadajte ho v Nastaveniach.');
     const body = { model: model || DEFAULT_MODEL, temperature: 0.2, max_tokens: opts.max || 6000, messages: [{ role: 'system', content: system }, { role: 'user', content: user }] };
     for (let attempt = 0; attempt < 6; attempt++) {
@@ -177,5 +207,5 @@ Dostaneš časť dokumentu (scenár, podklady alebo poznámky). Prepíš ju do f
     const out = jsonOf(await groqText(key, model, sys, `OTÁZKA: ${query}\n\nEPIZÓDY:\n\n${list}`, { max: 1200, onWait: opts && opts.onWait }));
     return (out.hits || []).filter((x) => x && items[Number(x.n)]).map((x) => ({ item: items[Number(x.n)], why: String(x.why || '') }));
   }
-  root.RDAI = { groqAnnotate, groqArcSearch, CLAUDE_RULES, claudePrompt, importPrompt, refText, outline, groqCheck, groqModels, groqText, groqConvert, groqAdapt, DEFAULT_MODEL };
+  root.RDAI = { groqAnnotate, groqArcSearch, CLAUDE_RULES, claudePrompt, importPrompt, refText, outline, groqCheck, groqModels, groqText, groqConvert, groqAdapt, setBackend, DEFAULT_MODEL };
 })(typeof self !== 'undefined' ? self : this);
