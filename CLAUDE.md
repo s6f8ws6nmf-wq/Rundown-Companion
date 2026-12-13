@@ -241,3 +241,4 @@ macOS 11.7 Big Sur → Electron 32.3.3. iPhone/iPad iOS 16+, sideload cez Sidelo
   `web/presimport.js` (`RDPresImport.analyze`): opakujúci sa text = vodoznak/riadok nad názvom (`sub`), nadpis = najväčší riadok hore, postavy = fotka + meno pod ňou/vedľa (`splitName`: „Meno (52)“, „Meno, 52 rokov“, „Meno – rola“), bez fotiek = mená s vekom ako kotvy stĺpcov,
   údaje = „Štítok: hodnota“ alebo dva stĺpce (+ poznámka pod hodnotou); názov prezentácie/scenára = nadpis 1. strany. 2. prechod vykreslí strany, vyreže fotky a portréty (600 px) → `doc.people` (rovnaké meno doplní), `doc.venue`, snímky s `people` id.
   Testované na PDF exporte z appky a vlastnom „cudzom“ PDF – skutočnú prezentáciu agentúry som nevidel.
+- 1.4.78 Rola postavy pri importe prezentácie (`roleOf` v presimport.js): krátky riadok pod menom, prvá veta/úvod vety začínajúci pozíciou (ROLE_RE v prvých 2 slovách), inak nadpis strany s jednou postavou (nie „Postavy“) – na želanie, nie iba v popise.

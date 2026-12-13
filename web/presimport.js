@@ -8,7 +8,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   const PEOPLE_RE = /postav|účinkuj|ucinkuj|obsaden|personál|personal|zamestnan|majite|rodin|tím\b|team|ľudia|ludia|protagon|cast\b|kandid/i;
   const INFO_RE = /údaje|udaje|info|fakty|základn|zakladn|o podniku|parametr/i;
-  const ROLE_RE = /majite|spolumaj|konate|kuchár|kuchar|šéf|sef|čašn|casn|servír|servir|barman|recepčn|recepcn|manažér|manazer|manžel|manzel|partner|syn\b|dcér|dcer|otec|mama|matka|brat|sestra|zamestnan|pomocn|upratov|brigád|brigad|pekár|pekar|cukrár|cukrar|vedúc|veduc|prevádzk|prevadzk|someliér|hostiteľ|investor|nájomc|kamarát|priateľ|kolega|babka|dedo|teta|strýk|moderátor/i;
+  const ROLE_RE = /majite|spolumaj|konate|kuchár|kuchar|šéf|sef|čašn|casn|servír|servir|barman|recepčn|recepcn|manažér|manazer|manžel|manzel|partner|syn\b|dcér|dcer|otec|mama|matka|brat|sestra|zamestnan|pomocn|upratov|brigád|brigad|pekár|pekar|cukrár|cukrar|vedúc|veduc|someliér|hostiteľ|investor|nájomc|kamarát|priateľ|kolega|babka|dedo|teta|strýk|moderátor/i;
   const ABSENT_RE = /nebude\s+účinkovať|nebude\s+ucinkovat/i;
   const NAME_RE = /^[A-ZÁÄČĎÉÍĹĽŇÓÔŔŠŤÚÝŽ][\p{L}'’.-]*(?:\s+[A-ZÁÄČĎÉÍĹĽŇÓÔŔŠŤÚÝŽ][\p{L}'’.-]*){0,3}$/u;
   const clean = (s) => String(s || '').replace(/\s+/g, ' ').trim();
@@ -26,6 +26,21 @@
   }
   const ageIn = (s) => { const m = String(s).match(/\b(\d{1,2})\s*(?:rokov|roky|ročn\w*|r\.)/i); return m ? m[1] : ''; };
 
+  // rola (pozícia): krátky riadok pod menom, prvá veta popisu („Majiteľ a šéfkuchár. Reštauráciu…“) alebo nadpis strany s jednou postavou („Majiteľ“)
+  const GENERIC_RE = /postav|účinkuj|ucinkuj|obsaden|tím\b|team|ľudia|ludia|\bcast\b|kandid|protagon/i;
+  function roleOf(lines, title) {
+    if (!lines.length && !title) return '';
+    const l0 = lines[0] || '';
+    if (l0 && l0.length <= 45 && !/[.!?]$/.test(l0) && (ROLE_RE.test(l0) || lines.length > 1)) return lines.shift();
+    // the sentence/clause must START with a position („Majiteľ a šéfkuchár.“, „Šéfkuchár od roku 2019, …“) – not „Prevádzku vedie sama.“
+    const lead = (t) => ROLE_RE.test(t.split(/\s+/).slice(0, 2).join(' '));
+    const m = l0.match(/^(.{2,45}?)[.!;](?:\s+|$)(.*)$/s);
+    if (m && lead(m[1]) && m[1].split(/\s+/).length <= 6) { if (m[2].trim()) lines[0] = m[2].trim(); else lines.shift(); return m[1].trim(); }
+    const c = l0.match(/^([^,.;]{2,40}),/);
+    if (c && lead(c[1])) return c[1].trim();      // rola z úvodu vety, veta ostáva v popise
+    if (title && title.length <= 40 && ROLE_RE.test(title) && !GENERIC_RE.test(title)) return title.charAt(0) + title.slice(1).toLowerCase();
+    return '';
+  }
   // cells (pieces of text) → rows on one baseline
   function rowsOf(cells) {
     const cs = cells.slice().sort((a, b) => a.y - b.y || a.x0 - b.x0), rows = [];
@@ -82,7 +97,7 @@
         if (!best) continue;
         const { g, nm } = best, lines = g.slice(1).map((r) => r.t);
         let role = nm.rest, age = nm.age || '';
-        if (!role && lines.length && lines[0].length <= 45 && !/[.!?]$/.test(lines[0]) && (ROLE_RE.test(lines[0]) || lines.length > 1)) role = lines.shift();
+        if (!role) role = roleOf(lines, small.length === 1 ? title : '');
         if (!age) { const a = ageIn(role) || (lines[0] ? ageIn(lines[0]) : ''); if (a) age = a; }
         const absent = lines.some((l) => ABSENT_RE.test(l));
         ppl.push({ name: nm.name, age, role: clean(role).slice(0, 120), desc: lines.filter((l) => !ABSENT_RE.test(l)).join('\n'), absent, img: imgs.indexOf(b) });
@@ -104,7 +119,7 @@
           for (const a of anc) {
             const nm = splitName(a.t), lines = rowsOf(own.get(a)).map((r) => r.t);
             let role = nm.rest;
-            if (!role && lines.length && lines[0].length <= 45 && !/[.!?]$/.test(lines[0]) && (ROLE_RE.test(lines[0]) || lines.length > 1)) role = lines.shift();
+            if (!role) role = roleOf(lines, small.length === 1 ? title : '');
             ppl.push({ name: nm.name, age: nm.age || ageIn(role), role: clean(role).slice(0, 120), desc: lines.filter((l) => !ABSENT_RE.test(l)).join('\n'), absent: lines.some((l) => ABSENT_RE.test(l)), img: -1 });
             usedC.add(a); own.get(a).forEach((c) => usedC.add(c));
           }

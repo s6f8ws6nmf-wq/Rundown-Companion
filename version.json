@@ -1,10 +1,10 @@
 {
-  "version": "1.4.77",
-  "notes": "Import prezentácie z PDF ju naozaj prečíta: pomenuje ju podľa názvu na prvej strane, rozpozná postavy (fotka, meno, vek, rola, popis, „nebude účinkovať“) a uloží ich do Postáv, základné údaje do Údajov o podniku a snímky rozdelí na úvodnú, text, postavy, údaje a fotogalériu – všetko sa dá upravovať.",
+  "version": "1.4.78",
+  "notes": "Import prezentácie z PDF: pozícia postavy (majiteľ, kuchár…) sa vyplní aj z prvej vety popisu („Majiteľ a šéfkuchár. …“) alebo z nadpisu strany s jednou postavou („Majiteľka“).",
   "ios": {
-    "version": "1.4.77",
-    "build": 91,
+    "version": "1.4.78",
+    "build": 92,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Import prezentácie z PDF ju naozaj prečíta: pomenuje ju podľa názvu na prvej strane, rozpozná postavy (fotka, meno, vek, rola, popis, „nebude účinkovať“) a uloží ich do Postáv, základné údaje do Údajov o podniku a snímky rozdelí na úvodnú, text, postavy, údaje a fotogalériu – všetko sa dá upravovať."
+    "notes": "Import prezentácie z PDF: pozícia postavy (majiteľ, kuchár…) sa vyplní aj z prvej vety popisu („Majiteľ a šéfkuchár. …“) alebo z nadpisu strany s jednou postavou („Majiteľka“)."
   }
 }
