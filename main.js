@@ -540,6 +540,30 @@ ipcMain.handle('rd:libDelete', async (e, { name }) => {
   prefs.web = prefs.web || {}; prefs.web.libs = (prefs.web.libs || []).filter((x) => x.toLowerCase() !== n.toLowerCase()); savePrefs(); backupSoon(); buildMenu();
   return { ok: true, n: mine.length };
 });
+// library logo: saved as <knižnica>/logo.png (library.json) and copied into every scenario of the library (open windows get an event, closed files are rewritten)
+ipcMain.handle('rd:libLogo', (e, { name, logo, old }) => {
+  const n = safeName(name); if (!n) throw new Error('Chýba názov knižnice.');
+  const mm = /^data:image\/(png|jpe?g);base64,(.+)$/i.exec(String(logo || ''));
+  if (logo && !mm) throw new Error('Logo musí byť PNG alebo JPG.');
+  const d = libDirOf(n); fs.mkdirSync(d, { recursive: true });
+  const jf = path.join(d, 'library.json'), meta = readJson(jf);
+  for (const x of ['logo.png', 'logo.jpg']) { try { fs.unlinkSync(path.join(d, x)); } catch (_) {} }
+  if (mm) { meta.logo = 'logo.' + (mm[1].toLowerCase() === 'png' ? 'png' : 'jpg'); fs.writeFileSync(path.join(d, meta.logo), Buffer.from(mm[2], 'base64')); } else meta.logo = '';
+  if (!meta.format) Object.assign(meta, { format: 'rundown-companion-library', version: 1, name: n });
+  meta.m = Date.now(); writeJson(jf, meta);
+  let count = 0;
+  for (const it of showFiles(n)) {
+    try {
+      const open = [...wins.values()].find((st) => st.file && path.resolve(st.file) === path.resolve(it.file) && st.win && !st.win.isDestroyed());
+      if (open) { open.win.webContents.send('rd:event', 'libLogo', { show: n, logo: logo || '', old: old || '' }); count++; continue; }
+      const p = RD.normalize(fs.readFileSync(it.file, 'utf8'));
+      if (logo ? p.logo === logo : (!old || p.logo !== old)) continue;
+      p.logo = logo || ''; p.m = Date.now(); writeAtomic(it.file, RD.serialize(p)); count++;
+    } catch (_) {}
+  }
+  backupSoon(); buildMenu();
+  return { count };
+});
 ipcMain.handle('rd:libRename', (e, { from, to }) => {
   const a = safeName(from), b = safeName(to); if (!a || !b) throw new Error('Zadajte názov knižnice.');
   const root = projectsDir(); let n = 0;

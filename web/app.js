@@ -257,6 +257,7 @@
   }
   function setMod(k) {
     mod = k; keepMod();
+    if (k !== 'arc' && document.body.classList.contains('arc-on')) toggleArc(false);
     if (k === 'cast' && view !== 'people') return go('people');
     if (k === 'prod' && view !== 'dispo' && view !== 'lists') return go('dispo');
     if (k === 'scen' && modOf(view) !== 'scen') return go('all');
@@ -373,6 +374,7 @@
   function go(v, blockId) {
     if (view === 'all' && blockId && doc.days.some((d) => d.id === v)) v = 'all';     // the whole scenario stays, it just scrolls to the block
     view = v; document.body.classList.remove('side-open');
+    if (document.body.classList.contains('arc-on')) toggleArc(false);      // the full-screen archive does not stay over the page the user went to
     if (v !== 'projects' && modOf(v) !== mod) { mod = modOf(v); keepMod(); }
     render();
     if (blockId) setTimeout(() => { const el = document.querySelector(`.blk[data-id="${blockId}"]`); if (el) { el.scrollIntoView({ block: 'center' }); setActive(blockId); el.classList.add('flash'); } }, 30);
@@ -3134,7 +3136,33 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
   async function libSave() { libSet.m = Date.now(); try { if (Host.sharedWrite) await Host.sharedWrite({ name: SYS + 'kniznice.json', text: JSON.stringify(libSet, null, 1) }); } catch (_) {} }
   const libOf = (show) => libSet.libs[libKey(show)] || {};
   // the library decides the colours of every scenario in it
-  function applyLib(p) { const L = libOf(p.show); let ch = false; for (const [k] of LIBCOL) if (L[k] && p[k] !== L[k]) { p[k] = L[k]; ch = true; } return ch; }
+  function applyLib(p) { const L = libOf(p.show); let ch = false; for (const [k] of LIBCOL) if (L[k] && p[k] !== L[k]) { p[k] = L[k]; ch = true; } if (L.logo && p.logo !== L.logo) { p.logo = L.logo; ch = true; } return ch; }
+  // library logo: shrink the picture, remember it in the library settings and copy it into all scenarios of the library
+  const logoFromFile = async (f) => {
+    const img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = URL.createObjectURL(f); }).catch(() => null); if (!img) throw new Error('Obrázok sa nepodarilo načítať.');
+    const sc = Math.min(1, 256 / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width * sc); c.height = Math.round(img.height * sc);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); return c.toDataURL('image/png');
+  };
+  async function setLibLogo(nm, data) {
+    const old = libOf(nm).logo || '';
+    libSet.libs[libKey(nm)] = Object.assign({}, libOf(nm), { logo: data, m: Date.now() }); await libSave();
+    let n = 0; if (Host.libLogo) { try { n = (await Host.libLogo({ name: nm, logo: data, old })).count; } catch (e) { toast(e.message); } }
+    if (libKey(doc.show) === libKey(nm)) { if (data) { if (applyLib(doc)) { commit(doc); render(); } } else if (doc.logo === old) { doc.logo = ''; commit(doc); render(); } }
+    return n;
+  }
+  function logoRow(nm, after) {
+    const prev = h('div', { class: 'cph', style: 'width:80px;height:80px;background:#fff;display:flex;align-items:center;justify-content:center' });
+    const draw = () => { prev.innerHTML = ''; const lg = libOf(nm).logo; if (lg) prev.append(h('img', { src: lg, alt: '', style: 'max-width:100%;max-height:100%' })); else prev.append(h('small', {}, 'bez loga')); };
+    const inp = h('input', { type: 'file', accept: 'image/png,image/jpeg', hidden: true, onchange: async () => {
+      const f = inp.files[0]; inp.value = ''; if (!f) return;
+      try { const n = await setLibLogo(nm, await logoFromFile(f)); draw(); toast(`Logo knižnice ${nm} je uložené a skopírované do scenárov (${n}).`); if (after) after(); } catch (e) { toast(e.message); }
+    } });
+    draw();
+    return h('div', { class: 'lib-col', style: 'align-items:center;gap:10px' }, h('b', {}, 'Logo'), prev,
+      h('button', { type: 'button', onclick: () => inp.click() }, ico('photo', 'Vybrať logo')),
+      h('button', { type: 'button', onclick: async () => { if (!libOf(nm).logo) return; const n = await setLibLogo(nm, ''); draw(); toast(`Logo je odstránené (${n} scenárov).`); if (after) after(); } }, 'Odstrániť'),
+      inp, h('small', { class: 'note-s' }, 'Skopíruje sa do všetkých scenárov knižnice.'));
+  }
   function swatches(cur, set) {
     const wrap = h('div', { class: 'colors' });
     const draw = () => {
@@ -3168,11 +3196,11 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
         h('label', { class: 'chk', style: 'margin-top:8px;display:block' }, crew, ' Načítať adresár štábu'),
         h('label', { class: 'note-s', style: 'display:block;margin-top:8px' }, 'Logo relácie (nepovinné)'), h('div', {}, logoPrev, h('button', { type: 'button', onclick: () => logoIn.click() }, ico('photo', 'Vybrať logo')), logoIn)) : null,
       h('p', { class: 'note-s' }, 'Farby platia pre všetky scenáre tejto knižnice – hlavička scenára, dispozície a castingové prezentácie (PDF aj appka).'),
-      rows,
+      rows, isNew ? null : logoRow(show),
       h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: async () => {
         const nm = (isNew ? name.value : show).trim().toUpperCase(); if (!nm) { name.focus(); return; }
         try { if (isNew && Host.libCreate) await Host.libCreate({ name: nm, color: L.color || '', logo: logoData, stars: stars.value, crew: crew.checked }); } catch (e) { toast(e.message); return; }
-        libSet.libs[libKey(nm)] = Object.assign({}, L, { m: Date.now() }); await libSave();
+        libSet.libs[libKey(nm)] = Object.assign({}, L, logoData ? { logo: logoData } : {}, { m: Date.now() }); await libSave();
         if (libKey(doc.show) === libKey(nm) && applyLib(doc)) { commit(doc); render(); }
         closeDialog(); toast(isNew ? `Knižnica ${nm} je založená.` : 'Nastavenia knižnice sú uložené.'); if (onDone) onDone(nm);
       } }, isNew ? 'Založiť knižnicu' : 'Uložiť'), h('button', { onclick: closeDialog }, 'Zrušiť'))));
@@ -3192,6 +3220,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
             libSet.libs[libKey(nm)] = Object.assign({}, libOf(nm), { [k]: c, m: Date.now() }); await libSave();
             if (cur && applyLib(doc)) { commit(doc); render(); } else toast(`${nm}: farba uložená.`);
           }))),
+          logoRow(nm, () => { libRefresh().then(draw); }),
           Host.libRename ? h('div', { class: 'btns' }, h('button', { onclick: async () => {
             const r = await ask('Premenovať knižnicu', [{ label: 'Nový názov relácie', value: nm }]); if (!r || !r[0].trim()) return;
             const to = r[0].trim().toUpperCase();
@@ -5024,6 +5053,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     addScene: () => { const d = curDay() || doc.days[0]; go(d.id); insertBlock(d, d.blocks.length, 'scene'); } };
   Host.on('menu', (name) => { if (CMD[name]) CMD[name](); });
   // the same file changed on another device (iCloud) – merge, newer block wins
+  Host.on('libLogo', (r) => { if (!r || libKey(doc.show) !== libKey(r.show)) return; if (r.logo) doc.logo = r.logo; else if (doc.logo === r.old) doc.logo = ''; else return; commit(doc); render(); });
   Host.on('setShow', (show) => { if (!show) return; doc.show = show; commit(doc); rememberShow && rememberShow(show); render(); });
   Host.on('external', (text) => {
     try { const other = RD.normalize(text); if (other.id !== doc.id) return; doc = RD.merge(doc, other); lastSnap = JSON.stringify(doc); render(); toast('Načítané zmeny z iného zariadenia.'); }
@@ -5086,7 +5116,6 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     try { const t = await Host.prefGet({ key: 'start' }); if (t) prefs.start = t; } catch (_) {}
     try { const t = await Host.prefGet({ key: 'startMod' }); if (t && MODS.some((m) => m[0] === t)) { prefs.startMod = t; mod = t; keepMod(); } } catch (_) {}
     try { const c = await Host.prefGet({ key: 'blockColors' }); if (c) { prefs.blockColors = c; applyBlockColors(c); } } catch (_) {}
-    try { if (localStorage.getItem('rd.arcOn') && innerWidth > 1100) toggleArc(true); } catch (_) {}
     try { const n = await Host.prefGet({ key: 'nc' }); if (n && n.server) ncAcc = { server: n.server, user: n.user || '', key: n.key || '' }; } catch (_) {}
     let data = null;
     try { data = await Host.load(); } catch (e) { toast('Načítanie zlyhalo: ' + e.message); }
