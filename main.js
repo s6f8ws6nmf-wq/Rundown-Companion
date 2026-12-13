@@ -1425,7 +1425,7 @@ const ncRemoteRoot = () => { const r0 = String((((prefs.web || {}).ncSync || {})
 function ncClient() {
   const list = ncClientCfg(); if (!list) return { found: false };
   const root = ncRemoteRoot(), host = (() => { try { return new URL(((prefs.web || {}).nc || {}).server || '').host.toLowerCase(); } catch (_) { return ''; } })();
-  let hit = null;
+  let hit = null, badLocal = '';
   for (const x of list) {
     if (String(x.paused) === 'true') continue;
     let h2 = ''; try { h2 = new URL(x.url || '').host.toLowerCase(); } catch (_) {}
@@ -1433,9 +1433,12 @@ function ncClient() {
     const tp = '/' + String(x.targetPath || '/').split('/').filter(Boolean).join('/');
     if (!(root === tp || tp === '/' || root.startsWith(tp + '/'))) continue;
     const local = path.join(x.localPath, ...root.slice(tp === '/' ? 0 : tp.length).split('/').filter(Boolean));
+    // the folder of another macOS / Windows account (or a disk that is gone) cannot be written from here → not usable, say so instead of offering it
+    let up = local; while (up && !fs.existsSync(up) && path.dirname(up) !== up) up = path.dirname(up);
+    try { fs.accessSync(up, fs.constants.W_OK); } catch (_) { badLocal = badLocal || local; continue; }
     hit = { local, vfs: !!x.vfs || (!!x.virtualFilesMode && x.virtualFilesMode !== 'off') }; break;
   }
-  if (!hit) return { found: true, local: '' };
+  if (!hit) return { found: true, local: '', bad: badLocal };
   return { found: true, local: hit.local, exists: fs.existsSync(hit.local), vfs: hit.vfs, using: storage() === 'ncapp', same: path.resolve(projectsDir()) === path.resolve(hit.local), appSync: syncOn() };
 }
 ipcMain.handle('rd:ncClient', () => ncClient());

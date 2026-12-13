@@ -3989,7 +3989,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     const drawLibs = () => {
       libs.innerHTML = '';
       for (const l of tree) libs.append(h('button', { class: 'sv' + (l.name === presSel ? ' on' : ''), onclick: () => { presSel = l.name; drawLibs(); drawFiles(); } },
-        l.meta && l.meta.logo ? h('img', { src: l.meta.logo, alt: '' }) : h('i', { class: 'lsd', style: `background:${(l.meta && l.meta.color) || '#888'}` }), h('span', {}, l.name), h('small', {}, String(all.filter((c) => c.show === l.name).length))));
+        l.meta && l.meta.logo ? h('img', { src: l.meta.logo, alt: '' }) : h('i', { class: 'lsd', style: `background:${(l.meta && l.meta.color) || '#888'}` }), h('span', { class: 'lib-n' }, l.name), h('small', {}, String(all.filter((c) => c.show === l.name).length))));
       icons(libs);
     };
     async function openOne(c) {
@@ -4871,6 +4871,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
         h('p', { class: 'note-s' }, 'Kde sú knižnice, scenáre, archív a adresáre. Vyberte hlavné úložisko – druhý cloud je záloha a appka drží v oboch vždy rovnaké súbory (zmeny z ktorejkoľvek strany sa zlúčia, nič sa nestratí).'), seg,
         nca.local && nca.appSync && !nca.using ? h('p', { class: 'err', style: 'margin-top:8px' }, `Pozor: priečinok RUNDOWN APPS synchronizuje aj aplikácia Nextcloud (${nca.local}). Dve synchronizácie naraz si prekážajú – vyberte „Aplikácia Nextcloud“.`) : '',
         i.storage === 'ncapp' && nca.vfs ? h('p', { class: 'err', style: 'margin-top:8px' }, 'Aplikácia Nextcloud má zapnuté virtuálne súbory – scenáre, ktoré nie sú stiahnuté, appka nevidí. V aplikácii Nextcloud nastavte pre priečinok RUNDOWN APPS „Vždy dostupné v tomto zariadení“.') : '',
+        nca.bad && !nca.local ? h('p', { class: 'note-s', style: 'margin-top:8px' }, `Aplikácia Nextcloud má priečinok RUNDOWN APPS v inom používateľskom účte (${nca.bad}) – z tohto účtu doň nejde zapisovať, preto sa možnosť „Aplikácia Nextcloud“ neponúka. Synchronizácia appky (Nextcloud appka sama) funguje bez nej.`) : '',
         i.storage === 'ncapp' && nca.found && !nca.local ? h('p', { class: 'err', style: 'margin-top:8px' }, 'Aplikácia Nextcloud teraz priečinok RUNDOWN APPS nesynchronizuje (je pozastavená alebo odhlásená).') : '',
         h('p', { class: 'note-s', style: 'margin-top:8px' }, i.storage === 'ncapp' ? 'Hlavné: priečinok aplikácie Nextcloud – synchronizuje ho iba aplikácia Nextcloud (rýchlo, presuny posiela ako presuny), Rundown Companion sám nesynchronizuje. Odkazy, podklady a online dispozície cez prihlásenie v karte Nextcloud fungujú ďalej.'
           : i.storage === 'icloud' ? 'Hlavné: iCloud Drive (priečinok Rundown Companion). Záloha: Nextcloud – appka sama synchronizuje každú minútu a po uložení.'
