@@ -3656,11 +3656,19 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       if (sc >= 0.5 && sc > bs) { best = x; bi = i; bs = sc; }
     });
     const n = parseInt(it.season, 10), byNum = n ? L.find((q) => q.num === n) : null;
+    const en = parseInt(it.episode, 10);
+    if (byNum && en && byNum.eps[en - 1]) return { s: byNum, i: en - 1 };      // S and E are set → exactly that line of the list
     if (byNum) return { s: byNum, i: best === byNum ? bi : -1 };
     if (best) return { s: best, i: bi };
     return { s: L.reduce((a, b) => (b.num > a.num ? b : a)), i: -1 };
   }
   const seasonOf = (it) => epMatch(it).s;
+  // S and E assigned (in the scenario or by hand) → the name exactly as written in Série a roky (archív): „Názov (Miesto)“; '' when not assigned / not in the list
+  function listTitle(it) {
+    const o = arcOver[it.id] || {};
+    if (!(o.s && o.e) && !(parseInt(it.season, 10) && parseInt(it.episode, 10))) return '';
+    const m = epMatch(it); return m.s && m.i >= 0 ? m.s.eps[m.i] || '' : '';
+  }
   // a file name / imported title made readable: NANOZE_Penzion_Carlos_20261205_1548.pdf → Penzion Carlos
   const cleanName = (x) => String(x || '').replace(/\.(rundown|pdf|docx|pages|txt)$/i, '').replace(/^NANOZE[_\s-]*/i, '').replace(/[_\s-]*\d{8}([_\s-]*\d{4,6})?$/, '').replace(/_+/g, ' ').replace(/\s+(sc[eé]n[aá]r|scenario|final|fin[aá]l|v\d+|verzia\s*\d*)$/i, '').trim();
   // the real episode name (from the list of episodes, else the scenario title – never the file name) + (S01E03)
@@ -4232,7 +4240,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
         files.append(h('div', { class: 'arc-chips' }, h('button', { type: 'button', class: arcLibs.size ? '' : 'on', onclick: () => { arcLibs.clear(); drawFiles(); } }, 'Všetky knižnice'),
           names.map((n) => h('button', { type: 'button', class: arcLibs.has(n) ? 'on' : '', onclick: () => { if (arcLibs.has(n)) arcLibs.delete(n); else arcLibs.add(n); drawFiles(); } }, n))));
       }
-      const shown = l.files.filter((it) => (!l.archive || !arcLibs.size || arcLibs.has(safeLib(it.show))) && (!projQuery || f([it.title, it.name, it.ep].join(' ')).includes(f(projQuery))));
+      const shown = l.files.filter((it) => (!l.archive || !arcLibs.size || arcLibs.has(safeLib(it.show))) && (!projQuery || f([it.title, it.name, it.ep, listTitle(it)].join(' ')).includes(f(projQuery))));
       const sk = projSort.k, dir = projSort.desc ? -1 : 1;
       const epN = (it) => (Number(it.season) || 0) * 1000 + (Number(it.episode) || 0);
       shown.sort((a, b) => dir * (sk === 'name' ? String(a.title || a.name).localeCompare(String(b.title || b.name), 'sk', { numeric: true })
@@ -4241,7 +4249,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       for (const it of shown) files.append(h('div', { class: 'proj-card' + (it.current ? ' cur' : ''), onclick: () => openScenario(it),
         draggable: !l.archive && Host.scenarioSetShow ? 'true' : null, ondragstart: (e) => { dragIt = it; e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', it.title || it.name); } catch (_) {} }, ondragend: () => { dragIt = null; } },
         h('div', { class: 'pc-ep' }, it.id ? epCodeChip(it, it.ep || '', () => drawFiles(), 'pc') : (it.ep || '')),
-        h('div', { class: 'pc-t' }, h('b', {}, it.title || it.name), h('small', {}, `${it.days} dní · ${it.scenes} scén · ${new Date(it.mtime).toLocaleDateString('sk-SK')}${it.logs ? ' · logy z výroby' : ''}`), it.path && Host.libReveal ? h('span', { class: 'pc-path', title: it.path }, it.path) : null),
+        h('div', { class: 'pc-t' }, h('b', {}, listTitle(it) || it.title || it.name), h('small', {}, `${it.days} dní · ${it.scenes} scén · ${new Date(it.mtime).toLocaleDateString('sk-SK')}${it.logs ? ' · logy z výroby' : ''}`), it.path && Host.libReveal ? h('span', { class: 'pc-path', title: it.path }, it.path) : null),
         it.path && Host.libReveal ? h('button', { class: 'ib pc-arc', title: 'Ukázať súbor na disku – tam ho môžete upraviť alebo zmazať', onclick: (e) => { e.stopPropagation(); Host.libReveal({ path: it.path }); } }, ico('folder')) : '',
         it.current ? h('span', { class: 'arc-log', style: 'background:var(--acc)' }, 'otvorený') : h('button', { onclick: (e) => { e.stopPropagation(); openScenario(it); } }, 'Otvoriť'),
         !l.archive && Host.scenarioSetShow ? h('button', { class: 'ib pc-arc', title: 'Presunúť do inej knižnice (relácie) – dá sa aj potiahnuť kartu na knižnicu vľavo', onclick: (e) => { e.stopPropagation(); moveDlg(it, l); } }, ico('move')) : '',
@@ -4270,7 +4278,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       try { const x = await Host.libRename({ from: l.name, to }); libSel = to; toast(`Knižnica ${l.name} → ${to} (${x.count} scenárov).`); setTimeout(load, 900); } catch (e) { toast(e.message); }
     };
     const load = async () => {
-      try { tree = await Host.libTree(); } catch (e) { files.append(h('p', { class: 'err' }, e.message)); return; }
+      try { await seasonsLoad(); tree = await Host.libTree(); } catch (e) { files.append(h('p', { class: 'err' }, e.message)); return; }
       const same = tree.find((x) => x.name.toLowerCase() === String(libSel || '').toLowerCase());
       if (same) libSel = same.name;        // the same library (also when written with other letters) – the view does not jump
       else libSel = (tree.find((x) => x.name.toLowerCase() === String(doc.show || '').toLowerCase()) || tree[0] || {}).name || '';
