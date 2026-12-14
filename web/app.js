@@ -257,7 +257,7 @@
     const cur = actLib(), m = (libMetas[cur.toLowerCase()] || {}).meta || {};
     box.innerHTML = '';
     box.append(h('button', { title: 'Knižnica (relácia) – určuje, v čom pracujete. Kliknite pre zmenu.', onclick: openLibPop },
-      m.logo ? h('img', { src: m.logo, alt: '' }) : h('i', { class: 'lsi', style: `color:${m.color || RD.themeColor(doc)}` }, ico('library')), h('span', {}, cur || 'Knižnica'), ico('down')));
+      libLogo(cur, m) ? h('img', { src: libLogo(cur, m), alt: '' }) : h('i', { class: 'lsi', style: `color:${m.color || RD.themeColor(doc)}` }, ico('library')), h('span', {}, cur || 'Knižnica'), ico('down')));
     icons(box);
   }
   async function openLibPop() {
@@ -268,7 +268,7 @@
     const away = (e) => { if (!pop.contains(e.target) && !btn.contains(e.target)) close(); };
     const cur = actLib().toLowerCase();
     for (const l of Object.values(libMetas)) pop.append(h('button', { class: l.name.toLowerCase() === cur ? 'on' : '', onclick: () => { close(); switchLib(l.name); } },
-      l.meta && l.meta.logo ? h('img', { src: l.meta.logo, alt: '' }) : h('i', { class: 'lsd', style: `background:${(l.meta && l.meta.color) || '#888'}` }), `${l.name} (${l.files.length})`));
+      libLogo(l.name, l.meta) ? h('img', { src: libLogo(l.name, l.meta), alt: '' }) : h('i', { class: 'lsd', style: `background:${(l.meta && l.meta.color) || '#888'}` }), `${l.name} (${l.files.length})`));
     const curLib = actLib();
     pop.append(h('hr'), curLib ? h('button', { onclick: () => { close(); newScenario(curLib); } }, ico('plus', `Nový scenár v ${curLib}`)) : null,
       h('button', { onclick: () => { close(); openLibSettings('', (nm) => { libRefresh(); switchLib(nm); }); } }, ico('plus', 'Nová knižnica…')),
@@ -3530,6 +3530,8 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
   async function libLoad() { try { const v = JSON.parse((await sharedGet(SYS + 'kniznice.json')) || 'null'); if (v && v.libs) libSet = v; } catch (_) {} return libSet; }
   async function libSave() { libSet.m = Date.now(); try { if (Host.sharedWrite) await Host.sharedWrite({ name: SYS + 'kniznice.json', text: JSON.stringify(libSet, null, 1) }); } catch (_) {} }
   const libOf = (show) => libSet.libs[libKey(show)] || {};
+  // logo of a library: from its folder (library.json), otherwise from the settings (the file may be missing on this device after a sync / backup clean-up)
+  const libLogo = (name, meta) => (meta && meta.logo) || (libOf(name).logo || '');
   // the library decides the colours of every scenario in it
   function applyLib(p) { const L = libOf(p.show); let ch = false; for (const [k] of LIBCOL) if (L[k] && p[k] !== L[k]) { p[k] = L[k]; ch = true; } if (L.logo && p.logo !== L.logo) { p.logo = L.logo; ch = true; } return ch; }
   // logo cropping (scenario and library): a rectangle over the picture – drag it, pull its corners, or draw a new one outside it;
@@ -4546,7 +4548,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
         ondragleave: (e) => e.currentTarget.classList.remove('drop-on'),
         ondrop: (e) => { e.preventDefault(); e.currentTarget.classList.remove('drop-on'); const d = dragAny; dragAny = null; if (d && d.kind === 'pres') moveTo(d.c, l.name); },
         onclick: async () => { presSel = l.name; drawLibs(); drawFiles(); await switchLib(l.name); } },
-        l.meta && l.meta.logo ? h('img', { src: l.meta.logo, alt: '' }) : h('i', { class: 'lsd', style: `background:${(l.meta && l.meta.color) || '#888'}` }), h('span', { class: 'lib-n' }, l.name), h('small', {}, String(all.filter((c) => c.show === l.name).length))));
+        libLogo(l.name, l.meta) ? h('img', { src: libLogo(l.name, l.meta), alt: '' }) : h('i', { class: 'lsd', style: `background:${(l.meta && l.meta.color) || '#888'}` }), h('span', { class: 'lib-n' }, l.name), h('small', {}, String(all.filter((c) => c.show === l.name).length))));
       icons(libs);
     };
     const moveTo = async (c, show) => {

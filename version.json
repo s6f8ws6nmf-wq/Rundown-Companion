@@ -1,10 +1,10 @@
 {
-  "version": "1.4.98",
-  "notes": "Horná lišta: rovnaká výška všetkých tlačidiel. Späť/Dopredu prepínajú aj medzi prehliadačom knižníc a otvoreným scenárom. Tlačidlá hlavičky knižnice sú v jednom riadku (na úzkom okne iba ikony).",
+  "version": "1.4.99",
+  "notes": "Logo knižnice sa zobrazí aj vtedy, keď chýba súbor loga v priečinku knižnice (berie sa z Nastavení). Späť/Dopredu medzi prehliadačom a scenárom, rovnaká výška tlačidiel hore, tlačidlá knižnice v jednom riadku.",
   "ios": {
-    "version": "1.4.98",
-    "build": 112,
+    "version": "1.4.99",
+    "build": 113,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Horná lišta: rovnaká výška všetkých tlačidiel. Späť/Dopredu prepínajú aj medzi prehliadačom knižníc a otvoreným scenárom. Tlačidlá hlavičky knižnice sú v jednom riadku (na úzkom okne iba ikony)."
+    "notes": "Logo knižnice sa zobrazí aj vtedy, keď chýba súbor loga v priečinku knižnice (berie sa z Nastavení). Späť/Dopredu medzi prehliadačom a scenárom, rovnaká výška tlačidiel hore, tlačidlá knižnice v jednom riadku."
   }
 }
