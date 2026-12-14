@@ -133,7 +133,7 @@ macOS 11.7 Big Sur → Electron 32.3.3. iPhone/iPad iOS 16+, sideload cez Sidelo
 - Koniec dňa v scenári: rovnaké menu ako plávajúce „+“ (`insLine(d, n, true)`, trieda `.ins-end`, stále viditeľné) – farby tlačidiel podľa Farieb blokov (`.ins-tmz/band/note/dot/pred`).
 - Úložisko knižníc (Mac/Windows): pref `storage` 'icloud' | 'nextcloud' (`storageCard`, ipc `rd:storageSet`, kopíruje chýbajúce súbory ako `setProjDir`). Druhý cloud = ZÁLOHA, vždy rovnaké súbory:
   icloud = projectsDir iCloud/Rundown Companion + sync.js do Nextcloudu (ak je prihlásenie); nextcloud = lokálny priečinok mimo iCloudu (`ncLocal`) + sync.js
-  + `mirror.js` (obojsmerné zrkadlo projectsDir ⇄ iCloud/Rundown Companion, rovnaké pravidlá ako sync.js, `mergeText` zo sync.js, stav `userData/icloud-mirror-state.json`,
+  + `mirror.js` (OD 1.5.0 JEDNOSMERNÉ podľa existencie: hlavné úložisko rozhoduje, záloha sa prispôsobí – pozri 1.5.0 nižšie; `mergeText` zo sync.js, stav `userData/icloud-mirror-state.json`,
   zmazané → `userData/iCloud-kos`). Spúšťa sa pri štarte, každú minútu, po uložení (`backupSoon`), po stiahnutí z Nextcloudu. ipc `rd:backupNow/backupStatus`. '' = ako predtým.
   sync.js synchronizuje aj `serie.json` (novší `m` vyhráva).
 - Archivovanie: ipc `rd:archiveMove` → `<projekty>/Archív/<RELÁCIA>/` (aj otvorený scenár – `moveScenario` prepne `st.file`), `rd:archiveRestore` späť do knižnice;
@@ -273,3 +273,13 @@ macOS 11.7 Big Sur → Electron 32.3.3. iPhone/iPad iOS 16+, sideload cez Sidelo
 - 1.4.98: Späť/Dopredu zapisuje históriu aj pri otvorení scenára (`start()` volá `navPush`) a pri návrate na stránku iného scenára ho otvorí. Hlavička knižnice (`.proj-libh`) je v jednom riadku; container query v `.proj-right` skryje popisky tlačidiel.
 
 - 1.4.99: `libLogo(name, meta)` – logo knižnice sa berie z library.json, inak z Nastavení (`kniznice.json`), aby po strate `logo.png` v priečinku knižnice nezmizlo z prepínača.
+
+- 1.5.0 ZÁLOHA PREROBENÁ (príčina „scenáre sa po každom štarte pridávajú / knižnica sa vracia“): mirror.js bol symetrický – zmena zálohy (`rd:backupSet`) alebo úložiska vynulovala stav
+  a CELÝ starý obsah iCloud zálohy (zmazané epizódy, staré knižnice HOTEL SOS…, staré cesty premenovaných priečinkov) sa skopíroval späť do Nextcloudu; poistka `noDel` („Naraz chýba N súborov“)
+  navyše držala zmazané súbory v iCloude navždy. Teraz: A (hlavné) = jediný zdroj pravdy o existencii. Nové/zmenené v A → B; chýba v B → doplní sa; zmazané/presunuté v A → preč z B
+  (`iCloud-kos/<čas>/<cesta>` v userData); iba v B: scenár s id, ktoré už je v A (`idOf` = id zo začiatku súboru, cache) → novší obsah sa zlúči (`fold`) a kópia z B preč; nový scenár z B
+  (mtime > `state._since[key]` = kedy záloha začala) → do A; staršie (starý obsah zálohy) → preč z B. Zmena iba v B (iPhone) pri súbore, ktorý je v A → do A; obe → mergeText (rôzne id = A vyhrá).
+  Mtime-only zmena v iCloude (rovnaká veľkosť) nie je úprava. Kľúče ciest NFC (Nextcloud/iCloud píšu Ž rozložene). Prázdne priečinky v B, ktoré nie sú v A, sa zmažú (inak iPhone ukazuje staré knižnice).
+  A prázdne/menej ako polovica scenárov B → záloha čaká (hlásenie), „Zosúladiť zálohu“ (`now(true)`) poistku obíde. V A sa zálohou NIKDY nič nemaže.
+  main.js: `goneOf(paths)` + `told(gone)` – `renameScenarioFolder`, `libRename` a `castingDelete` hlásia staré cesty sync.js/mirror.js (`dropped`). Prehliadač knižníc: `.dup-bar` (rovnaké id vo viacerých súboroch → „Zlúčiť duplicity“ = `openTidy`).
+  Test: `mt2.js`/`mt3.js` v scratchpade (simulácia) + Electron s prefs {storage:'ncapp', ncAppDir, backup:{kind:'local', dir}}.

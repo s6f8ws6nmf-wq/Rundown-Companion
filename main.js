@@ -545,8 +545,8 @@ ipcMain.handle('rd:castingMove', async (e, { path: f, show }) => {
 });
 ipcMain.handle('rd:castingDelete', async (e, { path: f }) => {
   if (!inProjects(f) || !/\.presentation\.json$/i.test(f) || !fs.existsSync(f)) throw new Error('Prezentácia sa nenašla.');
-  try { await shell.trashItem(path.resolve(f)); } catch (_) { fs.unlinkSync(f); }
-  backupSoon(); return true;
+  await syncSafe([path.resolve(f)], async () => { try { await shell.trashItem(path.resolve(f)); } catch (_) { fs.unlinkSync(f); } });
+  return true;
 });
 ipcMain.handle('rd:castingList', (e, { show }) => {
   const d = path.join(libDirOf(show), 'CASTING'); let out = [];
@@ -625,7 +625,7 @@ ipcMain.handle('rd:libRename', (e, { from, to }) => {
     setShowOf(f, b); n++;
   }
   prefs.web = prefs.web || {}; prefs.web.libs = [...new Set((prefs.web.libs || []).map((x) => x.toLowerCase() === a.toLowerCase() ? b : x))]; savePrefs();
-  if (a.toLowerCase() !== b.toLowerCase()) for (const base of [libRoot(), path.join(root, L_CREW), path.join(root, L_STARS)]) { try { const s1 = path.join(base, a), s2 = path.join(base, b); if (fs.existsSync(s1) && !fs.existsSync(s2)) fs.renameSync(s1, s2); } catch (_) {} }
+  if (a.toLowerCase() !== b.toLowerCase()) for (const base of [libRoot(), path.join(root, L_CREW), path.join(root, L_STARS)]) { try { const s1 = path.join(base, a), s2 = path.join(base, b); if (fs.existsSync(s1) && !fs.existsSync(s2)) { const g = goneOf([s1]); fs.renameSync(s1, s2); told(g); } } catch (_) {} }
   // the address book of the show goes along (only when the new name is free)
   for (const base of [path.join(root, ADDRD), root]) { const s1 = path.join(base, a), s2 = path.join(base, b); try { if (a.toLowerCase() !== b.toLowerCase() && fs.existsSync(path.join(s1, 'adresar.json')) && !fs.existsSync(s2)) fs.renameSync(s1, s2); } catch (_) {} }
   buildMenu(); return { count: n };
@@ -845,8 +845,8 @@ function renameScenarioFolder(st, title) {
     if (!want || path.basename(dir) === want) return;
     if (fs.readdirSync(dir).some((n) => /\.rundown$/i.test(n) && path.join(dir, n) !== st.file)) return;
     const to = path.join(path.dirname(dir), want); if (fs.existsSync(to)) return;
-    const from = st.file;
-    unwatch(st); fs.renameSync(dir, to);
+    const from = st.file, gone = goneOf([dir]);
+    unwatch(st); fs.renameSync(dir, to); told(gone);
     let f = path.join(to, path.basename(from));
     try { const base = RD.fileBase(RD.normalize(fs.readFileSync(f, 'utf8'))).replace(/_\d{8}_\d{4}$/, ''); if (base && base + '.rundown' !== path.basename(f)) { const nf = uniqueFile(to, base, '.rundown'); fs.renameSync(f, nf); try { fs.renameSync(f + '.bak', nf + '.bak'); } catch (_) {} f = nf; } } catch (_) {}
     st.file = f; st.lastWrite = Date.now(); watch(st); setRep(st.win, f); addRecent(f); if (shareSrv) shareSrv.moved(from, f);
@@ -1390,6 +1390,14 @@ async function tidyProjects(dry) {
   if (S) S.now();
   return { done, errors };
 }
+// the files under these paths (relative to the projects folder) – taken BEFORE a rename, then told to the sync and the backup with `told`
+function goneOf(paths) {
+  const root = projectsDir(), gone = [];
+  const walk = (p) => { try { const st = fs.statSync(p); if (st.isDirectory()) { for (const n of fs.readdirSync(p)) walk(path.join(p, n)); } else gone.push(path.relative(root, p).split(path.sep).join('/')); } catch (_) {} };
+  for (const p of paths) walk(p);
+  return gone;
+}
+function told(gone) { if (!gone.length) return; try { getSync().dropped(gone); getMirror().dropped(gone); } catch (_) {} backupSoon(); }
 // a move / delete of scenarios: the sync and the backup are paused and told the old paths (they would bring the old copies back)
 async function syncSafe(paths, fn) {
   const root = projectsDir(), gone = [];

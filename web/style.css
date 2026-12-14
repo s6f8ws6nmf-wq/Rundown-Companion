@@ -1088,3 +1088,6 @@ body.dragcard .ldrop{border-color:var(--acc)}
   .proj-libh button span{gap:0!important}
   .proj-libh button svg{font-size:initial}
 }
+.dup-bar{display:flex;align-items:center;gap:10px;margin:0 0 12px;padding:10px 12px;border:1px solid #E0A030;background:rgba(224,160,48,.12);border-radius:12px;font-size:13px}
+.dup-bar span{flex:1}
+.dup-bar button{flex:none;white-space:nowrap}

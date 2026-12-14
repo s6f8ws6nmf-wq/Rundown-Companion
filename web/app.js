@@ -4755,7 +4755,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       if (!got.length) { toast('Pustite súbory .rundown alebo .bak (alebo priečinok s nimi).'); return; }
       importScenarios(() => { load(); }, got);
     });
-    const libs = h('div', { class: 'proj-libs' }), files = h('div', { class: 'proj-files' });
+    const libs = h('div', { class: 'proj-libs' }), files = h('div', { class: 'proj-files' }), dupBox = h('div', {});
     const q = h('input', { type: 'search', placeholder: 'Hľadať scenár…', value: projQuery, oninput: (e) => { projQuery = e.target.value; drawFiles(); } });
     // sort: by date (last change), name, episode – ascending / descending (remembered)
     const sortBox = h('div', { class: 'seg proj-sort' });
@@ -4773,6 +4773,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
         h('button', { onclick: () => Host.libReveal({}) }, ico('folder', 'Vo Finderi')),
         Host.tidyProjects ? h('button', { title: 'Zlúči duplicitné scenáre a každý scenár uloží do priečinka jeho knižnice (najprv ukáže zoznam, čo sa stane)', onclick: () => openTidy() }, ico('refresh', 'Upratať knižnice')) : null,
         h('button', { class: 'ib', title: 'Obnoviť – načítať knižnice a scenáre znova (napr. po zmene v inom zariadení)', onclick: () => { load(); toast('Knižnice sú obnovené.'); } }, ico('refresh')))),
+      dupBox,
       h('div', { class: 'proj-wrap' }, libs, h('div', { class: 'proj-right' }, h('div', { class: 'proj-tools' }, h('div', { class: 'proj-search' }, q, sortBox)), files)));
     let tree = [];
     const f = (x) => String(x || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
@@ -4877,6 +4878,13 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       const same = tree.find((x) => x.name.toLowerCase() === String(libSel || '').toLowerCase());
       if (same) libSel = same.name;        // the same library (also when written with other letters) – the view does not jump
       else libSel = (tree.find((x) => x.name.toLowerCase() === String(doc.show || '').toLowerCase()) || tree[0] || {}).name || '';
+      // the same scenario (same id) in several files = duplicates (old copies from a backup / sync) → offer to merge them
+      const ids = new Map(); for (const l of tree) for (const it of l.files || []) if (it.id) ids.set(it.id, (ids.get(it.id) || 0) + 1);
+      const dupN = [...ids.values()].filter((n) => n > 1), extra = dupN.reduce((a, n) => a + n - 1, 0);
+      dupBox.innerHTML = '';
+      if (extra && Host.tidyProjects) dupBox.append(h('div', { class: 'dup-bar' }, ico('copy'), h('span', {}, `${dupN.length} ${dupN.length === 1 ? 'scenár je' : dupN.length < 5 ? 'scenáre sú' : 'scenárov je'} v knižniciach viackrát (${extra} ${extra === 1 ? 'kópia navyše' : extra < 5 ? 'kópie navyše' : 'kópií navyše'}). Zlúčia sa do najnovšej, ostatné pôjdu do Koša.`),
+        h('button', { class: 'pri', onclick: () => openTidy() }, ico('refresh', 'Zlúčiť duplicity'))));
+      icons(dupBox);
       drawLibs(); drawFiles();
     };
     load();
@@ -5534,7 +5542,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
         bst.textContent = parts.join(' ');
       };
       card.append(h('h3', {}, 'Úložisko knižníc'),
-        h('p', { class: 'note-s' }, 'Kde sú knižnice, scenáre, archív a adresáre. Vyberte hlavné úložisko – druhý cloud je záloha a appka drží v oboch vždy rovnaké súbory (zmeny z ktorejkoľvek strany sa zlúčia, nič sa nestratí).'), seg,
+        h('p', { class: 'note-s' }, 'Kde sú knižnice, scenáre, archív a adresáre. Vyberte hlavné úložisko – druhý cloud je záloha. O tom, ktoré scenáre a knižnice existujú, rozhoduje iba hlavné úložisko; záloha sa mu prispôsobí a nič z nej sa doň nevracia (úpravy a nové scenáre z iPhonu sa prenesú).'), seg,
         nca.local && nca.appSync && !nca.using ? h('p', { class: 'err', style: 'margin-top:8px' }, `Pozor: priečinok RUNDOWN APPS synchronizuje aj aplikácia Nextcloud (${nca.local}). Dve synchronizácie naraz si prekážajú – vyberte „Aplikácia Nextcloud“.`) : '',
         i.storage === 'ncapp' && nca.vfs ? h('p', { class: 'err', style: 'margin-top:8px' }, 'Aplikácia Nextcloud má zapnuté virtuálne súbory – scenáre, ktoré nie sú stiahnuté, appka nevidí. V aplikácii Nextcloud nastavte pre priečinok RUNDOWN APPS „Vždy dostupné v tomto zariadení“.') : '',
         nca.bad && !nca.local ? h('p', { class: 'note-s', style: 'margin-top:8px' }, `Aplikácia Nextcloud má priečinok RUNDOWN APPS v inom používateľskom účte (${nca.bad}) – z tohto účtu doň nejde zapisovať, preto sa možnosť „Aplikácia Nextcloud“ neponúka. Synchronizácia appky (Nextcloud appka sama) funguje bez nej.`) : '',
@@ -5547,7 +5555,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
         (i.storage === 'nextcloud' || i.storage === 'ncapp') && Host.backupSet ? h('div', { class: 'bk' }, h('b', {}, 'Záloha (mimo Nextcloudu)'), (() => {
           const bseg = h('div', { class: 'seg' }), cur = bk.kind || 'icloud';
           for (const [v, n] of [['icloud', 'iCloud'], ['local', 'Lokálny priečinok'], ['off', 'Vypnutá']]) bseg.append(h('button', { class: cur === v ? 'on' : '', onclick: async () => { try { await Host.backupSet({ kind: v }); toast('Záloha: ' + n + '.'); openSettings(); } catch (e) { toast(ipcErr(e)); } } }, n));
-          return bseg; })(), bk.kind === 'local' && bk.path ? h('code', {}, bk.path) : null, h('p', { class: 'note-s' }, 'Záloha je zrkadlo hlavného úložiska. V prehliadačoch knižníc a archívu sa nezobrazuje.')) : null,
+          return bseg; })(), bk.kind === 'local' && bk.path ? h('code', {}, bk.path) : null, h('p', { class: 'note-s' }, 'Záloha je kópia hlavného úložiska: čo v hlavnom zmažete, premenujete alebo presuniete, zmizne aj zo zálohy (do koša zálohy v počítači). Staré súbory zo zálohy sa do hlavného úložiska nikdy nevracajú. V prehliadačoch knižníc a archívu sa nezobrazuje.')) : null,
         i.storage && Host.backupNow ? h('div', { class: 'btns', style: 'margin-top:8px' }, h('button', { onclick: async (e) => { const btn = e.currentTarget; btn.disabled = true; bst.textContent = 'Zálohujem…'; try { showSt(Object.assign(await Host.backupNow(), await Host.backupStatus().then((x) => ({ icloud: x.icloud, nc: x.nc })))); } catch (er) { bst.textContent = ipcErr(er); } btn.disabled = false; } }, ico('import', 'Zálohovať teraz')),
           h('button', { title: 'Záloha sa prispôsobí hlavnému úložisku: čo tam nie je, sa zo zálohy zmaže (do Koša zálohy), čo v zálohe chýba, sa doplní. V hlavnom úložisku sa nič nemaže.', onclick: async (e) => { if (!confirm('Zosúladiť zálohu s hlavným úložiskom?\n\nSúbory, ktoré v hlavnom úložisku (Nextcloud) nie sú, sa zmažú zo zálohy. V hlavnom úložisku sa nič nezmaže.')) return; const btn = e.currentTarget; btn.disabled = true; bst.textContent = 'Zosúlaďujem…'; try { showSt(Object.assign(await Host.backupNow({ force: true }), await Host.backupStatus().then((x) => ({ icloud: x.icloud, nc: x.nc })))); toast('Záloha je zosúladená.'); } catch (er) { bst.textContent = ipcErr(er); } btn.disabled = false; } }, ico('refresh', 'Zosúladiť zálohu'))) : null,
         bst);
