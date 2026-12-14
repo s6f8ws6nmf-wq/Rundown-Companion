@@ -265,3 +265,5 @@ macOS 11.7 Big Sur → Electron 32.3.3. iPhone/iPad iOS 16+, sideload cez Sidelo
 - 1.4.94: Archív dispozícií je aj v bočnom menu modulu Produkcia. Tlačidlá Späť/Dopredu v hornej lište (`nav`, `navPush`, `navStep` v app.js; história sa plní v `go()`, záznamy iného scenára sa preskakujú).
 
 - 1.4.95: Výber viacerých scenárov v prehliadači knižníc (`sel` Map vo `viewProjects`, lišta `.proj-sel`, `bulk(act)`: trash / arc / move / restore).
+
+- 1.4.96: mirror.js – súbor, ktorý v hlavnom úložisku zmizol, sa z iCloud zálohy už nekopíruje späť, ak iCloud zmenil len čas úpravy (rovnaká veľkosť); `now(true)` = „Zosúladiť zálohu“ (záloha sa prispôsobí hlavnému úložisku, v hlavnom sa nič nemaže; zmazané ide do `iCloud-kos` v userData).

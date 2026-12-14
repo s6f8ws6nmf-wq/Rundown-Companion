@@ -39,7 +39,7 @@ function createMirror({ getDirs, stateFile, trashDir, writeAtomic, mergeText, on
     if (onWrite) onWrite(f); return sig(f);
   };
   const trash = (f) => { fs.mkdirSync(trashDir, { recursive: true }); fs.renameSync(f, path.join(trashDir, Date.now() + '_' + path.basename(f))); };
-  function run() {
+  function run(force) {
     const d = getDirs(); if (!d) { emit({ state: 'off' }); return status; }
     const key = d.a + '|' + d.b, st = state[key] = state[key] || {};
     fs.mkdirSync(d.a, { recursive: true }); fs.mkdirSync(d.b, { recursive: true });
@@ -48,7 +48,7 @@ function createMirror({ getDirs, stateFile, trashDir, writeAtomic, mergeText, on
     const ph = new Set([...(A.ph || []), ...(B.ph || [])]);
     // many files missing on one side at once (iCloud not downloaded, a folder moved by hand…) → nothing is deleted (see sync.js)
     const delCand = [...new Set([...A.keys(), ...B.keys()])].filter((rel) => !drop[rel] && !ph.has(rel) && st[rel] && ((A.has(rel) && !B.has(rel) && A.get(rel).sig === st[rel].a) || (B.has(rel) && !A.has(rel) && B.get(rel).sig === st[rel].b)));
-    const noDel = delCand.length > Math.max(5, Math.round(Object.keys(st).length * 0.2));
+    const noDel = !force && delCand.length > Math.max(5, Math.round(Object.keys(st).length * 0.2));      // force = „zosúladiť zálohu“: hlavné úložisko (A) je pravda – záloha sa mu prispôsobí, v A sa nič nemaže
     let held = 0;
     for (const rel of new Set([...A.keys(), ...B.keys()])) {
       try {
@@ -67,12 +67,15 @@ function createMirror({ getDirs, stateFile, trashDir, writeAtomic, mergeText, on
           if (m == null) { cnt.err.push(rel + ': dva rôzne scenáre s rovnakým menom'); continue; }
           st[rel] = { a: put(a.file, m), b: put(b.file, m) }; cnt.merged++;
         } else if (a) {
+          if (S && !ach && force) { st[rel] = { a: a.sig, b: put(path.join(d.b, ...rel.split('/')), read(a.file, rel)) }; cnt.copied++; continue; }      // missing in the backup → backup is filled up again
           if (S && !ach && noDel) { held++; continue; }
           if (S && !ach) { trash(a.file); delete st[rel]; cnt.del++; continue; }        // deleted in the other folder
           st[rel] = { a: a.sig, b: put(path.join(d.b, ...rel.split('/')), read(a.file, rel)) }; cnt.copied++;
         } else if (b) {
-          if (S && !bch && noDel) { held++; continue; }
-          if (S && !bch) { trash(b.file); delete st[rel]; cnt.del++; continue; }
+          // a file the main folder already knew and no longer has = deleted there. iCloud only touches the modification time (the size is the same) → it is NOT a change, so the file is never copied back
+          const bch2 = bch && !(S && S.b && String(S.b).split(':')[1] === String(b.sig).split(':')[1]);
+          if (S && !bch2 && noDel) { held++; continue; }
+          if (S && !bch2) { trash(b.file); delete st[rel]; cnt.del++; continue; }
           st[rel] = { a: put(path.join(d.a, ...rel.split('/')), read(b.file, rel)), b: b.sig }; cnt.copied++;
         }
       } catch (e) { cnt.err.push(rel + ': ' + e.message); }
@@ -86,7 +89,7 @@ function createMirror({ getDirs, stateFile, trashDir, writeAtomic, mergeText, on
   }
   let timer = null;
   let paused = false;
-  const now = () => { if (paused) return status; try { return run(); } catch (e) { emit({ state: 'error', at: Date.now(), msg: e.message }); return status; } };
+  const now = (force) => { if (paused) return status; try { return run(force === true); } catch (e) { emit({ state: 'error', at: Date.now(), msg: e.message }); return status; } };
   const soon = (ms) => { clearTimeout(timer); timer = setTimeout(now, ms == null ? 3000 : ms); };
   const dropped = (rels) => { const d = state._drop = state._drop || {}; for (const r of rels) d[r] = Date.now(); saveState(); };
   return { now, soon, status: () => status, reset: () => { const d = state._drop; state = d ? { _drop: d } : {}; saveState(); }, pause: () => { paused = true; clearTimeout(timer); }, resume: () => { paused = false; }, dropped };

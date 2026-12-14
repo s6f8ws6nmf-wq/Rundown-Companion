@@ -1607,7 +1607,7 @@ ipcMain.handle('rd:helpAction', (e, { what }) => {
 });
 ipcMain.handle('rd:syncNow', () => getSync().now());
 ipcMain.handle('rd:ncClean', async (e, { dry }) => { const items = await getSync().clean(Object.assign({ root: '/' + ROOT_NAME }, prefs.web && prefs.web.ncSync), !!dry); return { items }; });
-ipcMain.handle('rd:backupNow', async () => ({ mirror: mirrorOn() ? getMirror().now() : null, sync: syncOn() ? await getSync().now() : null }));
+ipcMain.handle('rd:backupNow', async (e, a) => ({ mirror: mirrorOn() ? getMirror().now(!!(a && a.force)) : null, sync: syncOn() ? await getSync().now() : null }));
 ipcMain.handle('rd:backupStatus', () => ({ mirror: mirrorOn() ? getMirror().status() : null, sync: syncOn() ? getSync().status() : null, icloud: fs.existsSync(ICLOUD), nc: !!(prefs.web && prefs.web.nc && prefs.web.nc.user), backup: Object.assign(backupConf(), { path: backupDir() }) }));
 // miesto zálohy (pri Nextcloude ako hlavnom úložisku): iCloud, lokálny priečinok alebo vypnutá. Stav zrkadla sa vynuluje – nový cieľ sa najprv iba dopĺňa, nič sa nemaže.
 ipcMain.handle('rd:backupSet', async (e, { kind }) => {
