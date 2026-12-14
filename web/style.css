@@ -1064,3 +1064,9 @@ body.dragcard .ldrop{border-color:var(--acc)}
 #navBack,#navFwd{flex:none}
 #navBack:disabled,#navFwd:disabled{opacity:.3;cursor:default}
 @media (max-width:480px){ #navFwd{display:none} }
+.proj-sel{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 8px;padding:6px 10px;border-radius:10px;font-size:13px}
+.proj-sel.on{background:var(--acc-t,rgba(120,120,255,.15));border:1px solid var(--acc)}
+.proj-sel label{display:flex;align-items:center;gap:6px;cursor:pointer}
+.proj-sel .psb{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
+.pc-chk{flex:none;width:18px;height:18px;margin:0;cursor:pointer}
+.proj-card.picked{border-color:var(--acc);background:var(--acc-t,rgba(120,120,255,.1))}

@@ -263,3 +263,5 @@ macOS 11.7 Big Sur → Electron 32.3.3. iPhone/iPad iOS 16+, sideload cez Sidelo
 - 1.4.93: Vyhľadávanie je aktívne aj bez otvoreného scenára (`noscen` ho už nezosvetľuje ani neblokuje).
 
 - 1.4.94: Archív dispozícií je aj v bočnom menu modulu Produkcia. Tlačidlá Späť/Dopredu v hornej lište (`nav`, `navPush`, `navStep` v app.js; história sa plní v `go()`, záznamy iného scenára sa preskakujú).
+
+- 1.4.95: Výber viacerých scenárov v prehliadači knižníc (`sel` Map vo `viewProjects`, lišta `.proj-sel`, `bulk(act)`: trash / arc / move / restore).

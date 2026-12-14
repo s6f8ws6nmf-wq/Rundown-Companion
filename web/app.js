@@ -4796,8 +4796,20 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       shown.sort((a, b) => dir * (sk === 'name' ? String(a.title || a.name).localeCompare(String(b.title || b.name), 'sk', { numeric: true })
         : sk === 'ep' ? (epN(a) - epN(b)) || String(a.title || a.name).localeCompare(String(b.title || b.name), 'sk') : (a.mtime - b.mtime)));
       if (!shown.length) files.append(h('div', { class: 'empty' }, l.files.length ? 'Nič sa nenašlo.' : 'Knižnica je prázdna – založte nový scenár.'));
-      for (const it of shown) files.append(h('div', { class: 'proj-card' + (it.current ? ' cur' : ''), onclick: () => openScenario(it),
+      for (const k of [...sel.keys()]) if (!l.files.some((x) => x.path === k)) sel.delete(k);
+      if (shown.length > 1 || sel.size) {
+        const bar = h('div', { class: 'proj-sel' + (sel.size ? ' on' : '') },
+          h('label', {}, h('input', { type: 'checkbox', checked: sel.size > 0 && shown.every((x) => sel.has(x.path)), onchange: (e) => { if (e.target.checked) for (const x of shown) { if (x.path) sel.set(x.path, x); } else sel.clear(); drawFiles(); } }), sel.size ? `Vybrané: ${sel.size}` : 'Vybrať viac'),
+          sel.size ? h('span', { class: 'psb' },
+            l.archive ? (Host.archiveRestore ? h('button', { onclick: () => bulk('restore') }, ico('up', 'Vrátiť z archívu')) : null)
+              : [Host.scenarioSetShow ? h('button', { onclick: () => bulk('move') }, ico('move', 'Presunúť')) : null, Host.archiveMove ? h('button', { onclick: () => bulk('arc') }, ico('archive', 'Archivovať')) : null],
+            Host.trashScenario ? h('button', { class: 'pc-del', onclick: () => bulk('trash') }, ico('trash', 'Vymazať')) : null,
+            h('button', { onclick: () => { sel.clear(); drawFiles(); } }, 'Zrušiť výber')) : null);
+        files.append(bar);
+      }
+      for (const it of shown) files.append(h('div', { class: 'proj-card' + (it.current ? ' cur' : '') + (sel.has(it.path) ? ' picked' : ''), onclick: () => openScenario(it),
         draggable: !l.archive && Host.scenarioSetShow ? 'true' : null, ondragstart: (e) => { dragIt = it; e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', it.title || it.name); } catch (_) {} }, ondragend: () => { dragIt = null; } },
+        it.path ? h('input', { type: 'checkbox', class: 'pc-chk', title: 'Označiť – potom naraz vymazať, presunúť alebo archivovať', checked: sel.has(it.path), onclick: (e) => e.stopPropagation(), onchange: (e) => { if (e.target.checked) sel.set(it.path, it); else sel.delete(it.path); drawFiles(); } }) : '',
         h('div', { class: 'pc-ep' }, it.id ? epCodeChip(it, it.ep || '', () => drawFiles(), 'pc') : (it.ep || '')),
         h('div', { class: 'pc-t' }, h('b', {}, listTitle(it) || it.title || it.name), h('small', {}, `${it.days} dní · ${it.scenes} scén · ${new Date(it.mtime).toLocaleDateString('sk-SK')}${it.logs ? ' · logy z výroby' : ''}`), it.path && Host.libReveal ? h('span', { class: 'pc-path', title: it.path }, it.path) : null),
         it.path && Host.libReveal ? h('button', { class: 'ib pc-arc', title: 'Ukázať súbor na disku – tam ho môžete upraviť alebo zmazať', onclick: (e) => { e.stopPropagation(); Host.libReveal({ path: it.path }); } }, ico('folder')) : '',
@@ -4810,6 +4822,28 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       icons(files);
     };
     let dragIt = null;
+    const sel = new Map();      // multi-select: path → scenario of the library on the screen
+    const bulk = async (act) => {
+      const items = [...sel.values()].filter((x) => x.path); if (!items.length) return;
+      const l = tree.find((x) => x.name === libSel) || {};
+      const run = async (fn, doneTxt) => {
+        let ok = 0; const bad = [];
+        for (const it of items) { try { if (it.current) { bad.push((it.title || it.name) + ' (je otvorený)'); continue; } await fn(it); ok++; } catch (e) { bad.push((it.title || it.name) + ': ' + e.message); } }
+        sel.clear(); arcItems = null; toast(`${doneTxt}: ${ok} z ${items.length}.` + (bad.length ? ' Nepodarilo sa: ' + bad.slice(0, 3).join('; ') : '')); await load();
+      };
+      if (act === 'trash') dialog('Vymazať vybrané scenáre?', h('div', {}, h('p', {}, `${items.length} scenárov sa presunie do Koša${WIN ? '' : ' na Macu'} (s Nextcloudom sa zmažú aj tam). Otvorený scenár sa preskočí.`),
+        h('ul', { class: 'note-s' }, items.slice(0, 12).map((it) => h('li', {}, it.title || it.name)), items.length > 12 ? h('li', {}, `… a ďalších ${items.length - 12}`) : null),
+        h('div', { class: 'btns' }, h('button', { class: 'pri danger', onclick: () => { closeDialog(); run((it) => Host.trashScenario({ path: it.path }), 'Vymazané'); } }, ico('trash', 'Vymazať')), h('button', { onclick: closeDialog }, 'Zrušiť'))));
+      else if (act === 'arc') run(async (it) => { try { await archiveDispo(RD.normalize(await Host.archiveRead({ path: it.path })), true); } catch (_) {} await Host.archiveMove({ path: it.path }); }, 'Archivované');
+      else if (act === 'move') {
+        const others = tree.filter((x) => !x.archive && x.name !== l.name), inp = h('input', { placeholder: 'alebo nová knižnica – názov relácie' });
+        const go2 = (show) => { closeDialog(); run((it) => Host.scenarioSetShow({ path: it.path, show }), 'Presunuté do ' + show); };
+        dialog('Presunúť do knižnice', h('div', {}, h('p', { class: 'note-s' }, `${items.length} scenárov – kam?`),
+          h('div', { class: 'mv-libs' }, others.map((x) => h('button', { onclick: () => go2(x.name) }, ico('archive', x.name)))),
+          h('div', { class: 'row' }, inp, h('button', { class: 'pri', onclick: () => { const v = inp.value.trim().toUpperCase(); if (v) go2(v); } }, 'Presunúť'))));
+        icons($('dlgBody'));
+      } else if (act === 'restore') run((it) => Host.archiveRestore({ path: it.path }), 'Vrátené z archívu');
+    };
     const moveTo = async (it, show) => {
       if (!show || show.toLowerCase() === String(it.show || '').toLowerCase()) return;
       try { await Host.scenarioSetShow({ path: it.path, show }); toast(`„${it.title || it.name}“ je v knižnici ${show}.`); setTimeout(load, it.current ? 900 : 100); } catch (e) { toast(e.message); }   /* the view stays in the library where the user is */

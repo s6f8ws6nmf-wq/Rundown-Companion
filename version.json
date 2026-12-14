@@ -1,10 +1,10 @@
 {
-  "version": "1.4.94",
-  "notes": "Hore pribudli tlačidlá Späť a Dopredu – vrátia vás na stránky, na ktorých ste boli. Archív dispozícií je aj v module Produkcia.",
+  "version": "1.4.95",
+  "notes": "V zozname scenárov sa dá označiť viac scenárov naraz a naraz ich vymazať, presunúť do inej knižnice alebo archivovať.",
   "ios": {
-    "version": "1.4.94",
-    "build": 108,
+    "version": "1.4.95",
+    "build": 109,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Hore pribudli tlačidlá Späť a Dopredu – vrátia vás na stránky, na ktorých ste boli. Archív dispozícií je aj v module Produkcia."
+    "notes": "V zozname scenárov sa dá označiť viac scenárov naraz a naraz ich vymazať, presunúť do inej knižnice alebo archivovať."
   }
 }
