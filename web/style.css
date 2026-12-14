@@ -1070,3 +1070,12 @@ body.dragcard .ldrop{border-color:var(--acc)}
 .proj-sel .psb{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
 .pc-chk{flex:none;width:18px;height:18px;margin:0;cursor:pointer}
 .proj-card.picked{border-color:var(--acc);background:var(--acc-t,rgba(120,120,255,.1))}
+/* horná lišta: všetky ovládacie prvky (knižnica, moduly, hľadanie, tlačidlá, šípky) majú rovnakú výšku */
+@media (min-width:761px){
+  #libsw>button{height:38px;box-sizing:border-box;padding-top:0;padding-bottom:0}
+  #mods{height:38px;box-sizing:border-box;align-items:stretch}
+  #top #mods button{padding-top:0;padding-bottom:0}
+  #top .acts>button,#top .acts .io button{height:38px;box-sizing:border-box;padding-top:0;padding-bottom:0}
+  #top #findWrap{height:38px;box-sizing:border-box}#top #findIn{height:36px}
+  #top #navBack,#top #navFwd{height:38px;width:34px;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:10px}
+}

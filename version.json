@@ -1,10 +1,10 @@
 {
-  "version": "1.4.96",
-  "notes": "Oprava zálohy do iCloudu: zmazané scenáre sa už nevracajú späť. Nové tlačidlo „Zosúladiť zálohu“ v Nastaveniach › Súbory a cloud.",
+  "version": "1.4.97",
+  "notes": "Horná lišta: všetky tlačidlá, výber knižnice, moduly a hľadanie majú rovnakú výšku.",
   "ios": {
-    "version": "1.4.96",
-    "build": 110,
+    "version": "1.4.97",
+    "build": 111,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Oprava zálohy do iCloudu: zmazané scenáre sa už nevracajú späť. Nové tlačidlo „Zosúladiť zálohu“ v Nastaveniach › Súbory a cloud."
+    "notes": "Horná lišta: všetky tlačidlá, výber knižnice, moduly a hľadanie majú rovnakú výšku."
   }
 }

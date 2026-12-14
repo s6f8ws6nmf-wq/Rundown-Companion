@@ -267,3 +267,5 @@ macOS 11.7 Big Sur → Electron 32.3.3. iPhone/iPad iOS 16+, sideload cez Sidelo
 - 1.4.95: Výber viacerých scenárov v prehliadači knižníc (`sel` Map vo `viewProjects`, lišta `.proj-sel`, `bulk(act)`: trash / arc / move / restore).
 
 - 1.4.96: mirror.js – súbor, ktorý v hlavnom úložisku zmizol, sa z iCloud zálohy už nekopíruje späť, ak iCloud zmenil len čas úpravy (rovnaká veľkosť); `now(true)` = „Zosúladiť zálohu“ (záloha sa prispôsobí hlavnému úložisku, v hlavnom sa nič nemaže; zmazané ide do `iCloud-kos` v userData).
+
+- 1.4.97: Horná lišta na šírke > 760 px: všetky prvky (#libsw, #mods, #findWrap, tlačidlá, šípky Späť/Dopredu) majú výšku 38 px (blok na konci style.css).
