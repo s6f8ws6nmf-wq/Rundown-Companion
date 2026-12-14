@@ -283,3 +283,6 @@ macOS 11.7 Big Sur → Electron 32.3.3. iPhone/iPad iOS 16+, sideload cez Sidelo
   A prázdne/menej ako polovica scenárov B → záloha čaká (hlásenie), „Zosúladiť zálohu“ (`now(true)`) poistku obíde. V A sa zálohou NIKDY nič nemaže.
   main.js: `goneOf(paths)` + `told(gone)` – `renameScenarioFolder`, `libRename` a `castingDelete` hlásia staré cesty sync.js/mirror.js (`dropped`). Prehliadač knižníc: `.dup-bar` (rovnaké id vo viacerých súboroch → „Zlúčiť duplicity“ = `openTidy`).
   Test: `mt2.js`/`mt3.js` v scratchpade (simulácia) + Electron s prefs {storage:'ncapp', ncAppDir, backup:{kind:'local', dir}}.
+
+- 1.5.1: Horná lišta (> 760 px) má výšku 32 px (bloky na konci style.css), ikony v tlačidlách vycentrované (`i` inline-flex, line-height 0); `#mods` container query (≤ 340 px) skryje popisky modulov.
+  Prehliadač knižníc: `.page.proj` container – hlavička `.arc-head` v jednom riadku (≤ 1180 px bez popisu, ≤ 980 px tlačidlá iba ikony), karta `.proj-card` nowrap (≤ 620 px skryje `.pc-open` a `.pc-path`), ikona `tidy` (metla).

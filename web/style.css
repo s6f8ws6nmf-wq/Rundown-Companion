@@ -1070,14 +1070,17 @@ body.dragcard .ldrop{border-color:var(--acc)}
 .proj-sel .psb{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
 .pc-chk{flex:none;width:18px;height:18px;margin:0;cursor:pointer}
 .proj-card.picked{border-color:var(--acc);background:var(--acc-t,rgba(120,120,255,.1))}
-/* horná lišta: všetky ovládacie prvky (knižnica, moduly, hľadanie, tlačidlá, šípky) majú rovnakú výšku */
+/* horná lišta: všetky ovládacie prvky (knižnica, moduly, hľadanie, tlačidlá, šípky) majú rovnakú výšku 32 px, ikony presne v strede */
 @media (min-width:761px){
-  #libsw>button{height:38px;box-sizing:border-box;padding-top:0;padding-bottom:0}
-  #mods{height:38px;box-sizing:border-box;align-items:stretch}
-  #top #mods button{padding-top:0;padding-bottom:0}
-  #top .acts>button,#top .acts .io button{height:38px;box-sizing:border-box;padding-top:0;padding-bottom:0}
-  #top #findWrap{height:38px;box-sizing:border-box}#top #findIn{height:36px}
-  #top #navBack,#top #navFwd{height:38px;width:34px;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:10px}
+  #libsw>button{height:32px;box-sizing:border-box;padding-top:0;padding-bottom:0}
+  #libsw>button img{width:20px;height:20px}
+  #mods{height:32px;box-sizing:border-box;align-items:stretch;padding:2px}
+  #top #mods button{padding-top:0;padding-bottom:0;font-size:13.5px}
+  #top .acts>button,#top .acts .io button{height:32px;min-width:32px;box-sizing:border-box;padding:0 8px;justify-content:center}
+  #top #findWrap{height:32px;box-sizing:border-box}#top #findIn{height:30px}
+  #top #findWrap>button{width:28px;height:28px}
+  #top #navBack,#top #navFwd{height:32px;width:32px;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:9px}
+  #top button i,#libsw>button i,#mods button i{display:inline-flex;align-items:center;justify-content:center;line-height:0}
 }
 /* hlavička knižnice: všetky tlačidlá v jednom riadku; keď sa nezmestia s popiskami, ostanú samé ikony (popisok je v tooltipe) */
 .proj-right{container-type:inline-size;min-width:0}
@@ -1091,3 +1094,26 @@ body.dragcard .ldrop{border-color:var(--acc)}
 .dup-bar{display:flex;align-items:center;gap:10px;margin:0 0 12px;padding:10px 12px;border:1px solid #E0A030;background:rgba(224,160,48,.12);border-radius:12px;font-size:13px}
 .dup-bar span{flex:1}
 .dup-bar button{flex:none;white-space:nowrap}
+
+/* Projekty: tlačidlá hlavičky v jednom riadku (na úzkom okne iba ikony), karta scenára v jednom riadku */
+.page.proj{container-type:inline-size}
+.page.proj>.arc-head{flex-wrap:nowrap;align-items:center}
+.page.proj>.arc-head>div:first-child{min-width:0;flex:1 1 auto}
+.page.proj>.arc-head>.btns{flex-wrap:nowrap;flex:none}
+.page.proj>.arc-head>.btns>button{white-space:nowrap}
+.page.proj>.arc-head>.btns>button i{display:inline-flex;line-height:0}
+@container (max-width: 1180px){ .page.proj>.arc-head>div:first-child .note-s{display:none} }
+@container (max-width: 980px){ .page.proj>.arc-head>.btns>button{font-size:0;gap:0;padding-left:9px;padding-right:9px} .page.proj>.arc-head>.btns>button span{gap:0!important} }
+.proj-card{flex-wrap:nowrap!important;gap:8px}
+.proj-card .pc-t{flex:1 1 auto!important;min-width:60px}
+.proj-card>button,.proj-card>.ib{height:30px;box-sizing:border-box;padding-top:0;padding-bottom:0;justify-content:center}
+.proj-card>.ib{width:30px;padding:0}
+.proj-card button i{display:inline-flex;line-height:0}
+@container (max-width: 620px){ .proj-card .pc-open{display:none} .proj-card .pc-path{display:none} }
+#top #mods button{min-width:0;overflow:hidden}
+#top #mods button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.proj-card .pc-t small{white-space:nowrap}
+@media (min-width:761px){
+  #mods{container-type:inline-size}
+  @container (max-width: 340px){ #top #mods button span{display:none} #top #mods button{padding-left:6px;padding-right:6px} }
+}

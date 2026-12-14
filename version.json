@@ -1,10 +1,10 @@
 {
-  "version": "1.5.0",
-  "notes": "Nová záloha: o tom, ktoré scenáre a knižnice existujú, rozhoduje iba hlavné úložisko (Nextcloud) – staré scenáre, zmazané epizódy a staré knižnice z iCloud zálohy sa už nevracajú a nevznikajú duplicity. Prehliadač knižníc upozorní na duplicity a zlúči ich jedným tlačidlom.",
+  "version": "1.5.1",
+  "notes": "Nižšie tlačidlá v hornej lište s vycentrovanými ikonami; hlavička knižnice aj karty scenárov v prehliadači knižníc sú v jednom riadku (pri užšom okne iba ikony).",
   "ios": {
-    "version": "1.5.0",
-    "build": 114,
+    "version": "1.5.1",
+    "build": 115,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Nová záloha: o tom, ktoré scenáre a knižnice existujú, rozhoduje iba hlavné úložisko (Nextcloud) – staré scenáre, zmazané epizódy a staré knižnice z iCloud zálohy sa už nevracajú a nevznikajú duplicity. Prehliadač knižníc upozorní na duplicity a zlúči ich jedným tlačidlom."
+    "notes": "Nižšie tlačidlá v hornej lište s vycentrovanými ikonami; hlavička knižnice aj karty scenárov v prehliadači knižníc sú v jednom riadku (pri užšom okne iba ikony)."
   }
 }
