@@ -1117,3 +1117,22 @@ body.dragcard .ldrop{border-color:var(--acc)}
   #mods{container-type:inline-size}
   @container (max-width: 340px){ #top #mods button span{display:none} #top #mods button{padding-left:6px;padding-right:6px} }
 }
+/* šípky Späť/Dopredu úzke a spojené → miesto pre celý názov knižnice; moduly sa zmenšia skôr ako názov knižnice */
+@media (min-width:761px){
+  #top #navBack,#top #navFwd{width:22px;min-width:22px;border-radius:7px}
+  #top #navFwd{margin-left:-9px}
+  #top #navBack svg,#top #navFwd svg{width:16px;height:16px}
+  #libsw{flex:0 1 auto;min-width:64px;margin-left:0}
+  #libsw>button{max-width:320px;min-width:0;width:100%}
+  #libsw>button span{display:inline;min-width:0}
+  #libsw>button>i{flex:none}
+  #libsep{margin:0 1px}
+  #mods{min-width:126px}
+  #saveState{flex:none}
+  #top .acts{flex:none}
+}
+@media (min-width:761px) and (max-width:1180px){ #top #findWrap{width:170px} }
+@media (min-width:761px) and (max-width:940px){ #top #findWrap{width:130px} }
+#libsw>button img{flex:none}
+@media (min-width:761px) and (max-width:1180px){ #saveState{font-size:0;gap:0} }
+@media (min-width:761px) and (max-width:940px){ #top .acts .io button span{display:none} #top .acts .io button{width:32px} }

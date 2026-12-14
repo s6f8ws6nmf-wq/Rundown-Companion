@@ -256,7 +256,7 @@
     const on = !!Host.libTree; box.hidden = !on; if (sep) sep.hidden = !on; if (!on) return;
     const cur = actLib(), m = (libMetas[cur.toLowerCase()] || {}).meta || {};
     box.innerHTML = '';
-    box.append(h('button', { title: 'Knižnica (relácia) – určuje, v čom pracujete. Kliknite pre zmenu.', onclick: openLibPop },
+    box.append(h('button', { title: (cur ? cur + ' – ' : '') + 'knižnica (relácia) určuje, v čom pracujete. Kliknite pre zmenu.', onclick: openLibPop },
       libLogo(cur, m) ? h('img', { src: libLogo(cur, m), alt: '' }) : h('i', { class: 'lsi', style: `color:${m.color || RD.themeColor(doc)}` }, ico('library')), h('span', {}, cur || 'Knižnica'), ico('down')));
     icons(box);
   }
@@ -5967,6 +5967,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
   $('btnCheck').addEventListener('click', openCheck);
   $('btnFind').addEventListener('click', () => openFind());
   $('navBack').addEventListener('click', () => navStep(-1)); $('navFwd').addEventListener('click', () => navStep(1)); navBtns();
+  { const ss = $('saveState'); if (ss && window.MutationObserver) new MutationObserver(() => { ss.title = ss.textContent; }).observe(ss, { childList: true, characterData: true, subtree: true }); }   // na užšom okne je vidno iba bodku – text v tooltipe
   $('findIn').addEventListener('input', () => { findQ = $('findIn').value; showFind(); });
   $('findIn').addEventListener('focus', () => showFind());
   $('findIn').addEventListener('keydown', (e) => {

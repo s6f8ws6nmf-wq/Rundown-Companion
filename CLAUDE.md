@@ -286,3 +286,5 @@ macOS 11.7 Big Sur → Electron 32.3.3. iPhone/iPad iOS 16+, sideload cez Sidelo
 
 - 1.5.1: Horná lišta (> 760 px) má výšku 32 px (bloky na konci style.css), ikony v tlačidlách vycentrované (`i` inline-flex, line-height 0); `#mods` container query (≤ 340 px) skryje popisky modulov.
   Prehliadač knižníc: `.page.proj` container – hlavička `.arc-head` v jednom riadku (≤ 1180 px bez popisu, ≤ 980 px tlačidlá iba ikony), karta `.proj-card` nowrap (≤ 620 px skryje `.pc-open` a `.pc-path`), ikona `tidy` (metla).
+- 1.5.2: Prepínač knižníc ukazuje celý názov (na želanie, nie iba logo): šípky Späť/Dopredu 22 px spojené, `#libsw` flex 0 1 auto (max 320 px) – moduly sa zmenšia skôr; ≤ 1180 px `#saveState` iba bodka (text v tooltipe, MutationObserver), hľadanie 170/130 px, ≤ 940 px Import/Export iba ikony.
+  Moduly `min-width:0` → „Uložené“ sa už neprekrýva s Produkciou (1.5.0). release.yml: XcodeGen ako hotová binárka z GitHub Releases (Homebrew na Intel runneri kompiluje zo zdrojákov a padal pri výpadku siete).
