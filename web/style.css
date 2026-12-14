@@ -1079,3 +1079,12 @@ body.dragcard .ldrop{border-color:var(--acc)}
   #top #findWrap{height:38px;box-sizing:border-box}#top #findIn{height:36px}
   #top #navBack,#top #navFwd{height:38px;width:34px;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:10px}
 }
+/* hlavička knižnice: všetky tlačidlá v jednom riadku; keď sa nezmestia s popiskami, ostanú samé ikony (popisok je v tooltipe) */
+.proj-right{container-type:inline-size;min-width:0}
+.proj-libh{flex-wrap:nowrap}
+.proj-libh button{padding-left:10px;padding-right:10px}
+@container (max-width: 820px){
+  .proj-libh button{font-size:0;gap:0;padding-left:9px;padding-right:9px}
+  .proj-libh button span{gap:0!important}
+  .proj-libh button svg{font-size:initial}
+}

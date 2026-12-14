@@ -1,10 +1,10 @@
 {
-  "version": "1.4.97",
-  "notes": "Horná lišta: všetky tlačidlá, výber knižnice, moduly a hľadanie majú rovnakú výšku.",
+  "version": "1.4.98",
+  "notes": "Horná lišta: rovnaká výška všetkých tlačidiel. Späť/Dopredu prepínajú aj medzi prehliadačom knižníc a otvoreným scenárom. Tlačidlá hlavičky knižnice sú v jednom riadku (na úzkom okne iba ikony).",
   "ios": {
-    "version": "1.4.97",
-    "build": 111,
+    "version": "1.4.98",
+    "build": 112,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Horná lišta: všetky tlačidlá, výber knižnice, moduly a hľadanie majú rovnakú výšku."
+    "notes": "Horná lišta: rovnaká výška všetkých tlačidiel. Späť/Dopredu prepínajú aj medzi prehliadačom knižníc a otvoreným scenárom. Tlačidlá hlavičky knižnice sú v jednom riadku (na úzkom okne iba ikony)."
   }
 }

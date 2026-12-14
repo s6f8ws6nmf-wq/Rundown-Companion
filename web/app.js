@@ -494,15 +494,24 @@
     if (c && c.v === e.v && c.doc === e.doc && !e.b) return;
     nav.list.splice(nav.i + 1); nav.list.push(e); if (nav.list.length > 60) nav.list.shift(); nav.i = nav.list.length - 1; navBtns();
   }
-  const navOk = (e) => e && (navFree(e.v) || e.doc === doc.id);
+  const navOk = (e) => !!e;
   function navBtns() {
-    const can = (d) => { for (let k = nav.i + d; k >= 0 && k < nav.list.length; k += d) if (navOk(nav.list[k])) return true; return false; };
-    const b = $('navBack'), f = $('navFwd'); if (b) b.disabled = !can(-1); if (f) f.disabled = !can(1);
+    const b = $('navBack'), f = $('navFwd'); if (b) b.disabled = nav.i <= 0; if (f) f.disabled = nav.i >= nav.list.length - 1;
   }
-  function navStep(d) {
+  async function navStep(d) {
+    if (nav.busy) return;
     for (let k = nav.i + d; k >= 0 && k < nav.list.length; k += d) {
       const e = nav.list[k]; if (!navOk(e)) continue;
-      nav.i = k; nav.busy = true; try { mod = e.mod || mod; go(e.v, e.b); } finally { nav.busy = false; } navBtns(); return;
+      nav.busy = true;
+      try {
+        if (!navFree(e.v) && e.doc !== doc.id) {      // the page belongs to another scenario → open it first
+          let it = null; try { it = ((await Host.libTree()) || []).flatMap((l) => l.files || []).find((x) => x.id === e.doc); } catch (_) {}
+          if (!it || !it.path) continue;
+          clearTimeout(saveT); if (dirty) await save();
+          const r = await Host.openHere({ path: it.path }); if (!r || !r.text) continue; start(r);
+        }
+        nav.i = k; mod = e.mod || mod; go(e.v, e.b);
+      } catch (er) { toast(er.message); } finally { nav.busy = false; } navBtns(); return;
     }
   }
   function go(v, blockId) {
@@ -6008,6 +6017,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
 
   let startModDone = false;
   function start(data) {
+    const navPrev = { v: view, b: null, mod, doc: typeof doc !== 'undefined' && doc ? doc.id : null };
     try { doc = data && data.text ? (data.text.trim().startsWith('{') ? RD.normalize(data.text) : RD.fromText(data.text).project) : RD.newProject(); }
     catch (e) { toast('Súbor sa nedá otvoriť: ' + e.message); doc = RD.newProject(); }
     if (data && data.isNew && data.title && !/^(untitled|bez n|nov)/i.test(data.title)) doc.title = data.title;
@@ -6029,6 +6039,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     else if (!sc && prefs.startMod && !startModDone) view = prefs.startMod === 'cast' ? 'people' : prefs.startMod === 'prod' ? 'dispo' : view;
     startModDone = true;
     if (innerWidth <= 900 || sc) document.body.classList.add('noside');
+    if (!nav.busy) { if (!nav.list.length && nav.started) { nav.list.push(navPrev); nav.i = 0; } nav.started = true; navPush(view, null); }
     render();
     libLoad().then(() => { if (applyLib(doc)) { if (!pristine) commit(doc); render(); } });
     if (sc === 'scene' && data.id) go(view, data.id);
