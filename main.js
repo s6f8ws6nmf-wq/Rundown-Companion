@@ -2,7 +2,7 @@
 // One window = one scenario file (.rundown, JSON). Projects live in iCloud Drive › Rundown Companion.
 'use strict';
 const I18N_DICT = require('./web/i18n-dict.js');
-const { app, BrowserWindow, ipcMain, dialog, Menu, shell, clipboard, net, nativeTheme, session, safeStorage } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, Menu, shell, clipboard, net, nativeTheme, session, safeStorage, screen } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
@@ -107,12 +107,47 @@ const dec = (v) => { try { const b = Buffer.from(v.slice(2), 'base64'); const d 
 const wins = new Map();          // webContents.id → { win, file, lastWrite, watching }
 function addRecent(f) { prefs.recent = [f].concat((prefs.recent || []).filter((x) => x !== f)).slice(0, 12); prefs.last = f; savePrefs(); buildMenu(); }
 
+// veľkosť a poloha okna sa pamätá (prefs.winBounds) – pri ďalšom otvorení rovnaká ako pri poslednom zatvorení
+function winPlace() {
+  const d = { width: 1180, height: 820 }, w = prefs.winBounds;
+  if (!w || !(w.width > 0) || !(w.height > 0)) return d;
+  try {
+    const wa = screen.getDisplayMatching({ x: w.x | 0, y: w.y | 0, width: w.width, height: w.height }).workArea;
+    const width = Math.max(520, Math.min(w.width, wa.width)), height = Math.max(420, Math.min(w.height, wa.height));
+    let x = w.x, y = w.y;
+    const seen = typeof x === 'number' && typeof y === 'number' && x < wa.x + wa.width - 80 && x + width > wa.x + 80 && y >= wa.y - 10 && y < wa.y + wa.height - 60;
+    if (!seen) return { width, height, max: !!w.max };                                     // monitor, na ktorom okno bolo, už nie je → stred
+    for (const o of BrowserWindow.getAllWindows()) { const r = o.getBounds(); if (Math.abs(r.x - x) < 8 && Math.abs(r.y - y) < 8) { x += 24; y += 24; } }   // ďalšie okno trochu posunúť
+    x = Math.min(x, wa.x + wa.width - width); y = Math.min(y, wa.y + wa.height - height);
+    return { x: Math.max(wa.x, x), y: Math.max(wa.y, y), width, height, max: !!w.max };
+  } catch (_) { return { width: Math.max(520, w.width), height: Math.max(420, w.height), max: !!w.max }; }
+}
+function keepPlace(win) {
+  let t = null;
+  const put = () => {
+    clearTimeout(t); t = null;
+    try {
+      if (win.isDestroyed() || win.isMinimized() || win.isFullScreen()) return;
+      const r = win.getNormalBounds(), max = win.isMaximized();
+      const o = prefs.winBounds || {};
+      if (o.x === r.x && o.y === r.y && o.width === r.width && o.height === r.height && !!o.max === max) return;
+      prefs.winBounds = { x: r.x, y: r.y, width: r.width, height: r.height, max }; savePrefs();
+    } catch (_) {}
+  };
+  const soon = () => { clearTimeout(t); t = setTimeout(put, 600); };
+  for (const ev of ['resize', 'move', 'maximize', 'unmaximize']) win.on(ev, soon);
+  win.on('close', put);
+}
+
 function createWindow(file, opts) {
   opts = opts || {};
+  const pl = winPlace();
   const win = new BrowserWindow({
-    width: 1180, height: 820, minWidth: 520, minHeight: 420, title: 'Rundown Companion', backgroundColor: nativeTheme.shouldUseDarkColors ? '#0b0d12' : '#f5f6f8',
+    width: pl.width, height: pl.height, ...(pl.x != null ? { x: pl.x, y: pl.y } : {}), minWidth: 520, minHeight: 420, title: 'Rundown Companion', backgroundColor: nativeTheme.shouldUseDarkColors ? '#0b0d12' : '#f5f6f8',
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, spellcheck: true },
   });
+  if (pl.max) win.maximize();
+  keepPlace(win);
   const st = { win, file: file || null, lastWrite: 0, isNew: !!opts.isNew, browse: !!opts.browse };
   wins.set(win.webContents.id, st);
   win.webContents.session.setSpellCheckerLanguages(['sk', 'en-US']);

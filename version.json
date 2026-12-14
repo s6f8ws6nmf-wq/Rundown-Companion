@@ -1,10 +1,10 @@
 {
-  "version": "1.5.2",
-  "notes": "Celý názov knižnice v hornej lište (užšie šípky Späť/Dopredu, „Uložené“ sa už neprekrýva s modulmi); nižšie tlačidlá s vycentrovanými ikonami; hlavička knižnice aj karty scenárov v jednom riadku.",
+  "version": "1.5.3",
+  "notes": "Okno si pamätá veľkosť a polohu z posledného zatvorenia (aj maximalizované); celý názov knižnice v hornej lište.",
   "ios": {
-    "version": "1.5.2",
-    "build": 116,
+    "version": "1.5.3",
+    "build": 117,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Celý názov knižnice v hornej lište (užšie šípky Späť/Dopredu, „Uložené“ sa už neprekrýva s modulmi); nižšie tlačidlá s vycentrovanými ikonami; hlavička knižnice aj karty scenárov v jednom riadku."
+    "notes": "Okno si pamätá veľkosť a polohu z posledného zatvorenia (aj maximalizované); celý názov knižnice v hornej lište."
   }
 }
