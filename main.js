@@ -608,6 +608,14 @@ ipcMain.handle('rd:talentProbe', async (e, { url }) => {
     return out;
   } finally { try { if (!w.isDestroyed()) w.destroy(); } catch (_) {} }
 });
+// štruktúra stránky v už otvorenom okne Prihlášok (po ručnom prihlásení a kóde 2FA) – všetky rámy, bez osobných údajov
+ipcMain.handle('rd:talentProbeWin', async () => {
+  if (!talentWin || talentWin.isDestroyed()) throw new Error('Okno stránky prihlášok nie je otvorené – najprv stlačte „Otvoriť stránku“, prihláste sa a prejdite na zoznam prihlásených.');
+  const wc = talentWin.webContents, frames = [];
+  for (const fr of wc.mainFrame.framesInSubtree) { try { const st = await fr.executeJavaScript(STRUCT_JS); if (fr === wc.mainFrame || st.tables.length || st.repeated.length) frames.push(Object.assign({ frame: fr === wc.mainFrame ? 'hlavný' : 'vnorený' }, st)); } catch (_) {} }
+  const c = credRead(), code = c.totp ? totpCode(c.totp) : '';
+  return { url: wc.getURL().replace(/^(https?:\/\/[^/]+)(\/[^?#]*).*$/, '$1$2'), frames, auto: autoLog.join(','), key2fa: !c.totp ? 'nie je uložený' : (code ? 'platný (' + code.length + ' číslic)' : 'NEPLATNÝ'), creds: !!(c.user && c.pass) };
+});
 ipcMain.handle('rd:talentLogout', async () => {
   if (talentWin && !talentWin.isDestroyed()) talentWin.close();
   await talentSes().clearStorageData(); return true;

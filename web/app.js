@@ -1195,7 +1195,8 @@
     if (t.rows.length < 2 || t.head.length < 2) return false;
     Object.assign(talentRows, t, { at: Date.now(), url }); tlSaveSoon(); return true;
   }
-  if (TALENT_WIN && Host.on) Host.on('talentPage', (x) => { if (x && talentTake(x.html, x.url) && view === 'talent') { render(); toast(`Načítané ${talentRows.rows.length} prihlášok.`); } });
+  let talentHint = 0;
+  if (TALENT_WIN && Host.on) Host.on('talentPage', (x) => { if (x && talentTake(x.html, x.url)) { if (view === 'talent') { render(); toast(`Načítané ${talentRows.rows.length} prihlášok.`); } } else if (x && view === 'talent' && Date.now() - talentHint > 20000 && !/ident2factor|login/i.test(x.url || '')) { talentHint = Date.now(); toast('Stránka je načítaná, ale nenašla som v nej tabuľku prihlášok. Prejdite v okne na zoznam prihlásených a stlačte „Skopírovať štruktúru okna“.'); } });
   async function talentLoad(msg) {
     await talentPrefs();
     msg.textContent = 'Načítavam prihlášky…'; msg.className = 'note-s';
@@ -1511,6 +1512,10 @@
             await Host.copy({ text: txt });
             msg.textContent = (r && r.ok ? 'Štruktúra stránky je skopírovaná do schránky – vložte ju do správy (⌘V).' : 'Stránku sa nepodarilo celú načítať, ale čo sa zistilo, je v schránke – vložte to do správy (⌘V).') + ' Tabuliek: ' + ((r.struct && r.struct.tables.length) || 0) + '.'; }
           catch (er) { msg.className = 'err'; msg.textContent = 'Zistenie zlyhalo: ' + er.message; } bt.disabled = false; } }, 'Skopírovať štruktúru stránky'),
+        h('button', { title: 'Keď ste v otvorenom okne prihlásený a na zozname prihlásených, skopíruje štruktúru práve zobrazenej stránky (bez osobných údajov)', onclick: async (e) => {
+          const bt = e.currentTarget; bt.disabled = true; msg.className = 'note-s';
+          try { const r = await Host.talentProbeWin(); await Host.copy({ text: JSON.stringify(r, null, 1) }); msg.textContent = 'Štruktúra otvoreného okna je skopírovaná do schránky – vložte ju do správy (⌘V). Tabuliek: ' + r.frames.reduce((n, f) => n + f.tables.length, 0) + ', kľúč 2FA: ' + r.key2fa + '.'; }
+          catch (er) { msg.className = 'err'; msg.textContent = er.message; } bt.disabled = false; } }, 'Skopírovať štruktúru okna'),
         h('button', { onclick: async () => { await save(); talentOpenWin(); } }, ico('open', 'Otvoriť stránku')),
         h('button', { onclick: async () => { await save(); toast('Uložené.'); } }, 'Uložiť'),
         h('button', { class: 'dng', onclick: async () => { await Host.talentLogout().catch(() => {}); talentRows.rows = []; draw(); toast('Odhlásené.'); } }, 'Odhlásiť')))

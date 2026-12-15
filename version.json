@@ -1,10 +1,10 @@
 {
-  "version": "1.5.16",
-  "notes": "Casting: nové poradie menu (Nová prezentácia, Prehliadač prezentácií, Prihlášky, Adresár prihlášok). Prihlášky: okno na jednorazové prihlásenie (2FA) sa po načítaní zoznamu samo zavrie.",
+  "version": "1.5.17",
+  "notes": "Prihlášky: tlačidlo „Skopírovať štruktúru okna“ (po ručnom prihlásení v otvorenom okne zistí, ako je postavený zoznam prihlášok, bez osobných údajov); appka upozorní, keď načítaná stránka neobsahuje tabuľku prihlášok.",
   "ios": {
-    "version": "1.5.16",
-    "build": 130,
+    "version": "1.5.17",
+    "build": 131,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Casting: nové poradie menu (Nová prezentácia, Prehliadač prezentácií, Prihlášky, Adresár prihlášok). Prihlášky: okno na jednorazové prihlásenie (2FA) sa po načítaní zoznamu samo zavrie."
+    "notes": "Prihlášky: tlačidlo „Skopírovať štruktúru okna“ (po ručnom prihlásení v otvorenom okne zistí, ako je postavený zoznam prihlášok, bez osobných údajov); appka upozorní, keď načítaná stránka neobsahuje tabuľku prihlášok."
   }
 }
