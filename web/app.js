@@ -1196,7 +1196,7 @@
     let o = null;
     try { const t = Host.sharedRead ? await Host.sharedRead({ name: TL_FILE }) : localStorage.getItem('rd.tlfile'); o = t ? JSON.parse(t) : null; } catch (_) {}
     if (o) {
-      if (Array.isArray(o.rows) && o.rows.length && (o.at || 0) > (talentRows.at || 0)) Object.assign(talentRows, { head: o.head || [], rows: o.rows, at: o.at, url: o.url || '' });
+      if (Array.isArray(o.rows) && o.rows.length && (o.at || 0) > (talentRows.at || 0)) Object.assign(talentRows, { head: o.head || [], rows: o.rows, at: o.at, url: o.url || '', stages: o.stages || [] });
       for (const [k, v] of Object.entries(o.marks || {})) { const c = v[0], t = v[1] || 0; if (t > (TL.mt[k] || 0)) { if (c) TL.marks[k] = c; else delete TL.marks[k]; TL.mt[k] = t; } }
       for (const k of Object.keys(o.seen || {})) TL.seen[k] = 1;
     } else if (!TL.loaded && Host.prefGet) {        // prvýkrát: prevezmeme označenia uložené v 1.5.4–1.5.8 iba v tomto počítači
@@ -1211,7 +1211,7 @@
     TL.timer = setTimeout(async () => {
       const ks = Object.keys(TL.seen); if (ks.length > 8000) for (const k of ks.slice(0, ks.length - 8000)) delete TL.seen[k];
       const marks = {}; for (const k of new Set([...Object.keys(TL.marks), ...Object.keys(TL.mt)])) marks[k] = [TL.marks[k] || 0, TL.mt[k] || 0];
-      const text = JSON.stringify({ format: 'rundown-companion-applications', version: 1, m: Date.now(), at: talentRows.at || 0, url: talentRows.url || '', head: talentRows.head, rows: talentRows.rows, marks, seen: TL.seen });
+      const text = JSON.stringify({ format: 'rundown-companion-applications', version: 1, m: Date.now(), at: talentRows.at || 0, url: talentRows.url || '', head: talentRows.head, rows: talentRows.rows, stages: talentRows.stages || [], marks, seen: TL.seen });
       try { if (Host.sharedWrite) await Host.sharedWrite({ name: TL_FILE, text }); else localStorage.setItem('rd.tlfile', text); } catch (_) {}
     }, 1500);
   }
