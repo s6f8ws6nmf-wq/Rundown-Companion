@@ -1,10 +1,10 @@
 {
-  "version": "1.5.27",
-  "notes": "Adresár prihlášok: čistý zoznam (jednoriadkové bunky), nové prihlášky z webu výrazne označené (červený pás, odznak NOVÁ, počet pri menu), dlhé texty z webu už nezaplavia zoznam.",
+  "version": "1.5.28",
+  "notes": "Casting: klik na „Prihlášky“ v menu hneď načíta prihlášky z webu a doplní ich do Adresára prihlášok (nové označené). Prihlásenie na web a kľúč 2FA sú pod tlačidlom „Prihlásenie na web“.",
   "ios": {
-    "version": "1.5.27",
-    "build": 141,
+    "version": "1.5.28",
+    "build": 142,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Adresár prihlášok: čistý zoznam (jednoriadkové bunky), nové prihlášky z webu výrazne označené (červený pás, odznak NOVÁ, počet pri menu), dlhé texty z webu už nezaplavia zoznam."
+    "notes": "Casting: klik na „Prihlášky“ v menu hneď načíta prihlášky z webu a doplní ich do Adresára prihlášok (nové označené). Prihlásenie na web a kľúč 2FA sú pod tlačidlom „Prihlásenie na web“."
   }
 }

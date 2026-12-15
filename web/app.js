@@ -308,7 +308,7 @@
     s.append(h('div', { class: 'smodh' }, (MODS.find((x) => x[0] === mod) || MODS[1])[1]));
     const box = h('div', { class: 'sgbox' }); s.append(box);
     if (mod === 'cast') {
-      box.append(h('button', { class: 'sv' + (view === 'talent' ? ' on' : ''), title: 'Nové prihlášky do relácie z talentovej stránky (prihlásenie menom a heslom)', onclick: () => go('talent') }, ico('import', 'Prihlášky')));
+      box.append(h('button', { class: 'sv' + (view === 'talent' ? ' on' : ''), title: 'Načíta prihlášky z webu a doplní ich do Adresára prihlášok (nové sú označené)', onclick: () => { cdirAuto = true; go('cdir'); } }, ico('import', 'Prihlášky')));
       box.append(h('button', { class: 'sv' + (view === 'cdir' ? ' on' : ''), title: 'Adresár prihlášok – import z Excelu, ukladá sa do 00 SYSTEM/casting', onclick: () => go('cdir') }, ico('envelope', 'Adresár prihlášok'), (() => { const n = cdir ? cdir.contacts.filter((c) => c.fresh).length : 0; return n ? h('span', { class: 'tl-new', style: 'margin-left:auto' }, String(n)) : ''; })()));
       if (!cdir) cdirLoad().then(() => renderSide()).catch(() => {});
       box.append(h('button', { class: 'sv' + (view === 'presbrowser' ? ' on' : ''), title: 'Prehliadač prezentácií – podľa knižníc, oddelený od scenárov; otvoriť, zaradiť, importovať PDF', onclick: openPresBrowser }, ico('list', 'Prehliadač prezentácií')));
@@ -1389,7 +1389,7 @@
 
   // ---------- Casting › Adresár: contacts of everybody who applied (Excel export of the talent site); lives in 00 SYSTEM/casting/contacts.json ----------
   const CDIR_FILE = '00 SYSTEM/casting/contacts.json';
-  let cdir = null;
+  let cdir = null, cdirAuto = false;      // cdirAuto: klik na „Prihlášky" v menu = hneď načítať z webu do zoznamu
   async function cdirLoad() {
     if (cdir) return cdir;
     let t = null; try { t = Host.sharedRead ? await Host.sharedRead({ name: CDIR_FILE }) : null; } catch (_) {}
@@ -1468,6 +1468,9 @@
       catch (e) { msg.className = 'err'; msg.textContent = 'Import zlyhal: ' + e.message; }
     } });
     const search = h('input', { type: 'search', placeholder: 'Hľadať meno, mesto, podnik, e-mail, telefón…', oninput: () => { q = search.value.trim().toLowerCase(); draw(); } });
+    let webBusy = false;
+    const webLoad = async () => { if (webBusy) return; webBusy = true; webBtn.disabled = true; try { await talentPrefs(); await talentRefresh(msg); } catch (er) { msg.className = 'err'; msg.textContent = 'Načítanie zlyhalo: ' + er.message; } webBusy = false; webBtn.disabled = false; fill(); draw(); };
+    const webBtn = h('button', { class: 'pri', title: 'Načíta všetky štádiá zo stránky prihlášok a rovno ich zlúči do tohto zoznamu', onclick: webLoad }, ico('refresh', 'Načítať z webu'));
     const newBtn = h('button', { class: 'tl-colbtn', title: 'Iba prihlášky, ktoré pribudli z webu a ešte ste ich neotvorili', onclick: () => { onlyNew = !onlyNew; draw(); } }, 'Iba nové');
     const markFilter = h('span', { class: 'tl-filt' });
     const drawFilters = () => { const nn = cdir ? cdir.contacts.filter((c) => c.fresh).length : 0; newBtn.textContent = `Iba nové (${nn})`; newBtn.classList.toggle('on', onlyNew);
@@ -1535,9 +1538,9 @@
     };
     page.append(h('div', { class: 'card cbar' }, h('div', { class: 'cbar-t' }, h('h3', {}, 'Adresár prihlášok'),
       h('p', { class: 'note-s' }, 'Všetky prihlášky na jednom mieste: „Načítať z webu“ ich zlúči s kontaktmi z Excelu a nové označí „NOVÁ“ (zmizne po otvorení). Ukladá sa na disk do 00 SYSTEM/casting/contacts.json, takže ho vidia všetky knižnice aj zariadenia. Opätovný import kontakty iba dopĺňa a aktualizuje (podľa e-mailu), vaše poznámky ostanú.')),
-      h('div', { class: 'btns' }, TALENT_WIN || Host.talentRender ? h('button', { class: 'pri', title: 'Načíta všetky štádiá zo stránky prihlášok a rovno ich zlúči do tohto zoznamu', onclick: async (e) => { const bt = e.currentTarget; bt.disabled = true; try { await talentPrefs(); await talentRefresh(msg); } catch (er) { msg.className = 'err'; msg.textContent = 'Načítanie zlyhalo: ' + er.message; } bt.disabled = false; fill(); draw(); } }, ico('refresh', 'Načítať z webu')) : null, h('button', { onclick: () => file.click() }, ico('import', 'Importovať Excel (.xlsx)')), file)), msg,
+      h('div', { class: 'btns' }, TALENT_WIN || Host.talentRender ? webBtn : null, h('button', { title: 'Prihlásenie na stránku, kľúč 2FA, otvorenie stránky', onclick: () => go('talent') }, ico('user', 'Prihlásenie na web')), h('button', { onclick: () => file.click() }, ico('import', 'Importovať Excel (.xlsx)')), file)), msg,
       h('div', { class: 'tl-bar', style: 'gap:8px;flex-wrap:wrap' }, search, stSel, shSel, sSel, newBtn, markFilter), list);
-    cdirLoad().then(() => { fill(); draw(); });
+    cdirLoad().then(() => { fill(); draw(); if (cdirAuto) { cdirAuto = false; if (TALENT_WIN || Host.talentRender) webLoad(); } });
     return page;
   }
   function viewTalent() {
