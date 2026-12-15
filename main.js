@@ -524,6 +524,19 @@ function talentKeepCookies() {
     ck.set(o).catch(() => {});
   });
 }
+// zoznam uchádzačov na stránke nie je tabuľka, ale bloky s odkazmi viewcontester.php?app=<id> (12 na stranu, v pageri odkaz „Všetko“)
+const APPS_JS = `new Set([...document.querySelectorAll('a[href*="viewcontester"]')].map((a) => (/app=(\\d+)/.exec(a.getAttribute('href')) || [])[1]).filter(Boolean)).size`;
+const MORE_JS = `(() => { for (const p of document.querySelectorAll('[class*=pagin i],[class*=page i],[id*=pagin i]')) { if (!/Ďalej|\\[2\\]|Next/i.test(p.textContent)) continue;
+  const e = [...p.querySelectorAll('a,span,li,button,input,div')].find((x) => /^všetko$/i.test((x.value || x.textContent || '').trim()) && !x.querySelector('a,span,li,button,div')); if (e) { e.click(); return true; } } return false; })()`;
+let talentExpandAt = 0;
+async function expandAll(fr) {      // klikne na „Všetko“ v pageri a počká, kým sa zoznam doplní
+  if (Date.now() - talentExpandAt < 30000) return; 
+  try {
+    const n0 = await fr.executeJavaScript(APPS_JS); if (!n0 || !(await fr.executeJavaScript(MORE_JS))) return;
+    talentExpandAt = Date.now(); let last = n0, stable = 0;
+    for (let i = 0; i < 40 && stable < 3; i++) { await new Promise((r) => setTimeout(r, 500)); let n; try { n = await fr.executeJavaScript(APPS_JS); } catch (_) { continue; } if (n > last) { last = n; stable = 0; } else stable++; }
+  } catch (_) {}
+}
 ipcMain.handle('rd:talentOpen', (e, { url, autoClose }) => {
   const u = /^https?:\/\//i.test(String(url || '')) ? url : '';
   talentAutoClose = !!autoClose;      // otvorené kvôli jednorazovému prihláseniu → po načítaní zoznamu sa okno samo zavrie
@@ -538,7 +551,8 @@ ipcMain.handle('rd:talentOpen', (e, { url, autoClose }) => {
   wc.on('did-finish-load', async () => {
     talentAuto(wc).catch(() => {});
     try {
-      const st = await wc.executeJavaScript(`(() => ({ rows: Math.max(0, ...[...document.querySelectorAll('table')].map((x) => x.querySelectorAll('tr').length)), pw: !!document.querySelector('input[type=password]'), otp: !!document.querySelector('input[autocomplete=one-time-code],input[name*=otp i],input[name*=code i],input[id*=otp i],input[id*=code i],input[name*=token i]'), url: location.href }))()`);
+      const st = await wc.executeJavaScript(`(() => ({ rows: Math.max(0, ...[...document.querySelectorAll('table')].map((x) => x.querySelectorAll('tr').length), (`+APPS_JS+`)), pw: !!document.querySelector('input[type=password]'), otp: !!document.querySelector('input[autocomplete=one-time-code],input[name*=otp i],input[name*=code i],input[id*=otp i],input[id*=code i],input[name*=token i]'), url: location.href }))()`);
+      if (st.rows >= 3 && !st.pw && !st.otp) await expandAll(wc.mainFrame);
       const html = await wc.executeJavaScript('document.documentElement.outerHTML'); talentSend({ html, url: wc.getURL() });
       if (talentAutoClose && st.rows >= 3 && !st.pw && !st.otp) { talentAutoClose = false; setTimeout(() => { if (talentWin && !talentWin.isDestroyed()) talentWin.close(); }, 1500); }
       // po prihlásení (a kóde 2FA) stránka pristane na úvode administrácie – raz prejdeme na zoznam prihlášok
@@ -562,7 +576,7 @@ ipcMain.handle('rd:talentRender', async (e, { url }) => {
   const w = new BrowserWindow({ show: false, width: 1200, height: 900, webPreferences: { partition: 'persist:talent', contextIsolation: true, nodeIntegration: false, sandbox: true } });
   const wc = w.webContents;
   // v každom ráme (aj vnorenom) nájde najväčšiu tabuľku; heslo = prihlasovacia stránka
-  const PROBE = `(() => { const ts = [...document.querySelectorAll('table')].map((x) => x.querySelectorAll('tr').length); const t = ts.length ? Math.max(...ts) : 0;
+  const PROBE = `(() => { const ts = [...document.querySelectorAll('table')].map((x) => x.querySelectorAll('tr').length); const ap = new Set([...document.querySelectorAll('a[href*="viewcontester"]')].map((a) => (/app=(\\d+)/.exec(a.getAttribute('href')) || [])[1]).filter(Boolean)).size; const t = Math.max(ts.length ? Math.max(...ts) : 0, ap);
     const ins = [...document.querySelectorAll('input')].filter((i) => i.type !== 'hidden').map((i) => i.type + ':' + (i.name || i.id || '')).slice(0, 8);
     const otp = !!document.querySelector('input[autocomplete=one-time-code],input[name*=otp i],input[name*=code i],input[id*=otp i],input[id*=code i],input[name*=token i]');
     return { otp, rows: t, tables: ts.length, pw: !!document.querySelector('input[type=password]'), url: location.href, title: document.title, inputs: ins, text: (document.body ? document.body.innerText : '').replace(/\\s+/g, ' ').trim().slice(0, 160) }; })()`;
@@ -580,7 +594,7 @@ ipcMain.handle('rd:talentRender', async (e, { url }) => {
         if (fr === wc.mainFrame && st.otp && !st.pw && (!credRead().totp || i >= 9)) { needCode = true; break; }      // stránka 2FA (s reCAPTCHA) sa v skrytom okne nedá potvrdiť → ručne v okne, raz
         if (fr === wc.mainFrame && st.rows < 3 && !st.pw && !st.otp && i >= 3 && goes < 2 && st.url.split('#')[0] !== u.split('#')[0]) { goes++; wc.loadURL(u).catch(() => {}); break; }      // po prihlásení pristane na úvode → prejdi na zoznam
         if (st.rows >= 3 && !st.pw && !(fr === wc.mainFrame && wc.mainFrame.frames.length && false)) {
-          await new Promise((r) => setTimeout(r, 800));
+          await new Promise((r) => setTimeout(r, 800)); await expandAll(fr);
           try { const html = await fr.executeJavaScript('document.documentElement.outerHTML'); return { ok: true, html, url: st.url }; } catch (_) {}
         }
       }

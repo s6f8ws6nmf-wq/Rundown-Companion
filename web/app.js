@@ -1098,7 +1098,7 @@
     return card;
   }
   // ---------- Prihlášky (module Casting): applicants from the talent admin page – generic form login + the largest table ----------
-  const TALENT_URL = 'https://admin.talent.markiza.sk/admin/usermgt.php';
+  const TALENT_URL = 'https://admin.talent.markiza.sk/admin/jobmanagement.php?pageType=contestants&jid=16233&tab=2508';   // S04 › Nové
   let talent = { user: '', key: '', url: '', loaded: false };
   let talentJar = {};   // session cookies (Mac/Windows keep them here; iOS URLSession keeps its own)
   const talentRows = { head: [], rows: [], at: 0, url: '' };
@@ -1140,7 +1140,31 @@
     if (loginForm(d)) throw new Error('Prihlásenie sa nepodarilo – skontrolujte meno a heslo.');
     return { r, d };
   }
+  // talent.markiza.sk (Advision): uchádzači nie sú v tabuľke, ale v blokoch s odkazmi viewcontester.php?app=<id> (12 na stranu, tlačidlo „Všetko“ v pageri)
+  function talentCards(d, base) {
+    const appOf = (a) => { const m = /[?&]app=(\d+)/.exec(a.getAttribute('href') || ''); return m ? m[1] : ''; };
+    const ids = new Map();
+    for (const a of d.querySelectorAll('a[href*="viewcontester"]')) { const id = appOf(a); if (id) { if (!ids.has(id)) ids.set(id, []); ids.get(id).push(a); } }
+    if (ids.size < 2) return null;
+    const only = (el, id) => [...el.querySelectorAll('a[href*="viewcontester"]')].every((a) => !appOf(a) || appOf(a) === id);
+    const tab = (/[?&]tab=(\d+)/.exec(base || '') || [])[1] || '', tl = tab ? d.querySelector(`a[href*="tab=${tab}"]`) : null;
+    const stageTxt = tl ? tl.textContent.replace(/\s+/g, ' ').trim() : '', stage = stageTxt.replace(/\s*\(\d+\)\s*$/, ''), total = +((/\((\d+)\)\s*$/.exec(stageTxt) || [])[1] || 0);
+    const head = ['ID', 'Meno', 'Štádium', 'Údaje'], rows = [];
+    const skip = /^(pridať do|presunúť|odoslať|vymazať|obnoviť|vyber|označiť)/i;
+    for (const [id, as] of ids) {
+      let el = as[0]; while (el.parentElement && el.parentElement !== d.body && only(el.parentElement, id)) el = el.parentElement;
+      const name = as.map((a) => a.textContent.replace(/\s+/g, ' ').trim()).filter((t) => t && !/^\d+$/.test(t)).sort((x, y) => y.length - x.length)[0] || '';
+      const parts = []; const w = d.createTreeWalker(el, 4);
+      for (let n = w.nextNode(); n; n = w.nextNode()) { if (n.parentElement && n.parentElement.closest('script,style,noscript')) continue; const t = n.nodeValue.replace(/\s+/g, ' ').trim(); if (t && t !== id && t !== name && !skip.test(t) && !parts.includes(t)) parts.push(t); }
+      const img = [...el.querySelectorAll('img[src]')].find((i) => !/icon|arrow|btn|blank|spacer|sprite|loader/i.test(i.getAttribute('src')));
+      const links = [...new Set([...as, ...el.querySelectorAll('a[href]')].map((x) => { try { return new URL(x.getAttribute('href'), base).href; } catch (_) { return ''; } }).filter((x) => x && !/^javascript:|#$/i.test(x)))];
+      rows.push({ cells: [id, name, stage, parts.join(' · ').slice(0, 600)], img: img ? new URL(img.getAttribute('src'), base).href : '', links });
+    }
+    const more = /Ďalej|\[2\]/.test(d.body ? d.body.textContent : '');
+    return { head, rows, partial: total ? rows.length < total : more, total };
+  }
   function talentParse(d, base) {
+    const cards = talentCards(d, base); if (cards) return cards;
     const tables = [...d.querySelectorAll('table')].map((t) => ({ t, n: t.querySelectorAll('tr').length })).sort((a, b) => b.n - a.n);
     if (!tables.length) return { head: [], rows: [] };
     const t = tables[0].t, trs = [...t.querySelectorAll('tr')].filter((tr) => tr.closest('table') === t);
@@ -1159,7 +1183,7 @@
   // Mac/Windows: the site is a normal web page in its own window (Host.talentOpen) – the person logs in there,
   // the app reads the page with the table (event talentPage, or Host.talentFetch with that window's cookies)
   const TALENT_WIN = !!(Host.talentOpen && Host.talentFetch);
-  const talentListUrl = () => { const u = talent.url || ''; return !u || /login/i.test(u) ? TALENT_URL : u; };
+  const talentListUrl = () => { const u = talent.url || ''; return !u || /login|usermgt/i.test(u) ? TALENT_URL : u; };
   const talentOpenWin = (u) => Host.talentOpen({ url: u || talent.url || TALENT_URL });
   // zoznam stiahnutých prihlášok + farebné označenia + „videné“ sa ukladajú do spoločného súboru 00 SYSTEM/casting/prihlasky.json
   // (synchronizuje Nextcloud/záloha) → kto sa prihlási do Nextcloudu, má prihlášky aj označenia hneď
@@ -1188,11 +1212,12 @@
       try { if (Host.sharedWrite) await Host.sharedWrite({ name: TL_FILE, text }); else localStorage.setItem('rd.tlfile', text); } catch (_) {}
     }, 1500);
   }
-  function talentTake(html, url) {
+  function talentTake(html, url, noPartial) {
     const d = new DOMParser().parseFromString(html || '', 'text/html');
     if (loginForm(d)) return false;
     const t = talentParse(d, url);
     if (t.rows.length < 2 || t.head.length < 2) return false;
+    if (t.partial && noPartial) return false;       // iba prvá strana zoznamu (12 z N) – radšej sa načíta celý v skrytom okne
     Object.assign(talentRows, t, { at: Date.now(), url }); tlSaveSoon(); return true;
   }
   let talentHint = 0;
@@ -1203,7 +1228,7 @@
     if (TALENT_WIN) {
       try {
         const u = talentListUrl(), r = await Host.talentFetch({ url: u });
-        if (r.status < 400 && talentTake(r.text, r.url || u)) { msg.textContent = `Načítané ${talentRows.rows.length} prihlášok.`; return true; }
+        if (r.status < 400 && talentTake(r.text, r.url || u, true)) { msg.textContent = `Načítané ${talentRows.rows.length} prihlášok.`; return true; }
         if (Host.talentRender) {      // stránka s JavaScriptom / prihlásením: vykreslí sa v skrytom okne, okno sa neotvára
           msg.textContent = 'Načítavam prihlášky (stránka sa prihlasuje a vykresľuje na pozadí, môže to trvať do minúty)…';
           const q = await Host.talentRender({ url: u });
