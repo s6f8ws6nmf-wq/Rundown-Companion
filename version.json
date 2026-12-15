@@ -1,10 +1,10 @@
 {
-  "version": "1.5.3",
-  "notes": "Okno si pamätá veľkosť a polohu z posledného zatvorenia (aj maximalizované); celý názov knižnice v hornej lište.",
+  "version": "1.5.4",
+  "notes": "Prihlášky: farebné označenie (7 farieb, filter podľa farby); prihlásenie na stránku prihlášok sa pamätá 60 dní a automatické prihlásenie počká aj na kód 2FA v ďalšom kroku.",
   "ios": {
-    "version": "1.5.3",
-    "build": 117,
+    "version": "1.5.4",
+    "build": 118,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Okno si pamätá veľkosť a polohu z posledného zatvorenia (aj maximalizované); celý názov knižnice v hornej lište."
+    "notes": "Prihlášky: farebné označenie (7 farieb, filter podľa farby); prihlásenie na stránku prihlášok sa pamätá 60 dní a automatické prihlásenie počká aj na kód 2FA v ďalšom kroku."
   }
 }

@@ -1321,19 +1321,38 @@
     let credNow = { user: '', hasPass: false, hasTotp: false };
     const credInfo = () => { credMsg.textContent = credNow.hasPass || credNow.hasTotp ? `Uložené: ${credNow.user || '—'}${credNow.hasPass ? ' · heslo' : ''}${credNow.hasTotp ? ' · kľúč 2FA' : ''}` : 'Nič uložené.'; cpass.placeholder = credNow.hasPass ? '•••••• (uložené)' : 'heslo'; ctotp.placeholder = credNow.hasTotp ? '•••••• (uložené)' : 'tajný kľúč alebo otpauth://…'; };
     if (TALENT_WIN && Host.talentCredGet) Host.talentCredGet().then((c) => { credNow = c; cuser.value = c.user || ''; credInfo(); }).catch(() => {});
-    let fq = '';
+    let fq = '', fcol = '';
+    const MARKS = [['#E5484D', 'červená'], ['#F08C00', 'oranžová'], ['#E2B714', 'žltá'], ['#30A46C', 'zelená'], ['#3E63DD', 'modrá'], ['#8E4EC6', 'fialová'], ['#7C8089', 'sivá']];
+    let marks = {}; const rowKey = (r) => (r.links[0] || r.cells.join('|')).slice(0, 300);
+    const marksSave = () => Host.prefSet({ key: 'talentMarks', value: marks }).catch(() => {});
+    if (Host.prefGet) Host.prefGet({ key: 'talentMarks' }).then((m) => { if (m && typeof m === 'object') { marks = m; draw(); } }).catch(() => {});
+    const markPop = (btn, r) => {
+      document.querySelectorAll('.tl-pop').forEach((x) => x.remove());
+      const k = rowKey(r), b = btn.getBoundingClientRect();
+      const pop = h('div', { class: 'tl-pop', style: `left:${Math.max(8, b.left - 6)}px;top:${b.bottom + 4}px` },
+        MARKS.map((m, i) => h('button', { class: 'tl-dot' + (marks[k] === i + 1 ? ' on' : ''), style: `background:${m[0]}`, title: m[1], onclick: () => { marks[k] = i + 1; marksSave(); pop.remove(); draw(); } })),
+        h('button', { class: 'tl-dot none', title: 'Bez farby', onclick: () => { delete marks[k]; marksSave(); pop.remove(); draw(); } }, '×'));
+      document.body.append(pop);
+      const away = (e) => { if (!pop.contains(e.target)) { pop.remove(); document.removeEventListener('mousedown', away, true); } };
+      setTimeout(() => document.addEventListener('mousedown', away, true), 0);
+    };
     const draw = () => {
       list.innerHTML = '';
       if (!talentRows.rows.length) return;
       const q = fq.trim().toLowerCase();
-      const rows = talentRows.rows.filter((r) => !q || r.cells.join(' ').toLowerCase().includes(q));
-      const tb = h('table', { class: 'tl-tab' }, h('thead', {}, h('tr', {}, h('th', {}, ''), talentRows.head.map((x) => h('th', {}, x)), h('th', {}, ''))),
-        h('tbody', {}, rows.map((r) => h('tr', {}, h('td', {}, r.img ? h('span', { class: 'tl-img', title: 'fotka sa stiahne pri pridaní' }, ico('photo')) : ''),
+      const rows = talentRows.rows.filter((r) => (!q || r.cells.join(' ').toLowerCase().includes(q)) && (!fcol || (fcol === 'none' ? !marks[rowKey(r)] : marks[rowKey(r)] === +fcol)));
+      const tb = h('table', { class: 'tl-tab' }, h('thead', {}, h('tr', {}, h('th', {}, ''), h('th', {}, ''), talentRows.head.map((x) => h('th', {}, x)), h('th', {}, ''))),
+        h('tbody', {}, rows.map((r) => h('tr', { class: marks[rowKey(r)] ? 'tl-marked' : '', style: marks[rowKey(r)] ? `--mk:${MARKS[marks[rowKey(r)] - 1][0]}` : '' },
+          h('td', { class: 'tl-mk' }, h('button', { class: 'tl-dot' + (marks[rowKey(r)] ? '' : ' none'), style: marks[rowKey(r)] ? `background:${MARKS[marks[rowKey(r)] - 1][0]}` : '', title: 'Označiť farbou', onclick: (e) => markPop(e.currentTarget, r) }, marks[rowKey(r)] ? '' : '')),
+          h('td', {}, r.img ? h('span', { class: 'tl-img', title: 'fotka sa stiahne pri pridaní' }, ico('photo')) : ''),
           r.cells.map((c) => h('td', {}, c)),
           h('td', { class: 'tl-act' },
             r.links[0] ? h('button', { class: 'ib', title: 'Otvoriť prihlášku na stránke', onclick: () => Host.openUrl({ url: r.links[0] }) }, ico('open')) : null,
             h('button', { title: 'Pridať medzi postavy tohto scenára', onclick: async (e) => { e.target.disabled = true; const pq = await talentToPerson(r); doc.people.push(pq); commit(doc); toast(`${pq.name || 'Postava'} je medzi postavami.`); e.target.closest('button').classList.add('on'); } }, ico('plus', 'Do postáv')))))));
       list.append(h('div', { class: 'tl-bar' }, h('input', { type: 'search', placeholder: `Hľadať v ${talentRows.rows.length} prihláškach…`, value: fq, oninput: (e) => { fq = e.target.value; const pos = e.target.selectionStart; draw(); const n = list.querySelector('input[type=search]'); if (n) { n.focus(); n.selectionStart = n.selectionEnd = pos; } } }),
+        h('span', { class: 'tl-filt' }, h('button', { class: 'tl-dot none' + (!fcol ? ' on' : ''), title: 'Všetky', onclick: () => { fcol = ''; draw(); } }, 'všetky'),
+          MARKS.map((m, i) => h('button', { class: 'tl-dot' + (fcol === String(i + 1) ? ' on' : ''), style: `background:${m[0]}`, title: 'Iba ' + m[1], onclick: () => { fcol = fcol === String(i + 1) ? '' : String(i + 1); draw(); } })),
+          h('button', { class: 'tl-dot none' + (fcol === 'none' ? ' on' : ''), title: 'Bez farby', onclick: () => { fcol = fcol === 'none' ? '' : 'none'; draw(); } }, '○')),
         h('span', { class: 'note-s' }, `${rows.length} · ${new Date(talentRows.at).toLocaleTimeString('sk-SK', { hour: '2-digit', minute: '2-digit' })}`)), h('div', { class: 'tl-wrap' }, tb));
       icons(list);
     };
@@ -1346,7 +1365,7 @@
     const form = TALENT_WIN ? h('details', { class: 'card tl-login' }, h('summary', {}, ico('user', 'Stránka prihlášok')),
       h('p', { class: 'note-s' }, 'Stránka sa otvorí v samostatnom okne ako normálna webová stránka – prihláste sa tam (alebo uložte údaje nižšie a prihlásenie aj dvojfaktorový kód vyplní aplikácia sama; prihlásenie si aplikácia pamätá). Keď otvoríte zoznam prihlásených, načíta sa sem sám; „Načítať prihlášky“ ho neskôr obnoví.'),
       h('div', { class: 'grid2' }, h('label', {}, 'Stránka'), url),
-      h('p', { class: 'note-s' }, 'Automatické prihlásenie: meno a heslo sa uložia šifrovane (macOS kľúčenka) a okno ich samo vyplní. Dvojfaktorový kód z autentifikátora (TOTP) aplikácia vygeneruje a vyplní tiež – vložte tajný kľúč, ktorý stránka ukázala pri zapnutí overenia (text pod QR kódom alebo odkaz otpauth://…). Kódy z SMS ani push schválenia sa automatizovať nedajú.'),
+      h('p', { class: 'note-s' }, 'Automatické prihlásenie: meno a heslo sa uložia šifrovane (macOS kľúčenka) a okno ich samo vyplní. Dvojfaktorový kód z autentifikátora (TOTP) aplikácia vygeneruje a vyplní tiež – vložte tajný kľúč (setup key) overenia: v aplikácii Heslá na Macu otvorte záznam stránky › Upraviť › Overovací kód a skopírujte kľúč (ak ho tam nevidno, zapnite overenie na stránke znova a skopírujte text pod QR kódom – uložte ho aj do Hesiel). Appky Apple kód aplikácii nevydajú, ale s kľúčom si ho aplikácia vygeneruje sama. Prihlásenie sa potom pamätá 60 dní. Kódy z SMS ani push schválenia sa automatizovať nedajú.'),
       h('div', { class: 'grid2' }, h('label', {}, 'Meno'), cuser, h('label', {}, 'Heslo'), cpass, h('label', {}, 'Kľúč 2FA (TOTP)'), ctotp),
       h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: async () => { const r = await Host.talentCredSet({ user: cuser.value, pass: cpass.value, totp: ctotp.value, keepPass: credNow.hasPass, keepTotp: credNow.hasTotp });
           if (r) { credNow = await Host.talentCredGet(); cpass.value = ''; ctotp.value = ''; credInfo(); toast('Prihlasovacie údaje sú uložené.'); } } }, 'Uložiť prihlásenie'),

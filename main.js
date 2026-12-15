@@ -450,26 +450,45 @@ const FILL_JS = (data) => `(() => { const d = ${JSON.stringify(data)};
   if (!pw && d.user) { const u = inputs.find((i) => ['text', 'email', ''].includes(i.type) && /user|login|meno|mail|account/i.test([i.name, i.id, i.placeholder, i.autocomplete].join(' '))); if (u && !u.value) { setV(u, d.user); setTimeout(() => submit(u), 250); return 'user'; } }
   return '';
 })()`;
+let autoRun = false;
 async function talentAuto(wc) {
   const c = credRead(); if (!c.user && !c.totp) return;
-  for (let i = 0; i < 12; i++) {
-    await new Promise((r) => setTimeout(r, 900));
-    if (wc.isDestroyed()) return;
-    const otp = c.totp && canTry('otp') ? totpCode(c.totp) : '', ok = canTry('user');
-    let st = '';
-    try { st = await wc.executeJavaScript(FILL_JS({ user: ok ? c.user : '', pass: ok ? c.pass : '', otp: '' })); } catch (_) { return; }
-    if (st === 'login' || st === 'user') { markTry('user'); return; }
-    if (!otp) continue;
-    try { st = await wc.executeJavaScript(FILL_JS({ user: '', pass: '', otp })); } catch (_) { return; }
-    if (st === 'otp') { markTry('otp'); return; }
-  }
+  if (autoRun) return; autoRun = true;
+  try {
+    let did = false;
+    for (let i = 0; i < 45; i++) {                 // ~40 s: prihlásenie aj kód môžu prísť ako ďalší krok bez načítania novej stránky
+      await new Promise((r) => setTimeout(r, 900));
+      if (wc.isDestroyed()) return;
+      const otp = c.totp && canTry('otp') ? totpCode(c.totp) : '', ok = canTry('user');
+      let st = '';
+      try { st = await wc.executeJavaScript(FILL_JS({ user: ok && !did ? c.user : '', pass: ok && !did ? c.pass : '', otp: '' })); } catch (_) { continue; }
+      if (st === 'login' || st === 'user') { markTry('user'); did = true; if (!c.totp) return; continue; }
+      if (!otp) continue;
+      try { st = await wc.executeJavaScript(FILL_JS({ user: '', pass: '', otp })); } catch (_) { continue; }
+      if (st === 'otp') { markTry('otp'); return; }
+    }
+  } finally { autoRun = false; }
+}
+// prihlásenie sa pamätá: cookies bez dátumu platnosti (relácia) Chromium po ukončení appky zahodí → predĺžime ich na 60 dní
+let cookieHook = false;
+function talentKeepCookies() {
+  if (cookieHook) return; cookieHook = true;
+  const ck = talentSes().cookies;
+  ck.on('changed', (e, c, cause, removed) => {
+    if (removed || !c || !c.session || !c.domain) return;
+    const host = c.domain.replace(/^\./, '');
+    ck.set({ url: (c.secure ? 'https://' : 'http://') + host + (c.path || '/'), name: c.name, value: c.value, domain: c.domain, path: c.path || '/', secure: c.secure, httpOnly: c.httpOnly,
+      sameSite: c.sameSite, expirationDate: Math.floor(Date.now() / 1000) + 60 * 86400 }).catch(() => {});
+  });
 }
 ipcMain.handle('rd:talentOpen', (e, { url }) => {
   const u = /^https?:\/\//i.test(String(url || '')) ? url : '';
   if (talentWin && !talentWin.isDestroyed()) { if (u) talentWin.loadURL(u); talentWin.show(); talentWin.focus(); return true; }
   talentWin = new BrowserWindow({ width: 1240, height: 880, title: 'Prihlášky', autoHideMenuBar: true, backgroundColor: '#ffffff',
     webPreferences: { partition: 'persist:talent', contextIsolation: true, nodeIntegration: false, sandbox: true } });
+  talentKeepCookies();
   const wc = talentWin.webContents;
+  wc.on('did-navigate-in-page', () => { talentAuto(wc).catch(() => {}); });
   wc.on('did-finish-load', async () => {
     talentAuto(wc).catch(() => {});
     try { const html = await wc.executeJavaScript('document.documentElement.outerHTML'); talentSend({ html, url: wc.getURL() }); } catch (_) {}
@@ -479,6 +498,7 @@ ipcMain.handle('rd:talentOpen', (e, { url }) => {
   return true;
 });
 ipcMain.handle('rd:talentFetch', async (e, { url }) => {
+  talentKeepCookies();
   const r = await talentSes().fetch(url, { headers: { Accept: 'text/html,*/*' } });
   return { status: r.status, text: await r.text(), url: r.url || url };
 });
