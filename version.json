@@ -1,10 +1,10 @@
 {
-  "version": "1.5.21",
-  "notes": "Prihlášky: načítanie podľa skutočnej stránky talent.markiza.sk – zoznam uchádzačov (bloky s odkazmi na prihlášku) sa prečíta aj bez tabuľky, appka sama klikne na „Všetko“, aby sa načítali všetky strany, a pridá meno, ID, štádium a údaje z karty. Načítanie z webu už tabuľku neprepíše – nové prihlášky doplní a existujúce aktualizuje.",
+  "version": "1.5.22",
+  "notes": "Prihlášky: štádium sa berie z menu štádií (nie z odkazu uchádzača), stĺpec „Údaje“ z karty sa ukazuje hneď.",
   "ios": {
-    "version": "1.5.21",
-    "build": 135,
+    "version": "1.5.22",
+    "build": 136,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Prihlášky: načítanie podľa skutočnej stránky talent.markiza.sk – zoznam uchádzačov (bloky s odkazmi na prihlášku) sa prečíta aj bez tabuľky, appka sama klikne na „Všetko“, aby sa načítali všetky strany, a pridá meno, ID, štádium a údaje z karty. Načítanie z webu už tabuľku neprepíše – nové prihlášky doplní a existujúce aktualizuje."
+    "notes": "Prihlášky: štádium sa berie z menu štádií (nie z odkazu uchádzača), stĺpec „Údaje“ z karty sa ukazuje hneď."
   }
 }

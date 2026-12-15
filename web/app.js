@@ -1147,7 +1147,7 @@
     for (const a of d.querySelectorAll('a[href*="viewcontester"]')) { const id = appOf(a); if (id) { if (!ids.has(id)) ids.set(id, []); ids.get(id).push(a); } }
     if (ids.size < 2) return null;
     const only = (el, id) => [...el.querySelectorAll('a[href*="viewcontester"]')].every((a) => !appOf(a) || appOf(a) === id);
-    const tab = (/[?&]tab=(\d+)/.exec(base || '') || [])[1] || '', tl = tab ? d.querySelector(`a[href*="tab=${tab}"]`) : null;
+    const tab = (/[?&]tab=(\d+)/.exec(base || '') || [])[1] || '', tl = tab ? [...d.querySelectorAll(`a[href*="tab=${tab}"]`)].find((x) => !/viewcontester/i.test(x.getAttribute('href')) && /jobmanagement/i.test(x.getAttribute('href'))) : null;
     const stageTxt = tl ? tl.textContent.replace(/\s+/g, ' ').trim() : '', stage = stageTxt.replace(/\s*\(\d+\)\s*$/, ''), total = +((/\((\d+)\)\s*$/.exec(stageTxt) || [])[1] || 0);
     const head = ['ID', 'Meno', 'Štádium', 'Údaje'], rows = [];
     const skip = /^(pridať do|presunúť|odoslať|vymazať|obnoviť|vyber|označiť)/i;
@@ -1488,7 +1488,7 @@
       const name = talentRows.head[i];
       if (hiddenCols) return hiddenCols.includes(name);
       const vals = talentRows.rows.map((r) => r.cells[i] || '');
-      return !vals.some(Boolean) || Math.max(...vals.map((v) => v.length)) > 90;
+      return !vals.some(Boolean) || (name !== 'Údaje' && Math.max(...vals.map((v) => v.length)) > 90);
     };
     const colsSave = (arr) => { hiddenCols = arr; Host.prefSet({ key: 'talentCols', value: arr }).catch(() => {}); draw(); };
     const draw = () => {
