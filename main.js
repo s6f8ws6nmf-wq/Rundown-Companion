@@ -397,7 +397,7 @@ ipcMain.handle('rd:http', async (e, { url, method, headers, body, base64, redire
 // The person logs in there like in a browser; every loaded page is sent to the editors (rd:event talentPage) – the one with
 // the table of applicants is read by app.js. rd:talentFetch = the same page in the background with that session's cookies.
 const talentSes = () => session.fromPartition('persist:talent');
-let talentWin = null;
+let talentWin = null, talentTarget = '', talentGoes = 0;
 const talentSend = (data) => { for (const w of BrowserWindow.getAllWindows()) if (w !== talentWin && !w.isDestroyed()) w.webContents.send('rd:event', 'talentPage', data); };
 
 // ---- Prihlášky: automatické prihlásenie (meno, heslo, TOTP z autentifikátora) – uložené šifrovane (macOS kľúčenka cez safeStorage) ----
@@ -486,15 +486,21 @@ function talentKeepCookies() {
 }
 ipcMain.handle('rd:talentOpen', (e, { url }) => {
   const u = /^https?:\/\//i.test(String(url || '')) ? url : '';
-  if (talentWin && !talentWin.isDestroyed()) { if (u) talentWin.loadURL(u); talentWin.show(); talentWin.focus(); return true; }
+  if (talentWin && !talentWin.isDestroyed()) { if (u) { talentTarget = u; talentGoes = 0; talentWin.loadURL(u); } talentWin.show(); talentWin.focus(); return true; }
   talentWin = new BrowserWindow({ width: 1240, height: 880, title: 'Prihlášky', autoHideMenuBar: true, backgroundColor: '#ffffff',
     webPreferences: { partition: 'persist:talent', contextIsolation: true, nodeIntegration: false, sandbox: true } });
   talentKeepCookies();
   const wc = talentWin.webContents;
   wc.on('did-navigate-in-page', () => { talentAuto(wc).catch(() => {}); });
+  talentTarget = u; talentGoes = 0;
   wc.on('did-finish-load', async () => {
     talentAuto(wc).catch(() => {});
-    try { const html = await wc.executeJavaScript('document.documentElement.outerHTML'); talentSend({ html, url: wc.getURL() }); } catch (_) {}
+    try {
+      const st = await wc.executeJavaScript(`(() => ({ rows: Math.max(0, ...[...document.querySelectorAll('table')].map((x) => x.querySelectorAll('tr').length)), pw: !!document.querySelector('input[type=password]'), otp: !!document.querySelector('input[autocomplete=one-time-code],input[name*=otp i],input[name*=code i],input[id*=otp i],input[id*=code i],input[name*=token i]'), url: location.href }))()`);
+      const html = await wc.executeJavaScript('document.documentElement.outerHTML'); talentSend({ html, url: wc.getURL() });
+      // po prihlásení (a kóde 2FA) stránka pristane na úvode administrácie – raz prejdeme na zoznam prihlášok
+      if (talentTarget && st.rows < 3 && !st.pw && !st.otp && talentGoes < 2 && wc.getURL().split('#')[0] !== talentTarget.split('#')[0]) { talentGoes++; setTimeout(() => { if (!wc.isDestroyed()) wc.loadURL(talentTarget).catch(() => {}); }, 600); }
+    } catch (_) {}
   });
   talentWin.on('closed', () => { talentWin = null; });
   talentWin.loadURL(u || 'about:blank');
@@ -514,18 +520,21 @@ ipcMain.handle('rd:talentRender', async (e, { url }) => {
   // v každom ráme (aj vnorenom) nájde najväčšiu tabuľku; heslo = prihlasovacia stránka
   const PROBE = `(() => { const ts = [...document.querySelectorAll('table')].map((x) => x.querySelectorAll('tr').length); const t = ts.length ? Math.max(...ts) : 0;
     const ins = [...document.querySelectorAll('input')].filter((i) => i.type !== 'hidden').map((i) => i.type + ':' + (i.name || i.id || '')).slice(0, 8);
-    return { rows: t, tables: ts.length, pw: !!document.querySelector('input[type=password]'), url: location.href, title: document.title, inputs: ins, text: (document.body ? document.body.innerText : '').replace(/\\s+/g, ' ').trim().slice(0, 160) }; })()`;
-  let last = null, tries = [];
+    const otp = !!document.querySelector('input[autocomplete=one-time-code],input[name*=otp i],input[name*=code i],input[id*=otp i],input[id*=code i],input[name*=token i]');
+    return { otp, rows: t, tables: ts.length, pw: !!document.querySelector('input[type=password]'), url: location.href, title: document.title, inputs: ins, text: (document.body ? document.body.innerText : '').replace(/\\s+/g, ' ').trim().slice(0, 160) }; })()`;
+  let last = null, needCode = false, goes = 0;
   try {
     wc.on('did-finish-load', () => { talentAuto(wc).catch(() => {}); });
     wc.on('did-navigate-in-page', () => { talentAuto(wc).catch(() => {}); });
     w.loadURL(u).catch(() => {});
-    for (let i = 0; i < 55; i++) {
+    for (let i = 0; i < 55 && !needCode; i++) {
       await new Promise((r) => setTimeout(r, 1000));
       if (wc.isDestroyed()) break;
       for (const fr of wc.mainFrame.framesInSubtree) {
         let st = null; try { st = await fr.executeJavaScript(PROBE); } catch (_) { continue; }
         if (fr === wc.mainFrame) last = st;
+        if (fr === wc.mainFrame && st.otp && !st.pw && !credRead().totp && i >= 3) { needCode = true; break; }
+        if (fr === wc.mainFrame && st.rows < 3 && !st.pw && !st.otp && i >= 3 && goes < 2 && st.url.split('#')[0] !== u.split('#')[0]) { goes++; wc.loadURL(u).catch(() => {}); break; }      // po prihlásení pristane na úvode → prejdi na zoznam
         if (st.rows >= 3 && !st.pw && !(fr === wc.mainFrame && wc.mainFrame.frames.length && false)) {
           await new Promise((r) => setTimeout(r, 800));
           try { const html = await fr.executeJavaScript('document.documentElement.outerHTML'); return { ok: true, html, url: st.url }; } catch (_) {}
@@ -535,7 +544,7 @@ ipcMain.handle('rd:talentRender', async (e, { url }) => {
     const c = credRead();
     const diag = last ? { url: last.url, title: last.title, tables: last.tables, rows: last.rows, pw: last.pw, inputs: last.inputs, text: last.text, frames: wc.isDestroyed() ? 0 : wc.mainFrame.framesInSubtree.length - 1, creds: !!(c.user && c.pass), totp: !!c.totp } : null;
     log.warn('talent', 'render zlyhalo: ' + JSON.stringify(diag));
-    return { ok: false, url: wc.isDestroyed() ? u : wc.getURL(), diag };
+    return { ok: false, needCode, url: wc.isDestroyed() ? u : wc.getURL(), diag };
   } finally { try { if (!w.isDestroyed()) w.destroy(); } catch (_) {} }
 });
 ipcMain.handle('rd:talentLogout', async () => {

@@ -1,10 +1,10 @@
 {
-  "version": "1.5.8",
-  "notes": "Produkcia: „+ Nová dispozícia“ (z otvoreného scenára, vlastná, alebo skopírovaná z iného scenára). Prihlášky: načítanie číta tabuľku aj z rámov a pri neúspechu ukáže diagnostiku.",
+  "version": "1.5.9",
+  "notes": "Prihlášky: zoznam stiahnutých prihlášok, farby a „videné“ sa ukladajú do 00 SYSTEM (Nextcloud) – kto sa prihlási, má ich hneď; po prihlásení a kóde 2FA appka sama prejde na zoznam. Import Excelu číta všetky hárky a všetky stĺpce.",
   "ios": {
-    "version": "1.5.8",
-    "build": 122,
+    "version": "1.5.9",
+    "build": 123,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Produkcia: „+ Nová dispozícia“ (z otvoreného scenára, vlastná, alebo skopírovaná z iného scenára). Prihlášky: načítanie číta tabuľku aj z rámov a pri neúspechu ukáže diagnostiku."
+    "notes": "Prihlášky: zoznam stiahnutých prihlášok, farby a „videné“ sa ukladajú do 00 SYSTEM (Nextcloud) – kto sa prihlási, má ich hneď; po prihlásení a kóde 2FA appka sama prejde na zoznam. Import Excelu číta všetky hárky a všetky stĺpce."
   }
 }

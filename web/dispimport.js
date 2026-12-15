@@ -17,27 +17,33 @@
   // ---------- XLSX → rows of cells ----------
   const xmlText = (s) => s.replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n))).replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCharCode(parseInt(n, 16))).replace(/&amp;/g, '&');
   const colNum = (ref) => { const l = /^[A-Z]+/.exec(ref)[0]; let n = 0; for (const c of l) n = n * 26 + c.charCodeAt(0) - 64; return n - 1; };
-  async function xlsxRows(buf) {
+  async function xlsxSheets(buf, onlyFirst) {
     const zip = await root.RDImport.unzip(buf);
     const td = new TextDecoder();
     const get = async (n) => { const d = await zip.get(n); return d ? td.decode(d) : ''; };
     const ss = [];
     const sst = await get('xl/sharedStrings.xml');
     for (const m of sst.matchAll(/<si>([\s\S]*?)<\/si>/g)) ss.push([...m[1].matchAll(/<t[^>]*>([\s\S]*?)<\/t>/g)].map((t) => xmlText(t[1])).join(''));
-    // first sheet in the workbook order
-    let sheet = 'xl/worksheets/sheet1.xml';
+    // sheets in the workbook order (name + path)
+    const sheets = [];
     const wb = await get('xl/workbook.xml'), rels = await get('xl/_rels/workbook.xml.rels');
-    const first = /<sheet [^>]*r:id="([^"]+)"/.exec(wb);
-    if (first) { const r = new RegExp(`<Relationship [^>]*Id="${first[1]}"[^>]*Target="([^"]+)"`).exec(rels) || new RegExp(`<Relationship [^>]*Target="([^"]+)"[^>]*Id="${first[1]}"`).exec(rels); if (r) sheet = 'xl/' + r[1].replace(/^\/?xl\//, '').replace(/^\//, ''); }
-    if (!zip.names.includes(sheet)) sheet = zip.names.find((n) => /^xl\/worksheets\/sheet\d*\.xml$/.test(n));
-    if (!sheet) throw new Error('V súbore nie je hárok.');
+    for (const sm of wb.matchAll(/<sheet\b([^>]*)\/?>/g)) {
+      const at = sm[1], rid = (/r:id="([^"]+)"/.exec(at) || [])[1], nm = xmlText((/\bname="([^"]*)"/.exec(at) || [])[1] || '');
+      let tgt = ''; for (const rm of rels.matchAll(/<Relationship\b([^>]*)\/?>/g)) { if (new RegExp(`Id="${rid}"`).test(rm[1])) tgt = (/Target="([^"]+)"/.exec(rm[1]) || [])[1] || ''; }
+      let path = tgt ? (tgt.startsWith('/') ? tgt.slice(1) : 'xl/' + tgt.replace(/^\.\//, '')) : '';
+      if (path && zip.names.includes(path)) sheets.push({ name: nm, path });
+    }
+    if (!sheets.length) { const f = zip.names.filter((n) => /^xl\/worksheets\/sheet\d*\.xml$/.test(n)).sort(); for (const n of f) sheets.push({ name: n.replace(/^.*\//, '').replace(/\.xml$/, ''), path: n }); }
+    if (!sheets.length) throw new Error('V súbore nie je hárok.');
     // date formats (numbers in date cells → date)
     const styles = await get('xl/styles.xml');
     const fmts = {}; for (const m of styles.matchAll(/<numFmt [^>]*numFmtId="(\d+)"[^>]*formatCode="([^"]*)"/g)) fmts[m[1]] = m[2];
     const xfs = []; const cx = /<cellXfs[^>]*>([\s\S]*?)<\/cellXfs>/.exec(styles);
     if (cx) for (const m of cx[1].matchAll(/<xf\b[^>]*>/g)) xfs.push(Number((/numFmtId="(\d+)"/.exec(m[0]) || [])[1]) || 0);
     const kindOf = (s) => { const id = xfs[Number(s) || 0] || 0; const f = fmts[id] || ''; if ((id >= 14 && id <= 17) || id === 22 || /[dy]/i.test(f.replace(/"[^"]*"/g, ''))) return 'date'; if ((id >= 18 && id <= 21) || /h/i.test(f.replace(/"[^"]*"/g, ''))) return 'time'; return ''; };
-    const xml = await get(sheet);
+    const out = [];
+    for (const sh of onlyFirst ? sheets.slice(0, 1) : sheets) {
+    const xml = await get(sh.path);
     const rows = [];
     for (const rm of xml.matchAll(/<row\b([^>]*?)(?:\/>|>([\s\S]*?)<\/row>)/g)) {
       const rn = Number((/\br="(\d+)"/.exec(rm[1]) || [])[1]) || rows.length + 1;
@@ -65,8 +71,11 @@
       }
       rows[rn - 1] = cells;
     }
-    return Array.from(rows, (r) => Array.from(r || [], (c) => c || ''));
+    out.push({ name: sh.name, rows: Array.from(rows, (r) => Array.from(r || [], (c) => c || '')) });
+    }
+    return out;
   }
+  async function xlsxRows(buf) { return (await xlsxSheets(buf, true))[0].rows; }
 
   // ---------- PDF → rows of cells ----------
   // table borders (thin filled rectangles or stroked lines) give the cells; text outside of borders goes by lines and gaps
@@ -315,5 +324,5 @@
     return res;
   }
 
-  root.RDDispImport = { read, interpret, xlsxRows, pdfRows, dateOf };
+  root.RDDispImport = { read, interpret, xlsxRows, xlsxSheets, pdfRows, dateOf };
 })(typeof window !== 'undefined' ? window : globalThis);

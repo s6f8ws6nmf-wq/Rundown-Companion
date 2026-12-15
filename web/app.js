@@ -1161,12 +1161,39 @@
   const TALENT_WIN = !!(Host.talentOpen && Host.talentFetch);
   const talentListUrl = () => { const u = talent.url || ''; return !u || /login/i.test(u) ? TALENT_URL : u; };
   const talentOpenWin = (u) => Host.talentOpen({ url: u || talent.url || TALENT_URL });
+  // zoznam stiahnutých prihlášok + farebné označenia + „videné“ sa ukladajú do spoločného súboru 00 SYSTEM/casting/prihlasky.json
+  // (synchronizuje Nextcloud/záloha) → kto sa prihlási do Nextcloudu, má prihlášky aj označenia hneď
+  const TL_FILE = '00 SYSTEM/casting/prihlasky.json';
+  const TL = { marks: {}, mt: {}, seen: {}, loaded: false, timer: null, again: null };
+  async function tlLoad() {
+    let o = null;
+    try { const t = Host.sharedRead ? await Host.sharedRead({ name: TL_FILE }) : localStorage.getItem('rd.tlfile'); o = t ? JSON.parse(t) : null; } catch (_) {}
+    if (o) {
+      if (Array.isArray(o.rows) && o.rows.length && (o.at || 0) > (talentRows.at || 0)) Object.assign(talentRows, { head: o.head || [], rows: o.rows, at: o.at, url: o.url || '' });
+      for (const [k, v] of Object.entries(o.marks || {})) { const c = v[0], t = v[1] || 0; if (t > (TL.mt[k] || 0)) { if (c) TL.marks[k] = c; else delete TL.marks[k]; TL.mt[k] = t; } }
+      for (const k of Object.keys(o.seen || {})) TL.seen[k] = 1;
+    } else if (!TL.loaded && Host.prefGet) {        // prvýkrát: prevezmeme označenia uložené v 1.5.4–1.5.8 iba v tomto počítači
+      try { const m = await Host.prefGet({ key: 'talentMarks' }); if (m && typeof m === 'object') for (const [k, c] of Object.entries(m)) if (!TL.marks[k]) { TL.marks[k] = c; TL.mt[k] = Date.now(); } } catch (_) {}
+      try { const m = await Host.prefGet({ key: 'talentSeen' }); if (m && typeof m === 'object') Object.assign(TL.seen, m); } catch (_) {}
+      if (Object.keys(TL.marks).length || Object.keys(TL.seen).length) tlSaveSoon();
+    }
+    TL.loaded = true;
+  }
+  function tlSaveSoon() {
+    clearTimeout(TL.timer);
+    TL.timer = setTimeout(async () => {
+      const ks = Object.keys(TL.seen); if (ks.length > 8000) for (const k of ks.slice(0, ks.length - 8000)) delete TL.seen[k];
+      const marks = {}; for (const k of new Set([...Object.keys(TL.marks), ...Object.keys(TL.mt)])) marks[k] = [TL.marks[k] || 0, TL.mt[k] || 0];
+      const text = JSON.stringify({ format: 'rundown-companion-applications', version: 1, m: Date.now(), at: talentRows.at || 0, url: talentRows.url || '', head: talentRows.head, rows: talentRows.rows, marks, seen: TL.seen });
+      try { if (Host.sharedWrite) await Host.sharedWrite({ name: TL_FILE, text }); else localStorage.setItem('rd.tlfile', text); } catch (_) {}
+    }, 1500);
+  }
   function talentTake(html, url) {
     const d = new DOMParser().parseFromString(html || '', 'text/html');
     if (loginForm(d)) return false;
     const t = talentParse(d, url);
     if (t.rows.length < 2 || t.head.length < 2) return false;
-    Object.assign(talentRows, t, { at: Date.now(), url }); return true;
+    Object.assign(talentRows, t, { at: Date.now(), url }); tlSaveSoon(); return true;
   }
   if (TALENT_WIN && Host.on) Host.on('talentPage', (x) => { if (x && talentTake(x.html, x.url) && view === 'talent') { render(); toast(`Načítané ${talentRows.rows.length} prihlášok.`); } });
   async function talentLoad(msg) {
@@ -1180,8 +1207,9 @@
           msg.textContent = 'Načítavam prihlášky (stránka sa prihlasuje a vykresľuje na pozadí, môže to trvať do minúty)…';
           const q = await Host.talentRender({ url: u });
           if (q && q.ok && talentTake(q.html, q.url || u)) { msg.textContent = `Načítané ${talentRows.rows.length} prihlášok.`; return true; }
-          await talentOpenWin(q && /login/i.test(q.url || '') ? q.url : u);
+          await talentOpenWin(u);      // po prihlásení a kóde 2FA okno samo prejde na zoznam prihlášok a tabuľka sa načíta sem
           const dg = q && q.diag;
+          if (q && q.needCode) { msg.textContent = 'Stránka žiada kód 2FA – zadajte ho v okne, appka potom sama otvorí zoznam prihlášok. (Aby sa kód vyplnil sám, uložte kľúč 2FA v „Stránka prihlášok“.)'; return false; }
           msg.textContent = 'Nepodarilo sa prihlásiť alebo nájsť tabuľku – stránka sa otvorila v okne, prihláste sa tam ručne a otvorte zoznam prihlásených. Prihlášky sa sem načítajú samé.'
             + (dg ? ` [Diagnostika: ${dg.creds ? 'údaje uložené' : 'údaje NIE sú uložené'}${dg.totp ? ', kľúč 2FA áno' : ', kľúč 2FA nie'}; stránka ${dg.url}; heslové pole ${dg.pw ? 'áno' : 'nie'}; tabuliek ${dg.tables}, najviac riadkov ${dg.rows}; rámov ${dg.frames}; polia ${(dg.inputs || []).join(', ') || '—'}; text „${dg.text}“]` : '');
           return false;
@@ -1237,35 +1265,50 @@
     ['audStatus', /^stav konkurzu/i], ['audTime', /^čas konkurzu/i], ['audPlace', /^miesto konkurzu/i], ['audNote', /^poznámky ku konkurzu/i],
     ['venue', /^názov reštaurácie/i], ['venueCity', /^v ktorom meste/i], ['owner', /^ste majiteľom/i], ['position', /^aká je vaša pozícia/i], ['staff', /^počet zamestnancov/i], ['flaws', /^aké sú podľa vás/i], ['web', /^má vaša reštaurácia/i]];
   async function cdirImportFile(file) {
-    const rows = await window.RDDispImport.xlsxRows(await file.arrayBuffer());
-    const hi = rows.findIndex((r) => r && r.some((c) => /krstné|priezvisko/i.test(c))); if (hi < 0) throw new Error('V súbore som nenašiel hlavičku (Krstné meno, Priezvisko, E-mail…).');
-    const H = rows[hi], col = {};
-    for (const [k, re] of CD_COLS) { const i = H.findIndex((x) => re.test(String(x || '').trim())); if (i >= 0) col[k] = i; }
-    const list = [];
-    for (const r of rows.slice(hi + 1)) {
-      if (!r || !r.some((c) => c)) continue;
-      const c = {}; for (const k of Object.keys(col)) c[k] = String(r[col[k]] || '').trim();
-      c.name = [c.first, c.last].filter(Boolean).join(' ');
-      if (!c.name && !c.email) continue;
-      if (c.born && !c.age) { const y = /(19|20)\d\d/.exec(c.born); if (y) c.age = String(new Date().getFullYear() - Number(y[0])); }
-      c.show = (/^(.*?)\s*\(/.exec(c.form) || [])[1] || c.form || '';
-      list.push(c);
-    }
+    const sheets = await window.RDDispImport.xlsxSheets(await file.arrayBuffer());        // VŠETKY hárky Excelu, nielen prvý
+    const fold2 = (x) => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
+    const keysOf = (c) => [c.email && 'e:' + c.email.trim().toLowerCase(), c.phone && String(c.phone).replace(/\D/g, '').length >= 7 && 'p:' + String(c.phone).replace(/\D/g, '').slice(-9), c.appId && 'a:' + c.appId, c.name && 'n:' + fold2(c.name)].filter(Boolean);
     await cdirLoad();
-    const idx = new Map(cdir.contacts.map((c) => [cdKey(c), c]));
-    let added = 0, updated = 0;
-    for (const n of list) {
-      const k = cdKey(n); if (!k) continue;
-      const old = idx.get(k);
-      if (old) { Object.assign(old, n, { note: old.note || '', tags: old.tags || [], id: old.id, added: old.added, updatedAt: Date.now() }); updated++; }
-      else { const c = Object.assign({ id: RD.rid('c'), note: '', tags: [], added: Date.now(), updatedAt: Date.now(), source: 'talent.markiza.sk' }, n); cdir.contacts.push(c); idx.set(k, c); added++; }
+    const idx = new Map(); const reindex = (c) => { for (const k of keysOf(c)) if (!idx.has(k)) idx.set(k, c); };
+    for (const c of cdir.contacts) reindex(c);
+    let added = 0, updated = 0, read = 0; const sheetInfo = [], touched = new Set();
+    for (const [si, sh] of sheets.entries()) {
+      const rows = sh.rows;
+      let hi = rows.findIndex((r) => r && r.some((c) => /krstné|priezvisko|e-?mail|systémové id/i.test(c)));      // hlavička = riadok s menom / e-mailom / id
+      if (hi < 0) hi = rows.findIndex((r) => r && r.filter(Boolean).length >= 2);
+      if (hi < 0) continue;
+      const H = rows[hi].map((x) => String(x || '').trim()), col = {}, used = new Set();
+      for (const [k, re] of CD_COLS) { const i = H.findIndex((x) => re.test(x)); if (i >= 0) { col[k] = i; used.add(i); } }
+      let n = 0;
+      for (const r of rows.slice(hi + 1)) {
+        if (!r || !r.some((c) => c)) continue;
+        const c = {}; for (const k of Object.keys(col)) c[k] = String(r[col[k]] || '').trim();
+        c.name = [c.first, c.last].filter(Boolean).join(' ') || (H.findIndex((x) => /^meno$|^name$|celé meno/i.test(x)) >= 0 ? String(r[H.findIndex((x) => /^meno$|^name$|celé meno/i.test(x))] || '').trim() : '');
+        const extra = {}; H.forEach((hh, i) => { if (!used.has(i) && hh && r[i] != null && String(r[i]).trim()) extra[hh] = String(r[i]).trim(); });
+        if (!c.name && !c.email && !c.phone && !c.appId) continue;
+        if (c.born && !c.age) { const y = /(19|20)\d\d/.exec(c.born); if (y) c.age = String(new Date().getFullYear() - Number(y[0])); }
+        if (c.form) c.show = (/^(.*?)\s*\(/.exec(c.form) || [])[1] || c.form;
+        let old = null; for (const k of keysOf(c)) { if (idx.has(k)) { old = idx.get(k); break; } }
+        n++;
+        if (old) {
+          for (const [k, v] of Object.entries(c)) if (v !== '' && v != null) old[k] = v;       // prázdne bunky starý údaj neprepíšu
+          if (Object.keys(extra).length) { old.extra = Object.assign({}, old.extra); old.extra[sh.name] = extra; }
+          old.updatedAt = Date.now(); reindex(old); if (!touched.has(old)) { touched.add(old); updated++; }
+        } else {
+          const nc = Object.assign({ id: RD.rid('c'), note: '', tags: [], added: Date.now(), updatedAt: Date.now(), source: 'talent.markiza.sk' }, c);
+          if (Object.keys(extra).length) nc.extra = { [sh.name]: extra };
+          cdir.contacts.push(nc); reindex(nc); touched.add(nc); added++;
+        }
+      }
+      read += n; sheetInfo.push(`${sh.name || 'hárok ' + (si + 1)}: ${n}`);
     }
     cdir.m = Date.now();
     if (!(await cdirSave())) throw new Error('Uloženie zlyhalo.');
-    return { added, updated, total: cdir.contacts.length, read: list.length };
+    return { added, updated, total: cdir.contacts.length, read, sheets: sheetInfo };
   }
   function contactToPerson(c) {
     const lines = [c.venue ? `Podnik: ${c.venue}${c.venueCity ? ', ' + c.venueCity : ''}${c.owner ? ' (majiteľ: ' + c.owner + ')' : ''}` : '', c.position ? `Pozícia: ${c.position}` : '', c.staff ? `Zamestnanci: ${c.staff.replace(/\n/g, ', ')}` : '', c.flaws ? `Nedostatky: ${c.flaws}` : '', c.web ? `Web / sociálne siete: ${c.web.replace(/\n+/g, ' ')}` : '', c.city ? `Bydlisko: ${c.city}` : '', c.job ? `Zamestnanie: ${c.job}` : '', c.phone ? `Tel.: ${c.phone}` : '', c.email ? `E-mail: ${c.email}` : ''].filter(Boolean);
+    for (const o of Object.values(c.extra || {})) for (const [k, v] of Object.entries(o)) lines.push(`${k}: ${String(v).replace(/\n/g, ', ')}`);
     return newPerson({ name: c.name, age: c.age || '', role: /^áno/i.test(c.owner) ? 'majiteľ' : (c.position || 'prihláška'), desc: RD.mdToHtml ? RD.mdToHtml(lines.join('  \n')) : lines.join('<br>') });
   }
   function viewCdir() {
@@ -1275,7 +1318,7 @@
     const file = h('input', { type: 'file', accept: '.xlsx,.xlsm', hidden: true, onchange: async () => {
       const f = file.files[0]; file.value = ''; if (!f) return;
       msg.className = 'note-s'; msg.textContent = 'Čítam Excel…';
-      try { const r = await cdirImportFile(f); msg.textContent = `Prečítaných ${r.read} prihlášok: ${r.added} nových, ${r.updated} aktualizovaných. V adresári je spolu ${r.total} kontaktov (uložené v 00 SYSTEM/casting).`; fill(); draw(); }
+      try { const r = await cdirImportFile(f); msg.textContent = `Prečítaných ${r.read} riadkov z ${r.sheets.length} hárkov (${r.sheets.join(' · ')}): ${r.added} nových, ${r.updated} aktualizovaných. V adresári je spolu ${r.total} kontaktov (uložené v 00 SYSTEM/casting).`; fill(); draw(); }
       catch (e) { msg.className = 'err'; msg.textContent = 'Import zlyhal: ' + e.message; }
     } });
     const search = h('input', { type: 'search', placeholder: 'Hľadať meno, mesto, podnik, e-mail, telefón…', oninput: () => { q = search.value.trim().toLowerCase(); draw(); } });
@@ -1292,7 +1335,8 @@
       const st = h('input', { value: c.stage || '', style: 'width:100%' });
       const row = (l, v) => v ? h('tr', {}, h('td', { class: 'note-s', style: 'vertical-align:top;white-space:nowrap;padding-right:12px' }, l), h('td', { style: 'white-space:pre-wrap' }, v)) : null;
       dialog(c.name, h('div', {}, h('table', {}, h('tbody', {}, row('Vek', c.age + (c.born ? ` (nar. ${c.born})` : '')), row('Pohlavie', c.gender), row('Telefón', c.phone), row('E-mail', c.email), row('Bydlisko', [c.address, c.city, c.region].filter(Boolean).join(', ')), row('Zamestnanie', c.job),
-        row('Podnik', [c.venue, c.venueCity].filter(Boolean).join(', ')), row('Majiteľ', c.owner), row('Pozícia', c.position), row('Zamestnanci', c.staff), row('Nedostatky', c.flaws), row('Web / sociálne siete', c.web), row('Relácia', c.show), row('Prihlásený', c.registered), row('Poznámky ku konkurzu', c.audNote))),
+        row('Podnik', [c.venue, c.venueCity].filter(Boolean).join(', ')), row('Majiteľ', c.owner), row('Pozícia', c.position), row('Zamestnanci', c.staff), row('Nedostatky', c.flaws), row('Web / sociálne siete', c.web), row('Relácia', c.show), row('Prihlásený', c.registered), row('Poznámky ku konkurzu', c.audNote),
+          ...Object.entries(c.extra || {}).flatMap(([shn, o]) => [h('tr', {}, h('td', { colspan: '2', class: 'note-s', style: 'padding-top:10px;font-weight:700' }, 'Hárok: ' + shn)), ...Object.entries(o).map(([k, v]) => row(k, v))]))),
         h('label', { class: 'note-s', style: 'display:block;margin-top:10px' }, 'Štádium'), st, h('label', { class: 'note-s', style: 'display:block;margin-top:8px' }, 'Poznámka'), note,
         h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: async () => { c.note = note.value; c.stage = st.value.trim(); await cdirSave(); closeDialog(); fill(); draw(); } }, 'Uložiť'),
           h('button', { onclick: () => { doc.people.push(contactToPerson(c)); commit(doc); toast(`${c.name} je medzi postavami.`); } }, 'Do postáv tohto scenára'),
@@ -1301,7 +1345,7 @@
     const draw = () => {
       list.innerHTML = ''; const cs = cdir ? cdir.contacts : [];
       if (!cs.length) { list.append(h('p', { class: 'note-s' }, 'Adresár je zatiaľ prázdny – importujte Excel s prihláškami z talentovej stránky.')); return; }
-      let rows = cs.filter((c) => (!stage || c.stage === stage) && (!show || c.show === show) && (!q || [c.name, c.city, c.region, c.venue, c.venueCity, c.email, c.phone, c.job, c.note].join(' ').toLowerCase().includes(q)));
+      let rows = cs.filter((c) => (!stage || c.stage === stage) && (!show || c.show === show) && (!q || [c.name, c.city, c.region, c.venue, c.venueCity, c.email, c.phone, c.job, c.note, ...Object.values(c.extra || {}).flatMap((o) => Object.values(o))].join(' ').toLowerCase().includes(q)));
       const cmp = { name: (a, b) => (a.last || a.name).localeCompare(b.last || b.name, 'sk'), reg: (a, b) => dateKey(b.registered).localeCompare(dateKey(a.registered)), city: (a, b) => (a.city || '').localeCompare(b.city || '', 'sk'), stage: (a, b) => (a.stage || '').localeCompare(b.stage || '', 'sk') }[sort];
       rows = rows.slice().sort(cmp); const total = rows.length; if (!all) rows = rows.slice(0, 120);
       const tb = h('table', { class: 'tl-tab' }, h('thead', {}, h('tr', {}, ['Meno', 'Vek', 'Mesto', 'Telefón', 'E-mail', 'Podnik', 'Štádium', ''].map((x) => h('th', {}, x)))),
@@ -1334,23 +1378,22 @@
     if (TALENT_WIN && Host.talentCredGet) Host.talentCredGet().then((c) => { credNow = c; cuser.value = c.user || ''; credInfo(); }).catch(() => {});
     let fq = '', fcol = '';
     const MARKS = [['#E5484D', 'červená'], ['#F08C00', 'oranžová'], ['#E2B714', 'žltá'], ['#30A46C', 'zelená'], ['#3E63DD', 'modrá'], ['#8E4EC6', 'fialová'], ['#7C8089', 'sivá']];
-    let marks = {}; const rowKey = (r) => (r.links[0] || r.cells.join('|')).slice(0, 300);
-    const marksSave = () => Host.prefSet({ key: 'talentMarks', value: marks }).catch(() => {});
-    if (Host.prefGet) Host.prefGet({ key: 'talentMarks' }).then((m) => { if (m && typeof m === 'object') { marks = m; draw(); } }).catch(() => {});
+    const marks = TL.marks; const rowKey = (r) => (r.links[0] || r.cells.join('|')).slice(0, 300);
+    const marksSave = () => tlSaveSoon();
+    tlLoad().then(() => draw()).catch(() => {});
     const markPop = (btn, r) => {
       document.querySelectorAll('.tl-pop').forEach((x) => x.remove());
       const k = rowKey(r), b = btn.getBoundingClientRect();
       const pop = h('div', { class: 'tl-pop', style: `left:${Math.max(8, b.left - 6)}px;top:${b.bottom + 4}px` },
-        MARKS.map((m, i) => h('button', { class: 'tl-dot' + (marks[k] === i + 1 ? ' on' : ''), style: `background:${m[0]}`, title: m[1], onclick: () => { marks[k] = i + 1; marksSave(); pop.remove(); draw(); } })),
-        h('button', { class: 'tl-dot none', title: 'Bez farby', onclick: () => { delete marks[k]; marksSave(); pop.remove(); draw(); } }, '×'));
+        MARKS.map((m, i) => h('button', { class: 'tl-dot' + (marks[k] === i + 1 ? ' on' : ''), style: `background:${m[0]}`, title: m[1], onclick: () => { marks[k] = i + 1; TL.mt[k] = Date.now(); marksSave(); pop.remove(); draw(); } })),
+        h('button', { class: 'tl-dot none', title: 'Bez farby', onclick: () => { delete marks[k]; TL.mt[k] = Date.now(); marksSave(); pop.remove(); draw(); } }, '×'));
       document.body.append(pop);
       const away = (e) => { if (!pop.contains(e.target)) { pop.remove(); document.removeEventListener('mousedown', away, true); } };
       setTimeout(() => document.addEventListener('mousedown', away, true), 0);
     };
     // „iba nové“: prihlášky, ktoré ste už videli (Označiť ako videné), alebo pridali do postáv, sa v zozname skryjú
-    let seen = {}, showAll = false;
-    const seenSave = () => { const ks = Object.keys(seen); if (ks.length > 8000) for (const k of ks.slice(0, ks.length - 8000)) delete seen[k]; Host.prefSet({ key: 'talentSeen', value: seen }).catch(() => {}); };
-    if (Host.prefGet) Host.prefGet({ key: 'talentSeen' }).then((m) => { if (m && typeof m === 'object') { seen = m; draw(); } }).catch(() => {});
+    const seen = TL.seen; let showAll = false;
+    const seenSave = () => tlSaveSoon();
     const isNew = (r) => !seen[rowKey(r)];
     let hiddenCols = null;      // názvy stĺpcov, ktoré sa neukazujú (pref talentCols); predvolene prázdne a veľmi dlhé stĺpce
     if (Host.prefGet) Host.prefGet({ key: 'talentCols' }).then((c) => { if (Array.isArray(c)) { hiddenCols = c; draw(); } }).catch(() => {});
