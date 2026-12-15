@@ -1,10 +1,10 @@
 {
-  "version": "1.5.4",
-  "notes": "Prihlášky: farebné označenie (7 farieb, filter podľa farby); prihlásenie na stránku prihlášok sa pamätá 60 dní a automatické prihlásenie počká aj na kód 2FA v ďalšom kroku.",
+  "version": "1.5.5",
+  "notes": "Oprava Prihlášok: „Bad Gateway“ po aktualizácii 1.5.4 (duplicitné cookies prihlásenia). Po aktualizácii sa treba na stránke prihlášok prihlásiť ešte raz.",
   "ios": {
-    "version": "1.5.4",
-    "build": 118,
+    "version": "1.5.5",
+    "build": 119,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Prihlášky: farebné označenie (7 farieb, filter podľa farby); prihlásenie na stránku prihlášok sa pamätá 60 dní a automatické prihlásenie počká aj na kód 2FA v ďalšom kroku."
+    "notes": "Oprava Prihlášok: „Bad Gateway“ po aktualizácii 1.5.4 (duplicitné cookies prihlásenia). Po aktualizácii sa treba na stránke prihlášok prihlásiť ešte raz."
   }
 }

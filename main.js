@@ -473,12 +473,15 @@ async function talentAuto(wc) {
 let cookieHook = false;
 function talentKeepCookies() {
   if (cookieHook) return; cookieHook = true;
-  const ck = talentSes().cookies;
+  const ses = talentSes(), ck = ses.cookies;
+  // 1.5.4 vyrábala duplicitné cookies (pôvodná „iba pre tento server“ + nová pre doménu) → server vracal „Bad Gateway“; raz ich zmažeme
+  if (prefs.talentCookiesFix !== 2) { prefs.talentCookiesFix = 2; savePrefs(); ses.clearStorageData({ storages: ['cookies'] }).catch(() => {}); }
   ck.on('changed', (e, c, cause, removed) => {
     if (removed || !c || !c.session || !c.domain) return;
-    const host = c.domain.replace(/^\./, '');
-    ck.set({ url: (c.secure ? 'https://' : 'http://') + host + (c.path || '/'), name: c.name, value: c.value, domain: c.domain, path: c.path || '/', secure: c.secure, httpOnly: c.httpOnly,
-      sameSite: c.sameSite, expirationDate: Math.floor(Date.now() / 1000) + 60 * 86400 }).catch(() => {});
+    const host = c.domain.replace(/^\./, ''), o = { url: (c.secure ? 'https://' : 'http://') + host + (c.path || '/'), name: c.name, value: c.value, path: c.path || '/', secure: c.secure, httpOnly: c.httpOnly,
+      sameSite: c.sameSite, expirationDate: Math.floor(Date.now() / 1000) + 60 * 86400 };
+    if (!c.hostOnly) o.domain = c.domain;                  // cookie iba pre server sa nesmie zmeniť na doménovú (vznikli by dve rovnaké)
+    ck.set(o).catch(() => {});
   });
 }
 ipcMain.handle('rd:talentOpen', (e, { url }) => {
