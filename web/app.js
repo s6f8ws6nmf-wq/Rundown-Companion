@@ -1209,7 +1209,7 @@
           if (q && q.ok && talentTake(q.html, q.url || u)) { msg.textContent = `Načítané ${talentRows.rows.length} prihlášok.`; return true; }
           await talentOpenWin(u);      // po prihlásení a kóde 2FA okno samo prejde na zoznam prihlášok a tabuľka sa načíta sem
           const dg = q && q.diag;
-          if (q && q.needCode) { msg.textContent = 'Stránka žiada kód 2FA – zadajte ho v okne, appka potom sama otvorí zoznam prihlášok. (Aby sa kód vyplnil sám, uložte kľúč 2FA v „Stránka prihlášok“.)'; return false; }
+          if (q && q.needCode) { msg.textContent = 'Stránka žiada kód 2FA a overenie „nie som robot“ (reCAPTCHA) – to sa na pozadí potvrdiť nedá. V okne zaškrtnite „dôverovať tomuto zariadeniu“ a potvrďte kód (appka ho vyplní sama alebo je v schránke – ⌘V). Appka potom sama otvorí zoznam prihlášok a nabudúce sa kód nebude pýtať (platí 60 dní).'; return false; }
           msg.textContent = 'Nepodarilo sa prihlásiť alebo nájsť tabuľku – stránka sa otvorila v okne, prihláste sa tam ručne a otvorte zoznam prihlásených. Prihlášky sa sem načítajú samé.'
             + (dg ? ` [Diagnostika: ${dg.creds ? 'údaje uložené' : 'údaje NIE sú uložené'}${dg.totp ? ', kľúč 2FA áno' : ', kľúč 2FA nie'}; stránka ${dg.url}; heslové pole ${dg.pw ? 'áno' : 'nie'}; tabuliek ${dg.tables}, najviac riadkov ${dg.rows}; rámov ${dg.frames}; kroky ${dg.auto || '—'}; polia ${(dg.inputs || []).join(', ') || '—'}; text „${dg.text}“]` : '');
           return false;

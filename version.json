@@ -1,10 +1,10 @@
 {
-  "version": "1.5.14",
-  "notes": "Prihlášky: tlačidlo „Skopírovať štruktúru stránky“ (Stránka prihlášok) – zistí štruktúru stránky prihlášok bez osobných údajov a skopíruje ju, aby sa načítanie dalo nastaviť presne pre vašu stránku.",
+  "version": "1.5.15",
+  "notes": "Prihlášky: stránka 2FA má reCAPTCHA, ktorú skryté okno nepotvrdí – appka teraz hneď otvorí okno s vyplneným kódom (zaškrtne „dôverovať zariadeniu“, potom sa kód už nepýta 60 dní) a diagnostika ukáže, prečo sa kód nevyplnil.",
   "ios": {
-    "version": "1.5.14",
-    "build": 128,
+    "version": "1.5.15",
+    "build": 129,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Prihlášky: tlačidlo „Skopírovať štruktúru stránky“ (Stránka prihlášok) – zistí štruktúru stránky prihlášok bez osobných údajov a skopíruje ju, aby sa načítanie dalo nastaviť presne pre vašu stránku."
+    "notes": "Prihlášky: stránka 2FA má reCAPTCHA, ktorú skryté okno nepotvrdí – appka teraz hneď otvorí okno s vyplneným kódom (zaškrtne „dôverovať zariadeniu“, potom sa kód už nepýta 60 dní) a diagnostika ukáže, prečo sa kód nevyplnil."
   }
 }

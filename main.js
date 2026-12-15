@@ -467,6 +467,7 @@ async function talentAuto(wc) {
       await new Promise((r) => setTimeout(r, 900));
       if (wc.isDestroyed()) return;
       const otp = c.totp && canTry('otp') ? totpCode(c.totp) : '', ok = canTry('user');
+      if (!otp && i === 3) alog(!c.totp ? 'kľúč-2FA-nie-je-uložený' : (!canTry('otp') ? 'limit-pokusov' : 'kľúč-2FA-neplatný'));
       let st = '';
       try { st = await wc.executeJavaScript(FILL_JS({ user: ok && !did ? c.user : '', pass: ok && !did ? c.pass : '', otp: '' })); } catch (_) { continue; }
       if (st) alog(st);
@@ -559,7 +560,7 @@ ipcMain.handle('rd:talentRender', async (e, { url }) => {
       for (const fr of wc.mainFrame.framesInSubtree) {
         let st = null; try { st = await fr.executeJavaScript(PROBE); } catch (_) { continue; }
         if (fr === wc.mainFrame) last = st;
-        if (fr === wc.mainFrame && st.otp && !st.pw && !credRead().totp && i >= 3) { needCode = true; break; }
+        if (fr === wc.mainFrame && st.otp && !st.pw && (!credRead().totp || i >= 9)) { needCode = true; break; }      // stránka 2FA (s reCAPTCHA) sa v skrytom okne nedá potvrdiť → ručne v okne, raz
         if (fr === wc.mainFrame && st.rows < 3 && !st.pw && !st.otp && i >= 3 && goes < 2 && st.url.split('#')[0] !== u.split('#')[0]) { goes++; wc.loadURL(u).catch(() => {}); break; }      // po prihlásení pristane na úvode → prejdi na zoznam
         if (st.rows >= 3 && !st.pw && !(fr === wc.mainFrame && wc.mainFrame.frames.length && false)) {
           await new Promise((r) => setTimeout(r, 800));
@@ -597,7 +598,7 @@ ipcMain.handle('rd:talentProbe', async (e, { url }) => {
     for (let i = 0; i < 50; i++) {
       await new Promise((r) => setTimeout(r, 1000)); if (wc.isDestroyed()) break;
       let st = null; try { st = await wc.executeJavaScript(`(() => ({ pw: !!document.querySelector('input[type=password]'), otp: !!document.querySelector(${JSON.stringify(OTP_SEL)}), url: location.href }))()`); } catch (_) { continue; }
-      if (st.pw || st.otp) { out.steps.push(i + 's: ' + (st.pw ? 'prihlásenie' : 'kód 2FA')); continue; }
+      if (st.pw || st.otp) { if (i % 5 === 0) out.steps.push(i + 's: ' + (st.pw ? 'prihlásenie' : 'kód 2FA')); if (st.otp && i >= 12) { out.stuckOn2fa = true; out.struct = await wc.executeJavaScript(STRUCT_JS).catch(() => null); out.auto = autoLog.join(','); break; } continue; }
       if (st.url.split('#')[0] !== u.split('#')[0] && goes < 2 && i >= 3) { goes++; out.steps.push(i + 's: prechod na zoznam'); wc.loadURL(u).catch(() => {}); continue; }
       if (i >= 4) { await new Promise((r) => setTimeout(r, 2500)); out.struct = await wc.executeJavaScript(STRUCT_JS); out.ok = true; break; }
     }
