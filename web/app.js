@@ -308,8 +308,7 @@
     s.append(h('div', { class: 'smodh' }, (MODS.find((x) => x[0] === mod) || MODS[1])[1]));
     const box = h('div', { class: 'sgbox' }); s.append(box);
     if (mod === 'cast') {
-      box.append(h('button', { class: 'sv' + (view === 'talent' ? ' on' : ''), title: 'Načíta prihlášky z webu a doplní ich do Adresára prihlášok (nové sú označené)', onclick: () => { cdirAuto = true; go('cdir'); } }, ico('import', 'Prihlášky')));
-      box.append(h('button', { class: 'sv' + (view === 'cdir' ? ' on' : ''), title: 'Adresár prihlášok – import z Excelu, ukladá sa do 00 SYSTEM/casting', onclick: () => go('cdir') }, ico('envelope', 'Adresár prihlášok'), (() => { const n = cdir ? cdir.contacts.filter((c) => c.fresh).length : 0; return n ? h('span', { class: 'tl-new', style: 'margin-left:auto' }, String(n)) : ''; })()));
+      box.append(h('button', { class: 'sv' + (view === 'cdir' || view === 'talent' ? ' on' : ''), title: 'Prihlášky z webu a z Excelu na jednom mieste – kliknutím sa zoznam hneď aktualizuje zo stránky', onclick: () => { cdirAuto = true; go('cdir'); } }, ico('import', 'Prihlášky'), (() => { const n = cdir ? cdir.contacts.filter((c) => c.fresh).length : 0; return n ? h('span', { class: 'tl-new', style: 'margin-left:auto' }, String(n)) : ''; })()));
       if (!cdir) cdirLoad().then(() => renderSide()).catch(() => {});
       box.append(h('button', { class: 'sv' + (view === 'presbrowser' ? ' on' : ''), title: 'Prehliadač prezentácií – podľa knižníc, oddelený od scenárov; otvoriť, zaradiť, importovať PDF', onclick: openPresBrowser }, ico('list', 'Prehliadač prezentácií')));
       box.append(h('div', { class: 'ssep' }));
@@ -1364,7 +1363,7 @@
     await Promise.all([worker(), worker(), worker()]);
     cdir.m = Date.now(); await cdirSave(); try { renderSide(); } catch (_) {}
     msg.className = fail ? 'err' : 'note-s';
-    msg.textContent = `Hotovo: ${added} nových prihlášok, ${upd} zmien štádia, ${done} s podrobnosťami z webu. V adresári prihlášok je spolu ${cdir.contacts.length} kontaktov.` + (fail ? ` Podrobnosti sa nepodarilo načítať pri ${fail} prihláškach (základné údaje sú uložené) – stlačte „Skopírovať polia prihlášky“ a pošlite mi výsledok.` : '');
+    msg.textContent = `Hotovo: ${added} nových prihlášok, ${upd} zmien štádia, ${done} s podrobnosťami z webu. V zozname prihlášok je spolu ${cdir.contacts.length}.` + (fail ? ` Podrobnosti sa nepodarilo načítať pri ${fail} prihláškach (základné údaje sú uložené) – stlačte „Skopírovať polia prihlášky“ a pošlite mi výsledok.` : '');
     return true;
   }
   async function talentRefresh(msg) {      // načíta všetky štádiá zo stránky a rovno ich zlúči do Adresára prihlášok
@@ -1536,7 +1535,7 @@
       list.append(h('div', { class: 'tl-bar' }, h('span', { class: 'note-s' }, `${total} z ${cs.length} kontaktov · ★ = majiteľ`)), h('div', { class: 'tl-wrap' }, tb));
       if (total > rows.length) list.append(h('button', { onclick: () => { all = true; draw(); } }, `Zobraziť všetkých ${total}`));
     };
-    page.append(h('div', { class: 'card cbar' }, h('div', { class: 'cbar-t' }, h('h3', {}, 'Adresár prihlášok'),
+    page.append(h('div', { class: 'card cbar' }, h('div', { class: 'cbar-t' }, h('h3', {}, 'Prihlášky'),
       h('p', { class: 'note-s' }, 'Všetky prihlášky na jednom mieste: „Načítať z webu“ ich zlúči s kontaktmi z Excelu a nové označí „NOVÁ“ (zmizne po otvorení). Ukladá sa na disk do 00 SYSTEM/casting/contacts.json, takže ho vidia všetky knižnice aj zariadenia. Opätovný import kontakty iba dopĺňa a aktualizuje (podľa e-mailu), vaše poznámky ostanú.')),
       h('div', { class: 'btns' }, TALENT_WIN || Host.talentRender ? webBtn : null, h('button', { title: 'Prihlásenie na stránku, kľúč 2FA, otvorenie stránky', onclick: () => go('talent') }, ico('user', 'Prihlásenie na web')), h('button', { onclick: () => file.click() }, ico('import', 'Importovať Excel (.xlsx)')), file)), msg,
       h('div', { class: 'tl-bar', style: 'gap:8px;flex-wrap:wrap' }, search, stSel, shSel, sSel, newBtn, markFilter), list);
@@ -1562,8 +1561,8 @@
       list.innerHTML = '';
       cdirLoad().then(() => {
         const n = cdir.contacts.length, f = cdir.contacts.filter((c) => c.fresh).length;
-        list.append(h('div', { class: 'card' }, h('p', {}, `V adresári prihlášok je ${n} kontaktov` + (f ? `, z toho ${f} nových z webu, ktoré ste ešte neotvorili.` : '.')),
-          h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: () => go('cdir') }, ico('envelope', 'Otvoriť adresár prihlášok')))));
+        list.append(h('div', { class: 'card' }, h('p', {}, `V zozname prihlášok je ${n} kontaktov` + (f ? `, z toho ${f} nových z webu, ktoré ste ešte neotvorili.` : '.')),
+          h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: () => go('cdir') }, ico('envelope', 'Otvoriť zoznam prihlášok')))));
       }).catch(() => {});
     };
     const save = async () => {
@@ -6037,7 +6036,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       'Hľadať (⌘F) – v celom scenári bez ohľadu na diakritiku. Kontrola (⌘K) – chýbajúce údaje, kolízie štábu, AI kontrola cez Groq.',
       'Verzie – appka si odloží predošlý stav pri novom sedení (nie po každej zmene); obnovia sa ako nový scenár.']],
     ['Casting', [
-      'Prihlášky – stránka prihlášok v samostatnom okne (prihlásenie ostáva), „Do postáv“ prenesie uchádzača do scenára. Adresár prihlášok = všetky prihlášky na jednom mieste.',
+      'Prihlášky – všetky prihlášky na jednom mieste (z webu aj z Excelu). Klik na „Prihlášky“ v menu zoznam hneď aktualizuje zo stránky, nové sú označené „NOVÁ“. „Do postáv“ prenesie uchádzača do scenára.',
       'Údaje o podniku a Prezentácia – castingové snímky 16:9 a PDF do 10 MB. Import hotovej prezentácie z PDF: strany sa rozsekajú na snímky, fotky a texty sa vyrežú a uložia do domovského priečinka v Nextcloude.',
       'Prehliadač prezentácií – všetky prezentácie podľa knižníc, oddelené od scenárov; dajú sa zaradiť ku knižnici, sérii a epizóde.']],
     ['Produkcia', [

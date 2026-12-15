@@ -1,10 +1,10 @@
 {
   "version": "1.5.28",
-  "notes": "Casting: klik na „Prihlášky“ v menu hneď načíta prihlášky z webu a doplní ich do Adresára prihlášok (nové označené). Prihlásenie na web a kľúč 2FA sú pod tlačidlom „Prihlásenie na web“.",
+  "notes": "Casting: klik na „Prihlášky“ v menu hneď načíta prihlášky z webu a doplní ich do Adresára prihlášok (nové označené). Prihlásenie na web a kľúč 2FA sú pod tlačidlom „Prihlásenie na web“. Menu Casting: „Prihlášky“ a „Adresár prihlášok“ zlúčené do jedného – „Prihlášky“.",
   "ios": {
     "version": "1.5.28",
     "build": 142,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Casting: klik na „Prihlášky“ v menu hneď načíta prihlášky z webu a doplní ich do Adresára prihlášok (nové označené). Prihlásenie na web a kľúč 2FA sú pod tlačidlom „Prihlásenie na web“."
+    "notes": "Casting: klik na „Prihlášky“ v menu hneď načíta prihlášky z webu a doplní ich do Adresára prihlášok (nové označené). Prihlásenie na web a kľúč 2FA sú pod tlačidlom „Prihlásenie na web“. Menu Casting: „Prihlášky“ a „Adresár prihlášok“ zlúčené do jedného – „Prihlášky“."
   }
 }
