@@ -1,10 +1,10 @@
 {
-  "version": "1.5.6",
-  "notes": "Prihlášky: „Načítať prihlášky“ už neotvára okno – stránku vykreslí a prihlási na pozadí (aj s kódom 2FA) a načíta tabuľku; okno sa otvorí až keď sa to nepodarí.",
+  "version": "1.5.7",
+  "notes": "Prihlášky: tabuľka sa zmestí na šírku (výber stĺpcov, zalamovanie, pevné tlačidlo „+“) a zoznam ukazuje iba nové prihlášky (Označiť ako videné, prepínač Nové/Všetky).",
   "ios": {
-    "version": "1.5.6",
-    "build": 120,
+    "version": "1.5.7",
+    "build": 121,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Prihlášky: „Načítať prihlášky“ už neotvára okno – stránku vykreslí a prihlási na pozadí (aj s kódom 2FA) a načíta tabuľku; okno sa otvorí až keď sa to nepodarí."
+    "notes": "Prihlášky: tabuľka sa zmestí na šírku (výber stĺpcov, zalamovanie, pevné tlačidlo „+“) a zoznam ukazuje iba nové prihlášky (Označiť ako videné, prepínač Nové/Všetky)."
   }
 }

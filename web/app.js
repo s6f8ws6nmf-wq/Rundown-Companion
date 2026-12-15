@@ -1344,20 +1344,46 @@
       const away = (e) => { if (!pop.contains(e.target)) { pop.remove(); document.removeEventListener('mousedown', away, true); } };
       setTimeout(() => document.addEventListener('mousedown', away, true), 0);
     };
+    // „iba nové“: prihlášky, ktoré ste už videli (Označiť ako videné), alebo pridali do postáv, sa v zozname skryjú
+    let seen = {}, showAll = false;
+    const seenSave = () => { const ks = Object.keys(seen); if (ks.length > 8000) for (const k of ks.slice(0, ks.length - 8000)) delete seen[k]; Host.prefSet({ key: 'talentSeen', value: seen }).catch(() => {}); };
+    if (Host.prefGet) Host.prefGet({ key: 'talentSeen' }).then((m) => { if (m && typeof m === 'object') { seen = m; draw(); } }).catch(() => {});
+    const isNew = (r) => !seen[rowKey(r)];
+    let hiddenCols = null;      // názvy stĺpcov, ktoré sa neukazujú (pref talentCols); predvolene prázdne a veľmi dlhé stĺpce
+    if (Host.prefGet) Host.prefGet({ key: 'talentCols' }).then((c) => { if (Array.isArray(c)) { hiddenCols = c; draw(); } }).catch(() => {});
+    const colHidden = (i) => {
+      const name = talentRows.head[i];
+      if (hiddenCols) return hiddenCols.includes(name);
+      const vals = talentRows.rows.map((r) => r.cells[i] || '');
+      return !vals.some(Boolean) || Math.max(...vals.map((v) => v.length)) > 90;
+    };
+    const colsSave = (arr) => { hiddenCols = arr; Host.prefSet({ key: 'talentCols', value: arr }).catch(() => {}); draw(); };
     const draw = () => {
       list.innerHTML = '';
       if (!talentRows.rows.length) return;
+      const vis = talentRows.head.map((_, i) => i).filter((i) => !colHidden(i));
       const q = fq.trim().toLowerCase();
-      const rows = talentRows.rows.filter((r) => (!q || r.cells.join(' ').toLowerCase().includes(q)) && (!fcol || (fcol === 'none' ? !marks[rowKey(r)] : marks[rowKey(r)] === +fcol)));
-      const tb = h('table', { class: 'tl-tab' }, h('thead', {}, h('tr', {}, h('th', {}, ''), h('th', {}, ''), talentRows.head.map((x) => h('th', {}, x)), h('th', {}, ''))),
+      const rows = talentRows.rows.filter((r) => (!q || r.cells.join(' ').toLowerCase().includes(q)) && (!fcol || (fcol === 'none' ? !marks[rowKey(r)] : marks[rowKey(r)] === +fcol)) && (showAll || fcol || q || isNew(r)));
+      const tb = h('table', { class: 'tl-tab' }, h('thead', {}, h('tr', {}, h('th', {}, ''), h('th', {}, ''), vis.map((i) => h('th', {}, talentRows.head[i])), h('th', {}, ''))),
         h('tbody', {}, rows.map((r) => h('tr', { class: marks[rowKey(r)] ? 'tl-marked' : '', style: marks[rowKey(r)] ? `--mk:${MARKS[marks[rowKey(r)] - 1][0]}` : '' },
           h('td', { class: 'tl-mk' }, h('button', { class: 'tl-dot' + (marks[rowKey(r)] ? '' : ' none'), style: marks[rowKey(r)] ? `background:${MARKS[marks[rowKey(r)] - 1][0]}` : '', title: 'Označiť farbou', onclick: (e) => markPop(e.currentTarget, r) }, marks[rowKey(r)] ? '' : '')),
           h('td', {}, r.img ? h('span', { class: 'tl-img', title: 'fotka sa stiahne pri pridaní' }, ico('photo')) : ''),
-          r.cells.map((c) => h('td', {}, c)),
+          vis.map((i) => h('td', { class: 'tl-c' + ((r.cells[i] || '').length <= 26 ? ' tl-s' : ''), title: r.cells[i] || '' }, r.cells[i] || '')),
           h('td', { class: 'tl-act' },
             r.links[0] ? h('button', { class: 'ib', title: 'Otvoriť prihlášku na stránke', onclick: () => Host.openUrl({ url: r.links[0] }) }, ico('open')) : null,
-            h('button', { title: 'Pridať medzi postavy tohto scenára', onclick: async (e) => { e.target.disabled = true; const pq = await talentToPerson(r); doc.people.push(pq); commit(doc); toast(`${pq.name || 'Postava'} je medzi postavami.`); e.target.closest('button').classList.add('on'); } }, ico('plus', 'Do postáv')))))));
+            h('button', { class: 'ib', title: 'Do postáv – pridať medzi postavy tohto scenára', onclick: async (e) => { const bt = e.currentTarget; bt.disabled = true; const pq = await talentToPerson(r); doc.people.push(pq); commit(doc); seen[rowKey(r)] = 1; seenSave(); toast(`${pq.name || 'Postava'} je medzi postavami.`); bt.classList.add('on'); } }, ico('plus')))))));
       list.append(h('div', { class: 'tl-bar' }, h('input', { type: 'search', placeholder: `Hľadať v ${talentRows.rows.length} prihláškach…`, value: fq, oninput: (e) => { fq = e.target.value; const pos = e.target.selectionStart; draw(); const n = list.querySelector('input[type=search]'); if (n) { n.focus(); n.selectionStart = n.selectionEnd = pos; } } }),
+        h('button', { class: 'tl-colbtn' + (showAll ? '' : ' on'), title: 'Prepnúť medzi novými a všetkými prihláškami', onclick: () => { showAll = !showAll; draw(); } }, showAll ? `Všetky (${talentRows.rows.length})` : `Nové (${talentRows.rows.filter(isNew).length} z ${talentRows.rows.length})`),
+        h('button', { class: 'tl-colbtn', title: 'Všetky zobrazené prihlášky sa označia ako videné a zo zoznamu nových zmiznú', onclick: () => { for (const r of rows) seen[rowKey(r)] = 1; seenSave(); draw(); toast('Označené ako videné.'); } }, 'Označiť ako videné'),
+        h('button', { class: 'tl-colbtn', title: 'Ktoré stĺpce sa ukážu', onclick: (e) => {
+          document.querySelectorAll('.tl-pop').forEach((x) => x.remove());
+          const b = e.currentTarget.getBoundingClientRect(), cur = talentRows.head.filter((_, i) => colHidden(i));
+          const pop = h('div', { class: 'tl-pop tl-cols', style: `left:${Math.max(8, Math.min(b.left, innerWidth - 270))}px;top:${b.bottom + 4}px` },
+            talentRows.head.map((name, i) => h('label', {}, h('input', { type: 'checkbox', checked: !colHidden(i), onchange: (ev) => { const hid = talentRows.head.filter((n, j) => (j === i ? !ev.target.checked : colHidden(j))); colsSave(hid); } }), ' ' + (name || `stĺpec ${i + 1}`))));
+          document.body.append(pop);
+          const away = (ev) => { if (!pop.contains(ev.target) && !e.currentTarget.contains(ev.target)) { pop.remove(); document.removeEventListener('mousedown', away, true); } };
+          setTimeout(() => document.addEventListener('mousedown', away, true), 0);
+        } }, 'Stĺpce'),
         h('span', { class: 'tl-filt' }, h('button', { class: 'tl-dot none' + (!fcol ? ' on' : ''), title: 'Všetky', onclick: () => { fcol = ''; draw(); } }, 'všetky'),
           MARKS.map((m, i) => h('button', { class: 'tl-dot' + (fcol === String(i + 1) ? ' on' : ''), style: `background:${m[0]}`, title: 'Iba ' + m[1], onclick: () => { fcol = fcol === String(i + 1) ? '' : String(i + 1); draw(); } })),
           h('button', { class: 'tl-dot none' + (fcol === 'none' ? ' on' : ''), title: 'Bez farby', onclick: () => { fcol = fcol === 'none' ? '' : 'none'; draw(); } }, '○')),

@@ -1145,4 +1145,19 @@ body.dragcard .ldrop{border-color:var(--acc)}
 .tl-marked td{background:color-mix(in srgb,var(--mk) 16%,transparent)}.tl-marked td.tl-mk{box-shadow:inset 3px 0 0 var(--mk)}
 .tl-pop{position:fixed;z-index:80;display:flex;gap:6px;padding:8px;background:var(--surface,#fff);border:1px solid var(--line,#ddd);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.22)}
 .tl-pop .tl-dot{width:22px;height:22px}
+/* Prihlášky: tabuľka sa zmestí na šírku – bunky sa zalamujú (max 3 riadky), dlhé a prázdne stĺpce sa predvolene skryjú (tlačidlo Stĺpce) */
+.tl-tab{table-layout:auto;font-size:12.5px}
+.tl-tab td.tl-c{max-width:190px;min-width:60px;overflow:hidden;display:table-cell}
+.tl-tab td.tl-c{display:table-cell;-webkit-line-clamp:3}
+.tl-tab th{white-space:normal;max-width:190px}
+.tl-tab td,.tl-tab th{padding:5px 7px;word-break:normal;overflow-wrap:break-word}
+.tl-wrap{overflow-x:auto}
+.tl-act button{padding:4px 8px}
+.tl-colbtn{flex:none}
+.tl-cols{flex-direction:column;gap:5px;max-height:60vh;overflow:auto;width:260px;font-size:13px}.tl-cols label{display:flex;align-items:center;gap:6px;cursor:pointer}
+.tl-tab td.tl-s{white-space:nowrap}
+.tl-act{width:1%}.tl-act .ib{width:28px;height:28px;padding:0}
 
+.tl-tab{font-size:12px}.tl-tab td,.tl-tab th{padding:5px 5px}
+.tl-tab td.tl-act,.tl-tab th:last-child{position:sticky;right:0;background:var(--surface,#fff);box-shadow:-6px 0 8px -6px rgba(0,0,0,.15)}
+.tl-tab td.tl-c{max-width:170px}
