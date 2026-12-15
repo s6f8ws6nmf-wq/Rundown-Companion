@@ -1165,3 +1165,7 @@ body.dragcard .ldrop{border-color:var(--acc)}
 .dchoice{display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left;padding:11px 14px;border-radius:12px}
 .dchoice b{display:flex;align-items:center;gap:7px;font-size:14px}.dchoice:disabled{opacity:.45}
 
+
+/* Prihlášky: štítky štádií s počtom načítaných / všetkých */
+.tl-stg{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}
+.tl-stg .tl-colbtn.warn{border-color:#E8890C;color:#B8650A}

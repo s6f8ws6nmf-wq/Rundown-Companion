@@ -1,10 +1,10 @@
 {
-  "version": "1.5.23",
-  "notes": "Prihlášky: načítajú sa všetky štádiá zo stránky (Nové, ANO, MOŽNO, NIE… – spolu všetky prihlášky), pridaný filter podľa štádia.",
+  "version": "1.5.24",
+  "notes": "Prihlášky: prehľadné štítky štádií s počtom načítaných/všetkých (napr. „NIE 42/42“), presné hlásenie čo chýba, druhý pokus pri neúplnom štádiu, predvolene sa ukážu všetky prihlášky zoradené podľa štádia; „Nevidené“ namiesto „Nové“.",
   "ios": {
-    "version": "1.5.23",
-    "build": 137,
+    "version": "1.5.24",
+    "build": 138,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Prihlášky: načítajú sa všetky štádiá zo stránky (Nové, ANO, MOŽNO, NIE… – spolu všetky prihlášky), pridaný filter podľa štádia."
+    "notes": "Prihlášky: prehľadné štítky štádií s počtom načítaných/všetkých (napr. „NIE 42/42“), presné hlásenie čo chýba, druhý pokus pri neúplnom štádiu, predvolene sa ukážu všetky prihlášky zoradené podľa štádia; „Nevidené“ namiesto „Nové“."
   }
 }

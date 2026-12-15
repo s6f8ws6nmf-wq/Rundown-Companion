@@ -1235,13 +1235,24 @@
   if (TALENT_WIN && Host.on) Host.on('talentPage', (x) => { if (x && talentTake(x.html, x.url)) { if (view === 'talent') { render(); toast(`Načítané ${talentRows.rows.length} prihlášok.`); } } else if (x && view === 'talent' && Date.now() - talentHint > 20000 && !/ident2factor|login/i.test(x.url || '')) { talentHint = Date.now(); toast('Stránka je načítaná, ale nenašla som v nej tabuľku prihlášok. Prejdite v okne na zoznam prihlásených a stlačte „Skopírovať štruktúru okna“.'); } });
   // zoznam je rozdelený na štádiá (Nové, ANO, MOŽNO, NIE…) – prejdú sa všetky, aby v tabuľke boli všetky prihlášky
   async function talentStages(msg, url) {
-    const cur = (/[?&]tab=(\d+)/.exec(url) || [])[1], more = (talentRows.stages || []).filter((x) => x.tab !== cur);
-    for (const [i, st] of more.entries()) {
-      msg.textContent = `Načítavam štádium „${st.label}“ (${i + 1} z ${more.length}), v tabuľke je ${talentRows.rows.length} prihlášok…`;
-      const su = url.replace(/([?&]tab=)\d+/, '$1' + st.tab); if (su === url) break;
-      try { const z = await Host.talentRender({ url: su, min: st.n }); if (z && z.ok) talentTake(z.html, z.url || su); } catch (_) {}
+    let sts = talentRows.stages || [];
+    if (!sts.length) {      // v menu sa štádiá nenašli → skúsi sa zoznam „Všetko“ (tab=0) naraz
+      const au = url.replace(/([?&]tab=)\d+/, '$10'); if (au !== url) { msg.textContent = 'Štádiá sa v menu nenašli – načítavam zoznam „Všetko“…'; try { const z = await Host.talentRender({ url: au, min: 3 }); if (z && z.ok) talentTake(z.html, z.url || au); } catch (_) {} }
+      msg.textContent = `Načítané ${talentRows.rows.length} prihlášok (štádiá sa na stránke nenašli, preto sú bez štádia).`; return true;
     }
-    msg.textContent = `Načítané ${talentRows.rows.length} prihlášok` + (more.length ? ` z ${more.length + 1} štádií.` : '.'); return true;
+    const cur = (/[?&]tab=(\d+)/.exec(url) || [])[1], got = (st) => talentRows.rows.filter((r) => r.cells[2] === st.label).length;
+    const more = sts.filter((x) => x.tab !== cur); talentRows.fails = [];
+    for (const [i, st] of more.entries()) {
+      const su = url.replace(/([?&]tab=)\d+/, '$1' + st.tab); if (su === url) break;
+      for (let t = 0; t < 2 && got(st) < st.n; t++) {      // druhý pokus, ak sa štádium nenačítalo celé
+        msg.textContent = `Načítavam štádium „${st.label}“ (${i + 1} z ${more.length}${t ? ', druhý pokus' : ''}) – v tabuľke je ${talentRows.rows.length} z ${sts.reduce((n, x) => n + x.n, 0)} prihlášok…`;
+        try { const z = await Host.talentRender({ url: su, min: st.n }); if (z && z.ok) talentTake(z.html, z.url || su); } catch (_) {}
+      }
+    }
+    const total = sts.reduce((n, x) => n + x.n, 0), miss = sts.filter((x) => got(x) < x.n);
+    msg.className = miss.length ? 'err' : 'note-s';
+    msg.textContent = `Načítané ${talentRows.rows.length} z ${total} prihlášok.` + (miss.length ? ` Chýba: ${miss.map((x) => `${x.label} ${got(x)}/${x.n}`).join(', ')} – kliknite na „Načítať prihlášky“ znova.` : ' Všetky štádiá sú načítané a uložené v appke (funguje aj offline).');
+    return true;
   }
   async function talentLoad(msg) {
     await talentPrefs();
@@ -1462,7 +1473,7 @@
       setTimeout(() => document.addEventListener('mousedown', away, true), 0);
     };
     // „iba nové“: prihlášky, ktoré ste už videli (Označiť ako videné), alebo pridali do postáv, sa v zozname skryjú
-    const seen = TL.seen; let showAll = false;
+    const seen = TL.seen; let showAll = true;
     const seenSave = () => tlSaveSoon();
     const isNew = (r) => !seen[rowKey(r)];
     // detail prihlášky priamo v appke (všetky stĺpce, fotka, ďalšie údaje zo stránky prihlášky); stránka sa otvára iba na želanie
@@ -1510,7 +1521,8 @@
       if (!talentRows.rows.length) return;
       const vis = talentRows.head.map((_, i) => i).filter((i) => !colHidden(i));
       const q = fq.trim().toLowerCase();
-      const rows = talentRows.rows.filter((r) => (!q || r.cells.join(' ').toLowerCase().includes(q)) && (!fst || r.cells[2] === fst) && (!fcol || (fcol === 'none' ? !marks[rowKey(r)] : marks[rowKey(r)] === +fcol)) && (showAll || fcol || q || isNew(r)));
+      const stOrd = (talentRows.stages || []).map((x) => x.label), stIdx = (r) => { const k = stOrd.indexOf(r.cells[2]); return k < 0 ? 99 : k; };
+      const rows = [...talentRows.rows].sort((a, b) => stIdx(a) - stIdx(b)).filter((r) => (!q || r.cells.join(' ').toLowerCase().includes(q)) && (!fst || r.cells[2] === fst) && (!fcol || (fcol === 'none' ? !marks[rowKey(r)] : marks[rowKey(r)] === +fcol)) && (showAll || fcol || q || isNew(r)));
       const tb = h('table', { class: 'tl-tab' }, h('thead', {}, h('tr', {}, h('th', {}, ''), h('th', {}, ''), vis.map((i) => h('th', {}, talentRows.head[i])), h('th', {}, ''))),
         h('tbody', {}, rows.map((r) => h('tr', { class: (marks[rowKey(r)] ? 'tl-marked' : '') + ' tl-row', style: (marks[rowKey(r)] ? `--mk:${MARKS[marks[rowKey(r)] - 1][0]};` : '') + 'cursor:pointer', onclick: (e) => { if (e.target.closest('button,input,a')) return; tlDetail(r); } },
           h('td', { class: 'tl-mk' }, h('button', { class: 'tl-dot' + (marks[rowKey(r)] ? '' : ' none'), style: marks[rowKey(r)] ? `background:${MARKS[marks[rowKey(r)] - 1][0]}` : '', title: 'Označiť farbou', onclick: (e) => markPop(e.currentTarget, r) }, marks[rowKey(r)] ? '' : '')),
@@ -1519,9 +1531,12 @@
           h('td', { class: 'tl-act' },
             r.links[0] ? h('button', { class: 'ib', title: 'Otvoriť prihlášku na stránke', onclick: (e) => { e.stopPropagation(); Host.openUrl({ url: r.links[0] }); } }, ico('open')) : null,
             h('button', { class: 'ib', title: 'Do postáv – pridať medzi postavy tohto scenára', onclick: async (e) => { const bt = e.currentTarget; bt.disabled = true; const pq = await talentToPerson(r); doc.people.push(pq); commit(doc); seen[rowKey(r)] = 1; seenSave(); toast(`${pq.name || 'Postava'} je medzi postavami.`); bt.classList.add('on'); } }, ico('plus')))))));
+      const sts = talentRows.stages || [], gotN = (lab) => talentRows.rows.filter((r) => r.cells[2] === lab).length;
+      if (sts.length) list.append(h('div', { class: 'tl-stg' },
+        h('button', { class: 'tl-colbtn' + (!fst ? ' on' : ''), onclick: () => { fst = ''; draw(); } }, `Všetky štádiá ${talentRows.rows.length}/${sts.reduce((n, x) => n + x.n, 0)}`),
+        sts.map((x) => { const g = gotN(x.label); return h('button', { class: 'tl-colbtn' + (fst === x.label ? ' on' : '') + (g < x.n ? ' warn' : ''), title: g < x.n ? `Načítané ${g} z ${x.n} – znova „Načítať prihlášky“` : 'Načítané všetky', onclick: () => { fst = fst === x.label ? '' : x.label; draw(); } }, `${x.label} ${g}/${x.n}`); })));
       list.append(h('div', { class: 'tl-bar' }, h('input', { type: 'search', placeholder: `Hľadať v ${talentRows.rows.length} prihláškach…`, value: fq, oninput: (e) => { fq = e.target.value; const pos = e.target.selectionStart; draw(); const n = list.querySelector('input[type=search]'); if (n) { n.focus(); n.selectionStart = n.selectionEnd = pos; } } }),
-        (() => { const stg = [...new Set(talentRows.rows.map((r) => r.cells[2]).filter(Boolean))]; return talentRows.head[2] === 'Štádium' && stg.length > 1 ? h('select', { title: 'Štádium prihlášky na stránke', onchange: (e) => { fst = e.target.value; if (fst) showAll = true; draw(); } }, h('option', { value: '' }, 'Všetky štádiá'), stg.map((v) => h('option', { value: v, selected: v === fst }, `${v} (${talentRows.rows.filter((r) => r.cells[2] === v).length})`))) : null; })(),
-        h('button', { class: 'tl-colbtn' + (showAll ? '' : ' on'), title: 'Prepnúť medzi novými a všetkými prihláškami', onclick: () => { showAll = !showAll; draw(); } }, showAll ? `Všetky (${talentRows.rows.length})` : `Nové (${talentRows.rows.filter(isNew).length} z ${talentRows.rows.length})`),
+        h('button', { class: 'tl-colbtn' + (showAll ? '' : ' on'), title: 'Prepnúť medzi všetkými prihláškami a tými, ktoré ste ešte nevideli', onclick: () => { showAll = !showAll; draw(); } }, showAll ? `Všetky (${talentRows.rows.length})` : `Nevidené (${talentRows.rows.filter(isNew).length} z ${talentRows.rows.length})`),
         h('button', { class: 'tl-colbtn', title: 'Všetky zobrazené prihlášky sa označia ako videné a zo zoznamu nových zmiznú', onclick: () => { for (const r of rows) seen[rowKey(r)] = 1; seenSave(); draw(); toast('Označené ako videné.'); } }, 'Označiť ako videné'),
         h('button', { class: 'tl-colbtn', title: 'Ktoré stĺpce sa ukážu', onclick: (e) => {
           document.querySelectorAll('.tl-pop').forEach((x) => x.remove());
