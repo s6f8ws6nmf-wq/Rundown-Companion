@@ -308,11 +308,11 @@
     s.append(h('div', { class: 'smodh' }, (MODS.find((x) => x[0] === mod) || MODS[1])[1]));
     const box = h('div', { class: 'sgbox' }); s.append(box);
     if (mod === 'cast') {
-      box.append(h('button', { class: 'sv', title: 'Nový podnik: založí prezentáciu aj začiatok scenára', onclick: newPresentation }, ico('plus', 'Nová prezentácia')));
-      box.append(h('button', { class: 'sv' + (view === 'presbrowser' ? ' on' : ''), title: 'Prehliadač prezentácií – podľa knižníc, oddelený od scenárov; otvoriť, zaradiť, importovať PDF', onclick: openPresBrowser }, ico('list', 'Prehliadač prezentácií')));
-      box.append(h('div', { class: 'ssep' }));
       box.append(h('button', { class: 'sv' + (view === 'talent' ? ' on' : ''), title: 'Nové prihlášky do relácie z talentovej stránky (prihlásenie menom a heslom)', onclick: () => go('talent') }, ico('import', 'Prihlášky')));
       box.append(h('button', { class: 'sv' + (view === 'cdir' ? ' on' : ''), title: 'Adresár prihlášok – import z Excelu, ukladá sa do 00 SYSTEM/casting', onclick: () => go('cdir') }, ico('envelope', 'Adresár prihlášok')));
+      box.append(h('div', { class: 'ssep' }));
+      box.append(h('button', { class: 'sv', title: 'Nový podnik: založí prezentáciu aj začiatok scenára', onclick: newPresentation }, ico('plus', 'Nová prezentácia')));
+      box.append(h('button', { class: 'sv' + (view === 'presbrowser' ? ' on' : ''), title: 'Prehliadač prezentácií – podľa knižníc, oddelený od scenárov; otvoriť, zaradiť, importovať PDF', onclick: openPresBrowser }, ico('list', 'Prehliadač prezentácií')));
       if (!noScen) {
         box.append(h('button', { class: 'sv' + (view === 'people' ? ' on' : ''), title: 'Postavy tohto scenára – ukladajú sa do adresára postáv', onclick: () => go('people') }, ico('user', `Postavy (${doc.people.length})`)));
         box.append(h('button', { class: 'sv' + (view === 'venue' ? ' on' : ''), title: 'Základné údaje o podniku – počet miest, zamestnanci, poznámky', onclick: () => go('venue') }, ico('box', 'Údaje o podniku')));
