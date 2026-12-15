@@ -1207,7 +1207,7 @@
           msg.textContent = 'Načítavam prihlášky (stránka sa prihlasuje a vykresľuje na pozadí, môže to trvať do minúty)…';
           const q = await Host.talentRender({ url: u });
           if (q && q.ok && talentTake(q.html, q.url || u)) { msg.textContent = `Načítané ${talentRows.rows.length} prihlášok.`; return true; }
-          await talentOpenWin(u);      // po prihlásení a kóde 2FA okno samo prejde na zoznam prihlášok a tabuľka sa načíta sem
+          await Host.talentOpen({ url: u, autoClose: true });      // po prihlásení a kóde 2FA okno samo prejde na zoznam, tabuľka sa načíta sem a okno sa zavrie
           const dg = q && q.diag;
           if (q && q.needCode) { msg.textContent = 'Stránka žiada kód 2FA a overenie „nie som robot“ (reCAPTCHA) – to sa na pozadí potvrdiť nedá. V okne zaškrtnite „dôverovať tomuto zariadeniu“ a potvrďte kód (appka ho vyplní sama alebo je v schránke – ⌘V). Appka potom sama otvorí zoznam prihlášok a nabudúce sa kód nebude pýtať (platí 60 dní).'; return false; }
           msg.textContent = 'Nepodarilo sa prihlásiť alebo nájsť tabuľku – stránka sa otvorila v okne, prihláste sa tam ručne a otvorte zoznam prihlásených. Prihlášky sa sem načítajú samé.'

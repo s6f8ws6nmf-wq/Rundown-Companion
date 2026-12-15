@@ -397,7 +397,7 @@ ipcMain.handle('rd:http', async (e, { url, method, headers, body, base64, redire
 // The person logs in there like in a browser; every loaded page is sent to the editors (rd:event talentPage) – the one with
 // the table of applicants is read by app.js. rd:talentFetch = the same page in the background with that session's cookies.
 const talentSes = () => session.fromPartition('persist:talent');
-let talentWin = null, talentTarget = '', talentGoes = 0;
+let talentWin = null, talentTarget = '', talentGoes = 0, talentAutoClose = false;
 const talentSend = (data) => { for (const w of BrowserWindow.getAllWindows()) if (w !== talentWin && !w.isDestroyed()) w.webContents.send('rd:event', 'talentPage', data); };
 
 // ---- Prihlášky: automatické prihlásenie (meno, heslo, TOTP z autentifikátora) – uložené šifrovane (macOS kľúčenka cez safeStorage) ----
@@ -509,8 +509,9 @@ function talentKeepCookies() {
     ck.set(o).catch(() => {});
   });
 }
-ipcMain.handle('rd:talentOpen', (e, { url }) => {
+ipcMain.handle('rd:talentOpen', (e, { url, autoClose }) => {
   const u = /^https?:\/\//i.test(String(url || '')) ? url : '';
+  talentAutoClose = !!autoClose;      // otvorené kvôli jednorazovému prihláseniu → po načítaní zoznamu sa okno samo zavrie
   autoTries.user = []; autoTries.otp = [];
   if (talentWin && !talentWin.isDestroyed()) { if (u) { talentTarget = u; talentGoes = 0; talentWin.loadURL(u); } talentWin.show(); talentWin.focus(); return true; }
   talentWin = new BrowserWindow({ width: 1240, height: 880, title: 'Prihlášky', autoHideMenuBar: true, backgroundColor: '#ffffff',
@@ -524,6 +525,7 @@ ipcMain.handle('rd:talentOpen', (e, { url }) => {
     try {
       const st = await wc.executeJavaScript(`(() => ({ rows: Math.max(0, ...[...document.querySelectorAll('table')].map((x) => x.querySelectorAll('tr').length)), pw: !!document.querySelector('input[type=password]'), otp: !!document.querySelector('input[autocomplete=one-time-code],input[name*=otp i],input[name*=code i],input[id*=otp i],input[id*=code i],input[name*=token i]'), url: location.href }))()`);
       const html = await wc.executeJavaScript('document.documentElement.outerHTML'); talentSend({ html, url: wc.getURL() });
+      if (talentAutoClose && st.rows >= 3 && !st.pw && !st.otp) { talentAutoClose = false; setTimeout(() => { if (talentWin && !talentWin.isDestroyed()) talentWin.close(); }, 1500); }
       // po prihlásení (a kóde 2FA) stránka pristane na úvode administrácie – raz prejdeme na zoznam prihlášok
       if (talentTarget && st.rows < 3 && !st.pw && !st.otp && talentGoes < 2 && wc.getURL().split('#')[0] !== talentTarget.split('#')[0]) { talentGoes++; setTimeout(() => { if (!wc.isDestroyed()) wc.loadURL(talentTarget).catch(() => {}); }, 600); }
     } catch (_) {}
