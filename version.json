@@ -1,10 +1,10 @@
 {
-  "version": "1.5.13",
-  "notes": "Prihlášky: kód 2FA sa vyplní automaticky aj na stránkach, ktoré prijmú iba skutočné písanie (kód sa napíše ako z klávesnice a potvrdí Enterom).",
+  "version": "1.5.14",
+  "notes": "Prihlášky: tlačidlo „Skopírovať štruktúru stránky“ (Stránka prihlášok) – zistí štruktúru stránky prihlášok bez osobných údajov a skopíruje ju, aby sa načítanie dalo nastaviť presne pre vašu stránku.",
   "ios": {
-    "version": "1.5.13",
-    "build": 127,
+    "version": "1.5.14",
+    "build": 128,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Prihlášky: kód 2FA sa vyplní automaticky aj na stránkach, ktoré prijmú iba skutočné písanie (kód sa napíše ako z klávesnice a potvrdí Enterom)."
+    "notes": "Prihlášky: tlačidlo „Skopírovať štruktúru stránky“ (Stránka prihlášok) – zistí štruktúru stránky prihlášok bez osobných údajov a skopíruje ju, aby sa načítanie dalo nastaviť presne pre vašu stránku."
   }
 }

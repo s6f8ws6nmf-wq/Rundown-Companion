@@ -1505,7 +1505,13 @@
           if (r) { credNow = await Host.talentCredGet(); cpass.value = ''; ctotp.value = ''; credInfo(); toast('Prihlasovacie údaje sú uložené.'); } } }, 'Uložiť prihlásenie'),
         h('button', { onclick: async () => { const t = ctotp.value.trim(); if (!t) { toast(credNow.hasTotp ? 'Kľúč je uložený – pre test ho vložte znova.' : 'Vložte kľúč 2FA.'); return; } const c = await Host.talentTotpTest({ totp: t }); toast(c ? 'Aktuálny kód: ' + c + ' (porovnajte s autentifikátorom)' : 'Kľúč nie je platný.'); } }, 'Vyskúšať kód'),
         h('button', { class: 'dng', onclick: async () => { await Host.talentCredClear(); credNow = { user: '', hasPass: false, hasTotp: false }; cuser.value = ''; credInfo(); toast('Uložené prihlásenie je zmazané.'); } }, 'Zmazať údaje'), credMsg),
-      h('div', { class: 'btns' }, h('button', { onclick: async () => { await save(); talentOpenWin(); } }, ico('open', 'Otvoriť stránku')),
+      h('div', { class: 'btns' }, h('button', { title: 'Zistí štruktúru stránky prihlášok (názvy stĺpcov, značky, menu – bez osobných údajov uchádzačov) a skopíruje ju do schránky, aby sa načítanie dalo nastaviť presne pre vašu stránku', onclick: async (e) => {
+          const bt = e.currentTarget; bt.disabled = true; msg.className = 'note-s'; msg.textContent = 'Zisťujem štruktúru stránky (prihlásenie môže trvať do minúty)…';
+          try { await save(); const r = await Host.talentProbe({ url: talentListUrl() }); const txt = JSON.stringify(r, null, 1);
+            await Host.copy({ text: txt });
+            msg.textContent = (r && r.ok ? 'Štruktúra stránky je skopírovaná do schránky – vložte ju do správy (⌘V).' : 'Stránku sa nepodarilo celú načítať, ale čo sa zistilo, je v schránke – vložte to do správy (⌘V).') + ' Tabuliek: ' + ((r.struct && r.struct.tables.length) || 0) + '.'; }
+          catch (er) { msg.className = 'err'; msg.textContent = 'Zistenie zlyhalo: ' + er.message; } bt.disabled = false; } }, 'Skopírovať štruktúru stránky'),
+        h('button', { onclick: async () => { await save(); talentOpenWin(); } }, ico('open', 'Otvoriť stránku')),
         h('button', { onclick: async () => { await save(); toast('Uložené.'); } }, 'Uložiť'),
         h('button', { class: 'dng', onclick: async () => { await Host.talentLogout().catch(() => {}); talentRows.rows = []; draw(); toast('Odhlásené.'); } }, 'Odhlásiť')))
     : h('details', { class: 'card tl-login' }, h('summary', {}, ico('user', 'Prihlásenie na stránku prihlášok')),

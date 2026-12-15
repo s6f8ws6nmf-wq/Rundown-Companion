@@ -573,6 +573,38 @@ ipcMain.handle('rd:talentRender', async (e, { url }) => {
     return { ok: false, needCode, url: wc.isDestroyed() ? u : wc.getURL(), diag };
   } finally { try { if (!w.isDestroyed()) w.destroy(); } catch (_) {} }
 });
+// Štruktúra stránky bez osobných údajov (názvy stĺpcov, značky, triedy, odkazy menu) – na nastavenie načítania prihlášok pre konkrétnu stránku
+const STRUCT_JS = `(() => { const cut = (x, n) => String(x || '').replace(/\\s+/g, ' ').trim().slice(0, n || 60);
+  const tables = [...document.querySelectorAll('table')].slice(0, 8).map((t) => { const rows = t.querySelectorAll('tr'); const head = [...(t.querySelector('thead tr') || t.querySelector('tr') || { children: [] }).children].map((c) => cut(c.textContent, 40)).slice(0, 30);
+    return { rows: rows.length, cls: cut(t.className, 60), id: t.id || '', head, cellsPerRow: rows[1] ? rows[1].children.length : 0, hasLinks: !!t.querySelector('a[href]'), hasImg: !!t.querySelector('img') }; });
+  const rep = []; for (const el of document.querySelectorAll('div,ul,section,tbody')) { const kids = [...el.children]; if (kids.length >= 8) { const sig = kids[0].tagName + '.' + cut(kids[0].className, 40); if (kids.filter((k) => k.tagName + '.' + cut(k.className, 40) === sig).length >= 8) rep.push({ parent: el.tagName + '.' + cut(el.className, 40) + (el.id ? '#' + el.id : ''), child: sig, count: kids.length }); } }
+  const nav = [...document.querySelectorAll('a[href]')].filter((a) => cut(a.textContent, 40) && cut(a.textContent, 40).length < 40).slice(0, 60).map((a) => cut(a.textContent, 30) + ' → ' + (() => { try { const u = new URL(a.href); return u.pathname + (u.search ? u.search.slice(0, 40) : ''); } catch (_) { return ''; } })());
+  const inputs = [...document.querySelectorAll('input,select,textarea,button')].filter((i) => i.type !== 'hidden').slice(0, 25).map((i) => i.tagName.toLowerCase() + ':' + (i.type || '') + ':' + (i.name || i.id || cut(i.value || i.textContent, 20)));
+  const pag = [...document.querySelectorAll('[class*=pagin i],[class*=page i],[id*=pagin i]')].slice(0, 5).map((e) => cut(e.className, 40) + ' = ' + cut(e.textContent, 60));
+  return { url: location.pathname + location.search.slice(0, 60), host: location.host, title: cut(document.title, 80), tables, repeated: rep.slice(0, 6), roleGrid: !!document.querySelector('[role=grid],[role=table]'), iframes: [...document.querySelectorAll('iframe')].map((f) => { try { return new URL(f.src, location.href).pathname; } catch (_) { return ''; } }), nav, inputs, pagination: pag,
+    libs: { jquery: !!window.jQuery, dataTables: !!(window.jQuery && window.jQuery.fn && window.jQuery.fn.dataTable), react: !!document.querySelector('[data-reactroot],#root'), vue: !!document.querySelector('[data-v-app],#app') }, textLen: (document.body ? document.body.innerText.length : 0) }; })()`;
+ipcMain.handle('rd:talentProbe', async (e, { url }) => {
+  talentKeepCookies();
+  autoTries.user = []; autoTries.otp = []; autoLog.length = 0;
+  const u = /^https?:\/\//i.test(String(url || '')) ? url : ''; if (!u) return { ok: false };
+  const w = new BrowserWindow({ show: false, width: 1300, height: 900, webPreferences: { partition: 'persist:talent', contextIsolation: true, nodeIntegration: false, sandbox: true } });
+  const wc = w.webContents, out = { steps: [] };
+  try {
+    wc.on('did-finish-load', () => { talentAuto(wc).catch(() => {}); });
+    wc.on('did-navigate-in-page', () => { talentAuto(wc).catch(() => {}); });
+    w.loadURL(u).catch(() => {});
+    let goes = 0;
+    for (let i = 0; i < 50; i++) {
+      await new Promise((r) => setTimeout(r, 1000)); if (wc.isDestroyed()) break;
+      let st = null; try { st = await wc.executeJavaScript(`(() => ({ pw: !!document.querySelector('input[type=password]'), otp: !!document.querySelector(${JSON.stringify(OTP_SEL)}), url: location.href }))()`); } catch (_) { continue; }
+      if (st.pw || st.otp) { out.steps.push(i + 's: ' + (st.pw ? 'prihlásenie' : 'kód 2FA')); continue; }
+      if (st.url.split('#')[0] !== u.split('#')[0] && goes < 2 && i >= 3) { goes++; out.steps.push(i + 's: prechod na zoznam'); wc.loadURL(u).catch(() => {}); continue; }
+      if (i >= 4) { await new Promise((r) => setTimeout(r, 2500)); out.struct = await wc.executeJavaScript(STRUCT_JS); out.ok = true; break; }
+    }
+    if (!out.ok && !wc.isDestroyed()) { try { out.struct = await wc.executeJavaScript(STRUCT_JS); } catch (_) {} out.auto = autoLog.join(','); }
+    return out;
+  } finally { try { if (!w.isDestroyed()) w.destroy(); } catch (_) {} }
+});
 ipcMain.handle('rd:talentLogout', async () => {
   if (talentWin && !talentWin.isDestroyed()) talentWin.close();
   await talentSes().clearStorageData(); return true;
