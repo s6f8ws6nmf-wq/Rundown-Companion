@@ -317,3 +317,4 @@ macOS 11.7 Big Sur → Electron 32.3.3. iPhone/iPad iOS 16+, sideload cez Sidelo
   ĎALEJ (na želanie): detail prihlášky vyzerať ako z Excelu (Vek, Telefón, Podnik, Nedostatky…) → dotiahnuť `viewcontester.php?app=` a zmapovať štítky cez `CD_COLS` do adresára prihlášok.
 - 1.5.24 Prihlášky: štítky štádií `.tl-stg` (načítané/očakávané z `talentRows.stages[{tab,label,n}]`, oranžové = neúplné), `talentStages` s 2. pokusom a hlásením „Chýba: …", bez štádií v menu → zoznam tab=0; predvolene `showAll=true`, zoradenie podľa poradia štádií, prepínač „Nevidené" (nie „Nové" – to je štádium).
 - 1.5.25: Casting menu: Prihlášky, Adresár prihlášok, Prehliadač prezentácií → čiara → Nová prezentácia → (so scenárom) Postavy, Údaje o podniku, Prezentácia.
+  1.5.25 navyše: Prihlášky – stĺpec „Prihlásený" (`talentDate` z „Vytvorené dňa: dd/mm/rrrr", `r.d` = RRRRMMDD), zoradenie `fsort` new (dátum, potom vyššie ID) | name | stage; predvolene najnovšie hore.

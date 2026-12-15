@@ -1,10 +1,10 @@
 {
   "version": "1.5.25",
-  "notes": "Casting menu: Prehliadač prezentácií je nad čiarou (Prihlášky, Adresár prihlášok, Prehliadač prezentácií, čiara, Nová prezentácia, ostatné).",
+  "notes": "Casting menu: Prehliadač prezentácií je nad čiarou (Prihlášky, Adresár prihlášok, Prehliadač prezentácií, čiara, Nová prezentácia, ostatné). Prihlášky: zoradenie podľa dátumu prihlásenia (najnovšie hore), nový stĺpec „Prihlásený“, voľba zoradenia (podľa mena, štádia).",
   "ios": {
     "version": "1.5.25",
     "build": 139,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Casting menu: Prehliadač prezentácií je nad čiarou (Prihlášky, Adresár prihlášok, Prehliadač prezentácií, čiara, Nová prezentácia, ostatné)."
+    "notes": "Casting menu: Prehliadač prezentácií je nad čiarou (Prihlášky, Adresár prihlášok, Prehliadač prezentácií, čiara, Nová prezentácia, ostatné). Prihlášky: zoradenie podľa dátumu prihlásenia (najnovšie hore), nový stĺpec „Prihlásený“, voľba zoradenia (podľa mena, štádia)."
   }
 }

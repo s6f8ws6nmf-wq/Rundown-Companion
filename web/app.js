@@ -1140,6 +1140,11 @@
     if (loginForm(d)) throw new Error('Prihlásenie sa nepodarilo – skontrolujte meno a heslo.');
     return { r, d };
   }
+  // dátum prihlásenia z textu karty („Vytvorené dňa: 16/09/2026“, inak prvý dátum) → RRRRMMDD, '' ak sa nenašiel
+  function talentDate(t) {
+    const m = /Vytvoren[ée] d[ňn]a:?\s*(\d{1,2})\/(\d{1,2})\/(\d{4})/i.exec(t) || /(\d{1,2})\/(\d{1,2})\/(20\d\d)/.exec(t); if (m) return m[3] + m[2].padStart(2, '0') + m[1].padStart(2, '0');
+    const n = /(20\d\d)-(\d\d)-(\d\d)/.exec(t); return n ? n[1] + n[2] + n[3] : '';
+  }
   // talent.markiza.sk (Advision): uchádzači nie sú v tabuľke, ale v blokoch s odkazmi viewcontester.php?app=<id> (12 na stranu, tlačidlo „Všetko“ v pageri)
   function talentCards(d, base) {
     const appOf = (a) => { const m = /[?&]app=(\d+)/.exec(a.getAttribute('href') || ''); return m ? m[1] : ''; };
@@ -1152,7 +1157,7 @@
     const stages = []; for (const x of d.querySelectorAll('a[href*="jobmanagement"][href*="tab="]')) {
       if (/viewcontester/i.test(x.getAttribute('href'))) continue; const tb = (/[?&]tab=(\d+)/.exec(x.getAttribute('href')) || [])[1], tx = x.textContent.replace(/\s+/g, ' ').trim(), mm = /^(.*?)\s*\((\d+)\)\s*$/.exec(tx);
       if (tb && tb !== '0' && mm && +mm[2] > 0 && !stages.some((y) => y.tab === tb)) stages.push({ tab: tb, label: mm[1], n: +mm[2] }); }
-    const head = ['ID', 'Meno', 'Štádium', 'Údaje'], rows = [];
+    const head = ['ID', 'Meno', 'Štádium', 'Údaje', 'Prihlásený'], rows = [];
     const skip = /^(pridať do|presunúť|odoslať|vymazať|obnoviť|vyber|označiť)/i;
     for (const [id, as] of ids) {
       let el = as[0]; while (el.parentElement && el.parentElement !== d.body && only(el.parentElement, id)) el = el.parentElement;
@@ -1161,7 +1166,8 @@
       for (let n = w.nextNode(); n; n = w.nextNode()) { if (n.parentElement && n.parentElement.closest('script,style,noscript')) continue; const t = n.nodeValue.replace(/\s+/g, ' ').trim(); if (t && t !== id && t !== name && !skip.test(t) && !parts.includes(t)) parts.push(t); }
       const img = [...el.querySelectorAll('img[src]')].find((i) => !/icon|arrow|btn|blank|spacer|sprite|loader/i.test(i.getAttribute('src')));
       const links = [...new Set([...as, ...el.querySelectorAll('a[href]')].map((x) => { try { return new URL(x.getAttribute('href'), base).href; } catch (_) { return ''; } }).filter((x) => x && !/^javascript:|#$/i.test(x)))];
-      rows.push({ cells: [id, name, stage, parts.join(' · ').slice(0, 600)], img: img ? new URL(img.getAttribute('src'), base).href : '', links });
+      const txt = parts.join(' · ').slice(0, 600), dt = talentDate(txt);
+      rows.push({ cells: [id, name, stage, txt, dt ? dt.slice(6) + '. ' + (+dt.slice(4, 6)) + '. ' + dt.slice(0, 4) : ''], d: dt, img: img ? new URL(img.getAttribute('src'), base).href : '', links });
     }
     const more = /Ďalej|\[2\]/.test(d.body ? d.body.textContent : '');
     return { head, rows, partial: total ? rows.length < total : more, total, stages, tab };
@@ -1457,7 +1463,7 @@
     let credNow = { user: '', hasPass: false, hasTotp: false };
     const credInfo = () => { credMsg.textContent = credNow.hasPass || credNow.hasTotp ? `Uložené: ${credNow.user || '—'}${credNow.hasPass ? ' · heslo' : ''}${credNow.hasTotp ? ' · kľúč 2FA' : ''}` : 'Nič uložené.'; cpass.placeholder = credNow.hasPass ? '•••••• (uložené)' : 'heslo'; ctotp.placeholder = credNow.hasTotp ? '•••••• (uložené)' : 'tajný kľúč alebo otpauth://…'; };
     if (TALENT_WIN && Host.talentCredGet) Host.talentCredGet().then((c) => { credNow = c; cuser.value = c.user || ''; credInfo(); }).catch(() => {});
-    let fq = '', fcol = '', fst = '';
+    let fq = '', fcol = '', fst = '', fsort = 'new';
     const MARKS = [['#E5484D', 'červená'], ['#F08C00', 'oranžová'], ['#E2B714', 'žltá'], ['#30A46C', 'zelená'], ['#3E63DD', 'modrá'], ['#8E4EC6', 'fialová'], ['#7C8089', 'sivá']];
     const marks = TL.marks; const rowKey = (r) => (r.links[0] || r.cells.join('|')).slice(0, 300);
     const marksSave = () => tlSaveSoon();
@@ -1522,7 +1528,10 @@
       const vis = talentRows.head.map((_, i) => i).filter((i) => !colHidden(i));
       const q = fq.trim().toLowerCase();
       const stOrd = (talentRows.stages || []).map((x) => x.label), stIdx = (r) => { const k = stOrd.indexOf(r.cells[2]); return k < 0 ? 99 : k; };
-      const rows = [...talentRows.rows].sort((a, b) => stIdx(a) - stIdx(b)).filter((r) => (!q || r.cells.join(' ').toLowerCase().includes(q)) && (!fst || r.cells[2] === fst) && (!fcol || (fcol === 'none' ? !marks[rowKey(r)] : marks[rowKey(r)] === +fcol)) && (showAll || fcol || q || isNew(r)));
+      const dk = (r) => r.d || talentDate(r.cells[3] || ''), idn = (r) => +r.cells[0] || 0;      // novšia prihláška = neskorší dátum, pri zhode vyššie ID
+      const byNew = (a, b) => dk(b).localeCompare(dk(a)) || idn(b) - idn(a);
+      const cmpT = fsort === 'name' ? (a, b) => String(a.cells[1] || '').localeCompare(String(b.cells[1] || ''), 'sk') : fsort === 'stage' ? (a, b) => stIdx(a) - stIdx(b) || byNew(a, b) : byNew;
+      const rows = [...talentRows.rows].sort(cmpT).filter((r) => (!q || r.cells.join(' ').toLowerCase().includes(q)) && (!fst || r.cells[2] === fst) && (!fcol || (fcol === 'none' ? !marks[rowKey(r)] : marks[rowKey(r)] === +fcol)) && (showAll || fcol || q || isNew(r)));
       const tb = h('table', { class: 'tl-tab' }, h('thead', {}, h('tr', {}, h('th', {}, ''), h('th', {}, ''), vis.map((i) => h('th', {}, talentRows.head[i])), h('th', {}, ''))),
         h('tbody', {}, rows.map((r) => h('tr', { class: (marks[rowKey(r)] ? 'tl-marked' : '') + ' tl-row', style: (marks[rowKey(r)] ? `--mk:${MARKS[marks[rowKey(r)] - 1][0]};` : '') + 'cursor:pointer', onclick: (e) => { if (e.target.closest('button,input,a')) return; tlDetail(r); } },
           h('td', { class: 'tl-mk' }, h('button', { class: 'tl-dot' + (marks[rowKey(r)] ? '' : ' none'), style: marks[rowKey(r)] ? `background:${MARKS[marks[rowKey(r)] - 1][0]}` : '', title: 'Označiť farbou', onclick: (e) => markPop(e.currentTarget, r) }, marks[rowKey(r)] ? '' : '')),
@@ -1536,6 +1545,7 @@
         h('button', { class: 'tl-colbtn' + (!fst ? ' on' : ''), onclick: () => { fst = ''; draw(); } }, `Všetky štádiá ${talentRows.rows.length}/${sts.reduce((n, x) => n + x.n, 0)}`),
         sts.map((x) => { const g = gotN(x.label); return h('button', { class: 'tl-colbtn' + (fst === x.label ? ' on' : '') + (g < x.n ? ' warn' : ''), title: g < x.n ? `Načítané ${g} z ${x.n} – znova „Načítať prihlášky“` : 'Načítané všetky', onclick: () => { fst = fst === x.label ? '' : x.label; draw(); } }, `${x.label} ${g}/${x.n}`); })));
       list.append(h('div', { class: 'tl-bar' }, h('input', { type: 'search', placeholder: `Hľadať v ${talentRows.rows.length} prihláškach…`, value: fq, oninput: (e) => { fq = e.target.value; const pos = e.target.selectionStart; draw(); const n = list.querySelector('input[type=search]'); if (n) { n.focus(); n.selectionStart = n.selectionEnd = pos; } } }),
+        h('select', { title: 'Zoradenie', onchange: (e) => { fsort = e.target.value; draw(); } }, [['new', 'Najnovšie prihlásené'], ['name', 'Podľa mena'], ['stage', 'Podľa štádia']].map(([v, l]) => h('option', { value: v, selected: v === fsort }, l))),
         h('button', { class: 'tl-colbtn' + (showAll ? '' : ' on'), title: 'Prepnúť medzi všetkými prihláškami a tými, ktoré ste ešte nevideli', onclick: () => { showAll = !showAll; draw(); } }, showAll ? `Všetky (${talentRows.rows.length})` : `Nevidené (${talentRows.rows.filter(isNew).length} z ${talentRows.rows.length})`),
         h('button', { class: 'tl-colbtn', title: 'Všetky zobrazené prihlášky sa označia ako videné a zo zoznamu nových zmiznú', onclick: () => { for (const r of rows) seen[rowKey(r)] = 1; seenSave(); draw(); toast('Označené ako videné.'); } }, 'Označiť ako videné'),
         h('button', { class: 'tl-colbtn', title: 'Ktoré stĺpce sa ukážu', onclick: (e) => {
