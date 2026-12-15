@@ -1,10 +1,10 @@
 {
-  "version": "1.5.9",
-  "notes": "Prihlášky: zoznam stiahnutých prihlášok, farby a „videné“ sa ukladajú do 00 SYSTEM (Nextcloud) – kto sa prihlási, má ich hneď; po prihlásení a kóde 2FA appka sama prejde na zoznam. Import Excelu číta všetky hárky a všetky stĺpce.",
+  "version": "1.5.10",
+  "notes": "Prihlášky: kliknutie na prihlášku otvorí detail priamo v appke (všetky stĺpce, fotka, farba, Do postáv). Adresár prihlášok: výber viacerých a hromadné presunutie/zmena relácie/úprava poľa/zmazanie, úprava údajov kontaktu, radenie podľa podniku (Podnik hrubým písmom).",
   "ios": {
-    "version": "1.5.9",
-    "build": 123,
+    "version": "1.5.10",
+    "build": 124,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Prihlášky: zoznam stiahnutých prihlášok, farby a „videné“ sa ukladajú do 00 SYSTEM (Nextcloud) – kto sa prihlási, má ich hneď; po prihlásení a kóde 2FA appka sama prejde na zoznam. Import Excelu číta všetky hárky a všetky stĺpce."
+    "notes": "Prihlášky: kliknutie na prihlášku otvorí detail priamo v appke (všetky stĺpce, fotka, farba, Do postáv). Adresár prihlášok: výber viacerých a hromadné presunutie/zmena relácie/úprava poľa/zmazanie, úprava údajov kontaktu, radenie podľa podniku (Podnik hrubým písmom)."
   }
 }
