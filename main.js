@@ -426,8 +426,12 @@ ipcMain.handle('rd:talentCredClear', () => { try { fs.unlinkSync(talentCredFile(
 const B32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
 function totpCode(spec, now) {   // spec = base32 kľúč alebo otpauth://totp/...?secret=...
   let secret = String(spec || '').trim(), digits = 6, period = 30, algo = 'sha1';
+  const mo = /otpauth:\/\/[^\s"'<>]+/i.exec(secret); if (mo) secret = mo[0];   // odkaz vložený aj s ďalším textom okolo
+  else { const ms = /secret\s*[=:]\s*([A-Za-z2-7 =-]{8,})/i.exec(secret); if (ms) secret = ms[1]; }   // „secret=XXXX“ alebo „Secret: XXXX“
   if (/^otpauth:/i.test(secret)) { try { const u = new URL(secret); secret = u.searchParams.get('secret') || ''; digits = +u.searchParams.get('digits') || 6; period = +u.searchParams.get('period') || 30; algo = (u.searchParams.get('algorithm') || 'sha1').toLowerCase(); } catch (_) {} }
-  const s = secret.replace(/[\s=-]/g, '').toUpperCase(); if (!s) return '';
+  let s = secret.replace(/[\s=-]/g, '').toUpperCase(); if (!s) return '';
+  s = s.replace(/0/g, 'O').replace(/1/g, 'L').replace(/8/g, 'B');   // zámeny v prepise (O/0, L/1, B/8) – base32 tieto číslice nepozná
+  if (s.length < 16) return '';   // pravý kľúč má aspoň 16 znakov (6 číslic je jednorazový kód, nie kľúč)
   let bits = ''; for (const ch of s) { const i = B32.indexOf(ch); if (i < 0) return ''; bits += i.toString(2).padStart(5, '0'); }
   const bytes = Buffer.from(bits.match(/.{8}/g) ? bits.match(/.{8}/g).map((b) => parseInt(b, 2)) : []);
   const ctr = Buffer.alloc(8); ctr.writeBigUInt64BE(BigInt(Math.floor((now || Date.now()) / 1000 / period)));

@@ -1,10 +1,10 @@
 {
-  "version": "1.5.18",
-  "notes": "Aktualizácie: ak GitHub API odmietne kontrolu (limit alebo vypršaný token, HTTP 401), appka zistí poslednú verziu z verejnej stránky vydania a stiahne ju bez tokenu.",
+  "version": "1.5.19",
+  "notes": "Prihlášky: kľúč 2FA sa prijme aj ako odkaz otpauth:// s textom okolo, „secret=…“, s medzerami a so zámenami O/0, L/1, B/8; 6-miestny kód sa už nepovažuje za kľúč a hlásenie povie, aký kľúč treba.",
   "ios": {
-    "version": "1.5.18",
-    "build": 132,
+    "version": "1.5.19",
+    "build": 133,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Aktualizácie: ak GitHub API odmietne kontrolu (limit alebo vypršaný token, HTTP 401), appka zistí poslednú verziu z verejnej stránky vydania a stiahne ju bez tokenu."
+    "notes": "Prihlášky: kľúč 2FA sa prijme aj ako odkaz otpauth:// s textom okolo, „secret=…“, s medzerami a so zámenami O/0, L/1, B/8; 6-miestny kód sa už nepovažuje za kľúč a hlásenie povie, aký kľúč treba."
   }
 }
