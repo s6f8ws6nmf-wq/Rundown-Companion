@@ -1218,6 +1218,13 @@
     const t = talentParse(d, url);
     if (t.rows.length < 2 || t.head.length < 2) return false;
     if (t.partial && noPartial) return false;       // iba prvá strana zoznamu (12 z N) – radšej sa načíta celý v skrytom okne
+    // tabuľka je uložená v appke (offline); načítanie z webu ju iba dopĺňa a aktualizuje – staršie prihlášky, ktoré v tomto výbere nie sú, ostanú
+    const key = (r) => (r.links[0] || r.cells.join('|')).slice(0, 300);
+    if (talentRows.rows.length && JSON.stringify(talentRows.head) === JSON.stringify(t.head)) {
+      const have = new Map(talentRows.rows.map((r) => [key(r), r])), fresh = new Set(t.rows.map(key));
+      t.rows = [...t.rows, ...talentRows.rows.filter((r) => !fresh.has(key(r)))];
+      t.added = t.rows.filter((r) => !have.has(key(r))).length;
+    }
     Object.assign(talentRows, t, { at: Date.now(), url }); tlSaveSoon(); return true;
   }
   let talentHint = 0;
