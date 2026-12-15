@@ -511,19 +511,31 @@ ipcMain.handle('rd:talentRender', async (e, { url }) => {
   const u = /^https?:\/\//i.test(String(url || '')) ? url : ''; if (!u) return { ok: false, url: '' };
   const w = new BrowserWindow({ show: false, width: 1200, height: 900, webPreferences: { partition: 'persist:talent', contextIsolation: true, nodeIntegration: false, sandbox: true } });
   const wc = w.webContents;
+  // v každom ráme (aj vnorenom) nájde najväčšiu tabuľku; heslo = prihlasovacia stránka
+  const PROBE = `(() => { const ts = [...document.querySelectorAll('table')].map((x) => x.querySelectorAll('tr').length); const t = ts.length ? Math.max(...ts) : 0;
+    const ins = [...document.querySelectorAll('input')].filter((i) => i.type !== 'hidden').map((i) => i.type + ':' + (i.name || i.id || '')).slice(0, 8);
+    return { rows: t, tables: ts.length, pw: !!document.querySelector('input[type=password]'), url: location.href, title: document.title, inputs: ins, text: (document.body ? document.body.innerText : '').replace(/\\s+/g, ' ').trim().slice(0, 160) }; })()`;
+  let last = null, tries = [];
   try {
     wc.on('did-finish-load', () => { talentAuto(wc).catch(() => {}); });
     wc.on('did-navigate-in-page', () => { talentAuto(wc).catch(() => {}); });
     w.loadURL(u).catch(() => {});
-    for (let i = 0; i < 50; i++) {
+    for (let i = 0; i < 55; i++) {
       await new Promise((r) => setTimeout(r, 1000));
       if (wc.isDestroyed()) break;
-      try {
-        const st = await wc.executeJavaScript(`(() => { const t = [...document.querySelectorAll('table')].reduce((m, x) => Math.max(m, x.querySelectorAll('tr').length), 0); return { rows: t, pw: !!document.querySelector('input[type=password]'), url: location.href, html: t >= 3 && !document.querySelector('input[type=password]') ? document.documentElement.outerHTML : '' }; })()`);
-        if (st.html) { await new Promise((r) => setTimeout(r, 800)); const html = await wc.executeJavaScript('document.documentElement.outerHTML'); return { ok: true, html, url: st.url }; }
-      } catch (_) {}
+      for (const fr of wc.mainFrame.framesInSubtree) {
+        let st = null; try { st = await fr.executeJavaScript(PROBE); } catch (_) { continue; }
+        if (fr === wc.mainFrame) last = st;
+        if (st.rows >= 3 && !st.pw && !(fr === wc.mainFrame && wc.mainFrame.frames.length && false)) {
+          await new Promise((r) => setTimeout(r, 800));
+          try { const html = await fr.executeJavaScript('document.documentElement.outerHTML'); return { ok: true, html, url: st.url }; } catch (_) {}
+        }
+      }
     }
-    return { ok: false, url: wc.isDestroyed() ? u : wc.getURL() };
+    const c = credRead();
+    const diag = last ? { url: last.url, title: last.title, tables: last.tables, rows: last.rows, pw: last.pw, inputs: last.inputs, text: last.text, frames: wc.isDestroyed() ? 0 : wc.mainFrame.framesInSubtree.length - 1, creds: !!(c.user && c.pass), totp: !!c.totp } : null;
+    log.warn('talent', 'render zlyhalo: ' + JSON.stringify(diag));
+    return { ok: false, url: wc.isDestroyed() ? u : wc.getURL(), diag };
   } finally { try { if (!w.isDestroyed()) w.destroy(); } catch (_) {} }
 });
 ipcMain.handle('rd:talentLogout', async () => {

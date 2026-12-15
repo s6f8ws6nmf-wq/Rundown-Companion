@@ -324,8 +324,8 @@
       if (!noScen) box.append(h('div', { class: 'souts' }, Object.entries(RDPres.KINDS).filter(([k]) => k !== 'image').map(([k, lab]) => h('div', { class: 'so', title: 'Pridať snímku: ' + lab, onclick: () => presAdd(k) }, '+ ' + lab))));
     }
     if (mod === 'prod') {
-      if (noScen) box.append(h('button', { class: 'sv' + (view === 'noscen' ? ' on' : ''), title: 'Produkcia bez otvoreného scenára', onclick: () => go('noscen') }, ico('route', 'Produkcia')));
-      else {
+      box.append(h('button', { class: 'sv', title: 'Nová dispozícia – z otvoreného scenára, vlastná (bez scenára) alebo z iného scenára', onclick: newDispoMenu }, ico('plus', 'Nová dispozícia')));
+      if (!noScen) {
         // Dispozície + their days (collapsible like the groups): click a day = jump to it
         const dd = doc.dispo && doc.dispo.days.length ? doc.dispo.days : doc.days.map((d) => ({ dayId: d.id }));
         const open = !sfold.dispoDays;
@@ -547,7 +547,8 @@
         h('button', { onclick: () => openDir('crew') }, ico('box', 'Adresár štábu')),
         h('button', { onclick: () => openDir('places') }, ico('home', 'Adresár lokácií')),
         h('button', { onclick: () => { mod = 'scen'; keepMod(); go('projects'); } }, ico('folder', 'Otvoriť scenár…')),
-        lib ? h('button', { class: 'pri', onclick: () => newScenario(lib) }, ico('plus', 'Nový scenár')) : null)));
+        lib ? h('button', { class: 'pri', onclick: () => newDispo(lib) }, ico('plus', 'Nová dispozícia')) : null,
+        lib ? h('button', { onclick: () => newScenario(lib) }, ico('plus', 'Nový scenár')) : null)));
   }
   // ---------- Koncept (module Scenár): ideas in bullet points + photos, in fields of your own; the base for AI ----------
   const CONCEPT_DEF = ['Obsahový koncept', 'Prestavba', 'Nápady na scény'];
@@ -1180,7 +1181,9 @@
           const q = await Host.talentRender({ url: u });
           if (q && q.ok && talentTake(q.html, q.url || u)) { msg.textContent = `Načítané ${talentRows.rows.length} prihlášok.`; return true; }
           await talentOpenWin(q && /login/i.test(q.url || '') ? q.url : u);
-          msg.textContent = 'Nepodarilo sa prihlásiť alebo nájsť tabuľku – stránka sa otvorila v okne, prihláste sa tam ručne a otvorte zoznam prihlásených. Prihlášky sa sem načítajú samé.';
+          const dg = q && q.diag;
+          msg.textContent = 'Nepodarilo sa prihlásiť alebo nájsť tabuľku – stránka sa otvorila v okne, prihláste sa tam ručne a otvorte zoznam prihlásených. Prihlášky sa sem načítajú samé.'
+            + (dg ? ` [Diagnostika: ${dg.creds ? 'údaje uložené' : 'údaje NIE sú uložené'}${dg.totp ? ', kľúč 2FA áno' : ', kľúč 2FA nie'}; stránka ${dg.url}; heslové pole ${dg.pw ? 'áno' : 'nie'}; tabuliek ${dg.tables}, najviac riadkov ${dg.rows}; rámov ${dg.frames}; polia ${(dg.inputs || []).join(', ') || '—'}; text „${dg.text}“]` : '');
           return false;
         }
         await talentOpenWin(/login/i.test(r.url || '') ? r.url : u);
@@ -4947,6 +4950,49 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     if (it.current) { go(doc.days.some((d) => d.blocks.length) ? doc.days[0].id : 'head'); return; }
     clearTimeout(saveT); if (dirty) await save();
     try { const r = await Host.openHere({ path: it.path }); if (r && r.text) { start(r); toast('Otvorené: ' + (it.title || it.name)); } } catch (e) { toast(e.message); }
+  }
+  // „+ Nová dispozícia“: tri cesty – z otvoreného scenára, vlastná (prázdny scenár iba na dispozície), alebo skopírovaná z iného scenára
+  function newDispoMenu() {
+    const lib = actLib(), open = !noScen;
+    const choice = (icon, title, sub, fn, dis) => h('button', { class: 'dchoice', disabled: !!dis, onclick: () => { closeDialog(); fn(); } }, h('b', {}, ico(icon, title)), h('span', { class: 'note-s' }, sub));
+    dialog('Nová dispozícia', h('div', { class: 'dchoices' },
+      open ? choice('film', 'Z otvoreného scenára', `Dispozície scenára „${doc.title || 'bez názvu'}“ – dni, scény a časy sa preberú zo scenára.`, () => go('dispo')) : null,
+      choice('plus', 'Vlastná dispozícia', lib ? `Nový prázdny scenár v knižnici ${lib} iba na dispozície – dni a program si pridáte sami.` : 'Najprv vyberte knižnicu hore.', () => newDispo(lib), !lib),
+      choice('copy', 'Z iného scenára', 'Skopíruje dispozície (dni, štáb, autá, ubytovanie) existujúceho scenára do nového.', () => newDispoFrom(lib), !lib)));
+  }
+  async function newDispoFrom(lib) {
+    await libRefresh();
+    const all = Object.values(libMetas).flatMap((l) => (l.files || []).map((f) => Object.assign({ lib: l.name }, f))).filter((f) => f.path);
+    let q = '';
+    const list = h('div', { class: 'arc-list', style: 'max-height:52vh;overflow:auto' });
+    const draw = () => {
+      list.innerHTML = '';
+      const items = all.filter((f) => !q || fold([f.lib, f.title, f.name].join(' ')).includes(fold(q))).slice(0, 80);
+      if (!items.length) list.append(h('p', { class: 'note-s' }, 'Nič sa nenašlo.'));
+      for (const f of items) list.append(h('button', { class: 'sv', style: 'display:block;width:100%;text-align:left', onclick: async () => {
+        try {
+          const src = RD.normalize(await Host.archiveRead({ path: f.path }));
+          if (!hasDispo(src)) { toast('Tento scenár nemá dispozície.'); return; }
+          closeDialog();
+          clearTimeout(saveT); if (dirty) await save();
+          if (Host.newHere) await Host.newHere();
+          const n = dispoOnly(src); n.id = RD.newProject().id; n.show = lib; n.title = (src.title || 'Scenár') + ' – dispozícia'; n.m = Date.now(); n.episode = ''; if (n.dispo) { n.dispo.online = null; n.dispo.imported = null; }
+          start({ text: RD.serialize(n), isNew: true, show: lib });
+          rememberShow(lib); commit(doc); go('dispo'); toast(`Dispozície z „${src.title || f.name}“ sú v novom scenári v knižnici ${lib}.`);
+        } catch (e) { toast(e.message); }
+      } }, h('b', {}, f.title || f.name || 'scenár'), h('span', { class: 'note-s' }, '  ' + f.lib)));
+    };
+    const inp = h('input', { type: 'search', placeholder: 'Hľadať scenár…', style: 'width:100%;margin-bottom:8px', oninput: (e) => { q = e.target.value; draw(); } });
+    dialog('Dispozícia z iného scenára', h('div', {}, inp, list)); draw(); setTimeout(() => inp.focus(), 50);
+  }
+  async function newDispo(show) {       // dispozície patria k scenáru epizódy → založí sa nový scenár a rovno sa otvoria jeho dispozície
+    if (!show) { toast('Najprv vyberte knižnicu hore.'); return; }
+    clearTimeout(saveT); if (dirty) await save();
+    if (Host.newHere) await Host.newHere();
+    start({ text: '', isNew: true, show });
+    rememberShow(show);
+    go('dispo'); toast(`Nová dispozícia v knižnici ${show}.`);
+    pickCasting(show).catch(() => {});
   }
   async function newScenario(show) {
     clearTimeout(saveT); if (dirty) await save();

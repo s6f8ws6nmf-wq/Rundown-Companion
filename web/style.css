@@ -1161,3 +1161,7 @@ body.dragcard .ldrop{border-color:var(--acc)}
 .tl-tab{font-size:12px}.tl-tab td,.tl-tab th{padding:5px 5px}
 .tl-tab td.tl-act,.tl-tab th:last-child{position:sticky;right:0;background:var(--surface,#fff);box-shadow:-6px 0 8px -6px rgba(0,0,0,.15)}
 .tl-tab td.tl-c{max-width:170px}
+.dchoices{display:flex;flex-direction:column;gap:8px;min-width:min(420px,80vw)}
+.dchoice{display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left;padding:11px 14px;border-radius:12px}
+.dchoice b{display:flex;align-items:center;gap:7px;font-size:14px}.dchoice:disabled{opacity:.45}
+
