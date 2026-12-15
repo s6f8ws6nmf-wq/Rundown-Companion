@@ -308,6 +308,7 @@
     s.append(h('div', { class: 'smodh' }, (MODS.find((x) => x[0] === mod) || MODS[1])[1]));
     const box = h('div', { class: 'sgbox' }); s.append(box);
     if (mod === 'cast') {
+      box.append(h('button', { class: 'sv', title: 'Nový podnik: založí prezentáciu aj začiatok scenára', onclick: newPresentation }, ico('plus', 'Nová prezentácia')));
       box.append(h('button', { class: 'sv' + (view === 'presbrowser' ? ' on' : ''), title: 'Prehliadač prezentácií – podľa knižníc, oddelený od scenárov; otvoriť, zaradiť, importovať PDF', onclick: openPresBrowser }, ico('list', 'Prehliadač prezentácií')));
       box.append(h('div', { class: 'ssep' }));
       box.append(h('button', { class: 'sv' + (view === 'talent' ? ' on' : ''), title: 'Nové prihlášky do relácie z talentovej stránky (prihlásenie menom a heslom)', onclick: () => go('talent') }, ico('import', 'Prihlášky')));
@@ -317,7 +318,6 @@
         box.append(h('button', { class: 'sv' + (view === 'venue' ? ' on' : ''), title: 'Základné údaje o podniku – počet miest, zamestnanci, poznámky', onclick: () => go('venue') }, ico('box', 'Údaje o podniku')));
         box.append(h('button', { class: 'sv' + (view === 'pres' ? ' on' : ''), title: 'Castingová prezentácia – snímky 16:9, PDF do 10 MB', onclick: () => go('pres') }, ico('photo', 'Prezentácia')));
       }
-      box.append(h('button', { class: 'sv', title: 'Nový podnik: založí prezentáciu aj začiatok scenára', onclick: newPresentation }, ico('plus', 'Nová prezentácia')));
       const sl = noScen ? [] : presOf().slides;
       if (sl.length) box.append(h('div', { class: 'souts' }, sl.map((x, i) => h('div', { class: 'so', title: x.title, onclick: () => { go('pres'); setTimeout(() => { const el = document.getElementById('sl-' + x.id); if (el) { el.scrollIntoView({ block: 'start' }); el.classList.add('flash'); } }, 60); } },
         h('span', { class: 'dot' }), `${i + 1}. ${x.title || RDPres.KINDS[x.kind]}`))));
