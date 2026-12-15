@@ -34,6 +34,17 @@ async function ghFetch(url, accept) {
   try { const r = await net.fetch(url, { cache: 'no-store', headers: ghHead(accept, false) }); if (r.ok) return r; } catch (_) {}
   return net.fetch(url, { cache: 'no-store', headers: ghHead(accept, true) });
 }
+// posledný tag vydania z verejnej stránky github.com (presmerovanie /releases/latest → /releases/tag/<tag>) – bez API, bez limitu a bez tokenu
+function publicLatestTag() {
+  return new Promise((resolve) => {
+    const req = net.request({ url: 'https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest', redirect: 'manual' });
+    req.setHeader('User-Agent', 'Rundown-Companion');
+    req.on('redirect', (_c, _m, url) => { resolve((/\/releases\/tag\/([^/?#]+)/.exec(url) || [])[1] || ''); try { req.abort(); } catch (_) {} });
+    req.on('response', () => resolve(''));
+    req.on('error', () => resolve(''));
+    req.end();
+  });
+}
 // asset of the latest release → short-lived signed download URL (no token needed, works in the browser too)
 async function ghAssetUrl(name) {
   const rr = await ghFetch(RELEASE_API + '?t=' + Date.now());
@@ -1214,14 +1225,21 @@ async function checkUpdate(manual) {
   try {
     // the version offered = the version of the published release (its ZIP exists), not version.json alone:
     // version.json changes on push, the release is built minutes later → otherwise the old ZIP gets installed again
-    const rr = await ghFetch(RELEASE_API + '?t=' + Date.now());
-    if (!rr.ok) throw new Error('HTTP ' + rr.status);
+    let rr = null; try { rr = await ghFetch(RELEASE_API + '?t=' + Date.now()); } catch (_) {}
+    if (!rr || !rr.ok) {   // API je dočasne nedostupné (limit, vypršaný token) → verejná stránka vydania bez API a bez tokenu
+      const tag = await publicLatestTag(); const mm = /^v?(\d+\.\d+\.\d+)/.exec(tag || '');
+      if (!mm) throw new Error('HTTP ' + (rr ? rr.status : 'sieť'));
+      v = { version: mm[1], url: '', api: '', notes: '' };
+      try { const r2 = await net.fetch('https://raw.githubusercontent.com/s6f8ws6nmf-wq/Rundown-Companion/main/version.json?t=' + Date.now(), { cache: 'no-store' }); const j = await r2.json(); if (j.version === v.version) v.notes = j.notes || ''; } catch (_) {}
+    }
+    if (!v) {
     try { const ex = rr.headers.get('github-authentication-token-expiration'); if (ex && prefs.ghExp !== ex) { prefs.ghExp = ex; savePrefs(); } } catch (_) {}
     const rel = await rr.json();
     const m = /^v?(\d+\.\d+\.\d+)/.exec(rel.tag_name || ''); if (!m) throw new Error('bez verzie');
     const asset = (rel.assets || []).find((a) => a.name === zipName());
     v = { version: m[1], url: '', api: asset ? asset.url : '', notes: '' };
     try { const r = await ghFetch(UPDATE_URL + '&t=' + Date.now(), 'application/vnd.github.raw+json'); const j = await r.json(); if (j.version === v.version) v.notes = j.notes || ''; } catch (_) {}
+    }
   } catch (e) {
     try { fs.appendFileSync(path.join(app.getPath('userData'), 'update.log'), `${new Date().toISOString()} kontrola zlyhala: ${e && e.message}\n`); } catch (_) {}
     const authErr = /HTTP (401|403|404)/.test(String(e && e.message));
