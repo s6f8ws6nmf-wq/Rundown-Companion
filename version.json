@@ -1,10 +1,10 @@
 {
-  "version": "1.5.11",
-  "notes": "Prihlášky: spoľahlivejšie vyplnenie kódu 2FA (zaškrtne „dôverovať zariadeniu“, širšie hľadanie tlačidla, nový pokus obnoví limit) a diagnostika ukáže kroky automatického prihlásenia.",
+  "version": "1.5.12",
+  "notes": "Prihlášky: ak sa kód 2FA nevyplní sám, skopíruje sa do schránky (stačí ho vložiť); nový pokus obnoví limit automatického vyplnenia aj pri „Otvoriť stránku“.",
   "ios": {
-    "version": "1.5.11",
-    "build": 125,
+    "version": "1.5.12",
+    "build": 126,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Prihlášky: spoľahlivejšie vyplnenie kódu 2FA (zaškrtne „dôverovať zariadeniu“, širšie hľadanie tlačidla, nový pokus obnoví limit) a diagnostika ukáže kroky automatického prihlásenia."
+    "notes": "Prihlášky: ak sa kód 2FA nevyplní sám, skopíruje sa do schránky (stačí ho vložiť); nový pokus obnoví limit automatického vyplnenia aj pri „Otvoriť stránku“."
   }
 }
