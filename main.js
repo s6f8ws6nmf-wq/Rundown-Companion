@@ -453,6 +453,9 @@ const FILL_JS = (data) => `(() => { const d = ${JSON.stringify(data)};
   if (!pw && d.user) { const u = inputs.find((i) => ['text', 'email', ''].includes(i.type) && /user|login|meno|mail|account/i.test([i.name, i.id, i.placeholder, i.autocomplete].join(' '))); if (u && !u.value) { setV(u, d.user); setTimeout(() => submit(u), 250); return 'user'; } }
   return '';
 })()`;
+const OTP_SEL = `input[autocomplete=one-time-code],input[name*=otp i],input[name*=code i],input[id*=otp i],input[id*=code i],input[name*=token i]`;
+const OTP_LEFT_JS = `(() => { const i = document.querySelector(${JSON.stringify(OTP_SEL)}); return !!i && i.getBoundingClientRect().width > 4; })()`;
+const OTP_FOCUS_JS = `(() => { const i = document.querySelector(${JSON.stringify(OTP_SEL)}); if (!i) return false; i.focus(); i.value = ''; i.select(); return document.activeElement === i; })()`;
 let autoRun = false; const autoLog = [];      // posledné kroky automatického prihlásenia (do diagnostiky)
 const alog = (x) => { autoLog.push(x); if (autoLog.length > 12) autoLog.shift(); };
 async function talentAuto(wc) {
@@ -471,7 +474,21 @@ async function talentAuto(wc) {
       if (!otp) continue;
       try { st = await wc.executeJavaScript(FILL_JS({ user: '', pass: '', otp })); } catch (_) { continue; }
       alog(st || 'otp-nič' + (otp ? '' : '-bez-kódu'));
-      if (st === 'otp') { markTry('otp'); return; }
+      if (st === 'otp') {
+        markTry('otp');
+        // niektoré stránky reagujú iba na skutočné stlačenia kláves – ak po 4 s ostalo pole na kód, napíšeme ho „ako človek“ (trusted vstup) a potvrdíme Enterom
+        await new Promise((r) => setTimeout(r, 4000)); if (wc.isDestroyed()) return;
+        let left = false; try { left = await wc.executeJavaScript(OTP_LEFT_JS); } catch (_) { return; }
+        if (left) {
+          const code2 = totpCode(c.totp);
+          try {
+            const ok2 = await wc.executeJavaScript(OTP_FOCUS_JS);
+            if (ok2) { try { wc.focus(); } catch (_) {} await new Promise((r) => setTimeout(r, 150)); wc.insertText(code2); await new Promise((r) => setTimeout(r, 250));
+              for (const t of ['keyDown', 'char', 'keyUp']) wc.sendInputEvent({ type: t, keyCode: 'Return' }); alog('otp-trusted'); }
+          } catch (_) {}
+        }
+        return;
+      }
       if (i >= 6 && !clipDone && otp) { clipDone = true; try { clipboard.writeText(otp); if (talentWin && !talentWin.isDestroyed() && talentWin.webContents === wc) talentWin.setTitle('Prihlášky – kód 2FA je v schránke, vložte ho (⌘V / Ctrl+V)'); } catch (_) {} alog('kód-do-schránky'); }
     }
   } finally { autoRun = false; }
