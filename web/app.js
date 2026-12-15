@@ -1211,7 +1211,7 @@
           const dg = q && q.diag;
           if (q && q.needCode) { msg.textContent = 'Stránka žiada kód 2FA – zadajte ho v okne, appka potom sama otvorí zoznam prihlášok. (Aby sa kód vyplnil sám, uložte kľúč 2FA v „Stránka prihlášok“.)'; return false; }
           msg.textContent = 'Nepodarilo sa prihlásiť alebo nájsť tabuľku – stránka sa otvorila v okne, prihláste sa tam ručne a otvorte zoznam prihlásených. Prihlášky sa sem načítajú samé.'
-            + (dg ? ` [Diagnostika: ${dg.creds ? 'údaje uložené' : 'údaje NIE sú uložené'}${dg.totp ? ', kľúč 2FA áno' : ', kľúč 2FA nie'}; stránka ${dg.url}; heslové pole ${dg.pw ? 'áno' : 'nie'}; tabuliek ${dg.tables}, najviac riadkov ${dg.rows}; rámov ${dg.frames}; polia ${(dg.inputs || []).join(', ') || '—'}; text „${dg.text}“]` : '');
+            + (dg ? ` [Diagnostika: ${dg.creds ? 'údaje uložené' : 'údaje NIE sú uložené'}${dg.totp ? ', kľúč 2FA áno' : ', kľúč 2FA nie'}; stránka ${dg.url}; heslové pole ${dg.pw ? 'áno' : 'nie'}; tabuliek ${dg.tables}, najviac riadkov ${dg.rows}; rámov ${dg.frames}; kroky ${dg.auto || '—'}; polia ${(dg.inputs || []).join(', ') || '—'}; text „${dg.text}“]` : '');
           return false;
         }
         await talentOpenWin(/login/i.test(r.url || '') ? r.url : u);

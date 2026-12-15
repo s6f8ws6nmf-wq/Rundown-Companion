@@ -435,12 +435,15 @@ const markTry = (k) => autoTries[k].push(Date.now());
 const FILL_JS = (data) => `(() => { const d = ${JSON.stringify(data)};
   const vis = (el) => { const r = el.getBoundingClientRect(); const cs = getComputedStyle(el); return r.width > 4 && r.height > 4 && cs.visibility !== 'hidden' && cs.display !== 'none' && !el.disabled && !el.readOnly; };
   const setV = (el, v) => { const p = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value'); p.set.call(el, v); el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); };
-  const submit = (el) => { const f = el.form; const b = (f || document).querySelector('button[type=submit],input[type=submit]') || [...(f || document).querySelectorAll('button')].find((x) => vis(x) && /prihl|login|sign|pokra|ďalej|dalej|continue|next|overi|verify|potvrd|odosl/i.test(x.textContent || x.value || ''));
-    if (b) b.click(); else if (f && f.requestSubmit) f.requestSubmit(); else el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', keyCode: 13, bubbles: true })); };
+  const submit = (el) => { const f = el.form; const scope = f || document;
+    const cand = [...scope.querySelectorAll('button,input[type=submit],input[type=button],a.btn,[role=button]')].filter((x) => vis(x) && !/zru|cancel|back|späť|spat|odhl|logout/i.test(x.textContent || x.value || ''));
+    const b = scope.querySelector('button[type=submit],input[type=submit]') || cand.find((x) => /prihl|login|sign|pokra|ďalej|dalej|continue|next|overi|verify|potvrd|odosl|submit|ok|send/i.test(x.textContent || x.value || '')) || cand[0];
+    if (b) b.click(); else if (f && f.requestSubmit) f.requestSubmit(); else if (f) f.submit(); else el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', keyCode: 13, bubbles: true })); };
+  const trust = (el) => { for (const c of (el.form || document).querySelectorAll('input[type=checkbox]')) if (vis(c) && !c.checked) c.click(); };      // „dôverovať tomuto zariadeniu“ – nabudúce kód nebude treba
   const inputs = [...document.querySelectorAll('input')].filter(vis);
   const pw = inputs.find((i) => i.type === 'password');
   const otp = inputs.find((i) => i.autocomplete === 'one-time-code' || (!['password', 'email', 'hidden', 'checkbox', 'radio', 'search'].includes(i.type) && /otp|totp|2fa|mfa|authenticator|verif|overen|kód|kod|code|token/i.test([i.name, i.id, i.placeholder, i.getAttribute('aria-label')].join(' ')) && !/user|login|meno|mail/i.test(i.name + i.id)));
-  if (otp && d.otp) { if (otp.value) return 'otp-filled'; otp.focus(); setV(otp, d.otp); setTimeout(() => submit(otp), 250); return 'otp'; }
+  if (otp && d.otp) { if (otp.value) return 'otp-filled'; otp.focus(); setV(otp, d.otp); trust(otp); setTimeout(() => submit(otp), 250); return 'otp'; }
   if (pw && d.user && d.pass) {
     const all = [...document.querySelectorAll('input')].filter(vis); const idx = all.indexOf(pw);
     const u = all.slice(0, idx).reverse().find((i) => ['text', 'email', 'tel', ''].includes(i.type));
@@ -450,7 +453,8 @@ const FILL_JS = (data) => `(() => { const d = ${JSON.stringify(data)};
   if (!pw && d.user) { const u = inputs.find((i) => ['text', 'email', ''].includes(i.type) && /user|login|meno|mail|account/i.test([i.name, i.id, i.placeholder, i.autocomplete].join(' '))); if (u && !u.value) { setV(u, d.user); setTimeout(() => submit(u), 250); return 'user'; } }
   return '';
 })()`;
-let autoRun = false;
+let autoRun = false; const autoLog = [];      // posledné kroky automatického prihlásenia (do diagnostiky)
+const alog = (x) => { autoLog.push(x); if (autoLog.length > 12) autoLog.shift(); };
 async function talentAuto(wc) {
   const c = credRead(); if (!c.user && !c.totp) return;
   if (autoRun) return; autoRun = true;
@@ -462,9 +466,11 @@ async function talentAuto(wc) {
       const otp = c.totp && canTry('otp') ? totpCode(c.totp) : '', ok = canTry('user');
       let st = '';
       try { st = await wc.executeJavaScript(FILL_JS({ user: ok && !did ? c.user : '', pass: ok && !did ? c.pass : '', otp: '' })); } catch (_) { continue; }
+      if (st) alog(st);
       if (st === 'login' || st === 'user') { markTry('user'); did = true; if (!c.totp) return; continue; }
       if (!otp) continue;
       try { st = await wc.executeJavaScript(FILL_JS({ user: '', pass: '', otp })); } catch (_) { continue; }
+      alog(st || 'otp-nič' + (otp ? '' : '-bez-kódu'));
       if (st === 'otp') { markTry('otp'); return; }
     }
   } finally { autoRun = false; }
@@ -515,6 +521,7 @@ ipcMain.handle('rd:talentFetch', async (e, { url }) => {
 ipcMain.handle('rd:talentRender', async (e, { url }) => {
   talentKeepCookies();
   const u = /^https?:\/\//i.test(String(url || '')) ? url : ''; if (!u) return { ok: false, url: '' };
+  autoTries.user = []; autoTries.otp = []; autoLog.length = 0;      // nový pokus vyvolaný používateľom – limit pokusov sa obnoví
   const w = new BrowserWindow({ show: false, width: 1200, height: 900, webPreferences: { partition: 'persist:talent', contextIsolation: true, nodeIntegration: false, sandbox: true } });
   const wc = w.webContents;
   // v každom ráme (aj vnorenom) nájde najväčšiu tabuľku; heslo = prihlasovacia stránka
@@ -542,7 +549,7 @@ ipcMain.handle('rd:talentRender', async (e, { url }) => {
       }
     }
     const c = credRead();
-    const diag = last ? { url: last.url, title: last.title, tables: last.tables, rows: last.rows, pw: last.pw, inputs: last.inputs, text: last.text, frames: wc.isDestroyed() ? 0 : wc.mainFrame.framesInSubtree.length - 1, creds: !!(c.user && c.pass), totp: !!c.totp } : null;
+    const diag = last ? { url: last.url, title: last.title, tables: last.tables, rows: last.rows, pw: last.pw, inputs: last.inputs, text: last.text, frames: wc.isDestroyed() ? 0 : wc.mainFrame.framesInSubtree.length - 1, creds: !!(c.user && c.pass), totp: !!c.totp, auto: autoLog.join(',') } : null;
     log.warn('talent', 'render zlyhalo: ' + JSON.stringify(diag));
     return { ok: false, needCode, url: wc.isDestroyed() ? u : wc.getURL(), diag };
   } finally { try { if (!w.isDestroyed()) w.destroy(); } catch (_) {} }
