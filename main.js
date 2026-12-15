@@ -459,7 +459,7 @@ async function talentAuto(wc) {
   const c = credRead(); if (!c.user && !c.totp) return;
   if (autoRun) return; autoRun = true;
   try {
-    let did = false;
+    let did = false, clipDone = false;
     for (let i = 0; i < 45; i++) {                 // ~40 s: prihlásenie aj kód môžu prísť ako ďalší krok bez načítania novej stránky
       await new Promise((r) => setTimeout(r, 900));
       if (wc.isDestroyed()) return;
@@ -472,6 +472,7 @@ async function talentAuto(wc) {
       try { st = await wc.executeJavaScript(FILL_JS({ user: '', pass: '', otp })); } catch (_) { continue; }
       alog(st || 'otp-nič' + (otp ? '' : '-bez-kódu'));
       if (st === 'otp') { markTry('otp'); return; }
+      if (i >= 6 && !clipDone && otp) { clipDone = true; try { clipboard.writeText(otp); if (talentWin && !talentWin.isDestroyed() && talentWin.webContents === wc) talentWin.setTitle('Prihlášky – kód 2FA je v schránke, vložte ho (⌘V / Ctrl+V)'); } catch (_) {} alog('kód-do-schránky'); }
     }
   } finally { autoRun = false; }
 }
@@ -492,6 +493,7 @@ function talentKeepCookies() {
 }
 ipcMain.handle('rd:talentOpen', (e, { url }) => {
   const u = /^https?:\/\//i.test(String(url || '')) ? url : '';
+  autoTries.user = []; autoTries.otp = [];
   if (talentWin && !talentWin.isDestroyed()) { if (u) { talentTarget = u; talentGoes = 0; talentWin.loadURL(u); } talentWin.show(); talentWin.focus(); return true; }
   talentWin = new BrowserWindow({ width: 1240, height: 880, title: 'Prihlášky', autoHideMenuBar: true, backgroundColor: '#ffffff',
     webPreferences: { partition: 'persist:talent', contextIsolation: true, nodeIntegration: false, sandbox: true } });
