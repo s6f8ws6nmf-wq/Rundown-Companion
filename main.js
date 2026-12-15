@@ -569,9 +569,11 @@ ipcMain.handle('rd:talentFetch', async (e, { url }) => {
   return { status: r.status, text: await r.text(), url: r.url || url };
 });
 // „Načítať prihlášky“ bez otvárania okna: stránka sa vykreslí v skrytom okne (JavaScript, automatické prihlásenie vrátane 2FA) a vráti sa jej HTML s tabuľkou
-ipcMain.handle('rd:talentRender', async (e, { url }) => {
+ipcMain.handle('rd:talentRender', async (e, { url, min }) => {
+  const need = Math.max(1, Math.min(3, +min || 3));      // štádium s 1–2 prihláškami má menej riadkov než 3
   talentKeepCookies();
   const u = /^https?:\/\//i.test(String(url || '')) ? url : ''; if (!u) return { ok: false, url: '' };
+  talentExpandAt = 0;
   autoTries.user = []; autoTries.otp = []; autoLog.length = 0;      // nový pokus vyvolaný používateľom – limit pokusov sa obnoví
   const w = new BrowserWindow({ show: false, width: 1200, height: 900, webPreferences: { partition: 'persist:talent', contextIsolation: true, nodeIntegration: false, sandbox: true } });
   const wc = w.webContents;
@@ -592,8 +594,8 @@ ipcMain.handle('rd:talentRender', async (e, { url }) => {
         let st = null; try { st = await fr.executeJavaScript(PROBE); } catch (_) { continue; }
         if (fr === wc.mainFrame) last = st;
         if (fr === wc.mainFrame && st.otp && !st.pw && (!credRead().totp || i >= 9)) { needCode = true; break; }      // stránka 2FA (s reCAPTCHA) sa v skrytom okne nedá potvrdiť → ručne v okne, raz
-        if (fr === wc.mainFrame && st.rows < 3 && !st.pw && !st.otp && i >= 3 && goes < 2 && st.url.split('#')[0] !== u.split('#')[0]) { goes++; wc.loadURL(u).catch(() => {}); break; }      // po prihlásení pristane na úvode → prejdi na zoznam
-        if (st.rows >= 3 && !st.pw && !(fr === wc.mainFrame && wc.mainFrame.frames.length && false)) {
+        if (fr === wc.mainFrame && st.rows < need && !st.pw && !st.otp && i >= 3 && goes < 2 && st.url.split('#')[0] !== u.split('#')[0]) { goes++; wc.loadURL(u).catch(() => {}); break; }      // po prihlásení pristane na úvode → prejdi na zoznam
+        if (st.rows >= need && !st.pw && !(fr === wc.mainFrame && wc.mainFrame.frames.length && false)) {
           await new Promise((r) => setTimeout(r, 800)); await expandAll(fr);
           try { const html = await fr.executeJavaScript('document.documentElement.outerHTML'); return { ok: true, html, url: st.url }; } catch (_) {}
         }

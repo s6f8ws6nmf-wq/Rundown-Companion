@@ -1,10 +1,10 @@
 {
-  "version": "1.5.22",
-  "notes": "Prihlášky: štádium sa berie z menu štádií (nie z odkazu uchádzača), stĺpec „Údaje“ z karty sa ukazuje hneď.",
+  "version": "1.5.23",
+  "notes": "Prihlášky: načítajú sa všetky štádiá zo stránky (Nové, ANO, MOŽNO, NIE… – spolu všetky prihlášky), pridaný filter podľa štádia.",
   "ios": {
-    "version": "1.5.22",
-    "build": 136,
+    "version": "1.5.23",
+    "build": 137,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Prihlášky: štádium sa berie z menu štádií (nie z odkazu uchádzača), stĺpec „Údaje“ z karty sa ukazuje hneď."
+    "notes": "Prihlášky: načítajú sa všetky štádiá zo stránky (Nové, ANO, MOŽNO, NIE… – spolu všetky prihlášky), pridaný filter podľa štádia."
   }
 }
