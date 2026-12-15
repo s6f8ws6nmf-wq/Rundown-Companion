@@ -1171,3 +1171,13 @@ body.dragcard .ldrop{border-color:var(--acc)}
 .tl-stg .tl-colbtn.warn{border-color:#E8890C;color:#B8650A}
 
 .tl-new{margin-left:8px;padding:1px 7px;border-radius:999px;background:#E5484D;color:#fff;font-size:10px;font-weight:700;letter-spacing:.04em;vertical-align:middle}
+
+/* Adresár prihlášok: jednoriadkové bunky, nové prihlášky výrazne */
+.cd-tab{table-layout:auto}
+.cd-tab td{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:190px;vertical-align:middle}
+.cd-tab td.cd-name{max-width:240px;font-weight:600}
+.cd-tab td.tl-act,.cd-tab td.tl-mk{overflow:visible}
+.cd-tab tr.cd-fresh td{background:color-mix(in srgb,#E5484D 9%,transparent)}
+.cd-tab tr.cd-fresh td:first-child{box-shadow:inset 4px 0 0 #E5484D}
+.tl-new{margin:0 8px 0 0}
+.sv .tl-new{margin:0 0 0 auto;padding:1px 7px}

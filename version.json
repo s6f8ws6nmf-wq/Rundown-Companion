@@ -1,10 +1,10 @@
 {
-  "version": "1.5.26",
-  "notes": "Prihlášky: načítané prihlášky idú rovno do Adresára prihlášok a zlúčia sa s Excelom (podľa ID, e-mailu, telefónu), nové sú označené „NOVÁ“, zoradené podľa dátumu prihlásenia, s farebným označením a podrobnosťami zo stránky uchádzača. Osobitný zoznam načítaných prihlášok zrušený.",
+  "version": "1.5.27",
+  "notes": "Adresár prihlášok: čistý zoznam (jednoriadkové bunky), nové prihlášky z webu výrazne označené (červený pás, odznak NOVÁ, počet pri menu), dlhé texty z webu už nezaplavia zoznam.",
   "ios": {
-    "version": "1.5.26",
-    "build": 140,
+    "version": "1.5.27",
+    "build": 141,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Prihlášky: načítané prihlášky idú rovno do Adresára prihlášok a zlúčia sa s Excelom (podľa ID, e-mailu, telefónu), nové sú označené „NOVÁ“, zoradené podľa dátumu prihlásenia, s farebným označením a podrobnosťami zo stránky uchádzača. Osobitný zoznam načítaných prihlášok zrušený."
+    "notes": "Adresár prihlášok: čistý zoznam (jednoriadkové bunky), nové prihlášky z webu výrazne označené (červený pás, odznak NOVÁ, počet pri menu), dlhé texty z webu už nezaplavia zoznam."
   }
 }
