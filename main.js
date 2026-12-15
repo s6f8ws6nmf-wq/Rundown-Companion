@@ -607,6 +607,24 @@ ipcMain.handle('rd:talentRender', async (e, { url, min }) => {
     return { ok: false, needCode, url: wc.isDestroyed() ? u : wc.getURL(), diag };
   } finally { try { if (!w.isDestroyed()) w.destroy(); } catch (_) {} }
 });
+// HTML stránky vykreslenej v skrytom okne (JavaScript) – podrobnosti uchádzača, ak ich obyčajné stiahnutie neobsahuje
+ipcMain.handle('rd:talentPageHtml', async (e, { url }) => {
+  talentKeepCookies();
+  const u = /^https?:\/\//i.test(String(url || '')) ? url : ''; if (!u) return { ok: false };
+  const w = new BrowserWindow({ show: false, width: 1100, height: 900, webPreferences: { partition: 'persist:talent', contextIsolation: true, nodeIntegration: false, sandbox: true } });
+  const wc = w.webContents;
+  try {
+    wc.on('did-finish-load', () => { talentAuto(wc).catch(() => {}); });
+    w.loadURL(u).catch(() => {});
+    for (let i = 0; i < 25; i++) {
+      await new Promise((r) => setTimeout(r, 1000)); if (wc.isDestroyed()) break;
+      let st = null; try { st = await wc.executeJavaScript(`(() => ({ pw: !!document.querySelector('input[type=password]'), otp: !!document.querySelector(${JSON.stringify(OTP_SEL)}), n: document.querySelectorAll('tr,dt,label').length, url: location.href }))()`); } catch (_) { continue; }
+      if (st.pw || st.otp) continue;
+      if (i >= 2 && st.n > 3) { await new Promise((r) => setTimeout(r, 1200)); return { ok: true, html: await wc.executeJavaScript('document.documentElement.outerHTML'), url: st.url }; }
+    }
+    return { ok: false };
+  } finally { try { if (!w.isDestroyed()) w.destroy(); } catch (_) {} }
+});
 // Štruktúra stránky bez osobných údajov (názvy stĺpcov, značky, triedy, odkazy menu) – na nastavenie načítania prihlášok pre konkrétnu stránku
 const STRUCT_JS = `(() => { const cut = (x, n) => String(x || '').replace(/\\s+/g, ' ').trim().slice(0, n || 60);
   const tables = [...document.querySelectorAll('table')].slice(0, 8).map((t) => { const rows = t.querySelectorAll('tr'); const head = [...(t.querySelector('thead tr') || t.querySelector('tr') || { children: [] }).children].map((c) => cut(c.textContent, 40)).slice(0, 30);

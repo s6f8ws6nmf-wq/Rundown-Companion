@@ -1202,7 +1202,7 @@
     let o = null;
     try { const t = Host.sharedRead ? await Host.sharedRead({ name: TL_FILE }) : localStorage.getItem('rd.tlfile'); o = t ? JSON.parse(t) : null; } catch (_) {}
     if (o) {
-      if (Array.isArray(o.rows) && o.rows.length && (o.at || 0) > (talentRows.at || 0)) Object.assign(talentRows, { head: o.head || [], rows: o.rows, at: o.at, url: o.url || '', stages: o.stages || [] });
+      if (false && Array.isArray(o.rows) && o.rows.length && (o.at || 0) > (talentRows.at || 0)) Object.assign(talentRows, { head: o.head || [], rows: o.rows, at: o.at, url: o.url || '', stages: o.stages || [] });
       for (const [k, v] of Object.entries(o.marks || {})) { const c = v[0], t = v[1] || 0; if (t > (TL.mt[k] || 0)) { if (c) TL.marks[k] = c; else delete TL.marks[k]; TL.mt[k] = t; } }
       for (const k of Object.keys(o.seen || {})) TL.seen[k] = 1;
     } else if (!TL.loaded && Host.prefGet) {        // prvýkrát: prevezmeme označenia uložené v 1.5.4–1.5.8 iba v tomto počítači
@@ -1217,7 +1217,7 @@
     TL.timer = setTimeout(async () => {
       const ks = Object.keys(TL.seen); if (ks.length > 8000) for (const k of ks.slice(0, ks.length - 8000)) delete TL.seen[k];
       const marks = {}; for (const k of new Set([...Object.keys(TL.marks), ...Object.keys(TL.mt)])) marks[k] = [TL.marks[k] || 0, TL.mt[k] || 0];
-      const text = JSON.stringify({ format: 'rundown-companion-applications', version: 1, m: Date.now(), at: talentRows.at || 0, url: talentRows.url || '', head: talentRows.head, rows: talentRows.rows, stages: talentRows.stages || [], marks, seen: TL.seen });
+      const text = JSON.stringify({ format: 'rundown-companion-applications', version: 1, m: Date.now(), at: talentRows.at || 0, url: talentRows.url || '', head: [], rows: [], stages: talentRows.stages || [], marks, seen: TL.seen });
       try { if (Host.sharedWrite) await Host.sharedWrite({ name: TL_FILE, text }); else localStorage.setItem('rd.tlfile', text); } catch (_) {}
     }, 1500);
   }
@@ -1238,7 +1238,9 @@
     Object.assign(talentRows, t, { at: Date.now(), url }); tlSaveSoon(); return true;
   }
   let talentHint = 0;
-  if (TALENT_WIN && Host.on) Host.on('talentPage', (x) => { if (x && talentTake(x.html, x.url)) { if (view === 'talent') { render(); toast(`Načítané ${talentRows.rows.length} prihlášok.`); } } else if (x && view === 'talent' && Date.now() - talentHint > 20000 && !/ident2factor|login/i.test(x.url || '')) { talentHint = Date.now(); toast('Stránka je načítaná, ale nenašla som v nej tabuľku prihlášok. Prejdite v okne na zoznam prihlásených a stlačte „Skopírovať štruktúru okna“.'); } });
+  if (TALENT_WIN && Host.on) Host.on('talentPage', async (x) => {
+    if (x && talentTake(x.html, x.url)) { const m = { textContent: '' }; await talentToContacts(m); toast(m.textContent); if (view === 'cdir' || view === 'talent') render(); }
+    else if (x && view === 'talent' && Date.now() - talentHint > 20000 && !/ident2factor|login/i.test(x.url || '')) { talentHint = Date.now(); toast('Stránka je načítaná, ale nenašla som v nej zoznam prihlášok. Prejdite v okne na zoznam prihlásených a stlačte „Skopírovať štruktúru okna“.'); } });
   // zoznam je rozdelený na štádiá (Nové, ANO, MOŽNO, NIE…) – prejdú sa všetky, aby v tabuľke boli všetky prihlášky
   async function talentStages(msg, url) {
     let sts = talentRows.stages || [];
@@ -1305,6 +1307,84 @@
     return q;
   }
 
+  // ---------- načítané prihlášky idú rovno do Adresára prihlášok (zlúčia sa s kontaktmi z Excelu), nie do osobitného zoznamu ----------
+  const MARKS = [['#E5484D', 'červená'], ['#F08C00', 'oranžová'], ['#E2B714', 'žltá'], ['#30A46C', 'zelená'], ['#3E63DD', 'modrá'], ['#8E4EC6', 'fialová'], ['#7C8089', 'sivá']];
+  const foldN = (x) => String(x || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim();
+  function cdKeys(c) { return [c.appId && 'a:' + c.appId, c.email && 'e:' + c.email.trim().toLowerCase(), c.phone && String(c.phone).replace(/\D/g, '').length >= 7 && 'p:' + String(c.phone).replace(/\D/g, '').slice(-9), c.name && 'n:' + foldN(c.name)].filter(Boolean); }
+  // dvojice „štítok – hodnota“ zo stránky uchádzača (riadky tabuľky, dl/dt/dd, „Štítok: hodnota“)
+  function talentPairs(d) {
+    const out = [], clean = (t) => String(t || '').replace(/\s+/g, ' ').trim();
+    const add = (l, v) => { l = clean(l).replace(/[:*\s]+$/, ''); v = clean(v); if (!l || !v || l.length > 90 || v.length > 4000 || /^(zavrieť|close|pridať|presunúť|odoslať|vymazať)/i.test(l) || out.some((x) => x[0] === l)) return; out.push([l, v]); };
+    d.querySelectorAll('script,style,noscript,select,option').forEach((x) => x.remove());
+    for (const tr of d.querySelectorAll('tr')) { if (tr.querySelector('tr')) continue; const cs = [...tr.children].filter((c) => /^T[DH]$/.test(c.tagName)); if (cs.length >= 2 && cs.length <= 3) add(cs[0].textContent, cs.slice(1).map((c) => c.textContent).join(' ')); }
+    for (const dt of d.querySelectorAll('dt')) { const dd = dt.nextElementSibling; if (dd && dd.tagName === 'DD') add(dt.textContent, dd.textContent); }
+    for (const el of d.querySelectorAll('label,strong,b,.label,[class*=label]')) { const t = clean(el.textContent); if (t.length < 70 && /:\s*$/.test(t) && el.parentElement) { const pt = clean(el.parentElement.textContent); if (pt.length < 600) add(t, pt.replace(t, '')); } }
+    return out;
+  }
+  async function talentEnrich(c) {      // podrobnosti uchádzača zo stránky prihlášky → rovnaké polia ako v Exceli (CD_COLS)
+    const parse = (html) => talentPairs(new DOMParser().parseFromString(html || '', 'text/html'));
+    let pairs = []; try { const r = await Host.talentFetch({ url: c.link }); if (r.status < 400) pairs = parse(r.text); } catch (_) {}
+    if (pairs.length < 3 && Host.talentPageHtml) { try { const q = await Host.talentPageHtml({ url: c.link }); if (q && q.ok) pairs = parse(q.html); } catch (_) {} }
+    if (!pairs.length) return false;
+    const used = new Set(), extra = {};
+    for (const [label, value] of pairs) { const hit = CD_COLS.find(([, re]) => re.test(label)); if (hit) { if (!used.has(hit[0])) { c[hit[0]] = value; used.add(hit[0]); } } else extra[label] = value; }
+    if (used.has('first') || used.has('last')) c.name = [c.first, c.last].filter(Boolean).join(' ') || c.name;
+    if (c.born && !c.age) { const y = /(19|20)\d\d/.exec(c.born); if (y) c.age = String(new Date().getFullYear() - Number(y[0])); }
+    if (c.form) c.show = (/^(.*?)\s*\(/.exec(c.form) || [])[1] || c.form;
+    if (Object.keys(extra).length) c.extra = Object.assign({}, c.extra, { 'Web': extra });
+    c.webAt = Date.now(); return true;
+  }
+  async function talentToContacts(msg) {
+    await cdirLoad(); await tlLoad();
+    const idx = new Map(); const reindex = (c) => { for (const k of cdKeys(c)) if (!idx.has(k)) idx.set(k, c); };
+    for (const c of cdir.contacts) reindex(c);
+    let added = 0, upd = 0; const todo = [];
+    for (const r of talentRows.rows) {
+      const id = String(r.cells[0] || '').trim(), name = r.cells[1] || '', stage = r.cells[2] || '', txt = r.cells[3] || '', link = r.links[0] || '';
+      const email = (/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/.exec(txt) || [''])[0], phone = (/Telef[óo]nn[ée]? č[íi]sl[aoe]:?\s*(\+?\d[\d ]{6,})/i.exec(txt) || ['', ''])[1].trim();
+      const reg = (/Vytvoren[ée] d[ňn]a:?\s*(\d{1,2}\/\d{1,2}\/\d{4})/i.exec(txt) || ['', ''])[1];
+      if (!id && !name) continue;
+      let c = (id && idx.get('a:' + id)) || (email && idx.get('e:' + email.toLowerCase())) || (phone && idx.get('p:' + phone.replace(/\D/g, '').slice(-9))) || (name && idx.get('n:' + foldN(name))) || null;
+      if (c) {
+        if (stage && c.stage !== stage) { c.stage = stage; c.updatedAt = Date.now(); upd++; }
+        if (!c.appId && id) c.appId = id; if (!c.registered && reg) c.registered = reg; if (!c.email && email) c.email = email; if (!c.phone && phone) c.phone = phone;
+        c.link = link || c.link; c.imgUrl = r.img || c.imgUrl; reindex(c);
+      } else {
+        const parts = name.split(/\s+/);
+        c = { id: RD.rid('c'), note: '', tags: [], added: Date.now(), updatedAt: Date.now(), source: 'talent.markiza.sk', appId: id, name, first: parts[0] || '', last: parts.slice(1).join(' '), stage, registered: reg, email, phone, link, imgUrl: r.img || '', fresh: Date.now() };
+        cdir.contacts.push(c); reindex(c); added++;
+      }
+      const mk = link && TL.marks[link.slice(0, 300)]; if (mk && !c.mark) c.mark = mk;
+      if (c.link && !c.webAt) todo.push(c);
+    }
+    let done = 0, fail = 0, qi = 0;
+    const worker = async () => { while (qi < todo.length) { const c = todo[qi++]; msg.textContent = `Dopĺňam podrobnosti prihlášok ${done + fail + 1} z ${todo.length}…`; if (await talentEnrich(c)) done++; else fail++; if ((done + fail) % 25 === 0) { cdir.m = Date.now(); await cdirSave(); } } };
+    await Promise.all([worker(), worker(), worker()]);
+    cdir.m = Date.now(); await cdirSave();
+    msg.className = fail ? 'err' : 'note-s';
+    msg.textContent = `Hotovo: ${added} nových prihlášok, ${upd} zmien štádia, ${done} s podrobnosťami z webu. V adresári prihlášok je spolu ${cdir.contacts.length} kontaktov.` + (fail ? ` Podrobnosti sa nepodarilo načítať pri ${fail} prihláškach (základné údaje sú uložené) – stlačte „Skopírovať polia prihlášky“ a pošlite mi výsledok.` : '');
+    return true;
+  }
+  async function talentRefresh(msg) {      // načíta všetky štádiá zo stránky a rovno ich zlúči do Adresára prihlášok
+    talentRows.rows = []; talentRows.head = [];
+    if (!(await talentLoad(msg))) return false;
+    return await talentToContacts(msg);
+  }
+  async function contactToPersonP(c) {
+    const q = contactToPerson(c);
+    if (c.imgUrl) { try { const r = await Host.http({ url: c.imgUrl, partition: 'talent' }); if (r.status < 300 && /^image\//.test(r.type || '')) q.photo = `data:${r.type.split(';')[0]};base64,${r.base64}`; } catch (_) {} }
+    return q;
+  }
+  function cMarkPop(btn, c, redraw) {
+    document.querySelectorAll('.tl-pop').forEach((x) => x.remove());
+    const b = btn.getBoundingClientRect(), set = async (v) => { if (v) c.mark = v; else delete c.mark; c.updatedAt = Date.now(); await cdirSave(); pop.remove(); redraw(); };
+    const pop = h('div', { class: 'tl-pop', style: `left:${Math.max(8, b.left - 6)}px;top:${b.bottom + 4}px` },
+      MARKS.map((m, i) => h('button', { class: 'tl-dot' + (c.mark === i + 1 ? ' on' : ''), style: `background:${m[0]}`, title: m[1], onclick: () => set(i + 1) })), h('button', { class: 'tl-dot none', title: 'Bez farby', onclick: () => set(0) }, '×'));
+    document.body.append(pop);
+    const away = (e) => { if (!pop.contains(e.target)) { pop.remove(); document.removeEventListener('mousedown', away, true); } };
+    setTimeout(() => document.addEventListener('mousedown', away, true), 0);
+  }
+
   // ---------- Casting › Adresár: contacts of everybody who applied (Excel export of the talent site); lives in 00 SYSTEM/casting/contacts.json ----------
   const CDIR_FILE = '00 SYSTEM/casting/contacts.json';
   let cdir = null;
@@ -1325,7 +1405,7 @@
   const cdKey = (c) => (c.email || '').trim().toLowerCase() || String(c.phone || '').replace(/\D/g, '') || (c.appId ? 'id' + c.appId : '');
   // header of the Excel export → field (first column of that name wins; the questions of the form are matched by their beginning)
   const CD_COLS = [['appId', /^systémové id/i], ['first', /^krstné/i], ['last', /^priezvisko/i], ['born', /^dátum narodenia/i], ['gender', /^pohlavie/i], ['email', /^e-?mail/i], ['phone', /^tel/i],
-    ['region', /^country|^kraj/i], ['city', /^mesto/i], ['address', /^adresa/i], ['job', /^zamestnanie/i], ['registered', /^dátum registrácie/i], ['age', /^vek/i], ['form', /^formulár/i], ['stage', /^priečinok/i],
+    ['region', /^country|^kraj/i], ['city', /^mesto/i], ['address', /^adresa/i], ['job', /^zamestnanie/i], ['registered', /^dátum registrácie|^vytvoren/i], ['age', /^vek/i], ['form', /^formulár/i], ['stage', /^priečinok/i],
     ['audStatus', /^stav konkurzu/i], ['audTime', /^čas konkurzu/i], ['audPlace', /^miesto konkurzu/i], ['audNote', /^poznámky ku konkurzu/i],
     ['venue', /^názov reštaurácie/i], ['venueCity', /^v ktorom meste/i], ['owner', /^ste majiteľom/i], ['position', /^aká je vaša pozícia/i], ['staff', /^počet zamestnancov/i], ['flaws', /^aké sú podľa vás/i], ['web', /^má vaša reštaurácia/i]];
   async function cdirImportFile(file) {
@@ -1378,7 +1458,7 @@
   function viewCdir() {
     const page = h('div', { class: 'page talent' });
     const list = h('div', { class: 'tl-list' }), msg = h('p', { class: 'note-s' });
-    let q = '', stage = '', show = '', sort = 'name', all = false; const sel = new Set();
+    let q = '', stage = '', show = '', sort = 'reg', all = false, onlyNew = false, fmark = ''; const sel = new Set();
     const file = h('input', { type: 'file', accept: '.xlsx,.xlsm', hidden: true, onchange: async () => {
       const f = file.files[0]; file.value = ''; if (!f) return;
       msg.className = 'note-s'; msg.textContent = 'Čítam Excel…';
@@ -1386,8 +1466,12 @@
       catch (e) { msg.className = 'err'; msg.textContent = 'Import zlyhal: ' + e.message; }
     } });
     const search = h('input', { type: 'search', placeholder: 'Hľadať meno, mesto, podnik, e-mail, telefón…', oninput: () => { q = search.value.trim().toLowerCase(); draw(); } });
+    const newBtn = h('button', { class: 'tl-colbtn', title: 'Iba prihlášky, ktoré pribudli z webu a ešte ste ich neotvorili', onclick: () => { onlyNew = !onlyNew; draw(); } }, 'Iba nové');
+    const markFilter = h('span', { class: 'tl-filt' });
+    const drawFilters = () => { const nn = cdir ? cdir.contacts.filter((c) => c.fresh).length : 0; newBtn.textContent = `Iba nové (${nn})`; newBtn.classList.toggle('on', onlyNew);
+      markFilter.innerHTML = ''; markFilter.append(h('button', { class: 'tl-dot none' + (!fmark ? ' on' : ''), title: 'Všetky farby', onclick: () => { fmark = ''; draw(); } }, 'všetky'), ...MARKS.map((m, i) => h('button', { class: 'tl-dot' + (fmark === String(i + 1) ? ' on' : ''), style: `background:${m[0]}`, title: 'Iba ' + m[1], onclick: () => { fmark = fmark === String(i + 1) ? '' : String(i + 1); draw(); } })), h('button', { class: 'tl-dot none' + (fmark === 'none' ? ' on' : ''), title: 'Bez farby', onclick: () => { fmark = fmark === 'none' ? '' : 'none'; draw(); } }, '○')); };
     const stSel = h('select', { onchange: () => { stage = stSel.value; draw(); } }), shSel = h('select', { onchange: () => { show = shSel.value; draw(); } });
-    const sSel = h('select', { onchange: () => { sort = sSel.value; draw(); } }, [['name', 'Podľa mena'], ['reg', 'Najnovšie prihlásení'], ['city', 'Podľa mesta'], ['stage', 'Podľa štádia'], ['venue', 'Podľa podniku']].map(([v, l]) => h('option', { value: v }, l)));
+    const sSel = h('select', { onchange: () => { sort = sSel.value; draw(); } }, [['reg', 'Najnovšie prihlásení'], ['name', 'Podľa mena'], ['city', 'Podľa mesta'], ['stage', 'Podľa štádia'], ['venue', 'Podľa podniku']].map(([v, l]) => h('option', { value: v }, l)));
     const fill = () => {
       const cs = cdir ? cdir.contacts : [], cnt = (f) => { const m = new Map(); for (const c of cs) { const v = f(c); if (v) m.set(v, (m.get(v) || 0) + 1); } return [...m].sort((a, b) => b[1] - a[1]); };
       stSel.innerHTML = ''; stSel.append(h('option', { value: '' }, 'Všetky štádiá'), ...cnt((c) => c.stage).map(([v, n]) => h('option', { value: v, selected: v === stage }, `${v} (${n})`)));
@@ -1395,6 +1479,10 @@
     };
     const dateKey = (s) => { const m = /(\d+)\/(\d+)\/(\d+)/.exec(s || ''); return m ? `${m[3]}${m[2]}${m[1]}` : ''; };
     const detail = (c) => {
+      if (c.fresh) { delete c.fresh; cdirSave(); draw(); }
+      const photoEl = h('div', {});
+      if (c.imgUrl) (async () => { try { const x = await Host.http({ url: c.imgUrl, partition: 'talent' }); if (x.status < 300 && /^image\//.test(x.type || '')) photoEl.append(h('img', { src: `data:${x.type.split(';')[0]};base64,${x.base64}`, style: 'max-width:160px;max-height:200px;border-radius:10px;float:right;margin:0 0 8px 12px' })); } catch (_) {} })();
+      const markRow = h('div', { class: 'tl-filt', style: 'margin:8px 0' }); const drawMarks = () => { markRow.innerHTML = ''; markRow.append(...MARKS.map((m, i) => h('button', { class: 'tl-dot' + (c.mark === i + 1 ? ' on' : ''), style: `background:${m[0]}`, title: m[1], onclick: async () => { c.mark = i + 1; c.updatedAt = Date.now(); await cdirSave(); drawMarks(); draw(); } })), h('button', { class: 'tl-dot none', title: 'Bez farby', onclick: async () => { delete c.mark; c.updatedAt = Date.now(); await cdirSave(); drawMarks(); draw(); } }, '×')); }; drawMarks();
       const note = h('textarea', { rows: '4', style: 'width:100%', placeholder: 'Poznámky ku kontaktu (len u vás)' }); note.value = c.note || '';
       const st = h('input', { value: c.stage || '', style: 'width:100%' });
       const EDF = [['name', 'Meno'], ['age', 'Vek'], ['phone', 'Telefón'], ['email', 'E-mail'], ['city', 'Mesto'], ['venue', 'Podnik'], ['venueCity', 'Mesto podniku'], ['position', 'Pozícia'], ['show', 'Relácia']];
@@ -1402,25 +1490,26 @@
         h('div', { class: 'grid2', style: 'margin-top:8px' }, EDF.flatMap(([k, l]) => { edIn[k] = h('input', { value: c[k] || '', style: 'width:100%' }); return [h('label', {}, l), edIn[k]]; })));
       const applyEd = () => { for (const [k] of EDF) { const v = edIn[k].value.trim(); if (v !== (c[k] || '')) c[k] = v; } if (c.name) { const parts = c.name.split(/\s+/); c.first = parts[0] || ''; c.last = parts.slice(1).join(' '); } };
       const row = (l, v) => v ? h('tr', {}, h('td', { class: 'note-s', style: 'vertical-align:top;white-space:nowrap;padding-right:12px' }, l), h('td', { style: 'white-space:pre-wrap' }, v)) : null;
-      dialog(c.name, h('div', {}, h('table', {}, h('tbody', {}, row('Vek', c.age + (c.born ? ` (nar. ${c.born})` : '')), row('Pohlavie', c.gender), row('Telefón', c.phone), row('E-mail', c.email), row('Bydlisko', [c.address, c.city, c.region].filter(Boolean).join(', ')), row('Zamestnanie', c.job),
+      dialog(c.name, h('div', {}, photoEl, h('table', {}, h('tbody', {}, row('ID', c.appId), row('Vek', c.age + (c.born ? ` (nar. ${c.born})` : '')), row('Pohlavie', c.gender), row('Telefón', c.phone), row('E-mail', c.email), row('Bydlisko', [c.address, c.city, c.region].filter(Boolean).join(', ')), row('Zamestnanie', c.job),
         row('Podnik', [c.venue, c.venueCity].filter(Boolean).join(', ')), row('Majiteľ', c.owner), row('Pozícia', c.position), row('Zamestnanci', c.staff), row('Nedostatky', c.flaws), row('Web / sociálne siete', c.web), row('Relácia', c.show), row('Prihlásený', c.registered), row('Poznámky ku konkurzu', c.audNote),
           ...Object.entries(c.extra || {}).flatMap(([shn, o]) => [h('tr', {}, h('td', { colspan: '2', class: 'note-s', style: 'padding-top:10px;font-weight:700' }, 'Hárok: ' + shn)), ...Object.entries(o).map(([k, v]) => row(k, v))]))),
-        edBox, h('label', { class: 'note-s', style: 'display:block;margin-top:10px' }, 'Štádium'), st, h('label', { class: 'note-s', style: 'display:block;margin-top:8px' }, 'Poznámka'), note,
+        markRow, edBox, h('label', { class: 'note-s', style: 'display:block;margin-top:10px' }, 'Štádium'), st, h('label', { class: 'note-s', style: 'display:block;margin-top:8px' }, 'Poznámka'), note,
         h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: async () => { applyEd(); c.note = note.value; c.stage = st.value.trim(); c.updatedAt = Date.now(); await cdirSave(); closeDialog(); fill(); draw(); } }, 'Uložiť'),
-          h('button', { onclick: () => { doc.people.push(contactToPerson(c)); commit(doc); toast(`${c.name} je medzi postavami.`); } }, 'Do postáv tohto scenára'),
+          h('button', { onclick: async () => { doc.people.push(await contactToPersonP(c)); commit(doc); toast(`${c.name} je medzi postavami.`); } }, 'Do postáv tohto scenára'),
+          c.link ? h('button', { onclick: () => Host.openUrl({ url: c.link }) }, ico('open', 'Otvoriť na stránke')) : null,
           h('button', { class: 'dng', onclick: async () => { if (!confirm(`Zmazať ${c.name} z adresára?`)) return; cdir.contacts.splice(cdir.contacts.indexOf(c), 1); await cdirSave(); closeDialog(); fill(); draw(); } }, 'Zmazať'))), true);
     };
     const draw = () => {
-      list.innerHTML = ''; const cs = cdir ? cdir.contacts : [];
+      list.innerHTML = ''; const cs = cdir ? cdir.contacts : []; drawFilters();
       if (!cs.length) { list.append(h('p', { class: 'note-s' }, 'Adresár je zatiaľ prázdny – importujte Excel s prihláškami z talentovej stránky.')); return; }
-      let rows = cs.filter((c) => (!stage || c.stage === stage) && (!show || c.show === show) && (!q || [c.name, c.city, c.region, c.venue, c.venueCity, c.email, c.phone, c.job, c.note, ...Object.values(c.extra || {}).flatMap((o) => Object.values(o))].join(' ').toLowerCase().includes(q)));
-      const cmp = { name: (a, b) => (a.last || a.name).localeCompare(b.last || b.name, 'sk'), reg: (a, b) => dateKey(b.registered).localeCompare(dateKey(a.registered)), city: (a, b) => (a.city || '').localeCompare(b.city || '', 'sk'), venue: (a, b) => (a.venue ? 0 : 1) - (b.venue ? 0 : 1) || (a.venue || '').localeCompare(b.venue || '', 'sk') || (a.last || a.name).localeCompare(b.last || b.name, 'sk'), stage: (a, b) => (a.stage || '').localeCompare(b.stage || '', 'sk') }[sort];
+      let rows = cs.filter((c) => (!stage || c.stage === stage) && (!show || c.show === show) && (!onlyNew || c.fresh) && (!fmark || (fmark === 'none' ? !c.mark : c.mark === +fmark)) && (!q || [c.name, c.city, c.region, c.venue, c.venueCity, c.email, c.phone, c.job, c.note, ...Object.values(c.extra || {}).flatMap((o) => Object.values(o))].join(' ').toLowerCase().includes(q)));
+      const cmp = { name: (a, b) => (a.last || a.name).localeCompare(b.last || b.name, 'sk'), reg: (a, b) => dateKey(b.registered).localeCompare(dateKey(a.registered)) || (+b.appId || 0) - (+a.appId || 0), city: (a, b) => (a.city || '').localeCompare(b.city || '', 'sk'), venue: (a, b) => (a.venue ? 0 : 1) - (b.venue ? 0 : 1) || (a.venue || '').localeCompare(b.venue || '', 'sk') || (a.last || a.name).localeCompare(b.last || b.name, 'sk'), stage: (a, b) => (a.stage || '').localeCompare(b.stage || '', 'sk') }[sort];
       rows = rows.slice().sort(cmp); const total = rows.length; if (!all) rows = rows.slice(0, 120);
       const allOn = rows.length && rows.every((c) => sel.has(c.id));
-      const tb = h('table', { class: 'tl-tab' }, h('thead', {}, h('tr', {}, h('th', { style: 'width:26px' }, h('input', { type: 'checkbox', class: 'pc-chk', checked: !!allOn, title: 'Vybrať všetky zobrazené', onchange: (e) => { for (const c of rows) { if (e.target.checked) sel.add(c.id); else sel.delete(c.id); } draw(); } })), ['Meno', 'Vek', 'Mesto', 'Telefón', 'E-mail', 'Podnik', 'Štádium', ''].map((x) => h('th', {}, x)))),
-        h('tbody', {}, rows.map((c) => h('tr', { class: sel.has(c.id) ? 'tl-marked' : '', style: 'cursor:pointer;--mk:#3E63DD', onclick: () => detail(c) }, h('td', { onclick: (e) => e.stopPropagation() }, h('input', { type: 'checkbox', class: 'pc-chk', checked: sel.has(c.id), onchange: (e) => { if (e.target.checked) sel.add(c.id); else sel.delete(c.id); draw(); } })), h('td', {}, c.name), h('td', {}, c.age), h('td', {}, c.city), h('td', {}, c.phone), h('td', {}, c.email),
-          h('td', { title: c.venue }, c.venue ? h('b', {}, String(c.venue).slice(0, 50)) : '', c.venueCity ? (c.venue ? ', ' : '') + c.venueCity : '', /^áno/i.test(c.owner) ? ' ★' : ''), h('td', {}, c.stage), h('td', { class: 'tl-act' },
-            h('button', { title: 'Pridať medzi postavy tohto scenára', onclick: (e) => { e.stopPropagation(); doc.people.push(contactToPerson(c)); commit(doc); toast(`${c.name} je medzi postavami.`); } }, 'Do postáv'))))));
+      const tb = h('table', { class: 'tl-tab' }, h('thead', {}, h('tr', {}, h('th', { style: 'width:26px' }, h('input', { type: 'checkbox', class: 'pc-chk', checked: !!allOn, title: 'Vybrať všetky zobrazené', onchange: (e) => { for (const c of rows) { if (e.target.checked) sel.add(c.id); else sel.delete(c.id); } draw(); } })), ['', 'Meno', 'Vek', 'Mesto', 'Telefón', 'E-mail', 'Podnik', 'Štádium', 'Prihlásený', ''].map((x) => h('th', {}, x)))),
+        h('tbody', {}, rows.map((c) => h('tr', { class: sel.has(c.id) ? 'tl-marked' : '', style: 'cursor:pointer;--mk:#3E63DD', onclick: () => detail(c) }, h('td', { onclick: (e) => e.stopPropagation() }, h('input', { type: 'checkbox', class: 'pc-chk', checked: sel.has(c.id), onchange: (e) => { if (e.target.checked) sel.add(c.id); else sel.delete(c.id); draw(); } })), h('td', { class: 'tl-mk', onclick: (e) => e.stopPropagation() }, h('button', { class: 'tl-dot' + (c.mark ? '' : ' none'), style: c.mark ? `background:${MARKS[c.mark - 1][0]}` : '', title: 'Označiť farbou', onclick: (e) => cMarkPop(e.currentTarget, c, draw) })), h('td', {}, c.name, c.fresh ? h('span', { class: 'tl-new', title: 'Nová prihláška z webu – zmizne po otvorení' }, 'NOVÁ') : ''), h('td', {}, c.age), h('td', {}, c.city), h('td', {}, c.phone), h('td', {}, c.email),
+          h('td', { title: c.venue }, c.venue ? h('b', {}, String(c.venue).slice(0, 50)) : '', c.venueCity ? (c.venue ? ', ' : '') + c.venueCity : '', /^áno/i.test(c.owner) ? ' ★' : ''), h('td', {}, c.stage), h('td', {}, (c.registered || '').split(' ')[0]), h('td', { class: 'tl-act' },
+            h('button', { title: 'Pridať medzi postavy tohto scenára', onclick: async (e) => { e.stopPropagation(); doc.people.push(await contactToPersonP(c)); commit(doc); toast(`${c.name} je medzi postavami.`); } }, 'Do postáv'))))));
       const picked = cs.filter((c) => sel.has(c.id));
       const bulkSet = async (key, label) => {
         const r = await ask(`${label} – ${picked.length} vybraných`, [{ label: `Nová hodnota (${label.toLowerCase()})`, value: '' }]); if (!r) return;
@@ -1443,9 +1532,9 @@
       if (total > rows.length) list.append(h('button', { onclick: () => { all = true; draw(); } }, `Zobraziť všetkých ${total}`));
     };
     page.append(h('div', { class: 'card cbar' }, h('div', { class: 'cbar-t' }, h('h3', {}, 'Adresár prihlášok'),
-      h('p', { class: 'note-s' }, 'Kontakty všetkých prihlásených (export z talentovej stránky v Exceli). Ukladá sa na disk do 00 SYSTEM/casting/contacts.json, takže ho vidia všetky knižnice aj zariadenia. Opätovný import kontakty iba dopĺňa a aktualizuje (podľa e-mailu), vaše poznámky ostanú.')),
-      h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: () => file.click() }, ico('import', 'Importovať Excel (.xlsx)')), file)), msg,
-      h('div', { class: 'tl-bar', style: 'gap:8px;flex-wrap:wrap' }, search, stSel, shSel, sSel), list);
+      h('p', { class: 'note-s' }, 'Všetky prihlášky na jednom mieste: „Načítať z webu“ ich zlúči s kontaktmi z Excelu a nové označí „NOVÁ“ (zmizne po otvorení). Ukladá sa na disk do 00 SYSTEM/casting/contacts.json, takže ho vidia všetky knižnice aj zariadenia. Opätovný import kontakty iba dopĺňa a aktualizuje (podľa e-mailu), vaše poznámky ostanú.')),
+      h('div', { class: 'btns' }, TALENT_WIN || Host.talentRender ? h('button', { class: 'pri', title: 'Načíta všetky štádiá zo stránky prihlášok a rovno ich zlúči do tohto zoznamu', onclick: async (e) => { const bt = e.currentTarget; bt.disabled = true; try { await talentPrefs(); await talentRefresh(msg); } catch (er) { msg.className = 'err'; msg.textContent = 'Načítanie zlyhalo: ' + er.message; } bt.disabled = false; fill(); draw(); } }, ico('refresh', 'Načítať z webu')) : null, h('button', { onclick: () => file.click() }, ico('import', 'Importovať Excel (.xlsx)')), file)), msg,
+      h('div', { class: 'tl-bar', style: 'gap:8px;flex-wrap:wrap' }, search, stSel, shSel, sSel, newBtn, markFilter), list);
     cdirLoad().then(() => { fill(); draw(); });
     return page;
   }
@@ -1463,112 +1552,21 @@
     let credNow = { user: '', hasPass: false, hasTotp: false };
     const credInfo = () => { credMsg.textContent = credNow.hasPass || credNow.hasTotp ? `Uložené: ${credNow.user || '—'}${credNow.hasPass ? ' · heslo' : ''}${credNow.hasTotp ? ' · kľúč 2FA' : ''}` : 'Nič uložené.'; cpass.placeholder = credNow.hasPass ? '•••••• (uložené)' : 'heslo'; ctotp.placeholder = credNow.hasTotp ? '•••••• (uložené)' : 'tajný kľúč alebo otpauth://…'; };
     if (TALENT_WIN && Host.talentCredGet) Host.talentCredGet().then((c) => { credNow = c; cuser.value = c.user || ''; credInfo(); }).catch(() => {});
-    let fq = '', fcol = '', fst = '', fsort = 'new';
-    const MARKS = [['#E5484D', 'červená'], ['#F08C00', 'oranžová'], ['#E2B714', 'žltá'], ['#30A46C', 'zelená'], ['#3E63DD', 'modrá'], ['#8E4EC6', 'fialová'], ['#7C8089', 'sivá']];
-    const marks = TL.marks; const rowKey = (r) => (r.links[0] || r.cells.join('|')).slice(0, 300);
-    const marksSave = () => tlSaveSoon();
-    tlLoad().then(() => draw()).catch(() => {});
-    const markPop = (btn, r) => {
-      document.querySelectorAll('.tl-pop').forEach((x) => x.remove());
-      const k = rowKey(r), b = btn.getBoundingClientRect();
-      const pop = h('div', { class: 'tl-pop', style: `left:${Math.max(8, b.left - 6)}px;top:${b.bottom + 4}px` },
-        MARKS.map((m, i) => h('button', { class: 'tl-dot' + (marks[k] === i + 1 ? ' on' : ''), style: `background:${m[0]}`, title: m[1], onclick: () => { marks[k] = i + 1; TL.mt[k] = Date.now(); marksSave(); pop.remove(); draw(); } })),
-        h('button', { class: 'tl-dot none', title: 'Bez farby', onclick: () => { delete marks[k]; TL.mt[k] = Date.now(); marksSave(); pop.remove(); draw(); } }, '×'));
-      document.body.append(pop);
-      const away = (e) => { if (!pop.contains(e.target)) { pop.remove(); document.removeEventListener('mousedown', away, true); } };
-      setTimeout(() => document.addEventListener('mousedown', away, true), 0);
-    };
-    // „iba nové“: prihlášky, ktoré ste už videli (Označiť ako videné), alebo pridali do postáv, sa v zozname skryjú
-    const seen = TL.seen; let showAll = true;
-    const seenSave = () => tlSaveSoon();
-    const isNew = (r) => !seen[rowKey(r)];
-    // detail prihlášky priamo v appke (všetky stĺpce, fotka, ďalšie údaje zo stránky prihlášky); stránka sa otvára iba na želanie
-    const tlDetail = async (r) => {
-      const k = rowKey(r); seen[k] = 1; seenSave();
-      const nameI = talentRows.head.findIndex((x) => /meno|name/i.test(x));
-      const photo = h('div', { class: 'tl-photo' });
-      const extra = h('div', { class: 'note-s', style: 'margin-top:10px' }, r.links[0] ? 'Načítavam ďalšie údaje z prihlášky…' : '');
-      const rowTr = (l, v) => v ? h('tr', {}, h('td', { class: 'note-s', style: 'vertical-align:top;white-space:nowrap;padding-right:12px' }, l), h('td', { style: 'white-space:pre-wrap' }, v)) : null;
-      const mk = h('div', { class: 'tl-filt', style: 'margin:8px 0' }, MARKS.map((m, i) => h('button', { class: 'tl-dot' + (marks[k] === i + 1 ? ' on' : ''), style: `background:${m[0]}`, title: m[1], onclick: () => { marks[k] = i + 1; TL.mt[k] = Date.now(); tlSaveSoon(); closeDialog(); draw(); tlDetail(r); } })),
-        h('button', { class: 'tl-dot none', title: 'Bez farby', onclick: () => { delete marks[k]; TL.mt[k] = Date.now(); tlSaveSoon(); closeDialog(); draw(); tlDetail(r); } }, '×'));
-      dialog((nameI >= 0 && r.cells[nameI]) || r.cells.find(Boolean) || 'Prihláška', h('div', {}, photo,
-        h('table', {}, h('tbody', {}, talentRows.head.map((hh, i) => rowTr(hh || `stĺpec ${i + 1}`, r.cells[i])))), extra, mk,
-        h('div', { class: 'btns' },
-          h('button', { class: 'pri', onclick: async (e) => { const bt = e.currentTarget; bt.disabled = true; const pq = await talentToPerson(r); doc.people.push(pq); commit(doc); toast(`${pq.name || 'Postava'} je medzi postavami.`); closeDialog(); draw(); } }, ico('plus', 'Do postáv')),
-          r.links[0] ? h('button', { onclick: () => Host.openUrl({ url: r.links[0] }) }, ico('open', 'Otvoriť na stránke')) : null,
-          h('button', { onclick: closeDialog }, 'Zavrieť'))), true);
-      draw();
-      if (r.img) (async () => { try { const x = TALENT_WIN ? await Host.http({ url: r.img, partition: 'talent' }) : await talentHttp(r.img); if (x.status < 300 && /^image\//.test(x.type || '')) photo.append(h('img', { src: `data:${x.type.split(';')[0]};base64,${x.base64}`, style: 'max-width:180px;max-height:220px;border-radius:10px;float:right;margin:0 0 8px 12px' })); } catch (_) {} })();
-      if (r.links[0] && TALENT_WIN && Host.talentFetch) (async () => {       // ďalšie údaje: dvojice „štítok – hodnota“ z detailu prihlášky (tabuľky, zoznamy definícií, „Štítok: hodnota“)
-        try {
-          const x = await Host.talentFetch({ url: r.links[0] });
-          const d = new DOMParser().parseFromString(x.text || '', 'text/html'), pairs = [], have = new Set(r.cells.map((c) => c.trim()));
-          const t = (n) => n.textContent.replace(/\s+/g, ' ').trim();
-          for (const tr of d.querySelectorAll('tr')) { const c = [...tr.children].filter((n) => /^T[DH]$/.test(n.tagName)); if (c.length === 2 && t(c[0]) && t(c[1]) && t(c[0]).length < 80) pairs.push([t(c[0]).replace(/:$/, ''), t(c[1])]); }
-          for (const dt of d.querySelectorAll('dt')) { const dd = dt.nextElementSibling; if (dd && dd.tagName === 'DD') pairs.push([t(dt).replace(/:$/, ''), t(dd)]); }
-          for (const lb of d.querySelectorAll('label')) { const v = lb.nextElementSibling; if (v && /^(INPUT|TEXTAREA|SELECT)$/.test(v.tagName) && v.value) pairs.push([t(lb).replace(/:$/, ''), v.value]); }
-          const seenP = new Set(), out = pairs.filter(([a, b]) => { const kk = a + '|' + b; if (seenP.has(kk) || have.has(b)) return false; seenP.add(kk); return true; }).slice(0, 60);
-          extra.innerHTML = ''; if (!out.length) { extra.textContent = ''; return; }
-          extra.append(h('div', { style: 'font-weight:700;margin-bottom:4px' }, 'Ďalšie údaje z prihlášky'), h('table', {}, h('tbody', {}, out.map(([a, b]) => rowTr(a, b)))));
-        } catch (_) { extra.textContent = ''; }
-      })();
-    };
-    let hiddenCols = null;      // názvy stĺpcov, ktoré sa neukazujú (pref talentCols); predvolene prázdne a veľmi dlhé stĺpce
-    if (Host.prefGet) Host.prefGet({ key: 'talentCols' }).then((c) => { if (Array.isArray(c)) { hiddenCols = c; draw(); } }).catch(() => {});
-    const colHidden = (i) => {
-      const name = talentRows.head[i];
-      if (hiddenCols) return hiddenCols.includes(name);
-      const vals = talentRows.rows.map((r) => r.cells[i] || '');
-      return !vals.some(Boolean) || (name !== 'Údaje' && Math.max(...vals.map((v) => v.length)) > 90);
-    };
-    const colsSave = (arr) => { hiddenCols = arr; Host.prefSet({ key: 'talentCols', value: arr }).catch(() => {}); draw(); };
+    // načítané prihlášky sa nezobrazujú osobitne – idú rovno do Adresára prihlášok (zlúčené s Excelom)
     const draw = () => {
       list.innerHTML = '';
-      if (!talentRows.rows.length) return;
-      const vis = talentRows.head.map((_, i) => i).filter((i) => !colHidden(i));
-      const q = fq.trim().toLowerCase();
-      const stOrd = (talentRows.stages || []).map((x) => x.label), stIdx = (r) => { const k = stOrd.indexOf(r.cells[2]); return k < 0 ? 99 : k; };
-      const dk = (r) => r.d || talentDate(r.cells[3] || ''), idn = (r) => +r.cells[0] || 0;      // novšia prihláška = neskorší dátum, pri zhode vyššie ID
-      const byNew = (a, b) => dk(b).localeCompare(dk(a)) || idn(b) - idn(a);
-      const cmpT = fsort === 'name' ? (a, b) => String(a.cells[1] || '').localeCompare(String(b.cells[1] || ''), 'sk') : fsort === 'stage' ? (a, b) => stIdx(a) - stIdx(b) || byNew(a, b) : byNew;
-      const rows = [...talentRows.rows].sort(cmpT).filter((r) => (!q || r.cells.join(' ').toLowerCase().includes(q)) && (!fst || r.cells[2] === fst) && (!fcol || (fcol === 'none' ? !marks[rowKey(r)] : marks[rowKey(r)] === +fcol)) && (showAll || fcol || q || isNew(r)));
-      const tb = h('table', { class: 'tl-tab' }, h('thead', {}, h('tr', {}, h('th', {}, ''), h('th', {}, ''), vis.map((i) => h('th', {}, talentRows.head[i])), h('th', {}, ''))),
-        h('tbody', {}, rows.map((r) => h('tr', { class: (marks[rowKey(r)] ? 'tl-marked' : '') + ' tl-row', style: (marks[rowKey(r)] ? `--mk:${MARKS[marks[rowKey(r)] - 1][0]};` : '') + 'cursor:pointer', onclick: (e) => { if (e.target.closest('button,input,a')) return; tlDetail(r); } },
-          h('td', { class: 'tl-mk' }, h('button', { class: 'tl-dot' + (marks[rowKey(r)] ? '' : ' none'), style: marks[rowKey(r)] ? `background:${MARKS[marks[rowKey(r)] - 1][0]}` : '', title: 'Označiť farbou', onclick: (e) => markPop(e.currentTarget, r) }, marks[rowKey(r)] ? '' : '')),
-          h('td', {}, r.img ? h('span', { class: 'tl-img', title: 'fotka sa stiahne pri pridaní' }, ico('photo')) : ''),
-          vis.map((i) => h('td', { class: 'tl-c' + ((r.cells[i] || '').length <= 26 ? ' tl-s' : ''), title: r.cells[i] || '' }, r.cells[i] || '')),
-          h('td', { class: 'tl-act' },
-            r.links[0] ? h('button', { class: 'ib', title: 'Otvoriť prihlášku na stránke', onclick: (e) => { e.stopPropagation(); Host.openUrl({ url: r.links[0] }); } }, ico('open')) : null,
-            h('button', { class: 'ib', title: 'Do postáv – pridať medzi postavy tohto scenára', onclick: async (e) => { const bt = e.currentTarget; bt.disabled = true; const pq = await talentToPerson(r); doc.people.push(pq); commit(doc); seen[rowKey(r)] = 1; seenSave(); toast(`${pq.name || 'Postava'} je medzi postavami.`); bt.classList.add('on'); } }, ico('plus')))))));
-      const sts = talentRows.stages || [], gotN = (lab) => talentRows.rows.filter((r) => r.cells[2] === lab).length;
-      if (sts.length) list.append(h('div', { class: 'tl-stg' },
-        h('button', { class: 'tl-colbtn' + (!fst ? ' on' : ''), onclick: () => { fst = ''; draw(); } }, `Všetky štádiá ${talentRows.rows.length}/${sts.reduce((n, x) => n + x.n, 0)}`),
-        sts.map((x) => { const g = gotN(x.label); return h('button', { class: 'tl-colbtn' + (fst === x.label ? ' on' : '') + (g < x.n ? ' warn' : ''), title: g < x.n ? `Načítané ${g} z ${x.n} – znova „Načítať prihlášky“` : 'Načítané všetky', onclick: () => { fst = fst === x.label ? '' : x.label; draw(); } }, `${x.label} ${g}/${x.n}`); })));
-      list.append(h('div', { class: 'tl-bar' }, h('input', { type: 'search', placeholder: `Hľadať v ${talentRows.rows.length} prihláškach…`, value: fq, oninput: (e) => { fq = e.target.value; const pos = e.target.selectionStart; draw(); const n = list.querySelector('input[type=search]'); if (n) { n.focus(); n.selectionStart = n.selectionEnd = pos; } } }),
-        h('select', { title: 'Zoradenie', onchange: (e) => { fsort = e.target.value; draw(); } }, [['new', 'Najnovšie prihlásené'], ['name', 'Podľa mena'], ['stage', 'Podľa štádia']].map(([v, l]) => h('option', { value: v, selected: v === fsort }, l))),
-        h('button', { class: 'tl-colbtn' + (showAll ? '' : ' on'), title: 'Prepnúť medzi všetkými prihláškami a tými, ktoré ste ešte nevideli', onclick: () => { showAll = !showAll; draw(); } }, showAll ? `Všetky (${talentRows.rows.length})` : `Nevidené (${talentRows.rows.filter(isNew).length} z ${talentRows.rows.length})`),
-        h('button', { class: 'tl-colbtn', title: 'Všetky zobrazené prihlášky sa označia ako videné a zo zoznamu nových zmiznú', onclick: () => { for (const r of rows) seen[rowKey(r)] = 1; seenSave(); draw(); toast('Označené ako videné.'); } }, 'Označiť ako videné'),
-        h('button', { class: 'tl-colbtn', title: 'Ktoré stĺpce sa ukážu', onclick: (e) => {
-          document.querySelectorAll('.tl-pop').forEach((x) => x.remove());
-          const b = e.currentTarget.getBoundingClientRect(), cur = talentRows.head.filter((_, i) => colHidden(i));
-          const pop = h('div', { class: 'tl-pop tl-cols', style: `left:${Math.max(8, Math.min(b.left, innerWidth - 270))}px;top:${b.bottom + 4}px` },
-            talentRows.head.map((name, i) => h('label', {}, h('input', { type: 'checkbox', checked: !colHidden(i), onchange: (ev) => { const hid = talentRows.head.filter((n, j) => (j === i ? !ev.target.checked : colHidden(j))); colsSave(hid); } }), ' ' + (name || `stĺpec ${i + 1}`))));
-          document.body.append(pop);
-          const away = (ev) => { if (!pop.contains(ev.target) && !e.currentTarget.contains(ev.target)) { pop.remove(); document.removeEventListener('mousedown', away, true); } };
-          setTimeout(() => document.addEventListener('mousedown', away, true), 0);
-        } }, 'Stĺpce'),
-        h('span', { class: 'tl-filt' }, h('button', { class: 'tl-dot none' + (!fcol ? ' on' : ''), title: 'Všetky', onclick: () => { fcol = ''; draw(); } }, 'všetky'),
-          MARKS.map((m, i) => h('button', { class: 'tl-dot' + (fcol === String(i + 1) ? ' on' : ''), style: `background:${m[0]}`, title: 'Iba ' + m[1], onclick: () => { fcol = fcol === String(i + 1) ? '' : String(i + 1); draw(); } })),
-          h('button', { class: 'tl-dot none' + (fcol === 'none' ? ' on' : ''), title: 'Bez farby', onclick: () => { fcol = fcol === 'none' ? '' : 'none'; draw(); } }, '○')),
-        h('span', { class: 'note-s' }, `${rows.length} · ${new Date(talentRows.at).toLocaleTimeString('sk-SK', { hour: '2-digit', minute: '2-digit' })}`)), h('div', { class: 'tl-wrap' }, tb));
-      icons(list);
+      cdirLoad().then(() => {
+        const n = cdir.contacts.length, f = cdir.contacts.filter((c) => c.fresh).length;
+        list.append(h('div', { class: 'card' }, h('p', {}, `V adresári prihlášok je ${n} kontaktov` + (f ? `, z toho ${f} nových z webu, ktoré ste ešte neotvorili.` : '.')),
+          h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: () => go('cdir') }, ico('envelope', 'Otvoriť adresár prihlášok')))));
+      }).catch(() => {});
     };
     const save = async () => {
       talent.user = usr.value.trim(); talent.key = pw.value; talent.url = url.value.trim();
       if (TALENT_WIN) { talent.user = ''; talent.key = ''; }   // the window keeps the login itself – no password in the app
       await Host.prefSet({ key: 'talent', value: talent.user || talent.key || talent.url ? { user: talent.user, key: talent.key, url: talent.url } : null }).catch(() => {});
     };
-    const loadBtn = h('button', { class: 'pri', onclick: async () => { await save(); talentJar = {}; loadBtn.disabled = true; if (await talentLoad(msg)) draw(); loadBtn.disabled = false; } }, ico('refresh', 'Načítať prihlášky'));
+    const loadBtn = h('button', { class: 'pri', onclick: async () => { await save(); talentJar = {}; loadBtn.disabled = true; try { if (await talentRefresh(msg)) { toast(msg.textContent); go('cdir'); return; } } catch (e) { msg.className = 'err'; msg.textContent = 'Načítanie zlyhalo: ' + e.message; } loadBtn.disabled = false; } }, ico('refresh', 'Načítať prihlášky'));
     const form = TALENT_WIN ? h('details', { class: 'card tl-login' }, h('summary', {}, ico('user', 'Stránka prihlášok')),
       h('p', { class: 'note-s' }, 'Stránka sa otvorí v samostatnom okne ako normálna webová stránka – prihláste sa tam (alebo uložte údaje nižšie a prihlásenie aj dvojfaktorový kód vyplní aplikácia sama; prihlásenie si aplikácia pamätá). Keď otvoríte zoznam prihlásených, načíta sa sem sám; „Načítať prihlášky“ ho neskôr obnoví.'),
       h('div', { class: 'grid2' }, h('label', {}, 'Stránka'), url),
@@ -1588,6 +1586,16 @@
           const bt = e.currentTarget; bt.disabled = true; msg.className = 'note-s';
           try { const r = await Host.talentProbeWin(); await Host.copy({ text: JSON.stringify(r, null, 1) }); msg.textContent = 'Štruktúra otvoreného okna je skopírovaná do schránky – vložte ju do správy (⌘V). Tabuliek: ' + r.frames.reduce((n, f) => n + f.tables.length, 0) + ', kľúč 2FA: ' + r.key2fa + '.'; }
           catch (er) { msg.className = 'err'; msg.textContent = er.message; } bt.disabled = false; } }, 'Skopírovať štruktúru okna'),
+        h('button', { title: 'Zistí, aké polia má stránka jednej prihlášky (iba názvy, bez osobných údajov), a skopíruje ich do schránky – podľa toho sa nastaví zhoda s Excelom', onclick: async (e) => {
+          const bt = e.currentTarget; bt.disabled = true; msg.className = 'note-s'; msg.textContent = 'Zisťujem polia prihlášky…';
+          try { await cdirLoad(); const c = cdir.contacts.find((x) => x.link); if (!c) throw new Error('Najprv načítajte prihlášky.');
+            let html = '', via = 'fetch'; try { const r = await Host.talentFetch({ url: c.link }); html = r.text || ''; } catch (_) {}
+            let pairs = talentPairs(new DOMParser().parseFromString(html, 'text/html'));
+            if (pairs.length < 3 && Host.talentPageHtml) { const q = await Host.talentPageHtml({ url: c.link }); if (q && q.ok) { via = 'render'; pairs = talentPairs(new DOMParser().parseFromString(q.html, 'text/html')); } }
+            const labels = pairs.map(([l]) => l), mapped = labels.filter((l) => CD_COLS.some(([, re]) => re.test(l)));
+            await Host.copy({ text: JSON.stringify({ cesta: c.link.replace(/^(https?:\/\/[^/]+)(\/[^?#]*).*$/, '$1$2'), spôsob: via, polí: labels.length, zmapovaných: mapped.length, štítky: labels, nezmapované: labels.filter((l) => !mapped.includes(l)) }, null, 1) });
+            msg.textContent = `Polia prihlášky sú skopírované do schránky – vložte ich do správy (⌘V). Polí: ${labels.length}, zhodných s Excelom: ${mapped.length}.`; }
+          catch (er) { msg.className = 'err'; msg.textContent = er.message; } bt.disabled = false; } }, 'Skopírovať polia prihlášky'),
         h('button', { onclick: async () => { await save(); talentOpenWin(); } }, ico('open', 'Otvoriť stránku')),
         h('button', { onclick: async () => { await save(); toast('Uložené.'); } }, 'Uložiť'),
         h('button', { class: 'dng', onclick: async () => { await Host.talentLogout().catch(() => {}); talentRows.rows = []; draw(); toast('Odhlásené.'); } }, 'Odhlásiť')))
@@ -1597,7 +1605,7 @@
       h('div', { class: 'btns' }, h('button', { onclick: async () => { await save(); toast('Prihlásenie je uložené.'); } }, 'Uložiť'),
         h('button', { class: 'dng', onclick: async () => { usr.value = ''; pw.value = ''; await save(); talentJar = {}; talentRows.rows = []; draw(); toast('Odhlásené.'); } }, 'Odhlásiť')));
     page.append(h('div', { class: 'card cbar' },
-      h('div', { class: 'cbar-t' }, h('h3', {}, 'Prihlášky'), h('p', { class: 'note-s' }, 'Noví prihlásení do relácie – „Do postáv“ ich pridá medzi postavy scenára (s fotkou, ak je na stránke).')),
+      h('div', { class: 'cbar-t' }, h('h3', {}, 'Prihlášky'), h('p', { class: 'note-s' }, 'Načíta prihlášky zo stránky a rovno ich zlúči do Adresára prihlášok (spolu s kontaktmi z Excelu). Nové sa označia „NOVÁ“.')),
       h('div', { class: 'btns' }, TALENT_WIN ? h('button', { onclick: async () => { await save(); talentOpenWin(); } }, ico('open', 'Otvoriť stránku')) : null, loadBtn)), form, msg, list);
     talentPrefs().then(() => { usr.value = talent.user; pw.value = talent.key; url.value = talent.url; if (!TALENT_WIN && !talent.user) form.open = true; draw(); });
     return page;
