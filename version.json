@@ -1,10 +1,10 @@
 {
-  "version": "1.5.5",
-  "notes": "Oprava Prihlášok: „Bad Gateway“ po aktualizácii 1.5.4 (duplicitné cookies prihlásenia). Po aktualizácii sa treba na stránke prihlášok prihlásiť ešte raz.",
+  "version": "1.5.6",
+  "notes": "Prihlášky: „Načítať prihlášky“ už neotvára okno – stránku vykreslí a prihlási na pozadí (aj s kódom 2FA) a načíta tabuľku; okno sa otvorí až keď sa to nepodarí.",
   "ios": {
-    "version": "1.5.5",
-    "build": 119,
+    "version": "1.5.6",
+    "build": 120,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Oprava Prihlášok: „Bad Gateway“ po aktualizácii 1.5.4 (duplicitné cookies prihlásenia). Po aktualizácii sa treba na stránke prihlášok prihlásiť ešte raz."
+    "notes": "Prihlášky: „Načítať prihlášky“ už neotvára okno – stránku vykreslí a prihlási na pozadí (aj s kódom 2FA) a načíta tabuľku; okno sa otvorí až keď sa to nepodarí."
   }
 }

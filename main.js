@@ -505,6 +505,27 @@ ipcMain.handle('rd:talentFetch', async (e, { url }) => {
   const r = await talentSes().fetch(url, { headers: { Accept: 'text/html,*/*' } });
   return { status: r.status, text: await r.text(), url: r.url || url };
 });
+// „Načítať prihlášky“ bez otvárania okna: stránka sa vykreslí v skrytom okne (JavaScript, automatické prihlásenie vrátane 2FA) a vráti sa jej HTML s tabuľkou
+ipcMain.handle('rd:talentRender', async (e, { url }) => {
+  talentKeepCookies();
+  const u = /^https?:\/\//i.test(String(url || '')) ? url : ''; if (!u) return { ok: false, url: '' };
+  const w = new BrowserWindow({ show: false, width: 1200, height: 900, webPreferences: { partition: 'persist:talent', contextIsolation: true, nodeIntegration: false, sandbox: true } });
+  const wc = w.webContents;
+  try {
+    wc.on('did-finish-load', () => { talentAuto(wc).catch(() => {}); });
+    wc.on('did-navigate-in-page', () => { talentAuto(wc).catch(() => {}); });
+    w.loadURL(u).catch(() => {});
+    for (let i = 0; i < 50; i++) {
+      await new Promise((r) => setTimeout(r, 1000));
+      if (wc.isDestroyed()) break;
+      try {
+        const st = await wc.executeJavaScript(`(() => { const t = [...document.querySelectorAll('table')].reduce((m, x) => Math.max(m, x.querySelectorAll('tr').length), 0); return { rows: t, pw: !!document.querySelector('input[type=password]'), url: location.href, html: t >= 3 && !document.querySelector('input[type=password]') ? document.documentElement.outerHTML : '' }; })()`);
+        if (st.html) { await new Promise((r) => setTimeout(r, 800)); const html = await wc.executeJavaScript('document.documentElement.outerHTML'); return { ok: true, html, url: st.url }; }
+      } catch (_) {}
+    }
+    return { ok: false, url: wc.isDestroyed() ? u : wc.getURL() };
+  } finally { try { if (!w.isDestroyed()) w.destroy(); } catch (_) {} }
+});
 ipcMain.handle('rd:talentLogout', async () => {
   if (talentWin && !talentWin.isDestroyed()) talentWin.close();
   await talentSes().clearStorageData(); return true;

@@ -294,3 +294,4 @@ macOS 11.7 Big Sur → Electron 32.3.3. iPhone/iPad iOS 16+, sideload cez Sidelo
   sa predlžujú na 60 dní (Chromium ich po ukončení appky zahadzoval → stále nové prihlasovanie). `talentAuto` 45 pokusov, nekončí po vyplnení hesla (kód 2FA môže prísť bez nového načítania), beží aj pri `did-navigate-in-page`.
   Apple Heslá kód aplikácii nevydajú – treba uložiť TOTP kľúč (setup key) v Prihláškach › Stránka prihlášok.
 - 1.5.5: `talentKeepCookies` v 1.5.4 menila cookies „iba pre server“ na doménové → duplicity → „Bad Gateway“ na stránke prihlášok. Teraz sa `domain` nastavuje iba pre doménové cookies (`!c.hostOnly`) a raz (`prefs.talentCookiesFix`) sa cookies okna Prihlášok zmažú (treba sa prihlásiť znova).
+- 1.5.6: „Načítať prihlášky“ = `talentLoad`: najprv `rd:talentFetch` (rýchly HTTP), potom `rd:talentRender` (skryté okno persist:talent, `talentAuto`, čaká ≤ 50 s na tabuľku ≥ 3 riadky bez hesla), okno `talentOpen` až keď zlyhá.

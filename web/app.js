@@ -1175,6 +1175,14 @@
       try {
         const u = talentListUrl(), r = await Host.talentFetch({ url: u });
         if (r.status < 400 && talentTake(r.text, r.url || u)) { msg.textContent = `Načítané ${talentRows.rows.length} prihlášok.`; return true; }
+        if (Host.talentRender) {      // stránka s JavaScriptom / prihlásením: vykreslí sa v skrytom okne, okno sa neotvára
+          msg.textContent = 'Načítavam prihlášky (stránka sa prihlasuje a vykresľuje na pozadí, môže to trvať do minúty)…';
+          const q = await Host.talentRender({ url: u });
+          if (q && q.ok && talentTake(q.html, q.url || u)) { msg.textContent = `Načítané ${talentRows.rows.length} prihlášok.`; return true; }
+          await talentOpenWin(q && /login/i.test(q.url || '') ? q.url : u);
+          msg.textContent = 'Nepodarilo sa prihlásiť alebo nájsť tabuľku – stránka sa otvorila v okne, prihláste sa tam ručne a otvorte zoznam prihlásených. Prihlášky sa sem načítajú samé.';
+          return false;
+        }
         await talentOpenWin(/login/i.test(r.url || '') ? r.url : u);
         msg.textContent = 'Stránka sa otvorila v samostatnom okne – prihláste sa tam ako v prehliadači a otvorte zoznam prihlásených. Prihlášky sa sem načítajú samé.';
       } catch (e) { msg.textContent = 'Prihlášky: ' + e.message; msg.className = 'err'; }
