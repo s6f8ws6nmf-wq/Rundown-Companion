@@ -1181,3 +1181,4 @@ body.dragcard .ldrop{border-color:var(--acc)}
 .cd-tab tr.cd-fresh td:first-child{box-shadow:inset 4px 0 0 #E5484D}
 .tl-new{margin:0 8px 0 0}
 .sv .tl-new{margin:0 0 0 auto;padding:1px 7px}
+.tl-dup{margin:0 8px 0 0;padding:1px 7px;border-radius:999px;background:#E8890C;color:#fff;font-size:10px;font-weight:700;letter-spacing:.04em;vertical-align:middle;cursor:pointer}
