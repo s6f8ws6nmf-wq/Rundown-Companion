@@ -4458,9 +4458,10 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       h('button', { onclick: async () => { try { ta.value = await Host.paste(); preview(); } catch (e) { toast('Schránku sa nepodarilo prečítať – vložte ručne (⌘V).'); } } }, ico('copy', 'Vložiť zo schránky')),
       h('button', { class: 'pri', onclick: () => {
         const r = preview(); if (!r) return;
-        snapshot();
+        snapshot(); const keepC = doc.concept;
         if (r.json) doc = r.json.id === doc.id ? RD.merge(doc, r.json) : Object.assign(r.json, { id: doc.id });
         else doc = r.project;
+        if (keepC) doc.concept = keepC; else delete doc.concept;      // Koncept ostáva váš
         commit(doc); closeDialog(); render(); toast('Vložené od Clauda. Ak niečo nesedí, ⌘Z vráti zmenu.', { label: 'Vrátiť', fn: undo });
       } }, 'Použiť')));
   }
@@ -5608,6 +5609,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
   const trMemo = new Map();
   async function translatedDoc(src, lang) {
     const copy = JSON.parse(JSON.stringify(src)), slots = [];
+    delete copy.concept;      // Koncept sú iba poznámky autora – do prekladu ani do exportu nepatrí
     (function walk(o, depth) {
       if (!o || typeof o !== 'object' || depth > 12) return;
       if (Array.isArray(o)) { for (const x of o) walk(x, depth + 1); return; }
@@ -5653,7 +5655,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
         big('Scenár', 'Celý scenár – hlavička, postavy, všetky dni', () => step2('scenar')),
         big('Jeden deň scenára', cur ? `Napr. ${cur.label}${cur.title ? ' – ' + cur.title : ''}` : 'Vyberiete deň', () => step2('den')),
         big('Dispozície', 'Zraz, presuny, program dňa, štáb, ubytovanie, výpisy', () => step2('dispo')),
-        big('Kópia súboru', 'Pre TC Logger (.rundown) alebo text pre Clauda (.txt)', () => step2('subor'))),
+        big('Kópia súboru (.rundown / .txt)', 'Pre TC Logger, na import inde, alebo text pre Clauda – aj preložené do iného jazyka', () => step2('subor'))),
         h('p', { class: 'note-s', style: 'margin-top:8px' }, `Názov súboru: ${RD.fileBase(doc)}.…`)));
     }
     function langPick() {
@@ -5682,10 +5684,13 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
           big('Excel (.xlsx)', 'Tabuľka na ďalšie úpravy', done(() => exportDispoXlsx(lo()))),
           big('Online odkaz', 'Stále aktuálne PDF cez Nextcloud', done(() => { go('dispo'); setTimeout(openOnline, 50); }))), langPick());
       } else {
+        // kópia súboru: .rundown / .txt – bez Konceptu (sú to iba poznámky autora); voliteľne preložená AI
+        const copyOf = async () => { const lang = expLang; expLang = ''; const src = lang ? await translatedDoc(doc, lang) : (() => { const c = JSON.parse(JSON.stringify(doc)); delete c.concept; return c; })(); return { src, suf: lang ? langSuf(lang) : '' }; };
         body.append(h('div', { class: 'exp' },
-          big('Súbor pre TC Logger (.rundown)', 'Kópia scenára – TC Logger z nej načíta scény', done(() => Host.exportFile({ name: RD.fileBase(doc) + '.rundown', text: RD.serialize(doc), mime: 'application/json' }))),
-          big('Text (.txt)', 'Čitateľný text – aj pre Clauda', done(() => Host.exportFile({ name: RD.fileBase(doc) + '.txt', text: RD.toText(doc, opt()), mime: 'text/plain' })))),
-          h('label', { class: 'chk', style: 'display:flex;gap:8px;margin-top:12px' }, logs, 'Pridať logy a poznámky z výroby (z TC Loggera)'));
+          big('Súbor .rundown', 'Kópia scenára bez Konceptu – TC Logger z nej načíta scény; dá sa importovať do Rundown Companion', done(async () => { try { const { src, suf } = await copyOf(); await Host.exportFile({ name: RD.fileBase(doc) + suf + '.rundown', text: RD.serialize(src), mime: 'application/json' }); } catch (e) { toast('Export zlyhal: ' + e.message); } })),
+          big('Text (.txt)', 'Čitateľný text – aj pre Clauda', done(async () => { try { const { src, suf } = await copyOf(); await Host.exportFile({ name: RD.fileBase(doc) + suf + '.txt', text: RD.toText(src, opt()), mime: 'text/plain' }); } catch (e) { toast('Export zlyhal: ' + e.message); } })),
+          ),
+          h('label', { class: 'chk', style: 'display:flex;gap:8px;margin-top:12px' }, logs, 'Pridať logy a poznámky z výroby (z TC Loggera)'), langPick());
       }
       body.append(back());
       dialog({ scenar: 'Export – scenár', den: 'Export – jeden deň', dispo: 'Export – dispozície', subor: 'Export – kópia súboru' }[what], body);
@@ -5760,6 +5765,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     dialog('Import – čo a kam importujete?', h('div', {}, file ? h('p', { class: 'note-s' }, `Súbor: ${file.name}`) : null, h('div', { class: 'exp' },
       Host.scenAdd ? big('Viac scenárov z PDF naraz → nové scenáre v knižnici', `Vyberiete viac PDF (alebo .rundown) a každé sa prečíta bez AI a uloží ako samostatný scenár v knižnici ${actLib() || '(vyberte knižnicu vľavo hore)'}`, () => { closeDialog(); importScenarioPdfs(); }) : null,
       Host.newHere ? big('Scenár z PDF, Wordu, textu → nový scenár v knižnici', `Vyberiete súbor a vznikne nový scenár v knižnici ${actLib() || '(vyberte knižnicu vľavo hore)'} – PDF sa prečíta bez AI podľa farieb a stĺpcov`, () => openImport(file || null, 'new'), xl) : null,
+      big('Súbor .rundown → do tohto scenára', noScen ? 'Najprv otvorte scenár' : 'Scény, postavy a hlavička zo súboru .rundown sa pridajú sem (Koncept zostane váš)', () => { const pk = h('input', { type: 'file', accept: '.rundown,.json', hidden: true }); pk.addEventListener('change', () => { const f = pk.files[0]; pk.remove(); if (f) { closeDialog(); openImport(f); } }); document.body.append(pk); pk.click(); }, noScen),
       big(noScen ? 'Scenár → do otvoreného scenára (žiadny nie je otvorený)' : 'Scenár → do tohto scenára', 'Scény a postavy z PDF, Wordu, Pages, textu – pridajú sa sem (dni s rovnakým názvom sa doplnia)', () => openImport(file || null), xl || noScen),
       big('Starý scenár → do archívu', 'Minulá relácia ako vzor pre ďalšie scenáre', () => openImport(file || null, 'archive'), xl),
       Host.scenAdd ? big('Scenáre (.rundown, .bak) → do knižníc', 'Viac súborov alebo celý priečinok naraz – zaradia sa do knižníc, pomenujú podľa zoznamu epizód, podobné sa uložia ako verzie', () => { closeDialog(); importScenarios(() => { if (view === 'projects') renderMain(); }); }) : null,

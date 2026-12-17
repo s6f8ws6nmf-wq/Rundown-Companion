@@ -1,10 +1,10 @@
 {
-  "version": "1.5.31",
-  "notes": "Koncept: nové polia PREZENTÁCIA (vložiť súbor alebo prepojiť s prezentáciou v Rundown Companion) a ODKAZY (Nextcloud, Vimeo, YouTube, Disk…).",
+  "version": "1.5.32",
+  "notes": "Import súboru .rundown do otvoreného scenára; export kópie (.rundown / .txt) aj preložený do iného jazyka; Koncept (poznámky) sa do exportov a prekladov nezahŕňa.",
   "ios": {
-    "version": "1.5.31",
-    "build": 145,
+    "version": "1.5.32",
+    "build": 146,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Koncept: nové polia PREZENTÁCIA (vložiť súbor alebo prepojiť s prezentáciou v Rundown Companion) a ODKAZY (Nextcloud, Vimeo, YouTube, Disk…)."
+    "notes": "Import súboru .rundown do otvoreného scenára; export kópie (.rundown / .txt) aj preložený do iného jazyka; Koncept (poznámky) sa do exportov a prekladov nezahŕňa."
   }
 }
