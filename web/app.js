@@ -2958,24 +2958,14 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       addPhotos.disabled = !ph || !opts.onPhotos; addPhotos.textContent = ph ? `Pridať ${ph} ${ph === 1 ? 'fotku' : ph < 5 ? 'fotky' : 'fotiek'}` : 'Pridať fotky';
       addLinks.disabled = !sel.size || !opts.onLinks; addLinks.textContent = opts.pickOne ? 'Vybrať' : sel.size ? `Pridať ${sel.size} ako ${sel.size === 1 ? 'odkaz' : 'odkazy'}` : 'Pridať ako odkaz';
     };
-    async function load(d) {
-      dir = d || '/'; sel.clear(); upd();
-      try { localStorage.setItem(key, dir); } catch (_) {}
-      if (projBtn) projBtn.classList.toggle('on', doc.nextcloud.dir === dir);
-      upFav(); drawFavs();
-      crumbs.innerHTML = '';
-      const parts = dir.split('/').filter(Boolean);
-      crumbs.append(h('button', { onclick: () => load('/') }, ico('cloud', ncUserMode() ? 'Nextcloud' : 'Projekt')));
-      parts.forEach((p, i) => crumbs.append(h('span', {}, '›'), h('button', { onclick: () => load('/' + parts.slice(0, i + 1).join('/')) }, p)));
-      grid.innerHTML = ''; grid.append(h('p', { class: 'note-s' }, 'Načítavam…'));
-      let items;
-      try { items = await ncList(dir); } catch (e) { grid.innerHTML = ''; grid.append(h('p', { class: 'err' }, e.message), h('button', { onclick: () => ncSetup(() => openNextcloud(opts)) }, 'Prihlásenie…')); return; }
+    let curItems = [], searchRun = 0;
+    function drawItems(items, emptyMsg) {
       grid.innerHTML = '';
-      if (!items.length) grid.append(h('p', { class: 'note-s' }, 'Priečinok je prázdny – nahrajte sem súbory tlačidlom Nahrať sem.'));
+      if (!items.length) grid.append(h('p', { class: 'note-s' }, emptyMsg || 'Priečinok je prázdny – nahrajte sem súbory tlačidlom Nahrať sem.'));
       const io = new IntersectionObserver((ents) => { for (const en of ents) if (en.isIntersecting) { io.unobserve(en.target); en.target._load(); } }, { root: grid, rootMargin: '200px' });
       for (const it of items) {
         const img = ncIsImg(it);
-        const cell = h('div', { class: 'nc-it' + (it.folder ? ' dir' : img ? ' img' : ' file'), title: it.name });
+        const cell = h('div', { class: 'nc-it' + (it.folder ? ' dir' : img ? ' img' : ' file'), title: it.path || it.name });
         const pic = h('div', { class: 'nc-pic' }, it.folder ? ico('folder') : img ? h('span', { class: 'ld' }) : ico(/\.(mp4|mov|m4v|mxf|avi)$/i.test(it.name) ? 'film' : 'doc'));
         cell.append(pic, h('div', { class: 'nc-n' }, it.name));
         if (img) { cell._load = () => ncLimit(() => ncPreview(it, 320)).then((src) => { pic.innerHTML = ''; if (src) pic.append(h('img', { src })); else pic.append(ico('photo')); icons(pic); }); io.observe(cell); }
@@ -2990,6 +2980,20 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
         grid.append(cell);
       }
       icons(grid);
+    }
+    async function load(d) {
+      dir = d || '/'; sel.clear(); upd();
+      try { localStorage.setItem(key, dir); } catch (_) {}
+      if (projBtn) projBtn.classList.toggle('on', doc.nextcloud.dir === dir);
+      upFav(); drawFavs();
+      crumbs.innerHTML = '';
+      const parts = dir.split('/').filter(Boolean);
+      crumbs.append(h('button', { onclick: () => load('/') }, ico('cloud', ncUserMode() ? 'Nextcloud' : 'Projekt')));
+      parts.forEach((p, i) => crumbs.append(h('span', {}, '›'), h('button', { onclick: () => load('/' + parts.slice(0, i + 1).join('/')) }, p)));
+      grid.innerHTML = ''; grid.append(h('p', { class: 'note-s' }, 'Načítavam…'));
+      let items;
+      try { items = await ncList(dir); } catch (e) { grid.innerHTML = ''; grid.append(h('p', { class: 'err' }, e.message), h('button', { onclick: () => ncSetup(() => openNextcloud(opts)) }, 'Prihlásenie…')); return; }
+      curItems = items; searchQ.value = ''; drawItems(items);
     }
     addPhotos.addEventListener('click', async () => {
       const list = [...sel.values()].filter((x) => !x.folder && ncIsImg(x)); if (!list.length) return;
@@ -3022,9 +3026,25 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       status.textContent = ''; ncThumbs.clear(); load(dir);
     });
     if (!opts.onLinks || opts.pickOne) curLink.hidden = true;
+    const fold = (x) => String(x || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+    const searchQ = h('input', { type: 'search', class: 'nc-q', placeholder: 'Hľadať (Enter = aj v podpriečinkoch)', style: 'min-width:180px;flex:1', oninput: () => { searchRun++; const q = fold(searchQ.value.trim()); sel.clear(); upd(); drawItems(q ? curItems.filter((it) => fold(it.name).includes(q)) : curItems, 'V tomto priečinku nič nezodpovedá. Enter hľadá aj v podpriečinkoch.'); } });
+    searchQ.addEventListener('keydown', async (e) => {
+      if (e.key !== 'Enter') return; const q = fold(searchQ.value.trim()); if (!q) return;
+      const run = ++searchRun, found = [], queue = [dir]; let seen = 0;
+      sel.clear(); upd();
+      while (queue.length && run === searchRun && seen < 300 && found.length < 300) {
+        const d = queue.shift(); seen++;
+        status.textContent = `Hľadám… ${found.length} nájdených (${seen} priečinkov)`;
+        let list = []; try { list = await ncList(d); } catch (_) { continue; }
+        for (const it of list) { if (it.folder) queue.push(it.path); if (fold(it.name).includes(q)) found.push(it); }
+      }
+      if (run !== searchRun) return;
+      status.textContent = queue.length ? `Hľadanie skončilo po ${seen} priečinkoch.` : '';
+      drawItems(found.map((it) => Object.assign({}, it, { name: it.name })), 'Nič sa nenašlo.');
+    });
     dialog('Nextcloud', h('div', { class: 'nc' },
       h('div', { class: 'nc-bar' }, crumbs, h('span', { class: 'grow' }), favBtn, projBtn, upBtn, curLink, web, gear),
-      favs, grid, upl,
+      h('div', { style: 'display:flex;margin:6px 0' }, searchQ), favs, grid, upl,
       h('div', { class: 'btns nc-foot' }, opts.onPhotos ? addPhotos : null, opts.onLinks ? addLinks : null, status, h('span', { class: 'grow' }),
         h('span', { class: 'note-s' }, 'Klik = označiť · priečinok otvoríte klikom'), h('button', { onclick: closeDialog }, 'Zavrieť'))), true);
     load(dir);

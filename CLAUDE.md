@@ -332,3 +332,5 @@ macOS 11.7 Big Sur → Electron 32.3.3. iPhone/iPad iOS 16+, sideload cez Sidelo
 - 1.5.33: `mergeImported(imp, mode)` je jediná cesta, ako sa cudzí .rundown/text dostane do otvoreného scenára: postavy sa párujú podľa id/mena a DOPLNIA (fotka, videá ostanú), idčka postáv v scénach sa premapujú, miesto (interiér) zachová fotky, scény s rovnakým id/názvom zachovajú media/log/prod. Nikdy nenahrádzať celý `doc` (stratila by sa prezentácia, venue, dispo, Koncept).
 
 - 1.5.34: Hlavička – tlačidlo odkazu (`headLink`) pri každom riadku okrem VÝROBA: Nextcloud (pickOne), schránka, súbor z počítača (upload do Nextcloudu alebo file:// cesta).
+
+- 1.5.35: openNextcloud – pole hľadania (`searchQ`, `drawItems`): živý filter priečinka, Enter = rekurzívne PROPFIND do 300 priečinkov. Overené len syntakticky (bez servera Nextcloud).
