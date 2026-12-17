@@ -1,10 +1,10 @@
 {
-  "version": "1.5.30",
-  "notes": "Projekty: „Pridať prijatú knižnicu“ má vlastnú ikonu (knižnica), už nie rovnakú ako „Importovať scenáre“.",
+  "version": "1.5.31",
+  "notes": "Koncept: nové polia PREZENTÁCIA (vložiť súbor alebo prepojiť s prezentáciou v Rundown Companion) a ODKAZY (Nextcloud, Vimeo, YouTube, Disk…).",
   "ios": {
-    "version": "1.5.30",
-    "build": 144,
+    "version": "1.5.31",
+    "build": "145",
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Projekty: „Pridať prijatú knižnicu“ má vlastnú ikonu (knižnica), už nie rovnakú ako „Importovať scenáre“."
+    "notes": "Koncept: nové polia PREZENTÁCIA (vložiť súbor alebo prepojiť s prezentáciou v Rundown Companion) a ODKAZY (Nextcloud, Vimeo, YouTube, Disk…)."
   }
 }

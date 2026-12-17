@@ -1182,3 +1182,13 @@ body.dragcard .ldrop{border-color:var(--acc)}
 .tl-new{margin:0 8px 0 0}
 .sv .tl-new{margin:0 0 0 auto;padding:1px 7px}
 .tl-dup{margin:0 8px 0 0;padding:1px 7px;border-radius:999px;background:#E8890C;color:#fff;font-size:10px;font-weight:700;letter-spacing:.04em;vertical-align:middle;cursor:pointer}
+
+/* Koncept › pole PREZENTÁCIA */
+.cpres-card{border:1px solid var(--line,#e3e6ec);border-radius:12px;padding:12px 14px;background:var(--soft,#f6f7fa)}
+.cpres-t{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}.cpres-t small{opacity:.7}
+
+.clinks-r{display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line,#e3e6ec)}
+.clinks-s{flex:0 0 84px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;opacity:.7}
+.clinks-f{flex:1;display:flex;flex-direction:column;gap:4px;min-width:0}
+.clinks-f input{width:100%}
+.clinks-u{font-size:12px;opacity:.85}

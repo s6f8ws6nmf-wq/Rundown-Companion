@@ -203,8 +203,13 @@
     for (const k of ['dispoColor', 'presColor']) if (typeof x[k] === 'string' && /^#[0-9a-f]{6}$/i.test(x[k])) p[k] = x[k];      // library colours: dispozície, casting presentations
     for (const k of ['season', 'episode']) if (x[k] != null) p[k] = S(String(x[k]), 10);
     // Koncept: sections of bullet points (+ photos) – ideas for the scenario and the base for AI
-    if (x.concept && Array.isArray(x.concept.sections)) p.concept = { m: Number(x.concept.m) || 0, sections: x.concept.sections.filter((o) => o && typeof o === 'object').map((sec) => ({
+    if (x.concept && Array.isArray(x.concept.sections)) p.concept = { m: Number(x.concept.m) || 0, presAdded: !!x.concept.presAdded, linksAdded: !!x.concept.linksAdded, sections: x.concept.sections.filter((o) => o && typeof o === 'object').map((sec) => ({
       id: S(sec.id, 64) || rid('k'), title: S(sec.title, 120), photos: arr(sec.photos).map(normMedia).filter(Boolean),
+      // pole PREZENTÁCIA: kind 'pres', link = prepojenie na prezentáciu v Rundown Companion {path, show, title, own}, file = vložený súbor {name, type, size, data (base64)}
+      kind: sec.kind === 'pres' ? 'pres' : sec.kind === 'links' ? 'links' : '',
+      urls: sec.kind === 'links' ? arr(sec.urls).filter((u) => u && typeof u === 'object').slice(0, 200).map((u) => ({ id: S(u.id, 64) || rid('u'), title: S(u.title, 200), url: S(u.url, 2000) })) : undefined,
+      link: sec.link && typeof sec.link === 'object' ? { path: S(sec.link.path, 600), show: S(sec.link.show, 120), title: S(sec.link.title, 200), own: !!sec.link.own } : null,
+      file: sec.file && typeof sec.file === 'object' && typeof sec.file.data === 'string' ? { name: S(sec.file.name, 200), type: S(sec.file.type, 100), size: Number(sec.file.size) || 0, data: sec.file.data } : null,
       items: arr(sec.items).filter((i) => i && typeof i === 'object').map((i) => ({ id: S(i.id, 64) || rid('i'), text: S(i.text, 4000), lvl: Math.max(0, Math.min(3, Number(i.lvl) || 0)) })) })) };
     // Castingová prezentácia: slides 16:9 {kind 'title'|'text'|'people'|'photos', title, text (html), photos, link, people (ids, empty = all)}
     if (x.pres && Array.isArray(x.pres.slides)) p.pres = { m: Number(x.pres.m) || 0, sub: S(x.pres.sub, 200), slides: x.pres.slides.filter((o) => o && typeof o === 'object').map((sl) => ({

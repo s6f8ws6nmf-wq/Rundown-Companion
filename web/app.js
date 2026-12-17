@@ -555,6 +555,8 @@
   const newItem = (text, lvl) => ({ id: RD.rid('i'), text: text || '', lvl: lvl || 0 });
   function conceptOf() {
     if (!doc.concept) doc.concept = { m: 0, sections: CONCEPT_DEF.map((t) => ({ id: RD.rid('k'), title: t, items: [newItem()], photos: [] })) };
+    if (!doc.concept.sections.some((x) => x.kind === 'links') && !doc.concept.linksAdded) { doc.concept.linksAdded = true; doc.concept.sections.push({ id: RD.rid('k'), title: 'ODKAZY', kind: 'links', items: [], photos: [], urls: [] }); }
+    if (!doc.concept.sections.some((x) => x.kind === 'pres') && !doc.concept.presAdded) { doc.concept.presAdded = true; doc.concept.sections.push({ id: RD.rid('k'), title: 'PREZENTÁCIA', kind: 'pres', items: [], photos: [], link: null, file: null }); }      // nové pole sa pridá raz každému konceptu
     return doc.concept;
   }
   const ccommit = () => { doc.concept.m = Date.now(); commit(doc, { side: false }); };
@@ -572,9 +574,114 @@
       C.sections.push({ id: RD.rid('k'), title: r[0].trim(), items: [newItem()], photos: [] }); ccommit(); renderMain();
       setTimeout(() => { const l = $('main').querySelectorAll('.csec'); const t = l[l.length - 1] && l[l.length - 1].querySelector('textarea'); if (t) t.focus(); }, 30);
     } }, ico('plus', 'Pridať pole')));
+    if (!C.sections.some((x) => x.kind === 'pres')) page.append(h('button', { class: 'sadd', onclick: () => { C.sections.push({ id: RD.rid('k'), title: 'PREZENTÁCIA', kind: 'pres', items: [], photos: [], link: null, file: null }); ccommit(); renderMain(); } }, ico('plus', 'Pridať pole Prezentácia')));
+    if (!C.sections.some((x) => x.kind === 'links')) page.append(h('button', { class: 'sadd', onclick: () => { C.sections.push({ id: RD.rid('k'), title: 'ODKAZY', kind: 'links', items: [], photos: [], urls: [] }); ccommit(); renderMain(); } }, ico('plus', 'Pridať pole Odkazy')));
     return page;
   }
+  // ---------- pole ODKAZY v Koncepte: odkazy na Nextcloud / Vimeo / YouTube / Disk … ----------
+  const svcOf = (u) => {
+    const x = String(u || '').toLowerCase(), nc = String((doc.nextcloud && doc.nextcloud.url) || '').toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
+    if (/(^|\/\/|\.)(youtube\.com|youtu\.be)/.test(x)) return 'YouTube';
+    if (/vimeo\.com/.test(x)) return 'Vimeo';
+    if (/\/(index\.php\/)?s\/[A-Za-z0-9]+|nextcloud|\/apps\/files/.test(x) || (nc && x.includes(nc))) return 'Nextcloud';
+    if (/drive\.google|docs\.google/.test(x)) return 'Google Disk';
+    if (/dropbox\.com/.test(x)) return 'Dropbox';
+    if (/icloud\.com/.test(x)) return 'iCloud';
+    if (/wetransfer|we\.tl/.test(x)) return 'WeTransfer';
+    return 'Odkaz';
+  };
+  function linksSection(sec) {
+    const C = doc.concept, box = h('div', { class: 'card csec clinks' });
+    if (!Array.isArray(sec.urls)) sec.urls = [];
+    const title = h('input', { class: 'ctitle', value: sec.title, placeholder: 'Názov poľa', oninput: (e) => { sec.title = e.target.value; ccommit(); } });
+    const head = h('div', { class: 'csec-h' }, title,
+      h('button', { class: 'ib', title: 'Posunúť vyššie', onclick: () => { const i = C.sections.indexOf(sec); if (i > 0) { C.sections.splice(i, 1); C.sections.splice(i - 1, 0, sec); ccommit(); renderMain(); } } }, ico('up')),
+      h('button', { class: 'ib', title: 'Odstrániť pole', onclick: () => { const i = C.sections.indexOf(sec); snapshot(); C.sections.splice(i, 1); ccommit(); renderMain(); toast(`Pole „${sec.title || 'bez názvu'}“ je odstránené.`); } }, ico('trash')));
+    const list = h('div', { class: 'clinks-l' });
+    const draw = () => {
+      list.innerHTML = '';
+      if (!sec.urls.length) list.append(h('p', { class: 'note-s' }, 'Zatiaľ žiadne odkazy. Pridajte odkaz na priečinok v Nextcloude, video z Vimea alebo YouTube, dokument na Disku…'));
+      sec.urls.forEach((u) => {
+        const sv = h('span', { class: 'clinks-s' }, svcOf(u.url));
+        const url = h('input', { class: 'clinks-u', value: u.url, placeholder: 'https://…', oninput: (e) => { u.url = e.target.value.trim(); sv.textContent = svcOf(u.url); ccommit(); } });
+        const t = h('input', { class: 'clinks-t', value: u.title, placeholder: 'Popis (napr. Fotky podniku, Ukážka z minulej série)', oninput: (e) => { u.title = e.target.value; ccommit(); } });
+        list.append(h('div', { class: 'clinks-r' }, sv, h('div', { class: 'clinks-f' }, t, url),
+          h('button', { class: 'ib', title: 'Otvoriť odkaz', onclick: () => { if (u.url) Host.openUrl({ url: /^https?:/i.test(u.url) ? u.url : 'https://' + u.url }); } }, ico('open')),
+          h('button', { class: 'ib', title: 'Skopírovať adresu', onclick: () => { try { navigator.clipboard.writeText(u.url); toast('Adresa je skopírovaná.'); } catch (_) {} } }, ico('copy')),
+          h('button', { class: 'ib', title: 'Odstrániť odkaz', onclick: () => { snapshot(); sec.urls.splice(sec.urls.indexOf(u), 1); ccommit(); draw(); } }, ico('trash'))));
+      });
+    };
+    const add = h('button', { onclick: () => { sec.urls.push({ id: RD.rid('u'), title: '', url: '' }); ccommit(); draw(); const l = list.querySelectorAll('.clinks-u'); if (l.length) l[l.length - 1].focus(); } }, ico('plus', 'Pridať odkaz'));
+    const addPaste = h('button', { title: 'Vloží adresu zo schránky ako nový odkaz', onclick: async () => { let t = ''; try { t = (await navigator.clipboard.readText()).trim(); } catch (_) {} if (!/^https?:\/\//i.test(t)) { toast('V schránke nie je odkaz.'); return; } sec.urls.push({ id: RD.rid('u'), title: '', url: t }); ccommit(); draw(); } }, ico('copy', 'Vložiť zo schránky'));
+    draw(); box.append(head, list, h('div', { class: 'btns' }, add, addPaste));
+    return box;
+  }
+  // ---------- pole PREZENTÁCIA v Koncepte: vložený súbor (PDF/PowerPoint/Keynote) alebo prepojenie na prezentáciu v Rundown Companion ----------
+  const MAX_PRES_FILE = 20 * 1048576;
+  const b64Blob = (b64, type) => { const bin = atob(b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new Blob([u], { type: type || 'application/octet-stream' }); };
+  function presSection(sec) {
+    const C = doc.concept, box = h('div', { class: 'card csec cpres' }), body = h('div', {});
+    const title = h('input', { class: 'ctitle', value: sec.title, placeholder: 'Názov poľa', oninput: (e) => { sec.title = e.target.value; ccommit(); } });
+    const head = h('div', { class: 'csec-h' }, title,
+      h('button', { class: 'ib', title: 'Posunúť vyššie', onclick: () => { const i = C.sections.indexOf(sec); if (i > 0) { C.sections.splice(i, 1); C.sections.splice(i - 1, 0, sec); ccommit(); renderMain(); } } }, ico('up')),
+      h('button', { class: 'ib', title: 'Odstrániť pole', onclick: () => { const i = C.sections.indexOf(sec); snapshot(); C.sections.splice(i, 1); ccommit(); renderMain(); toast(`Pole „${sec.title || 'bez názvu'}“ je odstránené.`); } }, ico('trash')));
+    const pickFile = h('input', { type: 'file', accept: '.pdf,.ppt,.pptx,.key,.odp,application/pdf', hidden: true, onchange: () => {
+      const f = pickFile.files[0]; pickFile.value = ''; if (!f) return;
+      if (f.size > MAX_PRES_FILE) { toast(`Súbor má ${(f.size / 1048576).toFixed(1)} MB – vložiť sa dá najviac ${MAX_PRES_FILE / 1048576} MB (väčší radšej prepojte cez Nextcloud odkaz).`); return; }
+      const r = new FileReader(); r.onload = () => { sec.file = { name: f.name, type: f.type || '', size: f.size, data: String(r.result).split(',')[1] || '' }; sec.link = null; ccommit(); draw(); toast('Prezentácia je vložená.'); }; r.readAsDataURL(f);
+    } });
+    const viewFile = () => {
+      const f = sec.file; if (!f) return;
+      if (/pdf/i.test(f.type) || /\.pdf$/i.test(f.name)) { const url = URL.createObjectURL(b64Blob(f.data, 'application/pdf')); dialog(f.name, h('div', { class: 'pv-wrap' }, h('iframe', { class: 'pv-frame', src: url })), true); }
+      else saveFile();
+    };
+    const saveFile = async () => { const f = sec.file; if (!f) return; try { await Host.exportFile({ name: f.name, base64: f.data, mime: f.type || 'application/octet-stream' }); } catch (e) { toast('Uloženie zlyhalo: ' + e.message); } };
+    async function linkDialog() {
+      const rows = [];
+      rows.push(h('button', { class: 'sv', onclick: () => { sec.link = { path: '', show: doc.show || '', title: (doc.pres && doc.pres.sub) || doc.title || 'Prezentácia tohto scenára', own: true }; sec.file = null; ccommit(); closeDialog(); draw(); toast('Pole je prepojené s prezentáciou tohto scenára.'); } }, ico('photo', 'Prezentácia tohto scenára'), h('small', { style: 'margin-left:auto;opacity:.7' }, `${presOf().slides.length} snímok`)));
+      let tree = []; try { tree = Host.libTree ? (await Host.libTree()).filter((x) => !x.archive) : []; } catch (_) {}
+      for (const l of tree) {
+        let li = []; try { li = Host.castingList ? await Host.castingList({ show: l.name }) : []; } catch (_) {}
+        if (!li.length) continue;
+        rows.push(h('div', { class: 'note-s', style: 'margin:8px 0 2px;font-weight:700' }, l.name));
+        for (const c of li) rows.push(h('button', { class: 'sv', onclick: () => { sec.link = { path: c.path, show: l.name, title: c.title || c.name, own: false }; sec.file = null; ccommit(); closeDialog(); draw(); toast(`Prepojené s prezentáciou „${c.title || c.name}“.`); } }, ico('photo', c.title || c.name), h('small', { style: 'margin-left:auto;opacity:.7' }, `${c.slides} snímok · ${c.people} postáv`)));
+      }
+      dialog('Prepojiť s prezentáciou v Rundown Companion', h('div', {}, h('p', { class: 'note-s' }, 'Vyberte prezentáciu z Casting › Prehliadač prezentácií (alebo z tohto scenára). Prepojenie ukazuje na uloženú prezentáciu – po jej úprave sa tu ukáže aktuálna verzia.'), h('div', { style: 'display:grid;gap:6px;max-height:60vh;overflow:auto' }, rows), h('div', { class: 'btns' }, h('button', { onclick: closeDialog }, 'Zrušiť'))));
+      icons($('dlgBody'));
+    }
+    async function showLink() {       // náhľad prepojenej prezentácie
+      const L = sec.link; if (!L) return;
+      if (L.own) { setMod('cast'); go('pres'); return; }
+      try {
+        const j = JSON.parse(await Host.castingRead({ path: L.path }));
+        const d2 = Object.assign({}, doc, { title: j.title || L.title, place: j.place || '', venue: j.venue || null, people: Array.isArray(j.people) ? j.people : [], pres: j.pres || { m: 0, sub: '', slides: [] }, presColor: j.presColor || doc.presColor, show: L.show });
+        presPreview(null, d2);
+      } catch (e) { toast('Prepojenú prezentáciu sa nepodarilo načítať (možno bola presunutá alebo zmazaná): ' + e.message); }
+    }
+    const draw = () => {
+      body.innerHTML = '';
+      if (sec.file) {
+        const f = sec.file;
+        body.append(h('div', { class: 'cpres-card' }, h('div', { class: 'cpres-t' }, ico('photo'), h('b', {}, f.name), h('small', {}, `vložený súbor · ${(f.size / 1048576).toFixed(1)} MB`)),
+          h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: viewFile }, ico('eye', /pdf/i.test(f.type + f.name) ? 'Zobraziť' : 'Otvoriť')), h('button', { onclick: saveFile }, ico('export', 'Uložiť do počítača')),
+            h('button', { onclick: () => pickFile.click() }, 'Nahradiť súborom…'), h('button', { class: 'dng', onclick: () => { sec.file = null; ccommit(); draw(); } }, 'Odstrániť'))));
+      } else if (sec.link) {
+        const L = sec.link;
+        body.append(h('div', { class: 'cpres-card' }, h('div', { class: 'cpres-t' }, ico('link'), h('b', {}, L.title || 'Prezentácia'), h('small', {}, L.own ? 'prezentácia tohto scenára' : `prepojené · knižnica ${L.show}`)),
+          h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: showLink }, ico('eye', L.own ? 'Otvoriť' : 'Zobraziť')),
+            !L.own ? h('button', { onclick: () => { presSel = L.show; setMod('cast'); go('presbrowser'); } }, ico('list', 'V prehliadači prezentácií')) : null,
+            h('button', { onclick: linkDialog }, 'Zmeniť prepojenie…'), h('button', { class: 'dng', onclick: () => { sec.link = null; ccommit(); draw(); } }, 'Odpojiť'))));
+      } else {
+        body.append(h('p', { class: 'note-s' }, 'K tomuto scenáru zatiaľ nie je pripojená žiadna prezentácia. Môžete vložiť hotový súbor, alebo prepojiť prezentáciu, ktorú ste urobili v Rundown Companion.'),
+          h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: () => pickFile.click() }, ico('import', 'Vložiť prezentáciu')), h('button', { onclick: linkDialog }, ico('link', 'Prepojiť s prezentáciou v Rundown Companion'))));
+      }
+      icons(body);
+    };
+    box.append(head, body, pickFile); draw(); return box;
+  }
   function conceptSection(sec) {
+    if (sec.kind === 'pres') return presSection(sec);
+    if (sec.kind === 'links') return linksSection(sec);
     const C = doc.concept;
     const list = h('div', { class: 'clist' }), photos = h('div', { class: 'cphotos' });
     const grow = (ta) => { ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 'px'; };
@@ -625,8 +732,8 @@
   }
   const pcommit = () => { doc.pres.m = Date.now(); commit(doc, { side: false }); };
   const presName = () => RD.fileBase(doc) + '_prezentacia';
-  function presPreview(only) {
-    const html = RDPres.html(doc, { only });
+  function presPreview(only, pdoc) {
+    const html = RDPres.html(pdoc || doc, { only });
     const wrap = h('div', { class: 'pv-wrap' });
     dialog(only ? 'Náhľad snímky' : 'Náhľad prezentácie', h('div', {}, h('div', { class: 'pv-bar' }, h('button', { onclick: () => { closeDialog(); presExport(); } }, ico('export', 'Uložiť PDF'))), wrap), true); icons($('dlgBody'));
     (async () => {
@@ -1664,6 +1771,8 @@
   }
   // ---------- AI: Skopírovať pre AI (clipboard) / Vytvoriť cez AI (API in the app) ----------
   const conceptText = () => (doc.concept ? doc.concept.sections.map((s) => {
+    if (s.kind === 'links') { const u = (s.urls || []).filter((x) => x.url); return u.length ? `## ${s.title || 'ODKAZY'}\n` + u.map((x) => `- ${x.title ? x.title + ': ' : ''}${x.url} (${svcOf(x.url)})`).join('\n') : ''; }
+    if (s.kind === 'pres') return s.link ? `## ${s.title || 'PREZENTÁCIA'}\n(prepojená prezentácia: ${s.link.title})` : s.file ? `## ${s.title || 'PREZENTÁCIA'}\n(vložený súbor: ${s.file.name})` : '';
     const its = s.items.filter((i) => i.text.trim()).map((i) => '  '.repeat(i.lvl) + '- ' + i.text.trim());
     return its.length || s.photos.length ? `## ${s.title || 'Pole'}\n${its.join('\n')}${s.photos.length ? `\n(fotky: ${s.photos.length}${s.photos.filter((m) => m.url).map((m) => ' ' + m.url).join('')})` : ''}` : '';
   }).filter(Boolean).join('\n\n') : '');
