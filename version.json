@@ -1,10 +1,10 @@
 {
-  "version": "1.5.37",
-  "notes": "Scenár lite: hlavička a úvodné strany ostanú, text scén sa skráti na kľúčové body, v produkčnom páse ostanú kamery, účinkujúci, ciele a poznámky (už sa nefiltrujú).",
+  "version": "1.5.38",
+  "notes": "Scenár lite sa už neukladá ako scenár – výsledok je iba náhľad a export PDF.",
   "ios": {
-    "version": "1.5.37",
-    "build": 151,
+    "version": "1.5.38",
+    "build": 152,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Scenár lite: hlavička a úvodné strany ostanú, text scén sa skráti na kľúčové body, v produkčnom páse ostanú kamery, účinkujúci, ciele a poznámky (už sa nefiltrujú)."
+    "notes": "Scenár lite sa už neukladá ako scenár – výsledok je iba náhľad a export PDF."
   }
 }

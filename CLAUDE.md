@@ -338,3 +338,5 @@ macOS 11.7 Big Sur → Electron 32.3.3. iPhone/iPad iOS 16+, sideload cez Sidelo
 - 1.5.36: Prezentácia – `presIns(after)` hover „+“ medzi snímkami (CSS `.ins` ako v scenári); `presAdd(k, '__start')` vloží na začiatok.
 
 - 1.5.37: Scenár lite (`openLite`) skracuje iba `b.text` scény; `b.note`, ciele, kamery, účinkujúci a polia ostávajú nedotknuté; Koncept sa do lite kópie nekopíruje.
+
+- 1.5.38: Scenár lite sa neukladá ako .rundown/scenár, iba náhľad + PDF export.

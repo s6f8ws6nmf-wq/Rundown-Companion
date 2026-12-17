@@ -353,7 +353,7 @@
       box.append(h('button', { class: 'sv' + (view === 'head' ? ' on' : ''), onclick: () => go('head') }, ico('doc', 'Úvod a hlavička')));
       box.append(h('button', { class: 'sv' + (view === 'people' ? ' on' : ''), onclick: () => go('people') }, ico('user', `Postavy (${doc.people.length})`)));
       box.append(h('button', { class: 'sv' + (view === 'all' ? ' on' : ''), title: 'Celý otvorený scenár – všetky dni za sebou v jednom rolovaní', onclick: () => go('all') }, ico('film', 'Scenár')));
-      box.append(h('button', { class: 'sv', title: 'Scenár lite – text scén skrátený na kľúčové body; hlavička, kamery, účinkujúci, ciele a poznámky ostanú; uloží sa ako samostatný scenár', onclick: () => openLite() }, ico('list', 'Scenár lite')));
+      box.append(h('button', { class: 'sv', title: 'Scenár lite – text scén skrátený na kľúčové body; hlavička, kamery, účinkujúci, ciele a poznámky ostanú; výsledok je PDF', onclick: () => openLite() }, ico('list', 'Scenár lite')));
     }
     if (mod !== 'scen') { s.scrollTop = top; icons(s); return; }
     const days = h('div', { class: 'sdays' });
@@ -1931,7 +1931,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     const seg = h('div', { class: 'seg' });
     const drawSeg = () => { seg.innerHTML = ''; for (const [k, n] of [['ai', 'Zhrnúť cez AI'], ['quick', 'Rýchlo bez AI']]) seg.append(h('button', { type: 'button', class: how === k ? 'on' : '', disabled: k === 'ai' && !canAi ? true : null, onclick: () => { how = k; drawSeg(); } }, n)); };
     drawSeg();
-    body.append(h('p', { class: 'note-s' }, `Z každej scény (${items.length}) sa text skráti na kľúčové body. Hlavička a úvodné strany ostanú a v produkčnom páse ostanú kamery, účinkujúci, ciele a poznámky. Uloží sa ako samostatný scenár „${doc.title || 'scenár'} – LITE“, pôvodný sa nemení.${canAi ? '' : ' (AI: nastavte kľúč v Nastaveniach › AI.)'}`),
+    body.append(h('p', { class: 'note-s' }, `Z každej scény (${items.length}) sa text skráti na kľúčové body. Hlavička a úvodné strany ostanú a v produkčnom páse ostanú kamery, účinkujúci, ciele a poznámky. Výsledok je len PDF „${doc.title || 'scenár'} – LITE“ (nič sa neukladá ako scenár, pôvodný sa nemení).${canAi ? '' : ' (AI: nastavte kľúč v Nastaveniach › AI.)'}`),
       seg, h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: () => run() }, ico('list', 'Vytvoriť lite'))));
     icons(body);
     const run = async () => {
@@ -1950,15 +1950,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       const wrap = h('div', {});
       const base = RD.fileBase(lite);
       body.append(wrap, h('div', { class: 'btns' },
-        h('button', { class: 'pri', onclick: async () => {
-          const text = RD.serialize(lite);
-          try {
-            if (Host.saveBeside) { const f = await Host.saveBeside({ name: lite.title, text }); toast('Scenár lite je uložený v knižnici: ' + String(f).split(/[\\/]/).pop()); }
-            else await Host.exportFile({ name: base + '.rundown', text, mime: 'application/json' });
-            closeDialog();
-          } catch (e) { toast(e.message); }
-        } }, ico('check', 'Uložiť ako samostatný scenár')),
-        h('button', { onclick: async () => { try { await Host.exportPdf({ html: window.RDPrint.html(lite, {}), name: base + '.pdf', watermark: lite.watermark || '', footer: RD.footerText(lite, base) }); } catch (e) { toast('PDF zlyhalo: ' + e.message); } } }, ico('export', 'PDF lite')),
+        h('button', { class: 'pri', onclick: async () => { try { await Host.exportPdf({ html: window.RDPrint.html(lite, {}), name: base + '.pdf', watermark: lite.watermark || '', footer: RD.footerText(lite, base) }); closeDialog(); } catch (e) { toast('PDF zlyhalo: ' + e.message); } } }, ico('export', 'Exportovať PDF lite')),
         h('button', { onclick: closeDialog }, 'Zavrieť')));
       icons(body);
       previewInto(wrap, window.RDPrint.html(lite, {}), RD.footerText(lite, base));
