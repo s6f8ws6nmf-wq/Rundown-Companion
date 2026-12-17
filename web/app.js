@@ -3092,6 +3092,16 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     draw();
     return box;
   }
+  // odkaz do riadku hlavičky (PREZENTÁCIA, VŠETKY FOTKY, 360°…): z Nextcloudu, zo schránky (iCloud, Disk, Dropbox…) alebo súbor z počítača
+  function headLink(e, r, redraw) {
+    const put = (url) => { url = String(url || '').trim(); if (!url) return; r.value = r.value && r.value.trim() ? r.value.trim() + ' ' + url : url; commit(doc); redraw(); toast('Odkaz je vložený.'); };
+    const items = [];
+    if (ncUserMode() || doc.nextcloud.url) items.push({ label: 'Z Nextcloudu…', fn: () => openNextcloud({ name: r.label || 'Podklad', pickOne: true, onLinks: (l) => put(l[0] && l[0].url) }) });
+    items.push({ label: 'Vložiť odkaz zo schránky (iCloud, Disk, Dropbox…)', fn: async () => { let t = ''; try { t = (await navigator.clipboard.readText()).trim(); } catch (_) {} if (!/^https?:\/\//i.test(t)) { toast('V schránke nie je odkaz. Skopírujte „Zdieľať › Kopírovať odkaz“ v iCloude, na Disku alebo inom cloude.'); return; } put(t); } });
+    if (ncUserMode() || doc.nextcloud.url) items.push({ label: 'Súbor z počítača → nahrať do Nextcloudu', fn: () => { const pk = h('input', { type: 'file', hidden: true }); pk.addEventListener('change', async () => { const f = pk.files[0]; pk.remove(); if (!f) return; try { toast('Nahrávam do Nextcloudu…'); put(await ncUpload(f, (r.label || 'podklad') + '_' + f.name.replace(/\.[^.]+$/, ''))); } catch (er) { toast('Nextcloud: ' + er.message); } }); document.body.append(pk); pk.click(); } });
+    if (Host.pickFile) items.push({ label: 'Súbor z počítača (iba cesta na tomto Macu)', fn: async () => { const f = await Host.pickFile({ title: r.label || 'Súbor' }); if (f) put(/^[a-z]+:\/\//i.test(f) ? f : 'file://' + encodeURI(f)); } });
+    menu(e, items);
+  }
   function viewHead() {
     const p = doc;
     const page = h('div', { class: 'page head' });
@@ -3129,6 +3139,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
         h('input', { class: 'l', value: r.label, oninput: (e) => { r.label = e.target.value; commit(p); } }),
         /^(V[ÝY]ROBA|TERM[ÍI]N)/i.test(r.label) && RD.prodText(p) ? h('input', { value: RD.prodText(p).replace(/\n/g, ' · '), disabled: true, title: 'Výrobné dni s dátumami – menia sa v časti Termíny natáčania' }) :
         h('input', { value: r.value, placeholder: /^(V[ÝY]ROBA|TERM[ÍI]N)/i.test(r.label) ? 'v exporte sa vypíšu výrobné dni s dátumami (Termíny natáčania)' : 'text alebo odkaz; **tučné**, [360° #1](https://…)', oninput: (e) => { r.value = e.target.value; commit(p); } }),
+        /^(V[ÝY]ROBA|TERM[ÍI]N)/i.test(r.label) ? null : h('button', { class: 'ib', title: 'Vložiť odkaz: Nextcloud, iCloud, Disk, iný cloud alebo súbor z počítača', onclick: (e) => headLink(e, r, drawRows) }, ico('link')),
         h('button', { class: 'ib', title: 'Odstrániť riadok', onclick: () => { p.header.splice(i, 1); commit(p); drawRows(); } }, ico('x')))));
       rows.append(h('button', { onclick: () => { p.header.push({ label: 'NOVÝ', value: '' }); commit(p); drawRows(); } }, ico('plus', 'Riadok')));
       icons(rows);
