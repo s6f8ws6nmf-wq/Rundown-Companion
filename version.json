@@ -3,7 +3,7 @@
   "notes": "Koncept: nové polia PREZENTÁCIA (vložiť súbor alebo prepojiť s prezentáciou v Rundown Companion) a ODKAZY (Nextcloud, Vimeo, YouTube, Disk…).",
   "ios": {
     "version": "1.5.31",
-    "build": "145",
+    "build": 145,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
     "notes": "Koncept: nové polia PREZENTÁCIA (vložiť súbor alebo prepojiť s prezentáciou v Rundown Companion) a ODKAZY (Nextcloud, Vimeo, YouTube, Disk…)."
   }
