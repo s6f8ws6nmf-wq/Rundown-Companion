@@ -1,10 +1,10 @@
 {
-  "version": "1.5.29",
-  "notes": "Prihlášky: hľadanie duplikátov (rovnaký e-mail, telefón alebo meno) – tlačidlo „Duplikáty“, odznak DUPLIKÁT pri mene, „Zlúčiť“ (novšia prihláška ostane, staré ID sa zapamätajú) alebo „Nie sú duplikát“.",
+  "version": "1.5.30",
+  "notes": "Projekty: „Pridať prijatú knižnicu“ má vlastnú ikonu (knižnica), už nie rovnakú ako „Importovať scenáre“.",
   "ios": {
-    "version": "1.5.29",
-    "build": 143,
+    "version": "1.5.30",
+    "build": 144,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Prihlášky: hľadanie duplikátov (rovnaký e-mail, telefón alebo meno) – tlačidlo „Duplikáty“, odznak DUPLIKÁT pri mene, „Zlúčiť“ (novšia prihláška ostane, staré ID sa zapamätajú) alebo „Nie sú duplikát“."
+    "notes": "Projekty: „Pridať prijatú knižnicu“ má vlastnú ikonu (knižnica), už nie rovnakú ako „Importovať scenáre“."
   }
 }
