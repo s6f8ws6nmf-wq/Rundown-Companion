@@ -1,10 +1,10 @@
 {
-  "version": "1.5.36",
-  "notes": "Prezentácia: medzi snímkami (aj pred prvou) sa po nabehnutí myšou zobrazí „+“ menu na vloženie novej snímky, rovnako ako medzi scénami v scenári.",
+  "version": "1.5.37",
+  "notes": "Scenár lite: hlavička a úvodné strany ostanú, text scén sa skráti na kľúčové body, v produkčnom páse ostanú kamery, účinkujúci, ciele a poznámky (už sa nefiltrujú).",
   "ios": {
-    "version": "1.5.36",
-    "build": 150,
+    "version": "1.5.37",
+    "build": 151,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Prezentácia: medzi snímkami (aj pred prvou) sa po nabehnutí myšou zobrazí „+“ menu na vloženie novej snímky, rovnako ako medzi scénami v scenári."
+    "notes": "Scenár lite: hlavička a úvodné strany ostanú, text scén sa skráti na kľúčové body, v produkčnom páse ostanú kamery, účinkujúci, ciele a poznámky (už sa nefiltrujú)."
   }
 }

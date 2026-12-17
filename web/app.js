@@ -353,7 +353,7 @@
       box.append(h('button', { class: 'sv' + (view === 'head' ? ' on' : ''), onclick: () => go('head') }, ico('doc', 'Úvod a hlavička')));
       box.append(h('button', { class: 'sv' + (view === 'people' ? ' on' : ''), onclick: () => go('people') }, ico('user', `Postavy (${doc.people.length})`)));
       box.append(h('button', { class: 'sv' + (view === 'all' ? ' on' : ''), title: 'Celý otvorený scenár – všetky dni za sebou v jednom rolovaní', onclick: () => go('all') }, ico('film', 'Scenár')));
-      box.append(h('button', { class: 'sv', title: 'Scenár lite – z každej scény iba kľúčové veci, uloží sa ako samostatný scenár', onclick: () => openLite() }, ico('list', 'Scenár lite')));
+      box.append(h('button', { class: 'sv', title: 'Scenár lite – text scén skrátený na kľúčové body; hlavička, kamery, účinkujúci, ciele a poznámky ostanú; uloží sa ako samostatný scenár', onclick: () => openLite() }, ico('list', 'Scenár lite')));
     }
     if (mod !== 'scen') { s.scrollTop = top; icons(s); return; }
     const days = h('div', { class: 'sdays' });
@@ -1910,7 +1910,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
   async function liteAi(items, onProg) {
     const out = {}; let batch = [], size = 0; const batches = [];
     for (const { d, b } of items) {
-      const t = `{${b.id}} ${d.label} › ${b.title || ''}\n${RD.htmlToText(b.text || '').slice(0, 2500)}${b.note ? '\nPOZNÁMKY: ' + RD.htmlToText(b.note).slice(0, 800) : ''}`;
+      const t = `{${b.id}} ${d.label} › ${b.title || ''}\n${RD.htmlToText(b.text || '').slice(0, 2500)}`;
       if (size + t.length > 9000 && batch.length) { batches.push(batch); batch = []; size = 0; }
       batch.push(t); size += t.length;
     }
@@ -1918,7 +1918,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     for (const [k, bt] of batches.entries()) {
       if (onProg) onProg(k, batches.length);
       const txt = await aiCall('Si skúsený produkčný reality TV. Skracuješ scenár (slovenčina). Odpovedz IBA JSON objektom.',
-        `Pre každú scénu napíš 2–5 krátkych kľúčových bodov: čo sa deje, kto, cieľ scény a dôležité POZOR. Bez úvodu, bez opakovania názvu scény. Nič nevymýšľaj.\nOdpovedz JSON: {"<id scény bez zátvoriek>": ["bod", "bod"]}\n\nSCÉNY:\n${bt.join('\n\n')}`);
+        `Pre každú scénu zhrň JEJ TEXT do 2–5 krátkych kľúčových bodov: čo sa deje, kto, dôležité POZOR. Kamery, účinkujúci, ciele a poznámky sú vedľa osobitne a ostávajú – nepíš ich znova. Bez úvodu, bez opakovania názvu scény. Nič nevymýšľaj.\nOdpovedz JSON: {"<id scény bez zátvoriek>": ["bod", "bod"]}\n\nSCÉNY:\n${bt.join('\n\n')}`);
       try { Object.assign(out, JSON.parse(txt.replace(/^```(json)?\s*|```\s*$/g, '').trim())); } catch (_) { const m = /\{[\s\S]*\}/.exec(txt); if (m) try { Object.assign(out, JSON.parse(m[0])); } catch (_) {} }
     }
     return out;
@@ -1931,12 +1931,12 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     const seg = h('div', { class: 'seg' });
     const drawSeg = () => { seg.innerHTML = ''; for (const [k, n] of [['ai', 'Zhrnúť cez AI'], ['quick', 'Rýchlo bez AI']]) seg.append(h('button', { type: 'button', class: how === k ? 'on' : '', disabled: k === 'ai' && !canAi ? true : null, onclick: () => { how = k; drawSeg(); } }, n)); };
     drawSeg();
-    body.append(h('p', { class: 'note-s' }, `Z každej scény (${items.length}) ostanú iba kľúčové body – vzhľad PDF je rovnaký. Uloží sa ako samostatný scenár „${doc.title || 'scenár'} – LITE“, pôvodný sa nemení.${canAi ? '' : ' (AI: nastavte kľúč v Nastaveniach › AI.)'}`),
+    body.append(h('p', { class: 'note-s' }, `Z každej scény (${items.length}) sa text skráti na kľúčové body. Hlavička a úvodné strany ostanú a v produkčnom páse ostanú kamery, účinkujúci, ciele a poznámky. Uloží sa ako samostatný scenár „${doc.title || 'scenár'} – LITE“, pôvodný sa nemení.${canAi ? '' : ' (AI: nastavte kľúč v Nastaveniach › AI.)'}`),
       seg, h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: () => run() }, ico('list', 'Vytvoriť lite'))));
     icons(body);
     const run = async () => {
       body.innerHTML = ''; const pr = progress('Zhŕňam scény…'); body.append(pr.el);
-      const lite = JSON.parse(JSON.stringify(doc)); lite.id = RD.newProject().id; lite.title = (doc.title || 'SCENÁR') + ' – LITE'; lite.m = Date.now();
+      const lite = JSON.parse(JSON.stringify(doc)); lite.id = RD.newProject().id; lite.title = (doc.title || 'SCENÁR') + ' – LITE'; lite.m = Date.now(); delete lite.concept;      // Koncept sú iba poznámky autora
       let ai = {};
       if (how === 'ai') { try { ai = await liteAi(items, (k, n) => pr.set(`Zhŕňam scény cez AI… ${k + 1}/${n}`, (k + 0.5) / n)); } catch (e) { toast('AI: ' + e.message + ' – použijem rýchle zhrnutie.'); } }
       const map = new Map(liteScenes(lite).map(({ b }) => [b.id, b]));
@@ -1944,9 +1944,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
         const lb = map.get(b.id); if (!lb) continue;
         const pts = (Array.isArray(ai[b.id]) && ai[b.id].length ? ai[b.id] : liteQuick(b)).map((x) => String(x).trim()).filter(Boolean);
         lb.text = pts.length ? RD.mdToHtml(pts.map((x) => '- ' + x).join('\n')) : lb.text;
-        // production notes: only the lines that matter on the set
-        const notes = RD.htmlToText(b.note || '').split('\n').map((x) => x.trim()).filter((l) => /CIEĽ|POZOR|OVERIŤ|!!|DOPLNIŤ/i.test(l));
-        lb.note = notes.length ? RD.mdToHtml(notes.join('\n')) : '';
+        // produkčný pás ostáva celý: kamery, zvuk, účinkujúci, ciele, poznámky (b.note) aj vlastné polia – skracuje sa iba text scény
       }
       body.innerHTML = '';
       const wrap = h('div', {});
