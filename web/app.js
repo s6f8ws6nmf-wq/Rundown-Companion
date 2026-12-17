@@ -880,10 +880,17 @@
     pick.addEventListener('change', () => { const l = [...pick.files]; pick.remove(); runAll(l); });
     document.body.append(pick); pick.click();
   }
+  // floating „+“ between slides (the same as between blocks of the scenario): hover shows the kinds of slides to insert here
+  function presIns(after) {
+    const kinds = Object.entries(RDPres.KINDS).filter(([k]) => k !== 'image'), first = kinds.slice(0, 3), more = kinds.slice(3);
+    return h('div', { class: 'ins' }, h('div', { class: 'insbar', tabindex: '-1' }, h('span', { class: 'insdot' }, '+'),
+      first.map(([k, lab]) => h('button', { title: 'Vložiť sem: ' + lab, onclick: () => presAdd(k, after) }, '+ ' + lab)),
+      more.length ? h('button', { title: 'Ďalšie druhy snímok', onclick: (e) => menu(e, more.map(([k, lab]) => ({ label: lab, fn: () => presAdd(k, after) }))) }, '…') : null));
+  }
   function presAdd(k, after) {
     const P = presOf(), sl = { id: RD.rid('s'), kind: k, title: SL_TITLE[k] || '', text: '', link: '', photos: [], people: [] };
-    const i = after ? P.slides.findIndex((x) => x.id === after) : -1;
-    if (i >= 0) P.slides.splice(i + 1, 0, sl); else P.slides.push(sl);
+    const i = after && after !== '__start' ? P.slides.findIndex((x) => x.id === after) : -1;
+    if (after === '__start') P.slides.unshift(sl); else if (i >= 0) P.slides.splice(i + 1, 0, sl); else P.slides.push(sl);
     pcommit(); go('pres'); if (k === 'reviews') presReviewsAuto(sl);
     setTimeout(() => { const el = document.getElementById('sl-' + sl.id); if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 80);
   }
@@ -919,7 +926,7 @@
         h('button', { class: 'pri', onclick: presExport }, ico('export', 'PDF do 10 MB'))),
       h('div', { style: 'flex-basis:100%;margin-top:8px' }, h('div', { class: 'note-s', style: 'margin-bottom:4px' }, 'Preložiť prezentáciu pri exporte do jazyka (AI – kľúč v Nastaveniach › AI); nechajte prázdne pre pôvodný jazyk'), langField(() => presLang, (v) => { presLang = v; }))),
       h('div', { class: 'card' }, h('div', { class: 'grid2' }, h('label', {}, 'Riadok nad názvom'), sub)));
-    P.slides.forEach((sl, i) => page.append(presSlide(sl, i)));
+    P.slides.forEach((sl, i) => { page.append(presIns(i ? P.slides[i - 1].id : '__start'), presSlide(sl, i)); });
     page.append(h('div', { class: 'btns' }, Object.entries(RDPres.KINDS).filter(([k]) => k !== 'image').map(([k, lab]) => h('button', { class: 'sadd', onclick: () => presAdd(k) }, ico('plus', lab))),
       h('button', { class: 'sadd', title: 'Hotovú prezentáciu v PDF rozseká na snímky (každá strana = snímka)', onclick: presImportPdf }, ico('import', 'Importovať prezentáciu (PDF)'))));
     return page;

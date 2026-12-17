@@ -1,10 +1,10 @@
 {
-  "version": "1.5.35",
-  "notes": "Prehliadač Nextcloudu: pole vyhľadávania (píšete = filtruje priečinok, Enter = hľadá aj v podpriečinkoch).",
+  "version": "1.5.36",
+  "notes": "Prezentácia: medzi snímkami (aj pred prvou) sa po nabehnutí myšou zobrazí „+“ menu na vloženie novej snímky, rovnako ako medzi scénami v scenári.",
   "ios": {
-    "version": "1.5.35",
-    "build": 149,
+    "version": "1.5.36",
+    "build": 150,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Prehliadač Nextcloudu: pole vyhľadávania (píšete = filtruje priečinok, Enter = hľadá aj v podpriečinkoch)."
+    "notes": "Prezentácia: medzi snímkami (aj pred prvou) sa po nabehnutí myšou zobrazí „+“ menu na vloženie novej snímky, rovnako ako medzi scénami v scenári."
   }
 }

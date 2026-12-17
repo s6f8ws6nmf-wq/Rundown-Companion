@@ -334,3 +334,5 @@ macOS 11.7 Big Sur → Electron 32.3.3. iPhone/iPad iOS 16+, sideload cez Sidelo
 - 1.5.34: Hlavička – tlačidlo odkazu (`headLink`) pri každom riadku okrem VÝROBA: Nextcloud (pickOne), schránka, súbor z počítača (upload do Nextcloudu alebo file:// cesta).
 
 - 1.5.35: openNextcloud – pole hľadania (`searchQ`, `drawItems`): živý filter priečinka, Enter = rekurzívne PROPFIND do 300 priečinkov. Overené len syntakticky (bez servera Nextcloud).
+
+- 1.5.36: Prezentácia – `presIns(after)` hover „+“ medzi snímkami (CSS `.ins` ako v scenári); `presAdd(k, '__start')` vloží na začiatok.
