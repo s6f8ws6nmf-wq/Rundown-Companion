@@ -4459,7 +4459,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       h('button', { class: 'pri', onclick: () => {
         const r = preview(); if (!r) return;
         snapshot(); const keepC = doc.concept;
-        if (r.json) doc = r.json.id === doc.id ? RD.merge(doc, r.json) : Object.assign(r.json, { id: doc.id });
+        if (r.json) mergeImported(r.json, 'replace');      // súbor .rundown sa DOTIAHNE do scenára – postavy, fotky, videá aj prezentácia ostanú
         else doc = r.project;
         if (keepC) doc.concept = keepC; else delete doc.concept;      // Koncept ostáva váš
         commit(doc); closeDialog(); render(); toast('Vložené od Clauda. Ak niečo nesedí, ⌘Z vráti zmenu.', { label: 'Vrátiť', fn: undo });
@@ -4473,20 +4473,61 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
   // put an imported project into the open scenario
   function mergeImported(imp, mode) {
     const f = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
+    const has = (h) => !!RD.htmlToText(h || '').trim();
+    const mkey = (m) => (m && (m.url || m.thumb)) || '';
+    const addMedia = (to, from) => { const out = Array.isArray(to) ? to : []; for (const m of from || []) if (!out.some((x) => mkey(x) === mkey(m))) out.push(m); return out; };
     if ((!doc.title || /^(bez n|n[áa]zov$)/i.test(doc.title)) && imp.title && !/^n[áa]zov$/i.test(imp.title)) doc.title = imp.title;
     if (!doc.tagline && imp.tagline) doc.tagline = imp.tagline;
-    if (!RD.htmlToText(doc.intro).trim() && imp.intro) doc.intro = imp.intro;
-    for (const r of imp.header || []) { const o = doc.header.find((x) => f(x.label) === f(r.label)); if (o && !o.value && r.value) o.value = r.value; else if (!o && r.value) doc.header.push(r); }
-    for (const q of imp.people || []) if (!doc.people.some((x) => f(x.name) === f(q.name))) doc.people.push(q);
-    for (const l of imp.lists.locations || []) if (!doc.lists.locations.includes(l)) doc.lists.locations.push(l);
+    if (imp.intro && (!has(doc.intro) || has(imp.intro))) doc.intro = imp.intro;
+    if (has(imp.peopleNote)) doc.peopleNote = imp.peopleNote;
+    for (const r of imp.header || []) { const o = doc.header.find((x) => f(x.label) === f(r.label)); if (o && r.value) o.value = r.value; else if (!o && r.value) doc.header.push(r); }
+    // postavy: tie isté (podľa id alebo mena) sa DOPLNIA – fotky, videá a ostatné ostanú; nové sa pridajú
+    const idMap = new Map();
+    for (const q of imp.people || []) {
+      const o = doc.people.find((x) => x.id === q.id) || doc.people.find((x) => f(x.name) && f(x.name) === f(q.name));
+      if (!o) { if (doc.people.some((x) => x.id === q.id)) q.id = RD.rid('p'); doc.people.push(q); continue; }
+      idMap.set(q.id, o.id);
+      for (const k of ['age', 'role', 'desc', 'story', 'hear']) if (has(q[k]) || (k === 'age' && q.age)) o[k] = q[k];
+      for (const k of ['absent', 'host', 'minor']) if (q[k]) o[k] = true;
+      if (!o.photo && q.photo) o.photo = q.photo;
+      if ((q.videos || []).length) o.videos = addMedia(o.videos, q.videos);
+    }
+    // miesto / interiér: text sa doplní, fotky ostanú a pridajú sa nové
+    if (imp.place) {
+      if (!doc.place) doc.place = { title: imp.place.title, text: '', photos: [] };
+      if (has(imp.place.text)) doc.place.text = imp.place.text;
+      if (imp.place.title && (!doc.place.title || /^DOPL/i.test(doc.place.title))) doc.place.title = imp.place.title;
+      doc.place.photos = addMedia(doc.place.photos, imp.place.photos);
+    }
+    for (const k of ['cameras', 'sound', 'locations']) for (const l of (imp.lists && imp.lists[k]) || []) { doc.lists[k] = doc.lists[k] || []; if (!doc.lists[k].includes(l)) doc.lists[k].push(l); }
+    const remap = (b) => {
+      if (!idMap.size) return b;
+      if (Array.isArray(b.people)) b.people = b.people.map((id) => idMap.get(id) || id);
+      for (const c of b.crews || []) if (Array.isArray(c.people)) c.people = c.people.map((id) => idMap.get(id) || id);
+      for (const it of b.items || []) if (it.person) it.person = idMap.get(it.person) || it.person;
+      return b;
+    };
+    // scéna zo súboru nahradí starú, ale fotky/videá a zápisy z výroby ostanú
+    const carry = (nb, ob) => {
+      if (!ob) return nb;
+      nb.media = addMedia((ob.media || []).slice(), nb.media);
+      for (const k of ['log', 'prod', 'status', 'fromLogger']) if (ob[k] != null && nb[k] == null) nb[k] = ob[k];
+      for (const k of ['fields']) if (!(nb[k] || []).length && (ob[k] || []).length && nb.type === ob.type) nb[k] = ob[k];
+      return nb;
+    };
     let first = null, nb = 0;
     for (const d of imp.days) {
       if (!d.blocks.length) continue;
       nb += d.blocks.length;
-      const ex = doc.days.find((x) => f(x.label) === f(d.label));
-      if (ex && mode === 'replace') { ex.blocks = d.blocks; if (d.title) ex.title = d.title; if (d.date) ex.date = d.date; ex.m = Date.now(); first = first || ex; }
+      d.blocks.forEach(remap);
+      const ex = doc.days.find((x) => x.id === d.id) || doc.days.find((x) => f(x.label) === f(d.label));
+      if (ex && mode === 'replace') {
+        const old = ex.blocks.slice(), used = new Set();
+        ex.blocks = d.blocks.map((b) => { const o = old.find((x) => !used.has(x) && x.id === b.id) || old.find((x) => !used.has(x) && x.type === b.type && b.title && f(x.title) === f(b.title)); if (o) { used.add(o); b.id = o.id; } return carry(b, o); });
+        if (d.title) ex.title = d.title; if (d.date) ex.date = d.date; ex.m = Date.now(); first = first || ex;
+      }
       else if (ex && !ex.blocks.some((b) => RD.htmlToText(b.text).trim() || b.title)) { ex.blocks = d.blocks; ex.title = ex.title || d.title; ex.date = ex.date || d.date; first = first || ex; }
-      else if (ex) { ex.blocks.push(...d.blocks); ex.m = Date.now(); first = first || ex; }
+      else if (ex) { for (const b of d.blocks) { const o = ex.blocks.findIndex((x) => x.id === b.id); if (o >= 0) ex.blocks[o] = carry(b, ex.blocks[o]); else ex.blocks.push(b); } ex.m = Date.now(); first = first || ex; }
       else { doc.days.push(d); first = first || d; }
     }
     return { first, nb };
@@ -4755,8 +4796,8 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       const ready = r.json || isFormat(r.text);
       const ta = h('textarea', { class: 'imp-text' }); ta.value = r.text;
       const tgt = h('select', {},
-        noScen ? null : h('option', { value: 'add' }, 'Do tohto scenára – pridať (rovnaké dni sa doplnia)'),
-        noScen ? null : h('option', { value: 'replace' }, 'Do tohto scenára – nahradiť dni s rovnakým názvom'),
+        noScen ? null : h('option', { value: 'add', selected: !r.json }, 'Do tohto scenára – pridať (rovnaké dni sa doplnia)'),
+        noScen ? null : h('option', { value: 'replace', selected: !!r.json }, 'Do tohto scenára – nahradiť dni s rovnakým názvom (fotky a postavy ostanú)'),
         Host.newHere ? h('option', { value: 'new', selected: target === 'new' }, `Nový scenár v knižnici ${actLib() || '(vyberte knižnicu)'}`) : null,
         h('option', { value: 'archive', selected: target === 'archive' }, 'Do archívu – minulá relácia (vzor pre ďalšie scenáre)'));
       const ref = refPicker();

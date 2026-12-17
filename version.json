@@ -1,10 +1,10 @@
 {
-  "version": "1.5.32",
-  "notes": "Import súboru .rundown do otvoreného scenára; export kópie (.rundown / .txt) aj preložený do iného jazyka; Koncept (poznámky) sa do exportov a prekladov nezahŕňa.",
+  "version": "1.5.33",
+  "notes": "Import scenára (aj od Clauda) sa už nepíše cez existujúci: postavy sa doplnia, fotky a videá postáv, fotky interiéru, prezentácia aj fotky scén ostanú.",
   "ios": {
-    "version": "1.5.32",
-    "build": 146,
+    "version": "1.5.33",
+    "build": 147,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Import súboru .rundown do otvoreného scenára; export kópie (.rundown / .txt) aj preložený do iného jazyka; Koncept (poznámky) sa do exportov a prekladov nezahŕňa."
+    "notes": "Import scenára (aj od Clauda) sa už nepíše cez existujúci: postavy sa doplnia, fotky a videá postáv, fotky interiéru, prezentácia aj fotky scén ostanú."
   }
 }
