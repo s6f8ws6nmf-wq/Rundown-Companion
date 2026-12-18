@@ -1,10 +1,10 @@
 {
-  "version": "1.5.40",
-  "notes": "Casting › Menu podniku: menu sa vygeneruje z webstránky reštaurácie (s AI presnejšie), nová snímka Menu v prezentácii. Do scenára sa dá vložiť časť castingovej prezentácie (recenzie, menu, fotky, text, údaje) – „…“ medzi blokmi › Z castingovej prezentácie.",
+  "version": "1.5.41",
+  "notes": "Recenzie: vždy sa zmestia na jednu snímku (písmo sa prispôsobí), čo sa nezmestí, ponúkne „Pridať ďalšiu snímku s ostatnými“. Výrazné tlačidlo „Vložiť recenzie“ v prezentácii.",
   "ios": {
-    "version": "1.5.40",
-    "build": 154,
+    "version": "1.5.41",
+    "build": 155,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Casting › Menu podniku: menu sa vygeneruje z webstránky reštaurácie (s AI presnejšie), nová snímka Menu v prezentácii. Do scenára sa dá vložiť časť castingovej prezentácie (recenzie, menu, fotky, text, údaje) – „…“ medzi blokmi › Z castingovej prezentácie."
+    "notes": "Recenzie: vždy sa zmestia na jednu snímku (písmo sa prispôsobí), čo sa nezmestí, ponúkne „Pridať ďalšiu snímku s ostatnými“. Výrazné tlačidlo „Vložiť recenzie“ v prezentácii."
   }
 }

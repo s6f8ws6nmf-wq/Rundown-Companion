@@ -1023,6 +1023,7 @@
     page.append(h('div', { class: 'card cbar' },
       h('div', { class: 'cbar-t' }, h('h3', {}, 'Castingová prezentácia'), h('p', { class: 'note-s' }, 'Snímky 16:9 ako castingové PDF – postavy sa berú z Postáv v scenári (fotka, vek, rola, popis, videá). Farba = farba prezentácií knižnice.')),
       h('div', { class: 'btns' },
+        h('button', { class: 'pri', title: 'Pridá snímku Recenzie a načíta recenzie z Google Máp (alebo skočí na ne)', onclick: presInsertReviews }, ico('plus', 'Vložiť recenzie')),
         h('button', { onclick: () => presPreview() }, ico('eye', 'Náhľad')),
         Host.castingList ? h('button', { title: 'Zoznam všetkých prezentácií vo všetkých knižniciach', onclick: openPresBrowser }, ico('list', 'Prehliadač prezentácií')) : null,
         h('button', { class: 'pri', onclick: presExport }, ico('export', 'PDF do 10 MB'))),
@@ -1125,6 +1126,16 @@
     });
   }
   // after a new presentation: the first „Recenzie“ slide without data gets the reviews of the venue by itself (the user checks the venue name)
+  // výrazné tlačidlo „Vložiť recenzie“ v hornej lište prezentácie: pridá snímku Recenzie (ak chýba) a načíta recenzie z Google Máp
+  function presInsertReviews() {
+    const P = presOf(); let sl = P.slides.find((x) => x.kind === 'reviews');
+    if (!reviewsReady()) { toast('Najprv vložte kľúč pre recenzie (SerpApi alebo Google Places).'); openSettings('cast'); if (!sl) presAdd('reviews'); return; }
+    if (!sl) { presAdd('reviews'); return; }
+    const scroll = () => { const el = document.getElementById('sl-' + sl.id); if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' }); };
+    if (view !== 'pres') go('pres');
+    if (!(sl.reviews && sl.reviews.items && sl.reviews.items.length) && doc.title) presReviewsAuto(sl); else toast('Recenzie sú na snímke „' + (sl.title || 'RECENZIE') + '“ – nižšie ich môžete filtrovať alebo načítať znova.');
+    setTimeout(scroll, 120);
+  }
   async function presReviewsAuto(sl) {
     if (!reviewsReady() || !doc.title) return;
     const P = presOf(); sl = sl || P.slides.find((x) => x.kind === 'reviews' && !(x.reviews && x.reviews.items && x.reviews.items.length)); if (!sl) return;
@@ -1136,10 +1147,11 @@
     price: ['Cena', /cen[aeuy]|drah|lacn|hodnot|platit|ucet|price|expens|cheap|value|bill/], clean: ['Čistota a hygiena', /cist|spin|hygien|smrad|zapach|toalet|zachod|wc|muchy|clean|dirty|smell/], wait: ['Čakanie', /cak|rychl|pomal|dlho|minut|hodin|wait|slow|fast|quick/] };
   function reviewsEditor(sl) {
     const box = h('div', {}), F = { stars: 0, exact: false, from: '', to: '', q: '', topics: new Set() };
-    const draw = () => {
+    const draw = () => { try { draw0(); } catch (e) { box.append(h('p', { class: 'err' }, 'Recenzie sa nepodarilo zobraziť: ' + e.message)); } };
+    const draw0 = () => {
       box.innerHTML = ''; const R = sl.reviews;
       const q = h('input', { value: (R && R.q) || presPlaceQuery(), placeholder: 'Názov podniku a mesto', style: 'width:100%' });
-      const go1 = h('button', { class: 'pri' }, ico('refresh', R ? 'Načítať znova' : 'Načítať z Google Máp'));
+      const go1 = h('button', { class: 'pri' }, ico('refresh', R ? 'Načítať znova' : 'Vložiť recenzie z Google Máp'));
       go1.onclick = async () => { go1.disabled = true; try { const pl = await presReviewsLoad(sl, q.value.trim()); if (pl) { sl.reviews.q = q.value.trim(); pcommit(); toast(`Načítané: ${pl.name}, ${pl.items.length} recenzií.`); } } catch (e) { toast('Recenzie: ' + e.message); } go1.disabled = false; draw(); };
       const ldSort = h('select', { title: 'Ako Google radí recenzie pri načítaní (SerpApi)', onchange: (e) => { revSort = e.target.value; } },
         [['qualityScore', 'Načítať: najrelevantnejšie'], ['newestFirst', 'Načítať: najnovšie'], ['ratingHigh', 'Načítať: najvyššie hodnotenie'], ['ratingLow', 'Načítať: najnižšie hodnotenie']].map(([v, n]) => h('option', { value: v, selected: v === revSort }, n)));
@@ -1175,6 +1187,16 @@
           h('button', { onclick: () => { F.stars = 0; F.exact = false; F.from = F.to = F.q = ''; F.topics.clear(); draw(); } }, 'Zrušiť filter'),
           R.next && R.did && reviewsSrc() === 'serp' ? h('button', { title: 'Použije 1 vyhľadávanie SerpApi', onclick: async (e) => { e.target.disabled = true; try { const r = await serpGet({ engine: 'google_maps_reviews', data_id: R.did, next_page_token: R.next, sort_by: R.sort || 'qualityScore' }); const more = serpRevs(r).filter((n) => !R.items.some((o) => o.text === n.text && o.author === n.author)); R.items.push(...more); R.next = (r.serpapi_pagination && r.serpapi_pagination.next_page_token) || ''; pcommit(); toast(`Pribudlo ${more.length} recenzií.`); } catch (er) { toast('Recenzie: ' + er.message); } draw(); } }, ico('plus', 'Načítať ďalšie z Googlu')) : null));
       box.append(sec);
+      const fit = window.RDPres.reviewsFit(R.items), onN = R.items.filter((x) => x.on !== false && x.text).length;
+      box.append(fit.rest.length
+        ? h('div', { class: 'card', style: 'margin:8px 0;padding:10px;border:2px solid #d98a00' }, h('b', {}, `Na snímku sa vojde ${onN - fit.rest.length} z ${onN} vybraných recenzií.`), h('p', { class: 'note-s' }, `Ďalších ${fit.rest.length} sa nevojde – nezobrazia sa. Presuňte ich na ďalšiu snímku, alebo ich na tejto vypnite.`),
+          h('button', { class: 'pri', onclick: () => {
+            const P = doc.pres, i = P.slides.indexOf(sl), ns = { id: RD.rid('s'), kind: 'reviews', title: sl.title, text: '', link: '', photos: [], people: [], reviews: { place: R.place, addr: R.addr, url: R.url, rating: R.rating, count: R.count, at: R.at, q: R.q, did: R.did, next: R.next, sort: R.sort, items: fit.rest.map((x) => Object.assign({}, x, { id: RD.rid('r') })) } };
+            for (const x of fit.rest) x.on = false;
+            P.slides.splice(i + 1, 0, ns); pcommit(); go('pres'); toast('Pridaná ďalšia snímka s ostatnými recenziami.');
+            setTimeout(() => { const el = document.getElementById('sl-' + ns.id); if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 80);
+          } }, ico('plus', `Pridať ďalšiu snímku s ostatnými (${fit.rest.length})`)))
+        : h('p', { class: 'note-s' }, onN ? `Všetkých ${onN} vybraných recenzií sa na snímku vojde.` : 'Žiadna recenzia nie je vybraná na snímku.'));
       list.forEach((x) => {
         const k = R.items.indexOf(x);
         const tx = h('textarea', { rows: '3', style: 'width:100%;font:inherit', oninput: (e) => { x.text = e.target.value; pcommit(); } }); tx.value = x.text;
