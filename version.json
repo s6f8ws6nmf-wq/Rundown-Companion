@@ -1,10 +1,10 @@
 {
-  "version": "1.5.43",
-  "notes": "Fotky vo formáte HEIC / HEIF (iPhone) sa dajú nahrávať aj na Macu a vo Windows – automaticky sa prevedú na JPEG.",
+  "version": "1.5.44",
+  "notes": "Cloud namiesto Nextcloudu (typ cloudu v prihlásení), mapa v scéne s výberom bodu, mapa štátu v prezentácii, preklad recenzií, konfigurovateľné hover menu, „Z prezentácie“ pri fotkách, náhľady HEIC a pamäť náhľadov v prehliadači cloudu, zmena šírky bočného panela.",
   "ios": {
-    "version": "1.5.43",
-    "build": 157,
+    "version": "1.5.44",
+    "build": 158,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Fotky vo formáte HEIC / HEIF (iPhone) sa dajú nahrávať aj na Macu a vo Windows – automaticky sa prevedú na JPEG."
+    "notes": "Cloud namiesto Nextcloudu (typ cloudu v prihlásení), mapa v scéne s výberom bodu, mapa štátu v prezentácii, preklad recenzií, konfigurovateľné hover menu, „Z prezentácie“ pri fotkách, náhľady HEIC a pamäť náhľadov v prehliadači cloudu, zmena šírky bočného panela."
   }
 }

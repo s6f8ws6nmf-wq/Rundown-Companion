@@ -1194,3 +1194,12 @@ body.dragcard .ldrop{border-color:var(--acc)}
 .clinks-u{font-size:12px;opacity:.85}
 
 .chipb{padding:3px 10px;font-size:12px;border-radius:999px}.chipb.on{background:var(--acc);color:#fff}
+
+.revrow select,.revrow input{min-width:0;padding:6px 8px;font-size:13px;height:34px}.revrow select{max-width:130px}.revrow input[type=date]{width:128px}.revrow .ib{flex:none}
+
+#sideGrip{flex:none;width:6px;margin-left:-3px;margin-right:-3px;cursor:col-resize;position:relative;z-index:6;background:transparent}#sideGrip:hover,#sideGrip.drag{background:var(--acc-s,rgba(90,90,220,.25))}
+@media (max-width:760px){#sideGrip{display:none}}
+
+@media (max-width:900px){#sideGrip{display:none}}body.noside #sideGrip{display:none}
+
+.bmap{display:block;width:100%;max-width:190px;margin-top:6px;border-radius:6px;border:1px solid rgba(0,0,0,.15);cursor:pointer}

@@ -174,6 +174,7 @@
     for (const k of ['text', 'notes']) b[k] = S(x[k]);
     b.cams = strs(x.cams); b.sound = strs(x.sound); b.camCount = Math.max(0, Math.min(20, Number(x.camCount) || 0));
     b.media = arr(x.media).map(normMedia).filter(Boolean);
+    { const mp = x.map; b.map = mp && typeof mp.img === 'string' && /^data:image\//.test(mp.img) && mp.img.length < 900000 ? { lat: Number(mp.lat) || 0, lon: Number(mp.lon) || 0, zoom: Math.max(3, Math.min(18, Number(mp.zoom) || 16)), addr: S(mp.addr, 300), img: mp.img } : undefined; if (!b.map) delete b.map; }
     if (type === 'split') b.crews = arr(x.crews).filter((c) => c && c.id).map((c) => ({ id: S(c.id, 4).toUpperCase(), who: S(c.who, 400), name: S(c.name, 60) }));
     if (type === 'split' && !b.crews.length) b.crews = [{ id: 'A', who: '' }, { id: 'B', who: '' }];
     if (type === 'tmz') b.tmz = { source: S((x.tmz || {}).source, 2000), dur: S((x.tmz || {}).dur, 20) };
@@ -218,9 +219,9 @@
       grid: Array.isArray(sl.grid) ? sl.grid.filter((t) => t && typeof t === 'object').slice(0, 10).map((t) => { const q = (v, a, b) => Math.min(b, Math.max(a, Math.round(Number(v)) || a)); return { id: S(t.id, 64) || rid('g'), c: q(t.c, 0, 4), r: q(t.r, 0, 1), w: q(t.w, 1, 5), h: q(t.h, 1, 2), t: t.t === 'text' ? 'text' : 'photo', m: t.t === 'text' ? null : normMedia(t.m), text: S(t.text, 3000) }; }) : undefined,
       reviews: sl.reviews && typeof sl.reviews === 'object' ? { place: S(sl.reviews.place, 200), addr: S(sl.reviews.addr, 300), url: S(sl.reviews.url, 1000), rating: Math.max(0, Math.min(5, Number(sl.reviews.rating) || 0)), count: Math.max(0, Math.round(Number(sl.reviews.count) || 0)), at: Number(sl.reviews.at) || 0,
         cont: !!sl.reviews.cont, did: S(sl.reviews.did, 200), next: S(sl.reviews.next, 2000), sort: S(sl.reviews.sort, 20),
-        items: arr(sl.reviews.items).filter((r) => r && typeof r === 'object').slice(0, 400).map((r) => ({ id: S(r.id, 64) || rid('r'), author: S(r.author, 100), rating: Math.max(0, Math.min(5, Math.round(Number(r.rating) || 0))), text: S(r.text, 2000), when: S(r.when, 60), on: r.on !== false, src: S(r.src, 24), html: typeof r.html === 'string' && r.html ? cleanHtml(S(r.html, 6000)) : '',
+        items: arr(sl.reviews.items).filter((r) => r && typeof r === 'object').slice(0, 400).map((r) => ({ id: S(r.id, 64) || rid('r'), author: S(r.author, 100), rating: Math.max(0, Math.min(5, Math.round(Number(r.rating) || 0))), text: S(r.text, 2000), when: S(r.when, 60), on: r.on !== false, src: S(r.src, 24), orig: S(r.orig, 6000), tr: S(r.tr, 40), html: typeof r.html === 'string' && r.html ? cleanHtml(S(r.html, 6000)) : '',
           date: /^\d{4}-\d\d-\d\d/.test(S(r.date)) ? S(r.date).slice(0, 10) : '', link: /^https?:\/\//i.test(S(r.link)) ? S(r.link, 1500) : '', photo: typeof r.photo === 'string' && /^data:image\//.test(r.photo) && r.photo.length < 600000 ? r.photo : '' })) } : undefined,
-      addr: S(sl.addr, 300), zoom: Math.max(12, Math.min(18, Number(sl.zoom) || 16)), map: typeof sl.map === 'string' && /^data:image\//.test(sl.map) && sl.map.length < 900000 ? sl.map : '' })) };
+      addr: S(sl.addr, 300), zoom: Math.max(12, Math.min(18, Number(sl.zoom) || 16)), map: typeof sl.map === 'string' && /^data:image\//.test(sl.map) && sl.map.length < 900000 ? sl.map : '', map2: typeof sl.map2 === 'string' && /^data:image\//.test(sl.map2) && sl.map2.length < 400000 ? sl.map2 : '' })) };
     // Casting › Podnik: basic facts about the restaurant {m, fields[{id, label, value, note}]} (newer m wins in merge)
     if (x.venue && Array.isArray(x.venue.fields)) p.venue = { m: Number(x.venue.m) || 0, fields: x.venue.fields.filter((o) => o && typeof o === 'object').map((f) => ({ id: S(f.id, 64) || rid('v'), label: S(f.label, 120), value: S(f.value, 400), note: S(f.note, 1000) })) };
     // Casting › Menu podniku: {m, url, place, at, sections[{id, title, items[{id, name, desc, price}]}], links[{title, url}]} (newer m wins in merge)
