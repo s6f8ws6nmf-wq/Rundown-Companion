@@ -2962,11 +2962,11 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
   // HEIC / HEIF (fotky z iPhonu): Safari a iOS ich vedia čítať samy; Electron (Chromium) nie – vtedy sa pred spracovaním prevedú na JPEG knižnicou heic2any (načíta sa až pri prvom takom súbore)
   const isHeic = (f) => /^image\/hei[cf]/i.test(f.type || '') || /\.(heic|heif)$/i.test(f.name || '');
   let heicLib = null, heicQ = Promise.resolve();
-  async function heicToJpeg(file) {
+  async function heicToJpeg(file, tmo) {
     if (!heicLib) heicLib = new Promise((ok, no) => { if (window.heic2any) return ok(window.heic2any); const sc = document.createElement('script'); sc.src = 'vendor/heic2any.min.js'; sc.onload = () => ok(window.heic2any); sc.onerror = () => no(new Error('Prevod HEIC sa nepodarilo načítať.')); document.head.append(sc); });
     const conv = await heicLib;
     const run = heicQ.then(async () => {      // po jednom – prevod je náročný na pamäť
-      const out = await conv({ blob: file, toType: 'image/jpeg', quality: 0.9 });
+      const out = await Promise.race([conv({ blob: file, toType: 'image/jpeg', quality: 0.9 }), new Promise((_, no) => setTimeout(() => no(new Error('prevod trval príliš dlho')), tmo || 45000))]);
       const blob = Array.isArray(out) ? out[0] : out;
       return new File([blob], String(file.name || 'foto').replace(/\.(heic|heif)$/i, '') + '.jpg', { type: 'image/jpeg' });
     });
@@ -3100,9 +3100,11 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       const blob = isHeic(it) ? new File([b64ToBlob(r.base64, it.type || r.type)], it.name, { type: 'image/heic' }) : b64ToBlob(r.base64, it.type || r.type);
       try { return done((await shrink(blob, size)).data); } catch (_) {}
       return '';
-    })();
-    ncThumbs.set(k, p);
-    return p;
+    })().then((v) => v, () => '');
+    const lim = new Promise((ok) => setTimeout(() => ok(''), isHeic(it) ? 70000 : 40000));
+    const pr = Promise.race([p, lim]);
+    ncThumbs.set(k, pr);
+    return pr;
   }
   // a few downloads at a time
   function limiter(n) { let act = 0; const q = []; const next = () => { if (act >= n || !q.length) return; act++; const [fn, res, rej] = q.shift(); fn().then(res, rej).finally(() => { act--; next(); }); }; return (fn) => new Promise((res, rej) => { q.push([fn, res, rej]); next(); }); }
@@ -3350,7 +3352,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
         const cell = h('div', { class: 'nc-it' + (it.folder ? ' dir' : img ? ' img' : ' file'), title: it.path || it.name });
         const pic = h('div', { class: 'nc-pic' }, it.folder ? ico('folder') : img ? h('span', { class: 'ld' }) : ico(/\.(mp4|mov|m4v|mxf|avi)$/i.test(it.name) ? 'film' : 'doc'));
         cell.append(pic, h('div', { class: 'nc-n' }, it.name));
-        if (img) { cell._load = () => ncLimit(() => ncPreview(it, 320)).then((src) => { pic.innerHTML = ''; if (src) pic.append(h('img', { src })); else pic.append(ico('photo')); icons(pic); }); io.observe(cell); }
+        if (img) { cell._load = () => ncLimit(() => ncPreview(it, 320)).then((src) => { pic.innerHTML = ''; if (src) pic.append(h('img', { src })); else { pic.append(ico('photo')); if (isHeic(it)) { pic.append(h('div', { class: 'muted', style: 'font-size:10px;margin-top:2px' }, 'HEIC – bez náhľadu')); pic.title = 'Náhľad HEIC sa nepodarilo vytvoriť, fotku možno aj tak pridať.'; } } icons(pic); }); io.observe(cell); }
         cell.addEventListener('click', (e) => {
           if (it.folder && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.target.closest('.nc-chk')) { load(it.path); return; }
           if (opts.pickOne) { sel.clear(); grid.querySelectorAll('.nc-it.on').forEach((x) => x.classList.remove('on')); }
