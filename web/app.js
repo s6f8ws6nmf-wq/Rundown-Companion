@@ -14,7 +14,7 @@
     envelope: 'M3 6h18v12H3zM3 7l9 6.5L21 7', cloud: 'M7 18h10a4 4 0 00.5-8 6 6 0 00-11.5 1.5A3.5 3.5 0 007 18z', user: 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21a8 8 0 0116 0', doc: 'M6 3h9l4 4v14H6zM14 3v5h5',
     home: 'M3 11l9-7 9 7M5 9.5V20h14V9.5M10 20v-6h4v6', arcppl: 'M3 4h18v4H3zM5 8v12h14V8M12 10.2a1.7 1.7 0 110 3.4 1.7 1.7 0 010-3.4zM8.7 18a3.3 3.3 0 016.6 0', arcscen: 'M3 4h18v4H3zM5 8v12h14V8M9 11.5h6M9 14.5h6M9 17.5h4', arcdisp: 'M3 4h18v4H3zM5 8v12h14V8M8.2 17.3a1.2 1.2 0 102.4 0 1.2 1.2 0 10-2.4 0M13.4 11.3a1.2 1.2 0 102.4 0 1.2 1.2 0 10-2.4 0M9.4 16.1v-.6a2 2 0 012-2h1.4a2 2 0 002-2',
     refresh: 'M20 11a8 8 0 10-2.3 5.7M20 4v7h-7', move: 'M4 7h9l2 2h5v10H4zM10 14h6M13 11l3 3-3 3',
-    tidy: 'M20 4l-7.5 7.5M9.5 11.5l3 3M4 20c.5-4.5 2.5-7.5 5.5-8.5l3 3c-1 3-4 5-8.5 5.5zM7 17.5l-1.5 1.5', left: 'M15 6l-6 6 6 6', right: 'M9 6l6 6-6 6', search: 'M10.5 4a6.5 6.5 0 110 13 6.5 6.5 0 010-13zM20 20l-4.8-4.8', film: 'M4 5h16v14H4zM8 5v14M16 5v14M4 9h4M4 15h4M16 9h4M16 15h4', more: 'M5 12h.01M12 12h.01M19 12h.01', open: 'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6', folder: 'M3 6h6l2 2h10v11H3z', clock: 'M12 21a9 9 0 100-18 9 9 0 000 18zM12 7v5l3 2', edit: 'M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4',
+    globe: 'M12 21a9 9 0 100-18 9 9 0 000 18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18', tidy: 'M20 4l-7.5 7.5M9.5 11.5l3 3M4 20c.5-4.5 2.5-7.5 5.5-8.5l3 3c-1 3-4 5-8.5 5.5zM7 17.5l-1.5 1.5', left: 'M15 6l-6 6 6 6', right: 'M9 6l6 6-6 6', search: 'M10.5 4a6.5 6.5 0 110 13 6.5 6.5 0 010-13zM20 20l-4.8-4.8', film: 'M4 5h16v14H4zM8 5v14M16 5v14M4 9h4M4 15h4M16 9h4M16 15h4', more: 'M5 12h.01M12 12h.01M19 12h.01', open: 'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6', folder: 'M3 6h6l2 2h10v11H3z', clock: 'M12 21a9 9 0 100-18 9 9 0 000 18zM12 7v5l3 2', edit: 'M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4',
     calendar: 'M4 6h16v14H4zM4 10h16M8 3v5M16 3v5', import: 'M12 15V3M7 10l5 5 5-5M5 15v4h14v-4', archive: 'M3 5h18v4H3zM5 9v10h14V9M10 13h4',
   };
   const svg = (n) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${P[n] || ''}"/></svg>`;
@@ -975,6 +975,10 @@
     return j;
   }
   // SerpApi (Google Maps): 1 search = the places, 1 search more = the reviews of the chosen one (loaded only when it is chosen, to save the free searches)
+  let revSort = 'qualityScore';      // ako SerpApi radí pri načítaní: qualityScore | newestFirst | ratingHigh | ratingLow
+  const serpRevs = (r) => (r.reviews || []).map((v) => ({ id: RD.rid('r'), author: (v.user && v.user.name) || '', rating: Number(v.rating) || 0,
+    text: String((v.extracted_snippet && (v.extracted_snippet.original || v.extracted_snippet.translated)) || v.snippet || '').trim(), when: v.date || '', on: true,
+    date: String(v.iso_date || '').slice(0, 10), link: v.link || '', photo: '' })).filter((x) => x.text);
   async function serpSearch(query) {
     if (!serpKey()) throw new Error('Chýba SerpApi kľúč (Nastavenia › Casting).');
     const j = await serpGet({ engine: 'google_maps', type: 'search', q: query });
@@ -983,10 +987,9 @@
       const did = p.data_id || '';
       return { name: p.title || '', addr: p.address || '', rating: Number(p.rating) || 0, count: Number(p.reviews) || 0, url: p.link || (p.place_id ? 'https://www.google.com/maps/place/?q=place_id:' + p.place_id : ''), items: [],
         load: did ? async () => {
-          const r = await serpGet({ engine: 'google_maps_reviews', data_id: did, sort_by: 'qualityScore' });
+          const r = await serpGet({ engine: 'google_maps_reviews', data_id: did, sort_by: revSort });
           const pi = r.place_info || {};
-          return { items: (r.reviews || []).map((v) => ({ id: RD.rid('r'), author: (v.user && v.user.name) || '', rating: Number(v.rating) || 0,
-            text: String((v.extracted_snippet && (v.extracted_snippet.original || v.extracted_snippet.translated)) || v.snippet || '').trim(), when: v.date || '', on: true })).filter((x) => x.text),
+          return { items: serpRevs(r), did, next: (r.serpapi_pagination && r.serpapi_pagination.next_page_token) || '',
             rating: Number(pi.rating) || 0, count: Number(pi.reviews) || 0 };
         } : null };
     });
@@ -1003,14 +1006,15 @@
     }
     return (j.places || []).map((p) => ({ name: (p.displayName && p.displayName.text) || '', addr: p.formattedAddress || '', rating: p.rating || 0, count: p.userRatingCount || 0, url: p.googleMapsUri || '',
       items: (p.reviews || []).map((v) => ({ id: RD.rid('r'), author: (v.authorAttribution && v.authorAttribution.displayName) || '', rating: v.rating || 0,
-        text: String((v.text && v.text.text) || (v.originalText && v.originalText.text) || '').trim(), when: v.relativePublishTimeDescription || '', on: true })).filter((x) => x.text) }));
+        text: String((v.text && v.text.text) || (v.originalText && v.originalText.text) || '').trim(), when: v.relativePublishTimeDescription || '', on: true,
+        date: String(v.publishTime || '').slice(0, 10), link: v.googleMapsUri || '', photo: '' })).filter((x) => x.text) }));
   }
   // what to search for: venue name + the address from the title slide (or the base of the call sheet)
   const presPlaceQuery = () => { const t = (doc.pres && doc.pres.slides || []).find((x) => x.kind === 'title'); return [(doc.title || '').replace(/\s*\/\s*/g, ' '), (t && t.addr) || ''].map((x) => x.trim()).filter(Boolean).join(' '); };
   async function presReviewsLoad(sl, query, auto) {
     const found = await reviewsSearch(query);
     if (!found.length) throw new Error(`Nenašiel som „${query}“ v Google Mapách. Skúste doplniť mesto.`);
-    const use = async (pl) => { if (pl.load) { const x = await pl.load(); pl.items = x.items; if (x.rating) pl.rating = x.rating; if (x.count) pl.count = x.count; } sl.reviews = { place: pl.name, addr: pl.addr, url: pl.url, rating: pl.rating, count: pl.count, at: Date.now(), items: pl.items }; if (!sl.title) sl.title = 'RECENZIE'; pcommit(); };
+    const use = async (pl) => { if (pl.load) { const x = await pl.load(); pl.items = x.items; pl.did = x.did; pl.next = x.next; if (x.rating) pl.rating = x.rating; if (x.count) pl.count = x.count; } sl.reviews = { place: pl.name, addr: pl.addr, url: pl.url, rating: pl.rating, count: pl.count, at: Date.now(), items: pl.items, did: pl.did || '', next: pl.next || '', sort: revSort }; if (!sl.title) sl.title = 'RECENZIE'; pcommit(); };
     if (auto || found.length === 1) { await use(found[0]); return found[0]; }
     return new Promise((ok) => {
       const list = h('div', { class: 'ncl' }, found.map((pl) => h('button', { class: 'sv', style: 'display:block;width:100%;text-align:left;margin:4px 0', onclick: async () => { closeDialog(); try { await use(pl); ok(pl); } catch (e) { toast('Recenzie: ' + e.message); ok(null); } } },
@@ -1025,28 +1029,69 @@
     try { const pl = await presReviewsLoad(sl, presPlaceQuery(), true); toast(`Recenzie: ${pl.name} (${pl.addr}) – skontrolujte, či ide o správny podnik.`); if (view === 'pres') render(); }
     catch (e) { toast('Recenzie sa nenačítali: ' + e.message); }
   }
+  const REV_TOPICS = { service: ['Obsluha', /obsluh|servis|cisnik|casnik|personal|barman|vrchn|usmev|ochotn|neochotn|nepriatel|arogant|chovan|pristup|waiter|staff|service/], food: ['Jedlo', /jedl|chut|steak|burger|polievk|predjed|hlavn|dezert|porci|surov|varen|pecen|mias|jedal|food|meal|dish|taste|cold|studen/],
+    drink: ['Nápoje', /napoj|pivo|vino|kava|kavu|koktej|limonad|drink|beer|coffee|cocktail|pit[ie]/], atmo: ['Atmosféra a interiér', /atmosfer|interier|prostred|hudb|zariaden|vyzdob|rozprav|romantic|ambient|ambiance|decor|music|noise|hluk/],
+    price: ['Cena', /cen[aeuy]|drah|lacn|hodnot|platit|ucet|price|expens|cheap|value|bill/], clean: ['Čistota a hygiena', /cist|spin|hygien|smrad|zapach|toalet|zachod|wc|muchy|clean|dirty|smell/], wait: ['Čakanie', /cak|rychl|pomal|dlho|minut|hodin|wait|slow|fast|quick/] };
   function reviewsEditor(sl) {
-    const box = h('div', {});
+    const box = h('div', {}), F = { stars: 0, exact: false, from: '', to: '', q: '', topics: new Set() };
     const draw = () => {
       box.innerHTML = ''; const R = sl.reviews;
       const q = h('input', { value: (R && R.q) || presPlaceQuery(), placeholder: 'Názov podniku a mesto', style: 'width:100%' });
       const go1 = h('button', { class: 'pri' }, ico('refresh', R ? 'Načítať znova' : 'Načítať z Google Máp'));
       go1.onclick = async () => { go1.disabled = true; try { const pl = await presReviewsLoad(sl, q.value.trim()); if (pl) { sl.reviews.q = q.value.trim(); pcommit(); toast(`Načítané: ${pl.name}, ${pl.items.length} recenzií.`); } } catch (e) { toast('Recenzie: ' + e.message); } go1.disabled = false; draw(); };
-      box.append(q, h('div', { class: 'btns' }, go1, h('button', { onclick: () => openSettings('cast') }, 'Kľúč pre recenzie…')),
+      const ldSort = h('select', { title: 'Ako Google radí recenzie pri načítaní (SerpApi)', onchange: (e) => { revSort = e.target.value; } },
+        [['qualityScore', 'Načítať: najrelevantnejšie'], ['newestFirst', 'Načítať: najnovšie'], ['ratingHigh', 'Načítať: najvyššie hodnotenie'], ['ratingLow', 'Načítať: najnižšie hodnotenie']].map(([v, n]) => h('option', { value: v, selected: v === revSort }, n)));
+      box.append(q, h('div', { class: 'btns' }, go1, reviewsSrc() === 'serp' ? ldSort : null, h('button', { onclick: () => openSettings('cast') }, 'Kľúč pre recenzie…')),
         reviewsReady() ? h('p', { class: 'note-s' }, 'Zdroj: ' + (reviewsSrc() === 'serp' ? 'SerpApi' : 'Google Places API') + '.') : h('p', { class: 'note-s' }, 'Najprv vložte kľúč pre recenzie – Google Places alebo SerpApi (Nastavenia › Casting).'));
       if (!R) { icons(box); return; }
       const num = (v, f, mx) => h('input', { type: 'number', value: v, min: '0', max: String(mx), step: f, style: 'width:80px', oninput: (e) => { const n = Number(e.target.value.replace(',', '.')) || 0; if (mx === 5) R.rating = Math.min(5, n); else R.count = Math.round(n); pcommit(); } });
       box.append(h('p', { class: 'note-s' }, `${R.place}${R.addr ? ' – ' + R.addr : ''}`), h('div', { class: 'btns' }, h('label', {}, 'Hodnotenie '), num(R.rating, '0.1', 5), h('label', {}, ' Počet recenzií '), num(R.count, '1', 1e6)));
-      R.items.forEach((x, k) => {
+      // filtre: hviezdičky, dátum, téma (obsluha, jedlo…), text; radenie; „na snímku iba tieto“
+      const sec = h('div', { class: 'card', style: 'margin:8px 0;padding:8px' });
+      const fold = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+      const shown = () => {
+        const q = fold(F.q.trim()), tp = [...F.topics].map((k) => REV_TOPICS[k][1]);
+        return R.items.filter((x) => (!F.stars || (F.exact ? x.rating === F.stars : x.rating >= F.stars)) && (!F.from || (x.date && x.date >= F.from)) && (!F.to || (x.date && x.date <= F.to))
+          && (!q || fold(x.text + ' ' + x.author).includes(q)) && (!tp.length || tp.some((re) => re.test(fold(x.text)))));
+      };
+      const starSel = h('select', { onchange: (e) => { const v = e.target.value; F.exact = v.startsWith('=');  F.stars = Number(v.replace('=', '')) || 0; draw(); } },
+        [['0', 'Všetky hviezdičky'], ['5', '5 ★ a viac'], ['4', '4 ★ a viac'], ['3', '3 ★ a viac'], ['2', '2 ★ a viac'], ['=5', 'iba 5 ★'], ['=4', 'iba 4 ★'], ['=3', 'iba 3 ★'], ['=2', 'iba 2 ★'], ['=1', 'iba 1 ★']].map(([v, n]) => h('option', { value: v, selected: v === ((F.exact ? '=' : '') + F.stars) || (!F.stars && v === '0') }, n)));
+      const dFrom = h('input', { type: 'date', value: F.from, onchange: (e) => { F.from = e.target.value; draw(); } }), dTo = h('input', { type: 'date', value: F.to, onchange: (e) => { F.to = e.target.value; draw(); } });
+      const txt = h('input', { type: 'search', value: F.q, placeholder: 'Hľadať v texte (napr. steak, čašník)', style: 'min-width:180px;flex:1' });
+      txt.addEventListener('change', () => { F.q = txt.value; draw(); });
+      const sortSel = h('select', { title: 'Zoradí recenzie (poradie sa uloží)', onchange: (e) => {
+        const v = e.target.value; if (!v) return; const key = (x) => x.date || '';
+        R.items.sort(v === 'new' ? (a2, b2) => key(b2).localeCompare(key(a2)) : v === 'old' ? (a2, b2) => key(a2).localeCompare(key(b2)) : v === 'hi' ? (a2, b2) => b2.rating - a2.rating : (a2, b2) => a2.rating - b2.rating);
+        pcommit(); draw(); } },
+        [['', 'Zoradiť…'], ['new', 'Najnovšie'], ['old', 'Najstaršie'], ['hi', 'Najvyššie hodnotenie'], ['lo', 'Najnižšie hodnotenie']].map(([v, n]) => h('option', { value: v }, n)));
+      const chips = h('div', { class: 'btns', style: 'flex-wrap:wrap' }, Object.entries(REV_TOPICS).map(([k, [n]]) => h('button', { class: 'chipb' + (F.topics.has(k) ? ' on' : ''), title: 'Recenzie, ktoré spomínajú: ' + n.toLowerCase(), onclick: () => { if (F.topics.has(k)) F.topics.delete(k); else F.topics.add(k); draw(); } }, n)));
+      const list = shown();
+      sec.append(h('div', { class: 'btns', style: 'flex-wrap:wrap;align-items:center' }, starSel, h('label', {}, 'od '), dFrom, h('label', {}, ' do '), dTo, txt, sortSel), chips,
+        h('div', { class: 'btns', style: 'align-items:center' }, h('span', { class: 'note-s' }, `Zobrazené ${list.length} z ${R.items.length}; na snímke ${R.items.filter((x) => x.on !== false && x.text).length}.`),
+          h('button', { title: 'Na snímke ostanú iba recenzie, ktoré spĺňajú filter', onclick: () => { const ids = new Set(list.map((x) => x.id)); for (const x of R.items) x.on = ids.has(x.id); pcommit(); draw(); } }, ico('check', 'Na snímku iba tieto')),
+          h('button', { onclick: () => { for (const x of list) x.on = true; pcommit(); draw(); } }, 'Pridať tieto na snímku'),
+          h('button', { onclick: () => { F.stars = 0; F.exact = false; F.from = F.to = F.q = ''; F.topics.clear(); draw(); } }, 'Zrušiť filter'),
+          R.next && R.did && reviewsSrc() === 'serp' ? h('button', { title: 'Použije 1 vyhľadávanie SerpApi', onclick: async (e) => { e.target.disabled = true; try { const r = await serpGet({ engine: 'google_maps_reviews', data_id: R.did, next_page_token: R.next, sort_by: R.sort || 'qualityScore' }); const more = serpRevs(r).filter((n) => !R.items.some((o) => o.text === n.text && o.author === n.author)); R.items.push(...more); R.next = (r.serpapi_pagination && r.serpapi_pagination.next_page_token) || ''; pcommit(); toast(`Pribudlo ${more.length} recenzií.`); } catch (er) { toast('Recenzie: ' + er.message); } draw(); } }, ico('plus', 'Načítať ďalšie z Googlu')) : null));
+      box.append(sec);
+      list.forEach((x) => {
+        const k = R.items.indexOf(x);
         const tx = h('textarea', { rows: '3', style: 'width:100%;font:inherit', oninput: (e) => { x.text = e.target.value; pcommit(); } }); tx.value = x.text;
         const st = h('select', { onchange: (e) => { x.rating = Number(e.target.value); pcommit(); } }, [5, 4, 3, 2, 1, 0].map((n) => h('option', { value: n, selected: n === x.rating }, n ? '★'.repeat(n) : 'bez hviezdičiek')));
+        const ph = h('input', { type: 'file', accept: 'image/*', hidden: true, onchange: async () => { const f = ph.files[0]; ph.value = ''; if (!f) return; try { x.photo = (await shrink(f, 500)).data; pcommit(); draw(); } catch (er) { toast(er.message); } } });
         box.append(h('div', { class: 'card', style: 'margin:6px 0;padding:8px' },
-          h('div', { class: 'btns' }, h('label', { class: 'chk', title: 'Zobraziť na snímke' }, h('input', { type: 'checkbox', checked: x.on !== false, onchange: (e) => { x.on = e.target.checked; pcommit(); } }), ' Na snímke'),
+          h('div', { class: 'btns', style: 'flex-wrap:wrap;align-items:center' }, h('label', { class: 'chk', title: 'Zobraziť na snímke' }, h('input', { type: 'checkbox', checked: x.on !== false, onchange: (e) => { x.on = e.target.checked; pcommit(); draw(); } }), ' Na snímke'),
             h('input', { value: x.author, placeholder: 'Meno', style: 'width:160px', oninput: (e) => { x.author = e.target.value; pcommit(); } }), st,
             h('input', { value: x.when, placeholder: 'pred rokom', style: 'width:110px', oninput: (e) => { x.when = e.target.value; pcommit(); } }),
-            h('button', { class: 'ib', title: 'Odstrániť recenziu', onclick: () => { R.items.splice(k, 1); pcommit(); draw(); } }, ico('trash'))), tx));
+            h('input', { type: 'date', value: x.date || '', title: 'Dátum recenzie (podľa neho sa filtruje)', onchange: (e) => { x.date = e.target.value; pcommit(); } }),
+            h('button', { class: 'ib', title: 'Odstrániť recenziu', onclick: () => { R.items.splice(k, 1); pcommit(); draw(); } }, ico('trash'))), tx,
+          h('div', { class: 'btns', style: 'flex-wrap:wrap;align-items:center' }, ph,
+            x.photo ? h('img', { src: x.photo, style: 'height:44px;border-radius:4px' }) : null,
+            h('button', { onclick: () => ph.click() }, ico('photo', x.photo ? 'Zmeniť fotku' : 'Pridať fotku')),
+            x.photo ? h('button', { class: 'ib', title: 'Odstrániť fotku', onclick: () => { x.photo = ''; pcommit(); draw(); } }, ico('x')) : null,
+            h('input', { value: x.link || '', placeholder: 'Odkaz na pôvodnú recenziu (https://…)', style: 'flex:1;min-width:180px', oninput: (e) => { x.link = e.target.value.trim(); pcommit(); } }),
+            h('button', { class: 'ib', title: 'Zobraziť pôvodnú recenziu na webe (na snímke je to zemeguľa)', disabled: x.link ? null : true, onclick: () => Host.openUrl({ url: x.link }) }, ico('globe')))));
       });
-      box.append(h('div', { class: 'btns' }, h('button', { onclick: () => { R.items.push({ id: RD.rid('r'), author: '', rating: 5, text: '', when: '', on: true }); pcommit(); draw(); } }, ico('plus', 'Pridať recenziu ručne'))));
+      box.append(h('div', { class: 'btns' }, h('button', { onclick: () => { R.items.push({ id: RD.rid('r'), author: '', rating: 5, text: '', when: '', on: true, date: '', link: '', photo: '' }); pcommit(); draw(); } }, ico('plus', 'Pridať recenziu ručne'))));
       icons(box);
     };
     draw(); return box;

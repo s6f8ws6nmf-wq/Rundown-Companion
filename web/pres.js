@@ -98,7 +98,7 @@
     if (!r || (!items.length && !r.rating)) return '<div class="in" style="position:absolute;left:24px;top:100px;font-size:15px">Recenzie načítajte v Casting › Prezentácia (tlačidlo „Načítať z Google“).</div>';
     const n = items.length, cols = n > 3 ? 2 : 1, per = Math.ceil(n / cols), cw = cols === 2 ? 480 : 760;
     const fs = n > 6 ? 14 : n > 4 ? 16 : 19, clamp = n > 6 ? 5 : n > 4 ? 6 : n > 2 ? 7 : 9;
-    const card = (x) => `<div class="rv"><div class="rvh"><div class="rva">${esc((x.author || '?').trim().charAt(0).toUpperCase())}</div><div><div class="rvn">${esc(x.author)}</div><div class="rvm">${x.rating ? stars(x.rating, 15) : ''}${x.when ? `<span>${esc(x.when)}</span>` : ''}</div></div></div><div class="rvt" style="font-size:${fs}px;-webkit-line-clamp:${clamp}">${esc(x.text)}</div></div>`;
+    const card = (x) => `<div class="rv"><div class="rvh"><div class="rva">${esc((x.author || '?').trim().charAt(0).toUpperCase())}</div><div><div class="rvn">${esc(x.author)}</div><div class="rvm">${x.rating ? stars(x.rating, 15) : ''}${x.when ? `<span>${esc(x.when)}</span>` : ''}</div></div></div><div class="rvt" style="font-size:${fs}px;-webkit-line-clamp:${clamp}">${esc(x.text)}</div>${x.photo ? `<img class="rvf" src="${x.photo}">` : ''}${x.link ? `<a class="rvl" href="${esc(x.link)}" title="Pôvodná recenzia na webe"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg></a>` : ''}</div>`;
     const col = (a) => `<div class="rvc" style="width:${cw}px">${a.map(card).join('')}</div>`;
     const badge = r.rating ? `<div class="rvb"><div class="rvr">${String(Math.round(r.rating * 10) / 10).replace('.', ',')}</div>${stars(r.rating, 26)}<div class="rvk">${r.count ? esc(r.count + ' recenzií') : ''}</div>${r.place ? `<div class="rvp">${esc(r.place)}</div>` : ''}<div class="rvg">Google Mapy</div></div>` : '';
     return `<div class="rvw">${badge}<div class="rvs">${col(items.slice(0, per))}${cols === 2 ? col(items.slice(per)) : ''}</div></div>${r.url ? `<a class="all" style="padding-left:26px" href="${esc(r.url)}">${TL('VŠETKY RECENZIE')}</a>` : ''}`;
@@ -173,7 +173,7 @@ body{font-family:Helvetica,Arial,'Liberation Sans',sans-serif;color:#222;-webkit
 .rvr{font:bold 64px/1 Helvetica,Arial,sans-serif;color:#222}.rvk{font-size:15px;color:#555;margin-top:6px}.rvp{font-size:13px;color:#333;margin-top:10px;font-weight:bold}.rvg{font-size:11px;color:#888;margin-top:4px}
 .stars{display:inline-flex;gap:1px;vertical-align:middle}.stars svg{display:block}
 .rvs{flex:1;display:flex;gap:16px}.rvc{display:flex;flex-direction:column;gap:16px}
-.rv{background:#fff;border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,.18);padding:16px 18px}
+.rv{position:relative;background:#fff;border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,.18);padding:16px 18px}.rvf{display:block;max-height:90px;max-width:100%;border-radius:6px;margin-top:8px}.rvl{position:absolute;right:10px;top:10px;color:#4a6fa5;display:inline-flex}
 .rvh{display:flex;gap:10px;align-items:center;margin-bottom:6px}.rva{flex:none;width:34px;height:34px;border-radius:50%;background:${C};color:#fff;font:bold 17px/34px Helvetica,Arial,sans-serif;text-align:center}
 .rvn{font-weight:bold;font-size:16px;color:#222}.rvm{display:flex;gap:8px;align-items:center;font-size:13px;color:#666}
 .rvt{color:#333;line-height:1.38;display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden}

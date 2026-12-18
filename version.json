@@ -1,10 +1,10 @@
 {
-  "version": "1.5.38",
-  "notes": "Scenár lite sa už neukladá ako scenár – výsledok je iba náhľad a export PDF.",
+  "version": "1.5.39",
+  "notes": "Recenzie (Casting › Prezentácia): filtre podľa hviezdičiek, dátumu, témy (obsluha, jedlo, nápoje, atmosféra, cena, čistota, čakanie) a textu, radenie, fotka k recenzii a tlačidlo so zemeguľou na pôvodnú recenziu; načítanie ďalších z Googlu.",
   "ios": {
-    "version": "1.5.38",
-    "build": 152,
+    "version": "1.5.39",
+    "build": 153,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Scenár lite sa už neukladá ako scenár – výsledok je iba náhľad a export PDF."
+    "notes": "Recenzie (Casting › Prezentácia): filtre podľa hviezdičiek, dátumu, témy (obsluha, jedlo, nápoje, atmosféra, cena, čistota, čakanie) a textu, radenie, fotka k recenzii a tlačidlo so zemeguľou na pôvodnú recenziu; načítanie ďalších z Googlu."
   }
 }

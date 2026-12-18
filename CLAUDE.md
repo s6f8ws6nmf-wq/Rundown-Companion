@@ -340,3 +340,5 @@ macOS 11.7 Big Sur → Electron 32.3.3. iPhone/iPad iOS 16+, sideload cez Sidelo
 - 1.5.37: Scenár lite (`openLite`) skracuje iba `b.text` scény; `b.note`, ciele, kamery, účinkujúci a polia ostávajú nedotknuté; Koncept sa do lite kópie nekopíruje.
 
 - 1.5.38: Scenár lite sa neukladá ako .rundown/scenár, iba náhľad + PDF export.
+
+- 1.5.39: Recenzie – položka má `date` (ISO), `link` (pôvodná recenzia; zemeguľa `.rvl` na snímke), `photo`; R.did/next/sort pre „Načítať ďalšie“ (SerpApi next_page_token). Filtre v `reviewsEditor` (hviezdy, dátum, `REV_TOPICS` kľúčové slová, text), „Na snímku iba tieto“. Testované s falošnou odpoveďou SerpApi, nie so skutočnou.

@@ -1192,3 +1192,5 @@ body.dragcard .ldrop{border-color:var(--acc)}
 .clinks-f{flex:1;display:flex;flex-direction:column;gap:4px;min-width:0}
 .clinks-f input{width:100%}
 .clinks-u{font-size:12px;opacity:.85}
+
+.chipb{padding:3px 10px;font-size:12px;border-radius:999px}.chipb.on{background:var(--acc);color:#fff}
