@@ -95,7 +95,7 @@
   const stars = (n, sz) => { const k = Math.round(n * 2) / 2; let o = ''; for (let i = 1; i <= 5; i++) { const f = k >= i ? 1 : k >= i - 0.5 ? 0.5 : 0; o += `<svg viewBox="0 0 24 24" width="${sz}" height="${sz}"><defs><linearGradient id="g${i}_${f}"><stop offset="${f * 100}%" stop-color="#F5B301"/><stop offset="${f * 100}%" stop-color="#D0D3D9"/></linearGradient></defs><path d="M12 2l3.1 6.6 7.2.9-5.3 5 1.4 7.1L12 18l-6.4 3.6L7 14.5 1.7 9.5l7.2-.9z" fill="url(#g${i}_${f})"/></svg>`; } return `<span class="stars">${o}</span>`; };
   // koľko recenzií sa vojde na jednu snímku (odhad výšky podľa dĺžky textu): najväčšie písmo, pri ktorom sa vojdú všetky; inak sa vojde, čo sa dá, a zvyšok je „rest“
   function reviewsFit(all) {
-    const items = (all || []).filter((x) => x.on !== false && x.text), AV = 560, GAP = 16;
+    const items = (all || []).filter((x) => x.on !== false && x.text), AV = 560, GAP = 16;      // pri 1 stĺpci je text široký 760 px, pri 2 po 480 px (vedľa odznaku s hodnotením)
     const hOf = (x, fs, cw, clamp) => { const per = Math.max(10, Math.floor((cw - 36) / (fs * 0.52))); const lines = Math.min(clamp, Math.max(1, Math.ceil(String(x.text).length / per))); return 32 + 34 + 6 + lines * fs * 1.38 + (x.photo ? 98 : 0); };
     const fill = (fs, cols) => {
       const cw = cols === 2 ? 480 : 760, clamp = fs >= 17 ? 9 : 7, out = [[], []]; let c = 0, y = 0;
@@ -113,10 +113,11 @@
     const all = ((r && r.items) || []).filter((x) => x.on !== false && x.text);
     if (!r || (!all.length && !r.rating)) return '<div class="in" style="position:absolute;left:24px;top:100px;font-size:15px">Recenzie načítajte v Casting › Prezentácia (tlačidlo „Načítať z Google“).</div>';
     const F = reviewsFit(r.items), cols = F.cols, cw = F.cw, fs = F.fs, clamp = F.clamp;
-    const card = (x) => `<div class="rv"><div class="rvh"><div class="rva">${esc((x.author || '?').trim().charAt(0).toUpperCase())}</div><div><div class="rvn">${esc(x.author)}</div><div class="rvm">${x.rating ? stars(x.rating, 15) : ''}${x.when ? `<span>${esc(x.when)}</span>` : ''}</div></div></div><div class="rvt" style="font-size:${fs}px;-webkit-line-clamp:${clamp}">${esc(x.text)}</div>${x.photo ? `<img class="rvf" src="${x.photo}">` : ''}${x.link ? `<a class="rvl" href="${esc(x.link)}" title="Pôvodná recenzia na webe"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg></a>` : ''}</div>`;
+    const card = (x) => `<div class="rv"><div class="rvh"><div class="rva">${esc((x.author || '?').trim().charAt(0).toUpperCase())}</div><div><div class="rvn">${esc(x.author)}</div><div class="rvm">${x.rating ? stars(x.rating, 15) : ''}${x.when ? `<span>${esc(x.when)}</span>` : ''}${x.src && x.src !== 'Google' ? `<span class="rvsrc">${esc(x.src)}</span>` : ''}</div></div></div><div class="rvt" style="font-size:${fs}px;-webkit-line-clamp:${clamp}">${x.html ? rich(x.html) : esc(x.text)}</div>${x.photo ? `<img class="rvf" src="${x.photo}">` : ''}${x.link ? `<a class="rvl" href="${esc(x.link)}" title="Pôvodná recenzia na webe"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg></a>` : ''}</div>`;
     const col = (a) => `<div class="rvc" style="width:${cw}px">${a.map(card).join('')}</div>`;
-    const badge = r.rating ? `<div class="rvb"><div class="rvr">${String(Math.round(r.rating * 10) / 10).replace('.', ',')}</div>${stars(r.rating, 26)}<div class="rvk">${r.count ? esc(r.count + ' recenzií') : ''}</div>${r.place ? `<div class="rvp">${esc(r.place)}</div>` : ''}<div class="rvg">Google Mapy</div></div>` : '';
-    return `<div class="rvw">${badge}<div class="rvs">${col(F.out[0])}${cols === 2 ? col(F.out[1]) : ''}</div></div>${r.url ? `<a class="all" style="padding-left:26px" href="${esc(r.url)}">${TL('VŠETKY RECENZIE')}</a>` : ''}`;
+    const globe = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg>';
+    const badge = r.rating && !r.cont ? `<div class="rvb"><div class="rvr">${String(Math.round(r.rating * 10) / 10).replace('.', ',')}</div>${stars(r.rating, 26)}<div class="rvk">${r.count ? esc(r.count + ' recenzií') : ''}</div>${r.place ? `<div class="rvp">${esc(r.place)}</div>` : ''}<div class="rvg">Google Mapy</div>${r.url ? `<a class="rvall" href="${esc(r.url)}">${globe}<span>${TL('VŠETKY RECENZIE')}</span></a>` : ''}</div>` : '';
+    return `<div class="rvw">${badge}<div class="rvs">${col(F.out[0])}${cols === 2 ? col(F.out[1]) : ''}</div></div>`;
   }
   function html(p, opts) {
     opts = opts || {}; curTL = (p && p.tl) || {};
@@ -195,7 +196,7 @@ body{font-family:Helvetica,Arial,'Liberation Sans',sans-serif;color:#222;-webkit
 .grid{position:relative}.ph{position:absolute;overflow:hidden;background:#bbb}.ph img{width:100%;height:100%;object-fit:cover;display:block}.ph.tx{background:#fff;display:flex;align-items:center}.ph.tx .tt{padding:14px 18px;font:20px/1.35 Helvetica,Arial,sans-serif;color:#222;width:100%}
 .gal{position:absolute;left:24px;top:86px}
 .rvw{position:absolute;left:24px;top:96px;right:24px;display:flex;gap:28px;align-items:flex-start}
-.rvb{flex:none;width:210px;background:#fff;border-radius:10px;box-shadow:0 2px 8px rgba(0,0,0,.18);padding:18px 14px;text-align:center}
+.rvall{display:inline-flex;gap:6px;align-items:center;margin-top:14px;padding:7px 12px;border-radius:999px;border:1px solid #cfd3da;color:#333;font-size:12px;font-weight:bold;text-decoration:none;text-transform:uppercase}.rvsrc{background:#eef1f6;border-radius:999px;padding:1px 8px;font-size:11px;color:#445}.rvb{flex:none;width:210px;background:#fff;border-radius:10px;box-shadow:0 2px 8px rgba(0,0,0,.18);padding:18px 14px;text-align:center}
 .rvr{font:bold 64px/1 Helvetica,Arial,sans-serif;color:#222}.rvk{font-size:15px;color:#555;margin-top:6px}.rvp{font-size:13px;color:#333;margin-top:10px;font-weight:bold}.rvg{font-size:11px;color:#888;margin-top:4px}
 .stars{display:inline-flex;gap:1px;vertical-align:middle}.stars svg{display:block}
 .rvs{flex:1;display:flex;gap:16px}.rvc{display:flex;flex-direction:column;gap:16px}

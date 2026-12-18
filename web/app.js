@@ -1191,21 +1191,23 @@
       box.append(fit.rest.length
         ? h('div', { class: 'card', style: 'margin:8px 0;padding:10px;border:2px solid #d98a00' }, h('b', {}, `Na snímku sa vojde ${onN - fit.rest.length} z ${onN} vybraných recenzií.`), h('p', { class: 'note-s' }, `Ďalších ${fit.rest.length} sa nevojde – nezobrazia sa. Presuňte ich na ďalšiu snímku, alebo ich na tejto vypnite.`),
           h('button', { class: 'pri', onclick: () => {
-            const P = doc.pres, i = P.slides.indexOf(sl), ns = { id: RD.rid('s'), kind: 'reviews', title: sl.title, text: '', link: '', photos: [], people: [], reviews: { place: R.place, addr: R.addr, url: R.url, rating: R.rating, count: R.count, at: R.at, q: R.q, did: R.did, next: R.next, sort: R.sort, items: fit.rest.map((x) => Object.assign({}, x, { id: RD.rid('r') })) } };
+            const P = doc.pres, i = P.slides.indexOf(sl), ns = { id: RD.rid('s'), kind: 'reviews', title: sl.title, text: '', link: '', photos: [], people: [], reviews: { cont: true, place: R.place, addr: R.addr, url: R.url, rating: R.rating, count: R.count, at: R.at, q: R.q, did: R.did, next: R.next, sort: R.sort, items: fit.rest.map((x) => Object.assign({}, x, { id: RD.rid('r') })) } };
             for (const x of fit.rest) x.on = false;
             P.slides.splice(i + 1, 0, ns); pcommit(); go('pres'); toast('Pridaná ďalšia snímka s ostatnými recenziami.');
             setTimeout(() => { const el = document.getElementById('sl-' + ns.id); if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 80);
           } }, ico('plus', `Pridať ďalšiu snímku s ostatnými (${fit.rest.length})`)))
         : h('p', { class: 'note-s' }, onN ? `Všetkých ${onN} vybraných recenzií sa na snímku vojde.` : 'Žiadna recenzia nie je vybraná na snímku.'));
+      if (!list.length && R.items.length) box.append(h('p', { class: 'note-s' }, 'Filter skrýva všetky recenzie – kliknite „Zrušiť filter“.'));
       list.forEach((x) => {
         const k = R.items.indexOf(x);
-        const tx = h('textarea', { rows: '3', style: 'width:100%;font:inherit', oninput: (e) => { x.text = e.target.value; pcommit(); } }); tx.value = x.text;
+        const tx = rt(x.html || RD.esc(x.text).replace(/\n/g, '<br>'), (v) => { x.html = v; x.text = RD.htmlToText(v).trim(); pcommit(); }, 'Text recenzie – označte slová a použite lištu: tučné, kurzíva, podčiarknuté…', 'box');
         const st = h('select', { onchange: (e) => { x.rating = Number(e.target.value); pcommit(); } }, [5, 4, 3, 2, 1, 0].map((n) => h('option', { value: n, selected: n === x.rating }, n ? '★'.repeat(n) : 'bez hviezdičiek')));
         const ph = h('input', { type: 'file', accept: 'image/*', hidden: true, onchange: async () => { const f = ph.files[0]; ph.value = ''; if (!f) return; try { x.photo = (await shrink(f, 500)).data; pcommit(); draw(); } catch (er) { toast(er.message); } } });
         box.append(h('div', { class: 'card', style: 'margin:6px 0;padding:8px' },
           h('div', { class: 'btns', style: 'flex-wrap:wrap;align-items:center' }, h('label', { class: 'chk', title: 'Zobraziť na snímke' }, h('input', { type: 'checkbox', checked: x.on !== false, onchange: (e) => { x.on = e.target.checked; pcommit(); draw(); } }), ' Na snímke'),
             h('input', { value: x.author, placeholder: 'Meno', style: 'width:160px', oninput: (e) => { x.author = e.target.value; pcommit(); } }), st,
             h('input', { value: x.when, placeholder: 'pred rokom', style: 'width:110px', oninput: (e) => { x.when = e.target.value; pcommit(); } }),
+            h('select', { title: 'Zdroj recenzie', onchange: (e) => { x.src = e.target.value; pcommit(); } }, ['Google', 'Booking.com', 'Tripadvisor', 'Iné'].map((n) => h('option', { value: n, selected: (x.src || 'Google') === n }, n))),
             h('input', { type: 'date', value: x.date || '', title: 'Dátum recenzie (podľa neho sa filtruje)', onchange: (e) => { x.date = e.target.value; pcommit(); } }),
             h('button', { class: 'ib', title: 'Odstrániť recenziu', onclick: () => { R.items.splice(k, 1); pcommit(); draw(); } }, ico('trash'))), tx,
           h('div', { class: 'btns', style: 'flex-wrap:wrap;align-items:center' }, ph,
@@ -1215,7 +1217,8 @@
             h('input', { value: x.link || '', placeholder: 'Odkaz na pôvodnú recenziu (https://…)', style: 'flex:1;min-width:180px', oninput: (e) => { x.link = e.target.value.trim(); pcommit(); } }),
             h('button', { class: 'ib', title: 'Zobraziť pôvodnú recenziu na webe (na snímke je to zemeguľa)', disabled: x.link ? null : true, onclick: () => Host.openUrl({ url: x.link }) }, ico('globe')))));
       });
-      box.append(h('div', { class: 'btns' }, h('button', { onclick: () => { R.items.push({ id: RD.rid('r'), author: '', rating: 5, text: '', when: '', on: true, date: '', link: '', photo: '' }); pcommit(); draw(); } }, ico('plus', 'Pridať recenziu ručne'))));
+      const manualSrc = h('select', { title: 'Odkiaľ recenzia je (zobrazí sa pri nej na snímke)' }, ['Google', 'Booking.com', 'Tripadvisor', 'Iné'].map((n) => h('option', { value: n }, n)));
+      box.append(h('div', { class: 'btns' }, manualSrc, h('button', { onclick: () => { R.items.push({ id: RD.rid('r'), author: '', rating: 5, text: '', when: '', on: true, src: manualSrc.value, date: '', link: '', photo: '' }); pcommit(); draw(); } }, ico('plus', 'Pridať recenziu ručne (aj Booking.com, Tripadvisor)'))));
       icons(box);
     };
     draw(); return box;
@@ -2192,7 +2195,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       const R = sl.reviews, st = (n) => '★'.repeat(n) + '☆'.repeat(Math.max(0, 5 - n));
       title = `${sl.title || 'RECENZIE'}${R.place ? ' – ' + R.place : ''}`;
       text = (R.rating ? `<p><b>${e(String(R.rating).replace('.', ','))} ★</b>${R.count ? ' (' + R.count + ' recenzií na Google Mapách)' : ''}</p>` : '') +
-        (R.items || []).filter((x) => x.on !== false && x.text).map((x) => `<p><b>${st(x.rating)} ${e(x.author)}</b>${x.when || x.date ? ' · ' + e(x.when || x.date) : ''}<br>${e(x.text)}${x.link ? ` <a href="${e(x.link)}">pôvodná recenzia</a>` : ''}</p>`).join('');
+        (R.items || []).filter((x) => x.on !== false && x.text).map((x) => `<p><b>${st(x.rating)} ${e(x.author)}</b>${x.when || x.date ? ' · ' + e(x.when || x.date) : ''}<br>${x.html ? RD.cleanHtml(x.html) : e(x.text)}${x.link ? ` <a href="${e(x.link)}">pôvodná recenzia</a>` : ''}</p>`).join('');
       for (const x of R.items || []) if (x.on !== false && x.photo) media.push({ id: RD.rid('m'), kind: 'photo', url: '', thumb: x.photo, title: x.author || '' });
     } else if (sl.kind === 'menu' && doc.menu) {
       title = `${sl.title || 'MENU'}${doc.menu.place ? ' – ' + doc.menu.place : ''}`;

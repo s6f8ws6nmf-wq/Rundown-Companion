@@ -1,10 +1,10 @@
 {
-  "version": "1.5.41",
-  "notes": "Recenzie: vždy sa zmestia na jednu snímku (písmo sa prispôsobí), čo sa nezmestí, ponúkne „Pridať ďalšiu snímku s ostatnými“. Výrazné tlačidlo „Vložiť recenzie“ v prezentácii.",
+  "version": "1.5.42",
+  "notes": "Recenzie: tlačidlo „Všetky recenzie“ s ikonou pod celkovým hodnotením (na ďalšej snímke už nie je), formátovanie slov v recenzii (tučné, kurzíva, podčiarknuté), zdroj recenzie (Booking.com, Tripadvisor – pridanie ručne).",
   "ios": {
-    "version": "1.5.41",
-    "build": 155,
+    "version": "1.5.42",
+    "build": 156,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Recenzie: vždy sa zmestia na jednu snímku (písmo sa prispôsobí), čo sa nezmestí, ponúkne „Pridať ďalšiu snímku s ostatnými“. Výrazné tlačidlo „Vložiť recenzie“ v prezentácii."
+    "notes": "Recenzie: tlačidlo „Všetky recenzie“ s ikonou pod celkovým hodnotením (na ďalšej snímke už nie je), formátovanie slov v recenzii (tučné, kurzíva, podčiarknuté), zdroj recenzie (Booking.com, Tripadvisor – pridanie ručne)."
   }
 }
