@@ -348,3 +348,5 @@ macOS 11.7 Big Sur → Electron 32.3.3. iPhone/iPad iOS 16+, sideload cez Sidelo
 - 1.5.41: `RDPres.reviewsFit(items)` odhadne, čo sa vojde na jednu snímku Recenzie (výška podľa dĺžky textu, písmo 19→14, 1–2 stĺpce); zvyšok sa nezobrazí a editor ponúkne novú snímku s ostatnými. Tlačidlo „Vložiť recenzie" (`presInsertReviews`). Odhad výšky je približný, nie meraný.
 
 - 1.5.42: recenzia má `html` (bohatý text cez `rt`, `text` ostáva čistý pre filtre/AI), `src` (Google/Booking.com/Tripadvisor/Iné), reviews.cont = pokračovacia snímka bez odznaku a tlačidla `.rvall`.
+
+- 1.5.43: HEIC – `shrink()` pri chybe načítania súboru .heic/.heif použije `web/vendor/heic2any.min.js` (MIT, načíta sa lazy) a prevedie na JPEG; iOS/Safari ich čítajú natívne. Týka sa všetkých ciest cez `shrink`/`fileUrl`. Priame nahrávanie súborov do Nextcloudu (ncUpload) posiela pôvodné bajty bez prevodu.

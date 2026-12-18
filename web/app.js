@@ -2810,9 +2810,19 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     const cb = pickCb; pickCb = null;
     addPhotoFiles(files, pickName, cb);
   });
+  // HEIC / HEIF (fotky z iPhonu): Safari a iOS ich vedia čítať samy; Electron (Chromium) nie – vtedy sa pred spracovaním prevedú na JPEG knižnicou heic2any (načíta sa až pri prvom takom súbore)
+  const isHeic = (f) => /^image\/hei[cf]/i.test(f.type || '') || /\.(heic|heif)$/i.test(f.name || '');
+  let heicLib = null;
+  async function heicToJpeg(file) {
+    if (!heicLib) heicLib = new Promise((ok, no) => { if (window.heic2any) return ok(window.heic2any); const sc = document.createElement('script'); sc.src = 'vendor/heic2any.min.js'; sc.onload = () => ok(window.heic2any); sc.onerror = () => no(new Error('Prevod HEIC sa nepodarilo načítať.')); document.head.append(sc); });
+    const conv = await heicLib;
+    const out = await conv({ blob: file, toType: 'image/jpeg', quality: 0.9 });
+    const blob = Array.isArray(out) ? out[0] : out;
+    return new File([blob], String(file.name || 'foto').replace(/\.(heic|heif)$/i, '') + '.jpg', { type: 'image/jpeg' });
+  }
   function shrink(file, max) {
-    return new Promise((resolve, reject) => {
-      const url = URL.createObjectURL(file);
+    const load = (f) => new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(f);
       const img = new Image();
       img.onload = () => {
         const s = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
@@ -2821,9 +2831,10 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
         URL.revokeObjectURL(url);
         resolve({ data: c.toDataURL('image/jpeg', 0.8), w: c.width, hgt: c.height });
       };
-      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('neznámy formát (HEIC skúste previesť na JPG)')); };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('neznámy formát obrázka')); };
       img.src = url;
     });
+    return load(file).catch(async (e) => { if (!isHeic(file)) throw e; try { return await load(await heicToJpeg(file)); } catch (e2) { throw new Error('HEIC sa nepodarilo previesť: ' + e2.message); } });
   }
   // ---------- Nextcloud ----------
   // 1) account (recommended): server + user name + password (app password), remembered on this device (encrypted on the Mac)
@@ -4254,7 +4265,8 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       img.src = src;
     });
   }
-  const fileUrl = (f) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(new Error('Súbor sa nedá prečítať.')); r.readAsDataURL(f); });
+  const fileUrl = async (f) => { if (isHeic(f)) { try { f = await heicToJpeg(f); } catch (_) {} } return fileUrlRaw(f); };
+  const fileUrlRaw = (f) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(new Error('Súbor sa nedá prečítať.')); r.readAsDataURL(f); });
   // library logo: crop it, remember it in the library settings and copy it into all scenarios of the library (null = cancelled)
   const logoFromFile = async (f) => cropLogo(await fileUrl(f), 512);
   async function setLibLogo(nm, data) {
