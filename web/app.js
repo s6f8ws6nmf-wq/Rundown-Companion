@@ -102,7 +102,7 @@
   // a new scenario is written to disk only once it has some content (before, empty „NÁZOV“ scenarios appeared from logo/colour/default changes)
   let noScen = false, pristine = '';
   const SIG_SKIP = new Set(['m', 'logo', 'show', 'color', 'dispoColor', 'presColor', 'nextcloud', 'gone']);
-  const docSig = (p, dispo) => JSON.stringify(p, (k, v) => (SIG_SKIP.has(k) || (k === 'dispo' && !dispo) || ((k === 'pres' || k === 'concept' || k === 'venue') && v && !v.m) ? undefined : v));
+  const docSig = (p, dispo) => JSON.stringify(p, (k, v) => (SIG_SKIP.has(k) || (k === 'dispo' && !dispo) || ((k === 'pres' || k === 'concept' || k === 'venue' || k === 'menu') && v && !v.m) ? undefined : v));
   // without an open scenario the buttons of the top bar stay visible (dimmed) – a click explains why nothing happens
   document.addEventListener('click', (e) => {
     if (!noScen) return; const b = e.target.closest && e.target.closest('#btnCheck, #btnShare, #btnPreview, #btnExport'); if (!b) return;
@@ -240,7 +240,7 @@
   // modules in the top bar: each one has its own menu in the sidebar
   const MODS = [['cast', 'Casting', 'user', 'Casting – postavy, adresár postáv'], ['scen', 'Scenár', 'film', 'Scenár – úvod, postavy, dni a scény'], ['prod', 'Produkcia', 'route', 'Produkcia – dispozície, štáb, lokácie, výpisy']];      // Archív nie je modul – otvára sa v prehliadači knižníc (Archív)
   let mod = (() => { try { const m = localStorage.getItem('rd.mod'); return m && m !== 'arc' ? m : 'scen'; } catch (_) { return 'scen'; } })();
-  const modOf = (v) => v === 'dispo' || v === 'lists' || v === 'noscen' ? 'prod' : v === 'pres' || v === 'presbrowser' || v === 'talent' || v === 'cdir' || v === 'venue' ? 'cast' : v === 'people' && (mod === 'cast' || mod === 'scen') ? mod : v === 'projects' ? mod : 'scen';
+  const modOf = (v) => v === 'dispo' || v === 'lists' || v === 'noscen' ? 'prod' : v === 'pres' || v === 'presbrowser' || v === 'talent' || v === 'cdir' || v === 'venue' || v === 'menu' ? 'cast' : v === 'people' && (mod === 'cast' || mod === 'scen') ? mod : v === 'projects' ? mod : 'scen';
   const keepMod = () => { try { localStorage.setItem('rd.mod', mod); } catch (_) {} };
   function drawMods() {
     const nav = $('mods'); if (!nav) return;
@@ -316,6 +316,7 @@
       if (!noScen) {
         box.append(h('button', { class: 'sv' + (view === 'people' ? ' on' : ''), title: 'Postavy tohto scenára – ukladajú sa do adresára postáv', onclick: () => go('people') }, ico('user', `Postavy (${doc.people.length})`)));
         box.append(h('button', { class: 'sv' + (view === 'venue' ? ' on' : ''), title: 'Základné údaje o podniku – počet miest, zamestnanci, poznámky', onclick: () => go('venue') }, ico('box', 'Údaje o podniku')));
+        box.append(h('button', { class: 'sv' + (view === 'menu' ? ' on' : ''), title: 'Menu podniku – vygeneruje sa automaticky z webstránky reštaurácie', onclick: () => go('menu') }, ico('list', 'Menu podniku')));
         box.append(h('button', { class: 'sv' + (view === 'pres' ? ' on' : ''), title: 'Castingová prezentácia – snímky 16:9, PDF do 10 MB', onclick: () => go('pres') }, ico('photo', 'Prezentácia')));
       }
       const sl = noScen ? [] : presOf().slides;
@@ -755,7 +756,7 @@
       await Host.exportPdf({ html: RDPres.html(d), name: presName() + (lang ? langSuf(lang) : '') + '.pdf', slides: true, maxMB: 10 }); toast('Prezentácia je uložená (PDF do 10 MB).'); }
     catch (e) { toast('Export zlyhal: ' + e.message); }
   }
-  const SL_TITLE = { people: 'POSTAVY', photos: 'FOTOGALÉRIA', info: 'ZÁKLADNÉ ÚDAJE', reviews: 'RECENZIE' };
+  const SL_TITLE = { people: 'POSTAVY', photos: 'FOTOGALÉRIA', info: 'ZÁKLADNÉ ÚDAJE', reviews: 'RECENZIE', menu: 'MENU' };
   // finished presentation (PDF) → one slide per page; every page is cut into its pictures (photos) and its text; all the artifacts (original PDF,
   // pages, cut photos) are saved into the chosen Nextcloud „home folder“, the slides link to them
   async function presImportPdf(fileArg) {
@@ -895,6 +896,107 @@
     setTimeout(() => { const el = document.getElementById('sl-' + sl.id); if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 80);
   }
   // Casting › Podnik: basic facts about the restaurant (label / value / note) – shown on the „Základné údaje“ slide
+  // ---------- Casting › Menu podniku: generuje sa z webstránky reštaurácie (AI, ak je kľúč, inak podľa cien v texte) ----------
+  const MENU_LINK_RE = /(menu|jedaln|jedáln|listok|lístok|jidelni|jídeln|speisekarte|karta|nápoj|napoj|drinks|food|nabidk|ponuk)/i;
+  const priceRe = /(?:(\d{1,4}(?:[.,]\d{1,2})?)\s*(?:€|eur|kč|kc|czk|,-|,–)|(?:€|eur|kč)\s*(\d{1,4}(?:[.,]\d{1,2})?))\s*$/i;
+  function pageLines(html, base) {
+    const d = new DOMParser().parseFromString(html, 'text/html');
+    d.querySelectorAll('script,style,noscript,svg,iframe,form,select,button').forEach((n) => n.remove());
+    const abs = (u) => { try { return new URL(u, base).href; } catch (_) { return ''; } };
+    const links = [...d.querySelectorAll('a[href]')].map((a) => ({ url: abs(a.getAttribute('href')), title: (a.textContent || '').replace(/\s+/g, ' ').trim() })).filter((l) => /^https?:/i.test(l.url));
+    const imgs = [...d.querySelectorAll('img[src]')].map((i) => ({ url: abs(i.getAttribute('src')), title: i.getAttribute('alt') || '' })).filter((l) => /^https?:/i.test(l.url) && MENU_LINK_RE.test(l.url + ' ' + l.title));
+    const out = []; let cur = '';
+    const BLOCK = /^(p|div|li|tr|h[1-6]|section|article|ul|ol|table|br|dt|dd|header|footer|main|nav)$/i;
+    (function walk(n) {
+      if (n.nodeType === 3) { cur += n.nodeValue; return; }
+      if (n.nodeType !== 1) return;
+      const tag = n.tagName; const blk = BLOCK.test(tag), hd = /^H[1-6]$/.test(tag); if (blk && cur.trim()) { out.push(cur.replace(/\s+/g, ' ').trim()); cur = ''; }
+      if (tag === 'TD' || tag === 'TH') cur += ' ';
+      for (const c of n.childNodes) walk(c);
+      if (blk && cur.trim()) { out.push((hd ? '\u0001' : '') + cur.replace(/\s+/g, ' ').trim()); cur = ''; }
+    })(d.body || d.documentElement);
+    if (cur.trim()) out.push(cur.replace(/\s+/g, ' ').trim());
+    return { lines: out, links, imgs, title: (d.title || '').trim() };
+  }
+  // without AI: a line with a price = a dish, a short line before priced lines = a heading, the rest is the description of the last dish
+  function menuHeuristic(lines) {
+    const secs = []; let sec = null;
+    const need = () => { if (!sec) { sec = { id: RD.rid('c'), title: 'Menu', items: [] }; secs.push(sec); } return sec; };
+    for (let k = 0; k < lines.length; k++) {
+      let ln = lines[k]; if (ln.length > 220) continue;
+      if (ln[0] === '\u0001') { ln = ln.slice(1); if (ln.length <= 60 && !priceRe.test(ln)) { sec = { id: RD.rid('c'), title: ln, items: [] }; secs.push(sec); continue; } }
+      const m = priceRe.exec(ln);
+      if (m) { const price = (m[1] || m[2]).replace('.', ',') + ' ' + (/€|eur/i.test(m[0]) ? '€' : /kč|kc|czk/i.test(m[0]) ? 'Kč' : ''); const name = ln.slice(0, m.index).replace(/[\s.…·–-]+$/, '').trim(); if (name.length > 1) need().items.push({ id: RD.rid('i'), name, desc: '', price: price.trim() }); continue; }
+      const next = lines.slice(k + 1, k + 4).some((x) => priceRe.test(x));
+      if (ln.length <= 38 && next && !/[.,;:]$/.test(ln)) { sec = { id: RD.rid('c'), title: ln, items: [] }; secs.push(sec); continue; }
+      if (sec && sec.items.length && ln.length < 200 && !/^(©|copyright|cookies?)/i.test(ln)) { const it = sec.items[sec.items.length - 1]; if (!it.desc) it.desc = ln; }
+    }
+    return secs.filter((c) => c.items.length);
+  }
+  async function menuFromWeb(url, say) {
+    if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
+    say('Načítavam stránku…');
+    const get = async (u) => { const r = await Host.http({ url: u }); if (!(r.status >= 200 && r.status < 300) || !r.text) throw new Error(`stránka neodpovedá (HTTP ${r.status})`); return r.text; };
+    const first = pageLines(await get(url), url), host = new URL(url).hostname.replace(/^www\./, '');
+    let lines = first.lines.slice(), links = [], title = first.title;
+    const seen = new Set([url]);
+    const cand = first.links.filter((l) => { try { return new URL(l.url).hostname.replace(/^www\./, '') === host && MENU_LINK_RE.test(l.url + ' ' + l.title) && !/\.(pdf|jpe?g|png|webp)(\?|$)/i.test(l.url); } catch (_) { return false; } });
+    for (const l of cand) { if (seen.size > 4) break; const u = l.url.split('#')[0]; if (seen.has(u)) continue; seen.add(u); try { say('Načítavam podstránku: ' + (l.title || u).slice(0, 50) + '…'); const sub = pageLines(await get(u), u); lines = lines.concat(['—'], sub.lines); links.push(...sub.links.filter((x) => /\.pdf(\?|$)/i.test(x.url)), ...sub.imgs); } catch (_) {} }
+    links.push(...first.links.filter((l) => /\.pdf(\?|$)/i.test(l.url) && MENU_LINK_RE.test(l.url + ' ' + l.title)), ...first.imgs);
+    const uniq = [], su = new Set(); for (const l of links) if (!su.has(l.url)) { su.add(l.url); uniq.push({ title: l.title || decodeURIComponent(l.url.split('/').pop().split('?')[0]), url: l.url }); }
+    const A = prefs.ai || {}; let sections = null, place = title.replace(/\s*[|–-].*$/, '').trim();
+    if (A.key || prefs.groqKey) {
+      say('AI zostavuje menu…');
+      try {
+        const txt = await aiCall('Z textu webstránky reštaurácie vytiahni jedálny a nápojový lístok. Odpovedz IBA JSON objektom, nič nevymýšľaj.',
+          `Vráť JSON: {"place": "názov podniku", "sections": [{"title": "Predjedlá", "items": [{"name": "názov jedla", "desc": "stručný popis/alergény ak sú", "price": "cena aj s menou"}]}]}. Zachovaj poradie a jazyk textu. Ak menu v texte nie je, vráť prázdne "sections".\n\nTEXT:\n${lines.join('\n').replace(/\u0001/g, '').slice(0, 18000)}`);
+        const j = JSON.parse((/\{[\s\S]*\}/.exec(txt) || ['{}'])[0]);
+        if (j.place) place = String(j.place).slice(0, 200);
+        sections = (j.sections || []).map((c) => ({ id: RD.rid('c'), title: String(c.title || '').slice(0, 120), items: (c.items || []).map((i) => ({ id: RD.rid('i'), name: String(i.name || '').slice(0, 200), desc: String(i.desc || '').slice(0, 600), price: String(i.price == null ? '' : i.price).slice(0, 40) })).filter((i) => i.name) })).filter((c) => c.items.length);
+      } catch (e) { say('AI nepomohla (' + e.message + '), použijem rýchle spracovanie…'); }
+    }
+    if (!sections || !sections.length) sections = menuHeuristic(lines);
+    return { m: Date.now(), url, place, at: Date.now(), sections, links: uniq.slice(0, 20), pages: seen.size };
+  }
+  function viewMenu() {
+    const page = h('div', { class: 'page' }), body = h('div', {}), msg = h('p', { class: 'note-s' }, '');
+    const M = () => doc.menu, mc = () => { doc.menu.m = Date.now(); commit(doc, { side: false }); };
+    const url = h('input', { type: 'url', value: (doc.menu && doc.menu.url) || '', placeholder: 'https://www.restauracia.sk (hlavná stránka alebo priamo stránka s jedálnym lístkom)', style: 'flex:1;min-width:260px' });
+    const gen = h('button', { class: 'pri' }, ico('spark', doc.menu ? 'Vygenerovať znova' : 'Vygenerovať z webu'));
+    gen.onclick = async () => {
+      const u = url.value.trim(); if (!u) { toast('Vložte adresu webstránky reštaurácie.'); return; }
+      gen.disabled = true; snapshot();
+      try {
+        const r = await menuFromWeb(u, (t) => { msg.textContent = t; });
+        if (!r.sections.length) { msg.textContent = 'Na stránke som nenašiel jedálny lístok (možno je to PDF alebo obrázok, alebo sa stránka skladá skriptom). Skúste vložiť priamu adresu stránky s menu.' + (r.links.length ? ' Našiel som aj odkazy – sú nižšie.' : ''); if (r.links.length) { doc.menu = Object.assign(doc.menu || { sections: [] }, { url: r.url, links: r.links, m: Date.now() }); commit(doc, { side: false }); } }
+        else { doc.menu = r; commit(doc, { side: false }); msg.textContent = `Hotovo: ${r.sections.length} kategórií, ${r.sections.reduce((a, c) => a + c.items.length, 0)} položiek (načítaných stránok: ${r.pages}). Skontrolujte a upravte nižšie.`; }
+      } catch (e) { msg.textContent = 'Nepodarilo sa: ' + e.message; }
+      gen.disabled = false; draw();
+    };
+    const draw = () => {
+      body.innerHTML = ''; const D = M(); if (!D) return;
+      D.sections.forEach((c, ci) => {
+        const items = h('div', {});
+        const drawItems = () => { items.innerHTML = ''; c.items.forEach((it, k) => items.append(h('div', { style: 'display:grid;grid-template-columns:minmax(140px,1.2fr) 2fr 90px auto;gap:6px;margin:3px 0' },
+          h('input', { value: it.name, placeholder: 'Jedlo', oninput: (e) => { it.name = e.target.value; mc(); } }), h('input', { value: it.desc, placeholder: 'Popis', oninput: (e) => { it.desc = e.target.value; mc(); } }), h('input', { value: it.price, placeholder: 'Cena', oninput: (e) => { it.price = e.target.value; mc(); } }),
+          h('button', { class: 'ib', title: 'Odstrániť položku', onclick: () => { c.items.splice(k, 1); mc(); drawItems(); } }, ico('trash'))))); icons(items); };
+        drawItems();
+        body.append(h('div', { class: 'card', style: 'margin:8px 0' }, h('div', { class: 'btns', style: 'align-items:center' },
+          h('input', { value: c.title, placeholder: 'Kategória', style: 'flex:1;font-weight:700', oninput: (e) => { c.title = e.target.value; mc(); } }),
+          h('button', { class: 'ib', title: 'Posunúť vyššie', onclick: () => { if (ci > 0) { D.sections.splice(ci, 1); D.sections.splice(ci - 1, 0, c); mc(); draw(); } } }, ico('up')),
+          h('button', { class: 'ib', title: 'Odstrániť kategóriu', onclick: () => { snapshot(); D.sections.splice(ci, 1); mc(); draw(); toast(`Kategória „${c.title}“ je odstránená.`, { label: 'Vrátiť', fn: undo }); } }, ico('trash'))),
+          items, h('button', { onclick: () => { c.items.push({ id: RD.rid('i'), name: '', desc: '', price: '' }); mc(); drawItems(); } }, ico('plus', 'Pridať položku'))));
+      });
+      body.append(h('div', { class: 'btns' }, h('button', { onclick: () => { D.sections.push({ id: RD.rid('c'), title: 'Nová kategória', items: [] }); mc(); draw(); } }, ico('plus', 'Pridať kategóriu')),
+        h('button', { onclick: async () => { try { await Host.copy({ text: D.sections.map((c) => c.title.toUpperCase() + '\n' + c.items.map((i) => `${i.name}${i.price ? ' – ' + i.price : ''}${i.desc ? ' (' + i.desc + ')' : ''}`).join('\n')).join('\n\n') }); toast('Menu je skopírované.'); } catch (e) { toast(e.message); } } }, ico('copy', 'Skopírovať text')),
+        h('button', { title: 'Pridá do prezentácie snímku s menu', onclick: () => presAdd('menu') }, ico('photo', 'Pridať do prezentácie'))));
+      if ((D.links || []).length) body.append(h('div', { class: 'card', style: 'margin:8px 0' }, h('h4', {}, 'Nájdené odkazy (PDF a obrázky menu)'), ...D.links.map((l) => h('div', { class: 'btns', style: 'align-items:center' }, h('button', { class: 'ib', title: 'Otvoriť', onclick: () => Host.openUrl({ url: l.url }) }, ico('open')), h('span', { class: 'note-s' }, l.title || l.url)))));
+      icons(body);
+    };
+    page.append(h('div', { class: 'card cbar' }, h('div', { class: 'cbar-t' }, h('h3', {}, 'Menu podniku'), h('p', { class: 'note-s' }, 'Vložte adresu webstránky reštaurácie – menu sa vytiahne automaticky (s AI kľúčom presnejšie, bez neho podľa cien v texte). Potom ho skontrolujte; zobrazí sa na snímke „Menu“ v prezentácii a dá sa vložiť aj do scenára.')),
+      h('div', { class: 'btns' }, url, gen)), msg, body);
+    draw(); icons(page); return page;
+  }
   function viewVenue() {
     if (!doc.venue) doc.venue = { m: 0, fields: RDPres.VENUE_DEF.map((l) => ({ id: RD.rid('v'), label: l, value: '', note: '' })) };
     const V = doc.venue, vc = () => { V.m = Date.now(); commit(doc, { side: false }); };
@@ -1237,6 +1339,7 @@
       drawMap();
     }
     if (sl.kind === 'info') body.append(h('p', { class: 'note-s' }, 'Údaje sa berú z Casting › Údaje o podniku.'));
+    if (sl.kind === 'menu') body.append(h('p', { class: 'note-s' }, 'Menu sa berie z Casting › Menu podniku (generuje sa z webstránky reštaurácie).'), h('button', { onclick: () => go('menu') }, ico('list', 'Otvoriť Menu podniku')));
     if (sl.kind === 'reviews') body.append(h('label', {}, 'Recenzie'), reviewsEditor(sl));
     if (sl.kind !== 'people' && sl.kind !== 'reviews') {
       body.append(h('label', {}, sl.kind === 'title' ? 'Video (odkaz)' : 'Všetky fotky (odkaz)'),
@@ -2010,6 +2113,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     else if (view === 'talent') m.append(viewTalent());
     else if (view === 'cdir') m.append(viewCdir());
     else if (view === 'venue') m.append(viewVenue());
+    else if (view === 'menu') m.append(viewMenu());
     else if (view === 'dispo') m.append(viewDispo());
     else if (view === 'lists') m.append(viewLists());
     else if (view === 'projects') m.append(viewProjects());
@@ -2056,7 +2160,41 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       h('span', { class: 'insdot' }, '+'),
       ['scene', 'tmz', 'band', 'note'].map((t) => h('button', { class: 'ins-' + t, title: 'Vložiť sem: ' + RD.BLOCK_TYPES[t].name, onclick: () => insertBlock(d, i, t) }, '+ ' + RD.BLOCK_TYPES[t].short)),
       Object.keys(RD.BAND_KINDS).map((k) => h('button', { class: 'ins-' + k, title: 'Vložiť sem: ' + RD.BAND_KINDS[k] + ' (pás s vlastnou farbou)', onclick: () => insertBlock(d, i, 'band', k) }, '+ ' + RD.BAND_KINDS[k])),
-      more.length ? h('button', { title: 'Ďalšie', onclick: (e) => menu(e, more.map((t) => ({ label: RD.BLOCK_TYPES[t].name, fn: () => insertBlock(d, i, t) }))) }, '…') : null));
+      more.length ? h('button', { title: 'Ďalšie', onclick: (e) => menu(e, more.map((t) => ({ label: RD.BLOCK_TYPES[t].name, fn: () => insertBlock(d, i, t) })).concat([{ label: 'Z castingovej prezentácie…', fn: () => insertFromPres(d, i) }])) }, '…') : null));
+  }
+  // časť castingovej prezentácie (recenzie, menu, fotky, text, údaje) → poznámka v scenári
+  function slideToBlock(sl) {
+    const e = RD.esc, media = (sl.photos || []).map((m) => Object.assign(JSON.parse(JSON.stringify(m)), { id: RD.rid('m') }));
+    let title = sl.title || (RDPres.KINDS[sl.kind] || 'Prezentácia'), text = '';
+    if (sl.kind === 'reviews' && sl.reviews) {
+      const R = sl.reviews, st = (n) => '★'.repeat(n) + '☆'.repeat(Math.max(0, 5 - n));
+      title = `${sl.title || 'RECENZIE'}${R.place ? ' – ' + R.place : ''}`;
+      text = (R.rating ? `<p><b>${e(String(R.rating).replace('.', ','))} ★</b>${R.count ? ' (' + R.count + ' recenzií na Google Mapách)' : ''}</p>` : '') +
+        (R.items || []).filter((x) => x.on !== false && x.text).map((x) => `<p><b>${st(x.rating)} ${e(x.author)}</b>${x.when || x.date ? ' · ' + e(x.when || x.date) : ''}<br>${e(x.text)}${x.link ? ` <a href="${e(x.link)}">pôvodná recenzia</a>` : ''}</p>`).join('');
+      for (const x of R.items || []) if (x.on !== false && x.photo) media.push({ id: RD.rid('m'), kind: 'photo', url: '', thumb: x.photo, title: x.author || '' });
+    } else if (sl.kind === 'menu' && doc.menu) {
+      title = `${sl.title || 'MENU'}${doc.menu.place ? ' – ' + doc.menu.place : ''}`;
+      text = doc.menu.sections.map((c) => `<p><b>${e(c.title)}</b></p><ul>${c.items.filter((i) => i.name).map((i) => `<li>${e(i.name)}${i.price ? ' – ' + e(i.price) : ''}${i.desc ? '<br><i>' + e(i.desc) + '</i>' : ''}</li>`).join('')}</ul>`).join('') + (doc.menu.url ? `<p><a href="${e(doc.menu.url)}">Menu na webe</a></p>` : '');
+    } else if (sl.kind === 'info') {
+      text = ((doc.venue && doc.venue.fields) || []).filter((f) => f.label && (f.value || f.note)).map((f) => `<p><b>${e(f.label)}:</b> ${e(f.value)}${f.note ? ' <i>(' + e(f.note) + ')</i>' : ''}</p>`).join('');
+    } else if (sl.kind === 'people') {
+      text = (doc.people || []).filter((q) => q.name && !q.absent).map((q) => `<p><b>${e(q.name)}</b>${q.age ? ', ' + e(q.age) : ''}${q.role ? ' – ' + e(q.role) : ''}</p>`).join('');
+    } else {
+      text = sl.text ? (/</.test(sl.text) ? sl.text : sl.text.split(/\n\s*\n/).map((x) => `<p>${e(x)}</p>`).join('')) : '';
+      if (sl.addr) text += `<p>${e(sl.addr)}</p>`;
+    }
+    if (sl.link) text += `<p><a href="${e(sl.link)}">${e(sl.link)}</a></p>`;
+    return { title, text, media };
+  }
+  function insertFromPres(d, i) {
+    const slides = ((doc.pres && doc.pres.slides) || []).slice();
+    if (doc.menu && !slides.some((x) => x.kind === 'menu')) slides.push({ id: 'm_menu', kind: 'menu', title: 'MENU', photos: [] });
+    if (!slides.length) { toast('Prezentácia zatiaľ nemá snímky – vytvorte ich v Casting › Prezentácia.'); return; }
+    const list = h('div', { class: 'exp' }, slides.map((sl, k) => h('button', { onclick: () => {
+      const x = slideToBlock(sl); const b = applySceneDefaults(RD.newBlock('note')); b.title = x.title; b.text = x.text; b.media = x.media;
+      d.blocks.splice(i, 0, b); closeDialog(); commit(b); active = b.id; renderMain(); toast('Vložené z prezentácie: ' + x.title);
+    } }, h('b', {}, `${k + 1}. ${sl.title || RDPres.KINDS[sl.kind] || 'Snímka'}`), h('small', {}, RDPres.KINDS[sl.kind] || ''))));
+    dialog('Vložiť do scenára z prezentácie', h('div', {}, h('p', { class: 'note-s' }, 'Vyberte snímku – vloží sa ako poznámka (recenzie, menu, fotky, text, údaje o podniku) na toto miesto v scenári.'), list));
   }
   // drag & drop of blocks inside a day (grip in the block's tools; mouse and touch)
   function startDrag(e, d, b) {

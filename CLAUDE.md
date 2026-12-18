@@ -342,3 +342,5 @@ macOS 11.7 Big Sur → Electron 32.3.3. iPhone/iPad iOS 16+, sideload cez Sidelo
 - 1.5.38: Scenár lite sa neukladá ako .rundown/scenár, iba náhľad + PDF export.
 
 - 1.5.39: Recenzie – položka má `date` (ISO), `link` (pôvodná recenzia; zemeguľa `.rvl` na snímke), `photo`; R.did/next/sort pre „Načítať ďalšie“ (SerpApi next_page_token). Filtre v `reviewsEditor` (hviezdy, dátum, `REV_TOPICS` kľúčové slová, text), „Na snímku iba tieto“. Testované s falošnou odpoveďou SerpApi, nie so skutočnou.
+
+- 1.5.40: `doc.menu` {m,url,place,sections[{title,items[{name,desc,price}]}],links} – Casting › Menu podniku (`viewMenu`, `menuFromWeb`: stiahne stránku + podstránky s „menu/jedálny lístok“, AI alebo `menuHeuristic`), snímka `kind:'menu'` (strany po 34 riadkoch). `insertFromPres`/`slideToBlock`: snímka prezentácie → blok Poznámka v scenári. Testované na lokálnom falošnom webe, nie na skutočných stránkach (JS-renderované weby a menu v PDF/obrázku sa nevyťažia – ukážu sa len odkazy). TC Logger kópia model.js nepozná `menu`.

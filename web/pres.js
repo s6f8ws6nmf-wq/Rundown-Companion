@@ -12,7 +12,7 @@
   let curTL = {}; const TL = (s) => curTL[s] || s;
   const ALLIC = '<svg viewBox="0 0 100 100" width="50" height="50"><rect width="100" height="100" rx="23" fill="#F7F9FC"/><g transform="translate(50 52) scale(.98)"><rect x="-13" y="-44" width="26" height="44" rx="13" transform="rotate(0)" fill="#FFA400" fill-opacity=".82"/><rect x="-13" y="-44" width="26" height="44" rx="13" transform="rotate(45)" fill="#FFD60A" fill-opacity=".82"/><rect x="-13" y="-44" width="26" height="44" rx="13" transform="rotate(90)" fill="#9BD63F" fill-opacity=".82"/><rect x="-13" y="-44" width="26" height="44" rx="13" transform="rotate(135)" fill="#4FDDB0" fill-opacity=".82"/><rect x="-13" y="-44" width="26" height="44" rx="13" transform="rotate(180)" fill="#3D93FF" fill-opacity=".82"/><rect x="-13" y="-44" width="26" height="44" rx="13" transform="rotate(225)" fill="#B063E6" fill-opacity=".82"/><rect x="-13" y="-44" width="26" height="44" rx="13" transform="rotate(270)" fill="#FF4F86" fill-opacity=".82"/><rect x="-13" y="-44" width="26" height="44" rx="13" transform="rotate(315)" fill="#F2515A" fill-opacity=".82"/></g></svg>';
   const PLAY = '<svg viewBox="0 0 34 24" width="34" height="24"><rect width="34" height="24" rx="6" fill="#E53935"/><path d="M13.5 7.2Q13.5 6 14.6 6.6L21.6 11.2Q22.6 12 21.6 12.8L14.6 17.4Q13.5 18 13.5 16.8Z" fill="#fff"/></svg>';
-  const KINDS = { title: 'Úvodná snímka', text: 'Text a fotky', people: 'Postavy', photos: 'Fotogaléria', info: 'Základné údaje', reviews: 'Recenzie (Google)', image: 'Snímka z PDF' };
+  const KINDS = { title: 'Úvodná snímka', text: 'Text a fotky', people: 'Postavy', photos: 'Fotogaléria', info: 'Základné údaje', reviews: 'Recenzie (Google)', menu: 'Menu podniku', image: 'Snímka z PDF' };
   const VENUE_DEF = ['Počet miest vnútri', 'Počet miest na terase', 'Zamestnancov na smene', 'Zamestnancov spolu', 'Otváracia doba', 'Typ kuchyne', 'Počet jedál v menu', 'Priemerný počet hostí za deň'];
 
   function defaults(p) {
@@ -124,6 +124,16 @@
       } else if (sl.kind === 'info') {
         const rows = ((p.venue && p.venue.fields) || []).filter((f) => f.label && (f.value || f.note)), has = sl.photos.length, w = has ? 700 : 1232;
         pages.push(`${head(sl.title, w)}<div class="inf" style="width:${w}px">${rows.length ? rows.map((f) => `<div class="ir"><div class="il">${esc(f.label)}</div><div class="iv">${esc(f.value)}</div>${f.note ? `<div class="in">${esc(f.note)}</div>` : ''}</div>`).join('') : '<div class="in">Údaje doplňte v Casting › Podnik.</div>'}</div>${has ? `<div class="right">${grid(sl.photos, 516, 616)}</div>` : ''}${sl.text ? `<div class="cap">${rich(sl.text)}</div>` : ''}${sl.link ? `<a class="all" href="${esc(sl.link)}">${ALLIC}${TL('VŠETKY FOTKY')}</a>` : ''}`);
+      } else if (sl.kind === 'menu') {
+        const M = p.menu, secs = ((M && M.sections) || []).filter((c) => (c.items || []).some((i) => i.name));
+        const row = (i) => `<div class="mi"><div class="mn"><b>${esc(i.name)}</b>${i.desc ? `<span>${esc(i.desc)}</span>` : ''}</div>${i.price ? `<div class="mp">${esc(i.price)}</div>` : ''}</div>`;
+        const ent = []; for (const c of secs) { ent.push({ h: c.title }); for (const i of c.items) if (i.name) ent.push({ i }); }
+        const PER = 17, colHtml = (a) => `<div class="mc">${a.map((e) => e.h != null ? `<div class="mh">${esc(e.h)}</div>` : row(e.i)).join('')}</div>`;
+        if (!ent.length) pages.push(`${head(sl.title)}<div class="in" style="position:absolute;left:24px;top:100px;font-size:15px">Menu vygenerujte v Casting › Menu podniku.</div>`);
+        for (let o = 0, n = 0; o < ent.length; o += PER * 2, n++) {
+          const part = ent.slice(o, o + PER * 2);
+          pages.push(`${head(n ? sl.title + ' (' + (n + 1) + ')' : sl.title)}<div class="mw">${colHtml(part.slice(0, PER))}${part.length > PER ? colHtml(part.slice(PER)) : ''}</div>${M && M.url ? `<a class="all" style="padding-left:26px" href="${esc(M.url)}">${TL('CELÉ MENU NA WEBE')}</a>` : ''}`);
+        }
       } else if (sl.kind === 'reviews') {
         pages.push(`${head(sl.title)}${reviewsHtml(sl.reviews)}`);
       } else if (sl.kind === 'people') {
@@ -162,6 +172,7 @@ body{font-family:Helvetica,Arial,'Liberation Sans',sans-serif;color:#222;-webkit
 .map{position:absolute;right:44px;top:106px;width:300px;border:4px solid #fff;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.35);overflow:hidden}.map img{width:100%;height:225px;object-fit:cover;display:block}
 .mapc{background:#fff;font-size:12px;line-height:1.3;padding:5px 6px 3px;color:#222;text-align:left}
 .inf{position:absolute;left:24px;top:96px;font-size:15px}.ir{display:grid;grid-template-columns:300px 1fr;gap:2px 14px;padding:8px 0;border-bottom:1px solid rgba(0,0,0,.14)}
+.mw{position:absolute;left:24px;top:92px;right:24px;display:flex;gap:36px}.mc{flex:1;font-size:13px}.mh{font-weight:bold;font-size:15px;color:${C};border-bottom:2px solid ${C};margin:10px 0 4px;padding-bottom:2px;text-transform:uppercase}.mi{display:flex;gap:10px;justify-content:space-between;padding:2px 0}.mn b{font-weight:600;color:#111}.mn span{display:block;font-size:11px;color:#555}.mp{white-space:nowrap;font-weight:600;color:#222}
 .il{font-weight:bold;color:#333}.iv{color:#111}.in{grid-column:2;font-size:12px;color:#555;font-style:italic}
 .cap{position:absolute;left:24px;bottom:12px;right:24px;font-size:12px;color:#333}
 .txt{position:absolute;left:24px;top:92px;height:600px;overflow:hidden;font-size:13.5px;line-height:1.45;text-align:justify;columns:auto}

@@ -1,10 +1,10 @@
 {
-  "version": "1.5.39",
-  "notes": "Recenzie (Casting › Prezentácia): filtre podľa hviezdičiek, dátumu, témy (obsluha, jedlo, nápoje, atmosféra, cena, čistota, čakanie) a textu, radenie, fotka k recenzii a tlačidlo so zemeguľou na pôvodnú recenziu; načítanie ďalších z Googlu.",
+  "version": "1.5.40",
+  "notes": "Casting › Menu podniku: menu sa vygeneruje z webstránky reštaurácie (s AI presnejšie), nová snímka Menu v prezentácii. Do scenára sa dá vložiť časť castingovej prezentácie (recenzie, menu, fotky, text, údaje) – „…“ medzi blokmi › Z castingovej prezentácie.",
   "ios": {
-    "version": "1.5.39",
-    "build": 153,
+    "version": "1.5.40",
+    "build": 154,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Recenzie (Casting › Prezentácia): filtre podľa hviezdičiek, dátumu, témy (obsluha, jedlo, nápoje, atmosféra, cena, čistota, čakanie) a textu, radenie, fotka k recenzii a tlačidlo so zemeguľou na pôvodnú recenziu; načítanie ďalších z Googlu."
+    "notes": "Casting › Menu podniku: menu sa vygeneruje z webstránky reštaurácie (s AI presnejšie), nová snímka Menu v prezentácii. Do scenára sa dá vložiť časť castingovej prezentácie (recenzie, menu, fotky, text, údaje) – „…“ medzi blokmi › Z castingovej prezentácie."
   }
 }

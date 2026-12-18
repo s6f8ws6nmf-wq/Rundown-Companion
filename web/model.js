@@ -213,7 +213,7 @@
       items: arr(sec.items).filter((i) => i && typeof i === 'object').map((i) => ({ id: S(i.id, 64) || rid('i'), text: S(i.text, 4000), lvl: Math.max(0, Math.min(3, Number(i.lvl) || 0)) })) })) };
     // Castingová prezentácia: slides 16:9 {kind 'title'|'text'|'people'|'photos', title, text (html), photos, link, people (ids, empty = all)}
     if (x.pres && Array.isArray(x.pres.slides)) p.pres = { m: Number(x.pres.m) || 0, sub: S(x.pres.sub, 200), slides: x.pres.slides.filter((o) => o && typeof o === 'object').map((sl) => ({
-      id: S(sl.id, 64) || rid('s'), kind: ['title', 'text', 'people', 'photos', 'info', 'image', 'reviews'].includes(sl.kind) ? sl.kind : 'text', title: S(sl.title, 120), text: S(sl.text, 20000),
+      id: S(sl.id, 64) || rid('s'), kind: ['title', 'text', 'people', 'photos', 'info', 'image', 'reviews', 'menu'].includes(sl.kind) ? sl.kind : 'text', title: S(sl.title, 120), text: S(sl.text, 20000),
       link: S(sl.link, 1000), photos: arr(sl.photos).map(normMedia).filter(Boolean), people: strs(sl.people),
       grid: Array.isArray(sl.grid) ? sl.grid.filter((t) => t && typeof t === 'object').slice(0, 10).map((t) => { const q = (v, a, b) => Math.min(b, Math.max(a, Math.round(Number(v)) || a)); return { id: S(t.id, 64) || rid('g'), c: q(t.c, 0, 4), r: q(t.r, 0, 1), w: q(t.w, 1, 5), h: q(t.h, 1, 2), t: t.t === 'text' ? 'text' : 'photo', m: t.t === 'text' ? null : normMedia(t.m), text: S(t.text, 3000) }; }) : undefined,
       reviews: sl.reviews && typeof sl.reviews === 'object' ? { place: S(sl.reviews.place, 200), addr: S(sl.reviews.addr, 300), url: S(sl.reviews.url, 1000), rating: Math.max(0, Math.min(5, Number(sl.reviews.rating) || 0)), count: Math.max(0, Math.round(Number(sl.reviews.count) || 0)), at: Number(sl.reviews.at) || 0,
@@ -223,6 +223,10 @@
       addr: S(sl.addr, 300), zoom: Math.max(12, Math.min(18, Number(sl.zoom) || 16)), map: typeof sl.map === 'string' && /^data:image\//.test(sl.map) && sl.map.length < 900000 ? sl.map : '' })) };
     // Casting › Podnik: basic facts about the restaurant {m, fields[{id, label, value, note}]} (newer m wins in merge)
     if (x.venue && Array.isArray(x.venue.fields)) p.venue = { m: Number(x.venue.m) || 0, fields: x.venue.fields.filter((o) => o && typeof o === 'object').map((f) => ({ id: S(f.id, 64) || rid('v'), label: S(f.label, 120), value: S(f.value, 400), note: S(f.note, 1000) })) };
+    // Casting › Menu podniku: {m, url, place, at, sections[{id, title, items[{id, name, desc, price}]}], links[{title, url}]} (newer m wins in merge)
+    if (x.menu && Array.isArray(x.menu.sections)) p.menu = { m: Number(x.menu.m) || 0, url: S(x.menu.url, 1000), place: S(x.menu.place, 200), at: Number(x.menu.at) || 0,
+      sections: x.menu.sections.filter((o) => o && typeof o === 'object').slice(0, 60).map((c) => ({ id: S(c.id, 64) || rid('c'), title: S(c.title, 120), items: arr(c.items).filter((i) => i && typeof i === 'object').slice(0, 200).map((i) => ({ id: S(i.id, 64) || rid('i'), name: S(i.name, 200), desc: S(i.desc, 600), price: S(i.price, 40) })) })),
+      links: arr(x.menu.links).filter((l) => l && typeof l === 'object' && /^https?:\/\//i.test(S(l.url))).slice(0, 30).map((l) => ({ title: S(l.title, 200), url: S(l.url, 1500) })) };
     if (Array.isArray(x.header)) p.header = x.header.filter((r) => r && typeof r.label === 'string').map((r) => ({ label: S(r.label, 80), value: S(r.value, 2000) }));
     if (x.place) p.place = { title: (S(x.place.title, 120) || '').replace(/^KDE SME$/i, '') || 'DOPLŇUJÚCE INFORMÁCIE', text: S(x.place.text), photos: arr(x.place.photos).map(normMedia).filter(Boolean) };
     p.people = arr(x.people).filter((q) => q && typeof q === 'object').map((q) => ({ id: S(q.id) || rid('p'), name: S(q.name, 80), age: S(String(q.age == null ? '' : q.age), 10),
@@ -353,6 +357,7 @@
     const other = theirsNewer ? mine : theirs;              // (out is a copy – never compare it with ===)
     const gone = Object.assign({}, other.gone || {}, out.gone || {}); out.gone = gone;
     if (other.venue && (!out.venue || (other.venue.m || 0) > (out.venue.m || 0))) out.venue = JSON.parse(JSON.stringify(other.venue));
+    if (other.menu && (!out.menu || (other.menu.m || 0) > (out.menu.m || 0))) out.menu = JSON.parse(JSON.stringify(other.menu));
     if (other.pres && (!out.pres || (other.pres.m || 0) > (out.pres.m || 0))) out.pres = JSON.parse(JSON.stringify(other.pres));   // prezentácia: newer wins
     if (other.concept && (!out.concept || (other.concept.m || 0) > (out.concept.m || 0))) out.concept = JSON.parse(JSON.stringify(other.concept));   // Koncept: newer wins
     const days = new Map(out.days.map((d) => [d.id, d]));
