@@ -1068,7 +1068,29 @@
     c.beginPath(); c.arc(0, -46, 10, 0, 7); c.fillStyle = '#fff'; c.fill(); c.restore();
   }
   // vykreslí výrez mapy so stredom (lat, lon) do canvasu W×H; pin: nakresliť špendlík (v strede alebo na bode pt)
-  async function mapDraw(c, lat, lon, z, W, H, pin) {
+  // trasa: čiara (po cestách alebo priamo) + body A, B, C… ; route = {way:[[lat,lon]], path:[[lat,lon]]}
+  function drawRoute(c, x0, y0, z, route) {
+    const pts = ((route.path && route.path.length > 1) ? route.path : route.way).map((q) => { const m = mapPx(q[0], q[1], z); return [m.x - x0, m.y - y0]; });
+    if (pts.length > 1) {
+      c.save(); c.lineJoin = 'round'; c.lineCap = 'round';
+      for (const [w, col] of [[11, 'rgba(255,255,255,.95)'], [6, '#1E6FE0']]) { c.beginPath(); pts.forEach((q, i) => (i ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1]))); c.lineWidth = w; c.strokeStyle = col; c.stroke(); }
+      c.restore();
+    }
+    route.way.forEach((q, i) => {
+      const m = mapPx(q[0], q[1], z), x = m.x - x0, y = m.y - y0;
+      c.save(); c.beginPath(); c.arc(x, y, 15, 0, 7); c.fillStyle = '#12306b'; c.fill(); c.lineWidth = 3; c.strokeStyle = '#fff'; c.stroke();
+      c.fillStyle = '#fff'; c.font = 'bold 16px Helvetica,Arial,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(String.fromCharCode(65 + (i % 26)), x, y + 1); c.restore();
+    });
+  }
+  // stred a priblíženie tak, aby sa do W×H vošli všetky body (s okrajom)
+  function mapFit(points, W, H, pad) {
+    for (let z = 17; z >= 3; z--) {
+      const px = points.map((q) => mapPx(q[0], q[1], z)), xs = px.map((m) => m.x), ys = px.map((m) => m.y);
+      const w = Math.max(...xs) - Math.min(...xs), hh = Math.max(...ys) - Math.min(...ys);
+      if (w <= W - 2 * pad && hh <= H - 2 * pad || z === 3) { const ll = mapLL((Math.max(...xs) + Math.min(...xs)) / 2, (Math.max(...ys) + Math.min(...ys)) / 2 + 20, z); return { lat: ll.lat, lon: ll.lon, z }; }
+    }
+  }
+  async function mapDraw(c, lat, lon, z, W, H, pin, route) {
     const ctr = mapPx(lat, lon, z), x0 = ctr.x - W / 2, y0 = ctr.y - H / 2, n = 2 ** z;
     c.fillStyle = '#e8e6df'; c.fillRect(0, 0, W, H);
     const jobs = [];
@@ -1077,11 +1099,16 @@
       jobs.push(tileImg(z, tx, ty).then((im) => c.drawImage(im, tx * 256 - x0, ty * 256 - y0)));
     }
     await Promise.all(jobs);
+    if (route && route.way && route.way.length) drawRoute(c, x0, y0, z, route);
     if (pin) { const q = mapPx(pin.lat, pin.lon, z); drawPin(c, q.x - x0, q.y - y0); }
   }
-  async function mapRenderAt(lat, lon, zoom, pin) {
+  async function mapRenderAt(lat, lon, zoom, pin, route) {
     const W = 800, H = 600, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d');
-    await mapDraw(c, lat, lon, Math.max(3, Math.min(18, zoom || 16)), W, H, pin || { lat, lon });
+    let z = Math.max(3, Math.min(18, zoom || 16)); const pn = pin === false ? null : (pin || { lat, lon });
+    if (route && route.way && route.way.length) {      // s trasou sa výrez prispôsobí tak, aby bola celá vidieť
+      const all = route.way.concat(route.path || [], pn ? [[pn.lat, pn.lon]] : []); const f = mapFit(all, W, H, 90); lat = f.lat; lon = f.lon; z = f.z;
+    }
+    await mapDraw(c, lat, lon, z, W, H, pn, route);
     c.font = '12px Helvetica,Arial,sans-serif'; const t = '© OpenStreetMap'; const tw = c.measureText(t).width;
     c.fillStyle = 'rgba(255,255,255,.85)'; c.fillRect(W - tw - 12, 0, tw + 12, 20); c.fillStyle = '#333'; c.fillText(t, W - tw - 6, 14);
     return cv.toDataURL('image/jpeg', 0.85);
@@ -1092,17 +1119,37 @@
   }
   // výber bodu na mape (okno): ťahaním posúvate, kolieskom/tlačidlami približujete, kliknutím vyberiete bod; hľadať sa dá aj podľa adresy
   function mapPicker(init, onSave) {
-    const V = { lat: (init && init.lat) || 48.67, lon: (init && init.lon) || 19.5, z: (init && init.zoom) || ((init && init.lat) ? 16 : 7), pt: init && init.lat ? { lat: init.lat, lon: init.lon } : null, addr: (init && init.addr) || '' };
+    const ir = init && init.route;
+    const V = { lat: (init && init.lat) || 48.67, lon: (init && init.lon) || 19.5, z: (init && init.zoom) || ((init && init.lat) ? 16 : 7), pt: init && init.lat ? { lat: init.lat, lon: init.lon } : null, addr: (init && init.addr) || '',
+      mode: ir ? 'route' : 'pin', way: ir ? ir.way.map((q) => q.slice()) : [], path: ir && ir.path && ir.path.length ? ir.path.map((q) => q.slice()) : null, road: ir ? ir.road !== false : true };
     const W = 720, H = 440, cv = h('canvas', { width: W, height: H, style: 'width:100%;max-width:720px;border-radius:8px;border:1px solid var(--line,#ccc);cursor:crosshair;touch-action:none;display:block' });
-    const c = cv.getContext('2d'); const msg = h('p', { class: 'note-s' }, 'Kliknutím na mapu vyberte bod. Ťahaním posúvate, kolieskom približujete.');
+    const c = cv.getContext('2d'); const hint = () => (V.mode === 'route' ? 'Trasa: klikajte body A, B, C… v poradí cesty. Ťahaním posúvate, kolieskom približujete.' : 'Kliknutím na mapu vyberte bod. Ťahaním posúvate, kolieskom približujete.');
+    const msg = h('p', { class: 'note-s' }, hint());
+    const route = () => (V.way.length ? { way: V.way.map((p) => [p.lat != null ? p.lat : p[0], p.lon != null ? p.lon : p[1]]), path: V.path || [] } : null);
     let seq = 0;
     const draw = async () => {
       const my = ++seq; msg.className = 'note-s';
-      try { await mapDraw(c, V.lat, V.lon, V.z, W, H, V.pt); } catch (e) { if (my === seq) { msg.textContent = e.message; msg.className = 'err'; } }
+      try { await mapDraw(c, V.lat, V.lon, V.z, W, H, V.pt, route()); } catch (e) { if (my === seq) { msg.textContent = e.message; msg.className = 'err'; } }
+    };
+    // trasa po cestách (OSRM): cez všetky body v poradí; keď sa nepodarí, ostane priama čiara
+    let rseq = 0;
+    const calc = async () => {
+      V.path = null; const my = ++rseq;
+      if (!V.road || V.way.length < 2) { draw(); return; }
+      draw(); msg.textContent = 'Počítam trasu po cestách…';
+      try {
+        const co = V.way.map((p) => (p.lon != null ? p.lon : p[1]).toFixed(6) + ',' + (p.lat != null ? p.lat : p[0]).toFixed(6)).join(';');
+        const r = await Host.http({ url: `https://router.project-osrm.org/route/v1/driving/${co}?overview=full&geometries=geojson` });
+        const j = JSON.parse(r.text || '{}'); if (my !== rseq) return;
+        if (j.code !== 'Ok' || !j.routes || !j.routes[0]) throw new Error('trasa sa nenašla');
+        let g = j.routes[0].geometry.coordinates.map((q) => [q[1], q[0]]); const step = Math.ceil(g.length / 1400); if (step > 1) g = g.filter((_, i) => i % step === 0 || i === g.length - 1);
+        V.path = g; msg.textContent = `Trasa po cestách: ${Math.round(j.routes[0].distance / 1000)} km, približne ${Math.ceil(j.routes[0].duration / 60)} min.`; msg.className = 'note-s';
+      } catch (e) { if (my !== rseq) return; msg.textContent = 'Trasu po cestách sa nepodarilo vypočítať (' + e.message + '), zobrazí sa priama čiara.'; msg.className = 'err'; }
+      draw();
     };
     const q = h('input', { value: V.addr, placeholder: 'Adresa alebo miesto – Enter vyhľadá', style: 'flex:1', onkeydown: async (e) => {
       if (e.key !== 'Enter') return; e.preventDefault();
-      try { const g = await RDDisp.locate(q.value); if (!g) { msg.textContent = 'Adresu sa nepodarilo nájsť.'; msg.className = 'err'; return; } V.lat = g.lat; V.lon = g.lon; V.z = 16; V.pt = { lat: g.lat, lon: g.lon }; V.addr = q.value; draw(); } catch (er) { msg.textContent = er.message; msg.className = 'err'; }
+      try { const g = await RDDisp.locate(q.value); if (!g) { msg.textContent = 'Adresu sa nepodarilo nájsť.'; msg.className = 'err'; return; } V.lat = g.lat; V.lon = g.lon; V.z = 16; if (V.mode === 'pin') V.pt = { lat: g.lat, lon: g.lon }; V.addr = q.value; draw(); } catch (er) { msg.textContent = er.message; msg.className = 'err'; }
     } });
     let drag = null;
     cv.addEventListener('pointerdown', (e) => { cv.setPointerCapture(e.pointerId); drag = { x: e.clientX, y: e.clientY, moved: false, lat: V.lat, lon: V.lon }; });
@@ -1112,20 +1159,38 @@
       if (drag.moved) { const p = mapPx(drag.lat, drag.lon, V.z), ll = mapLL(p.x - dx, p.y - dy, V.z); V.lat = Math.max(-85, Math.min(85, ll.lat)); V.lon = ll.lon; draw(); }
     });
     cv.addEventListener('pointerup', (e) => {
-      if (drag && !drag.moved) { const r = cv.getBoundingClientRect(), k = W / r.width, p = mapPx(V.lat, V.lon, V.z), ll = mapLL(p.x + ((e.clientX - r.left) * k - W / 2), p.y + ((e.clientY - r.top) * k - H / 2), V.z); V.pt = { lat: ll.lat, lon: ll.lon }; draw(); }
+      if (drag && !drag.moved) {
+        const r = cv.getBoundingClientRect(), k = W / r.width, p = mapPx(V.lat, V.lon, V.z), ll = mapLL(p.x + ((e.clientX - r.left) * k - W / 2), p.y + ((e.clientY - r.top) * k - H / 2), V.z);
+        if (V.mode === 'route') { if (V.way.length < 25) { V.way.push({ lat: ll.lat, lon: ll.lon }); calc(); } else { msg.textContent = 'Trasa môže mať najviac 25 bodov.'; msg.className = 'err'; } }
+        else { V.pt = { lat: ll.lat, lon: ll.lon }; draw(); }
+      }
       drag = null;
     });
     const zoom = (d) => { V.z = Math.max(3, Math.min(18, V.z + d)); draw(); };
     cv.addEventListener('wheel', (e) => { e.preventDefault(); zoom(e.deltaY < 0 ? 1 : -1); }, { passive: false });
     draw();
-    dialog('Mapa – vyberte bod', h('div', {},
+    const bPin = h('button', { onclick: () => setMode('pin') }, ico('pin', 'Bod')), bRoute = h('button', { onclick: () => setMode('route') }, ico('route', 'Trasa'));
+    const bRoad = h('button', { title: 'Vedie trasu po cestách (inak priama čiara medzi bodmi)', onclick: () => { V.road = !V.road; bRoad.classList.toggle('on', V.road); calc(); } }, ico('globe', 'Po cestách'));
+    const bBack = h('button', { title: 'Zrušiť posledný bod trasy', onclick: () => { V.way.pop(); calc(); } }, ico('left', 'Späť')), bClear = h('button', { title: 'Vymazať celú trasu', onclick: () => { V.way = []; V.path = null; rseq++; draw(); } }, ico('trash', 'Vymazať trasu'));
+    const tools = h('span', { style: 'display:flex;gap:6px;flex-wrap:wrap' }, bRoad, bBack, bClear);
+    const setMode = (m) => { V.mode = m; bPin.classList.toggle('on', m === 'pin'); bRoute.classList.toggle('on', m === 'route'); tools.style.display = m === 'route' ? 'flex' : 'none'; msg.textContent = hint(); msg.className = 'note-s'; };
+    bRoad.classList.toggle('on', V.road); setMode(V.mode);
+    dialog('Mapa – bod a trasa', h('div', {},
       h('div', { class: 'row', style: 'display:flex;gap:6px;margin-bottom:8px' }, q, h('button', { title: 'Priblížiť', onclick: () => zoom(1) }, ico('plus')), h('button', { title: 'Oddialiť', onclick: () => zoom(-1) }, '−')),
+      h('div', { class: 'mbtns', style: 'margin:0 0 8px' }, bPin, bRoute, tools),
       cv, msg,
       h('div', { class: 'btns' },
         h('button', { class: 'pri', onclick: async () => {
-          if (!V.pt) { msg.textContent = 'Najprv kliknite na mape na miesto, ktoré chcete označiť.'; msg.className = 'err'; return; }
+          const rt = V.way.length >= 2 ? route() : null;
+          if (!V.pt && !rt) { msg.textContent = 'Najprv kliknite na mape na miesto, ktoré chcete označiť (alebo nakreslite trasu).'; msg.className = 'err'; return; }
           msg.textContent = 'Ukladám mapu…'; msg.className = 'note-s';
-          try { const img = await mapRenderAt(V.pt.lat, V.pt.lon, V.z); closeDialog(); onSave({ lat: V.pt.lat, lon: V.pt.lon, zoom: V.z, addr: q.value.trim(), img }); } catch (e) { msg.textContent = e.message; msg.className = 'err'; }
+          try {
+            const last = rt ? rt.way[rt.way.length - 1] : null, ctr = V.pt || { lat: last[0], lon: last[1] };
+            const img = await mapRenderAt(ctr.lat, ctr.lon, V.z, V.pt || false, rt);
+            closeDialog(); const out = { lat: ctr.lat, lon: ctr.lon, zoom: V.z, addr: q.value.trim(), img };
+            if (rt) out.route = { way: rt.way, path: V.path || [], road: V.road };
+            onSave(out);
+          } catch (e) { msg.textContent = e.message; msg.className = 'err'; }
         } }, 'Uložiť mapu'),
         init && init.img ? h('button', { class: 'dng', onclick: () => { closeDialog(); onSave(null); } }, 'Odstrániť mapu') : null,
         h('button', { onclick: closeDialog }, 'Zrušiť'))));

@@ -66,6 +66,7 @@
   .blk .tech{color:#444}
   .blk .loc{color:#444;text-transform:uppercase;margin-bottom:4px}
   .blk .goal{color:#B01C1C;font-weight:bold;margin-top:6px}
+  .blk .bmap{display:block;width:100%;margin-top:6px;border-radius:3px;border:1px solid #ccc}
   .blk .notes{margin-top:6px}
   .blk .lnk{margin-top:6px;word-break:break-all}
   .blk .tx div{min-height:1em}
@@ -272,6 +273,7 @@
     if (b.type === 'tmz' && b.tmz) { if (b.tmz.source) R += `<div class="lnk">Súbor: ${/^https?:/i.test(b.tmz.source) ? `<a href="${esc(b.tmz.source)}">${esc(b.tmz.source)}</a>` : esc(b.tmz.source)}</div>`; if (b.tmz.dur) R += `<div>Dĺžka: ${esc(b.tmz.dur)}</div>`; }
     if (b.notes) R += `<div class="notes">${b.notes}</div>`;
     if (b.goal) R += `<div class="goal">CIEĽ: ${esc(b.goal)}</div>`;
+    if (b.map && b.map.img) R += `<img class="bmap" src="${b.map.img}">`;
     for (const l of links) R += `<div class="lnk"><a href="${esc(l.url)}">${esc(l.title || l.url)}</a></div>`;
     // 3rd column (export with logs from Timecode Logger): NATOČENÉ, Z VÝROBY, timecodes with labels and notes
     let G = '';

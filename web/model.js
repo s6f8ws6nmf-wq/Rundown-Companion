@@ -174,7 +174,8 @@
     for (const k of ['text', 'notes']) b[k] = S(x[k]);
     b.cams = strs(x.cams); b.sound = strs(x.sound); b.camCount = Math.max(0, Math.min(20, Number(x.camCount) || 0));
     b.media = arr(x.media).map(normMedia).filter(Boolean);
-    { const mp = x.map; b.map = mp && typeof mp.img === 'string' && /^data:image\//.test(mp.img) && mp.img.length < 900000 ? { lat: Number(mp.lat) || 0, lon: Number(mp.lon) || 0, zoom: Math.max(3, Math.min(18, Number(mp.zoom) || 16)), addr: S(mp.addr, 300), img: mp.img } : undefined; if (!b.map) delete b.map; }
+    { const mp = x.map; b.map = mp && typeof mp.img === 'string' && /^data:image\//.test(mp.img) && mp.img.length < 900000 ? { lat: Number(mp.lat) || 0, lon: Number(mp.lon) || 0, zoom: Math.max(3, Math.min(18, Number(mp.zoom) || 16)), addr: S(mp.addr, 300), img: mp.img } : undefined; if (!b.map) delete b.map;
+      else if (mp.route && Array.isArray(mp.route.way)) { const pts = (v, n) => arr(v).filter((q) => Array.isArray(q) && isFinite(q[0]) && isFinite(q[1])).slice(0, n).map((q) => [Math.round(q[0] * 1e5) / 1e5, Math.round(q[1] * 1e5) / 1e5]); const way = pts(mp.route.way, 25); if (way.length) b.map.route = { way, path: pts(mp.route.path, 1500), road: !!mp.route.road }; } }
     if (type === 'split') b.crews = arr(x.crews).filter((c) => c && c.id).map((c) => ({ id: S(c.id, 4).toUpperCase(), who: S(c.who, 400), name: S(c.name, 60) }));
     if (type === 'split' && !b.crews.length) b.crews = [{ id: 'A', who: '' }, { id: 'B', who: '' }];
     if (type === 'tmz') b.tmz = { source: S((x.tmz || {}).source, 2000), dur: S((x.tmz || {}).dur, 20) };

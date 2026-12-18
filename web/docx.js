@@ -318,6 +318,7 @@
         if (b.type === 'tmz' && b.tmz) { if (b.tmz.source) right += para(/^https?:/.test(b.tmz.source) ? `<w:hyperlink r:id="${relLink(b.tmz.source)}">${run('Súbor: ' + b.tmz.source, { sz: 16, link: true })}</w:hyperlink>` : run('Súbor: ' + b.tmz.source, { sz: 16 })); if (b.tmz.dur) right += para(run('Dĺžka: ' + b.tmz.dur, { sz: 16 })); }
         if (b.notes) right += rich(b.notes, { sz: 18 });
         if (b.goal) right += para(run('CIEĽ: ' + b.goal, { b: true, red: true, sz: 18 }), { before: 60 });
+        if (b.map && b.map.img) { const mi = await prepImage(b.map.img, 0); if (mi) right += para(drawing(mi, R - 240, 9999), { before: 60 }); }
         for (const l of links) right += para(`<w:hyperlink r:id="${relLink(l.url)}">${run(l.title || l.url, { sz: 16, link: true })}</w:hyperlink>`, { before: 40 });
         if (opts.logs) {
           if (b.status === 'shot') right += para(run('✓ NATOČENÉ', { b: true, color: '2B7A3D', sz: 16 }), { before: 60 });

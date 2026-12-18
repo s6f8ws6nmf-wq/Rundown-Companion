@@ -356,3 +356,5 @@ macOS 11.7 Big Sur → Electron 32.3.3. iPhone/iPad iOS 16+, sideload cez Sidelo
 - 1.5.45: HEIC v prehliadači cloudu – `heicToJpeg(file, tmo)` má limit 45 s (fronta `heicQ` sa už nezasekne), `ncPreview` skončí najneskôr po 40/70 s (prázdny náhľad → štítok „HEIC – bez náhľadu“). Skutočný súbor z iPhonu (HDR) neoverený.
 
 - 1.5.46: HEIC na Macu cez `sips` (ipc `rd:heicConvert`, `Host.heicConvert`; heic2any nezvláda HDR/gain map fotky z novších iPhonov); Windows ostáva heic2any. Tlačidlá médií v scéne (`.mbtns.ed`) kompaktné, poradie Fotka, Cloud, Mapa, Z prezentácie, Odkaz = 2 riadky. `sips` nebol overený na reálnom Macu (iba mock).
+
+- 1.5.47: `b.map.route {way:[[lat,lon]], path:[[lat,lon]], road}` – trasa na mape v scéne (`mapPicker` režim Trasa, OSRM `overview=full` cez Host.http, `drawRoute`, `mapFit` prispôsobí výrez). Mapa `b.map.img` je v PDF (print.js `.bmap`) aj Worde (docx.js) v pravom stĺpci scény; v PDF/Worde z prezentácie ešte nie je mapa štátu mimo prezentácie. Overené s falošným OSRM, nie so skutočným.

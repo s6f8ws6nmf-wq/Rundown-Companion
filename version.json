@@ -1,10 +1,10 @@
 {
-  "version": "1.5.46",
-  "notes": "HEIC fotky z iPhonu sa na Macu prevádzajú systémovým nástrojom (zvládne aj HDR), tlačidlá Fotka/Cloud/Mapa/Z prezentácie/Odkaz sú v scéne v dvoch riadkoch.",
+  "version": "1.5.47",
+  "notes": "Mapa v scéne sa prenáša do PDF aj Wordu (vpravo pri scéne) a dá sa na nej označiť trasa (body A, B, C…, po cestách alebo priamo).",
   "ios": {
-    "version": "1.5.46",
-    "build": 160,
+    "version": "1.5.47",
+    "build": 161,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "HEIC fotky z iPhonu sa na Macu prevádzajú systémovým nástrojom (zvládne aj HDR), tlačidlá Fotka/Cloud/Mapa/Z prezentácie/Odkaz sú v scéne v dvoch riadkoch."
+    "notes": "Mapa v scéne sa prenáša do PDF aj Wordu (vpravo pri scéne) a dá sa na nej označiť trasa (body A, B, C…, po cestách alebo priamo)."
   }
 }
