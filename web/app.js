@@ -2893,11 +2893,11 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
 
   function photoBtns(d, b) {
     const add = (list) => { b.media.push(...list); commit(b); rerender(d, b); };
-    return h('span', { class: 'mbtns', style: 'margin:0' },
+    return h('span', { class: 'mbtns', style: 'margin:0;display:contents' },
       h('button', { title: 'Fotku môžete aj pretiahnuť na scénu alebo vložiť ⌘V', onclick: () => pickPhotos(add, `${d.label}_${b.title}`) }, ico('photo', 'Fotka')),
       h('button', { title: 'Vybrať fotky a odkazy z cloudu', onclick: () => openNextcloud({ name: `${d.label}_${b.title}`, onPhotos: add, onLinks: add }) }, ico('cloud', 'Cloud')),
-      h('button', { title: 'Pridať fotky a odkazy zo snímky castingovej prezentácie (recenzie, menu, mapa, fotky…)', onclick: () => pickPresMedia(add) }, ico('list', 'Z prezentácie')),
-      h('button', { title: 'Vybrať bod na mape – mapka sa zobrazí v scéne pri kamerách a postavách', onclick: () => mapPicker(b.map, (m) => { if (m) b.map = m; else delete b.map; commit(b); rerender(d, b); }) }, ico('pin', 'Mapa')));
+      h('button', { title: 'Vybrať bod na mape – mapka sa zobrazí v scéne pri kamerách a postavách', onclick: () => mapPicker(b.map, (m) => { if (m) b.map = m; else delete b.map; commit(b); rerender(d, b); }) }, ico('pin', 'Mapa')),
+      h('button', { title: 'Pridať fotky a odkazy zo snímky castingovej prezentácie (recenzie, menu, mapa, fotky…)', onclick: () => pickPresMedia(add) }, ico('list', 'Z prezentácie')));
   }
   // fotky a odkazy zo snímok prezentácie → médiá bloku
   function presMediaOf(sl) {
@@ -2964,11 +2964,15 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
   let heicLib = null, heicQ = Promise.resolve();
   async function heicToJpeg(file, tmo) {
     if (!heicLib) heicLib = new Promise((ok, no) => { if (window.heic2any) return ok(window.heic2any); const sc = document.createElement('script'); sc.src = 'vendor/heic2any.min.js'; sc.onload = () => ok(window.heic2any); sc.onerror = () => no(new Error('Prevod HEIC sa nepodarilo načítať.')); document.head.append(sc); });
-    const conv = await heicLib;
     const run = heicQ.then(async () => {      // po jednom – prevod je náročný na pamäť
+      const nm = String(file.name || 'foto').replace(/\.(heic|heif)$/i, '') + '.jpg';
+      if (Host.heicConvert) {                  // Mac: systémový prevod (zvláda aj HDR fotky z novších iPhonov)
+        try { const b64 = await Host.heicConvert({ base64: Host.b64(new Uint8Array(await file.arrayBuffer())), max: 2400 }); return new File([b64ToBlob(b64, 'image/jpeg')], nm, { type: 'image/jpeg' }); } catch (_) {}
+      }
+      const conv = await heicLib;
       const out = await Promise.race([conv({ blob: file, toType: 'image/jpeg', quality: 0.9 }), new Promise((_, no) => setTimeout(() => no(new Error('prevod trval príliš dlho')), tmo || 45000))]);
       const blob = Array.isArray(out) ? out[0] : out;
-      return new File([blob], String(file.name || 'foto').replace(/\.(heic|heif)$/i, '') + '.jpg', { type: 'image/jpeg' });
+      return new File([blob], nm, { type: 'image/jpeg' });
     });
     heicQ = run.catch(() => {});
     return run;

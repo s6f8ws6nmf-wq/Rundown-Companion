@@ -1,10 +1,10 @@
 {
-  "version": "1.5.45",
-  "notes": "HEIC: koliesko sa už netočí donekonečna – prevod má časový limit, súbor bez náhľadu ukáže štítok „HEIC – bez náhľadu“ a fotku možno aj tak pridať.",
+  "version": "1.5.46",
+  "notes": "HEIC fotky z iPhonu sa na Macu prevádzajú systémovým nástrojom (zvládne aj HDR), tlačidlá Fotka/Cloud/Mapa/Z prezentácie/Odkaz sú v scéne v dvoch riadkoch.",
   "ios": {
-    "version": "1.5.45",
-    "build": 159,
+    "version": "1.5.46",
+    "build": 160,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "HEIC: koliesko sa už netočí donekonečna – prevod má časový limit, súbor bez náhľadu ukáže štítok „HEIC – bez náhľadu“ a fotku možno aj tak pridať."
+    "notes": "HEIC fotky z iPhonu sa na Macu prevádzajú systémovým nástrojom (zvládne aj HDR), tlačidlá Fotka/Cloud/Mapa/Z prezentácie/Odkaz sú v scéne v dvoch riadkoch."
   }
 }

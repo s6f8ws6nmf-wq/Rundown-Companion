@@ -382,6 +382,17 @@ ipcMain.handle('rd:dispoPdfBeside', (e, { base64, title }) => {
   fs.writeFileSync(tmp, Buffer.from(String(base64 || ''), 'base64')); fs.renameSync(tmp, f);
   backupSoon(); return name;
 });
+// HEIC → JPEG systémovým nástrojom (macOS `sips` číta aj HDR/gain map fotky z novších iPhonov, heic2any nie); inde chyba → web použije heic2any
+ipcMain.handle('rd:heicConvert', async (e, { base64, max }) => {
+  if (process.platform !== 'darwin') throw new Error('sips nie je k dispozícii');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rdheic-'));
+  const src = path.join(dir, 'in.heic'), out = path.join(dir, 'out.jpg');
+  try {
+    fs.writeFileSync(src, Buffer.from(base64, 'base64'));
+    await new Promise((ok, no) => require('child_process').execFile('sips', ['-s', 'format', 'jpeg', '-s', 'formatOptions', '88', '-Z', String(max || 2400), src, '--out', out], { timeout: 60000 }, (er, so, se) => er ? no(new Error(String(se || er.message).slice(0, 200))) : ok()));
+    return fs.readFileSync(out).toString('base64');
+  } finally { try { fs.rmSync(dir, { recursive: true, force: true }); } catch (_) {} }
+});
 ipcMain.handle('rd:renderPdf', async (e, { html, watermark, footer, maxMB, slides }) => Buffer.from(await makePdf(html, watermark, footer, maxMB, slides)).toString('base64'));
 ipcMain.handle('rd:exportPdf', async (e, { html, name, watermark, footer, maxMB, slides }) => {
   const st = stOf(e);

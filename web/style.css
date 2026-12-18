@@ -1203,3 +1203,7 @@ body.dragcard .ldrop{border-color:var(--acc)}
 @media (max-width:900px){#sideGrip{display:none}}body.noside #sideGrip{display:none}
 
 .bmap{display:block;width:100%;max-width:190px;margin-top:6px;border-radius:6px;border:1px solid rgba(0,0,0,.15);cursor:pointer}
+/* tlačidlá médií v scéne: kompaktne, aby sa vošli do 2 riadkov v bočnom stĺpci */
+.mbtns.ed{gap:4px}
+.mbtns.ed button{padding:4px 7px;font-size:11.5px;gap:4px}
+.mbtns.ed button svg{width:13px;height:13px}
