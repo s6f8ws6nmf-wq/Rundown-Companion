@@ -5193,7 +5193,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     show();
   }
   function viewPeople() {
-    const page = h('div', { class: 'page head' }), hostGrid = h('div', { class: 'ppl', style: 'grid-template-columns:minmax(0,1fr)' });
+    const page = h('div', { class: 'page head' }), hostGrid = h('div', { class: 'ppl', style: 'grid-template-columns:minmax(0,860px)' });
     if (!dir.show || dir.show !== dirShow()) dirLoad().then((c) => { if (c && view === 'people') renderMain(); });
     const grid = h('div', { class: 'ppl' });
     doc.people.forEach((q, i) => {
