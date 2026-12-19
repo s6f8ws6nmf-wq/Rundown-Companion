@@ -132,8 +132,12 @@
     const wm = esc((p.show || '').toUpperCase());
     const pages = [];
     const head = (t, w) => `<div class="sub">${esc(sub)}</div><div class="bar" style="width:${w || 1232}px">${esc(t)}</div>`;
+    // slide rozdelený na viac strán (menu, videá, dokumenty): na spodnú hranu každej strany okrem poslednej ide „⇊ pokračovanie ⇊“
+    let st0 = 0, stK = '';
+    const contMark = () => { if (['menu', 'videos', 'docs'].includes(stK)) for (let i = st0; i < pages.length - 1; i++) pages[i] += `<div class="cont">${TL('⇊ pokračovanie ⇊')}</div>`; };
     for (const sl of P.slides) {
       if (opts.only && sl.id !== opts.only) continue;
+      contMark(); st0 = pages.length; stK = sl.kind;
       if (sl.kind === 'image') {            // celá snímka z importovaného PDF (obrázok na celú plochu)
         const m = sl.photos[0];
         pages.push(`<img class="full" src="${esc(src(m))}">`);
@@ -158,12 +162,24 @@
         const M = p.menu, secs = ((M && M.sections) || []).filter((c) => (c.items || []).some((i) => i.name));
         const row = (i) => `<div class="mi"><div class="mn"><b>${esc(i.name)}</b>${i.desc ? `<span>${esc(i.desc)}</span>` : ''}</div>${i.price ? `<div class="mp">${esc(i.price)}</div>` : ''}</div>`;
         const ent = []; for (const c of secs) { ent.push({ h: c.title }); for (const i of c.items) if (i.name) ent.push({ i }); }
-        const PER = 17, colHtml = (a) => `<div class="mc">${a.map((e) => e.h != null ? `<div class="mh">${esc(e.h)}</div>` : row(e.i)).join('')}</div>`;
+        const colHtml = (a, C) => `<div class="mc${C > 2 ? ' mc3' : ''}">${a.map((e) => e.h != null ? `<div class="mh">${esc(e.h)}</div>` : row(e.i)).join('')}</div>`;
+        let C = 2;
+        const wt = (e) => (e.h != null ? 2.4 : Math.ceil(String(e.i.name).length / (C > 2 ? 28 : 44)) + (e.i.desc ? 0.85 * Math.ceil(String(e.i.desc).length / (C > 2 ? 46 : 72)) : 0) + 0.3);
         if (!ent.length) pages.push(`${head(sl.title)}<div class="in" style="position:absolute;left:24px;top:100px;font-size:15px">Menu vygenerujte v Casting › Menu podniku.</div>`);
-        for (let o = 0, n = 0; o < ent.length; o += PER * 2, n++) {
-          const part = ent.slice(o, o + PER * 2);
-          pages.push(`${head(n ? sl.title + ' (' + (n + 1) + ')' : sl.title)}<div class="mw">${colHtml(part.slice(0, PER))}${part.length > PER ? colHtml(part.slice(PER)) : ''}</div>${M && M.url ? `<a class="all" style="padding-left:26px" href="${esc(M.url)}">${TL('CELÉ MENU NA WEBE')}</a>` : ''}`);
-        }
+        // menu sa rozdelí do stĺpcov (2, pri dlhom menu 3) a stĺpce sa vyvážia – krátke menu nezaberá jednu dlhú tabuľku; nadpis kategórie nikdy nekončí stĺpec
+        C = 2; const total = ent.reduce((a, e) => a + wt(e), 0); C = total <= 70 ? 2 : 3; const CAP = 40;
+        const pgs = []; { let cur = [], wsum = 0; for (let k = 0; k < ent.length; k++) { const e = ent[k]; if (cur.length && wsum + wt(e) > C * CAP) { while (cur.length && cur[cur.length - 1].h != null) k--, cur.pop(); pgs.push(cur); cur = []; wsum = 0; if (ent[k] !== e) { k--; continue; } } cur.push(e); wsum += wt(e); } if (cur.length) pgs.push(cur); }
+        if (sl.one && pgs.length > 1) pgs.length = 1;       // „iba jedna strana“ – neúplné menu, čo sa nezmestí, sa vynechá
+        pgs.forEach((part, n) => {
+          const pre = [0]; part.forEach((e) => pre.push(pre[pre.length - 1] + wt(e)));
+          const ok = (k) => k > 0 && k < part.length && part[k - 1].h == null, ws = (i, j) => pre[j] - pre[i];
+          let best = null;
+          if (C === 2) { for (let k = 1; k < part.length; k++) if (ok(k)) { const m = Math.max(ws(0, k), ws(k, part.length)); if (!best || m < best.m) best = { m, br: [k] }; } }
+          else { for (let k = 1; k < part.length; k++) if (ok(k)) for (let l = k + 1; l < part.length; l++) if (ok(l)) { const m = Math.max(ws(0, k), ws(k, l), ws(l, part.length)); if (!best || m < best.m) best = { m, br: [k, l] }; } }
+          const br = best ? [0, ...best.br, part.length] : [0, part.length], cols = [];
+          for (let q = 0; q + 1 < br.length; q++) cols.push(part.slice(br[q], br[q + 1]));
+          pages.push(`${head(n ? sl.title + ' (' + (n + 1) + ')' : sl.title)}<div class="mw">${cols.map((c) => colHtml(c, C)).join('')}</div>${M && M.url ? `<a class="all" style="padding-left:26px" href="${esc(M.url)}">${TL('CELÉ MENU NA WEBE')}</a>` : ''}`);
+        });
       } else if (sl.kind === 'reviews') {
         pages.push(`${head(sl.title)}${reviewsHtml(sl.reviews)}`);
       } else if (sl.kind === 'people') {
@@ -189,6 +205,7 @@
         pages.push(`${head(sl.title)}<div class="gal">${Array.isArray(sl.grid) ? board(sl.grid, 1232, sl.link ? 560 : 616, sl.gc) : grid(sl.photos, 1232, sl.link ? 560 : 616)}</div>${sl.link ? `<a class="all" href="${esc(sl.link)}">${ALLIC}${TL('VŠETKY FOTKY')}</a>` : ''}`);
       }
     }
+    contMark();
     const css = `@page{size:1280px 720px;margin:0}*{box-sizing:border-box}html,body{margin:0;padding:0}
 body{font-family:Helvetica,Arial,'Liberation Sans',sans-serif;color:#222;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .s{position:relative;width:1280px;height:720px;overflow:hidden;page-break-after:always;break-after:page;background:linear-gradient(180deg,#e9eaed 0%,#cfd2d8 100%)}
@@ -203,7 +220,7 @@ body{font-family:Helvetica,Arial,'Liberation Sans',sans-serif;color:#222;-webkit
 .map2{position:absolute;right:44px;top:430px;width:300px;display:block}
 .mapc{background:#fff;font-size:12px;line-height:1.3;padding:5px 6px 3px;color:#222;text-align:left}
 .inf{position:absolute;left:24px;top:96px;font-size:15px}.ir{display:grid;grid-template-columns:300px 1fr;gap:2px 14px;padding:8px 0;border-bottom:1px solid rgba(0,0,0,.14)}
-.mw{position:absolute;left:24px;top:92px;right:24px;display:flex;gap:36px}.mc{flex:1;font-size:13px}.mh{font-weight:bold;font-size:15px;color:${C};border-bottom:2px solid ${C};margin:10px 0 4px;padding-bottom:2px;text-transform:uppercase}.mi{display:flex;gap:10px;justify-content:space-between;padding:2px 0}.mn b{font-weight:600;color:#111}.mn span{display:block;font-size:11px;color:#555}.mp{white-space:nowrap;font-weight:600;color:#222}
+.mw{position:absolute;left:24px;top:92px;right:24px;display:flex;gap:36px}.mc{flex:1;font-size:13px;min-width:0}.mc3{font-size:12px}.mh{font-weight:bold;font-size:15px;color:${C};border-bottom:2px solid ${C};margin:10px 0 4px;padding-bottom:2px;text-transform:uppercase}.mi{display:flex;gap:10px;justify-content:space-between;padding:2px 0}.mn b{font-weight:600;color:#111}.mn span{display:block;font-size:11px;color:#555}.mp{white-space:nowrap;font-weight:600;color:#222}
 .il{font-weight:bold;color:#333}.iv{color:#111}.in{grid-column:2;font-size:12px;color:#555;font-style:italic}
 .cap{position:absolute;left:24px;bottom:12px;right:24px;font-size:12px;color:#333}
 .txt{position:absolute;left:24px;top:92px;height:600px;overflow:hidden;font-size:13.5px;line-height:1.45;text-align:justify;columns:auto}
@@ -211,7 +228,7 @@ body{font-family:Helvetica,Arial,'Liberation Sans',sans-serif;color:#222;-webkit
 .grid{position:relative}.ph{position:absolute;overflow:hidden;background:#bbb}.ph img{width:100%;height:100%;object-fit:cover;display:block}.ph.tx{background:#fff;display:flex;align-items:center}.ph.tx .tt{padding:14px 18px;font:20px/1.35 Helvetica,Arial,sans-serif;color:#222;width:100%}
 .gal{position:absolute;left:24px;top:86px}
 .ph .cap{position:absolute;left:0;right:0;bottom:0;padding:8px 12px;background:rgba(0,0,0,.58);color:#fff;font:600 16px/1.25 Helvetica,Arial,sans-serif}
-.vg{position:absolute;left:24px;top:86px;width:1232px;height:616px;display:flex;flex-wrap:wrap;gap:16px 28px;justify-content:center;align-content:flex-start}.vc{display:flex;flex-direction:column;gap:8px}.vt{position:relative;display:block;background:#222;border-radius:6px;overflow:hidden}.vt img{width:100%;height:100%;object-fit:cover;display:block}.vp{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)}.vb{position:absolute;left:8px;bottom:8px;background:rgba(0,0,0,.65);color:#fff;font:700 13px Helvetica,Arial,sans-serif;padding:3px 8px;border-radius:4px}.vp svg{width:84px;height:60px}.vcap{font:600 17px/1.25 Helvetica,Arial,sans-serif;color:#222;text-align:center}
+.vg{position:absolute;left:24px;top:86px;width:1232px;height:616px;display:flex;flex-wrap:wrap;gap:16px 28px;justify-content:center;align-content:flex-start}.vc{display:flex;flex-direction:column;gap:8px}.vt{position:relative;display:block;background:#222;border-radius:6px;overflow:hidden}.vt img{width:100%;height:100%;object-fit:cover;display:block}.vp{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)}.cont{position:absolute;left:24px;bottom:16px;font:bold 20px/1 Helvetica,Arial,sans-serif;letter-spacing:1px;color:${C}}.vb{position:absolute;left:8px;bottom:8px;background:rgba(0,0,0,.65);color:#fff;font:700 13px Helvetica,Arial,sans-serif;padding:3px 8px;border-radius:4px}.vp svg{width:84px;height:60px}.vcap{font:600 17px/1.25 Helvetica,Arial,sans-serif;color:#222;text-align:center}
 .rvw{position:absolute;left:24px;top:96px;right:24px;display:flex;gap:28px;align-items:flex-start}
 .rvall{display:inline-flex;gap:6px;align-items:center;margin-top:14px;padding:7px 12px;border-radius:999px;border:1px solid #cfd3da;color:#333;font-size:12px;font-weight:bold;text-decoration:none;text-transform:uppercase}.rvsrc{background:#eef1f6;border-radius:999px;padding:1px 8px;font-size:11px;color:#445}.rvb{flex:none;width:210px;background:#fff;border-radius:10px;box-shadow:0 2px 8px rgba(0,0,0,.18);padding:18px 14px;text-align:center}
 .rvr{font:bold 64px/1 Helvetica,Arial,sans-serif;color:#222}.rvk{font-size:15px;color:#555;margin-top:6px}.rvp{font-size:13px;color:#333;margin-top:10px;font-weight:bold}.rvg{font-size:11px;color:#888;margin-top:4px}

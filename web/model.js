@@ -218,6 +218,7 @@
     if (x.pres && Array.isArray(x.pres.slides)) p.pres = { m: Number(x.pres.m) || 0, sub: S(x.pres.sub, 200), slides: x.pres.slides.filter((o) => o && typeof o === 'object').map((sl) => ({
       id: S(sl.id, 64) || rid('s'), kind: ['title', 'text', 'people', 'photos', 'info', 'image', 'reviews', 'menu', 'videos', 'docs', 'extra'].includes(sl.kind) ? sl.kind : 'text', title: S(sl.title, 120), text: S(sl.text, 20000),
       link: S(sl.link, 1000), photos: arr(sl.photos).map(normMedia).filter(Boolean), people: strs(sl.people),
+      one: sl.kind === 'menu' && sl.one ? true : undefined,
       vids: Array.isArray(sl.vids) ? sl.vids.filter((v) => v && typeof v === 'object' && /^https?:/i.test(String(v.url || ''))).slice(0, 60).map((v) => ({ id: S(v.id, 64) || rid('v'), url: S(v.url, 2000), title: S(v.title, 200), cap: S(v.cap, 300), thumb: typeof v.thumb === 'string' && v.thumb.startsWith('data:image/') && v.thumb.length < 200000 ? v.thumb : '' })) : undefined,
       docs: Array.isArray(sl.docs) ? sl.docs.filter((v) => v && typeof v === 'object' && /^https?:/i.test(String(v.url || ''))).slice(0, 60).map((v) => ({ id: S(v.id, 64) || rid('d'), url: S(v.url, 2000), title: S(v.title, 200), cap: S(v.cap, 300), thumb: typeof v.thumb === 'string' && v.thumb.startsWith('data:image/') && v.thumb.length < 200000 ? v.thumb : '' })) : undefined,
       gc: sl.kind === 'photos' ? ([6, 7].includes(+sl.gc) ? +sl.gc : undefined) : (Array.isArray(sl.grid) ? 3 : undefined),

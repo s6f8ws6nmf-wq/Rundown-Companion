@@ -1,10 +1,10 @@
 {
-  "version": "1.5.54",
-  "notes": "Prezentácia: nový zoznam snímok (Postavy, Základné údaje, Text a fotky, Fotogaléria, Videogaléria, Doplňujúce info = menu podniku / recenzie), povinná úvodná snímka, popisky fotiek, Videogaléria. Spájanie políčok: rohové „L“ ako pri orezaní – natiahnu políčko smerom k rohu.",
+  "version": "1.5.55",
+  "notes": "Prezentácia: nové snímky Dokumenty (články, PDF, Word s náhľadom a odkazom) a Extra (prázdna stránka; Načítať z webstránky – text/menu aj z PDF, fotky, dokumenty), menu v stĺpcoch s textom „⇊ pokračovanie ⇊“ a voľbou iba jednej strany, export PowerPoint (.pptx; Keynote ho otvorí), rohové „L“ na spájanie políčok.",
   "ios": {
-    "version": "1.5.54",
-    "build": 168,
+    "version": "1.5.55",
+    "build": 169,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Prezentácia: nový zoznam snímok (Postavy, Základné údaje, Text a fotky, Fotogaléria, Videogaléria, Doplňujúce info = menu podniku / recenzie), povinná úvodná snímka, popisky fotiek, Videogaléria. Spájanie políčok: rohové „L“ ako pri orezaní – natiahnu políčko smerom k rohu."
+    "notes": "Prezentácia: nové snímky Dokumenty (články, PDF, Word s náhľadom a odkazom) a Extra (prázdna stránka; Načítať z webstránky – text/menu aj z PDF, fotky, dokumenty), menu v stĺpcoch s textom „⇊ pokračovanie ⇊“ a voľbou iba jednej strany, export PowerPoint (.pptx; Keynote ho otvorí), rohové „L“ na spájanie políčok."
   }
 }

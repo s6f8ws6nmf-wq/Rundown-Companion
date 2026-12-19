@@ -846,11 +846,11 @@
     });
     if (!chosen.length) return;
     snapshot();
-    const P = presOf(); let anchor = sl, first = true;
+    const P = presOf(); let anchor = sl, first = true; const made = [];
     const slideFor = (k) => {
-      if (first) { first = false; sl.kind = k; sl.title = SL_TITLE[k] || ''; return sl; }
+      if (first) { first = false; sl.kind = k; sl.title = SL_TITLE[k] || ''; made.push(sl); return sl; }
       const n = { id: RD.rid('s'), kind: k, title: SL_TITLE[k] || '', text: '', link: '', photos: [], people: [] };
-      P.slides.splice(P.slides.indexOf(anchor) + 1, 0, n); anchor = n; return n;
+      P.slides.splice(P.slides.indexOf(anchor) + 1, 0, n); anchor = n; made.push(n); return n;
     };
     for (const o of chosen) {
       try {
@@ -879,6 +879,13 @@
     }
     if (first) { toast('Nič sa nenačítalo.'); return; }
     pcommit(); render(); toast('Načítané zo stránky.');
+    // upozornenie, ak prepis zaberie viac než jednu snímku (menu sa samo rozdelí na ďalšie snímky, text sa nemusí zmestiť)
+    const warn = [];
+    for (const t of made) {
+      if (t.kind === 'menu') { const n = (RDPres.html(doc, { only: t.id }).match(/class="bar"/g) || []).length; if (n > 1) warn.push(`Menu zaberá ${n} snímky – pokračovanie je v snímkach „MENU (2)“ atď. v rovnakej snímke prezentácie.`); }
+      else if (t.kind === 'text' && (t.text || '').length > 1300) warn.push('Text zo stránky je dlhý (' + t.text.length + ' znakov) a na jednu snímku sa nemusí zmestiť – skráťte ho.');
+    }
+    if (warn.length) dialog('Prepis je dlhší ako jedna snímka', h('div', {}, ...warn.map((w) => h('p', {}, w)), h('p', { class: 'note-s' }, 'Pozrite si náhľad snímky (ikona oka) a prípadne obsah skráťte alebo odškrtnite kategórie, ktoré netreba.'), h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: closeDialog }, 'Rozumiem'))));
   }
   // zoznam nových snímok: Úvodná snímka je povinná (nie je v ponuke), recenzie a menu sú pod „Doplňujúce info“
   const ADD_KINDS = [['people', 'Postavy'], ['info', 'Základné údaje'], ['text', 'Text a fotky'], ['photos', 'Fotogaléria'], ['videos', 'Videogaléria'], ['docs', 'Dokumenty'], ['extra', 'Extra']];
@@ -1827,6 +1834,7 @@
       drawMap();
     }
     if (sl.kind === 'info') body.append(h('p', { class: 'note-s' }, 'Údaje sa berú z Casting › Údaje o podniku.'));
+    if (sl.kind === 'menu') body.append(h('label', { class: 'chk', style: 'display:flex;gap:8px;align-items:center' }, h('input', { type: 'checkbox', checked: !!sl.one, onchange: (e) => { sl.one = e.target.checked; pcommit(); } }), 'Iba jedna strana (neúplné menu – čo sa nezmestí, sa vynechá)'));
     if (sl.kind === 'menu') body.append(h('p', { class: 'note-s' }, 'Menu sa berie z Casting › Menu podniku (generuje sa z webstránky reštaurácie).'), h('button', { onclick: () => go('menu') }, ico('list', 'Otvoriť Menu podniku')));
     if (sl.kind === 'reviews') body.append(h('label', {}, 'Recenzie'), reviewsEditor(sl));
     if (sl.kind !== 'people' && sl.kind !== 'reviews' && sl.kind !== 'videos' && sl.kind !== 'docs' && sl.kind !== 'extra') {
