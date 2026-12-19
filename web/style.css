@@ -1223,3 +1223,5 @@ body.dragcard .ldrop{border-color:var(--acc)}
 .phcell .phmg.ph-ne{border-top-width:4px;border-right-width:4px}
 .phcell .phmg.ph-se{border-bottom-width:4px;border-right-width:4px}
 .phcell .phmg.ph-sw{border-bottom-width:4px;border-left-width:4px}
+.so.dragging{opacity:.4}
+.souts .dropind{margin:2px 8px}

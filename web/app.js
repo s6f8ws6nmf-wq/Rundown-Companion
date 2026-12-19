@@ -310,6 +310,31 @@
   }
   let sideT = null;
   const renderSideSoon = () => { clearTimeout(sideT); sideT = setTimeout(renderSide, 250); };
+  // Bočné menu: položky `.so[data-key]` sa dajú presúvať ťahaním (myš/pero; na dotyku sa rolovanie nemení). fn(skupinaCieľa, kľúčCieľa, pred)
+  function sideReorder(el, key, fn) {
+    el.dataset.key = key;
+    el.addEventListener('pointerdown', (e) => {
+      if (e.button || e.pointerType === 'touch') return;
+      const x0 = e.clientX, y0 = e.clientY; let on = false, ghost = null, target = null;
+      const ind = h('div', { class: 'dropind' });
+      const mv = (ev) => {
+        if (!on) { if (Math.hypot(ev.clientX - x0, ev.clientY - y0) < 6) return; on = true; ghost = h('div', { class: 'dragghost' }, el.textContent.trim().slice(0, 40)); document.body.append(ghost); el.classList.add('dragging'); document.body.classList.add('dragmode'); }
+        ghost.style.left = ev.clientX + 14 + 'px'; ghost.style.top = ev.clientY + 10 + 'px';
+        target = null;
+        for (const x of $('side').querySelectorAll('.so[data-key]')) { if (x === el) continue; const r = x.getBoundingClientRect(); if (ev.clientY < r.top + r.height / 2) { target = { el: x, before: true }; break; } target = { el: x, before: false }; }
+        if (target) { if (target.before) target.el.before(ind); else target.el.after(ind); }
+      };
+      const up = () => {
+        removeEventListener('pointermove', mv); removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
+        if (!on) return;
+        ghost.remove(); ind.remove(); el.classList.remove('dragging'); document.body.classList.remove('dragmode');
+        const stop = (ev) => { ev.stopPropagation(); ev.preventDefault(); }; addEventListener('click', stop, true); setTimeout(() => removeEventListener('click', stop, true), 0);
+        if (target) fn(target.el.dataset.grp || '', target.el.dataset.key, target.before);
+      };
+      addEventListener('pointermove', mv); addEventListener('pointerup', up); addEventListener('pointercancel', up);
+    });
+    return el;
+  }
   function renderSide() {
     const s = $('side'); const top = s.scrollTop; const dbox = $('docBox'); s.innerHTML = '';
     s.append(dbox);      // name of the scenario / dispositions / presentation (SxxExx + title) at the top of the side panel
@@ -330,8 +355,13 @@
         box.append(h('button', { class: 'sv' + (view === 'pres' ? ' on' : ''), title: 'Castingová prezentácia – snímky 16:9', onclick: () => go('pres') }, ico('photo', 'Prezentácia')));
       }
       const sl = noScen ? [] : presOf().slides;
-      if (sl.length) box.append(h('div', { class: 'souts' }, sl.map((x, i) => h('div', { class: 'so', title: x.title, onclick: () => { go('pres'); setTimeout(() => { const el = document.getElementById('sl-' + x.id); if (el) { el.scrollIntoView({ block: 'start' }); el.classList.add('flash'); } }, 60); } },
-        h('span', { class: 'dot' }), `${i + 1}. ${x.title || RDPres.KINDS[x.kind]}`))));
+      const slMove = (from, grp, key, before) => {
+        const P = presOf(), a = P.slides.findIndex((q) => q.id === from); if (a < 1) return;
+        const [it] = P.slides.splice(a, 1); let j = P.slides.findIndex((q) => q.id === key); if (j < 0) { P.slides.splice(a, 0, it); return; }
+        if (!before) j++; if (j < 1) j = 1; P.slides.splice(j, 0, it); pcommit(); renderSide(); if (view === 'pres') render();
+      };
+      if (sl.length) box.append(h('div', { class: 'souts' }, sl.map((x, i) => ((el) => (i ? sideReorder(el, x.id, (g, k, b) => slMove(x.id, g, k, b)) : (el.dataset.key = x.id, el)))(h('div', { class: 'so', title: x.title, onclick: () => { go('pres'); setTimeout(() => { const el = document.getElementById('sl-' + x.id); if (el) { el.scrollIntoView({ block: 'start' }); el.classList.add('flash'); } }, 60); } },
+        h('span', { class: 'dot' }), `${i + 1}. ${x.title || RDPres.KINDS[x.kind]}`)))));
       if (!noScen) box.append(h('div', { class: 'souts' }, ADD_KINDS.map(([k, lab]) => h('div', { class: 'so', title: 'Pridať snímku: ' + lab, onclick: (e) => presAdd(k, undefined, e) }, '+ ' + lab))));
     }
     if (mod === 'prod') {
@@ -375,7 +405,15 @@
         const info = map.get(b.id);
         const dot = h('span', { class: 'dot', style: info && info.inside && b.crew && RD.CREW_COLORS[b.crew] ? `background:${RD.CREW_COLORS[b.crew]}` : '' });
         const label = b.type === 'split' || b.type === 'merge' ? (b.title || RD.BLOCK_TYPES[b.type].short) : b.type === 'band' ? b.title : b.type === 'slate' ? 'KLAPKA' + (b.tc ? ' ' + b.tc : '') : (b.time ? b.time + ' ' : '') + (b.title || '(bez názvu)');
-        outs.append(h('div', { class: 'so ' + b.type + (b.type === 'band' ? ' c-' + (b.color || 'red') : ''), title: label, onclick: () => go(d.id, b.id) }, b.type === 'split' || b.type === 'merge' || b.type === 'band' ? null : dot, label));
+        const so = h('div', { class: 'so ' + b.type + (b.type === 'band' ? ' c-' + (b.color || 'red') : ''), title: label, onclick: () => go(d.id, b.id) }, b.type === 'split' || b.type === 'merge' || b.type === 'band' ? null : dot, label);
+        so.dataset.grp = d.id;
+        outs.append(sideReorder(so, b.id, (tg, tk, before) => {
+          const td = doc.days.find((x) => x.id === tg); if (!td) return;
+          const k = d.blocks.indexOf(b); if (k < 0) return; d.blocks.splice(k, 1);
+          let j = td.blocks.findIndex((x) => x.id === tk); if (j < 0) { d.blocks.splice(k, 0, b); return; }
+          if (!before) j++; td.blocks.splice(j, 0, b); if (td !== d && b.crew) b.crew = '';
+          commit(b); renderMain(); renderSide();
+        }));
       }
       days.append(h('div', { class: 'sday' }, h('div', { class: 'sdayh' }, h('button', { class: 'sv' + (view === d.id ? ' on' : ''), onclick: () => go(d.id) }, d.label || 'DEŇ', h('small', {}, d.title ? d.title : '')), h('button', { class: 'ib smore', title: 'Deň – posunúť, vymazať…', onclick: (e) => dayMenu(e, d) }, ico('more'))), outs));
     }
