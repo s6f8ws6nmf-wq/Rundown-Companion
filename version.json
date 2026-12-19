@@ -1,10 +1,10 @@
 {
-  "version": "1.5.60",
-  "notes": "Prezentácia: mapa štátu s jemným prechodom podľa pozadia, snímka Mapa bez rámika, mapa pri postave (pod textom). Úvodná snímka s viacerými videami a voliteľnými mapami, snímka Mapa (bod alebo trasa), PDF prezentácie bez limitu 10 MB.",
+  "version": "1.5.61",
+  "notes": "Opravené rozloženie editora úvodnej snímky prezentácie. „Údaje o podniku“ sa volajú „Všeobecné údaje“.",
   "ios": {
-    "version": "1.5.60",
-    "build": 174,
+    "version": "1.5.61",
+    "build": 175,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Prezentácia: mapa štátu s jemným prechodom podľa pozadia, snímka Mapa bez rámika, mapa pri postave (pod textom). Úvodná snímka s viacerými videami a voliteľnými mapami, snímka Mapa (bod alebo trasa), PDF prezentácie bez limitu 10 MB."
+    "notes": "Opravené rozloženie editora úvodnej snímky prezentácie. „Údaje o podniku“ sa volajú „Všeobecné údaje“."
   }
 }
