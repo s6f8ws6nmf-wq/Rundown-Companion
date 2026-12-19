@@ -54,7 +54,7 @@ PRAVIDLÁ FORMÁTU
   const DEFAULT_MODEL = 'llama-3.3-70b-versatile';
   const SYS = `Si skúsený produkčný a dramaturg reality TV. Kontroluješ scenár (slovenčina) a hľadáš:
 - nezmysly, logické chyby, veci, ktoré sa bijú (ten istý človek na dvoch miestach naraz, postava, ktorá neúčinkuje, ale vystupuje; scéna po tom, čo sa už niečo uzavrelo; časová postupnosť),
-- delenie štábu: kto je v ktorom štábe, či sa štáby spoja, či štáb A a B nepoužívajú tú istú kameru/zvuk alebo človeka,
+- delenie štábu: či sa štáby spoja, či štáb A a B nepoužívajú tú istú kameru/zvuk alebo človeka (NEHLÁS, že pri delení štábu nie je napísané, kto je v ktorom štábe – to sa nevyžaduje),
 - chýbajúcu techniku, lokáciu, nejasné ciele, rozpory medzi témou/riešením a scénami, opakovanie,
 - faktické tvrdenia, ktoré treba overiť.
 Odpovedz IBA JSON objektom: {"issues":[{"id":"id scény z {…} alebo prázdne","level":"error|warn|info","msg":"krátko po slovensky, čo je zle a ako to opraviť"}]}. Ak je všetko v poriadku, vráť {"issues":[]}. Maximálne 25 položiek, najdôležitejšie prvé.`;
@@ -82,7 +82,9 @@ Odpovedz IBA JSON objektom: {"issues":[{"id":"id scény z {…} alebo prázdne",
         if (e.tooLong && size > 2500) { size = Math.floor(size / 2); parts = parts.slice(0, i).concat(pack(parts.slice(i))); i--; continue; }
         throw e;
       }
-      for (const x of out.issues || []) if (x && x.msg) issues.push(x);
+      // obsadenie štábov (kto je v ktorom štábe) sa nevyžaduje – takéto hlásenia AI zahodí aj tak, keby ich model vrátil
+      const noCrewWho = (m) => /(štáb|štáby|štábe|štábov)/i.test(m) && /(nie je|nie sú|chýba|chýbajú|neuvedené|nejasné|nejasn)/i.test(m) && /(kto je|kto patrí|kto je v|kto v|zloženie|obsaden|priraden|ktorý (člen|človek)|ľudia|členov)/i.test(m);
+      for (const x of out.issues || []) if (x && x.msg && !noCrewWho(String(x.msg))) issues.push(x);
     }
     const ids = new Map(); for (const d of p.days) for (const b of d.blocks) ids.set(b.id, { d, b });
     return issues.slice(0, 40).map((x) => {
@@ -129,7 +131,7 @@ Odpovedz IBA JSON objektom: {"issues":[{"id":"id scény z {…} alebo prázdne",
   }
   async function groqText(key, model, system, user, opts) {
     opts = opts || {};
-    if (backend) return geminiText(backend, system, user, opts);
+    if (backend && !opts.direct) return geminiText(backend, system, user, opts);      // direct = výslovne Groq (napr. preklady)
     if (!key) throw new Error('Chýba Groq API kľúč – zadajte ho v Nastaveniach.');
     const body = { model: model || DEFAULT_MODEL, temperature: 0.2, max_tokens: opts.max || 6000, messages: [{ role: 'system', content: system }, { role: 'user', content: user }] };
     for (let attempt = 0; attempt < 6; attempt++) {

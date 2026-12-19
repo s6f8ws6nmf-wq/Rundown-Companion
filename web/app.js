@@ -1288,7 +1288,7 @@
     for (let i = 0; i < todo.length; i += 15) {
       const part = todo.slice(i, i + 15); toast(`Prekladám recenzie do jazyka ${lang}… ${Math.min(i + 15, todo.length)} / ${todo.length}`);
       const SYS = `Translate guest reviews of a restaurant into ${lang}. You get a JSON array of strings; return ONLY a JSON array of the same length and order with each item translated. Keep the meaning and tone, names and numbers. If a text is already in ${lang}, return it unchanged.`;
-      const r = await aiCall(SYS, JSON.stringify(part.map((x) => x.text)));
+      const r = await aiCall(SYS, JSON.stringify(part.map((x) => x.text)), transOpt());
       let arr = null; try { const m = /\[[\s\S]*\]/.exec(String(r).replace(/^```[a-z]*\s*|```\s*$/gim, '')); arr = m ? JSON.parse(m[0]) : null; } catch (_) {}
       if (!Array.isArray(arr) || arr.length !== part.length) throw new Error('AI vrátila nečitateľnú odpoveď – skúste znova.');
       part.forEach((x, k) => { const t = String(arr[k] || '').trim(); if (t && t !== x.text) { x.orig = x.html || RD.esc(x.text); x.tr = lang; x.html = RD.esc(t).replace(/\n/g, '<br>'); x.text = t; done++; } });
@@ -2228,8 +2228,15 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
   }
   // providers: Gemini (Google), Groq, any OpenAI-compatible API; key and model in Settings › AI
   const AI_PROV = { gemini: { name: 'Google Gemini', model: 'gemini-flash-latest' }, groq: { name: 'Groq', model: 'llama-3.3-70b-versatile' }, openai: { name: 'OpenAI / iné kompatibilné API', model: 'gpt-4.1-mini', url: 'https://api.openai.com/v1/chat/completions' } };
-  async function aiCall(system, user) {
-    const A = prefs.ai || {}, prov = A.provider || 'gemini', key = A.key || (prov === 'groq' ? prefs.groqKey : ''), model = A.model || AI_PROV[prov].model;
+  // opt.groq = výslovne Groq (preklady prezentácie a recenzií), nech sa nepoužije Gemini
+  // AI na preklady (Nastavenia › AI › Preklady): 'groq' (predvolené) | 'gemini' | 'ai' = AI z nastavení
+  const transOpt = () => ({ via: (prefs.trans && prefs.trans.provider) || 'groq' });
+  async function aiCall(system, user, opt) {
+    if (opt && opt.groq) { const key = prefs.groqKey || (prefs.ai && prefs.ai.provider === 'groq' && prefs.ai.key) || ''; if (!key) throw new Error('Chýba kľúč Groq – zadajte ho v Nastaveniach › AI.'); return window.RDAI.groqText(key, prefs.groqModel || window.RDAI.DEFAULT_MODEL, system, user, { max: 8000, direct: true }); }
+    let A = prefs.ai || {};
+    if (opt && opt.via === 'groq') return aiCall(system, user, { groq: true });
+    if (opt && opt.via === 'gemini') A = (A.provider === 'gemini' && A.key) ? A : { provider: 'gemini', key: GEMINI_KEY, model: '' };      // preklady výslovne cez Gemini
+    const prov = A.provider || 'gemini', key = A.key || (prov === 'groq' ? prefs.groqKey : ''), model = A.model || AI_PROV[prov].model;
     if (!key) throw new Error('Chýba API kľúč – zadajte ho v Nastaveniach › AI.');
     if (prov === 'groq') return window.RDAI.groqText(key, model, system, user, { max: 8000 });
     if (prov === 'gemini') {
@@ -6188,7 +6195,8 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
   const TKEYS = new Set(['text', 'notes', 'note', 'title', 'label', 'desc', 'story', 'hear', 'role', 'prod', 'props', 'pp', 'sub', 'value', 'notice', 'terms', 'placeNote', 'vehicle', 'retName', 'fromName', 'toName']);
   const TSKIP = new Set(['photos', 'media', 'videos', 'log', 'gone', 'nextcloud', 'online', 'imported', 'route', 'retRoute', 'm', 'map', 'tl']);
   const trMemo = new Map();
-  async function translatedDoc(src, lang) {
+  async function translatedDoc(src, lang, opt) {
+    opt = opt || transOpt();
     const copy = JSON.parse(JSON.stringify(src)), slots = [];
     delete copy.concept;      // Koncept sú iba poznámky autora – do prekladu ani do exportu nepatrí
     (function walk(o, depth) {
@@ -6210,10 +6218,10 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     for (let i = 0; i < batches.length; i++) {
       toast(`Prekladám do jazyka ${name}… ${i + 1} / ${batches.length}`);
       const b = batches[i];
-      let out = parseArr(await aiCall(SYS, JSON.stringify(b)));
+      let out = parseArr(await aiCall(SYS, JSON.stringify(b), opt));
       if (!out || out.length !== b.length) {            // answer does not fit → one by one
         out = [];
-        for (const t of b) { const one = parseArr(await aiCall(SYS, JSON.stringify([t]))); out.push(one && typeof one[0] === 'string' ? one[0] : t); }
+        for (const t of b) { const one = parseArr(await aiCall(SYS, JSON.stringify([t]), opt)); out.push(one && typeof one[0] === 'string' ? one[0] : t); }
       }
       b.forEach((t, j) => trMemo.set(lang + '|' + t, typeof out[j] === 'string' && out[j].trim() ? out[j] : t));
     }
@@ -6937,8 +6945,17 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
         h('div', { class: 'grid2' }, h('label', {}, 'AI'), prov, h('label', {}, 'API kľúč'), k2, h('label', {}, 'Model'), md, ...urlRow),
         h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: async () => { prefs.ai = { provider: prov.value, key: k2.value.trim(), model: md.value.trim(), url: url.value.trim() }; window.RDAI.setBackend(prefs.ai); await Host.prefSet({ key: 'ai', value: prefs.ai }); toast('AI je nastavená.'); } }, 'Uložiť')));
     })();
+    // AI na preklady: čo preloží exporty do iného jazyka (prezentácia, scenár, dispozície) a recenzie
+    const transCard = (() => {
+      const cur = (prefs.trans && prefs.trans.provider) || 'groq';
+      const sel = h('select', { style: 'width:100%' }, [['groq', 'Groq (predvolené, bezplatné)'], ['gemini', 'Google Gemini'], ['ai', 'AI z nastavenia vyššie (' + ((AI_PROV[(prefs.ai && prefs.ai.provider) || 'gemini'] || {}).name || 'Gemini') + ')']].map(([v, n]) => h('option', { value: v, selected: v === cur }, n)));
+      return h('div', { class: 'card' }, h('h3', {}, 'AI na preklady'),
+        h('p', { class: 'note-s' }, 'Vyberte, ktorá AI preloží prezentáciu, scenár a dispozície pri exporte do iného jazyka a recenzie v prezentácii. Kľúče sa berú z nastavení Groq a Gemini.'),
+        h('div', { class: 'grid2' }, h('label', {}, 'Preklady cez'), sel),
+        h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: async () => { prefs.trans = { provider: sel.value }; await Host.prefSet({ key: 'trans', value: prefs.trans }); toast('AI na preklady je nastavená.'); } }, 'Uložiť')));
+    })();
     const aiCards = [
-      aiCard,
+      aiCard, transCard,
       h('div', { class: 'card' }, h('h3', {}, 'Groq – kontrola scenára a AI vyhľadávanie v archíve'),
         h('p', { class: 'note-s' }, 'Bezplatný kľúč získate na console.groq.com › API Keys. Kľúč ostáva iba v tomto zariadení.'),
         h('div', { class: 'grid2' }, h('label', {}, 'API kľúč'), key, h('label', {}, 'Model'), model),
@@ -7100,6 +7117,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     try { const f = await Host.prefGet({ key: 'ncFav' }); if (Array.isArray(f)) ncFav = f; } catch (_) {}
     try { const sd = await Host.prefGet({ key: 'sceneDef' }); if (sd) prefs.sceneDef = Object.assign(prefs.sceneDef, sd); } catch (_) {}
     try { const g = await Host.prefGet({ key: 'ai' }); if (g) prefs.ai = g; } catch (_) {}
+    try { const g = await Host.prefGet({ key: 'trans' }); if (g) prefs.trans = g; } catch (_) {}
     try { const g = await Host.prefGet({ key: 'groq' }); if (g) { prefs.groqKey = g.key || ''; prefs.groqModel = g.model || prefs.groqModel; } } catch (_) {}
     if (!prefs.groqKey) prefs.groqKey = GROQ_KEY;
     if (!prefs.ai || !prefs.ai.key) prefs.ai = { provider: 'gemini', key: GEMINI_KEY, model: '', url: '' };
