@@ -5077,7 +5077,12 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
   // adresár postáv: a person ticked „do adresára“ is stored (with photo) in the library's adresar.json; edits in the scenario update it
   const inPplDir = (q) => dirList('people').some((x) => x.id === q.id);
   const pplDirT = {};
-  function pplDirSoon(q) { if (!dir.show || !inPplDir(q)) return; clearTimeout(pplDirT[q.id]); pplDirT[q.id] = setTimeout(() => dirPut('people', q), 800); }
+  function pplDirSoon(q) {
+    const auto = q.host && q.name && q.name !== 'MODERÁTOR';   // moderátor sa po vyplnení mena do adresára pridá sám
+    if (!auto && (!dir.show || !inPplDir(q))) return;
+    clearTimeout(pplDirT[q.id]);
+    pplDirT[q.id] = setTimeout(async () => { await dirLoad(); if (auto || inPplDir(q)) dirPut('people', q); }, 800);
+  }
   function pplDirChk(q, small) {
     return h('label', { class: 'chk' + (small ? ' keep' : ''), title: 'Zapamätať postavu (aj s fotkou a videami) v adresári postáv – pridáte ju do ďalšieho scenára' },
       h('input', { type: 'checkbox', checked: inPplDir(q), onchange: (e) => {
