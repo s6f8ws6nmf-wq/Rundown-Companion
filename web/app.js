@@ -801,6 +801,73 @@
       toast('PowerPoint je uložený (.pptx) – Keynote ho otvorí, uložiť ako .key: Súbor › Exportovať.');
     } catch (e) { toast('Export PowerPoint zlyhal: ' + e.message); }
   }
+  // Extra › Načítať z webstránky: zadáte adresu, appka stránku prezrie a ponúkne, čo z nej načítať (menu, fotky, text, dokumenty/odkazy);
+  // každá vybraná vec dostane svoju snímku (prvá vyplní túto prázdnu stránku Extra, ďalšie sa vložia za ňu)
+  async function extraFromWeb(sl) {
+    const r = await ask('Načítať z webstránky', [{ label: 'Adresa stránky', ph: 'https://…' }]);
+    if (!r || !String(r[0] || '').trim()) return;
+    let url = r[0].trim(); if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
+    toast('Prezerám stránku…');
+    let info;
+    try {
+      const res = await Host.http({ url });
+      if (!(res.status >= 200 && res.status < 300) || !res.text) throw new Error(`stránka neodpovedá (HTTP ${res.status})`);
+      const d = new DOMParser().parseFromString(res.text, 'text/html'), abs = (u) => { try { return new URL(u, url).href; } catch (_) { return ''; } };
+      const meta = (n) => { const m = d.querySelector(`meta[property="${n}"],meta[name="${n}"]`); return m ? (m.getAttribute('content') || '') : ''; };
+      const title = (meta('og:title') || (d.title || '')).replace(/\s+/g, ' ').trim();
+      const imgs = [], si = new Set();
+      for (const u of [meta('og:image'), ...[...d.querySelectorAll('img[src]')].map((i) => i.getAttribute('data-src') || i.getAttribute('src'))]) {
+        const a = u && abs(u); if (!a || si.has(a) || !/^https?:/i.test(a) || /\.(svg|gif|ico)(\?|$)/i.test(a) || /(logo|icon|sprite|pixel|avatar|blank|spacer)/i.test(a)) continue; si.add(a); imgs.push(a);
+      }
+      const docs = [], sd = new Set();
+      for (const a of d.querySelectorAll('a[href]')) { const u = abs(a.getAttribute('href')); if (u && !sd.has(u) && /\.(pdf|docx?|xlsx?|pptx?)(\?|$)/i.test(u)) { sd.add(u); docs.push({ url: u, title: (a.textContent || '').replace(/\s+/g, ' ').trim() }); } }
+      d.querySelectorAll('script,style,noscript,svg,iframe,form,nav,header,footer').forEach((n) => n.remove());
+      const paras = [...d.querySelectorAll('p,h1,h2,h3,li')].map((n) => (n.textContent || '').replace(/\s+/g, ' ').trim()).filter((t) => t.length > 25);
+      info = { title, imgs, docs, paras, desc: meta('og:description') || meta('description') };
+    } catch (e) { toast('Stránka sa nenačítala: ' + e.message); return; }
+    const opts = [
+      { k: 'menu', label: 'Menu podniku (jedálny lístok)', note: 'prejde aj podstránky s menu; AI alebo rýchle spracovanie', on: MENU_LINK_RE.test(url) },
+      { k: 'photos', label: `Fotky zo stránky (${Math.min(12, info.imgs.length)} z ${info.imgs.length})`, note: 'prvých 12 obrázkov, bez log a ikon', off: !info.imgs.length, on: !!info.imgs.length },
+      { k: 'text', label: `Text zo stránky (${info.paras.length} odsekov)`, note: info.paras[0] ? info.paras[0].slice(0, 90) + '…' : '', off: !info.paras.length },
+      { k: 'docs', label: `Dokumenty a súbory (${info.docs.length})`, note: 'odkazy na PDF, Word, Excel…', off: !info.docs.length, on: !!info.docs.length },
+    ];
+    const chosen = await new Promise((resolve) => {
+      const boxes = opts.map((o) => h('input', { type: 'checkbox', checked: !!o.on && !o.off, disabled: !!o.off }));
+      dialog('Čo načítať z tejto stránky?', h('div', {}, h('p', { class: 'note-s' }, (info.title || url).slice(0, 120)),
+        ...opts.map((o, i) => h('label', { class: 'chk', style: 'display:flex;gap:8px;align-items:flex-start;margin:8px 0' }, boxes[i], h('span', {}, h('b', {}, o.label), h('br'), h('small', {}, o.note)))),
+        h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: () => { closeDialog(); resolve(opts.filter((o, i) => boxes[i].checked)); } }, 'Načítať'), h('button', { onclick: () => { closeDialog(); resolve([]); } }, 'Zrušiť'))));
+    });
+    if (!chosen.length) return;
+    snapshot();
+    const P = presOf(); let anchor = sl, first = true;
+    const slideFor = (k) => {
+      if (first) { first = false; sl.kind = k; sl.title = SL_TITLE[k] || ''; return sl; }
+      const n = { id: RD.rid('s'), kind: k, title: SL_TITLE[k] || '', text: '', link: '', photos: [], people: [] };
+      P.slides.splice(P.slides.indexOf(anchor) + 1, 0, n); anchor = n; return n;
+    };
+    for (const o of chosen) {
+      try {
+        if (o.k === 'menu') {
+          const m = await menuFromWeb(url, (t) => toast(t));
+          if (m.sections.length || m.links.length) { doc.menu = m; slideFor('menu'); } else toast('Menu som na stránke nenašiel.');
+        } else if (o.k === 'photos') {
+          const out = []; let n = 0;
+          for (const u of info.imgs.slice(0, 12)) {
+            toast(`Načítavam fotku ${++n} z ${Math.min(12, info.imgs.length)}…`);
+            try { const rr = await Host.http({ url: u }); if (!(rr.status >= 200 && rr.status < 300) || !/^image\//.test(rr.type || '')) continue; const t = (await shrink(b64ToBlob(rr.base64, rr.type.split(';')[0]), 1400)).data; out.push({ id: RD.rid('m'), kind: 'photo', url: u, title: '', thumb: t }); } catch (_) {}
+          }
+          if (out.length) { const t = slideFor('photos'); t.photos = out; t.grid = undefined; } else toast('Fotky sa nepodarilo načítať.');
+        } else if (o.k === 'text') {
+          const t = slideFor('text'); t.title = (info.title || 'TEXT').slice(0, 60).toUpperCase(); t.text = info.paras.slice(0, 8).join('\n\n').slice(0, 3000); t.link = url;
+        } else if (o.k === 'docs') {
+          const t = slideFor('docs'); t.docs = [];
+          for (const x of info.docs.slice(0, 12)) { const m = /\.([A-Za-z0-9]{2,5})(?:[?#]|$)/.exec(x.url); t.docs.push({ id: RD.rid('d'), url: x.url, title: x.title, cap: x.title.slice(0, 120), thumb: docPlaceholder(m ? m[1] : 'DOC') }); }
+        }
+      } catch (e) { toast('Načítanie zlyhalo: ' + e.message); }
+    }
+    if (first) { toast('Nič sa nenačítalo.'); return; }
+    pcommit(); render(); toast('Načítané zo stránky.');
+  }
   // zoznam nových snímok: Úvodná snímka je povinná (nie je v ponuke), recenzie a menu sú pod „Doplňujúce info“
   const ADD_KINDS = [['people', 'Postavy'], ['info', 'Základné údaje'], ['text', 'Text a fotky'], ['photos', 'Fotogaléria'], ['videos', 'Videogaléria'], ['docs', 'Dokumenty'], ['extra', 'Extra']];
   const SL_TITLE = { people: 'POSTAVY', photos: 'FOTOGALÉRIA', info: 'ZÁKLADNÉ ÚDAJE', reviews: 'RECENZIE', menu: 'MENU', videos: 'VIDEÁ', docs: 'DOKUMENTY', extra: 'EXTRA' };
@@ -1683,7 +1750,7 @@
     if (sl.kind === 'extra') {
       const to = (k, extra) => () => { sl.kind = k; if (extra) extra(); if (!sl.title || sl.title === 'EXTRA') sl.title = SL_TITLE[k] || ''; pcommit(); render(); if (k === 'reviews') presReviewsAuto(sl); };
       body.append(h('p', { class: 'note-s' }, 'Prázdna stránka – vyberte, čo na nej bude:'), h('div', { class: 'mbtns' },
-        h('button', { onclick: to('reviews') }, ico('list', 'Recenzie')), h('button', { onclick: to('menu') }, ico('doc', 'Menu podniku')),
+        h('button', { onclick: to('reviews') }, ico('list', 'Recenzie')), h('button', { class: 'pri', title: 'Zadáte adresu webstránky a vyberiete, čo z nej načítať (menu, fotky, text, dokumenty)', onclick: () => extraFromWeb(sl) }, ico('globe', 'Načítať z webstránky')),
         h('button', { onclick: to('text') }, ico('edit', 'Text a fotky')), h('button', { onclick: to('photos') }, ico('photo', 'Fotogaléria')),
         h('button', { onclick: to('videos', () => { sl.vids = sl.vids || []; }) }, ico('film', 'Videogaléria')), h('button', { onclick: to('docs', () => { sl.docs = sl.docs || []; }) }, ico('archive', 'Dokumenty'))));
     }
