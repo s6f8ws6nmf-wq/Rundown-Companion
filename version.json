@@ -1,10 +1,10 @@
 {
-  "version": "1.5.58",
-  "notes": "Prezentácia: pozadie snímok je sivý prechod s jemným nádychom hlavnej farby knižnice (funguje aj pre vlastnú farbu). Názov snímky je zaoblený box s tieňom, na celú šírku, rastie podľa počtu riadkov; hlavička a telo majú väčší ľavý a pravý okraj. Menšie tlačidlá „Prejsť na web“ / „Všetky fotky“. Nová prezentácia sa založí so šablónami snímok, Dokumenty, Extra, export PowerPoint.",
+  "version": "1.5.59",
+  "notes": "Prezentácia: úvodná snímka – viac videoodkazov, mapa štátu prekrýva box s názvom, malá mapka v akcentovom boxe vpravo dole (mapky sú voliteľné). Nová snímka „Mapa“ (veľká mapa s bodom alebo trasou, malý náhľad štátu, text). PDF prezentácie bez limitu 10 MB. Opravený krížik na náhľade mapy.",
   "ios": {
-    "version": "1.5.58",
-    "build": 172,
+    "version": "1.5.59",
+    "build": 173,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Prezentácia: pozadie snímok je sivý prechod s jemným nádychom hlavnej farby knižnice (funguje aj pre vlastnú farbu). Názov snímky je zaoblený box s tieňom, na celú šírku, rastie podľa počtu riadkov; hlavička a telo majú väčší ľavý a pravý okraj. Menšie tlačidlá „Prejsť na web“ / „Všetky fotky“. Nová prezentácia sa založí so šablónami snímok, Dokumenty, Extra, export PowerPoint."
+    "notes": "Prezentácia: úvodná snímka – viac videoodkazov, mapa štátu prekrýva box s názvom, malá mapka v akcentovom boxe vpravo dole (mapky sú voliteľné). Nová snímka „Mapa“ (veľká mapa s bodom alebo trasou, malý náhľad štátu, text). PDF prezentácie bez limitu 10 MB. Opravený krížik na náhľade mapy."
   }
 }

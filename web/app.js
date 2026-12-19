@@ -890,8 +890,8 @@
     if (warn.length) dialog('Prepis je dlhší ako jedna snímka', h('div', {}, ...warn.map((w) => h('p', {}, w)), h('p', { class: 'note-s' }, 'Pozrite si náhľad snímky (ikona oka) a prípadne obsah skráťte alebo odškrtnite kategórie, ktoré netreba.'), h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: closeDialog }, 'Rozumiem'))));
   }
   // zoznam nových snímok: Úvodná snímka je povinná (nie je v ponuke), recenzie a menu sú pod „Doplňujúce info“
-  const ADD_KINDS = [['people', 'Postavy'], ['info', 'Základné údaje'], ['text', 'Text a fotky'], ['photos', 'Fotogaléria'], ['videos', 'Videogaléria'], ['docs', 'Dokumenty'], ['extra', 'Extra']];
-  const SL_TITLE = { people: 'POSTAVY', photos: 'FOTOGALÉRIA', info: 'ZÁKLADNÉ ÚDAJE', reviews: 'RECENZIE', menu: 'MENU', videos: 'VIDEÁ', docs: 'DOKUMENTY', extra: 'EXTRA' };
+  const ADD_KINDS = [['people', 'Postavy'], ['info', 'Základné údaje'], ['text', 'Text a fotky'], ['photos', 'Fotogaléria'], ['videos', 'Videogaléria'], ['docs', 'Dokumenty'], ['map', 'Mapa'], ['extra', 'Extra']];
+  const SL_TITLE = { people: 'POSTAVY', photos: 'FOTOGALÉRIA', info: 'ZÁKLADNÉ ÚDAJE', reviews: 'RECENZIE', menu: 'MENU', videos: 'VIDEÁ', docs: 'DOKUMENTY', map: 'MAPA', extra: 'EXTRA' };
   // finished presentation (PDF) → one slide per page; every page is cut into its pictures (photos) and its text; all the artifacts (original PDF,
   // pages, cut photos) are saved into the chosen Nextcloud „home folder“, the slides link to them
   async function presImportPdf(fileArg) {
@@ -1586,7 +1586,7 @@
           h('input', { value: v.url, placeholder: 'https://…', style: 'width:100%', oninput: (e) => { v.url = e.target.value.trim(); pcommit(); }, onchange: async () => { if (/^https?:/i.test(v.url)) { v.thumb = await videoThumbData(v.url, '', DOCS); pcommit(); draw(); } } }),
           h('input', { value: v.cap || '', placeholder: DOCS ? 'Popisok pod dokumentom (nepovinné)' : 'Popisok pod videom (nepovinné)', style: 'width:100%', oninput: (e) => { v.cap = e.target.value; pcommit(); } })),
         h('button', { class: 'ib', title: DOCS ? 'Odstrániť dokument' : 'Odstrániť video', onclick: () => { sl[fld].splice(k, 1); pcommit(); draw(); } }, ico('x')))));
-      if (!sl[fld].length) box.append(h('p', { class: 'note-s' }, DOCS ? 'Zatiaľ žiadny dokument. Na snímke je šesť náhľadov, ďalšie idú na novú stranu.' : 'Zatiaľ žiadne video. Na snímke je šesť videí, ďalšie idú na novú stranu.'));
+      if (!sl[fld].length) box.append(h('p', { class: 'note-s' }, DOCS ? 'Zatiaľ žiadny dokument. Na snímke je šesť náhľadov, ďalšie idú na novú stranu.' : (sl.kind === 'title' ? 'Zatiaľ žiadne video. Každé sa na úvodnej snímke ukáže ako tlačidlo play s odkazom.' : 'Zatiaľ žiadne video. Na snímke je šesť videí, ďalšie idú na novú stranu.')));
       box.append(h('div', { class: 'mbtns', style: 'margin-top:4px' }, h('button', { onclick: (e) => menu(e, DOCS ? [
         { label: 'Odkaz na článok alebo dokument…', fn: async () => { const r = await ask('Dokument', [{ label: 'Adresa', ph: 'https://…' }, { label: 'Popisok (voliteľné)', ph: '' }]); if (r && /^https?:/i.test(r[0] || '')) addV([{ url: r[0].trim(), cap: r[1] || '' }]); else if (r && r[0]) toast('Adresa musí začínať http(s)://'); } },
         { label: 'Z cloudu…', fn: () => openNextcloud({ name: 'dokumenty', onLinks: addV }) },
@@ -1779,15 +1779,29 @@
     const body = h('div', { class: 'grid2' });
     if (sl.kind === 'videos') body.append(h('label', {}, 'Videá'), videosEditor(sl));
     if (sl.kind === 'docs') body.append(h('label', {}, 'Dokumenty'), videosEditor(sl, 'docs'));
+    if (sl.kind === 'map') {
+      // snímka Mapa: veľká mapa s adresou (bod alebo nakreslená trasa) + malý náhľad štátu a text
+      const prev = h('div', { class: 'cphotos' });
+      const country = (m) => { try { const lat = m.lat, lon = m.lon, cc = window.RDMaps.countryOf(lat, lon); sl.map2 = cc ? window.RDMaps.render(cc, lat, lon, 640) : ''; } catch (_) { sl.map2 = ''; } };
+      const draw = () => {
+        prev.innerHTML = '';
+        if (sl.mp) prev.append(h('div', { class: 'cph', style: 'width:260px;height:160px' }, h('img', { src: sl.mp.img, alt: '' }), h('button', { class: 'ib', title: 'Odstrániť mapu', onclick: () => { delete sl.mp; sl.map2 = ''; pcommit(); draw(); } }, ico('x'))));
+        if (sl.map2) prev.append(h('div', { class: 'cph', style: 'width:200px;height:160px;background:repeating-conic-gradient(#eee 0 25%,#fff 0 50%) 0 0/16px 16px' }, h('img', { src: sl.map2, alt: '', style: 'object-fit:contain' })));
+        icons(prev);
+      };
+      body.append(h('label', {}, 'Mapa'), h('div', {}, h('div', { class: 'btns' }, h('button', { class: 'pri', title: 'Vyberte bod alebo nakreslite trasu A → B → C', onclick: () => mapPicker(sl.mp, (m) => { if (m) { sl.mp = m; if (!sl.title || sl.title === 'MAPA') sl.title = 'MAPA'; country(m); } else { delete sl.mp; sl.map2 = ''; } pcommit(); draw(); }) }, ico('pin', 'Vybrať miesto alebo nakresliť trasu'))), prev,
+        h('p', { class: 'note-s' }, 'Na snímke je veľká mapa s adresou, vedľa malý náhľad štátu (iba Slovensko a Česko) a text.')));
+      draw();
+    }
     if (sl.kind === 'extra') {
       const to = (k, extra) => () => { sl.kind = k; if (extra) extra(); if (!sl.title || sl.title === 'EXTRA') sl.title = SL_TITLE[k] || ''; pcommit(); render(); if (k === 'reviews') presReviewsAuto(sl); };
       body.append(h('p', { class: 'note-s' }, 'Prázdna stránka – vyberte, čo na nej bude:'), h('div', { class: 'mbtns' },
         h('button', { onclick: to('reviews') }, ico('list', 'Recenzie')), h('button', { class: 'pri', title: 'Zadáte adresu webstránky a vyberiete, čo z nej načítať (menu, fotky, text, dokumenty)', onclick: () => extraFromWeb(sl) }, ico('globe', 'Načítať z webstránky')),
         h('button', { onclick: to('text') }, ico('edit', 'Text a fotky')), h('button', { onclick: to('photos') }, ico('photo', 'Fotogaléria')),
-        h('button', { onclick: to('videos', () => { sl.vids = sl.vids || []; }) }, ico('film', 'Videogaléria')), h('button', { onclick: to('docs', () => { sl.docs = sl.docs || []; }) }, ico('archive', 'Dokumenty'))));
+        h('button', { onclick: to('map') }, ico('route', 'Mapa')), h('button', { onclick: to('videos', () => { sl.vids = sl.vids || []; }) }, ico('film', 'Videogaléria')), h('button', { onclick: to('docs', () => { sl.docs = sl.docs || []; }) }, ico('archive', 'Dokumenty'))));
     }
     if (sl.kind !== 'photos' && sl.kind !== 'reviews' && sl.kind !== 'videos' && sl.kind !== 'docs' && sl.kind !== 'extra') {
-      const ta = h('textarea', { rows: sl.kind === 'text' ? '8' : '2', placeholder: sl.kind === 'text' ? 'Text snímky (odseky oddeľte prázdnym riadkom)' : 'Popis pod snímkou (nepovinné)', style: 'width:100%;font:inherit' });
+      const ta = h('textarea', { rows: sl.kind === 'text' ? '8' : sl.kind === 'map' ? '5' : '2', placeholder: sl.kind === 'text' ? 'Text snímky (odseky oddeľte prázdnym riadkom)' : sl.kind === 'map' ? 'Text vedľa mapy (nepovinné)' : 'Popis pod snímkou (nepovinné)', style: 'width:100%;font:inherit' });
       ta.value = RD.htmlToText ? RD.htmlToText(sl.text) : sl.text; ta.addEventListener('input', () => { sl.text = ta.value; pcommit(); });
       body.append(h('label', {}, 'Text'), ta);
     }
@@ -1832,6 +1846,7 @@
         try { sl.map = await presMapRender(a, sl.zoom || 16); sl.zoom = sl.zoom || 16; pcommit(); drawMap(); toast('Mapka je vložená na úvodnú snímku.'); makeCountry(true); }
         catch (e) { toast('Mapka sa nepodarila: ' + e.message); }
       }
+      body.append(h('label', { class: 'chk', style: 'display:flex;gap:8px;align-items:center' }, h('input', { type: 'checkbox', checked: !sl.nomap, onchange: (e) => { if (e.target.checked) delete sl.nomap; else sl.nomap = true; pcommit(); } }), 'Mapka a mapa štátu na úvodnej snímke'));
       body.append(h('label', {}, 'Mapka – adresa'), h('div', {}, addr, h('div', { class: 'btns' }, zoom, h('button', { onclick: makeMap }, ico('pin', sl.map ? 'Obnoviť mapku' : 'Vložiť mapku')), h('button', { title: 'Obrys Slovenska alebo Česka s bodom, kde sa nachádzame', onclick: () => makeCountry(false) }, ico('globe', sl.map2 ? 'Obnoviť mapu štátu' : 'Mapa štátu')), prev)));
       drawMap();
     }
@@ -1839,8 +1854,12 @@
     if (sl.kind === 'menu') body.append(h('label', { class: 'chk', style: 'display:flex;gap:8px;align-items:center' }, h('input', { type: 'checkbox', checked: !!sl.one, onchange: (e) => { sl.one = e.target.checked; pcommit(); } }), 'Iba jedna strana (neúplné menu – čo sa nezmestí, sa vynechá)'));
     if (sl.kind === 'menu') body.append(h('p', { class: 'note-s' }, 'Menu sa berie z Casting › Menu podniku (generuje sa z webstránky reštaurácie).'), h('button', { onclick: () => go('menu') }, ico('list', 'Otvoriť Menu podniku')));
     if (sl.kind === 'reviews') body.append(h('label', {}, 'Recenzie'), reviewsEditor(sl));
-    if (sl.kind !== 'people' && sl.kind !== 'reviews' && sl.kind !== 'videos' && sl.kind !== 'docs' && sl.kind !== 'extra') {
-      body.append(h('label', {}, sl.kind === 'title' ? 'Video (odkaz)' : 'Všetky fotky (odkaz)'),
+    if (sl.kind !== 'people' && sl.kind !== 'reviews' && sl.kind !== 'videos' && sl.kind !== 'docs' && sl.kind !== 'extra' && sl.kind !== 'map') {
+      if (sl.kind === 'title') {
+        // úvodná snímka: viac videoodkazov (staré jedno `link` sa prenesie medzi ne)
+        if (sl.link) { if (!Array.isArray(sl.vids)) sl.vids = []; if (!sl.vids.some((v) => v.url === sl.link)) sl.vids.unshift({ id: RD.rid('v'), url: sl.link, title: '', cap: '', thumb: '' }); sl.link = ''; pcommit(); }
+        body.append(h('label', {}, 'Videá (odkazy)'), videosEditor(sl, 'vids'));
+      } else body.append(h('label', {}, 'Všetky fotky (odkaz)'),
         h('input', { value: sl.link, placeholder: 'https://…', style: 'width:100%', oninput: (e) => { sl.link = e.target.value.trim(); pcommit(); } }));
       body.append(h('label', {}, 'Fotky'), h('div', {}, photos, h('button', { onclick: () => pick.click() }, ico('photo', 'Pridať fotky')),
         (ncUserMode() || doc.nextcloud.url) ? h('button', { onclick: () => openNextcloud({ name: 'Prezentacia', onPhotos: (l) => { if (sl.kind === 'photos' || sl.kind === 'text' || sl.kind === 'info') { ensureBoard(); addToBoard(l, null); } else { sl.photos.push(...l); pcommit(); drawPh(); } } }) }, ico('cloud', 'Z cloudu')) : null));

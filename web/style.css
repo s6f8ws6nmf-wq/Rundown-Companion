@@ -936,7 +936,7 @@ iframe.darc-view{width:100%;height:min(70vh,700px);border:1px solid var(--line);
 .citem textarea{flex:1;border:0;background:none;resize:none;overflow:hidden;padding:5px 0;min-height:0;line-height:1.45;box-shadow:none;outline:none;font:inherit}
 .cphotos{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.cphotos:empty{display:none}
 .cph{position:relative;width:132px;height:96px;border-radius:9px;overflow:hidden;border:1px solid var(--line)}.cph img{width:100%;height:100%;object-fit:cover}
-.cph .ib{position:absolute;top:4px;right:4px;background:rgba(0,0,0,.55);color:#fff;border:0;width:24px;height:24px;padding:0}
+.cph .ib{position:absolute;top:4px;right:4px;background:rgba(0,0,0,.55);color:#fff;border:0;width:24px;height:24px;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:50%}.cph .ib i{display:inline-flex;line-height:0}
 .cbar .btns{margin-top:6px}
 .pv-frame.sm{height:min(56vh,900px)}
 .ai-raw{max-height:30vh;overflow:auto;font-size:11.5px;white-space:pre-wrap;background:var(--soft);padding:8px;border-radius:8px}

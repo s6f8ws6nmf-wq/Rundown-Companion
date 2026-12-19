@@ -20,7 +20,7 @@
   const GLOBEIC = '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="M2.5 12h19M12 2.5c2.7 2.8 4 6 4 9.5s-1.3 6.700-4 9.500c-2.700-2.800-4-6-4-9.500s1.300-6.700 4-9.500z"/></svg>', PHOTOIC = '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4.5" width="19" height="15" rx="2.5"/><circle cx="8.5" cy="10" r="1.8"/><path d="M3 18l5.500-5.500 4 4 3-3L21 18"/></svg>';
   const ALLIC = '<svg viewBox="0 0 100 100" width="50" height="50"><rect width="100" height="100" rx="23" fill="#F7F9FC"/><g transform="translate(50 52) scale(.98)"><rect x="-13" y="-44" width="26" height="44" rx="13" transform="rotate(0)" fill="#FFA400" fill-opacity=".82"/><rect x="-13" y="-44" width="26" height="44" rx="13" transform="rotate(45)" fill="#FFD60A" fill-opacity=".82"/><rect x="-13" y="-44" width="26" height="44" rx="13" transform="rotate(90)" fill="#9BD63F" fill-opacity=".82"/><rect x="-13" y="-44" width="26" height="44" rx="13" transform="rotate(135)" fill="#4FDDB0" fill-opacity=".82"/><rect x="-13" y="-44" width="26" height="44" rx="13" transform="rotate(180)" fill="#3D93FF" fill-opacity=".82"/><rect x="-13" y="-44" width="26" height="44" rx="13" transform="rotate(225)" fill="#B063E6" fill-opacity=".82"/><rect x="-13" y="-44" width="26" height="44" rx="13" transform="rotate(270)" fill="#FF4F86" fill-opacity=".82"/><rect x="-13" y="-44" width="26" height="44" rx="13" transform="rotate(315)" fill="#F2515A" fill-opacity=".82"/></g></svg>';
   const PLAY = '<svg viewBox="0 0 34 24" width="34" height="24"><rect width="34" height="24" rx="6" fill="#E53935"/><path d="M13.5 7.2Q13.5 6 14.6 6.6L21.6 11.2Q22.6 12 21.6 12.8L14.6 17.4Q13.5 18 13.5 16.8Z" fill="#fff"/></svg>';
-  const KINDS = { title: 'Úvodná snímka', people: 'Postavy', info: 'Základné údaje', text: 'Text a fotky', photos: 'Fotogaléria', videos: 'Videogaléria', docs: 'Dokumenty', extra: 'Extra', reviews: 'Extra – recenzie', menu: 'Extra – menu podniku', image: 'Snímka z PDF' };
+  const KINDS = { title: 'Úvodná snímka', people: 'Postavy', info: 'Základné údaje', text: 'Text a fotky', photos: 'Fotogaléria', videos: 'Videogaléria', docs: 'Dokumenty', extra: 'Extra', map: 'Mapa', reviews: 'Extra – recenzie', menu: 'Extra – menu podniku', image: 'Snímka z PDF' };
   const VENUE_DEF = ['Počet miest vnútri', 'Počet miest na terase', 'Zamestnancov na smene', 'Zamestnancov spolu', 'Otváracia doba', 'Typ kuchyne', 'Počet jedál v menu', 'Priemerný počet hostí za deň'];
 
   function defaults(p) {
@@ -140,15 +140,15 @@
     const wm = esc((p.show || '').toUpperCase());
     const pages = [];
     // názov snímky: obdĺžnik sa zväčší podľa počtu riadkov (1–3); obsah pod ním sa posunie o rozdiel (data-x)
-    const head = (t, w) => {
-      const W = w || 1232, txt = String(t || ''), n = Math.max(1, Math.min(3, Math.ceil(txt.length * 24 / (W - 40)))), x = Math.max(0, Math.ceil(12 + n * 34.5 - 40));
-      return `<div class="sub">${esc(sub)}</div><div class="bar" data-x="${x}" style="width:${W}px">${esc(t)}</div>`;
+    const head = (t, w, pr) => {
+      const W = w || 1232, txt = String(t || ''), n = Math.max(1, Math.min(3, Math.ceil(txt.length * 24 / (W - 40 - (pr || 0))))), x = Math.max(0, Math.ceil(12 + n * 34.5 - 40));
+      return `<div class="sub">${esc(sub)}</div><div class="bar" data-x="${x}" style="width:${W}px${pr ? ';padding-right:' + pr + 'px' : ''}">${esc(t)}</div>`;
     };
     // obsah pod nadpisom sa posunie nadol, ak je nadpis vyšší než jeden riadok; dolné prvky (tlačidlá, pokračovanie) ostávajú dole
     const shiftPage = (pg) => {
       const m = /^<div class="sub">([\s\S]*?)<\/div>(<div class="bar" data-x="(\d+)"[^>]*>[\s\S]*?<\/div>)([\s\S]*)$/.exec(pg); if (!m) return pg;
       const x = +m[3]; let rest = m[4], low = '';
-      rest = rest.replace(/<a class="all"[\s\S]*?<\/a>|<div class="cont">[\s\S]*?<\/div>/g, (t) => { low += t; return ''; });
+      rest = rest.replace(/<a class="all"[\s\S]*?<\/a>|<div class="cont">[\s\S]*?<\/div>|<img class="map2"[^>]*>/g, (t) => { low += t; return ''; });
       // hlavička a telo majú väčší ľavý a pravý okraj než box s názvom (zarovnané s textom v boxe); tlačidlá a „pokračovanie“ ostávajú pri okraji boxu
       const box = (top, inner) => `<div style="position:absolute;left:0;top:${top}px;width:1280px;height:${720 - top}px;transform-origin:0 0;transform:translateX(18px) scale(.9708)">${inner}</div>`;
       return `${box(0, `<div class="sub">${m[1]}</div>`)}${m[2]}${box(x, rest)}${low}`;
@@ -164,7 +164,8 @@
         pages.push(`<img class="full" src="${esc(src(m))}">`);
       } else if (sl.kind === 'title') {
         const m = sl.photos[0];
-        pages.push(`${head(sl.title)}<div class="hero">${m ? `<img src="${esc(src(m))}"${fit(m)}>` : ''}${sl.link ? `<a class="yt" href="${esc(sl.link)}">${PLAY}</a>` : ''}</div>${sl.map ? `<div class="map"><img src="${esc(sl.map)}">${sl.addr ? `<div class="mapc">${esc(sl.addr)}</div>` : ''}</div>` : ''}${sl.map2 ? `<img class="map2" src="${esc(sl.map2)}">` : ''}${sl.text ? `<div class="cap">${rich(sl.text)}</div>` : ''}`);
+        const nm = !!sl.nomap, tv = [...(sl.link ? [{ url: sl.link }] : []), ...(sl.vids || [])].filter((v) => v && v.url).slice(0, 8);
+        pages.push(`${head(sl.title, 1232, sl.map2 && !nm ? 215 : 0)}<div class="hero">${m ? `<img src="${esc(src(m))}"${fit(m)}>` : ''}${tv.map((v, k) => `<a class="yt" style="left:${20 + k * 80}px" href="${esc(v.url)}">${PLAY}</a>`).join('')}</div>${sl.map && !nm ? `<div class="map"><img src="${esc(sl.map)}">${sl.addr ? `<div class="mapc">${esc(sl.addr)}</div>` : ''}</div>` : ''}${sl.map2 && !nm ? `<img class="map2" src="${esc(sl.map2)}">` : ''}${sl.text ? `<div class="cap">${rich(sl.text)}</div>` : ''}`);
       } else if (sl.kind === 'text') {
         const has = hasPh(sl);
         pages.push(`${head(sl.title)}<div class="txt" style="width:${has ? 700 : 1232}px">${rich(sl.text)}</div>${has ? `<div class="right">${sideGal(sl, 516, 500)}</div>` : ''}${sl.link ? `<a class="all" href="${esc(sl.link)}">${PHOTOIC}${TL('VŠETKY FOTKY')}</a>` : ''}`);
@@ -177,6 +178,9 @@
           const part = vs.slice(o, o + 6), n = part.length, L = n <= 1 ? [860, 484] : n === 2 ? [600, 338] : n <= 4 ? [440, 248] : [390, 220];
           pages.push(`${head(sl.title)}<div class="vg">${part.map((v) => `<div class="vc" style="width:${L[0]}px"><a class="vt" href="${esc(v.url)}" style="width:${L[0]}px;height:${L[1]}px">${v.thumb ? `<img src="${esc(v.thumb)}">` : ''}<span class="vp">${sl.kind === 'docs' ? '' : PLAY}</span>${sl.kind === 'docs' ? `<span class="vb">${esc(docBadge(v.url))}</span>` : ''}</a>${v.cap ? `<div class="vcap">${esc(v.cap)}</div>` : ''}</div>`).join('')}</div>`);
         }
+      } else if (sl.kind === 'map') {
+        const M = sl.mp;
+        pages.push(`${head(sl.title)}${M ? `<div class="mpbox${M.addr ? '' : ' nc'}"><img src="${esc(M.img)}">${M.addr ? `<div class="mapc">${esc(M.addr)}</div>` : ''}</div>` : `<div class="in" style="position:absolute;left:24px;top:100px;font-size:15px">Mapu vyberte v editore snímky.</div>`}${sl.map2 ? `<img class="mpc" src="${esc(sl.map2)}">` : ''}${sl.text ? `<div class="mpt">${rich(sl.text)}</div>` : ''}`);
       } else if (sl.kind === 'extra') {
         /* prázdna snímka Extra – v PDF sa nevykreslí */
       } else if (sl.kind === 'menu') {
@@ -234,12 +238,14 @@ body{font-family:Helvetica,Arial,'Liberation Sans',sans-serif;color:#222;-webkit
 .wm{position:absolute;left:0;right:0;top:250px;text-align:center;font:italic 900 230px/1 Helvetica,Arial,sans-serif;color:rgba(255,255,255,.28);letter-spacing:-4px;white-space:nowrap;transform:skewX(-8deg)}
 .sub{position:absolute;left:24px;top:14px;font-size:15px;color:#333}
 .bar{position:absolute;left:24px;top:36px;min-height:40px;box-sizing:border-box;display:flex;align-items:center;border-radius:12px;background:${C};color:#fff;font:italic 30px/1.15 Helvetica,Arial,sans-serif;padding:6px 18px;text-transform:uppercase;box-shadow:0 3px 10px rgba(0,0,0,.25)}
-.hero{position:absolute;left:24px;top:86px;width:1232px;height:600px;overflow:hidden}.hero img{width:100%;height:100%;object-fit:cover}
+.hero{position:absolute;left:24px;top:86px;width:1232px;height:calc(100% - 120px);overflow:hidden}.hero img{width:100%;height:100%;object-fit:cover}
 .full{position:absolute;left:0;top:0;width:1280px;height:720px;object-fit:contain;background:#fff}
 .yt{position:absolute;left:20px;top:20px}.yt svg{width:68px;height:48px}
-.map{position:absolute;right:44px;top:106px;width:300px;border:4px solid #fff;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.35);overflow:hidden}.map img{width:100%;height:225px;object-fit:cover;display:block}
-.map2{position:absolute;right:44px;top:430px;width:300px;display:block}
-.mapc{background:#fff;font-size:12px;line-height:1.3;padding:5px 6px 3px;color:#222;text-align:left}
+.map{position:absolute;right:48px;bottom:48px;width:250px;background:${C};border-radius:12px;padding:8px;box-shadow:0 3px 10px rgba(0,0,0,.35);overflow:hidden}.map img{width:100%;height:160px;object-fit:cover;display:block;border-radius:7px}
+.map2{position:absolute;right:30px;top:8px;width:210px;display:block}
+.mpbox{position:absolute;left:24px;top:92px;width:830px;background:${C};border-radius:12px;padding:10px;box-shadow:0 3px 10px rgba(0,0,0,.35);overflow:hidden}.mpbox.nc img{height:560px}.mpbox img{width:100%;height:515px;object-fit:cover;display:block;border-radius:8px}.mpbox .mapc{font-size:16px;padding:10px 4px 0}
+.mpc{position:absolute;left:890px;top:92px;width:366px;display:block}.mpt{position:absolute;left:890px;top:330px;width:366px;font-size:15px;line-height:1.45;color:#222}.mpt p{margin:0 0 9px}
+.mapc{color:#fff;font-size:12px;line-height:1.3;padding:6px 2px 0;text-align:left}
 .inf{position:absolute;left:24px;top:96px;font-size:15px}.ir{display:grid;grid-template-columns:300px 1fr;gap:2px 14px;padding:8px 0;border-bottom:1px solid rgba(0,0,0,.14)}
 .mw{position:absolute;left:24px;top:92px;right:24px;display:flex;gap:36px}.mc{flex:1;font-size:13px;min-width:0}.mc3{font-size:12px}.mh{font-weight:bold;font-size:15px;color:${C};border-bottom:2px solid ${C};margin:10px 0 4px;padding-bottom:2px;text-transform:uppercase}.mi{display:flex;gap:10px;justify-content:space-between;padding:2px 0}.mn b{font-weight:600;color:#111}.mn span{display:block;font-size:11px;color:#555}.mp{white-space:nowrap;font-weight:600;color:#222}
 .il{font-weight:bold;color:#333}.iv{color:#111}.in{grid-column:2;font-size:12px;color:#555;font-style:italic}
