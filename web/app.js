@@ -986,7 +986,7 @@
             onSlide.add(P0); ids.push(P0.id);
           }
           if (S.fields.length) {      // základné údaje → Casting › Všeobecné údaje (rovnaký štítok = doplní hodnotu)
-            if (!doc.venue) doc.venue = { m: 0, fields: RDPres.VENUE_DEF.map((l) => ({ id: RD.rid('v'), label: l, value: '', note: '' })) };
+            if (!doc.venue) doc.venue = { m: 0, fields: [] };
             for (const f of S.fields) {
               const o = doc.venue.fields.find((x) => x.label.toLowerCase() === f.label.toLowerCase());
               if (o) { if (!o.value) o.value = f.value; if (!o.note) o.note = f.note; } else doc.venue.fields.push({ id: RD.rid('v'), label: f.label, value: f.value, note: f.note });
@@ -1163,12 +1163,18 @@
     draw(); icons(page); return page;
   }
   function viewVenue() {
-    if (!doc.venue) doc.venue = { m: 0, fields: RDPres.VENUE_DEF.map((l) => ({ id: RD.rid('v'), label: l, value: '', note: '' })) };
+    if (!doc.venue) doc.venue = { m: 0, fields: [] };
     const V = doc.venue, vc = () => { V.m = Date.now(); commit(doc, { side: false }); };
     const page = h('div', { class: 'page' });
     const list = h('div', {});
+    const sug = h('div', { class: 'card' });
     const draw = () => {
       list.innerHTML = '';
+      sug.innerHTML = '';
+      const free = RDPres.VENUE_DEF.filter((l) => !V.fields.some((f) => f.label.trim().toLowerCase() === l.toLowerCase()));
+      sug.style.display = free.length ? '' : 'none';
+      if (free.length) sug.append(h('div', { class: 'note-s', style: 'margin-bottom:6px' }, 'Návrhy položiek – kliknutím pridáte (nič nie je povinné)'),
+        h('div', { class: 'btns' }, free.map((l) => h('button', { onclick: () => { V.fields.push({ id: RD.rid('v'), label: l, value: '', note: '' }); vc(); draw(); } }, ico('plus', l)))));
       V.fields.forEach((f, i) => list.append(h('div', { class: 'card', style: 'display:grid;grid-template-columns:minmax(150px,1fr) minmax(120px,1fr) 2fr auto;gap:8px;align-items:start;padding:10px' },
         h('input', { value: f.label, placeholder: 'Položka', oninput: (e) => { f.label = e.target.value; vc(); } }),
         h('input', { value: f.value, placeholder: 'Hodnota', oninput: (e) => { f.value = e.target.value; vc(); } }),
@@ -1178,7 +1184,8 @@
       icons(list);
     };
     page.append(h('div', { class: 'card cbar' }, h('div', { class: 'cbar-t' }, h('h3', {}, 'Všeobecné údaje'), h('p', { class: 'note-s' }, 'Základné údaje o reštaurácii – počet miest, zamestnanci na smene… Zobrazia sa na snímke „Základné údaje“ v prezentácii.'))),
-      list, h('div', { class: 'btns' }, h('button', { onclick: () => { V.fields.push({ id: RD.rid('v'), label: '', value: '', note: '' }); vc(); draw(); } }, ico('plus', 'Pridať položku'))));
+      list, h('div', { class: 'btns' }, h('button', { onclick: () => { V.fields.push({ id: RD.rid('v'), label: '', value: '', note: '' }); vc(); draw(); } }, ico('plus', 'Pridať položku'))),
+      sug);
     draw(); return page;
   }
   function viewPres() {
