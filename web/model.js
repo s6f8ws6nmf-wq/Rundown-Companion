@@ -203,7 +203,7 @@
     p.id = S(x.id, 64) || p.id; p.m = Number(x.m) || 0; p.created = S(x.created) || p.created;
     for (const k of ['show', 'title', 'tagline', 'watermark', 'footer', 'logo', 'qr', 'intro', 'peopleNote', 'library']) if (typeof x[k] === 'string') p[k] = x[k];
     if (typeof x.color === 'string' && /^#[0-9a-f]{6}$/i.test(x.color)) p.color = x.color;
-    for (const k of ['dispoColor', 'presColor']) if (typeof x[k] === 'string' && /^#[0-9a-f]{6}$/i.test(x[k])) p[k] = x[k];      // library colours: dispozície, casting presentations
+    for (const k of ['dispoColor', 'presColor', 'presBg']) if (typeof x[k] === 'string' && /^#[0-9a-f]{6}$/i.test(x[k])) p[k] = x[k];      // library colours: dispozície, casting presentations
     for (const k of ['season', 'episode']) if (x[k] != null) p[k] = S(String(x[k]), 10);
     // Koncept: sections of bullet points (+ photos) – ideas for the scenario and the base for AI
     if (x.concept && Array.isArray(x.concept.sections)) p.concept = { m: Number(x.concept.m) || 0, presAdded: !!x.concept.presAdded, linksAdded: !!x.concept.linksAdded, sections: x.concept.sections.filter((o) => o && typeof o === 'object').map((sec) => ({
