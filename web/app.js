@@ -1386,10 +1386,10 @@
     const photos = h('div', { class: 'cphotos' });
     // gallery = board 5 × 2: merge tiles, leave cells empty, text instead of a photo
     let pendCell = null;
-    // nová fotogaléria = 7 × 2 políčka; staršie galérie ostávajú 5 × 2 (`sl.gc` = počet stĺpcov)
+    // nová fotogaléria = 6 × 2 políčka; staršie galérie ostávajú 5 × 2 (alebo 7 × 2) (`sl.gc` = počet stĺpcov)
     const isSide = () => sl.kind !== 'photos';       // „Text a fotky“ / „Základné údaje“: pás 3 × 4 políčka vedľa textu (516 × 616 px na snímke)
-    const colsOf = () => (isSide() ? 3 : sl.gc === 7 ? 7 : 5), rowsOf = () => (isSide() ? 4 : 2);
-    const ensureBoard = () => { if (!Array.isArray(sl.grid)) { if (isSide()) { sl.gc = 3; sl.grid = window.RDPres.autoBoardSide(sl.photos, 3, 4); } else { sl.gc = 7; sl.grid = window.RDPres.autoBoard(sl.photos, 7); } } };
+    const colsOf = () => (isSide() ? 3 : [6, 7].includes(sl.gc) ? sl.gc : 5), rowsOf = () => (isSide() ? 4 : 2);
+    const ensureBoard = () => { if (!Array.isArray(sl.grid)) { if (isSide()) { sl.gc = 3; sl.grid = window.RDPres.autoBoardSide(sl.photos, 3, 4); } else { sl.gc = 6; sl.grid = window.RDPres.autoBoard(sl.photos, 6); } } };
     const syncPh = () => { sl.photos = sl.grid.filter((t) => t.t === 'photo' && t.m).map((t) => t.m); };
     const covered = (except) => { const s = new Set(); for (const t of sl.grid) if (t !== except) for (let r = t.r; r < t.r + t.h; r++) for (let c = t.c; c < t.c + t.w; c++) s.add(c + ',' + r); return s; };
     const fits = (t, c, r, w, hh) => { if (c < 0 || r < 0 || c + w > colsOf() || r + hh > rowsOf()) return false; const o = covered(t); for (let y = r; y < r + hh; y++) for (let x = c; x < c + w; x++) if (o.has(x + ',' + y)) return false; return true; };
@@ -1501,7 +1501,7 @@
         box.append(cellEl);
       }
       photos.append(box, h('p', { class: 'note-s', style: 'margin:4px 0 0' }, `Až ${COLS} × ${ROWS} políčka. Prázdne políčka označte kliknutím alebo ťahaním myšou a pridajte fotku či text – fotka vyplní všetky označené políčka. Okraje fotky ťahajte myšou na všetky štyri strany – tak ju natiahnete cez susedné voľné políčka alebo zmenšíte. Kliknutím na fotku ju orežete, zmeníte na text alebo vyprázdnite. Medzi fotkami je v PDF voľný odstup.`),
-        ...((isSide() || COLS === 7) ? [] : [h('button', { class: 'sadd', style: 'margin-top:6px', title: 'Fotky sa znova rozložia do 7 × 2 políčok (pôvodné rozloženie sa zahodí, vrátiť sa dá ⌘Z)', onclick: () => { if (sl.grid.some((t) => t.t === 'text')) { toast('Najprv zmeňte textové políčka na fotky alebo ich vyprázdnite.'); return; } const list = sl.grid.filter((t) => t.m).map((t) => t.m); sl.gc = 7; sl.grid = window.RDPres.autoBoard(list, 7); syncPh(); pcommit(); drawPh(); } }, ico('tidy', 'Rozloženie 7 × 2'))]));
+        ...((isSide() || COLS === 6) ? [] : [h('button', { class: 'sadd', style: 'margin-top:6px', title: 'Fotky sa znova rozložia do 6 × 2 políčok (pôvodné rozloženie sa zahodí, vrátiť sa dá ⌘Z)', onclick: () => { if (sl.grid.some((t) => t.t === 'text')) { toast('Najprv zmeňte textové políčka na fotky alebo ich vyprázdnite.'); return; } const list = sl.grid.filter((t) => t.m).map((t) => t.m); sl.gc = 6; sl.grid = window.RDPres.autoBoard(list, 6); syncPh(); pcommit(); drawPh(); } }, ico('tidy', 'Rozloženie 6 × 2'))]));
       icons(photos);
     };
     // layout of the photos on the slide: drag one onto another to swap places, click to crop (position + zoom in its frame)

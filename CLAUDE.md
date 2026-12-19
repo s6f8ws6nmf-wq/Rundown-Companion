@@ -368,3 +368,5 @@ macOS 11.7 Big Sur → Electron 32.3.3. iPhone/iPad iOS 16+, sideload cez Sidelo
 - 1.5.51: AI na preklady = pref `trans {provider: groq|gemini|ai}` (Nastavenia › AI › „AI na preklady“, `transCard`; predvolene Groq). `aiCall(sys, user, {via})` – `groq` volá `RDAI.groqText(..., {direct:true})` (obíde Gemini backend), `gemini` použije vstavaný/vlastný Gemini kľúč, `ai` = AI z nastavení. Používa `translatedDoc` (prezentácia, scenár, dispozície) aj `revTranslate`.
 
 - 1.5.52: Ignorované nálezy kontroly: `doc.ignored [{t, b, m}]` (text nálezu, blok) – políčko „Ignorovať“ pri každom náleze v `openCheck`, zhoda podľa podobnosti slov (`igSim` ≥ 0,6, v rovnakom bloku ≥ 0,4), odkaz „Ignorované nálezy: N · zobraziť“; model normalizuje a `RD.merge` zjednocuje. Žiadne plošné skrývanie v AI promptoch. Iba kontrola scenára (nie dispozícií). Kópia modelu v TC Loggeri pole nepozná.
+
+- 1.5.53: nová Fotogaléria = 6 × 2 (`sl.gc` 6; 5 a 7 ostávajú podporené, `autoBoard(photos, cols)`), tlačidlo „Rozloženie 6 × 2“.
