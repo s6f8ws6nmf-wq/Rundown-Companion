@@ -856,10 +856,13 @@
       { k: 'text', label: `Text zo stránky (${info.paras.length} odsekov)`, note: 'prečíta ho sám a vytvorí snímku – ak je na stránke jedálny lístok, urobí z neho menu (pomôže Groq)', off: !info.paras.length && !(info.priced >= 4 || info.menuLink), on: !!info.paras.length || info.priced >= 4 || !!info.menuLink },
       { k: 'docs', label: `Dokumenty a súbory (${info.docs.length})`, note: 'odkazy na PDF, Word, Excel…', off: !info.docs.length, on: !!info.docs.length },
     ];
+    let useAI = true;
     const chosen = await new Promise((resolve) => {
+      const aiBox = h('input', { type: 'checkbox', checked: true });
       const boxes = opts.map((o) => h('input', { type: 'checkbox', checked: !!o.on && !o.off, disabled: !!o.off }));
       dialog('Čo načítať z tejto stránky?', h('div', {}, h('p', { class: 'note-s' }, (info.title || url).slice(0, 120)),
         ...opts.map((o, i) => h('label', { class: 'chk', style: 'display:flex;gap:8px;align-items:flex-start;margin:8px 0' }, boxes[i], h('span', {}, h('b', {}, o.label), h('br'), h('small', {}, o.note)))),
+        h('label', { class: 'chk', style: 'display:flex;gap:8px;align-items:flex-start;margin:12px 0 8px;padding-top:8px;border-top:1px solid var(--line,#8883)' }, aiBox, h('span', {}, h('b', {}, 'Čítať cez AI'), h('br'), h('small', {}, 'AI poskladá menu a upraví text presnejšie. Bez nej sa použije rýchle spracovanie podľa cien (a ak AI zlyhá, použije sa samo).'))),
         h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: () => { closeDialog(); resolve(opts.filter((o, i) => boxes[i].checked)); } }, 'Načítať'), h('button', { onclick: () => { closeDialog(); resolve([]); } }, 'Zrušiť'))));
     });
     if (!chosen.length) return;
@@ -875,11 +878,11 @@
         if (o.k === 'text') {
           const lookMenu = info.priced >= 4 || info.menuLink;
           let m = null;
-          if (lookMenu) { try { m = await menuFromWeb(url, (t) => toast(t), info.pdf ? { lines: info.lines, title: info.title } : undefined); } catch (_) {} }
+          if (lookMenu) { try { m = await menuFromWeb(url, (t) => toast(t), info.pdf ? { lines: info.lines, title: info.title } : undefined, useAI); } catch (_) {} }
           if (m && m.sections.length) { doc.menu = m; slideFor('menu'); }
           else {
             let txt = info.paras.slice(0, 12).join('\n\n').slice(0, 3500);
-            if (prefs.groqKey && txt.length > 400) { try { toast('Groq upravuje text…'); const g = await aiCall('Z textu webstránky urob stručný, čitateľný text pre prezentáciu. Zachovaj jazyk a fakty, nič nevymýšľaj, bez úvodu. Odseky oddeľ prázdnym riadkom, maximálne 1200 znakov.', txt.slice(0, 7000), { via: 'groq' }); if (g && g.trim().length > 80) txt = g.trim(); } catch (_) {} }
+            if (useAI && prefs.groqKey && txt.length > 400) { try { toast('AI upravuje text…'); const g = await aiCall('Z textu webstránky urob stručný, čitateľný text pre prezentáciu. Zachovaj jazyk a fakty, nič nevymýšľaj, bez úvodu. Odseky oddeľ prázdnym riadkom, maximálne 1200 znakov.', txt.slice(0, 7000), { via: 'groq' }); if (g && g.trim().length > 80) txt = g.trim(); } catch (_) {} }
             const t = slideFor('text'); t.title = (info.title || 'TEXT').replace(/\s*[|–-].*$/, '').slice(0, 60).toUpperCase(); t.text = txt; t.link = url;
           }
         } else if (o.k === 'photos') {
@@ -1095,7 +1098,7 @@
     }
     return out;
   }
-  async function menuFromWeb(url, say, pre) {
+  async function menuFromWeb(url, say, pre, useAI) {
     if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
     say('Načítavam stránku…');
     const get = async (u) => { const r = await Host.http({ url: u }); if (!(r.status >= 200 && r.status < 300) || !r.text) throw new Error(`stránka neodpovedá (HTTP ${r.status})`); return r.text; };
@@ -1107,7 +1110,7 @@
     links.push(...first.links.filter((l) => /\.pdf(\?|$)/i.test(l.url) && MENU_LINK_RE.test(l.url + ' ' + l.title)), ...first.imgs);
     const uniq = [], su = new Set(); for (const l of links) if (!su.has(l.url)) { su.add(l.url); uniq.push({ title: l.title || decodeURIComponent(l.url.split('/').pop().split('?')[0]), url: l.url }); }
     const A = prefs.ai || {}; let sections = null, place = title.replace(/\s*[|–-].*$/, '').trim();
-    if (A.key || prefs.groqKey) {
+    if (useAI !== false && (A.key || prefs.groqKey)) {
       say('AI zostavuje menu…');
       try {
         const txt = await aiCall('Z textu webstránky reštaurácie vytiahni jedálny a nápojový lístok. Odpovedz IBA JSON objektom, nič nevymýšľaj.',
