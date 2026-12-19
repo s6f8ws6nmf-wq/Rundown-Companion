@@ -1,10 +1,10 @@
 {
-  "version": "1.5.68",
-  "notes": "Moderátor: karta iba s menom, vekom, funkciou, poznámkou a prepínačom „Zobraziť v prehľade postáv“; menšia fotka.",
+  "version": "1.5.69",
+  "notes": "Ikonky odlišujú scenár, dispozície a prezentáciu – v hlavičke bočného panela, vo vyhľadávaní a na kartách v knižniciach a archíve.",
   "ios": {
-    "version": "1.5.68",
-    "build": 182,
+    "version": "1.5.69",
+    "build": 183,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Moderátor: karta iba s menom, vekom, funkciou, poznámkou a prepínačom „Zobraziť v prehľade postáv“; menšia fotka."
+    "notes": "Ikonky odlišujú scenár, dispozície a prezentáciu – v hlavičke bočného panela, vo vyhľadávaní a na kartách v knižniciach a archíve."
   }
 }
