@@ -1,10 +1,10 @@
 {
-  "version": "1.5.62",
-  "notes": "Mapa štátu v prezentácii sa sama prekreslí podľa pozadia (aj stará biela mapa a po zmene farby knižnice).",
+  "version": "1.5.63",
+  "notes": "Extra › Načítať z webstránky: jedálny lístok sa nájde aj na stránkach bez odsekov (týždenné menu). Menu podniku už nie je v bočnom paneli – vytvára sa cez Extra, upraviť sa dá z tlačidla pri snímke Menu.",
   "ios": {
-    "version": "1.5.62",
-    "build": 176,
+    "version": "1.5.63",
+    "build": 177,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Mapa štátu v prezentácii sa sama prekreslí podľa pozadia (aj stará biela mapa a po zmene farby knižnice)."
+    "notes": "Extra › Načítať z webstránky: jedálny lístok sa nájde aj na stránkach bez odsekov (týždenné menu). Menu podniku už nie je v bočnom paneli – vytvára sa cez Extra, upraviť sa dá z tlačidla pri snímke Menu."
   }
 }
