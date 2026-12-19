@@ -1,10 +1,10 @@
 {
-  "version": "1.5.63",
-  "notes": "Extra › Načítať z webstránky: jedálny lístok sa nájde aj na stránkach bez odsekov (týždenné menu). Menu podniku už nie je v bočnom paneli – vytvára sa cez Extra, upraviť sa dá z tlačidla pri snímke Menu.",
+  "version": "1.5.64",
+  "notes": "Extra › Načítať z webstránky: voľba „Čítať cez AI“. Všeobecné údaje: položky iba ako návrhy. Náhľad v hornej lište podľa modulu (Casting, Scenár, Produkcia). Bočné menu: snímky prezentácie a bloky scenára sa dajú presúvať ťahaním.",
   "ios": {
-    "version": "1.5.63",
-    "build": 177,
+    "version": "1.5.64",
+    "build": 178,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Extra › Načítať z webstránky: jedálny lístok sa nájde aj na stránkach bez odsekov (týždenné menu). Menu podniku už nie je v bočnom paneli – vytvára sa cez Extra, upraviť sa dá z tlačidla pri snímke Menu."
+    "notes": "Extra › Načítať z webstránky: voľba „Čítať cez AI“. Všeobecné údaje: položky iba ako návrhy. Náhľad v hornej lište podľa modulu (Casting, Scenár, Produkcia). Bočné menu: snímky prezentácie a bloky scenára sa dajú presúvať ťahaním."
   }
 }
