@@ -811,6 +811,12 @@
     let info;
     try {
       const res = await Host.http({ url });
+      if (/\.pdf(\?|$)/i.test(url) || /pdf/i.test(res.type || '')) {
+        if (!(res.status >= 200 && res.status < 300) || !res.base64) throw new Error(`súbor sa nenačítal (HTTP ${res.status})`);
+        const lines = await pdfTextLines(res.base64);
+        info = { pdf: true, lines, title: decodeURIComponent(url.split('/').pop().split('?')[0]).replace(/\.pdf$/i, ''), imgs: [], docs: [], paras: lines.filter((t) => t.length > 25), menuLink: false, priced: lines.filter((t) => priceRe.test(t)).length };
+        throw info;
+      }
       if (!(res.status >= 200 && res.status < 300) || !res.text) throw new Error(`stránka neodpovedá (HTTP ${res.status})`);
       const d = new DOMParser().parseFromString(res.text, 'text/html'), abs = (u) => { try { return new URL(u, url).href; } catch (_) { return ''; } };
       const meta = (n) => { const m = d.querySelector(`meta[property="${n}"],meta[name="${n}"]`); return m ? (m.getAttribute('content') || '') : ''; };
@@ -821,14 +827,15 @@
       }
       const docs = [], sd = new Set();
       for (const a of d.querySelectorAll('a[href]')) { const u = abs(a.getAttribute('href')); if (u && !sd.has(u) && /\.(pdf|docx?|xlsx?|pptx?)(\?|$)/i.test(u)) { sd.add(u); docs.push({ url: u, title: (a.textContent || '').replace(/\s+/g, ' ').trim() }); } }
+      const menuLink = [...d.querySelectorAll('a[href]')].some((a) => MENU_LINK_RE.test((a.getAttribute('href') || '') + ' ' + (a.textContent || '')) && !/\.(pdf|jpe?g|png|webp)(\?|$)/i.test(a.getAttribute('href') || ''));
       d.querySelectorAll('script,style,noscript,svg,iframe,form,nav,header,footer').forEach((n) => n.remove());
+      const priced = [...d.querySelectorAll('p,li,td,tr,div,span,dd')].filter((n) => !n.children.length && priceRe.test((n.textContent || '').replace(/\s+/g, ' ').trim())).length;
       const paras = [...d.querySelectorAll('p,h1,h2,h3,li')].map((n) => (n.textContent || '').replace(/\s+/g, ' ').trim()).filter((t) => t.length > 25);
-      info = { title, imgs, docs, paras, desc: meta('og:description') || meta('description') };
-    } catch (e) { toast('Stránka sa nenačítala: ' + e.message); return; }
+      info = { title, imgs, docs, paras, menuLink, priced, desc: meta('og:description') || meta('description') };
+    } catch (e) { if (e !== info) { toast('Stránka sa nenačítala: ' + (e.message || e)); return; } }
     const opts = [
-      { k: 'menu', label: 'Menu podniku (jedálny lístok)', note: 'prejde aj podstránky s menu; AI alebo rýchle spracovanie', on: MENU_LINK_RE.test(url) },
       { k: 'photos', label: `Fotky zo stránky (${Math.min(12, info.imgs.length)} z ${info.imgs.length})`, note: 'prvých 12 obrázkov, bez log a ikon', off: !info.imgs.length, on: !!info.imgs.length },
-      { k: 'text', label: `Text zo stránky (${info.paras.length} odsekov)`, note: info.paras[0] ? info.paras[0].slice(0, 90) + '…' : '', off: !info.paras.length },
+      { k: 'text', label: `Text zo stránky (${info.paras.length} odsekov)`, note: 'prečíta ho sám a vytvorí snímku – ak je na stránke jedálny lístok, urobí z neho menu (pomôže Groq)', off: !info.paras.length, on: !!info.paras.length },
       { k: 'docs', label: `Dokumenty a súbory (${info.docs.length})`, note: 'odkazy na PDF, Word, Excel…', off: !info.docs.length, on: !!info.docs.length },
     ];
     const chosen = await new Promise((resolve) => {
@@ -847,9 +854,16 @@
     };
     for (const o of chosen) {
       try {
-        if (o.k === 'menu') {
-          const m = await menuFromWeb(url, (t) => toast(t));
-          if (m.sections.length || m.links.length) { doc.menu = m; slideFor('menu'); } else toast('Menu som na stránke nenašiel.');
+        if (o.k === 'text') {
+          const lookMenu = info.priced >= 4 || info.menuLink;
+          let m = null;
+          if (lookMenu) { try { m = await menuFromWeb(url, (t) => toast(t), info.pdf ? { lines: info.lines, title: info.title } : undefined); } catch (_) {} }
+          if (m && m.sections.length) { doc.menu = m; slideFor('menu'); }
+          else {
+            let txt = info.paras.slice(0, 12).join('\n\n').slice(0, 3500);
+            if (prefs.groqKey && txt.length > 400) { try { toast('Groq upravuje text…'); const g = await aiCall('Z textu webstránky urob stručný, čitateľný text pre prezentáciu. Zachovaj jazyk a fakty, nič nevymýšľaj, bez úvodu. Odseky oddeľ prázdnym riadkom, maximálne 1200 znakov.', txt.slice(0, 7000), { via: 'groq' }); if (g && g.trim().length > 80) txt = g.trim(); } catch (_) {} }
+            const t = slideFor('text'); t.title = (info.title || 'TEXT').replace(/\s*[|–-].*$/, '').slice(0, 60).toUpperCase(); t.text = txt; t.link = url;
+          }
         } else if (o.k === 'photos') {
           const out = []; let n = 0;
           for (const u of info.imgs.slice(0, 12)) {
@@ -857,8 +871,6 @@
             try { const rr = await Host.http({ url: u }); if (!(rr.status >= 200 && rr.status < 300) || !/^image\//.test(rr.type || '')) continue; const t = (await shrink(b64ToBlob(rr.base64, rr.type.split(';')[0]), 1400)).data; out.push({ id: RD.rid('m'), kind: 'photo', url: u, title: '', thumb: t }); } catch (_) {}
           }
           if (out.length) { const t = slideFor('photos'); t.photos = out; t.grid = undefined; } else toast('Fotky sa nepodarilo načítať.');
-        } else if (o.k === 'text') {
-          const t = slideFor('text'); t.title = (info.title || 'TEXT').slice(0, 60).toUpperCase(); t.text = info.paras.slice(0, 8).join('\n\n').slice(0, 3000); t.link = url;
         } else if (o.k === 'docs') {
           const t = slideFor('docs'); t.docs = [];
           for (const x of info.docs.slice(0, 12)) { const m = /\.([A-Za-z0-9]{2,5})(?:[?#]|$)/.exec(x.url); t.docs.push({ id: RD.rid('d'), url: x.url, title: x.title, cap: x.title.slice(0, 120), thumb: docPlaceholder(m ? m[1] : 'DOC') }); }
@@ -1047,11 +1059,22 @@
     }
     return secs.filter((c) => c.items.length);
   }
-  async function menuFromWeb(url, say) {
+  // text PDF súboru (pdf.js): riadky podľa výšky textu, zľava doprava
+  async function pdfTextLines(base64) {
+    const lib = await window.RDImport.loadPdfjs(); const pdf = await lib.getDocument({ data: Uint8Array.from(atob(base64), (c) => c.charCodeAt(0)), isEvalSupported: false }).promise;
+    const out = [];
+    for (let n = 1; n <= pdf.numPages; n++) {
+      const tc = await (await pdf.getPage(n)).getTextContent(), rows = [];
+      for (const it of tc.items) { if (!it.str || !it.str.trim()) continue; const y = Math.round(it.transform[5] / 3), x = it.transform[4]; let r = rows.find((q) => Math.abs(q.y - y) <= 1); if (!r) rows.push(r = { y, c: [] }); r.c.push({ x, t: it.str }); }
+      rows.sort((a, b) => b.y - a.y).forEach((r) => { const t = r.c.sort((a, b) => a.x - b.x).map((c) => c.t).join(' ').replace(/\s+/g, ' ').trim(); if (t) out.push(t); });
+    }
+    return out;
+  }
+  async function menuFromWeb(url, say, pre) {
     if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
     say('Načítavam stránku…');
     const get = async (u) => { const r = await Host.http({ url: u }); if (!(r.status >= 200 && r.status < 300) || !r.text) throw new Error(`stránka neodpovedá (HTTP ${r.status})`); return r.text; };
-    const first = pageLines(await get(url), url), host = new URL(url).hostname.replace(/^www\./, '');
+    const first = pre ? { lines: pre.lines, links: [], imgs: [], title: pre.title || '' } : pageLines(await get(url), url), host = new URL(url).hostname.replace(/^www\./, '');
     let lines = first.lines.slice(), links = [], title = first.title;
     const seen = new Set([url]);
     const cand = first.links.filter((l) => { try { return new URL(l.url).hostname.replace(/^www\./, '') === host && MENU_LINK_RE.test(l.url + ' ' + l.title) && !/\.(pdf|jpe?g|png|webp)(\?|$)/i.test(l.url); } catch (_) { return false; } });
@@ -1063,7 +1086,7 @@
       say('AI zostavuje menu…');
       try {
         const txt = await aiCall('Z textu webstránky reštaurácie vytiahni jedálny a nápojový lístok. Odpovedz IBA JSON objektom, nič nevymýšľaj.',
-          `Vráť JSON: {"place": "názov podniku", "sections": [{"title": "Predjedlá", "items": [{"name": "názov jedla", "desc": "stručný popis/alergény ak sú", "price": "cena aj s menou"}]}]}. Zachovaj poradie a jazyk textu. Ak menu v texte nie je, vráť prázdne "sections".\n\nTEXT:\n${lines.join('\n').replace(/\u0001/g, '').slice(0, 18000)}`);
+          `Vráť JSON: {"place": "názov podniku", "sections": [{"title": "Predjedlá", "items": [{"name": "názov jedla", "desc": "stručný popis/alergény ak sú", "price": "cena aj s menou"}]}]}. Zachovaj poradie a jazyk textu. Ak menu v texte nie je, vráť prázdne "sections".\n\nTEXT:\n${lines.join('\n').replace(/\u0001/g, '').slice(0, prefs.groqKey ? 8000 : 18000)}`, prefs.groqKey ? { via: 'groq' } : undefined);
         const j = JSON.parse((/\{[\s\S]*\}/.exec(txt) || ['{}'])[0]);
         if (j.place) place = String(j.place).slice(0, 200);
         sections = (j.sections || []).map((c) => ({ id: RD.rid('c'), title: String(c.title || '').slice(0, 120), items: (c.items || []).map((i) => ({ id: RD.rid('i'), name: String(i.name || '').slice(0, 200), desc: String(i.desc || '').slice(0, 600), price: String(i.price == null ? '' : i.price).slice(0, 40) })).filter((i) => i.name) })).filter((c) => c.items.length);
