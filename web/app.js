@@ -741,7 +741,9 @@
   function presOf() {
     if (!doc.pres) doc.pres = { m: 0, sub: '', slides: window.RDPres ? RDPres.defaults(doc) : [] };
     // úvodná snímka je povinná a vždy prvá
-    const sls = doc.pres.slides, ti = sls.findIndex((x) => x.kind === 'title');
+    const sls = doc.pres.slides;
+    if (!sls.length && window.RDPres) sls.push(...RDPres.defaults(doc));       // prázdna prezentácia (napr. z nastavení knižnice) sa naplní šablónou snímok
+    const ti = sls.findIndex((x) => x.kind === 'title');
     if (ti > 0) sls.unshift(sls.splice(ti, 1)[0]);
     else if (ti < 0 && window.RDPres) { const t = RDPres.defaults(doc).find((x) => x.kind === 'title'); sls.unshift(t || { id: RD.rid('s'), kind: 'title', title: '', text: '', link: '', photos: [], people: [] }); }
     return doc.pres;
@@ -5880,7 +5882,8 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     clearTimeout(saveT); if (dirty) await save();
     if (Host.newHere) await Host.newHere();
     start({ text: '', isNew: true, show });
-    doc.title = r[0].trim(); presOf(); doc.pres.sub = doc.title; doc.pres.m = Date.now();
+    doc.title = r[0].trim(); doc.pres = { m: Date.now(), sub: doc.title, slides: RDPres.defaults(doc) };      // nová prezentácia = hneď všetky šablóny snímok (úvodná, o podniku, základné údaje, postavy, recenzie, fotogaléria)
+    presOf();
     commit(doc); go('pres'); toast(`Nová prezentácia „${doc.title}“ – scenár sa založil automaticky.`);
     presReviewsAuto();
     setTimeout(ncEpisodeSplash, 600);
