@@ -58,12 +58,16 @@
   }
   // gallery as a 5 × 2 board: tiles can span cells, be empty (omitted) or hold text; wide gaps between tiles
   const GAP = 16;
-  function tileRect(t, w, h) {
+  function tileRect(t, w, h, gn) {
+    if (gn) {     // plátno 16 × 16: bunky bez medzier, medzera sa odpočíta iba pri susedných okrajoch
+      const cw = w / 16, ch = h / 16, g = GAP / 2, x1 = t.c * cw + (t.c > 0 ? g : 0), x2 = (t.c + t.w) * cw - (t.c + t.w < 16 ? g : 0), y1 = t.r * ch + (t.r > 0 ? g : 0), y2 = (t.r + t.h) * ch - (t.r + t.h < 16 ? g : 0);
+      return { x: x1, y: y1, w: x2 - x1, h: y2 - y1 };
+    }
     const cw = (w - GAP * 4) / 5, ch = (h - GAP) / 2;
     return { x: t.c * (cw + GAP), y: t.r * (ch + GAP), w: t.w * cw + (t.w - 1) * GAP, h: t.h * ch + (t.h - 1) * GAP };
   }
-  function board(tiles, w, h) {
-    const out = tiles.filter((t) => (t.t === 'text' ? String(t.text || '').trim() : t.m)).map((t) => { const r = tileRect(t, w, h), st = `left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px`;
+  function board(tiles, w, h, gn) {
+    const out = tiles.filter((t) => (t.t === 'text' ? String(t.text || '').trim() : t.m)).map((t) => { const r = tileRect(t, w, h, gn), st = `left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px`;
       return t.t === 'text' ? `<div class="ph tx" style="${st}"><div class="tt">${rich(t.text)}</div></div>` : `<div class="ph" style="${st}"><img src="${esc(src(t.m))}"${fit(t.m)}></div>`; });
     return `<div class="grid" style="width:${w}px;height:${h}px">${out.join('')}</div>`;
   }
@@ -172,7 +176,7 @@
         if (!chunks.length) chunks.push([]);
         chunks.forEach((ch) => pages.push(`${head(sl.title)}${ch.wide ? `<div class="pplw">${ch.wide.map((c) => `<div class="pcol">${c.map(personWide).join('')}</div>`).join('')}</div>` : `<div class="ppl">${ch.map((q) => person(q, 290)).join('')}</div>`}${sl.text ? `<div class="cap">${rich(sl.text)}</div>` : ''}`));
       } else {
-        pages.push(`${head(sl.title)}<div class="gal">${Array.isArray(sl.grid) ? board(sl.grid, 1232, sl.link ? 560 : 616) : grid(sl.photos, 1232, sl.link ? 560 : 616)}</div>${sl.link ? `<a class="all" href="${esc(sl.link)}">${ALLIC}${TL('VŠETKY FOTKY')}</a>` : ''}`);
+        pages.push(`${head(sl.title)}<div class="gal">${Array.isArray(sl.grid) ? board(sl.grid, 1232, sl.link ? 560 : 616, sl.gn) : grid(sl.photos, 1232, sl.link ? 560 : 616)}</div>${sl.link ? `<a class="all" href="${esc(sl.link)}">${ALLIC}${TL('VŠETKY FOTKY')}</a>` : ''}`);
       }
     }
     const css = `@page{size:1280px 720px;margin:0}*{box-sizing:border-box}html,body{margin:0;padding:0}

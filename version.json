@@ -1,10 +1,10 @@
 {
-  "version": "1.5.47",
-  "notes": "Mapa v scéne sa prenáša do PDF aj Wordu (vpravo pri scéne) a dá sa na nej označiť trasa (body A, B, C…, po cestách alebo priamo).",
+  "version": "1.5.48",
+  "notes": "Fotogaléria v prezentácii = plátno 16 × 16 (ťahaním označíte, na koľko políčok má byť fotka, potom ju pridáte), viditeľné tlačidlo Orezať pri fotkách v prezentácii.",
   "ios": {
-    "version": "1.5.47",
-    "build": 161,
+    "version": "1.5.48",
+    "build": 162,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Mapa v scéne sa prenáša do PDF aj Wordu (vpravo pri scéne) a dá sa na nej označiť trasa (body A, B, C…, po cestách alebo priamo)."
+    "notes": "Fotogaléria v prezentácii = plátno 16 × 16 (ťahaním označíte, na koľko políčok má byť fotka, potom ju pridáte), viditeľné tlačidlo Orezať pri fotkách v prezentácii."
   }
 }
