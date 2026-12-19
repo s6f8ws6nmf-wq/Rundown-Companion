@@ -1,10 +1,10 @@
 {
-  "version": "1.5.61",
-  "notes": "Opravené rozloženie editora úvodnej snímky prezentácie. „Údaje o podniku“ sa volajú „Všeobecné údaje“.",
+  "version": "1.5.62",
+  "notes": "Mapa štátu v prezentácii sa sama prekreslí podľa pozadia (aj stará biela mapa a po zmene farby knižnice).",
   "ios": {
-    "version": "1.5.61",
-    "build": 175,
+    "version": "1.5.62",
+    "build": 176,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Opravené rozloženie editora úvodnej snímky prezentácie. „Údaje o podniku“ sa volajú „Všeobecné údaje“."
+    "notes": "Mapa štátu v prezentácii sa sama prekreslí podľa pozadia (aj stará biela mapa a po zmene farby knižnice)."
   }
 }
