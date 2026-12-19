@@ -220,7 +220,7 @@ body{font-family:Helvetica,Arial,'Liberation Sans',sans-serif;color:#222;-webkit
 .s:last-child{page-break-after:auto;break-after:auto}
 .wm{position:absolute;left:0;right:0;top:250px;text-align:center;font:italic 900 230px/1 Helvetica,Arial,sans-serif;color:rgba(255,255,255,.28);letter-spacing:-4px;white-space:nowrap;transform:skewX(-8deg)}
 .sub{position:absolute;left:24px;top:14px;font-size:15px;color:#333}
-.bar{position:absolute;left:24px;top:36px;height:40px;background:${C};color:#fff;font:italic 30px/40px Helvetica,Arial,sans-serif;padding:0 8px;text-transform:uppercase;white-space:nowrap;overflow:hidden}
+.bar{position:absolute;left:24px;top:36px;height:40px;border-radius:12px;background:${C};color:#fff;font:italic 30px/40px Helvetica,Arial,sans-serif;padding:0 8px;text-transform:uppercase;white-space:nowrap;overflow:hidden}
 .hero{position:absolute;left:24px;top:86px;width:1232px;height:600px;overflow:hidden}.hero img{width:100%;height:100%;object-fit:cover}
 .full{position:absolute;left:0;top:0;width:1280px;height:720px;object-fit:contain;background:#fff}
 .yt{position:absolute;left:20px;top:20px}.yt svg{width:68px;height:48px}
