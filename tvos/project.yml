@@ -1,0 +1,30 @@
+name: RundownTV
+options:
+  bundleIdPrefix: sk.creativision
+  deploymentTarget:
+    tvOS: "16.0"
+targets:
+  RundownTV:
+    type: application
+    platform: tvOS
+    sources:
+      - Sources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: sk.creativision.rundown.tv
+        PRODUCT_NAME: RundownTV
+        MARKETING_VERSION: "1.5.72"
+        CURRENT_PROJECT_VERSION: "1"
+        SWIFT_VERSION: "5.0"
+        CODE_SIGNING_ALLOWED: "NO"
+        CODE_SIGNING_REQUIRED: "NO"
+        CODE_SIGN_IDENTITY: ""
+    info:
+      path: Sources/Info.plist
+      properties:
+        CFBundleDisplayName: Rundown
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        UILaunchScreen: {}
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: true
