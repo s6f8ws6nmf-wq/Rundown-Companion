@@ -328,7 +328,7 @@
         box.append(h('button', { class: 'sv' + (view === 'people' ? ' on' : ''), title: 'Postavy tohto scenára – ukladajú sa do adresára postáv', onclick: () => go('people') }, ico('user', `Postavy (${doc.people.length})`)));
         box.append(h('button', { class: 'sv' + (view === 'venue' ? ' on' : ''), title: 'Základné údaje o podniku – počet miest, zamestnanci, poznámky', onclick: () => go('venue') }, ico('box', 'Údaje o podniku')));
         box.append(h('button', { class: 'sv' + (view === 'menu' ? ' on' : ''), title: 'Menu podniku – vygeneruje sa automaticky z webstránky reštaurácie', onclick: () => go('menu') }, ico('list', 'Menu podniku')));
-        box.append(h('button', { class: 'sv' + (view === 'pres' ? ' on' : ''), title: 'Castingová prezentácia – snímky 16:9, PDF do 10 MB', onclick: () => go('pres') }, ico('photo', 'Prezentácia')));
+        box.append(h('button', { class: 'sv' + (view === 'pres' ? ' on' : ''), title: 'Castingová prezentácia – snímky 16:9', onclick: () => go('pres') }, ico('photo', 'Prezentácia')));
       }
       const sl = noScen ? [] : presOf().slides;
       if (sl.length) box.append(h('div', { class: 'souts' }, sl.map((x, i) => h('div', { class: 'so', title: x.title, onclick: () => { go('pres'); setTimeout(() => { const el = document.getElementById('sl-' + x.id); if (el) { el.scrollIntoView({ block: 'start' }); el.classList.add('flash'); } }, 60); } },
@@ -737,7 +737,7 @@
     draw();
     return box;
   }
-  // ---------- Castingová prezentácia (module Casting): slides 16:9, PDF ≤ 10 MB (web/pres.js) ----------
+  // ---------- Castingová prezentácia (module Casting): slides 16:9, PDF without size limit (web/pres.js) ----------
   function presOf() {
     if (!doc.pres) doc.pres = { m: 0, sub: '', slides: window.RDPres ? RDPres.defaults(doc) : [] };
     // úvodná snímka je povinná a vždy prvá
@@ -757,7 +757,7 @@
     (async () => {
       if (Host.renderPdf && Host.kind === 'mac') {
         try {
-          const b64 = await Host.renderPdf({ html, slides: true, maxMB: 10 });
+          const b64 = await Host.renderPdf({ html, slides: true, maxMB: 0 });
           const bin = atob(b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
           wrap.innerHTML = ''; wrap.append(h('p', { class: 'note-s' }, `PDF ${(u.length / 1048576).toFixed(1)} MB`), h('iframe', { class: 'pv-frame', src: URL.createObjectURL(new Blob([u], { type: 'application/pdf' })) })); return;
         } catch (_) {}
@@ -770,7 +770,7 @@
     const lang = presLang;
     try {
       const d = lang ? await translatedDoc(doc, lang) : doc;
-      await Host.exportPdf({ html: RDPres.html(d), name: presName() + (lang ? langSuf(lang) : '') + '.pdf', slides: true, maxMB: 10 }); toast('Prezentácia je uložená (PDF do 10 MB).'); }
+      await Host.exportPdf({ html: RDPres.html(d), name: presName() + (lang ? langSuf(lang) : '') + '.pdf', slides: true, maxMB: 0 }); toast('Prezentácia je uložená (PDF).'); }
     catch (e) { toast('Export zlyhal: ' + e.message); }
   }
   // PowerPoint (.pptx; Keynote ho otvorí): snímky sa vykreslia z PDF (pdf.js) na obrázky, odkazy z PDF ostanú klikateľné
@@ -780,7 +780,7 @@
     try {
       toast('Pripravujem PowerPoint…');
       const d = lang ? await translatedDoc(doc, lang) : doc;
-      const b64 = await Host.renderPdf({ html: RDPres.html(d), slides: true, maxMB: 40 });
+      const b64 = await Host.renderPdf({ html: RDPres.html(d), slides: true, maxMB: 0 });
       const bin = atob(b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
       const lib = await window.RDImport.loadPdfjs(); const pdf = await lib.getDocument({ data: u, isEvalSupported: false }).promise;
       const pages = [];
@@ -1173,7 +1173,7 @@
         h('button', { onclick: () => presPreview() }, ico('eye', 'Náhľad')),
         Host.castingList ? h('button', { title: 'Zoznam všetkých prezentácií vo všetkých knižniciach', onclick: openPresBrowser }, ico('list', 'Prehliadač prezentácií')) : null,
         h('button', { title: 'Snímky ako obrázky s klikateľnými odkazmi; otvorí ho PowerPoint aj Keynote', onclick: presExportPptx }, ico('film', 'PowerPoint (.pptx)')),
-        h('button', { class: 'pri', onclick: presExport }, ico('export', 'PDF do 10 MB'))),
+        h('button', { class: 'pri', onclick: presExport }, ico('export', 'PDF'))),
       h('div', { style: 'flex-basis:100%;margin-top:8px' }, h('div', { class: 'note-s', style: 'margin-bottom:4px' }, 'Preložiť prezentáciu pri exporte do jazyka (AI – kľúč v Nastaveniach › AI); nechajte prázdne pre pôvodný jazyk'), langField(() => presLang, (v) => { presLang = v; }))),
       h('div', { class: 'card' }, h('div', { class: 'grid2' }, h('label', {}, 'Riadok nad názvom'), sub)));
     P.slides.forEach((sl, i) => { page.append(...(i ? [presIns(P.slides[i - 1].id)] : []), presSlide(sl, i)); });
@@ -7057,7 +7057,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       'Verzie – appka si odloží predošlý stav pri novom sedení (nie po každej zmene); obnovia sa ako nový scenár.']],
     ['Casting', [
       'Prihlášky – všetky prihlášky na jednom mieste (z webu aj z Excelu). Klik na „Prihlášky“ v menu zoznam hneď aktualizuje zo stránky, nové sú označené „NOVÁ“. „Do postáv“ prenesie uchádzača do scenára.',
-      'Údaje o podniku a Prezentácia – castingové snímky 16:9 a PDF do 10 MB. Import hotovej prezentácie z PDF: strany sa rozsekajú na snímky, fotky a texty sa vyrežú a uložia do domovského priečinka v cloude.',
+      'Údaje o podniku a Prezentácia – castingové snímky 16:9 a PDF bez limitu veľkosti. Import hotovej prezentácie z PDF: strany sa rozsekajú na snímky, fotky a texty sa vyrežú a uložia do domovského priečinka v cloude.',
       'Prehliadač prezentácií – všetky prezentácie podľa knižníc, oddelené od scenárov; dajú sa zaradiť ku knižnici, sérii a epizóde.']],
     ['Produkcia', [
       'Dispozície – odchody, zraz a príchod podľa trasy (Mapy.com / OpenStreetMap), štáb, autá, ubytovanie, vlastné riadky; PDF a Excel, online verzia cez cloud. Import starých dispozícií z .xlsx alebo PDF.',

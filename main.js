@@ -305,9 +305,9 @@ ipcMain.handle('rd:exportFile', async (e, { name, base64, text }) => {
   return true;
 });
 // A4 PDF from print HTML (header text red on top, footer text + STRANA x z y at the bottom)
-// PDFs stay under the limit (15 MB; casting 10 MB): when bigger, the photos are re-sampled smaller and the PDF is made again
+// PDFs stay under the limit (15 MB; casting presentation: no limit): when bigger, the photos are re-sampled smaller and the PDF is made again
 async function makePdf(html, watermark, footer, maxMB, slides) {
-  const lim = (maxMB || 15) * 1048576;
+  const lim = maxMB === 0 ? Infinity : (maxMB || 15) * 1048576;   // maxMB 0 = bez limitu (prezentácia)
   let pdf = await makePdfOnce(html, watermark, footer, null, slides);
   for (const q of [[1600, 0.74], [1200, 0.66], [900, 0.58], [650, 0.5], [480, 0.45]]) { if (pdf.length <= lim) break; pdf = await makePdfOnce(html, watermark, footer, q, slides); }
   return pdf;
