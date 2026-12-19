@@ -141,7 +141,7 @@
     const pages = [];
     // názov snímky: obdĺžnik sa zväčší podľa počtu riadkov (1–3); obsah pod ním sa posunie o rozdiel (data-x)
     const head = (t, w) => {
-      const W = w || 1232, txt = String(t || ''), n = Math.max(1, Math.min(3, Math.ceil(txt.length * 19 / (W - 40)))), x = Math.max(0, Math.ceil(12 + n * 34.5 - 40));
+      const W = w || 1232, txt = String(t || ''), n = Math.max(1, Math.min(3, Math.ceil(txt.length * 24 / (W - 40)))), x = Math.max(0, Math.ceil(12 + n * 34.5 - 40));
       return `<div class="sub">${esc(sub)}</div><div class="bar" data-x="${x}" style="width:${W}px">${esc(t)}</div>`;
     };
     // obsah pod nadpisom sa posunie nadol, ak je nadpis vyšší než jeden riadok; dolné prvky (tlačidlá, pokračovanie) ostávajú dole
@@ -255,7 +255,7 @@ body{font-family:Helvetica,Arial,'Liberation Sans',sans-serif;color:#222;-webkit
 .rvh{display:flex;gap:10px;align-items:center;margin-bottom:6px}.rva{flex:none;width:34px;height:34px;border-radius:50%;background:${C};color:#fff;font:bold 17px/34px Helvetica,Arial,sans-serif;text-align:center}
 .rvn{font-weight:bold;font-size:16px;color:#222}.rvm{display:flex;gap:8px;align-items:center;font-size:13px;color:#666}
 .rvt{color:#333;line-height:1.38;display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden}
-.all{position:absolute;right:24px;bottom:12px;background:${C};color:#fff;text-decoration:none;font:bold 30px/58px Helvetica,Arial,sans-serif;letter-spacing:.5px;padding:0 26px 0 4px;border-radius:12px;box-shadow:0 3px 10px rgba(0,0,0,.25);display:flex;align-items:center;height:58px}.all svg.ic{width:34px;height:34px;margin:0 12px 0 18px}.all svg{margin:0 14px 0 4px;border-radius:12px;flex:none}
+.all{position:absolute;right:24px;bottom:12px;background:${C};color:#fff;text-decoration:none;font:italic 26px/58px Helvetica,Arial,sans-serif;letter-spacing:.5px;padding:0 26px 0 4px;border-radius:12px;box-shadow:0 3px 10px rgba(0,0,0,.25);display:flex;align-items:center;height:58px}.all svg.ic{width:34px;height:34px;margin:0 12px 0 18px}.all svg{margin:0 14px 0 4px;border-radius:12px;flex:none}
 .ppl{position:absolute;left:24px;top:90px;right:24px;display:flex;gap:24px}
 .pplw{position:absolute;left:24px;top:90px;right:24px;display:flex;gap:24px}.pcol{flex:1;min-width:0;display:flex;flex-direction:column;gap:16px}
 .perw{display:flex;gap:14px;font-size:11px;line-height:1.38}.perw .pph{flex:none;width:170px;height:220px}.pwt{flex:1;min-width:0}.pwt .pn{margin-top:0}.perw .pd{max-height:none;overflow:visible}
