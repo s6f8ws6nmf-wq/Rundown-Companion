@@ -1,10 +1,10 @@
 {
-  "version": "1.5.69",
-  "notes": "Ikonky odlišujú scenár, dispozície a prezentáciu – v hlavičke bočného panela, vo vyhľadávaní a na kartách v knižniciach a archíve.",
+  "version": "1.5.70",
+  "notes": "Adresár postáv: nová ikonka, sekcie Moderátori / Vedľajšie postavy / Účinkujúci, pridanie moderátora. Telefón a e-mail pri každej postave (prenáša sa do adresára). Zarovnaná ikonka v hlavičke panela.",
   "ios": {
-    "version": "1.5.69",
-    "build": 183,
+    "version": "1.5.70",
+    "build": 184,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Ikonky odlišujú scenár, dispozície a prezentáciu – v hlavičke bočného panela, vo vyhľadávaní a na kartách v knižniciach a archíve."
+    "notes": "Adresár postáv: nová ikonka, sekcie Moderátori / Vedľajšie postavy / Účinkujúci, pridanie moderátora. Telefón a e-mail pri každej postave (prenáša sa do adresára). Zarovnaná ikonka v hlavičke panela."
   }
 }
