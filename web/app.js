@@ -746,7 +746,23 @@
     const ti = sls.findIndex((x) => x.kind === 'title');
     if (ti > 0) sls.unshift(sls.splice(ti, 1)[0]);
     else if (ti < 0 && window.RDPres) { const t = RDPres.defaults(doc).find((x) => x.kind === 'title'); sls.unshift(t || { id: RD.rid('s'), kind: 'title', title: '', text: '', link: '', photos: [], people: [] }); }
+    for (const sl of sls) if (sl.map2) presMapRefresh(sl);
     return doc.pres;
+  }
+  // mapa štátu má výplň podľa pozadia prezentácie (farba knižnice) – pri zmene farby alebo pri starej (bielej) mape sa sama prekreslí;
+  // `sl.mc` = {cc, lat, lon, f}: štát, poloha a kľúč výplne, z ktorého sa mapa kreslila
+  const mapFillKey = () => (window.RDPres ? RDPres.mapFill(doc).join() : '');
+  const mapTried = new Set();
+  function presMapRefresh(sl) {
+    if (!window.RDMaps || !window.RDPres) return false;
+    const f = mapFillKey(); let mc = sl.mc;
+    if (!mc && sl.kind === 'map' && sl.mp && sl.mp.lat) { const cc = RDMaps.countryOf(sl.mp.lat, sl.mp.lon); if (cc) mc = { cc, lat: sl.mp.lat, lon: sl.mp.lon, f: '' }; }
+    if (!mc) {       // úvodná snímka bez uloženej polohy: raz sa dohľadá podľa adresy
+      if (sl.kind === 'title' && sl.addr && !mapTried.has(sl.id)) { mapTried.add(sl.id); RDDisp.locate(sl.addr).then((g) => { const cc = g && RDMaps.countryOf(g.lat, g.lon); if (!cc) return; sl.mc = { cc, lat: g.lat, lon: g.lon, f: '' }; if (presMapRefresh(sl)) { pcommit(); if (view === 'pres') renderMain(); } }).catch(() => {}); }
+      return false;
+    }
+    if (sl.mc && mc.f === f) return false;
+    try { sl.map2 = RDMaps.render(mc.cc, mc.lat, mc.lon, 640, RDPres.mapFill(doc)); sl.mc = { cc: mc.cc, lat: mc.lat, lon: mc.lon, f }; return true; } catch (_) { return false; }
   }
   const pcommit = () => { doc.pres.m = Date.now(); commit(doc, { side: false }); };
   const presName = () => RD.fileBase(doc) + '_prezentacia';
@@ -1782,7 +1798,7 @@
     if (sl.kind === 'map') {
       // snímka Mapa: veľká mapa s adresou (bod alebo nakreslená trasa) + malý náhľad štátu a text
       const prev = h('div', { class: 'cphotos' });
-      const country = (m) => { try { const lat = m.lat, lon = m.lon, cc = window.RDMaps.countryOf(lat, lon); sl.map2 = cc ? window.RDMaps.render(cc, lat, lon, 640, RDPres.mapFill(doc)) : ''; } catch (_) { sl.map2 = ''; } };
+      const country = (m) => { try { const lat = m.lat, lon = m.lon, cc = window.RDMaps.countryOf(lat, lon); sl.map2 = cc ? window.RDMaps.render(cc, lat, lon, 640, RDPres.mapFill(doc)) : ''; if (cc) sl.mc = { cc, lat, lon, f: mapFillKey() }; else delete sl.mc; } catch (_) { sl.map2 = ''; } };
       const draw = () => {
         prev.innerHTML = '';
         if (sl.mp) prev.append(h('div', { class: 'cph', style: 'width:260px;height:160px' }, h('img', { src: sl.mp.img, alt: '' }), h('button', { class: 'ib', title: 'Odstrániť mapu', onclick: () => { delete sl.mp; sl.map2 = ''; pcommit(); draw(); } }, ico('x'))));
@@ -1835,7 +1851,7 @@
           const g = await RDDisp.locate(a); if (!g) throw new Error('Adresu sa nepodarilo nájsť.');
           const cc = window.RDMaps.countryOf(g.lat, g.lon);
           if (!cc) { sl.map2 = ''; pcommit(); drawMap(); if (!quiet) toast('Mapa štátu je zatiaľ iba pre Slovensko a Česko – adresa je mimo nich.'); return; }
-          sl.map2 = window.RDMaps.render(cc, g.lat, g.lon, 640, RDPres.mapFill(doc)); pcommit(); drawMap(); if (!quiet) toast('Mapa štátu (' + window.RDMaps.NAMES[cc] + ') je vložená.');
+          sl.map2 = window.RDMaps.render(cc, g.lat, g.lon, 640, RDPres.mapFill(doc)); sl.mc = { cc, lat: g.lat, lon: g.lon, f: mapFillKey() }; pcommit(); drawMap(); if (!quiet) toast('Mapa štátu (' + window.RDMaps.NAMES[cc] + ') je vložená.');
         } catch (e) { if (!quiet) toast('Mapa štátu sa nepodarila: ' + e.message); }
       }
       async function makeMap() {
