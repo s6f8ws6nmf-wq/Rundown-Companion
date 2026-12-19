@@ -12,7 +12,7 @@
     clear: 'M6 6l12 12M4 20h8M9 4h10M14 4l-4 12', x: 'M6 6l12 12M18 6L6 18', up: 'M12 19V5M6 11l6-6 6 6', down: 'M12 5v14M6 13l6 6 6-6',
     copy: 'M8 8h11v11H8zM5 16V5h11', library: 'M4.5 4v16M8.5 6v14M12.5 6v14M16 6.5l4 13', grip: 'M9 5h.01M15 5h.01M9 12h.01M15 12h.01M9 19h.01M15 19h.01', trash: 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3', plus: 'M12 5v14M5 12h14', photo: 'M4 6h16v12H4zM4 15l4-4 4 4 3-3 5 5M15 9h.01', crop: 'M7 2v15h15M2 7h15v15', play: 'M9 7v10l8-5z', box: 'M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10', route: 'M6 21a2 2 0 100-4 2 2 0 000 4zM18 7a2 2 0 100-4 2 2 0 000 4zM6 17V9a4 4 0 014-4h6M18 7v8a4 4 0 01-4 4H8', pin: 'M12 21s-7-6.2-7-11a7 7 0 0114 0c0 4.8-7 11-7 11zM12 12a2 2 0 100-4 2 2 0 000 4z', eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 15a3 3 0 100-6 3 3 0 000 6z', eyeoff: 'M3 3l18 18M10.6 6.1A10 10 0 0112 6c6 0 10 6 10 6a17 17 0 01-3 3.5M6.6 6.6C3.9 8.3 2 12 2 12s4 7 10 7a9.6 9.6 0 004.4-1M9.9 9.9a3 3 0 004.2 4.2', fill: 'M4 4h16v16H4zM4 14h16M4 9h16',
     envelope: 'M3 6h18v12H3zM3 7l9 6.5L21 7', cloud: 'M7 18h10a4 4 0 00.5-8 6 6 0 00-11.5 1.5A3.5 3.5 0 007 18z', user: 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21a8 8 0 0116 0', doc: 'M6 3h9l4 4v14H6zM14 3v5h5',
-    home: 'M3 11l9-7 9 7M5 9.5V20h14V9.5M10 20v-6h4v6', arcppl: 'M3 4h18v4H3zM5 8v12h14V8M12 10.2a1.7 1.7 0 110 3.4 1.7 1.7 0 010-3.4zM8.7 18a3.3 3.3 0 016.6 0', arcscen: 'M3 4h18v4H3zM5 8v12h14V8M9 11.5h6M9 14.5h6M9 17.5h4', arcdisp: 'M3 4h18v4H3zM5 8v12h14V8M8.2 17.3a1.2 1.2 0 102.4 0 1.2 1.2 0 10-2.4 0M13.4 11.3a1.2 1.2 0 102.4 0 1.2 1.2 0 10-2.4 0M9.4 16.1v-.6a2 2 0 012-2h1.4a2 2 0 002-2',
+    home: 'M3 11l9-7 9 7M5 9.5V20h14V9.5M10 20v-6h4v6', ppl: 'M9 11a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM2 20a7 7 0 0114 0M16 4.5a3.5 3.5 0 010 6.5M18 14.5a7 7 0 013 5.5', arcppl: 'M3 4h18v4H3zM5 8v12h14V8M12 10.2a1.7 1.7 0 110 3.4 1.7 1.7 0 010-3.4zM8.7 18a3.3 3.3 0 016.6 0', arcscen: 'M3 4h18v4H3zM5 8v12h14V8M9 11.5h6M9 14.5h6M9 17.5h4', arcdisp: 'M3 4h18v4H3zM5 8v12h14V8M8.2 17.3a1.2 1.2 0 102.4 0 1.2 1.2 0 10-2.4 0M13.4 11.3a1.2 1.2 0 102.4 0 1.2 1.2 0 10-2.4 0M9.4 16.1v-.6a2 2 0 012-2h1.4a2 2 0 002-2',
     refresh: 'M20 11a8 8 0 10-2.3 5.7M20 4v7h-7', move: 'M4 7h9l2 2h5v10H4zM10 14h6M13 11l3 3-3 3',
     globe: 'M12 21a9 9 0 100-18 9 9 0 000 18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18', tidy: 'M20 4l-7.5 7.5M9.5 11.5l3 3M4 20c.5-4.5 2.5-7.5 5.5-8.5l3 3c-1 3-4 5-8.5 5.5zM7 17.5l-1.5 1.5', left: 'M15 6l-6 6 6 6', right: 'M9 6l6 6-6 6', search: 'M10.5 4a6.5 6.5 0 110 13 6.5 6.5 0 010-13zM20 20l-4.8-4.8', film: 'M4 5h16v14H4zM8 5v14M16 5v14M4 9h4M4 15h4M16 9h4M16 15h4', more: 'M5 12h.01M12 12h.01M19 12h.01', open: 'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6', folder: 'M3 6h6l2 2h10v11H3z', clock: 'M12 21a9 9 0 100-18 9 9 0 000 18zM12 7v5l3 2', edit: 'M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4',
     calendar: 'M4 6h16v14H4zM4 10h16M8 3v5M16 3v5', import: 'M12 15V3M7 10l5 5 5-5M5 15v4h14v-4', archive: 'M3 5h18v4H3zM5 9v10h14V9M10 13h4',
@@ -348,7 +348,7 @@
       box.append(h('button', { class: 'sv' + (view === 'cdir' || view === 'talent' ? ' on' : ''), title: 'Prihlášky z webu a z Excelu na jednom mieste – kliknutím sa zoznam hneď aktualizuje zo stránky', onclick: () => { cdirAuto = true; go('cdir'); } }, ico('import', 'Prihlášky'), (() => { const n = cdir ? cdir.contacts.filter((c) => c.fresh).length : 0; return n ? h('span', { class: 'tl-new', style: 'margin-left:auto' }, String(n)) : ''; })()));
       if (!cdir) cdirLoad().then(() => renderSide()).catch(() => {});
       box.append(h('button', { class: 'sv' + (view === 'presbrowser' ? ' on' : ''), title: 'Prehliadač prezentácií – podľa knižníc, oddelený od scenárov; otvoriť, zaradiť, importovať PDF', onclick: openPresBrowser }, ico('list', 'Prehliadač prezentácií')));
-      box.append(h('button', { class: 'sv', title: 'Adresár postáv relácie – fotka, popis, videá; moderátori s voľbou „v každom novom scenári“', onclick: () => openDir('people') }, ico('arcppl', 'Adresár postáv')));
+      box.append(h('button', { class: 'sv', title: 'Adresár postáv relácie – fotka, popis, videá; moderátori s voľbou „v každom novom scenári“', onclick: () => openDir('people') }, ico('ppl', 'Adresár postáv')));
       box.append(h('div', { class: 'ssep' }));
       box.append(h('button', { class: 'sv', title: 'Nový podnik: založí prezentáciu aj začiatok scenára', onclick: newPresentation }, ico('plus', 'Nová prezentácia')));
       if (!noScen) {
@@ -378,7 +378,7 @@
           return h('div', { class: 'so', title: lab, onclick: () => { go('dispo'); setTimeout(() => { const y = x.id ? x : (doc.dispo && doc.dispo.days.find((z) => z.dayId === x.dayId)) || {}; const el = document.getElementById('dd-' + y.id); if (el) { el.scrollIntoView({ block: 'start' }); el.classList.add('flash'); } }, 60); } }, h('span', { class: 'dot' + (x.dayId ? '' : ' own') }), lab); })));
       }
       box.append(h('button', { class: 'sv', title: 'Archív dispozícií – dispozície archivovaných scenárov (zobraziť, PDF, prevziať štáb a autá)', onclick: () => openDispoArc() }, ico('arcdisp', 'Archív dispozícií')));
-      box.append(h('button', { class: 'sv', title: 'Postavy relácie s fotkou, popisom a videami – ponúkajú sa v ďalších scenároch; moderátori s voľbou „v každom novom scenári“', onclick: () => openDir('people') }, ico('arcppl', 'Adresár postáv')));
+      box.append(h('button', { class: 'sv', title: 'Postavy relácie s fotkou, popisom a videami – ponúkajú sa v ďalších scenároch; moderátori s voľbou „v každom novom scenári“', onclick: () => openDir('people') }, ico('ppl', 'Adresár postáv')));
       box.append(h('button', { class: 'sv', title: 'Štáb relácie – uložený v iCloude / cloude', onclick: () => openDir('crew') }, ico('box', 'Adresár štábu')));
       box.append(h('button', { class: 'sv', title: 'Predvolené lokácie – základňa, hotely, miesta natáčania; ponúkajú sa v dispozíciách', onclick: () => openDir('places') }, ico('home', 'Adresár lokácií')));
       if (!noScen) { const L = RD.sceneLists(doc); box.append(h('button', { class: 'sv' + (view === 'lists' ? ' on' : ''), title: 'Výpisy rekvizít, PP a postáv – kedy (deň, čas, scéna) ich treba', onclick: () => go('lists') }, ico('list', `Výpisy (${L.props.length + L.pp.length})`))); }
@@ -397,7 +397,7 @@
       box.append(h('button', { class: 'sv' + (view === 'head' ? ' on' : ''), onclick: () => go('head') }, ico('doc', 'Úvod a hlavička')));
       box.append(h('button', { class: 'sv' + (view === 'people' ? ' on' : ''), onclick: () => go('people') }, ico('user', `Postavy (${doc.people.length})`)));
       box.append(h('button', { class: 'sv' + (view === 'all' ? ' on' : ''), title: 'Celý otvorený scenár – všetky dni za sebou v jednom rolovaní', onclick: () => go('all') }, ico('film', 'Scenár')));
-      box.append(h('button', { class: 'sv', title: 'Adresár postáv relácie – fotka, popis, videá; moderátori s voľbou „v každom novom scenári“', onclick: () => openDir('people') }, ico('arcppl', 'Adresár postáv')));
+      box.append(h('button', { class: 'sv', title: 'Adresár postáv relácie – fotka, popis, videá; moderátori s voľbou „v každom novom scenári“', onclick: () => openDir('people') }, ico('ppl', 'Adresár postáv')));
       box.append(h('button', { class: 'sv', title: 'Scenár lite – text scén skrátený na kľúčové body; hlavička, kamery, účinkujúci, ciele a poznámky ostanú; výsledok je PDF', onclick: () => openLite() }, ico('list', 'Scenár lite')));
     }
     if (mod !== 'scen') { s.scrollTop = top; icons(s); return; }
@@ -4139,6 +4139,13 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     for (const L of [dir.lib[k], dir.all[k]]) { const i = L.findIndex((y) => y.id === clean.id); if (i >= 0) L[i] = clean; else if (L === dir.lib[k]) L.push(clean); }
     delete dir.lib.gone[clean.id]; delete dir.all.gone[clean.id];
     dirSave();
+    if (k === 'people' && clean.host) syncHostAuto(clean);
+  }
+  // moderátor z adresára postáv: zoznam „automaticky v novom scenári“ (localStorage podľa relácie) sa drží podľa Archívu postáv
+  function syncHostAuto(it) {
+    const l = rememberedHosts() || [], o = l.find((x) => x.id === it.id), e = { id: it.id, name: it.name, age: it.age, role: it.role, desc: it.desc, story: it.story, photo: it.photo, host: true, videos: it.videos || [], autoNew: it.autoNew !== false };
+    if (o) Object.assign(o, e); else l.push(e);
+    try { localStorage.setItem(hostKey(), JSON.stringify(l)); } catch (_) {}
   }
   function dirKeep(k, it, on) {
     const L = dir.all[k], i = L.findIndex((y) => y.id === it.id);
@@ -4693,11 +4700,14 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     const addNew = (k, item, label) => h('button', { class: 'dir-add', onclick: () => { fresh[k].unshift(item()); fq = ''; search.querySelector('input').value = ''; draw(); setTimeout(() => { const n = body.querySelector(`.card[data-k="${k}"] .drowN input:not([type=checkbox])`); if (n) n.focus(); }, 30); } }, ico('plus', label));
     // characters: photo (click = change), name, role, age, short description, „zapamätať“ = all libraries
     const drawPeople = () => {
-      const gk = (x) => (x.host ? ' ' : x.src || '\uffff');
+      // rozdelenie: MODERÁTORI, VEDĽAJŠIE POSTAVY, ÚČINKUJÚCI (tí ešte podľa podniku / epizódy)
+      const typ = (x) => (x.host ? 0 : x.minor ? 1 : 2), TYP = ['Moderátori', 'Vedľajšie postavy', 'Účinkujúci'];
+      const gk = (x) => typ(x) + '|' + (typ(x) === 2 ? x.src || '\uffff' : '');
       const L = listOf('people').slice().sort((a, b) => gk(a).localeCompare(gk(b), 'sk', { numeric: true })), box = h('div', { class: 'dlist' });
-      let grp = null;
+      let grp = null, grpT = -1;
       L.forEach((it) => {
-        if (L.some((x) => x.src) && gk(it) !== grp) { grp = gk(it); box.append(h('div', { class: 'dgrp' }, ico(it.host ? 'user' : 'home'), it.host ? 'Moderátor' : it.src || 'Bez podniku')); }
+        if (typ(it) !== grpT) { grpT = typ(it); grp = null; box.append(h('div', { class: 'dgrp dtyp' }, ico(['user', 'list', 'photo'][grpT]), TYP[grpT])); }
+        if (grpT === 2 && L.some((x) => x.src) && gk(it) !== grp) { grp = gk(it); box.append(h('div', { class: 'dgrp' }, ico('home'), it.src || 'Bez podniku')); }
         const ph = h('button', { class: 'dph', title: 'Fotka – kliknite pre zmenu', onclick: () => pickPhotos((l) => { it.photo = l[0].thumb; dirPut('people', it); for (const q of doc.people) if (q.id === it.id) { q.photo = it.photo; commit(doc, { side: false }); } draw(); }, 'postava_' + it.name) }, h('img', { src: it.photo || RD.AVATAR }));
         box.append(h('div', { class: 'drowN dppl', 'data-src': it.src || '', style: 'grid-template-columns:44px 1fr 1fr 60px ' + (it.host ? 'auto ' : '') + 'auto auto' }, ph,
           h('input', { value: it.name || '', placeholder: 'meno', oninput: (e) => { it.name = e.target.value; dirPut('people', it); } }),
@@ -4705,9 +4715,6 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
           h('input', { value: it.age || '', placeholder: 'vek', oninput: (e) => { it.age = e.target.value; dirPut('people', it); } }),
           it.host ? h('label', { class: 'chk keep', title: 'Moderátor sa objaví v každom novom scenári tejto relácie' }, h('input', { type: 'checkbox', checked: it.autoNew !== false, onchange: (e) => {
             it.autoNew = e.target.checked; dirPut('people', it);
-            const l = rememberedHosts() || [], o = l.find((x) => x.id === it.id);
-            if (o) o.autoNew = it.autoNew; else l.push({ id: it.id, name: it.name, age: it.age, role: it.role, desc: it.desc, story: it.story, photo: it.photo, host: true, videos: it.videos || [], autoNew: it.autoNew });
-            try { localStorage.setItem(hostKey(), JSON.stringify(l)); } catch (_) {}
           } }), ' v každom novom scenári') : null,
           h('label', { class: 'chk keep', title: 'Ponúknuť aj v ďalších knižniciach a projektoch' }, h('input', { type: 'checkbox', checked: it.keep, onchange: (e) => { dirKeep('people', it, e.target.checked); it.keep = e.target.checked; } }), ' zapamätať'),
           h('button', { class: 'ib', title: 'Odstrániť z adresára (v scenároch ostáva)', onclick: () => { dirDrop('people', it.id); draw(); } }, ico('x'))));
@@ -4716,7 +4723,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       const inDoc = doc.people.filter((q) => q.name && !L.some((x) => x.id === q.id));
       if (inDoc.length) box.append(h('select', { class: 'dpick', onchange: (e) => { const v = e.target.value; for (const q of v === '*' ? inDoc : [inDoc[Number(v)]].filter(Boolean)) dirPut('people', q); draw(); } },
         h('option', { value: '' }, `Pridať postavu z tohto scenára (${inDoc.length})…`), inDoc.length > 1 ? h('option', { value: '*' }, 'všetky') : null, inDoc.map((q, i) => h('option', { value: String(i) }, q.name + (q.role ? ' – ' + q.role : '')))));
-      body.append(h('div', { class: 'card', 'data-k': 'people' }, h('div', { class: 'dbar' }, h('h3', {}, 'Postavy'), addNew('people', () => ({ id: RD.rid('q'), name: '', role: '', age: '', photo: '', videos: [] }), 'Nová postava')), box));
+      body.append(h('div', { class: 'card', 'data-k': 'people' }, h('div', { class: 'dbar' }, h('h3', {}, 'Postavy'), h('div', { class: 'btns' }, addNew('people', () => ({ id: RD.rid('q'), name: '', role: 'moderátor', age: '', photo: '', videos: [], host: true, autoNew: true }), 'Nový moderátor'), addNew('people', () => ({ id: RD.rid('q'), name: '', role: '', age: '', photo: '', videos: [], minor: true }), 'Nová vedľajšia postava'), addNew('people', () => ({ id: RD.rid('q'), name: '', role: '', age: '', photo: '', videos: [] }), 'Nový účinkujúci'))), box));
     };
     const draw = () => {
       body.innerHTML = '';
@@ -5075,7 +5082,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
   }
   function pplDirPick(minor) {
     const free = dirList('people').filter((x) => x.name && !(minor && x.host) && !doc.people.some((q) => q.id === x.id || (q.host && x.host && q.name === x.name)));
-    if (!free.length) return h('button', { title: 'Adresár postáv tejto knižnice', onclick: () => openDir('people') }, ico('box', 'Adresár postáv'));
+    if (!free.length) return h('button', { title: 'Adresár postáv tejto knižnice', onclick: () => openDir('people') }, ico('ppl', 'Adresár postáv'));
     return searchPick(free, `Pridať z adresára (${free.length}) – hľadať meno…`, (x) => x.name + (x.role ? ' – ' + x.role : '') + (x.keep ? '  ★' : ''), (pick) => {
       for (const x of pick) { const q = newPerson(JSON.parse(JSON.stringify(x))); delete q.keep; delete q.m; q.minor = minor && !x.host; doc.people.push(q); }
       commit(doc); renderMain(); toast(pick.length === 1 ? `Pridaná postava ${pick[0].name}.` : `Pridaných ${pick.length} postáv.`);
