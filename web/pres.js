@@ -87,22 +87,22 @@
   const pmap = (q) => (q.map && q.map.img ? `<div class="pmap"><img src="${esc(q.map.img)}"></div>` : '');
   function person(q, w) {
     const vids = (q.videos || []).slice(0, 2).map((v) => `<a class="play" href="${esc(v.url)}">${PLAY}</a>`).join('');
-    const ph = (q.photo ? `<img src="${esc(q.photo)}">` : '') + pmap(q);
+    const ph = q.photo ? `<img src="${esc(q.photo)}">` : '';
     return `<div class="per${q.absent ? ' abs' : ''}" style="width:${w}px"><div class="pph">${ph}${q.absent ? '<span class="x"></span>' : ''}<div class="plays">${vids}</div></div>
       <div class="pn">${esc(q.name)}${q.age ? ` (${esc(q.age)})` : ''}</div>${q.role ? `<div class="pr">${esc(q.role)}</div>` : ''}
-      <div class="pd">${rich(q.desc)}</div>${q.story ? `<div class="red">${esc(RD && RD.htmlToText ? RD.htmlToText(q.story) : q.story)}</div>` : ''}${q.absent ? '<div class="red">' + TL('NEBUDE ÚČINKOVAŤ') + '</div>' : ''}</div>`;
+      <div class="pd">${rich(q.desc)}</div>${q.story ? `<div class="red">${esc(RD && RD.htmlToText ? RD.htmlToText(q.story) : q.story)}</div>` : ''}${q.absent ? '<div class="red">' + TL('NEBUDE ÚČINKOVAŤ') + '</div>' : ''}${pmap(q)}</div>`;
   }
   // dlhý text: fotka vľavo, text sa láme vedľa nej (pri dlhých opisoch sa postavy dajú na ďalšie snímky)
   const plain = (t) => String(t || '').replace(/<\/(p|div|li)>|<br\s*\/?>/gi, '\n').replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ');
   const nlines = (t, cpl) => plain(t).split('\n').filter((x) => x.trim()).reduce((a, x) => a + Math.max(1, Math.ceil(x.length / cpl)), 0);
   const storyOf = (q) => q.story ? (RD && RD.htmlToText ? RD.htmlToText(q.story) : q.story) : '';
-  const narrowH = (q) => nlines(q.desc, 52) * 14.5 + (storyOf(q) ? nlines(storyOf(q), 52) * 14.5 + 8 : 0) + (q.absent ? 22 : 0);
-  const wideH = (q) => Math.max(220, 40 + (q.role ? 18 : 0) + nlines(q.desc, 74) * 14.6 + (storyOf(q) ? nlines(storyOf(q), 74) * 14.6 + 8 : 0) + (q.absent ? 22 : 0));
+  const narrowH = (q) => nlines(q.desc, 52) * 14.5 + (storyOf(q) ? nlines(storyOf(q), 52) * 14.5 + 8 : 0) + (q.absent ? 22 : 0) + (q.map && q.map.img ? 132 : 0);
+  const wideH = (q) => Math.max(220, 40 + (q.role ? 18 : 0) + nlines(q.desc, 74) * 14.6 + (storyOf(q) ? nlines(storyOf(q), 74) * 14.6 + 8 : 0) + (q.absent ? 22 : 0) + (q.map && q.map.img ? 132 : 0));
   function personWide(q) {
     const vids = (q.videos || []).slice(0, 2).map((v) => `<a class="play" href="${esc(v.url)}">${PLAY}</a>`).join('');
-    const ph = (q.photo ? `<img src="${esc(q.photo)}">` : '') + pmap(q);
+    const ph = q.photo ? `<img src="${esc(q.photo)}">` : '';
     return `<div class="perw${q.absent ? ' abs' : ''}"><div class="pph">${ph}${q.absent ? '<span class="x"></span>' : ''}<div class="plays">${vids}</div></div>
-      <div class="pwt"><div class="pn">${esc(q.name)}${q.age ? ` (${esc(q.age)})` : ''}</div>${q.role ? `<div class="pr">${esc(q.role)}</div>` : ''}<div class="pd">${rich(q.desc)}</div>${q.story ? `<div class="red">${esc(storyOf(q))}</div>` : ''}${q.absent ? '<div class="red">' + TL('NEBUDE ÚČINKOVAŤ') + '</div>' : ''}</div></div>`;
+      <div class="pwt"><div class="pn">${esc(q.name)}${q.age ? ` (${esc(q.age)})` : ''}</div>${q.role ? `<div class="pr">${esc(q.role)}</div>` : ''}<div class="pd">${rich(q.desc)}</div>${q.story ? `<div class="red">${esc(storyOf(q))}</div>` : ''}${q.absent ? '<div class="red">' + TL('NEBUDE ÚČINKOVAŤ') + '</div>' : ''}${pmap(q)}</div></div>`;
   }
   // recenzie ako karty (podobne ako screenshoty z Google Máp): vľavo celkové hodnotenie, vpravo karty v dvoch stĺpcoch
   const stars = (n, sz) => { const k = Math.round(n * 2) / 2; let o = ''; for (let i = 1; i <= 5; i++) { const f = k >= i ? 1 : k >= i - 0.5 ? 0.5 : 0; o += `<svg viewBox="0 0 24 24" width="${sz}" height="${sz}"><defs><linearGradient id="g${i}_${f}"><stop offset="${f * 100}%" stop-color="#F5B301"/><stop offset="${f * 100}%" stop-color="#D0D3D9"/></linearGradient></defs><path d="M12 2l3.1 6.6 7.2.9-5.3 5 1.4 7.1L12 18l-6.4 3.6L7 14.5 1.7 9.5l7.2-.9z" fill="url(#g${i}_${f})"/></svg>`; } return `<span class="stars">${o}</span>`; };
@@ -272,7 +272,7 @@ body{font-family:Helvetica,Arial,'Liberation Sans',sans-serif;color:#222;-webkit
 .perw{display:flex;gap:14px;font-size:11px;line-height:1.38}.perw .pph{flex:none;width:170px;height:220px}.pwt{flex:1;min-width:0}.pwt .pn{margin-top:0}.perw .pd{max-height:none;overflow:visible}
 .per{font-size:10.5px;line-height:1.38}.pph{position:relative;height:200px;overflow:hidden;background:#c4c7cd}.pph img{width:100%;height:100%;object-fit:cover;display:block}
 .abs .pph img{filter:grayscale(1)}.x{position:absolute;inset:0;background:linear-gradient(45deg,transparent 47%,rgba(229,57,53,.85) 47%,rgba(229,57,53,.85) 53%,transparent 53%),linear-gradient(-45deg,transparent 47%,rgba(229,57,53,.85) 47%,rgba(229,57,53,.85) 53%,transparent 53%)}
-.pmap{position:absolute;right:8px;bottom:8px;width:44%;background:${C};border-radius:9px;padding:3px;box-shadow:0 2px 7px rgba(0,0,0,.4)}.pph .pmap img{width:100%;height:56px;border-radius:6px;object-fit:cover}.perw .pmap{width:90px}.perw .pph .pmap img{height:60px}
+.pmap{margin-top:8px;border-radius:10px;overflow:hidden;box-shadow:0 2px 7px rgba(0,0,0,.35)}.pph .pmap img,.pmap img{width:100%;height:120px;object-fit:cover;display:block}
 .plays{position:absolute;left:8px;bottom:8px;display:flex;gap:4px}.play svg{display:block}
 .pn{font:italic 19px/1.2 Helvetica,Arial,sans-serif;color:#333;margin-top:6px}.pr{font-style:italic;font-size:11px;color:#555;margin-bottom:4px}
 .pd{max-height:330px;overflow:hidden;color:#333}.pd p{margin:0 0 4px}.red{color:#D23A2A;font-weight:bold;margin-top:8px}
