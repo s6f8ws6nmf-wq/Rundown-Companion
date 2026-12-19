@@ -5252,17 +5252,21 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       (q.host ? hostGrid : grid).append(h('div', { class: 'person' + (q.absent ? ' abs' : '') + (q.host ? ' host' : ''), 'data-id': q.id }, ph,
         h('div', { class: 'nm' }, h('input', { class: 'n', value: q.name, placeholder: 'MENO', oninput: (e) => { q.name = e.target.value; commit(doc); if (q.host) saveHostsSoon(); pplDirSoon(q); } }),
           h('input', { class: 'a', value: q.age, placeholder: 'vek', oninput: (e) => { q.age = e.target.value; ch(); } })),
-        h('div', { class: 'body' },
+        h('div', { class: 'body' }, ...(q.host ? [
+          h('input', { value: q.role, placeholder: 'funkcia – moderátor, hosť…', oninput: (e) => { q.role = e.target.value; ch(); } }),
+          h('input', { value: q.story, placeholder: 'Poznámka', style: 'color:#B01C1C;font-weight:bold', oninput: (e) => { q.story = e.target.value; ch(); } }),
+          h('label', { class: 'chk', title: 'Vypnuté = moderátor sa v PDF/Worde neukáže v prehľade postáv (ostáva v scénach)' }, h('input', { type: 'checkbox', checked: !q.hideOv, onchange: (e) => { q.hideOv = !e.target.checked; commit(doc); } }), 'Zobraziť v prehľade postáv')
+        ] : [
           h('input', { value: q.role, placeholder: 'rola – majiteľka, kuchár…', oninput: (e) => { q.role = e.target.value; ch(); } }),
           rt(q.desc, (v) => { q.desc = v; ch(); }, 'Kto to je, príbeh, POZOR…'),
           h('input', { value: q.story, placeholder: 'Poznámka', style: 'color:#B01C1C;font-weight:bold', oninput: (e) => { q.story = e.target.value; ch(); } }),
           h('div', { class: 'hear' }, h('div', { class: 'lab' }, 'Potrebujeme počuť'),
             rt(q.hear || '<ul><li><br></li></ul>', (v) => { q.hear = v; ch(); }, 'otázky – odrážky')),
           vids, mapRow,
-          q.host ? h('label', { class: 'chk', title: 'Vypnuté = moderátor sa v PDF/Worde neukáže v prehľade postav (ostáva v scénach)' }, h('input', { type: 'checkbox', checked: !q.hideOv, onchange: (e) => { q.hideOv = !e.target.checked; commit(doc); } }), 'Zobraziť v prehľade postáv')
-          : h('label', { class: 'chk', title: 'Moderátor sa zapamätá aj s fotkou a objaví sa v každom novom scenári tejto relácie' }, h('input', { type: 'checkbox', checked: q.host, onchange: (e) => { q.host = e.target.checked; commit(doc); saveHosts(q.host ? q.id : undefined); renderMain(); toast(q.host ? `${q.name || 'Moderátor'} sa objaví v každom novom scenári relácie ${doc.show}.` : 'Už sa nebude pridávať do nových scenárov.'); } }), 'Automaticky v každom novom scenári'),
+          h('label', { class: 'chk', title: 'Moderátor sa zapamätá aj s fotkou a objaví sa v každom novom scenári tejto relácie' }, h('input', { type: 'checkbox', checked: q.host, onchange: (e) => { q.host = e.target.checked; commit(doc); saveHosts(q.host ? q.id : undefined); renderMain(); toast(q.host ? `${q.name || 'Moderátor'} sa objaví v každom novom scenári relácie ${doc.show}.` : 'Už sa nebude pridávať do nových scenárov.'); } }), 'Automaticky v každom novom scenári'),
           pplDirChk(q),
-          h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: q.absent, onchange: (e) => { q.absent = e.target.checked; commit(doc); renderMain(); } }), 'NEÚČINKUJE'),
+          h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: q.absent, onchange: (e) => { q.absent = e.target.checked; commit(doc); renderMain(); } }), 'NEÚČINKUJE')
+        ]),
           h('div', { style: 'display:flex;gap:4px' },
             h('button', { title: 'Posunúť doľava', onclick: () => movePerson(q, -1) }, ico('left')), h('button', { title: 'Posunúť doprava', onclick: () => movePerson(q, 1) }, ico('right')),
             h('button', { class: 'dng', title: 'Vymazať postavu', onclick: () => { const c = doc.people.splice(i, 1)[0]; (doc.gone = doc.gone || {})[c.id] = Date.now(); commit(doc); if (c.host) saveHosts(); renderMain(); toast(`Vymazaná postava ${c.name}`, { label: 'Vrátiť', fn: () => { delete doc.gone[c.id]; doc.people.splice(i, 0, c); commit(doc); if (c.host) saveHosts(); renderMain(); } }); } }, ico('trash'))))));
