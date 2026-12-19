@@ -145,6 +145,7 @@
     const o = { id: S(x.id) || rid('m'), kind, url: S(x.url, 2000), title: S(x.title, 300) };
     if (kind === 'photo' && typeof x.thumb === 'string' && x.thumb.startsWith('data:image/')) o.thumb = x.thumb;
     if (x.w) o.w = Number(x.w) || 0; if (x.h) o.h = Number(x.h) || 0;
+    if (typeof x.cap === 'string' && x.cap.trim()) o.cap = S(x.cap, 300);      // popisok fotky v prezentácii (prázdny sa nezobrazí)
     if (kind === 'photo' && x.crop && typeof x.crop === 'object') {
       const n = (v, a, b, d) => { v = Number(v); return isFinite(v) ? Math.min(b, Math.max(a, v)) : d; };
       o.crop = { r: n(x.crop.r, 0, 10, 0), x: n(x.crop.x, 0, 1, 0.5), y: n(x.crop.y, 0, 1, 0.5), z: n(x.crop.z, 1, 5, 1) };
@@ -215,8 +216,9 @@
       items: arr(sec.items).filter((i) => i && typeof i === 'object').map((i) => ({ id: S(i.id, 64) || rid('i'), text: S(i.text, 4000), lvl: Math.max(0, Math.min(3, Number(i.lvl) || 0)) })) })) };
     // Castingová prezentácia: slides 16:9 {kind 'title'|'text'|'people'|'photos', title, text (html), photos, link, people (ids, empty = all)}
     if (x.pres && Array.isArray(x.pres.slides)) p.pres = { m: Number(x.pres.m) || 0, sub: S(x.pres.sub, 200), slides: x.pres.slides.filter((o) => o && typeof o === 'object').map((sl) => ({
-      id: S(sl.id, 64) || rid('s'), kind: ['title', 'text', 'people', 'photos', 'info', 'image', 'reviews', 'menu'].includes(sl.kind) ? sl.kind : 'text', title: S(sl.title, 120), text: S(sl.text, 20000),
+      id: S(sl.id, 64) || rid('s'), kind: ['title', 'text', 'people', 'photos', 'info', 'image', 'reviews', 'menu', 'videos'].includes(sl.kind) ? sl.kind : 'text', title: S(sl.title, 120), text: S(sl.text, 20000),
       link: S(sl.link, 1000), photos: arr(sl.photos).map(normMedia).filter(Boolean), people: strs(sl.people),
+      vids: Array.isArray(sl.vids) ? sl.vids.filter((v) => v && typeof v === 'object' && /^https?:/i.test(String(v.url || ''))).slice(0, 60).map((v) => ({ id: S(v.id, 64) || rid('v'), url: S(v.url, 2000), title: S(v.title, 200), cap: S(v.cap, 300), thumb: typeof v.thumb === 'string' && v.thumb.startsWith('data:image/') && v.thumb.length < 200000 ? v.thumb : '' })) : undefined,
       gc: sl.kind === 'photos' ? ([6, 7].includes(+sl.gc) ? +sl.gc : undefined) : (Array.isArray(sl.grid) ? 3 : undefined),
       grid: Array.isArray(sl.grid) && !sl.gn ? sl.grid.filter((t) => t && typeof t === 'object').slice(0, 14).map((t) => { const side = sl.kind !== 'photos', cols = side ? 3 : ([6, 7].includes(+sl.gc) ? +sl.gc : 5), rows = side ? 4 : 2, q = (v, a, b) => Math.min(b, Math.max(a, Math.round(Number(v)) || a)); return { id: S(t.id, 64) || rid('g'), c: q(t.c, 0, cols - 1), r: q(t.r, 0, rows - 1), w: q(t.w, 1, cols), h: q(t.h, 1, rows), t: t.t === 'text' ? 'text' : 'photo', m: t.t === 'text' ? null : normMedia(t.m), text: S(t.text, 3000) }; }) : undefined,
       reviews: sl.reviews && typeof sl.reviews === 'object' ? { place: S(sl.reviews.place, 200), addr: S(sl.reviews.addr, 300), url: S(sl.reviews.url, 1000), rating: Math.max(0, Math.min(5, Number(sl.reviews.rating) || 0)), count: Math.max(0, Math.round(Number(sl.reviews.count) || 0)), at: Number(sl.reviews.at) || 0,

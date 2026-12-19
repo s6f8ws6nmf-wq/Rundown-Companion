@@ -1,10 +1,10 @@
 {
-  "version": "1.5.53",
-  "notes": "Fotogaléria v prezentácii má nové rozloženie 6 × 2 políčka (staršie 5 × 2 a 7 × 2 ostávajú, tlačidlo „Rozloženie 6 × 2“ ich prerobí).",
+  "version": "1.5.54",
+  "notes": "Prezentácia: nový zoznam snímok (Postavy, Základné údaje, Text a fotky, Fotogaléria, Videogaléria, Doplňujúce info = menu podniku / recenzie). Úvodná snímka je povinná a vždy prvá. Popisok pod každou fotkou (prázdny sa nezobrazí). Videogaléria: videá z YouTube, Vimeo, cloudu a pod. ako náhľad s odkazom a popiskom.",
   "ios": {
-    "version": "1.5.53",
-    "build": 167,
+    "version": "1.5.54",
+    "build": 168,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Fotogaléria v prezentácii má nové rozloženie 6 × 2 políčka (staršie 5 × 2 a 7 × 2 ostávajú, tlačidlo „Rozloženie 6 × 2“ ich prerobí)."
+    "notes": "Prezentácia: nový zoznam snímok (Postavy, Základné údaje, Text a fotky, Fotogaléria, Videogaléria, Doplňujúce info = menu podniku / recenzie). Úvodná snímka je povinná a vždy prvá. Popisok pod každou fotkou (prázdny sa nezobrazí). Videogaléria: videá z YouTube, Vimeo, cloudu a pod. ako náhľad s odkazom a popiskom."
   }
 }
