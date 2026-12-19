@@ -10,8 +10,9 @@
   // vlastná farba (mimo ponuky) = bielo-sivý prechod
   const PRESET_COLORS = ['#3B4D6B', '#1F2937', '#6B4A2E', '#7A1F2B', '#B01C1C', '#2F5D3A', '#0F6E73', '#5B3E8C', '#C2571A'];
   const mixW = (hex, k) => { const n = parseInt(hex.slice(1), 16), c = [n >> 16 & 255, n >> 8 & 255, n & 255].map((v) => Math.round(v + (255 - v) * k)); return '#' + c.map((v) => v.toString(16).padStart(2, '0')).join(''); };
-  // pozadie snímok je vždy jemný sivý prechod (farba knižnice sa používa iba ako akcentová: lišta nadpisu, tlačidlá, nadpisy)
-  const bgOf = () => 'linear-gradient(180deg,#f1f2f4 0%,#d5d8de 100%)';
+  // pozadie snímok = sivý prechod; tmavší spodok má v sebe trochu akcentovej farby (farba knižnice), horná časť ostáva neutrálna
+  const mixTo = (a, b, t) => { const x = parseInt(a.slice(1), 16), y = parseInt(b.slice(1), 16), c = [16, 8, 0].map((sh) => Math.round((x >> sh & 255) * (1 - t) + (y >> sh & 255) * t)); return '#' + c.map((v) => v.toString(16).padStart(2, '0')).join(''); };
+  const bgOf = (C) => `linear-gradient(180deg,#f1f2f4 0%,${mixTo('#d3d6dc', mixW(/^#[0-9a-f]{6}$/i.test(C || '') ? C : '#3B4D6B', 0.45), 0.34)} 100%)`;
   const col = (p) => (p && /^#[0-9a-f]{6}$/i.test(p.presColor || '') ? p.presColor : RD && RD.themeColor ? RD.themeColor(p) : '#3B4D6B');
   const src = (m) => (m ? (/^data:image\//.test(m.url) ? m.url : m.thumb || m.url) : '') || '';
   const rich = (t) => { t = String(t || ''); if (!/<[a-z]/i.test(t)) return esc(t).replace(/\n/g, '<br>'); return RD && RD.cleanHtml ? RD.cleanHtml(t) : t; };
