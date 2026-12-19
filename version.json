@@ -1,10 +1,10 @@
 {
-  "version": "1.5.72",
-  "notes": "Apple TV appka na prehliadanie scenárov, postáv a PDF z cloudu (prepojenie QR kódom z iPhonu). Ikonka druhu dokumentu veľká vedľa čísla epizódy a názvu. Moderátor z adresára postáv.",
+  "version": "1.5.73",
+  "notes": "iPhone/iPad: appka sa otvorí rovno v prehliadači scenárov (bez dokumentového prehliadača Nextcloudu). Priečinok projektov sa vyberie tlačidlom „Priečinok projektov…“.",
   "ios": {
-    "version": "1.5.72",
-    "build": 186,
+    "version": "1.5.73",
+    "build": 187,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Apple TV appka na prehliadanie scenárov, postáv a PDF z cloudu (prepojenie QR kódom z iPhonu). Ikonka druhu dokumentu veľká vedľa čísla epizódy a názvu. Moderátor z adresára postáv."
+    "notes": "iPhone/iPad: appka sa otvorí rovno v prehliadači scenárov (bez dokumentového prehliadača Nextcloudu). Priečinok projektov sa vyberie tlačidlom „Priečinok projektov…“."
   }
 }
