@@ -1,10 +1,10 @@
 {
-  "version": "1.5.67",
-  "notes": "Moderátori: fotka vľavo, údaje vpravo, karty pod sebou (oprava rozloženia z 1.5.65).",
+  "version": "1.5.68",
+  "notes": "Moderátor: karta iba s menom, vekom, funkciou, poznámkou a prepínačom „Zobraziť v prehľade postáv“; menšia fotka.",
   "ios": {
-    "version": "1.5.67",
-    "build": 181,
+    "version": "1.5.68",
+    "build": 182,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Moderátori: fotka vľavo, údaje vpravo, karty pod sebou (oprava rozloženia z 1.5.65)."
+    "notes": "Moderátor: karta iba s menom, vekom, funkciou, poznámkou a prepínačom „Zobraziť v prehľade postáv“; menšia fotka."
   }
 }
