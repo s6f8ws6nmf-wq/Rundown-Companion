@@ -1,10 +1,10 @@
 {
-  "version": "1.5.59",
-  "notes": "Prezentácia: úvodná snímka – viac videoodkazov, mapa štátu prekrýva box s názvom, malá mapka v akcentovom boxe vpravo dole (mapky sú voliteľné). Nová snímka „Mapa“ (veľká mapa s bodom alebo trasou, malý náhľad štátu, text). PDF prezentácie bez limitu 10 MB. Opravený krížik na náhľade mapy.",
+  "version": "1.5.60",
+  "notes": "Prezentácia: mapa štátu s jemným prechodom podľa pozadia, snímka Mapa bez rámika, mapa pri postave (pod textom). Úvodná snímka s viacerými videami a voliteľnými mapami, snímka Mapa (bod alebo trasa), PDF prezentácie bez limitu 10 MB.",
   "ios": {
-    "version": "1.5.59",
-    "build": 173,
+    "version": "1.5.60",
+    "build": 174,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Prezentácia: úvodná snímka – viac videoodkazov, mapa štátu prekrýva box s názvom, malá mapka v akcentovom boxe vpravo dole (mapky sú voliteľné). Nová snímka „Mapa“ (veľká mapa s bodom alebo trasou, malý náhľad štátu, text). PDF prezentácie bez limitu 10 MB. Opravený krížik na náhľade mapy."
+    "notes": "Prezentácia: mapa štátu s jemným prechodom podľa pozadia, snímka Mapa bez rámika, mapa pri postave (pod textom). Úvodná snímka s viacerými videami a voliteľnými mapami, snímka Mapa (bod alebo trasa), PDF prezentácie bez limitu 10 MB."
   }
 }
