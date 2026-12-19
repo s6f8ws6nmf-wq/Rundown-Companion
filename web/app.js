@@ -6684,10 +6684,10 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       big('Hotové prezentácie (PDF, aj viac naraz) → do prezentácií', 'Každé PDF sa rozseká na snímky, fotky, postavy a text; uloží sa do domovského priečinka v cloude a pridá do zoznamu prezentácií', () => { closeDialog(); presImportPdf(file && /\.pdf$/i.test(file.name) ? file : null); }, xl),
       big('Dispozície → do Dispozícií', 'Existujúce dispozície z Excelu (.xlsx) alebo PDF – vypíšu sa do tabuľky, doplní sa hlavička a štáb', () => { closeDialog(); go('dispo'); setTimeout(() => importDispo(file || null), 60); }))));
   }
-  // Náhľad: the PDF of the scenario – or of the dispozície when they are open – without saving anything
+  // Náhľad: the PDF of the module that is selected (Casting = presentation, Produkcia = dispozície, Scenár = scenario) – without saving anything
   async function openPreview() {
-    if (view === 'pres') return presPreview();
-    const dispo = view === 'dispo' && window.RDDisp;
+    if (mod === 'cast' || view === 'pres') { presOf(); return presPreview(); }      // modul Casting = prezentácia, Produkcia = dispozície, Scenár = scenár
+    const dispo = (mod === 'prod' || view === 'dispo') && window.RDDisp;
     const html = dispo ? RDDisp.html(doc) : window.RDPrint.html(doc, {});
     const base = dispo ? RDDisp.fileBase(doc) : RD.fileBase(doc);
     const wrap = h('div', { class: 'pv-wrap' }, h('p', { class: 'hint' }, 'Pripravujem náhľad…'));
