@@ -1,10 +1,10 @@
 {
-  "version": "1.5.70",
-  "notes": "Adresár postáv: nová ikonka, sekcie Moderátori / Vedľajšie postavy / Účinkujúci, pridanie moderátora. Telefón a e-mail pri každej postave (prenáša sa do adresára). Zarovnaná ikonka v hlavičke panela.",
+  "version": "1.5.71",
+  "notes": "Scenár: moderátora možno pridať z adresára postáv; nový moderátor sa po vyplnení mena sám zapíše do adresára.",
   "ios": {
-    "version": "1.5.70",
-    "build": 184,
+    "version": "1.5.71",
+    "build": 185,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Adresár postáv: nová ikonka, sekcie Moderátori / Vedľajšie postavy / Účinkujúci, pridanie moderátora. Telefón a e-mail pri každej postave (prenáša sa do adresára). Zarovnaná ikonka v hlavičke panela."
+    "notes": "Scenár: moderátora možno pridať z adresára postáv; nový moderátor sa po vyplnení mena sám zapíše do adresára."
   }
 }
