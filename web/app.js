@@ -4015,7 +4015,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     drawRows();
     page.append(h('div', { class: 'card' }, h('h3', {}, 'Hlavička (miesto, výroba, prezentácia, fotky, 360°)'), rows,
       h('div', { class: 'grid2', style: 'margin-top:8px' }, h('label', {}, 'QR kód vedie na'), inp(p, 'qr', 'prázdne = odkaz z riadku PREZENTÁCIA'))));
-    page.append(h('div', { class: 'card' }, h('h3', {}, 'Témy, riešenie, tlak na večeri'), rt(p.intro, (v) => { p.intro = v; commit(p, { side: false }); }, 'TÉMA 1: … RIEŠENIE: … TLAK NA VEČERI: …', 'box')));
+    page.append(h('div', { class: 'card' }, h('h3', {}, 'Témy, riešenie'), rt(p.intro, (v) => { p.intro = v; commit(p, { side: false }); }, 'TÉMA 1: … RIEŠENIE: …', 'box')));
     const place = p.place;
     const pl = h('div', { class: 'media' });
     for (const m of place.photos) pl.append(h('div', { class: 'ph' }, h('img', { src: m.thumb || m.url, onclick: () => lightbox(m) }),
