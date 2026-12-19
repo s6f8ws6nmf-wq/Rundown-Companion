@@ -146,8 +146,12 @@
     };
     // obsah pod nadpisom sa posunie nadol, ak je nadpis vyšší než jeden riadok; dolné prvky (tlačidlá, pokračovanie) ostávajú dole
     const shiftPage = (pg) => {
-      const m = /^(<div class="sub">[\s\S]*?<\/div><div class="bar" data-x="(\d+)"[^>]*>[\s\S]*?<\/div>)([\s\S]*)$/.exec(pg); if (!m) return pg;
-      const x = +m[2]; return x ? `${m[1]}<div style="position:absolute;left:0;top:${x}px;width:1280px;height:${720 - x}px">${m[3]}</div>` : pg;
+      const m = /^<div class="sub">([\s\S]*?)<\/div>(<div class="bar" data-x="(\d+)"[^>]*>[\s\S]*?<\/div>)([\s\S]*)$/.exec(pg); if (!m) return pg;
+      const x = +m[3]; let rest = m[4], low = '';
+      rest = rest.replace(/<a class="all"[\s\S]*?<\/a>|<div class="cont">[\s\S]*?<\/div>/g, (t) => { low += t; return ''; });
+      // hlavička a telo majú väčší ľavý a pravý okraj než box s názvom (zarovnané s textom v boxe); tlačidlá a „pokračovanie“ ostávajú pri okraji boxu
+      const box = (top, inner) => `<div style="position:absolute;left:0;top:${top}px;width:1280px;height:${720 - top}px;transform-origin:0 0;transform:translateX(18px) scale(.9708)">${inner}</div>`;
+      return `${box(0, `<div class="sub">${m[1]}</div>`)}${m[2]}${box(x, rest)}${low}`;
     };
     // slide rozdelený na viac strán (menu, videá, dokumenty): na spodnú hranu každej strany okrem poslednej ide „⇊ pokračovanie ⇊“
     let st0 = 0, stK = '';
@@ -255,7 +259,7 @@ body{font-family:Helvetica,Arial,'Liberation Sans',sans-serif;color:#222;-webkit
 .rvh{display:flex;gap:10px;align-items:center;margin-bottom:6px}.rva{flex:none;width:34px;height:34px;border-radius:50%;background:${C};color:#fff;font:bold 17px/34px Helvetica,Arial,sans-serif;text-align:center}
 .rvn{font-weight:bold;font-size:16px;color:#222}.rvm{display:flex;gap:8px;align-items:center;font-size:13px;color:#666}
 .rvt{color:#333;line-height:1.38;display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden}
-.all{position:absolute;right:24px;bottom:12px;background:${C};color:#fff;text-decoration:none;font:italic 26px/58px Helvetica,Arial,sans-serif;letter-spacing:.5px;padding:0 26px 0 4px;border-radius:12px;box-shadow:0 3px 10px rgba(0,0,0,.25);display:flex;align-items:center;height:58px}.all svg.ic{width:34px;height:34px;margin:0 12px 0 18px}.all svg{margin:0 14px 0 4px;border-radius:12px;flex:none}
+.all{position:absolute;right:24px;bottom:12px;background:${C};color:#fff;text-decoration:none;font:italic 26px/50px Helvetica,Arial,sans-serif;letter-spacing:.5px;padding:0 22px 0 4px;border-radius:12px;box-shadow:0 3px 10px rgba(0,0,0,.25);display:flex;align-items:center;height:50px}.all svg.ic{width:30px;height:30px;margin:0 10px 0 16px}.all svg{margin:0 14px 0 4px;border-radius:12px;flex:none}
 .ppl{position:absolute;left:24px;top:90px;right:24px;display:flex;gap:24px}
 .pplw{position:absolute;left:24px;top:90px;right:24px;display:flex;gap:24px}.pcol{flex:1;min-width:0;display:flex;flex-direction:column;gap:16px}
 .perw{display:flex;gap:14px;font-size:11px;line-height:1.38}.perw .pph{flex:none;width:170px;height:220px}.pwt{flex:1;min-width:0}.pwt .pn{margin-top:0}.perw .pd{max-height:none;overflow:visible}
