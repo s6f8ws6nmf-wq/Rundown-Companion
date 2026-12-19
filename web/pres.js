@@ -10,6 +10,7 @@
   const src = (m) => (m ? (/^data:image\//.test(m.url) ? m.url : m.thumb || m.url) : '') || '';
   const rich = (t) => { t = String(t || ''); if (!/<[a-z]/i.test(t)) return esc(t).replace(/\n/g, '<br>'); return RD && RD.cleanHtml ? RD.cleanHtml(t) : t; };
   let curTL = {}; const TL = (s) => curTL[s] || s;
+  const GLOBEIC = '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="M2.5 12h19M12 2.5c2.7 2.8 4 6 4 9.5s-1.3 6.700-4 9.500c-2.700-2.800-4-6-4-9.500s1.300-6.700 4-9.500z"/></svg>', PHOTOIC = '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4.5" width="19" height="15" rx="2.5"/><circle cx="8.5" cy="10" r="1.8"/><path d="M3 18l5.500-5.500 4 4 3-3L21 18"/></svg>';
   const ALLIC = '<svg viewBox="0 0 100 100" width="50" height="50"><rect width="100" height="100" rx="23" fill="#F7F9FC"/><g transform="translate(50 52) scale(.98)"><rect x="-13" y="-44" width="26" height="44" rx="13" transform="rotate(0)" fill="#FFA400" fill-opacity=".82"/><rect x="-13" y="-44" width="26" height="44" rx="13" transform="rotate(45)" fill="#FFD60A" fill-opacity=".82"/><rect x="-13" y="-44" width="26" height="44" rx="13" transform="rotate(90)" fill="#9BD63F" fill-opacity=".82"/><rect x="-13" y="-44" width="26" height="44" rx="13" transform="rotate(135)" fill="#4FDDB0" fill-opacity=".82"/><rect x="-13" y="-44" width="26" height="44" rx="13" transform="rotate(180)" fill="#3D93FF" fill-opacity=".82"/><rect x="-13" y="-44" width="26" height="44" rx="13" transform="rotate(225)" fill="#B063E6" fill-opacity=".82"/><rect x="-13" y="-44" width="26" height="44" rx="13" transform="rotate(270)" fill="#FF4F86" fill-opacity=".82"/><rect x="-13" y="-44" width="26" height="44" rx="13" transform="rotate(315)" fill="#F2515A" fill-opacity=".82"/></g></svg>';
   const PLAY = '<svg viewBox="0 0 34 24" width="34" height="24"><rect width="34" height="24" rx="6" fill="#E53935"/><path d="M13.5 7.2Q13.5 6 14.6 6.6L21.6 11.2Q22.6 12 21.6 12.8L14.6 17.4Q13.5 18 13.5 16.8Z" fill="#fff"/></svg>';
   const KINDS = { title: 'Úvodná snímka', people: 'Postavy', info: 'Základné údaje', text: 'Text a fotky', photos: 'Fotogaléria', videos: 'Videogaléria', docs: 'Dokumenty', extra: 'Extra', reviews: 'Extra – recenzie', menu: 'Extra – menu podniku', image: 'Snímka z PDF' };
@@ -146,10 +147,10 @@
         pages.push(`${head(sl.title)}<div class="hero">${m ? `<img src="${esc(src(m))}"${fit(m)}>` : ''}${sl.link ? `<a class="yt" href="${esc(sl.link)}">${PLAY}</a>` : ''}</div>${sl.map ? `<div class="map"><img src="${esc(sl.map)}">${sl.addr ? `<div class="mapc">${esc(sl.addr)}</div>` : ''}</div>` : ''}${sl.map2 ? `<img class="map2" src="${esc(sl.map2)}">` : ''}${sl.text ? `<div class="cap">${rich(sl.text)}</div>` : ''}`);
       } else if (sl.kind === 'text') {
         const has = hasPh(sl);
-        pages.push(`${head(sl.title, has ? 700 : 1232)}<div class="txt" style="width:${has ? 700 : 1232}px">${rich(sl.text)}</div>${has ? `<div class="right">${sideGal(sl, 516, 616)}</div>` : ''}${sl.link ? `<a class="all" href="${esc(sl.link)}">${ALLIC}${TL('VŠETKY FOTKY')}</a>` : ''}`);
+        pages.push(`${head(sl.title, has ? 700 : 1232)}<div class="txt" style="width:${has ? 700 : 1232}px">${rich(sl.text)}</div>${has ? `<div class="right">${sideGal(sl, 516, 616)}</div>` : ''}${sl.link ? `<a class="all" href="${esc(sl.link)}">${PHOTOIC}${TL('VŠETKY FOTKY')}</a>` : ''}`);
       } else if (sl.kind === 'info') {
         const rows = ((p.venue && p.venue.fields) || []).filter((f) => f.label && (f.value || f.note)), has = hasPh(sl), w = has ? 700 : 1232;
-        pages.push(`${head(sl.title, w)}<div class="inf" style="width:${w}px">${rows.length ? rows.map((f) => `<div class="ir"><div class="il">${esc(f.label)}</div><div class="iv">${esc(f.value)}</div>${f.note ? `<div class="in">${esc(f.note)}</div>` : ''}</div>`).join('') : '<div class="in">Údaje doplňte v Casting › Podnik.</div>'}</div>${has ? `<div class="right">${sideGal(sl, 516, 616)}</div>` : ''}${sl.text ? `<div class="cap">${rich(sl.text)}</div>` : ''}${sl.link ? `<a class="all" href="${esc(sl.link)}">${ALLIC}${TL('VŠETKY FOTKY')}</a>` : ''}`);
+        pages.push(`${head(sl.title, w)}<div class="inf" style="width:${w}px">${rows.length ? rows.map((f) => `<div class="ir"><div class="il">${esc(f.label)}</div><div class="iv">${esc(f.value)}</div>${f.note ? `<div class="in">${esc(f.note)}</div>` : ''}</div>`).join('') : '<div class="in">Údaje doplňte v Casting › Podnik.</div>'}</div>${has ? `<div class="right">${sideGal(sl, 516, 616)}</div>` : ''}${sl.text ? `<div class="cap">${rich(sl.text)}</div>` : ''}${sl.link ? `<a class="all" href="${esc(sl.link)}">${PHOTOIC}${TL('VŠETKY FOTKY')}</a>` : ''}`);
       } else if (sl.kind === 'videos' || sl.kind === 'docs') {
         const vs = (sl.kind === 'docs' ? sl.docs : sl.vids) || [].filter((v) => v.url);
         for (let o = 0; o < Math.max(1, vs.length); o += 6) {
@@ -178,7 +179,7 @@
           else { for (let k = 1; k < part.length; k++) if (ok(k)) for (let l = k + 1; l < part.length; l++) if (ok(l)) { const m = Math.max(ws(0, k), ws(k, l), ws(l, part.length)); if (!best || m < best.m) best = { m, br: [k, l] }; } }
           const br = best ? [0, ...best.br, part.length] : [0, part.length], cols = [];
           for (let q = 0; q + 1 < br.length; q++) cols.push(part.slice(br[q], br[q + 1]));
-          pages.push(`${head(n ? sl.title + ' (' + (n + 1) + ')' : sl.title)}<div class="mw">${cols.map((c) => colHtml(c, C)).join('')}</div>${M && M.url ? `<a class="all" style="padding-left:26px" href="${esc(M.url)}">${TL('CELÉ MENU NA WEBE')}</a>` : ''}`);
+          pages.push(`${head(n ? sl.title + ' (' + (n + 1) + ')' : sl.title)}<div class="mw">${cols.map((c) => colHtml(c, C)).join('')}</div>${M && M.url ? `<a class="all" href="${esc(M.url)}">${GLOBEIC}${TL('PREJSŤ NA WEB')}</a>` : ''}`);
         });
       } else if (sl.kind === 'reviews') {
         pages.push(`${head(sl.title)}${reviewsHtml(sl.reviews)}`);
@@ -202,7 +203,7 @@
         if (!chunks.length) chunks.push([]);
         chunks.forEach((ch) => pages.push(`${head(sl.title)}${ch.wide ? `<div class="pplw">${ch.wide.map((c) => `<div class="pcol">${c.map(personWide).join('')}</div>`).join('')}</div>` : `<div class="ppl">${ch.map((q) => person(q, 290)).join('')}</div>`}${sl.text ? `<div class="cap">${rich(sl.text)}</div>` : ''}`));
       } else {
-        pages.push(`${head(sl.title)}<div class="gal">${Array.isArray(sl.grid) ? board(sl.grid, 1232, sl.link ? 560 : 616, sl.gc) : grid(sl.photos, 1232, sl.link ? 560 : 616)}</div>${sl.link ? `<a class="all" href="${esc(sl.link)}">${ALLIC}${TL('VŠETKY FOTKY')}</a>` : ''}`);
+        pages.push(`${head(sl.title)}<div class="gal">${Array.isArray(sl.grid) ? board(sl.grid, 1232, sl.link ? 560 : 616, sl.gc) : grid(sl.photos, 1232, sl.link ? 560 : 616)}</div>${sl.link ? `<a class="all" href="${esc(sl.link)}">${PHOTOIC}${TL('VŠETKY FOTKY')}</a>` : ''}`);
       }
     }
     contMark();
@@ -238,7 +239,7 @@ body{font-family:Helvetica,Arial,'Liberation Sans',sans-serif;color:#222;-webkit
 .rvh{display:flex;gap:10px;align-items:center;margin-bottom:6px}.rva{flex:none;width:34px;height:34px;border-radius:50%;background:${C};color:#fff;font:bold 17px/34px Helvetica,Arial,sans-serif;text-align:center}
 .rvn{font-weight:bold;font-size:16px;color:#222}.rvm{display:flex;gap:8px;align-items:center;font-size:13px;color:#666}
 .rvt{color:#333;line-height:1.38;display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden}
-.all{position:absolute;right:24px;bottom:12px;background:${C};color:#fff;text-decoration:none;font:bold 30px/58px Helvetica,Arial,sans-serif;letter-spacing:.5px;padding:0 26px 0 4px;border-radius:12px;box-shadow:0 3px 10px rgba(0,0,0,.25);display:flex;align-items:center;height:58px}.all svg{margin:0 14px 0 4px;border-radius:12px;flex:none}
+.all{position:absolute;right:24px;bottom:12px;background:${C};color:#fff;text-decoration:none;font:bold 30px/58px Helvetica,Arial,sans-serif;letter-spacing:.5px;padding:0 26px 0 4px;border-radius:12px;box-shadow:0 3px 10px rgba(0,0,0,.25);display:flex;align-items:center;height:58px}.all svg.ic{width:34px;height:34px;margin:0 12px 0 18px}.all svg{margin:0 14px 0 4px;border-radius:12px;flex:none}
 .ppl{position:absolute;left:24px;top:90px;right:24px;display:flex;gap:24px}
 .pplw{position:absolute;left:24px;top:90px;right:24px;display:flex;gap:24px}.pcol{flex:1;min-width:0;display:flex;flex-direction:column;gap:16px}
 .perw{display:flex;gap:14px;font-size:11px;line-height:1.38}.perw .pph{flex:none;width:170px;height:220px}.pwt{flex:1;min-width:0}.pwt .pn{margin-top:0}.perw .pd{max-height:none;overflow:visible}
