@@ -5085,12 +5085,12 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
         else dirDrop('people', q.id);
       } }), small ? ' zapamätať' : 'Zapamätať do adresára postáv');
   }
-  function pplDirPick(minor) {
-    const free = dirList('people').filter((x) => x.name && !(minor && x.host) && !doc.people.some((q) => q.id === x.id || (q.host && x.host && q.name === x.name)));
+  function pplDirPick(minor, host) {
+    const free = dirList('people').filter((x) => x.name && (!host || x.host) && !(minor && x.host) && !doc.people.some((q) => q.id === x.id || (q.host && x.host && q.name === x.name)));
     if (!free.length) return h('button', { title: 'Adresár postáv tejto knižnice', onclick: () => openDir('people') }, ico('ppl', 'Adresár postáv'));
-    return searchPick(free, `Pridať z adresára (${free.length}) – hľadať meno…`, (x) => x.name + (x.role ? ' – ' + x.role : '') + (x.keep ? '  ★' : ''), (pick) => {
-      for (const x of pick) { const q = newPerson(JSON.parse(JSON.stringify(x))); delete q.keep; delete q.m; q.minor = minor && !x.host; doc.people.push(q); }
-      commit(doc); renderMain(); toast(pick.length === 1 ? `Pridaná postava ${pick[0].name}.` : `Pridaných ${pick.length} postáv.`);
+    return searchPick(free, host ? `Pridať moderátora z adresára (${free.length}) – hľadať meno…` : `Pridať z adresára (${free.length}) – hľadať meno…`, (x) => x.name + (x.role ? ' – ' + x.role : '') + (x.keep ? '  ★' : ''), (pick) => {
+      for (const x of pick) { const q = newPerson(JSON.parse(JSON.stringify(x))); delete q.keep; delete q.m; q.minor = minor && !x.host; if (host) { q.host = true; q.minor = false; } doc.people.push(q); }
+      commit(doc); if (host) saveHosts(); renderMain(); toast(pick.length === 1 ? `Pridaná postava ${pick[0].name}.` : `Pridaných ${pick.length} postáv.`);
     }, 'Pridať všetky');
   }
   // reorder a character only among its own group (moderátor / hlavné / vedľajšie) – hidden ones of other groups are skipped
@@ -5291,7 +5291,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     });
     // moderátor: its own section (remembered per relácia), still one of the characters – in scenes, Výpisy and the PDF
     page.append(h('div', { class: 'card' }, h('h3', {}, 'Moderátori'), h('p', { class: 'note-s' }, 'Moderátorov zaklikávate v scénach ako ostatné postavy. Či sa objavia v každom novom scenári relácie, sa nastavuje v Archíve postáv.'), hostGrid,
-      h('div', { class: 'mbtns' }, h('button', { onclick: () => { doc.people.push(newPerson({ name: 'MODERÁTOR', role: 'moderátor', host: true })); commit(doc); saveHosts(); renderMain(); } }, ico('user', 'Pridať moderátora')))));
+      h('div', { class: 'mbtns' }, h('button', { onclick: () => { doc.people.push(newPerson({ name: 'MODERÁTOR', role: 'moderátor', host: true })); commit(doc); saveHosts(); renderMain(); } }, ico('user', 'Pridať moderátora')), pplDirPick(false, true))));
     page.append(h('div', { class: 'card' }, h('h3', {}, 'Postavy'), grid,
       h('div', { class: 'mbtns' },
         h('button', { class: 'pri', onclick: () => { doc.people.push(newPerson()); commit(doc); renderMain(); setTimeout(() => { const l = document.querySelectorAll('.person .n'); l[l.length - 1].focus(); }, 20); } }, ico('plus', 'Pridať postavu')),
