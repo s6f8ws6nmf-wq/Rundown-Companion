@@ -771,9 +771,39 @@
       await Host.exportPdf({ html: RDPres.html(d), name: presName() + (lang ? langSuf(lang) : '') + '.pdf', slides: true, maxMB: 10 }); toast('Prezentácia je uložená (PDF do 10 MB).'); }
     catch (e) { toast('Export zlyhal: ' + e.message); }
   }
+  // PowerPoint (.pptx; Keynote ho otvorí): snímky sa vykreslia z PDF (pdf.js) na obrázky, odkazy z PDF ostanú klikateľné
+  async function presExportPptx() {
+    if (!Host.renderPdf) { toast('Export PowerPoint je v tejto verzii nedostupný.'); return; }
+    const lang = presLang;
+    try {
+      toast('Pripravujem PowerPoint…');
+      const d = lang ? await translatedDoc(doc, lang) : doc;
+      const b64 = await Host.renderPdf({ html: RDPres.html(d), slides: true, maxMB: 40 });
+      const bin = atob(b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+      const lib = await window.RDImport.loadPdfjs(); const pdf = await lib.getDocument({ data: u, isEvalSupported: false }).promise;
+      const pages = [];
+      for (let n = 1; n <= pdf.numPages; n++) {
+        const pg = await pdf.getPage(n), v0 = pg.getViewport({ scale: 1 }), vp = pg.getViewport({ scale: 1920 / v0.width });
+        const cv = document.createElement('canvas'); cv.width = Math.round(vp.width); cv.height = Math.round(vp.height);
+        const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height);
+        await pg.render({ canvasContext: cx, viewport: vp }).promise;
+        const jb = await new Promise((r) => cv.toBlob(r, 'image/jpeg', 0.9)), jpeg = new Uint8Array(await jb.arrayBuffer());
+        const links = [];
+        for (const a of await pg.getAnnotations()) {
+          if (!a.url || !/^https?:/i.test(a.url) || !a.rect) continue;
+          const r = vp.convertToViewportRectangle(a.rect), x1 = Math.min(r[0], r[2]), y1 = Math.min(r[1], r[3]);
+          links.push({ x: x1 / cv.width, y: y1 / cv.height, w: Math.abs(r[2] - r[0]) / cv.width, h: Math.abs(r[3] - r[1]) / cv.height, url: a.url });
+        }
+        pages.push({ jpeg, links });
+      }
+      const out = RDPptx.build(pages, RDDocx.zip, doc.title);
+      await Host.exportFile({ name: presName() + (lang ? langSuf(lang) : '') + '.pptx', base64: Host.b64(out), mime: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' });
+      toast('PowerPoint je uložený (.pptx) – Keynote ho otvorí, uložiť ako .key: Súbor › Exportovať.');
+    } catch (e) { toast('Export PowerPoint zlyhal: ' + e.message); }
+  }
   // zoznam nových snímok: Úvodná snímka je povinná (nie je v ponuke), recenzie a menu sú pod „Doplňujúce info“
-  const ADD_KINDS = [['people', 'Postavy'], ['info', 'Základné údaje'], ['text', 'Text a fotky'], ['photos', 'Fotogaléria'], ['videos', 'Videogaléria'], ['extra', 'Doplňujúce info']];
-  const SL_TITLE = { people: 'POSTAVY', photos: 'FOTOGALÉRIA', info: 'ZÁKLADNÉ ÚDAJE', reviews: 'RECENZIE', menu: 'MENU', videos: 'VIDEÁ' };
+  const ADD_KINDS = [['people', 'Postavy'], ['info', 'Základné údaje'], ['text', 'Text a fotky'], ['photos', 'Fotogaléria'], ['videos', 'Videogaléria'], ['docs', 'Dokumenty'], ['extra', 'Extra']];
+  const SL_TITLE = { people: 'POSTAVY', photos: 'FOTOGALÉRIA', info: 'ZÁKLADNÉ ÚDAJE', reviews: 'RECENZIE', menu: 'MENU', videos: 'VIDEÁ', docs: 'DOKUMENTY', extra: 'EXTRA' };
   // finished presentation (PDF) → one slide per page; every page is cut into its pictures (photos) and its text; all the artifacts (original PDF,
   // pages, cut photos) are saved into the chosen Nextcloud „home folder“, the slides link to them
   async function presImportPdf(fileArg) {
@@ -902,17 +932,11 @@
   function presIns(after) {
     const kinds = ADD_KINDS, first = kinds.slice(0, 3), more = kinds.slice(3);
     return h('div', { class: 'ins' }, h('div', { class: 'insbar', tabindex: '-1' }, h('span', { class: 'insdot' }, '+'),
-      first.map(([k, lab]) => h('button', { title: 'Vložiť sem: ' + lab, onclick: (e) => presAdd(k, after, e) }, '+ ' + lab)),
+      first.map(([k, lab]) => h('button', { title: 'Vložiť sem: ' + lab, onclick: () => presAdd(k, after) }, '+ ' + lab)),
       more.length ? h('button', { title: 'Ďalšie druhy snímok', onclick: (e) => menu(e, more.map(([k, lab]) => ({ label: lab, fn: () => presAdd(k, after) }))) }, '…') : null));
   }
   function presAdd(k, after, ev) {
-    if (k === 'extra') {
-      const go2 = (kk) => presAdd(kk, after);
-      if (ev) menu(ev, [{ label: 'Menu podniku', fn: () => go2('menu') }, { label: 'Recenzie', fn: () => go2('reviews') }]);
-      else dialog('Doplňujúce info', h('div', { class: 'exp' }, h('button', { onclick: () => { closeDialog(); go2('menu'); } }, h('b', {}, 'Menu podniku')), h('button', { onclick: () => { closeDialog(); go2('reviews'); } }, h('b', {}, 'Recenzie'))));
-      return;
-    }
-    const P = presOf(), sl = { id: RD.rid('s'), kind: k, title: SL_TITLE[k] || '', text: '', link: '', photos: [], people: [], ...(k === 'videos' ? { vids: [] } : {}) };
+    const P = presOf(), sl = { id: RD.rid('s'), kind: k, title: SL_TITLE[k] || '', text: '', link: '', photos: [], people: [], ...(k === 'videos' ? { vids: [] } : {}), ...(k === 'docs' ? { docs: [] } : {}) };
     const i = after && after !== '__start' ? P.slides.findIndex((x) => x.id === after) : -1;
     if (after === '__start') P.slides.unshift(sl); else if (i >= 0) P.slides.splice(i + 1, 0, sl); else P.slides.push(sl);
     pcommit(); go('pres'); if (k === 'reviews') presReviewsAuto(sl);
@@ -1049,6 +1073,7 @@
         h('button', { class: 'pri', title: 'Pridá snímku Recenzie a načíta recenzie z Google Máp (alebo skočí na ne)', onclick: presInsertReviews }, ico('plus', 'Vložiť recenzie')),
         h('button', { onclick: () => presPreview() }, ico('eye', 'Náhľad')),
         Host.castingList ? h('button', { title: 'Zoznam všetkých prezentácií vo všetkých knižniciach', onclick: openPresBrowser }, ico('list', 'Prehliadač prezentácií')) : null,
+        h('button', { title: 'Snímky ako obrázky s klikateľnými odkazmi; otvorí ho PowerPoint aj Keynote', onclick: presExportPptx }, ico('film', 'PowerPoint (.pptx)')),
         h('button', { class: 'pri', onclick: presExport }, ico('export', 'PDF do 10 MB'))),
       h('div', { style: 'flex-basis:100%;margin-top:8px' }, h('div', { class: 'note-s', style: 'margin-bottom:4px' }, 'Preložiť prezentáciu pri exporte do jazyka (AI – kľúč v Nastaveniach › AI); nechajte prázdne pre pôvodný jazyk'), langField(() => presLang, (v) => { presLang = v; }))),
       h('div', { class: 'card' }, h('div', { class: 'grid2' }, h('label', {}, 'Riadok nad názvom'), sub)));
@@ -1394,7 +1419,31 @@
     draw(); return box;
   }
   // ---------- Videogaléria: odkazy na videá (YouTube, Vimeo, cloud, frame.io…) – v PDF náhľad s odkazom a popisom ----------
-  async function videoThumbData(url, hint) {
+  // náhľad dokumentu: 1. strana PDF (pdf.js) alebo štítok s príponou
+  function docPlaceholder(label) {
+    const c = document.createElement('canvas'); c.width = 640; c.height = 360; const x = c.getContext('2d');
+    x.fillStyle = '#eef0f4'; x.fillRect(0, 0, 640, 360); x.fillStyle = '#c9ceda'; x.fillRect(230, 50, 180, 240);
+    x.fillStyle = '#5a6275'; x.font = 'bold 56px Helvetica,Arial,sans-serif'; x.textAlign = 'center'; x.fillText(String(label || 'DOC').slice(0, 5).toUpperCase(), 320, 200);
+    return c.toDataURL('image/jpeg', 0.85);
+  }
+  async function docThumbFile(f) {
+    const ext = (/\.([A-Za-z0-9]+)$/.exec(f.name) || [])[1] || 'DOC';
+    if (/^pdf$/i.test(ext)) {
+      try {
+        const lib = await window.RDImport.loadPdfjs(); const pdf = await lib.getDocument({ data: new Uint8Array(await f.arrayBuffer()), isEvalSupported: false }).promise;
+        const pg = await pdf.getPage(1), v0 = pg.getViewport({ scale: 1 }), vp = pg.getViewport({ scale: 640 / v0.width });
+        const c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height); const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+        await pg.render({ canvasContext: x, viewport: vp }).promise; return c.toDataURL('image/jpeg', 0.85);
+      } catch (_) {}
+    }
+    return docPlaceholder(ext);
+  }
+  async function videoThumbData(url, hint, docMode) {
+    const got = await videoThumbData0(url, hint);
+    if (got || !docMode) return got;
+    const m = /\.([A-Za-z0-9]{2,5})(?:[?#]|$)/.exec(url); return docPlaceholder(m ? m[1] : 'WEB');
+  }
+  async function videoThumbData0(url, hint) {
     const toData = async (u, auth) => {
       const r = await Host.http({ url: u, headers: auth ? { Authorization: auth } : undefined });
       if (!(r.status >= 200 && r.status < 300) || !/^image\//.test(r.type || '')) throw new Error('bez obrázka');
@@ -1416,32 +1465,47 @@
     for (const f of tries) { try { const d = await f(); if (d) return d; } catch (_) {} }
     return '';
   }
-  function videosEditor(sl) {
+  function videosEditor(sl, fld) {
+    fld = fld || 'vids'; const DOCS = fld === 'docs';
     const box = h('div', { class: 'vids-ed' });
-    if (!Array.isArray(sl.vids)) sl.vids = [];
+    if (!Array.isArray(sl[fld])) sl[fld] = [];
+    // súbor z počítača → cloud (odkaz) + náhľad: PDF = 1. strana, ostatné = štítok s príponou
+    const dpick = h('input', { type: 'file', accept: '.pdf,.doc,.docx,.odt,.rtf,.txt,.xls,.xlsx,.ppt,.pptx', multiple: true, hidden: true, onchange: async () => {
+      const fl = [...dpick.files]; dpick.value = '';
+      if (!ncReady()) { toast('Súbor sa nahrá do cloudu – najprv sa prihláste a vyberte priečinok projektu.'); ncSetup(); return; }
+      for (const f of fl) {
+        toast(`Nahrávam ${f.name} do cloudu…`);
+        try { const url = await ncUpload(f, 'dokument_' + f.name.replace(/\.[^.]+$/, '')); const th = await docThumbFile(f); const v = { id: RD.rid('d'), url, title: f.name, cap: f.name.replace(/\.[^.]+$/, ''), thumb: th }; sl[fld].push(v); pcommit(); draw(); }
+        catch (e) { toast('Dokument: ' + e.message); }
+      }
+    } });
     const draw = () => {
       box.innerHTML = '';
-      sl.vids.forEach((v, k) => box.append(h('div', { class: 'vm-row', style: 'display:flex;gap:10px;align-items:center;margin:0 0 8px' },
+      sl[fld].forEach((v, k) => box.append(h('div', { class: 'vm-row', style: 'display:flex;gap:10px;align-items:center;margin:0 0 8px' },
         v.thumb ? h('img', { src: v.thumb, style: 'width:96px;height:54px;object-fit:cover;border-radius:6px;flex:none' }) : h('span', { style: 'width:96px;height:54px;flex:none;background:#8883;border-radius:6px;display:flex;align-items:center;justify-content:center', title: 'Náhľad sa nepodarilo načítať' }, ico('film')),
         h('div', { style: 'flex:1;min-width:0;display:flex;flex-direction:column;gap:4px' },
-          h('input', { value: v.url, placeholder: 'https://…', style: 'width:100%', oninput: (e) => { v.url = e.target.value.trim(); pcommit(); }, onchange: async () => { if (/^https?:/i.test(v.url)) { v.thumb = await videoThumbData(v.url); pcommit(); draw(); } } }),
-          h('input', { value: v.cap || '', placeholder: 'Popisok pod videom (nepovinné)', style: 'width:100%', oninput: (e) => { v.cap = e.target.value; pcommit(); } })),
-        h('button', { class: 'ib', title: 'Odstrániť video', onclick: () => { sl.vids.splice(k, 1); pcommit(); draw(); } }, ico('x')))));
-      if (!sl.vids.length) box.append(h('p', { class: 'note-s' }, 'Zatiaľ žiadne video. Na snímke je šesť videí, ďalšie idú na novú stranu.'));
-      box.append(h('div', { class: 'mbtns', style: 'margin-top:4px' }, h('button', { onclick: (e) => menu(e, [
+          h('input', { value: v.url, placeholder: 'https://…', style: 'width:100%', oninput: (e) => { v.url = e.target.value.trim(); pcommit(); }, onchange: async () => { if (/^https?:/i.test(v.url)) { v.thumb = await videoThumbData(v.url, '', DOCS); pcommit(); draw(); } } }),
+          h('input', { value: v.cap || '', placeholder: DOCS ? 'Popisok pod dokumentom (nepovinné)' : 'Popisok pod videom (nepovinné)', style: 'width:100%', oninput: (e) => { v.cap = e.target.value; pcommit(); } })),
+        h('button', { class: 'ib', title: DOCS ? 'Odstrániť dokument' : 'Odstrániť video', onclick: () => { sl[fld].splice(k, 1); pcommit(); draw(); } }, ico('x')))));
+      if (!sl[fld].length) box.append(h('p', { class: 'note-s' }, DOCS ? 'Zatiaľ žiadny dokument. Na snímke je šesť náhľadov, ďalšie idú na novú stranu.' : 'Zatiaľ žiadne video. Na snímke je šesť videí, ďalšie idú na novú stranu.'));
+      box.append(h('div', { class: 'mbtns', style: 'margin-top:4px' }, h('button', { onclick: (e) => menu(e, DOCS ? [
+        { label: 'Odkaz na článok alebo dokument…', fn: async () => { const r = await ask('Dokument', [{ label: 'Adresa', ph: 'https://…' }, { label: 'Popisok (voliteľné)', ph: '' }]); if (r && /^https?:/i.test(r[0] || '')) addV([{ url: r[0].trim(), cap: r[1] || '' }]); else if (r && r[0]) toast('Adresa musí začínať http(s)://'); } },
+        { label: 'Z cloudu…', fn: () => openNextcloud({ name: 'dokumenty', onLinks: addV }) },
+        { label: 'Súbor z počítača (PDF, Word…)…', fn: () => dpick.click() },
+      ] : [
         { label: 'Odkaz na video (YouTube, Vimeo, frame.io, cloud…)', fn: async () => { const r = await ask('Video', [{ label: 'Adresa', ph: 'https://…' }, { label: 'Popisok (voliteľné)', ph: '' }]); if (r && /^https?:/i.test(r[0] || '')) addV([{ url: r[0].trim(), cap: r[1] || '' }]); else if (r && r[0]) toast('Adresa musí začínať http(s)://'); } },
         { label: 'Z Vimeo účtu…', fn: () => openVimeo(addV, 'videogaléria') },
         { label: 'Z cloudu…', fn: () => openNextcloud({ name: 'video_galeria', onLinks: addV }) },
         { label: 'Nahrať video na Vimeo alebo do cloudu…', fn: () => openVideoUpload(addV, 'videogaléria') },
-      ]) }, ico('plus', 'Pridať video'))));
+      ]) }, ico('plus', DOCS ? 'Pridať dokument' : 'Pridať video')), DOCS ? dpick : null));
       icons(box);
     };
     const addV = async (list) => {
       for (const x of list) {
         if (!x.url || !/^https?:/i.test(x.url)) continue;
-        const v = { id: RD.rid('v'), url: x.url, title: x.title || '', cap: x.cap || '', thumb: '' };
-        sl.vids.push(v); pcommit(); draw();
-        videoThumbData(x.url, x.thumbUrl).then((d) => { if (d) { v.thumb = d; pcommit(); draw(); } });
+        const v = { id: RD.rid(DOCS ? 'd' : 'v'), url: x.url, title: x.title || '', cap: x.cap || '', thumb: '' };
+        sl[fld].push(v); pcommit(); draw();
+        videoThumbData(x.url, x.thumbUrl, DOCS).then((d) => { if (d) { v.thumb = d; pcommit(); draw(); } });
       }
     };
     draw(); return box;
@@ -1615,7 +1679,15 @@
     const move = (d) => { const j = i + d; if (j < 1 || j >= P.slides.length) return; P.slides.splice(i, 1); P.slides.splice(j, 0, sl); pcommit(); render(); };
     const body = h('div', { class: 'grid2' });
     if (sl.kind === 'videos') body.append(h('label', {}, 'Videá'), videosEditor(sl));
-    if (sl.kind !== 'photos' && sl.kind !== 'reviews' && sl.kind !== 'videos') {
+    if (sl.kind === 'docs') body.append(h('label', {}, 'Dokumenty'), videosEditor(sl, 'docs'));
+    if (sl.kind === 'extra') {
+      const to = (k, extra) => () => { sl.kind = k; if (extra) extra(); if (!sl.title || sl.title === 'EXTRA') sl.title = SL_TITLE[k] || ''; pcommit(); render(); if (k === 'reviews') presReviewsAuto(sl); };
+      body.append(h('p', { class: 'note-s' }, 'Prázdna stránka – vyberte, čo na nej bude:'), h('div', { class: 'mbtns' },
+        h('button', { onclick: to('reviews') }, ico('list', 'Recenzie')), h('button', { onclick: to('menu') }, ico('doc', 'Menu podniku')),
+        h('button', { onclick: to('text') }, ico('edit', 'Text a fotky')), h('button', { onclick: to('photos') }, ico('photo', 'Fotogaléria')),
+        h('button', { onclick: to('videos', () => { sl.vids = sl.vids || []; }) }, ico('film', 'Videogaléria')), h('button', { onclick: to('docs', () => { sl.docs = sl.docs || []; }) }, ico('archive', 'Dokumenty'))));
+    }
+    if (sl.kind !== 'photos' && sl.kind !== 'reviews' && sl.kind !== 'videos' && sl.kind !== 'docs' && sl.kind !== 'extra') {
       const ta = h('textarea', { rows: sl.kind === 'text' ? '8' : '2', placeholder: sl.kind === 'text' ? 'Text snímky (odseky oddeľte prázdnym riadkom)' : 'Popis pod snímkou (nepovinné)', style: 'width:100%;font:inherit' });
       ta.value = RD.htmlToText ? RD.htmlToText(sl.text) : sl.text; ta.addEventListener('input', () => { sl.text = ta.value; pcommit(); });
       body.append(h('label', {}, 'Text'), ta);
@@ -1667,7 +1739,7 @@
     if (sl.kind === 'info') body.append(h('p', { class: 'note-s' }, 'Údaje sa berú z Casting › Údaje o podniku.'));
     if (sl.kind === 'menu') body.append(h('p', { class: 'note-s' }, 'Menu sa berie z Casting › Menu podniku (generuje sa z webstránky reštaurácie).'), h('button', { onclick: () => go('menu') }, ico('list', 'Otvoriť Menu podniku')));
     if (sl.kind === 'reviews') body.append(h('label', {}, 'Recenzie'), reviewsEditor(sl));
-    if (sl.kind !== 'people' && sl.kind !== 'reviews' && sl.kind !== 'videos') {
+    if (sl.kind !== 'people' && sl.kind !== 'reviews' && sl.kind !== 'videos' && sl.kind !== 'docs' && sl.kind !== 'extra') {
       body.append(h('label', {}, sl.kind === 'title' ? 'Video (odkaz)' : 'Všetky fotky (odkaz)'),
         h('input', { value: sl.link, placeholder: 'https://…', style: 'width:100%', oninput: (e) => { sl.link = e.target.value.trim(); pcommit(); } }));
       body.append(h('label', {}, 'Fotky'), h('div', {}, photos, h('button', { onclick: () => pick.click() }, ico('photo', 'Pridať fotky')),
@@ -3110,6 +3182,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     if (sl.kind === 'title' && sl.map2) out.push({ id: RD.rid('m'), kind: 'photo', url: '', thumb: sl.map2, title: 'Poloha v štáte' });
     if (sl.kind === 'reviews' && sl.reviews) { link(sl.reviews.url, 'Všetky recenzie – ' + (sl.reviews.place || '')); for (const x of sl.reviews.items || []) if (x.on !== false) { if (x.photo) out.push({ id: RD.rid('m'), kind: 'photo', url: '', thumb: x.photo, title: x.author || '' }); link(x.link, 'Recenzia – ' + (x.author || '')); } }
     if (sl.kind === 'videos') for (const v of sl.vids || []) link(v.url, v.cap || v.title || 'Video');
+    if (sl.kind === 'docs') for (const v of sl.docs || []) link(v.url, v.cap || v.title || 'Dokument');
     if (sl.kind === 'menu' && doc.menu) { link(doc.menu.url, 'Menu na webe'); for (const l of doc.menu.links || []) link(l.url, l.title || 'Menu'); }
     link(sl.link, sl.title || 'Odkaz');
     return out;
