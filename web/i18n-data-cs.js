@@ -92,7 +92,7 @@
  "Položka": "Položka",
  "Poznámka k položke": "Poznámka k položce",
  "Odstrániť položku": "Odstranit položku",
- "Základné údaje o reštaurácii – počet miest, zamestnanci na smene… Zobrazia sa na snímke „Základné údaje“ v prezentácii.": "Základní údaje o restauraci – počet míst, zaměstnanci na směně… Zobrazí se na snímku „Základní údaje“ v prezentaci.",
+ "Vytvorte si tabuľku so základnými údajmi o castingu – napríklad počet prihlásených, počet miest, zamestnanci na smene, otváracia doba… Zobrazí sa na snímke „Základné údaje“ v prezentácii.": "Základní údaje o restauraci – počet míst, zaměstnanci na směně… Zobrazí se na snímku „Základní údaje“ v prezentaci.",
  "Pridať položku": "Přidat položku",
  "napr. REŠTAURÁCIA PRI PIECKE / STARÉ HORY": "např. RESTAURACE U KAMEN / STARÉ HORY",
  "Castingová prezentácia": "Castingová prezentace",

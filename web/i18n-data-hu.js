@@ -92,7 +92,7 @@
  "Položka": "Tétel",
  "Poznámka k položke": "Megjegyzés a tételhez",
  "Odstrániť položku": "Tétel eltávolítása",
- "Základné údaje o reštaurácii – počet miest, zamestnanci na smene… Zobrazia sa na snímke „Základné údaje“ v prezentácii.": "Az étterem alapadatai – férőhelyek, alkalmazottak műszakonként… Az „Alapadatok” dián jelennek meg a prezentációban.",
+ "Vytvorte si tabuľku so základnými údajmi o castingu – napríklad počet prihlásených, počet miest, zamestnanci na smene, otváracia doba… Zobrazí sa na snímke „Základné údaje“ v prezentácii.": "Az étterem alapadatai – férőhelyek, alkalmazottak műszakonként… Az „Alapadatok” dián jelennek meg a prezentációban.",
  "Pridať položku": "Tétel hozzáadása",
  "napr. REŠTAURÁCIA PRI PIECKE / STARÉ HORY": "pl. ÉTTEREM A KÁLYHÁNÁL / RÉGI HEGYEK",
  "Castingová prezentácia": "Casting prezentáció",

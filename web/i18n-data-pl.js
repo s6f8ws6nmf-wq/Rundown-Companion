@@ -92,7 +92,7 @@
  "Položka": "Pozycja",
  "Poznámka k položke": "Notatka do pozycji",
  "Odstrániť položku": "Usuń pozycję",
- "Základné údaje o reštaurácii – počet miest, zamestnanci na smene… Zobrazia sa na snímke „Základné údaje“ v prezentácii.": "Podstawowe dane restauracji – liczba miejsc, pracownicy na zmianie… Pokażą się na slajdzie „Dane podstawowe” w prezentacji.",
+ "Vytvorte si tabuľku so základnými údajmi o castingu – napríklad počet prihlásených, počet miest, zamestnanci na smene, otváracia doba… Zobrazí sa na snímke „Základné údaje“ v prezentácii.": "Podstawowe dane restauracji – liczba miejsc, pracownicy na zmianie… Pokażą się na slajdzie „Dane podstawowe” w prezentacji.",
  "Pridať položku": "Dodaj pozycję",
  "napr. REŠTAURÁCIA PRI PIECKE / STARÉ HORY": "np. RESTAURACJA PRZY PIECU / STARE GÓRY",
  "Castingová prezentácia": "Prezentacja castingowa",

@@ -93,7 +93,7 @@
  "Položka": "Item",
  "Poznámka k položke": "Item note",
  "Odstrániť položku": "Remove item",
- "Základné údaje o reštaurácii – počet miest, zamestnanci na smene… Zobrazia sa na snímke „Základné údaje“ v prezentácii.": "Basic restaurant data – seats, staff per shift… Shown on the “Basic data” slide in the presentation.",
+ "Vytvorte si tabuľku so základnými údajmi o castingu – napríklad počet prihlásených, počet miest, zamestnanci na smene, otváracia doba… Zobrazí sa na snímke „Základné údaje“ v prezentácii.": "Basic restaurant data – seats, staff per shift… Shown on the “Basic data” slide in the presentation.",
  "Pridať položku": "Add item",
  "napr. REŠTAURÁCIA PRI PIECKE / STARÉ HORY": "e.g. RESTAURANT AT THE STOVE / OLD MOUNTAINS",
  "Castingová prezentácia": "Casting presentation",

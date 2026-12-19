@@ -1183,7 +1183,7 @@
       list.querySelectorAll('textarea').forEach((t, i) => { t.value = V.fields[i].note; });
       icons(list);
     };
-    page.append(h('div', { class: 'card cbar' }, h('div', { class: 'cbar-t' }, h('h3', {}, 'Všeobecné údaje'), h('p', { class: 'note-s' }, 'Základné údaje o reštaurácii – počet miest, zamestnanci na smene… Zobrazia sa na snímke „Základné údaje“ v prezentácii.'))),
+    page.append(h('div', { class: 'card cbar' }, h('div', { class: 'cbar-t' }, h('h3', {}, 'Všeobecné údaje'), h('p', { class: 'note-s' }, 'Vytvorte si tabuľku so základnými údajmi o castingu – napríklad počet prihlásených, počet miest, zamestnanci na smene, otváracia doba… Zobrazí sa na snímke „Základné údaje“ v prezentácii.'))),
       list, h('div', { class: 'btns' }, h('button', { onclick: () => { V.fields.push({ id: RD.rid('v'), label: '', value: '', note: '' }); vc(); draw(); } }, ico('plus', 'Pridať položku'))),
       sug);
     draw(); return page;
