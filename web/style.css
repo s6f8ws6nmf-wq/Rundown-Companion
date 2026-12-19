@@ -668,11 +668,11 @@ body.fmt-on .rt:focus{padding-bottom:22px}
 .person .ph:hover .phhint{opacity:1}
 
 .minors{display:flex;flex-direction:column;gap:6px;margin-bottom:8px}
-.minor{display:grid;grid-template-columns:180px 1fr auto auto auto auto auto;gap:8px;align-items:start}
+.minor{display:grid;grid-template-columns:180px 210px 1fr auto auto auto auto auto;gap:8px;align-items:start}
 .minor .n{font-weight:700;text-transform:uppercase}
 .minor .rt{min-height:34px;padding:6px 9px}
 .minor.abs .n{text-decoration:line-through}
-@media (max-width:640px){.minor{grid-template-columns:1fr auto auto auto auto auto}.minor .rt{grid-column:1/-1;grid-row:2}}
+@media (max-width:640px){.minor{grid-template-columns:1fr auto auto auto auto auto}.minor .cnt2{grid-column:1/-1;grid-row:2}.minor .rt{grid-column:1/-1;grid-row:3}}
 
 .sdayh{display:flex;align-items:center;gap:2px}
 .sdayh .sv{flex:1;min-width:0}
@@ -1236,3 +1236,11 @@ body.dragcard .ldrop{border-color:var(--acc)}
 .kic i{display:inline-flex;line-height:0}
 .kic.k-pres{color:#E0793F}.kic.k-dispo{color:#2F9E6B}
 #docKind{display:inline-flex;margin-right:4px}
+.cnt2{display:grid;grid-template-columns:1fr 1fr;gap:6px}.person .body .cnt2 input,.minor .cnt2 input{width:100%}
+.minor .cnt2{min-width:180px}
+/* hlavička panela: ikonka druhu dokumentu zarovnaná so zvyškom riadku */
+#side .showrow,#top .showrow{align-items:center}
+#docKind{display:inline-flex;align-items:center;margin:0}
+#docKind .kic{margin:0;vertical-align:0}
+#docKind .kic svg{width:15px;height:15px;display:block}
+.dbar h3{display:flex;align-items:center;gap:8px}
