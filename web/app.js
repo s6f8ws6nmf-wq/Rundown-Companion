@@ -337,6 +337,7 @@
   }
   function renderSide() {
     const s = $('side'); const top = s.scrollTop; const dbox = $('docBox'); s.innerHTML = '';
+    { const dk = dbox.querySelector('#docKind'); if (dk) { dk.innerHTML = ''; dk.append(kindIc({ cast: 'pres', prod: 'dispo' }[mod] || 'scen')); } }
     s.append(dbox);      // name of the scenario / dispositions / presentation (SxxExx + title) at the top of the side panel
     // the sidebar shows the menu of the module chosen in the top bar (Casting / Scenár / Produkcia / Archív)
     let sfold = {}; try { sfold = JSON.parse(localStorage.getItem('rd.sideFold') || '{}'); } catch (_) {}
@@ -505,6 +506,9 @@
       commit(doc); setMod('cast'); go('pres'); toast(`Prezentácia „${doc.title}“ je otvorená.`);
     } catch (e) { toast('Prezentáciu sa nepodarilo otvoriť: ' + e.message); }
   }
+  // ikonka druhu dokumentu: scenár = film, dispozície = trasa, prezentácia = fotka (rovnaké farby ako moduly)
+  const KINDS_IC = { scen: ['film', 'Scenár'], dispo: ['route', 'Dispozície'], pres: ['photo', 'Prezentácia'] };
+  const kindIc = (k) => h('span', { class: 'kic k-' + k, title: KINDS_IC[k][1] }, ico(KINDS_IC[k][0]));
   const FSEC = [['scen', 'Scenár'], ['dispo', 'Dispozície'], ['pres', 'Prezentácia'], ['arc', 'Archív scenárov'], ['darc', 'Archív dispozícií'], ['lib', 'Prezentácie v knižniciach']];
   let findTok = 0, findT = 0;
   function drawFind(box) {
@@ -521,7 +525,7 @@
       const all = Object.assign({}, secs, far || {}); let total = 0;
       for (const [k, name] of FSEC) {
         const arr = all[k]; if (!arr || !arr.length) continue; total += arr.length;
-        wrap.append(h('div', { class: 'fsec' }, h('b', {}, name), h('small', {}, String(arr.length))));
+        wrap.append(h('div', { class: 'fsec' }, h('b', {}, kindIc({ scen: 'scen', dispo: 'dispo', pres: 'pres', arc: 'scen', darc: 'dispo', lib: 'pres' }[k] || 'scen'), name), h('small', {}, String(arr.length))));
         for (const x of arr) wrap.append(h('button', { class: 'fhit', onclick: () => { closeFind(); x.go(); } }, h('b', {}, x.where), h('span', {}, x.m[0], h('mark', {}, x.m[1]), x.m[2])));
       }
       sum.textContent = total ? `${total} ${total === 1 ? 'výsledok' : total < 5 ? 'výsledky' : 'výsledkov'}${far ? '' : ' · hľadám aj v archíve a knižniciach…'}` : (far ? 'Nič sa nenašlo' : 'Hľadám aj v archíve a knižniciach…');
@@ -5997,7 +6001,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       if (!rows.length) files.append(h('div', { class: 'empty' }, all.some((c) => c.show === presSel) ? 'Nič sa nenašlo.' : 'Táto knižnica nemá prezentácie – vytvorte novú alebo importujte PDF.'));
       for (const c of rows) files.append(((el) => { if (Host.castingMove) dragCard(el, { kind: 'pres', c, label: c.title || c.name }); return el; })(h('div', { class: 'proj-card', title: Host.castingMove ? 'Potiahnite na knižnicu vľavo – presunie sa do nej' : '', onclick: () => openOne(c) },
         h('div', { class: 'pc-ep' }, epLabel(c)),
-        h('div', { class: 'pc-t' }, h('b', {}, c.title || c.name), h('small', {}, `${c.slides} snímok · ${c.people} postáv · ${new Date(c.mtime).toLocaleDateString('sk-SK')}`)),
+        h('div', { class: 'pc-t' }, h('b', {}, kindIc('pres'), c.title || c.name), h('small', {}, `${c.slides} snímok · ${c.people} postáv · ${new Date(c.mtime).toLocaleDateString('sk-SK')}`)),
         h('button', { onclick: (e) => { e.stopPropagation(); openOne(c); } }, 'Otvoriť'),
         Host.castingMeta ? h('button', { class: 'ib pc-arc', title: 'Zaradiť – knižnica, séria, epizóda', onclick: (e) => { e.stopPropagation(); classify(c); } }, ico('move')) : null,
         Host.castingDelete ? h('button', { class: 'ib pc-del', title: 'Vymazať prezentáciu (Kôš) – scenár ostane', onclick: async (e) => { e.stopPropagation(); if (!confirm(`Vymazať prezentáciu „${c.title || c.name}“? Scenár ostane.`)) return; try { await Host.castingDelete({ path: c.path }); await load(); } catch (er) { toast(er.message); } } }, ico('trash')) : null)));
@@ -6082,7 +6086,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
         for (const x of g.items) {
           const p = () => RD.normalize(JSON.stringify(x.p));
           list.append(((el) => { dragCard(el, { kind: 'dispo', x, label: x.title || '' }); return el; })(h('div', { class: 'arc-card darc-card' },
-            h('div', { class: 'arc-top' }, (() => { const e = epInfo(x); return h('div', { class: 'arc-t' }, h('small', {}, [x.show, e.place].filter(Boolean).join(' · ')), h('b', {}, (e.name || 'Bez názvu') + (e.code ? ` (${e.code})` : ''))); })(),
+            h('div', { class: 'arc-top' }, (() => { const e = epInfo(x); return h('div', { class: 'arc-t' }, h('small', {}, [x.show, e.place].filter(Boolean).join(' · ')), h('b', {}, kindIc('dispo'), (e.name || 'Bez názvu') + (e.code ? ` (${e.code})` : ''))); })(),
               h('div', { class: 'arc-m' }, `${(x.p.dispo && x.p.dispo.days || []).length} dní · ${(x.p.dispo && x.p.dispo.crew || []).length} ľudí v štábe`, h('small', {}, 'archivované ' + new Date(x.at).toLocaleDateString('sk-SK')))),
             h('div', { class: 'btns arc-acts' },
               h('button', { onclick: () => { const fr = h('iframe', { class: 'darc-view' }); fr.srcdoc = RDDisp.html(p()); dialog('Dispozície – ' + (x.title || ''), h('div', {}, h('button', { onclick: openDispoArc }, ico('up', 'Späť')), fr), true); icons($('dlgBody')); } }, ico('eye', 'Zobraziť')),
@@ -6231,7 +6235,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
         draggable: !l.archive && Host.scenarioSetShow ? 'true' : null, ondragstart: (e) => { dragIt = it; e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', it.title || it.name); } catch (_) {} }, ondragend: () => { dragIt = null; } },
         it.path ? h('input', { type: 'checkbox', class: 'pc-chk', title: 'Označiť – potom naraz vymazať, presunúť alebo archivovať', checked: sel.has(it.path), onclick: (e) => e.stopPropagation(), onchange: (e) => { if (e.target.checked) sel.set(it.path, it); else sel.delete(it.path); drawFiles(); } }) : '',
         h('div', { class: 'pc-ep' }, it.id ? epCodeChip(it, it.ep || '', () => drawFiles(), 'pc') : (it.ep || '')),
-        h('div', { class: 'pc-t' }, h('b', {}, listTitle(it) || it.title || it.name), h('small', {}, `${it.days} dní · ${it.scenes} scén · ${new Date(it.mtime).toLocaleDateString('sk-SK')}${it.logs ? ' · logy z výroby' : ''}`), it.path && Host.libReveal ? h('span', { class: 'pc-path', title: it.path }, it.path) : null),
+        h('div', { class: 'pc-t' }, h('b', {}, kindIc('scen'), listTitle(it) || it.title || it.name), h('small', {}, `${it.days} dní · ${it.scenes} scén · ${new Date(it.mtime).toLocaleDateString('sk-SK')}${it.logs ? ' · logy z výroby' : ''}`), it.path && Host.libReveal ? h('span', { class: 'pc-path', title: it.path }, it.path) : null),
         it.path && Host.libReveal ? h('button', { class: 'ib pc-arc', title: 'Ukázať súbor na disku – tam ho môžete upraviť alebo zmazať', onclick: (e) => { e.stopPropagation(); Host.libReveal({ path: it.path }); } }, ico('folder')) : '',
         it.current ? h('span', { class: 'arc-log', style: 'background:var(--acc)' }, 'otvorený') : h('button', { class: 'pc-open', onclick: (e) => { e.stopPropagation(); openScenario(it); } }, 'Otvoriť'),
         !l.archive && Host.scenarioSetShow ? h('button', { class: 'ib pc-arc', title: 'Presunúť do inej knižnice (relácie) – dá sa aj potiahnuť kartu na knižnicu vľavo', onclick: (e) => { e.stopPropagation(); moveDlg(it, l); } }, ico('move')) : '',
@@ -6553,7 +6557,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       icons(body);
     };
     card.append(h('div', { class: 'arc-top', onclick: () => { card.classList.toggle('open'); if (card.classList.contains('open')) fill(); } },
-      (() => { const e = (m && m.e) || epInfo(it); return h('div', { class: 'arc-t' }, h('small', {}, [it.show, e.place].filter(Boolean).join(' · ')), h('b', {}, e.name, ' ', epCodeChip(it, e.code, () => { arcItems = null; renderArc(); })),
+      (() => { const e = (m && m.e) || epInfo(it); return h('div', { class: 'arc-t' }, h('small', {}, [it.show, e.place].filter(Boolean).join(' · ')), h('b', {}, kindIc('scen'), e.name, ' ', epCodeChip(it, e.code, () => { arcItems = null; renderArc(); })),
         arcFiles ? h('small', { class: 'arc-file' }, (it.folder ? it.folder + '/' : '') + it.name + '.rundown') : null); })(),
       h('div', { class: 'arc-m' }, `${it.days.length} dní · ${scenes} scén`, it.cur ? h('span', { class: 'arc-log', style: 'background:var(--acc)' }, 'otvorený') : null, it.logs ? h('span', { class: 'arc-log' }, 'logy z výroby') : null, h('small', {}, new Date(it.mtime).toLocaleDateString('sk-SK') + (it.folder ? ' · ' + it.folder : '')))),
       m && m.why ? h('div', { class: 'arc-why' }, m.why) : '',

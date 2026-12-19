@@ -1231,3 +1231,8 @@ body.dragcard .ldrop{border-color:var(--acc)}
 .person.host .nm{grid-column:2}
 .person.host .body{grid-column:2}
 @media (max-width:760px){.person.host{display:flex;flex-direction:column}.person.host .ph{min-height:0;height:170px}}
+/* ikonky druhu dokumentu */
+.kic{display:inline-flex;vertical-align:-3px;margin-right:6px;color:var(--acc)}
+.kic i{display:inline-flex;line-height:0}
+.kic.k-pres{color:#E0793F}.kic.k-dispo{color:#2F9E6B}
+#docKind{display:inline-flex;margin-right:4px}
