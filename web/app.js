@@ -101,7 +101,7 @@
   // no scenario open (Mac/Windows: after the start, after switching the library in the top bar) – the modules work with the chosen library;
   // a new scenario is written to disk only once it has some content (before, empty „NÁZOV“ scenarios appeared from logo/colour/default changes)
   let noScen = false, pristine = '';
-  const SIG_SKIP = new Set(['m', 'logo', 'show', 'color', 'dispoColor', 'presColor', 'presBg', 'nextcloud', 'gone']);
+  const SIG_SKIP = new Set(['m', 'logo', 'show', 'color', 'dispoColor', 'presColor', 'nextcloud', 'gone']);
   const docSig = (p, dispo) => JSON.stringify(p, (k, v) => (SIG_SKIP.has(k) || (k === 'dispo' && !dispo) || ((k === 'pres' || k === 'concept' || k === 'venue' || k === 'menu') && v && !v.m) ? undefined : v));
   // without an open scenario the buttons of the top bar stay visible (dimmed) – a click explains why nothing happens
   document.addEventListener('click', (e) => {
@@ -461,7 +461,7 @@
       clearTimeout(saveT); if (dirty) await save();
       start({ text: '', isNew: true, show: c.show });
       doc.title = j.title || c.name; if (j.place) doc.place = j.place; if (j.venue) doc.venue = j.venue; if (j.season) doc.season = j.season; if (j.episode) doc.episode = j.episode;
-      if (Array.isArray(j.people)) doc.people = j.people; if (j.pres) doc.pres = j.pres; if (j.presColor) doc.presColor = j.presColor; if (j.presBg) doc.presBg = j.presBg;
+      if (Array.isArray(j.people)) doc.people = j.people; if (j.pres) doc.pres = j.pres; if (j.presColor) doc.presColor = j.presColor;
       commit(doc); setMod('cast'); go('pres'); toast(`Prezentácia „${doc.title}“ je otvorená.`);
     } catch (e) { toast('Prezentáciu sa nepodarilo otvoriť: ' + e.message); }
   }
@@ -4727,8 +4727,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
   // ---------- library settings (04 System/kniznice.json, synced): colours of scenarios / dispozície / casting presentations ----------
   let libSet = { libs: {}, m: 0 };
   const libKey = (show) => String(show || '').normalize('NFC').toUpperCase().trim() || '(BEZ RELÁCIE)';
-  const LIBCOL = [['color', 'Scenár'], ['dispoColor', 'Dispozície'], ['presColor', 'Prezentácie – akcentová farba'], ['presBg', 'Prezentácie – farba pozadia']];
-  const BG_COLORS = COLORS.concat([['#8C919B', 'Sivá']]);
+  const LIBCOL = [['color', 'Scenár'], ['dispoColor', 'Dispozície'], ['presColor', 'Prezentácie (casting)']];
   async function libLoad() { try { const v = JSON.parse((await sharedGet(SYS + 'kniznice.json')) || 'null'); if (v && v.libs) libSet = v; } catch (_) {} return libSet; }
   async function libSave() { libSet.m = Date.now(); try { if (Host.sharedWrite) await Host.sharedWrite({ name: SYS + 'kniznice.json', text: JSON.stringify(libSet, null, 1) }); } catch (_) {} }
   const libOf = (show) => libSet.libs[libKey(show)] || {};
@@ -4841,14 +4840,13 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       h('button', { type: 'button', onclick: async () => { if (!libOf(nm).logo) return; const n = await setLibLogo(nm, ''); draw(); toast(`Logo je odstránené (${n} scenárov).`); if (after) after(); } }, 'Odstrániť'),
       inp, h('small', { class: 'note-s' }, 'Skopíruje sa do všetkých scenárov knižnice.'));
   }
-  function swatches(cur, set, list) {
-    list = list || COLORS;
+  function swatches(cur, set) {
     const wrap = h('div', { class: 'colors' });
     const draw = () => {
       wrap.innerHTML = ''; const c0 = String(cur || '#3B4D6B').toUpperCase();
-      for (const [c, n] of list) wrap.append(h('button', { type: 'button', class: 'sw' + (c0 === c ? ' on' : ''), title: n, style: `background:${c}`, onclick: () => { cur = c; set(c); draw(); } }));
+      for (const [c, n] of COLORS) wrap.append(h('button', { type: 'button', class: 'sw' + (c0 === c ? ' on' : ''), title: n, style: `background:${c}`, onclick: () => { cur = c; set(c); draw(); } }));
       const custom = h('input', { type: 'color', value: c0.toLowerCase(), title: 'Vlastná farba', onchange: (e) => { cur = e.target.value.toUpperCase(); set(cur); draw(); } });
-      wrap.append(h('label', { class: 'sw cust' + (list.some(([c]) => c === c0) ? '' : ' on'), title: 'Vlastná farba', style: list.some(([c]) => c === c0) ? '' : `background:${c0}` }, custom, '+'));
+      wrap.append(h('label', { class: 'sw cust' + (COLORS.some(([c]) => c === c0) ? '' : ' on'), title: 'Vlastná farba', style: COLORS.some(([c]) => c === c0) ? '' : `background:${c0}` }, custom, '+'));
     };
     draw(); return wrap;
   }
@@ -4857,7 +4855,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     await libLoad();
     const isNew = !show, L = Object.assign({}, libOf(show));
     const name = h('input', { placeholder: 'napr. HOTEL SK', value: show || '', style: 'width:100%' });
-    const rows = LIBCOL.map(([k, n]) => h('div', { class: 'lib-col' }, h('b', {}, n), swatches(L[k] || (k === 'presBg' ? (L.presColor || L.color || RD.themeColor({})) : k === 'color' ? RD.themeColor({}) : L.color || RD.themeColor({})), (c) => { L[k] = c; }, k === 'presBg' ? BG_COLORS : undefined)));
+    const rows = LIBCOL.map(([k, n]) => h('div', { class: 'lib-col' }, h('b', {}, n), swatches(L[k] || (k === 'color' ? RD.themeColor({}) : L.color || RD.themeColor({})), (c) => { L[k] = c; })));
     let others = [], logoData = '';
     if (isNew && Host.libTree) { try { others = (await Host.libTree()).filter((x) => !x.archive); } catch (_) {} }
     const stars = h('select', { style: 'width:100%' }, h('option', { value: '' }, 'Nenačítať (prázdny adresár stálych postáv)'), h('option', { value: '*' }, 'Zo všetkých knižníc'), others.map((x) => h('option', { value: x.name }, 'Z knižnice ' + x.name)));
@@ -4894,10 +4892,10 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       for (const nm of names) {
         const L = libOf(nm), cur = String(doc.show || '').trim().toLowerCase() === nm.toLowerCase();
         card.append(h('div', { class: 'lib-block' }, h('h4', {}, nm, cur ? h('small', {}, ' · otvorený scenár') : null),
-          ...LIBCOL.map(([k, n]) => h('div', { class: 'lib-col' }, h('b', {}, n), swatches(L[k] || (cur ? doc[k] : '') || (k === 'presBg' ? (L.presColor || '') : '') || RD.themeColor(Object.assign({}, doc, { show: nm })), async (c) => {
+          ...LIBCOL.map(([k, n]) => h('div', { class: 'lib-col' }, h('b', {}, n), swatches(L[k] || (cur ? doc[k] : '') || RD.themeColor(Object.assign({}, doc, { show: nm })), async (c) => {
             libSet.libs[libKey(nm)] = Object.assign({}, libOf(nm), { [k]: c, m: Date.now() }); await libSave();
             if (cur && applyLib(doc)) { commit(doc); render(); } else toast(`${nm}: farba uložená.`);
-          }, k === 'presBg' ? BG_COLORS : undefined))),
+          }))),
           logoRow(nm, () => { libRefresh().then(draw); }),
           Host.libRename ? h('div', { class: 'btns' }, h('button', { onclick: async () => {
             const r = await ask('Premenovať knižnicu', [{ label: 'Nový názov relácie', value: nm }]); if (!r || !r[0].trim()) return;
@@ -5757,7 +5755,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
   let autoArcT = null, lastDispoArc = '', lastDocArc = '';
   // Casting: prezentácia sa ukladá do <knižnica>/CASTING/<podnik>.presentation.json (Mac/Windows) – z nej sa dá založiť scenár aj bez hotového scenára
   let castingT = null, lastCasting = '';
-  const castingSnap = () => JSON.stringify({ format: 'rundown-companion-presentation', version: 1, id: doc.id, title: doc.title, show: doc.show, season: doc.season, episode: doc.episode, place: doc.place, people: doc.people, venue: doc.venue || null, pres: doc.pres, presColor: doc.presColor || '', presBg: doc.presBg || '' });
+  const castingSnap = () => JSON.stringify({ format: 'rundown-companion-presentation', version: 1, id: doc.id, title: doc.title, show: doc.show, season: doc.season, episode: doc.episode, place: doc.place, people: doc.people, venue: doc.venue || null, pres: doc.pres, presColor: doc.presColor || '' });
   function castingSoon() {
     if (!Host.castingSave || Host.kind === 'remote' || !doc.pres || !doc.title || !doc.show) return;
     clearTimeout(castingT);
@@ -5773,7 +5771,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
         try {
           const j = JSON.parse(await Host.castingRead({ path: c.path }));
           doc.title = j.title || doc.title; if (j.place) doc.place = j.place; if (j.venue) doc.venue = j.venue; if (j.season) doc.season = j.season; if (j.episode) doc.episode = j.episode;
-          if (Array.isArray(j.people)) doc.people = j.people; if (j.pres) doc.pres = j.pres; if (j.presColor) doc.presColor = j.presColor; if (j.presBg) doc.presBg = j.presBg;
+          if (Array.isArray(j.people)) doc.people = j.people; if (j.pres) doc.pres = j.pres; if (j.presColor) doc.presColor = j.presColor;
           commit(doc); render(); closeDialog(); toast(`Načítané z prezentácie „${c.title || c.name}“.`); done(true);
         } catch (e) { toast('Prezentáciu sa nepodarilo načítať: ' + e.message); }
       } }, ico('photo', `${c.title || c.name}`), h('small', { style: 'margin-left:auto;opacity:.7' }, `${c.slides} snímok · ${c.people} postáv`)));
@@ -5827,7 +5825,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
         if (Host.newHere) await Host.newHere();
         start({ text: '', isNew: true, show: c.show });
         doc.title = j.title || c.name; if (j.place) doc.place = j.place; if (j.venue) doc.venue = j.venue; if (j.season) doc.season = j.season; if (j.episode) doc.episode = j.episode;
-        if (Array.isArray(j.people)) doc.people = j.people; if (j.pres) doc.pres = j.pres; if (j.presColor) doc.presColor = j.presColor; if (j.presBg) doc.presBg = j.presBg;
+        if (Array.isArray(j.people)) doc.people = j.people; if (j.pres) doc.pres = j.pres; if (j.presColor) doc.presColor = j.presColor;
         commit(doc); setMod('cast'); go('pres'); toast(`Prezentácia „${doc.title}“ je otvorená (založil sa scenár).`);
       } catch (e) { toast('Prezentáciu sa nepodarilo otvoriť: ' + e.message); }
     }

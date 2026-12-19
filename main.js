@@ -2034,7 +2034,7 @@ function addCastingFrom(p) {
     const d = path.join(libDirOf(p.show), 'CASTING'), f = path.join(d, (safeName(p.title) || 'Prezentácia') + '.presentation.json');
     if (fs.existsSync(f)) return;
     fs.mkdirSync(d, { recursive: true });
-    writeAtomic(f, JSON.stringify({ format: 'rundown-companion-presentation', version: 1, id: p.id, title: p.title, show: p.show, season: p.season, episode: p.episode, place: p.place, people: p.people, venue: p.venue || null, pres: p.pres, presColor: p.presColor || '', presBg: p.presBg || '' }));
+    writeAtomic(f, JSON.stringify({ format: 'rundown-companion-presentation', version: 1, id: p.id, title: p.title, show: p.show, season: p.season, episode: p.episode, place: p.place, people: p.people, venue: p.venue || null, pres: p.pres, presColor: p.presColor || '' }));
   } catch (_) {}
 }
 ipcMain.handle('rd:scenAdd', (e, { items }) => {
