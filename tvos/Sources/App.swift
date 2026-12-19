@@ -38,26 +38,59 @@ final class Store: ObservableObject {
 
 struct LoginView: View {
     @EnvironmentObject var store: Store
+    @StateObject private var pair = PairServer()
+    @State private var manual = false
     @State private var server = ""
     @State private var user = ""
     @State private var pass = ""
     @State private var err = ""
     @State private var busy = false
     var body: some View {
+        Group {
+            if manual { manualForm } else { qrForm }
+        }
+        .padding(60)
+        .onAppear { pair.onPair = { s, u, k in store.login(server: s, user: u, pass: k) }; pair.start() }
+        .onDisappear { pair.stop() }
+    }
+
+    var qrForm: some View {
+        HStack(spacing: 80) {
+            Group {
+                if let q = pair.qr {
+                    Image(uiImage: q).interpolation(.none).resizable().scaledToFit().padding(24).background(Color.white).cornerRadius(24)
+                } else { ProgressView() }
+            }
+            .frame(width: 520, height: 520)
+            VStack(alignment: .leading, spacing: 24) {
+                Text("Rundown Companion").font(.largeTitle.bold())
+                Text("1. Na iPhone alebo iPade musíte mať Rundown Companion prihlásený do cloudu.").font(.title3)
+                Text("2. Naskenujte QR kód fotoaparátom iPhonu a potvrďte „Prepojiť“.").font(.title3)
+                Text("3. Apple TV dostane rovnaké prihlásenie ako telefón.").font(.title3)
+                Text("iPhone aj Apple TV musia byť v rovnakej Wi‑Fi sieti.").font(.callout).foregroundColor(.secondary)
+                if !pair.address.isEmpty { Text(pair.address).font(.caption).foregroundColor(.secondary) }
+                Button("Prihlásiť ručne") { manual = true }
+            }
+        }
+    }
+
+    var manualForm: some View {
         VStack(spacing: 30) {
-            Text("Rundown Companion").font(.largeTitle.bold())
-            Text("Prihláste sa do cloudu (Nextcloud), kde máte priečinok „RUNDOWN APPS“. Použite heslo aplikácie.")
-                .font(.callout).foregroundColor(.secondary).multilineTextAlignment(.center)
+            Text("Prihlásenie do cloudu").font(.largeTitle.bold())
+            Text("Použite server Nextcloudu, meno a heslo aplikácie.").font(.callout).foregroundColor(.secondary)
             TextField("Server, napr. cloud.priklad.sk", text: $server).textContentType(.URL)
             TextField("Používateľ", text: $user)
             SecureField("Heslo aplikácie", text: $pass)
             if !err.isEmpty { Text(err).foregroundColor(.red) }
-            Button(busy ? "Overujem…" : "Prihlásiť") { Task { await go() } }
-                .disabled(busy || server.isEmpty || user.isEmpty || pass.isEmpty)
+            HStack(spacing: 40) {
+                Button(busy ? "Overujem…" : "Prihlásiť") { Task { await go() } }
+                    .disabled(busy || server.isEmpty || user.isEmpty || pass.isEmpty)
+                Button("Späť na QR kód") { manual = false }
+            }
         }
         .frame(maxWidth: 900)
-        .padding(60)
     }
+
     func go() async {
         busy = true; err = ""
         let dav = Dav(server: server, user: user, password: pass)

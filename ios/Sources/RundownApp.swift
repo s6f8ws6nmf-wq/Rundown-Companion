@@ -28,6 +28,7 @@ struct RundownDocument: FileDocument {
 
 @main
 struct RundownApp: App {
+    @UIApplicationDelegateAdaptor(AppDel.self) var appDel
     var body: some Scene {
         DocumentGroup(newDocument: RundownDocument()) { file in
             EditorScreen(document: file.$document, fileName: file.fileURL?.deletingPathExtension().lastPathComponent ?? "")
@@ -43,5 +44,6 @@ struct EditorScreen: View {
         WebEditor(document: $document, fileName: fileName)
             .ignoresSafeArea(.container, edges: .bottom)
             .navigationBarTitleDisplayMode(.inline)
+            .onOpenURL { TVPair.handle($0) }
     }
 }

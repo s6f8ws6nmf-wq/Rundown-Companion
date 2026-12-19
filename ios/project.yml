@@ -37,6 +37,10 @@ targets:
         UIFileSharingEnabled: true
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        NSLocalNetworkUsageDescription: "Prepojenie s Apple TV v domácej sieti (prihlásenie do cloudu)."
+        CFBundleURLTypes:
+          - CFBundleURLName: sk.creativision.rundowntv
+            CFBundleURLSchemes: [rundowntv]
         NSPhotoLibraryUsageDescription: "Fotky z knižnice sa vkladajú do scén scenára."
         NSCameraUsageDescription: "Fotku z miesta natáčania môžete odfotiť priamo do scény."
         NSAppTransportSecurity:
