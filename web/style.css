@@ -1216,3 +1216,10 @@ body.dragcard .ldrop{border-color:var(--acc)}
 .phcell .phmg svg{width:13px;height:13px}
 .issue .ignchk{display:flex;align-items:center;gap:5px;font-size:12px;color:var(--mut,#667);white-space:nowrap;align-self:flex-start;cursor:pointer}
 .issue.ign{opacity:.5}
+/* rohové „L“ (ako pri orezaní): natiahnu políčko smerom k rohu */
+.phcell .phmg.phl{width:20px;height:20px;border-radius:0;background:transparent;border:0 solid #fff;filter:drop-shadow(0 0 2px rgba(0,0,0,.8))}
+.phcell .phmg.phl:hover{background:rgba(59,107,214,.35);border-color:#9db8ff}
+.phcell .phmg.ph-nw{border-top-width:4px;border-left-width:4px}
+.phcell .phmg.ph-ne{border-top-width:4px;border-right-width:4px}
+.phcell .phmg.ph-se{border-bottom-width:4px;border-right-width:4px}
+.phcell .phmg.ph-sw{border-bottom-width:4px;border-left-width:4px}

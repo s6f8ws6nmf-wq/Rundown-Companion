@@ -1,10 +1,10 @@
 {
   "version": "1.5.54",
-  "notes": "Prezentácia: nový zoznam snímok (Postavy, Základné údaje, Text a fotky, Fotogaléria, Videogaléria, Doplňujúce info = menu podniku / recenzie). Úvodná snímka je povinná a vždy prvá. Popisok pod každou fotkou (prázdny sa nezobrazí). Videogaléria: videá z YouTube, Vimeo, cloudu a pod. ako náhľad s odkazom a popiskom.",
+  "notes": "Prezentácia: nový zoznam snímok (Postavy, Základné údaje, Text a fotky, Fotogaléria, Videogaléria, Doplňujúce info = menu podniku / recenzie), povinná úvodná snímka, popisky fotiek, Videogaléria. Spájanie políčok: rohové „L“ ako pri orezaní – natiahnu políčko smerom k rohu.",
   "ios": {
     "version": "1.5.54",
     "build": 168,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Prezentácia: nový zoznam snímok (Postavy, Základné údaje, Text a fotky, Fotogaléria, Videogaléria, Doplňujúce info = menu podniku / recenzie). Úvodná snímka je povinná a vždy prvá. Popisok pod každou fotkou (prázdny sa nezobrazí). Videogaléria: videá z YouTube, Vimeo, cloudu a pod. ako náhľad s odkazom a popiskom."
+    "notes": "Prezentácia: nový zoznam snímok (Postavy, Základné údaje, Text a fotky, Fotogaléria, Videogaléria, Doplňujúce info = menu podniku / recenzie), povinná úvodná snímka, popisky fotiek, Videogaléria. Spájanie políčok: rohové „L“ ako pri orezaní – natiahnu políčko smerom k rohu."
   }
 }

@@ -1551,13 +1551,14 @@
           cellEl.append(hd);
         }
         // hover: šípky na spájanie so susedným voľným políčkom (vľavo, hore, dole, vpravo)
-        for (const [side, ic, tip] of [['l', 'left', 'vľavo'], ['r', 'right', 'vpravo'], ['t', 'up', 'hore'], ['b', 'down', 'dole']]) {
-          const bt = h('button', { class: 'phmg ph-' + side, title: 'Spojiť s políčkom ' + tip, style: `position:absolute;${side === 't' ? 'left:12px;top:12px' : side === 'r' ? 'right:12px;top:12px' : side === 'b' ? 'right:12px;bottom:12px' : 'left:12px;bottom:12px'};z-index:4` }, ico(ic));
+        // hover: šípky v rohoch (SZ, SV, JV, JZ) – políčko sa natiahne smerom k rohu o susedné voľné políčka (vodorovne aj zvislo naraz)
+        for (const [cn, deg, tip, pos] of [['nw', -45, 'severozápad', 'left:4px;top:4px'], ['ne', 45, 'severovýchod', 'right:4px;top:4px'], ['se', 135, 'juhovýchod', 'right:4px;bottom:4px'], ['sw', -135, 'juhozápad', 'left:4px;bottom:4px']]) {
+          const bt = h('button', { class: 'phmg phl ph-' + cn, title: 'Zväčšiť políčko smerom na ' + tip, style: `position:absolute;${pos};z-index:4` });
           bt.addEventListener('pointerdown', (e) => e.stopPropagation());
           bt.addEventListener('click', (e) => {
-            e.stopPropagation(); const n = { c: t.c, r: t.r, w: t.w, h: t.h };
-            if (side === 'l') { n.c--; n.w++; } else if (side === 'r') n.w++; else if (side === 't') { n.r--; n.h++; } else n.h++;
-            if (fits(t, n.c, n.r, n.w, n.h)) { Object.assign(t, n); pcommit(); drawPh(); } else toast('Tým smerom nie je voľné políčko.');
+            e.stopPropagation(); const n = { c: t.c, r: t.r, w: t.w + 1, h: t.h + 1 };
+            if (cn[1] === 'w') n.c--; if (cn[0] === 'n') n.r--;
+            if (fits(t, n.c, n.r, n.w, n.h)) { Object.assign(t, n); pcommit(); drawPh(); } else toast('Týmto smerom nie sú voľné políčka (potrebné je políčko vedľa, nad/pod aj v rohu).');
           });
           cellEl.append(bt);
         }
