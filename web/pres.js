@@ -139,7 +139,16 @@
     const C = col(p), sub = P.sub || p.title || p.show || '';
     const wm = esc((p.show || '').toUpperCase());
     const pages = [];
-    const head = (t, w) => `<div class="sub">${esc(sub)}</div><div class="bar" style="width:${w || 1232}px">${esc(t)}</div>`;
+    // názov snímky: obdĺžnik sa zväčší podľa počtu riadkov (1–3); obsah pod ním sa posunie o rozdiel (data-x)
+    const head = (t, w) => {
+      const W = w || 1232, txt = String(t || ''), n = Math.max(1, Math.min(3, Math.ceil(txt.length * 19 / (W - 40)))), x = Math.max(0, Math.ceil(12 + n * 34.5 - 40));
+      return `<div class="sub">${esc(sub)}</div><div class="bar" data-x="${x}" style="width:${W}px">${esc(t)}</div>`;
+    };
+    // obsah pod nadpisom sa posunie nadol, ak je nadpis vyšší než jeden riadok; dolné prvky (tlačidlá, pokračovanie) ostávajú dole
+    const shiftPage = (pg) => {
+      const m = /^(<div class="sub">[\s\S]*?<\/div><div class="bar" data-x="(\d+)"[^>]*>[\s\S]*?<\/div>)([\s\S]*)$/.exec(pg); if (!m) return pg;
+      const x = +m[2]; return x ? `${m[1]}<div style="position:absolute;left:0;top:${x}px;width:1280px;height:${720 - x}px">${m[3]}</div>` : pg;
+    };
     // slide rozdelený na viac strán (menu, videá, dokumenty): na spodnú hranu každej strany okrem poslednej ide „⇊ pokračovanie ⇊“
     let st0 = 0, stK = '';
     const contMark = () => { if (['menu', 'videos', 'docs'].includes(stK)) for (let i = st0; i < pages.length - 1; i++) pages[i] += `<div class="cont">${TL('⇊ pokračovanie ⇊')}</div>`; };
@@ -220,7 +229,7 @@ body{font-family:Helvetica,Arial,'Liberation Sans',sans-serif;color:#222;-webkit
 .s:last-child{page-break-after:auto;break-after:auto}
 .wm{position:absolute;left:0;right:0;top:250px;text-align:center;font:italic 900 230px/1 Helvetica,Arial,sans-serif;color:rgba(255,255,255,.28);letter-spacing:-4px;white-space:nowrap;transform:skewX(-8deg)}
 .sub{position:absolute;left:24px;top:14px;font-size:15px;color:#333}
-.bar{position:absolute;left:24px;top:36px;height:40px;border-radius:12px;background:${C};color:#fff;font:italic 30px/40px Helvetica,Arial,sans-serif;padding:0 8px;text-transform:uppercase;white-space:nowrap;overflow:hidden}
+.bar{position:absolute;left:24px;top:36px;min-height:40px;box-sizing:border-box;display:flex;align-items:center;border-radius:12px;background:${C};color:#fff;font:italic 30px/1.15 Helvetica,Arial,sans-serif;padding:6px 18px;text-transform:uppercase;box-shadow:0 3px 10px rgba(0,0,0,.25)}
 .hero{position:absolute;left:24px;top:86px;width:1232px;height:600px;overflow:hidden}.hero img{width:100%;height:100%;object-fit:cover}
 .full{position:absolute;left:0;top:0;width:1280px;height:720px;object-fit:contain;background:#fff}
 .yt{position:absolute;left:20px;top:20px}.yt svg{width:68px;height:48px}
@@ -256,7 +265,7 @@ body{font-family:Helvetica,Arial,'Liberation Sans',sans-serif;color:#222;-webkit
 .pn{font:italic 19px/1.2 Helvetica,Arial,sans-serif;color:#333;margin-top:6px}.pr{font-style:italic;font-size:11px;color:#555;margin-bottom:4px}
 .pd{max-height:330px;overflow:hidden;color:#333}.pd p{margin:0 0 4px}.red{color:#D23A2A;font-weight:bold;margin-top:8px}
 @media screen{body{zoom:var(--z,1);background:#888}.s{margin-bottom:10px}}`;
-    return `<!DOCTYPE html><html lang="sk"><head><meta charset="utf-8"><title>${esc(p.title || 'Prezentácia')}</title><style>${css}</style></head><body>${pages.map((x) => `<div class="s"><div class="wm">${wm}</div>${x}</div>`).join('')}</body></html>`;
+    return `<!DOCTYPE html><html lang="sk"><head><meta charset="utf-8"><title>${esc(p.title || 'Prezentácia')}</title><style>${css}</style></head><body>${pages.map((x) => `<div class="s"><div class="wm">${wm}</div>${shiftPage(x)}</div>`).join('')}</body></html>`;
   }
   // starting board from the automatic layout: n photos → tiles in cols × 2 cells (5 = older boards, 7 = new)
   function autoBoard(photos, cols) {
