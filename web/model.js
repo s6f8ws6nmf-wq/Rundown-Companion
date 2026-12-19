@@ -239,6 +239,7 @@
     p.props = arr(x.props).filter((r) => r && typeof r === 'object').map((r) => ({ id: S(r.id, 64) || rid('k'), name: S(r.name, 300), qty: S(String(r.qty == null ? '' : r.qty), 20),
       block: S(r.block, 64), who: S(r.who, 200), note: S(r.note, 1000), done: !!r.done, m: Number(r.m) || 0 }));
     if (x.nextcloud) p.nextcloud = { url: S(x.nextcloud.url, 500), password: S(x.nextcloud.password, 200), dir: S(x.nextcloud.dir, 500) };
+    p.ignored = arr(x.ignored).filter((i) => i && typeof i === 'object' && typeof i.t === 'string' && i.t.trim()).slice(0, 300).map((i) => ({ t: S(i.t, 400), b: S(i.b, 64), m: Number(i.m) || 0 }));      // nálezy kontroly, ktoré používateľ nechce vidieť
     const l = x.lists || {};
     p.lists = { cameras: l.cameras ? strs(l.cameras) : DEFAULT_LISTS.cameras.slice(), sound: l.sound ? strs(l.sound) : DEFAULT_LISTS.sound.slice(), locations: strs(l.locations) };
     p.days = arr(x.days).map((d) => d && ({ id: S(d.id, 64) || rid('d'), label: S(d.label, 60), title: S(d.title, 300), date: S(d.date, 10), m: Number(d.m) || 0,
@@ -378,6 +379,7 @@
     { const pm = new Map((out.props || []).map((r) => [r.id, r])); for (const r of other.props || []) { const o = pm.get(r.id); if (!o) (out.props = out.props || []).push(JSON.parse(JSON.stringify(r))); else if ((r.m || 0) > (o.m || 0)) Object.assign(o, JSON.parse(JSON.stringify(r))); } }
     // characters and lists: union (a person added on the other device must not vanish – scenes keep their ids)
     { const ids = new Set(out.people.map((q) => q.id)); other.people.forEach((q, i) => { if (!ids.has(q.id) && !gone[q.id]) { out.people.splice(Math.min(i, out.people.length), 0, JSON.parse(JSON.stringify(q))); ids.add(q.id); } }); }
+    { const have = new Set((out.ignored || []).map((i) => i.t + '|' + i.b)); for (const i of other.ignored || []) if (!have.has(i.t + '|' + i.b)) (out.ignored = out.ignored || []).push(Object.assign({}, i)); }
     if (other.lists && out.lists) for (const k of ['cameras', 'sound', 'locations']) for (const v of other.lists[k] || []) if (out.lists[k] && !out.lists[k].includes(v)) out.lists[k].push(v);
     if (other.dispo && (!out.dispo || (other.dispo.m || 0) > (out.dispo.m || 0))) out.dispo = JSON.parse(JSON.stringify(other.dispo));
     out.days = out.days.filter((d) => !gone[d.id]); for (const d of out.days) d.blocks = d.blocks.filter((b) => !gone[b.id]);

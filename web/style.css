@@ -1214,3 +1214,5 @@ body.dragcard .ldrop{border-color:var(--acc)}
 .phcell:hover .phmg{display:flex}
 .phcell .phmg:hover{background:#3B6BD6}
 .phcell .phmg svg{width:13px;height:13px}
+.issue .ignchk{display:flex;align-items:center;gap:5px;font-size:12px;color:var(--mut,#667);white-space:nowrap;align-self:flex-start;cursor:pointer}
+.issue.ign{opacity:.5}

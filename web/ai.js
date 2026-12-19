@@ -54,7 +54,7 @@ PRAVIDLÁ FORMÁTU
   const DEFAULT_MODEL = 'llama-3.3-70b-versatile';
   const SYS = `Si skúsený produkčný a dramaturg reality TV. Kontroluješ scenár (slovenčina) a hľadáš:
 - nezmysly, logické chyby, veci, ktoré sa bijú (ten istý človek na dvoch miestach naraz, postava, ktorá neúčinkuje, ale vystupuje; scéna po tom, čo sa už niečo uzavrelo; časová postupnosť),
-- delenie štábu: či sa štáby spoja, či štáb A a B nepoužívajú tú istú kameru/zvuk alebo človeka (NEHLÁS, že pri delení štábu nie je napísané, kto je v ktorom štábe – to sa nevyžaduje),
+- delenie štábu: kto je v ktorom štábe, či sa štáby spoja, či štáb A a B nepoužívajú tú istú kameru/zvuk alebo človeka,
 - chýbajúcu techniku, lokáciu, nejasné ciele, rozpory medzi témou/riešením a scénami, opakovanie,
 - faktické tvrdenia, ktoré treba overiť.
 Odpovedz IBA JSON objektom: {"issues":[{"id":"id scény z {…} alebo prázdne","level":"error|warn|info","msg":"krátko po slovensky, čo je zle a ako to opraviť"}]}. Ak je všetko v poriadku, vráť {"issues":[]}. Maximálne 25 položiek, najdôležitejšie prvé.`;
@@ -82,9 +82,7 @@ Odpovedz IBA JSON objektom: {"issues":[{"id":"id scény z {…} alebo prázdne",
         if (e.tooLong && size > 2500) { size = Math.floor(size / 2); parts = parts.slice(0, i).concat(pack(parts.slice(i))); i--; continue; }
         throw e;
       }
-      // obsadenie štábov (kto je v ktorom štábe) sa nevyžaduje – takéto hlásenia AI zahodí aj tak, keby ich model vrátil
-      const noCrewWho = (m) => /(štáb|štáby|štábe|štábov)/i.test(m) && /(nie je|nie sú|chýba|chýbajú|neuvedené|nejasné|nejasn)/i.test(m) && /(kto je|kto patrí|kto je v|kto v|zloženie|obsaden|priraden|ktorý (člen|človek)|ľudia|členov)/i.test(m);
-      for (const x of out.issues || []) if (x && x.msg && !noCrewWho(String(x.msg))) issues.push(x);
+      for (const x of out.issues || []) if (x && x.msg) issues.push(x);
     }
     const ids = new Map(); for (const d of p.days) for (const b of d.blocks) ids.set(b.id, { d, b });
     return issues.slice(0, 40).map((x) => {

@@ -4941,12 +4941,29 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       return;
     }
     const list = h('div', { class: 'issues' });
+    // Ignorované nálezy (pre tento scenár): zaškrtnutý nález sa pri ďalšej kontrole neukáže; zhoda podľa podobného znenia (AI formuluje vždy trochu inak)
+    const igWords = (t) => new Set(String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(/[^a-z0-9]+/).filter((w) => w.length >= 4));
+    const igSim = (a, b) => { const A = igWords(a), B = igWords(b); if (!A.size || !B.size) return 0; let n = 0; for (const w of A) if (B.has(w)) n++; return n / (A.size + B.size - n); };
+    const igFind = (c) => (doc.ignored || []).findIndex((x) => igSim(x.t, c.msg) >= (x.b && x.b === c.block ? 0.4 : 0.6));
+    let showIg = false, cur = [];
     const draw = (items) => {
-      list.innerHTML = '';
-      if (!items.length) list.append(h('p', {}, 'Bez nálezov.'));
-      for (const c of items) list.append(h('div', { class: 'issue', onclick: () => { closeDialog(); if (c.block) go(c.day, c.block); else if (c.day) go(c.day); } },
-        h('span', { class: 'lv ' + c.level }, c.level === 'error' ? 'CHYBA' : c.level === 'warn' ? 'POZOR' : 'INFO'),
-        h('div', {}, h('div', {}, c.msg), h('div', { class: 'w' }, c.where || ''), c.src ? h('span', { class: 'src' }, c.src) : null)));
+      cur = items; list.innerHTML = '';
+      const shown = items.filter((c) => showIg || igFind(c) < 0), nIg = items.length - items.filter((c) => igFind(c) < 0).length;
+      if (!shown.length) list.append(h('p', {}, items.length ? 'Bez nových nálezov.' : 'Bez nálezov.'));
+      for (const c of shown) {
+        const ig = igFind(c) >= 0;
+        const box = h('input', { type: 'checkbox', checked: ig, onchange: () => {
+          if (box.checked) { if (igFind(c) < 0) (doc.ignored = doc.ignored || []).push({ t: String(c.msg).slice(0, 400), b: c.block || '', m: Date.now() }); toast('Tento nález sa pri ďalšej kontrole tohto scenára nezobrazí.'); }
+          else { while (igFind(c) >= 0) doc.ignored.splice(igFind(c), 1); }
+          commit(doc); row.classList.toggle('ign', box.checked);
+        } });
+        const row = h('div', { class: 'issue' + (ig ? ' ign' : ''), onclick: () => { closeDialog(); if (c.block) go(c.day, c.block); else if (c.day) go(c.day); } },
+          h('span', { class: 'lv ' + c.level }, c.level === 'error' ? 'CHYBA' : c.level === 'warn' ? 'POZOR' : 'INFO'),
+          h('div', { style: 'flex:1' }, h('div', {}, c.msg), h('div', { class: 'w' }, c.where || ''), c.src ? h('span', { class: 'src' }, c.src) : null),
+          h('label', { class: 'ignchk', title: 'Pri ďalšej kontrole tohto scenára sa tento nález nezobrazí', onclick: (e) => e.stopPropagation() }, box, ' Ignorovať'));
+        list.append(row);
+      }
+      if (nIg) list.append(h('p', { class: 'note-s', style: 'margin-top:8px' }, `Ignorované nálezy: ${nIg} · `, h('a', { href: '#', onclick: (e) => { e.preventDefault(); showIg = !showIg; draw(cur); } }, showIg ? 'skryť' : 'zobraziť')));
     };
     const local = RD.checks(doc);
     draw(local);
