@@ -59,9 +59,10 @@
   // gallery as a 5 × 2 board: tiles can span cells, be empty (omitted) or hold text; wide gaps between tiles
   const GAP = 16;
   function tileRect(t, w, h, gn) {
-    if (gn) {     // plátno 16 × 16: bunky bez medzier, medzera sa odpočíta iba pri susedných okrajoch
-      const cw = w / 16, ch = h / 16, g = GAP / 2, x1 = t.c * cw + (t.c > 0 ? g : 0), x2 = (t.c + t.w) * cw - (t.c + t.w < 16 ? g : 0), y1 = t.r * ch + (t.r > 0 ? g : 0), y2 = (t.r + t.h) * ch - (t.r + t.h < 16 ? g : 0);
-      return { x: x1, y: y1, w: x2 - x1, h: y2 - y1 };
+    if (gn) {     // plátno 16 × 16 ŠTVORCOV: štvorcové plátno vysoké ako galéria, vodorovne vycentrované; medzera iba pri susedných okrajoch
+      const cs = h / 16, ox = (w - h) / 2, g = GAP / 2;
+      const x1 = t.c * cs + (t.c > 0 ? g : 0), x2 = (t.c + t.w) * cs - (t.c + t.w < 16 ? g : 0), y1 = t.r * cs + (t.r > 0 ? g : 0), y2 = (t.r + t.h) * cs - (t.r + t.h < 16 ? g : 0);
+      return { x: ox + x1, y: y1, w: x2 - x1, h: y2 - y1 };
     }
     const cw = (w - GAP * 4) / 5, ch = (h - GAP) / 2;
     return { x: t.c * (cw + GAP), y: t.r * (ch + GAP), w: t.w * cw + (t.w - 1) * GAP, h: t.h * ch + (t.h - 1) * GAP };

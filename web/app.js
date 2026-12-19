@@ -1414,12 +1414,12 @@
     const drawBoard = () => {
       ensureBoard();
       photos.innerHTML = '';
-      const BW = 620, k0 = BW / 1232, R = window.RDPres, g = R.GAP * k0;
-      const box = h('div', { style: `position:relative;width:${BW}px;height:${Math.round(616 * k0)}px` });
-      const rectOf = (t) => { const r = R.tileRect(t, 1232, 616, sl.gn); return { x: r.x * k0, y: r.y * k0, w: r.w * k0, h: r.h * k0 }; };
+      const SQ = !!sl.gn, BW = 620, k0 = SQ ? 480 / 616 : BW / 1232, R = window.RDPres, g = R.GAP * k0;       // plátno 16 × 16 štvorcov = štvorec 480 × 480 px
+      const box = h('div', { style: SQ ? 'position:relative;width:480px;height:480px' : `position:relative;width:${BW}px;height:${Math.round(616 * k0)}px` });
+      const rectOf = (t) => { const r = SQ ? R.tileRect(t, 616, 616, sl.gn) : R.tileRect(t, 1232, 616); return { x: r.x * k0, y: r.y * k0, w: r.w * k0, h: r.h * k0 }; };
       let dragT = null;
       if (sl.gn) {      // plátno 16 × 16: ťahaním myšou označíte políčka, potom pridáte fotku alebo text
-        const cvw = 1232 * k0 / 16, cvh = 616 * k0 / 16, taken = covered(null);
+        const cvw = 480 / 16, cvh = 480 / 16, taken = covered(null);
         const cells = [];
         for (let r = 0; r < 16; r++) for (let c = 0; c < 16; c++) {
           const e = h('div', { class: 'phempty', style: `position:absolute;left:${c * cvw}px;top:${r * cvh}px;width:${cvw}px;height:${cvh}px;border:1px solid #d5d8e2;box-sizing:border-box;background:#f4f5f8;cursor:crosshair;touch-action:none` });
@@ -1429,14 +1429,14 @@
         let a0 = null, a1 = null;
         const rectOfSel = () => { const c = Math.min(a0.c, a1.c), r = Math.min(a0.r, a1.r); return { c, r, w: Math.abs(a0.c - a1.c) + 1, h: Math.abs(a0.r - a1.r) + 1 }; };
         const showSel = () => { const q = rectOfSel(); sel.style.cssText += `;display:block;left:${q.c * cvw}px;top:${q.r * cvh}px;width:${q.w * cvw}px;height:${q.h * cvh}px`; sel.style.borderColor = fits(null, q.c, q.r, q.w, q.h) ? '#3B6BD6' : '#d33'; };
-        const cellAt = (e) => { const b = box.getBoundingClientRect(), k = 1232 * k0 / b.width; return { c: Math.max(0, Math.min(15, Math.floor((e.clientX - b.left) * k / cvw))), r: Math.max(0, Math.min(15, Math.floor((e.clientY - b.top) * k / cvh))) }; };
+        const cellAt = (e) => { const b = box.getBoundingClientRect(); return { c: Math.max(0, Math.min(15, Math.floor((e.clientX - b.left) * (480 / b.width) / cvw))), r: Math.max(0, Math.min(15, Math.floor((e.clientY - b.top) * (480 / b.height) / cvh))) }; };
         box.addEventListener('pointerdown', (e) => { if (!e.target.classList || !e.target.classList.contains('phempty')) return; e.preventDefault(); box.setPointerCapture(e.pointerId); a0 = a1 = cellAt(e); showSel(); });
         box.addEventListener('pointermove', (e) => { if (!a0) return; a1 = cellAt(e); showSel(); });
         box.addEventListener('pointerup', (e) => {
           if (!a0) return; a1 = cellAt(e); const q = rectOfSel(); a0 = null; sel.style.display = 'none';
           if (!fits(null, q.c, q.r, q.w, q.h)) { toast('V označenej oblasti už je fotka – označte voľné políčka.'); return; }
           menu(e, [
-            { label: `Pridať fotku (${q.w} × ${q.h} políčok)…`, fn: () => { pendCell = q; pick.click(); } },
+            { label: `Pridať fotku (${q.w} × ${q.h} štvorcov)…`, fn: () => { pendCell = q; pick.click(); } },
             ...((ncUserMode() || doc.nextcloud.url) ? [{ label: 'Z cloudu…', fn: () => openNextcloud({ name: 'Prezentacia', onPhotos: (l) => addToBoard(l, q) }) }] : []),
             { label: 'Pridať text', fn: () => { const t = { id: RD.rid('g'), c: q.c, r: q.r, w: q.w, h: q.h, t: 'text', m: null, text: '' }; sl.grid.push(t); editText(t); } }]);
         });
@@ -1474,8 +1474,8 @@
         cellEl.addEventListener('drop', (e) => { if (!dragT || dragT === t) return; e.preventDefault(); e.stopPropagation(); for (const key of ['t', 'm', 'text']) { const x = dragT[key]; dragT[key] = t[key]; t[key] = x; } dragT = null; syncPh(); pcommit(); drawPh(); });
         box.append(cellEl);
       }
-      photos.append(box, h('p', { class: 'note-s', style: 'margin:4px 0 0' }, sl.gn ? 'Plátno 16 × 16: ťahaním myšou označte, na koľko políčok má byť fotka (alebo text), potom ju pridajte. Kliknutím na fotku ju orežete, zmeníte na text alebo vyprázdnite.' : 'Až 5 × 2 políčka. Kliknutím na políčko ho orežete, spojíte s ďalším, zmeníte na text alebo vyprázdnite; prázdne políčko doplníte kliknutím. Medzi fotkami je v PDF voľný odstup.'),
-        sl.gn ? null : h('button', { class: 'sadd', style: 'margin-top:6px', title: 'Premení rozloženie 5 × 2 na plátno 16 × 16 (fotky ostanú na rovnakom mieste, potom ich môžete zmenšiť a doplniť)', onclick: () => { sl.grid = sl.grid.map((t) => Object.assign(t, { c: Math.round(t.c * 16 / 5), w: Math.max(1, Math.round((t.c + t.w) * 16 / 5) - Math.round(t.c * 16 / 5)), r: t.r * 8, h: t.h * 8 })); sl.gn = [16, 16]; pcommit(); drawPh(); } }, ico('tidy', 'Plátno 16 × 16')));
+      photos.append(box, h('p', { class: 'note-s', style: 'margin:4px 0 0' }, sl.gn ? 'Plátno 16 × 16 štvorcov: ťahaním myšou označte, na koľko štvorcov má byť fotka (alebo text), potom ju pridajte. Kliknutím na fotku ju orežete, zmeníte na text alebo vyprázdnite.' : 'Až 5 × 2 políčka. Kliknutím na políčko ho orežete, spojíte s ďalším, zmeníte na text alebo vyprázdnite; prázdne políčko doplníte kliknutím. Medzi fotkami je v PDF voľný odstup.'),
+        sl.gn ? null : h('button', { class: 'sadd', style: 'margin-top:6px', title: 'Fotky sa znova rozložia na štvorcové plátno 16 × 16 (pôvodné rozloženie sa zahodí, vrátiť sa dá ⌘Z)', onclick: () => { const list = sl.grid.filter((t) => t.t === 'photo' && t.m).map((t) => t.m); sl.gn = [16, 16]; sl.grid = []; addToBoard(list, null); } }, ico('tidy', 'Plátno 16 × 16')));
       icons(photos);
     };
     // layout of the photos on the slide: drag one onto another to swap places, click to crop (position + zoom in its frame)

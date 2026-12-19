@@ -1,10 +1,10 @@
 {
-  "version": "1.5.48",
-  "notes": "Fotogaléria v prezentácii = plátno 16 × 16 (ťahaním označíte, na koľko políčok má byť fotka, potom ju pridáte), viditeľné tlačidlo Orezať pri fotkách v prezentácii.",
+  "version": "1.5.49",
+  "notes": "Fotogaléria v prezentácii: štvorcové plátno 16 × 16 štvorcov (ťahaním označíte oblasť, vložíte fotku alebo text), fotku možno orezať.",
   "ios": {
-    "version": "1.5.48",
-    "build": 162,
+    "version": "1.5.49",
+    "build": 163,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Fotogaléria v prezentácii = plátno 16 × 16 (ťahaním označíte, na koľko políčok má byť fotka, potom ju pridáte), viditeľné tlačidlo Orezať pri fotkách v prezentácii."
+    "notes": "Fotogaléria v prezentácii: štvorcové plátno 16 × 16 štvorcov (ťahaním označíte oblasť, vložíte fotku alebo text), fotku možno orezať."
   }
 }
