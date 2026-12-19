@@ -1782,7 +1782,7 @@
     if (sl.kind === 'map') {
       // snímka Mapa: veľká mapa s adresou (bod alebo nakreslená trasa) + malý náhľad štátu a text
       const prev = h('div', { class: 'cphotos' });
-      const country = (m) => { try { const lat = m.lat, lon = m.lon, cc = window.RDMaps.countryOf(lat, lon); sl.map2 = cc ? window.RDMaps.render(cc, lat, lon, 640) : ''; } catch (_) { sl.map2 = ''; } };
+      const country = (m) => { try { const lat = m.lat, lon = m.lon, cc = window.RDMaps.countryOf(lat, lon); sl.map2 = cc ? window.RDMaps.render(cc, lat, lon, 640, RDPres.mapFill(doc)) : ''; } catch (_) { sl.map2 = ''; } };
       const draw = () => {
         prev.innerHTML = '';
         if (sl.mp) prev.append(h('div', { class: 'cph', style: 'width:260px;height:160px' }, h('img', { src: sl.mp.img, alt: '' }), h('button', { class: 'ib', title: 'Odstrániť mapu', onclick: () => { delete sl.mp; sl.map2 = ''; pcommit(); draw(); } }, ico('x'))));
@@ -1835,7 +1835,7 @@
           const g = await RDDisp.locate(a); if (!g) throw new Error('Adresu sa nepodarilo nájsť.');
           const cc = window.RDMaps.countryOf(g.lat, g.lon);
           if (!cc) { sl.map2 = ''; pcommit(); drawMap(); if (!quiet) toast('Mapa štátu je zatiaľ iba pre Slovensko a Česko – adresa je mimo nich.'); return; }
-          sl.map2 = window.RDMaps.render(cc, g.lat, g.lon, 640); pcommit(); drawMap(); if (!quiet) toast('Mapa štátu (' + window.RDMaps.NAMES[cc] + ') je vložená.');
+          sl.map2 = window.RDMaps.render(cc, g.lat, g.lon, 640, RDPres.mapFill(doc)); pcommit(); drawMap(); if (!quiet) toast('Mapa štátu (' + window.RDMaps.NAMES[cc] + ') je vložená.');
         } catch (e) { if (!quiet) toast('Mapa štátu sa nepodarila: ' + e.message); }
       }
       async function makeMap() {
@@ -5126,6 +5126,16 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
         const a = h('a', { class: 'play onph', href: v.url, title: (v.title ? v.title + ' – ' : '') + v.url, onclick: (e) => { e.stopPropagation(); openLink(e); } }, playSvg());
         ph.append(a); icons(a);
       };
+      // mapka postavy (napr. bydlisko, miesto stretnutia): zobrazí sa v prezentácii na fotke postavy
+      const mapRow = h('div', { class: 'mbtns', style: 'margin-top:4px;display:flex;gap:8px;align-items:center' });
+      const drawMapRow = () => {
+        mapRow.innerHTML = '';
+        if (q.map && q.map.img) mapRow.append(h('img', { src: q.map.img, title: q.map.addr || 'Mapa', style: 'width:72px;height:44px;object-fit:cover;border-radius:6px;cursor:pointer', onclick: () => openMap() }));
+        mapRow.append(h('button', { onclick: () => openMap() }, ico('pin', q.map && q.map.img ? 'Upraviť mapu' : 'Mapa')));
+        icons(mapRow);
+      };
+      const openMap = () => mapPicker(q.map, (m) => { if (m) q.map = m; else delete q.map; ch(); drawMapRow(); });
+      drawMapRow();
       drawVids(); drawBadge();
       (q.host ? hostGrid : grid).append(h('div', { class: 'person' + (q.absent ? ' abs' : '') + (q.host ? ' host' : ''), 'data-id': q.id }, ph,
         h('div', { class: 'nm' }, h('input', { class: 'n', value: q.name, placeholder: 'MENO', oninput: (e) => { q.name = e.target.value; commit(doc); if (q.host) saveHostsSoon(); pplDirSoon(q); } }),
@@ -5136,7 +5146,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
           h('input', { value: q.story, placeholder: 'Poznámka', style: 'color:#B01C1C;font-weight:bold', oninput: (e) => { q.story = e.target.value; ch(); } }),
           h('div', { class: 'hear' }, h('div', { class: 'lab' }, 'Potrebujeme počuť'),
             rt(q.hear || '<ul><li><br></li></ul>', (v) => { q.hear = v; ch(); }, 'otázky – odrážky')),
-          vids,
+          vids, mapRow,
           h('label', { class: 'chk', title: 'Moderátor sa zapamätá aj s fotkou a objaví sa v každom novom scenári tejto relácie' }, h('input', { type: 'checkbox', checked: q.host, onchange: (e) => { q.host = e.target.checked; commit(doc); saveHosts(); renderMain(); toast(q.host ? `${q.name || 'Moderátor'} sa objaví v každom novom scenári relácie ${doc.show}.` : 'Už sa nebude pridávať do nových scenárov.'); } }), 'Automaticky v každom novom scenári'),
           pplDirChk(q),
           h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: q.absent, onchange: (e) => { q.absent = e.target.checked; commit(doc); renderMain(); } }), 'NEÚČINKUJE'),

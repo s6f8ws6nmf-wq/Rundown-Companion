@@ -138,6 +138,13 @@
     return out.replace(/^(<div><br><\/div>)+|(<div><br><\/div>)+$/g, '');
   }
 
+  // mapka (bod alebo trasa): {lat, lon, zoom, addr, img (data URL), route?}
+  function normMapObj(m) {
+    if (!m || typeof m.img !== 'string' || !/^data:image\//.test(m.img) || m.img.length > 900000) return undefined;
+    const o = { lat: Number(m.lat) || 0, lon: Number(m.lon) || 0, zoom: Math.max(3, Math.min(18, Number(m.zoom) || 16)), addr: S(m.addr, 300), img: m.img };
+    if (m.route && Array.isArray(m.route.way)) { const pts = (v, n) => arr(v).filter((q) => Array.isArray(q) && isFinite(q[0]) && isFinite(q[1])).slice(0, n).map((q) => [Math.round(q[0] * 1e5) / 1e5, Math.round(q[1] * 1e5) / 1e5]); const way = pts(m.route.way, 25); if (way.length) o.route = { way, path: pts(m.route.path, 1500), road: !!m.route.road }; }
+    return o;
+  }
   // ---------- normalize (anything read from disk / paste / other app) ----------
   function normMedia(x) {
     if (!x || typeof x !== 'object') return null;
@@ -240,7 +247,7 @@
     if (x.place) p.place = { title: (S(x.place.title, 120) || '').replace(/^KDE SME$/i, '') || 'DOPLŇUJÚCE INFORMÁCIE', text: S(x.place.text), photos: arr(x.place.photos).map(normMedia).filter(Boolean) };
     p.people = arr(x.people).filter((q) => q && typeof q === 'object').map((q) => ({ id: S(q.id) || rid('p'), name: S(q.name, 80), age: S(String(q.age == null ? '' : q.age), 10),
       role: S(q.role, 120), desc: S(q.desc), story: S(q.story, 400), hear: S(q.hear), photo: typeof q.photo === 'string' ? q.photo : '', absent: !!q.absent,
-      host: !!q.host, minor: !!q.minor, videos: arr(q.videos).map(normMedia).filter(Boolean).map((v) => Object.assign(v, { kind: 'video' })) }));
+      host: !!q.host, minor: !!q.minor, map: normMapObj(q.map), videos: arr(q.videos).map(normMedia).filter(Boolean).map((v) => Object.assign(v, { kind: 'video' })) }));
     if (x.dispo) p.dispo = normDispo(x.dispo);
     p.props = arr(x.props).filter((r) => r && typeof r === 'object').map((r) => ({ id: S(r.id, 64) || rid('k'), name: S(r.name, 300), qty: S(String(r.qty == null ? '' : r.qty), 20),
       block: S(r.block, 64), who: S(r.who, 200), note: S(r.note, 1000), done: !!r.done, m: Number(r.m) || 0 }));

@@ -5,14 +5,14 @@
   const inRing = (r, x, y) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { if ((r[i][1] > y) !== (r[j][1] > y) && x < (r[j][0] - r[i][0]) * (y - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) c = !c; } return c; };
   const countryOf = (lat, lon) => { for (const k of Object.keys(G)) if (G[k].some((r) => inRing(r, lon, lat))) return k; return ''; };
   // PNG s priehľadným pozadím: biely obrys štátu s tenkým okrajom a červeným bodom s tieňom na polohe
-  function render(code, lat, lon, W) {
+  function render(code, lat, lon, W, fill) {
     const rings = G[code]; if (!rings) return '';
     let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; const k = Math.cos((rings[0][0][1]) * Math.PI / 180);
     for (const r of rings) for (const [x, y] of r) { x0 = Math.min(x0, x * k); x1 = Math.max(x1, x * k); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
     const pad = 24, w = W || 600, sc = (w - 2 * pad) / (x1 - x0), h = Math.round((y1 - y0) * sc + 2 * pad);
     const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const c = cv.getContext('2d');
     const P = (x, y) => [pad + (x * k - x0) * sc, pad + (y1 - y) * sc];
-    c.save(); c.shadowColor = 'rgba(0,0,0,.28)'; c.shadowBlur = 14; c.shadowOffsetY = 4; c.fillStyle = '#fff';
+    c.save(); c.shadowColor = 'rgba(0,0,0,.28)'; c.shadowBlur = 14; c.shadowOffsetY = 4; { const gr = c.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, (fill && fill[0]) || '#fff'); gr.addColorStop(1, (fill && fill[1]) || '#fff'); c.fillStyle = gr; }
     c.beginPath(); for (const r of rings) { r.forEach(([x, y], i) => { const [px, py] = P(x, y); i ? c.lineTo(px, py) : c.moveTo(px, py); }); c.closePath(); } c.fill(); c.restore();
     c.lineJoin = 'round'; c.lineWidth = 1.6; c.strokeStyle = '#9a9a9a'; c.beginPath(); for (const r of rings) { r.forEach(([x, y], i) => { const [px, py] = P(x, y); i ? c.lineTo(px, py) : c.moveTo(px, py); }); c.closePath(); } c.stroke();
     const [dx, dy] = P(lon, lat);

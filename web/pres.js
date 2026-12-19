@@ -84,9 +84,10 @@
     const out = rs.map((r, i) => `<div class="ph" style="left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px"><img src="${esc(src(ph[i]))}"${fit(ph[i])}>${ph[i] && ph[i].cap ? `<div class="cap">${esc(ph[i].cap)}</div>` : ''}</div>`);
     return `<div class="grid" style="width:${w}px;height:${h}px">${out.join('')}</div>`;
   }
+  const pmap = (q) => (q.map && q.map.img ? `<div class="pmap"><img src="${esc(q.map.img)}"></div>` : '');
   function person(q, w) {
     const vids = (q.videos || []).slice(0, 2).map((v) => `<a class="play" href="${esc(v.url)}">${PLAY}</a>`).join('');
-    const ph = q.photo ? `<img src="${esc(q.photo)}">` : '';
+    const ph = (q.photo ? `<img src="${esc(q.photo)}">` : '') + pmap(q);
     return `<div class="per${q.absent ? ' abs' : ''}" style="width:${w}px"><div class="pph">${ph}${q.absent ? '<span class="x"></span>' : ''}<div class="plays">${vids}</div></div>
       <div class="pn">${esc(q.name)}${q.age ? ` (${esc(q.age)})` : ''}</div>${q.role ? `<div class="pr">${esc(q.role)}</div>` : ''}
       <div class="pd">${rich(q.desc)}</div>${q.story ? `<div class="red">${esc(RD && RD.htmlToText ? RD.htmlToText(q.story) : q.story)}</div>` : ''}${q.absent ? '<div class="red">' + TL('NEBUDE ÚČINKOVAŤ') + '</div>' : ''}</div>`;
@@ -99,7 +100,7 @@
   const wideH = (q) => Math.max(220, 40 + (q.role ? 18 : 0) + nlines(q.desc, 74) * 14.6 + (storyOf(q) ? nlines(storyOf(q), 74) * 14.6 + 8 : 0) + (q.absent ? 22 : 0));
   function personWide(q) {
     const vids = (q.videos || []).slice(0, 2).map((v) => `<a class="play" href="${esc(v.url)}">${PLAY}</a>`).join('');
-    const ph = q.photo ? `<img src="${esc(q.photo)}">` : '';
+    const ph = (q.photo ? `<img src="${esc(q.photo)}">` : '') + pmap(q);
     return `<div class="perw${q.absent ? ' abs' : ''}"><div class="pph">${ph}${q.absent ? '<span class="x"></span>' : ''}<div class="plays">${vids}</div></div>
       <div class="pwt"><div class="pn">${esc(q.name)}${q.age ? ` (${esc(q.age)})` : ''}</div>${q.role ? `<div class="pr">${esc(q.role)}</div>` : ''}<div class="pd">${rich(q.desc)}</div>${q.story ? `<div class="red">${esc(storyOf(q))}</div>` : ''}${q.absent ? '<div class="red">' + TL('NEBUDE ÚČINKOVAŤ') + '</div>' : ''}</div></div>`;
   }
@@ -271,6 +272,7 @@ body{font-family:Helvetica,Arial,'Liberation Sans',sans-serif;color:#222;-webkit
 .perw{display:flex;gap:14px;font-size:11px;line-height:1.38}.perw .pph{flex:none;width:170px;height:220px}.pwt{flex:1;min-width:0}.pwt .pn{margin-top:0}.perw .pd{max-height:none;overflow:visible}
 .per{font-size:10.5px;line-height:1.38}.pph{position:relative;height:200px;overflow:hidden;background:#c4c7cd}.pph img{width:100%;height:100%;object-fit:cover;display:block}
 .abs .pph img{filter:grayscale(1)}.x{position:absolute;inset:0;background:linear-gradient(45deg,transparent 47%,rgba(229,57,53,.85) 47%,rgba(229,57,53,.85) 53%,transparent 53%),linear-gradient(-45deg,transparent 47%,rgba(229,57,53,.85) 47%,rgba(229,57,53,.85) 53%,transparent 53%)}
+.pmap{position:absolute;right:8px;bottom:8px;width:44%;background:${C};border-radius:9px;padding:3px;box-shadow:0 2px 7px rgba(0,0,0,.4)}.pph .pmap img{width:100%;height:56px;border-radius:6px;object-fit:cover}.perw .pmap{width:90px}.perw .pph .pmap img{height:60px}
 .plays{position:absolute;left:8px;bottom:8px;display:flex;gap:4px}.play svg{display:block}
 .pn{font:italic 19px/1.2 Helvetica,Arial,sans-serif;color:#333;margin-top:6px}.pr{font-style:italic;font-size:11px;color:#555;margin-bottom:4px}
 .pd{max-height:330px;overflow:hidden;color:#333}.pd p{margin:0 0 4px}.red{color:#D23A2A;font-weight:bold;margin-top:8px}
@@ -304,5 +306,7 @@ body{font-family:Helvetica,Arial,'Liberation Sans',sans-serif;color:#222;-webkit
     }
     return out;
   }
-  return { bgOf, html, defaults, autoBoardSide, reviewsHtml, reviewsFit, KINDS, VENUE_DEF, layout, slots, autoBoard, tileRect, GAP };
+  // výplň mapy štátu: jemný prechod od bielej k odtieňu spodku pozadia prezentácie
+  const mapFill = (p) => { const C = col(p), b = mixTo('#d3d6dc', mixW(/^#[0-9a-f]{6}$/i.test(C || '') ? C : '#3B4D6B', 0.45), 0.14); return ['#ffffff', mixTo(b, '#ffffff', 0.35)]; };
+  return { bgOf, mapFill, html, defaults, autoBoardSide, reviewsHtml, reviewsFit, KINDS, VENUE_DEF, layout, slots, autoBoard, tileRect, GAP };
 });
