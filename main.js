@@ -684,6 +684,24 @@ ipcMain.handle('rd:openUrl', (e, { url }) => {
   if (/^(https?|mailto):/i.test(url)) shell.openExternal(url);
   else if (/^file:\/\//i.test(url)) { let f = ''; try { f = fileURLToPath(url); } catch (_) { f = decodeURIComponent(url.replace(/^file:\/\//i, '')); } if (fs.existsSync(f)) shell.openPath(f); }
 });
+// e-mail štábu: PDF sa uloží do dočasného súboru; na Macu sa pokúsi vytvoriť správu v Mail.app aj s prílohou (Bcc), inak mailto + ukáže súbor
+ipcMain.handle('rd:mailCompose', async (e, { to, subject, body, base64, name }) => {
+  const list = (to || []).filter((x) => /^[^\s@,;<>]+@[^\s@,;<>]+$/.test(String(x)));
+  if (!list.length) throw new Error('Žiadny platný e-mail.');
+  let file = '';
+  if (base64) { const dirT = fs.mkdtempSync(path.join(os.tmpdir(), 'rdmail-')); file = path.join(dirT, String(name || 'Dispozicie.pdf').replace(/[\\/:*?"<>|]/g, '_')); fs.writeFileSync(file, Buffer.from(base64, 'base64')); }
+  if (process.platform === 'darwin') {
+    const script = 'on run argv\n set subj to item 1 of argv\n set bod to item 2 of argv\n set fp to item 3 of argv\n tell application "Mail"\n set m to make new outgoing message with properties {subject:subj, content:bod, visible:true}\n tell m\n repeat with i from 4 to (count of argv)\n make new bcc recipient at end of bcc recipients with properties {address:(item i of argv)}\n end repeat\n if fp is not "" then make new attachment with properties {file name:(POSIX file fp)} at after the last paragraph of content\n end tell\n activate\n end tell\nend run';
+    try {
+      await new Promise((ok, no) => require('child_process').execFile('osascript', ['-e', script, String(subject || ''), String(body || ''), file].concat(list), { timeout: 60000 }, (er, so, se) => er ? no(new Error(String(se || er.message).slice(0, 300))) : ok()));
+      return { how: 'mail', file };
+    } catch (er) { log.error('mail', 'osascript: ' + er.message); }
+  }
+  const url = 'mailto:?bcc=' + list.map(encodeURIComponent).join(',') + '&subject=' + encodeURIComponent(subject || '') + '&body=' + encodeURIComponent(body || '');
+  await shell.openExternal(url);
+  if (file) shell.showItemInFolder(file);
+  return { how: 'mailto', file };
+});
 ipcMain.handle('rd:prefGet', (e, { key: k }) => { const v = (prefs.web || {})[k]; if (v && typeof v === 'object' && typeof v.key === 'string' && v.key.startsWith('k:')) return Object.assign({}, v, { key: dec(v.key) }); return v == null ? null : v; });
 ipcMain.handle('rd:prefSet', (e, { key: k, value }) => { prefs.web = prefs.web || {}; const v = value && typeof value === 'object' && typeof value.key === 'string' && value.key ? Object.assign({}, value, { key: enc(value.key) }) : value; prefs.web[k] = v; savePrefs(); if (k === 'theme') applyNativeTheme(); if (k === 'ncSync' || k === 'nc') getSync().now(); });
 function applyNativeTheme() { const t = (prefs.web || {}).theme; nativeTheme.themeSource = t === 'light' || t === 'dark' ? t : 'system'; }

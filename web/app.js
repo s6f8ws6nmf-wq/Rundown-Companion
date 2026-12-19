@@ -347,6 +347,7 @@
       box.append(h('button', { class: 'sv' + (view === 'cdir' || view === 'talent' ? ' on' : ''), title: 'Prihlášky z webu a z Excelu na jednom mieste – kliknutím sa zoznam hneď aktualizuje zo stránky', onclick: () => { cdirAuto = true; go('cdir'); } }, ico('import', 'Prihlášky'), (() => { const n = cdir ? cdir.contacts.filter((c) => c.fresh).length : 0; return n ? h('span', { class: 'tl-new', style: 'margin-left:auto' }, String(n)) : ''; })()));
       if (!cdir) cdirLoad().then(() => renderSide()).catch(() => {});
       box.append(h('button', { class: 'sv' + (view === 'presbrowser' ? ' on' : ''), title: 'Prehliadač prezentácií – podľa knižníc, oddelený od scenárov; otvoriť, zaradiť, importovať PDF', onclick: openPresBrowser }, ico('list', 'Prehliadač prezentácií')));
+      box.append(h('button', { class: 'sv', title: 'Adresár postáv relácie – fotka, popis, videá; moderátori s voľbou „v každom novom scenári“', onclick: () => openDir('people') }, ico('arcppl', 'Adresár postáv')));
       box.append(h('div', { class: 'ssep' }));
       box.append(h('button', { class: 'sv', title: 'Nový podnik: založí prezentáciu aj začiatok scenára', onclick: newPresentation }, ico('plus', 'Nová prezentácia')));
       if (!noScen) {
@@ -395,6 +396,7 @@
       box.append(h('button', { class: 'sv' + (view === 'head' ? ' on' : ''), onclick: () => go('head') }, ico('doc', 'Úvod a hlavička')));
       box.append(h('button', { class: 'sv' + (view === 'people' ? ' on' : ''), onclick: () => go('people') }, ico('user', `Postavy (${doc.people.length})`)));
       box.append(h('button', { class: 'sv' + (view === 'all' ? ' on' : ''), title: 'Celý otvorený scenár – všetky dni za sebou v jednom rolovaní', onclick: () => go('all') }, ico('film', 'Scenár')));
+      box.append(h('button', { class: 'sv', title: 'Adresár postáv relácie – fotka, popis, videá; moderátori s voľbou „v každom novom scenári“', onclick: () => openDir('people') }, ico('arcppl', 'Adresár postáv')));
       box.append(h('button', { class: 'sv', title: 'Scenár lite – text scén skrátený na kľúčové body; hlavička, kamery, účinkujúci, ciele a poznámky ostanú; výsledok je PDF', onclick: () => openLite() }, ico('list', 'Scenár lite')));
     }
     if (mod !== 'scen') { s.scrollTop = top; icons(s); return; }
@@ -4603,6 +4605,44 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     if (!I.days.length) card.append(h('p', { class: 'note-s' }, 'V súbore som nenašiel tabuľku programu (čas · výkon · zodpovedný) – načítali sa iba údaje hlavičky a štábu.'));
     return card;
   }
+  // e-mail štábu: všetci z dispozícií (Štáb) s e-mailom, PDF v prílohe; adresy idú do skrytej kópie (Bcc), aby sa navzájom nevideli
+  async function mailCrew(o) {
+    if (RDDisp.ensure(doc, dispoDefaults())) dcommit();
+    const D = doc.dispo, ok = (m) => /^[^\s@,;<>]+@[^\s@,;<>]+$/.test(String(m || '').trim());
+    const crew = (D.crew || []).filter((c) => c.name && ok(c.email));
+    const without = (D.crew || []).filter((c) => c.name && !ok(c.email));
+    if (!crew.length) { toast('V Štábe dispozícií nie je nikto s e-mailom (doplňte ho v Dispozície › Štáb alebo v Adresári štábu).'); return; }
+    const online = D.online && D.online.url;
+    const boxes = crew.map((c) => h('input', { type: 'checkbox', checked: true }));
+    const subj = h('input', { value: `Dispozície – ${doc.title || ''}`.trim(), style: 'width:100%' });
+    const msg = h('textarea', { rows: '7', style: 'width:100%;font:inherit' });
+    msg.value = `Dobrý deň,\n\nv prílohe posielam dispozície${doc.title ? ' – ' + doc.title : ''}.\n${online ? '\nAktuálna verzia online: ' + online + '\n' : ''}\nProsím o potvrdenie, že ste si ich prečítali.\n\nĎakujem`;
+    const attach = h('input', { type: 'checkbox', checked: true });
+    const go_ = h('button', { class: 'pri' }, 'Pripraviť e-mail');
+    go_.onclick = async () => {
+      const to = crew.filter((c, i) => boxes[i].checked).map((c) => c.email.trim());
+      if (!to.length) { toast('Vyberte aspoň jedného príjemcu.'); return; }
+      go_.disabled = true; toast('Pripravujem e-mail…');
+      try {
+        let base64 = '';
+        if (attach.checked && Host.renderPdf) base64 = await Host.renderPdf({ html: RDDisp.html(doc, o), watermark: doc.watermark || '', footer: (doc.footer || '').trim() || RDDisp.fileBase(doc) });
+        if (Host.mailCompose) {
+          const r = await Host.mailCompose({ to, subject: subj.value, body: msg.value, base64, name: RDDisp.fileBase(doc) + '.pdf' });
+          closeDialog(); toast(r && r.how === 'mail' ? 'E-mail je pripravený v Maile – skontrolujte ho a odošlite.' : 'Otvoril sa e-mail, PDF pripojte z otvoreného priečinka (je tam pripravené).');
+        } else {
+          Host.openUrl({ url: 'mailto:?bcc=' + to.map(encodeURIComponent).join(',') + '&subject=' + encodeURIComponent(subj.value) + '&body=' + encodeURIComponent(msg.value) });
+          closeDialog(); toast('Otvoril sa e-mail – PDF pripojte ručne (Export › Dispozície › PDF).');
+        }
+      } catch (e) { go_.disabled = false; toast('E-mail sa nepodarilo pripraviť: ' + (e && e.message || e)); }
+    };
+    dialog('Poslať dispozície štábu', h('div', {},
+      h('p', { class: 'note-s' }, `Príjemcovia (${crew.length}) – adresy sa dajú do skrytej kópie, nikto neuvidí ostatných.`),
+      h('div', { style: 'display:grid;gap:4px;margin:6px 0 10px;max-height:200px;overflow:auto' }, crew.map((c, i) => h('label', { class: 'chk', style: 'display:flex;gap:8px' }, boxes[i], h('span', {}, `${c.name}${c.role ? ' – ' + c.role : ''} `, h('small', {}, c.email))))),
+      without.length ? h('p', { class: 'note-s' }, `Bez e-mailu (nedostanú): ${without.map((c) => c.name).join(', ')}`) : null,
+      h('div', { class: 'grid2' }, h('label', {}, 'Predmet'), subj, h('label', {}, 'Správa'), msg),
+      h('label', { class: 'chk', style: 'display:flex;gap:8px;margin-top:8px' }, attach, 'Pripojiť PDF dispozícií'),
+      h('div', { class: 'btns' }, go_, h('button', { onclick: closeDialog }, 'Zrušiť'))));
+  }
   async function exportDispoPdf(o) {
     if (RDDisp.ensure(doc, dispoDefaults())) dcommit();
     const doc0 = doc, lang = expLang; expLang = '';
@@ -6641,6 +6681,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
           h('div', { class: 'exp' },
           big('PDF', 'Dispozície na rozoslanie štábu', done(() => exportDispoPdf(lo()))),
           big('Excel (.xlsx)', 'Tabuľka na ďalšie úpravy', done(() => exportDispoXlsx(lo()))),
+          big('Poslať štábu e-mailom', 'Všetkým v štábe, ktorí majú v dispozíciách e-mail – PDF v prílohe (skrytá kópia)', done(() => mailCrew(lo()))),
           big('Online odkaz', 'Stále aktuálne PDF cez cloud', done(() => { go('dispo'); setTimeout(openOnline, 50); }))), langPick());
       } else {
         // kópia súboru: .rundown / .txt – bez Konceptu (sú to iba poznámky autora); voliteľne preložená AI
