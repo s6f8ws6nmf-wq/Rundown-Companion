@@ -1,10 +1,10 @@
 {
-  "version": "1.5.64",
-  "notes": "Extra › Načítať z webstránky: voľba „Čítať cez AI“. Všeobecné údaje: položky iba ako návrhy. Náhľad v hornej lište podľa modulu (Casting, Scenár, Produkcia). Bočné menu: snímky prezentácie a bloky scenára sa dajú presúvať ťahaním.",
+  "version": "1.5.65",
+  "notes": "Moderátori pod sebou, viac moderátorov, prepínač „Zobraziť v prehľade postáv“ (automatika v novom scenári sa nastavuje v Archíve postáv). Prehliadač prezentácií otvorí prezentáciu, nie scenár. Menšie úpravy textov.",
   "ios": {
-    "version": "1.5.64",
-    "build": 178,
+    "version": "1.5.65",
+    "build": 179,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Extra › Načítať z webstránky: voľba „Čítať cez AI“. Všeobecné údaje: položky iba ako návrhy. Náhľad v hornej lište podľa modulu (Casting, Scenár, Produkcia). Bočné menu: snímky prezentácie a bloky scenára sa dajú presúvať ťahaním."
+    "notes": "Moderátori pod sebou, viac moderátorov, prepínač „Zobraziť v prehľade postáv“ (automatika v novom scenári sa nastavuje v Archíve postáv). Prehliadač prezentácií otvorí prezentáciu, nie scenár. Menšie úpravy textov."
   }
 }
