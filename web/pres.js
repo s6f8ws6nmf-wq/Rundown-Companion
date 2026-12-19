@@ -180,7 +180,7 @@
         }
       } else if (sl.kind === 'map') {
         const M = sl.mp;
-        pages.push(`${head(sl.title)}${M ? `<div class="mpbox${M.addr ? '' : ' nc'}"><img src="${esc(M.img)}">${M.addr ? `<div class="mapc">${esc(M.addr)}</div>` : ''}</div>` : `<div class="in" style="position:absolute;left:24px;top:100px;font-size:15px">Mapu vyberte v editore snímky.</div>`}${sl.map2 ? `<img class="mpc" src="${esc(sl.map2)}">` : ''}${sl.text ? `<div class="mpt">${rich(sl.text)}</div>` : ''}`);
+        pages.push(`${head(sl.title)}${M ? `<div class="mpbox"><img src="${esc(M.img)}">${M.addr ? `<div class="mapc">${esc(M.addr)}</div>` : ''}</div>` : `<div class="in" style="position:absolute;left:24px;top:100px;font-size:15px">Mapu vyberte v editore snímky.</div>`}${sl.map2 ? `<img class="mpc" src="${esc(sl.map2)}">` : ''}${sl.text ? `<div class="mpt">${rich(sl.text)}</div>` : ''}`);
       } else if (sl.kind === 'extra') {
         /* prázdna snímka Extra – v PDF sa nevykreslí */
       } else if (sl.kind === 'menu') {
@@ -243,7 +243,7 @@ body{font-family:Helvetica,Arial,'Liberation Sans',sans-serif;color:#222;-webkit
 .yt{position:absolute;left:20px;top:20px}.yt svg{width:68px;height:48px}
 .map{position:absolute;right:48px;bottom:48px;width:250px;background:${C};border-radius:12px;padding:8px;box-shadow:0 3px 10px rgba(0,0,0,.35);overflow:hidden}.map img{width:100%;height:160px;object-fit:cover;display:block;border-radius:7px}
 .map2{position:absolute;right:30px;top:8px;width:210px;display:block}
-.mpbox{position:absolute;left:24px;top:92px;width:830px;background:${C};border-radius:12px;padding:10px;box-shadow:0 3px 10px rgba(0,0,0,.35);overflow:hidden}.mpbox.nc img{height:560px}.mpbox img{width:100%;height:515px;object-fit:cover;display:block;border-radius:8px}.mpbox .mapc{font-size:16px;padding:10px 4px 0}
+.mpbox{position:absolute;left:24px;top:92px;width:830px}.mpbox img{width:100%;height:540px;object-fit:cover;display:block;border-radius:12px;box-shadow:0 3px 10px rgba(0,0,0,.35)}.mpbox .mapc{color:#222;font-size:16px;padding:12px 4px 0}
 .mpc{position:absolute;left:890px;top:92px;width:366px;display:block}.mpt{position:absolute;left:890px;top:330px;width:366px;font-size:15px;line-height:1.45;color:#222}.mpt p{margin:0 0 9px}
 .mapc{color:#fff;font-size:12px;line-height:1.3;padding:6px 2px 0;text-align:left}
 .inf{position:absolute;left:24px;top:96px;font-size:15px}.ir{display:grid;grid-template-columns:300px 1fr;gap:2px 14px;padding:8px 0;border-bottom:1px solid rgba(0,0,0,.14)}
