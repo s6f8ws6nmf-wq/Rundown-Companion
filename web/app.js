@@ -327,7 +327,6 @@
       if (!noScen) {
         box.append(h('button', { class: 'sv' + (view === 'people' ? ' on' : ''), title: 'Postavy tohto scenára – ukladajú sa do adresára postáv', onclick: () => go('people') }, ico('user', `Postavy (${doc.people.length})`)));
         box.append(h('button', { class: 'sv' + (view === 'venue' ? ' on' : ''), title: 'Základné údaje o podniku – počet miest, zamestnanci, poznámky', onclick: () => go('venue') }, ico('box', 'Všeobecné údaje')));
-        box.append(h('button', { class: 'sv' + (view === 'menu' ? ' on' : ''), title: 'Menu podniku – vygeneruje sa automaticky z webstránky reštaurácie', onclick: () => go('menu') }, ico('list', 'Menu podniku')));
         box.append(h('button', { class: 'sv' + (view === 'pres' ? ' on' : ''), title: 'Castingová prezentácia – snímky 16:9', onclick: () => go('pres') }, ico('photo', 'Prezentácia')));
       }
       const sl = noScen ? [] : presOf().slides;
@@ -848,12 +847,13 @@
       const menuLink = [...d.querySelectorAll('a[href]')].some((a) => MENU_LINK_RE.test((a.getAttribute('href') || '') + ' ' + (a.textContent || '')) && !/\.(pdf|jpe?g|png|webp)(\?|$)/i.test(a.getAttribute('href') || ''));
       d.querySelectorAll('script,style,noscript,svg,iframe,form,nav,header,footer').forEach((n) => n.remove());
       const priced = [...d.querySelectorAll('p,li,td,tr,div,span,dd')].filter((n) => !n.children.length && priceRe.test((n.textContent || '').replace(/\s+/g, ' ').trim())).length;
-      const paras = [...d.querySelectorAll('p,h1,h2,h3,li')].map((n) => (n.textContent || '').replace(/\s+/g, ' ').trim()).filter((t) => t.length > 25);
+      let paras = [...d.querySelectorAll('p,h1,h2,h3,li')].map((n) => (n.textContent || '').replace(/\s+/g, ' ').trim()).filter((t) => t.length > 25);
+      if (!paras.length) { try { paras = pageLines(res.text, url).lines.map((t) => t.replace(/^\u0001/, '')).filter((t) => t.length > 25); } catch (_) {} }       // jedálny lístok býva v div/td, nie v odsekoch
       info = { title, imgs, docs, paras, menuLink, priced, desc: meta('og:description') || meta('description') };
     } catch (e) { if (e !== info) { toast('Stránka sa nenačítala: ' + (e.message || e)); return; } }
     const opts = [
       { k: 'photos', label: `Fotky zo stránky (${Math.min(12, info.imgs.length)} z ${info.imgs.length})`, note: 'prvých 12 obrázkov, bez log a ikon', off: !info.imgs.length, on: !!info.imgs.length },
-      { k: 'text', label: `Text zo stránky (${info.paras.length} odsekov)`, note: 'prečíta ho sám a vytvorí snímku – ak je na stránke jedálny lístok, urobí z neho menu (pomôže Groq)', off: !info.paras.length, on: !!info.paras.length },
+      { k: 'text', label: `Text zo stránky (${info.paras.length} odsekov)`, note: 'prečíta ho sám a vytvorí snímku – ak je na stránke jedálny lístok, urobí z neho menu (pomôže Groq)', off: !info.paras.length && !(info.priced >= 4 || info.menuLink), on: !!info.paras.length || info.priced >= 4 || !!info.menuLink },
       { k: 'docs', label: `Dokumenty a súbory (${info.docs.length})`, note: 'odkazy na PDF, Word, Excel…', off: !info.docs.length, on: !!info.docs.length },
     ];
     const chosen = await new Promise((resolve) => {
@@ -1868,7 +1868,7 @@
     }
     if (sl.kind === 'info') body.append(h('p', { class: 'note-s' }, 'Údaje sa berú z Casting › Všeobecné údaje.'));
     if (sl.kind === 'menu') body.append(h('label', { class: 'chk', style: 'display:flex;gap:8px;align-items:center' }, h('input', { type: 'checkbox', checked: !!sl.one, onchange: (e) => { sl.one = e.target.checked; pcommit(); } }), 'Iba jedna strana (neúplné menu – čo sa nezmestí, sa vynechá)'));
-    if (sl.kind === 'menu') body.append(h('p', { class: 'note-s' }, 'Menu sa berie z Casting › Menu podniku (generuje sa z webstránky reštaurácie).'), h('button', { onclick: () => go('menu') }, ico('list', 'Otvoriť Menu podniku')));
+    if (sl.kind === 'menu') body.append(h('p', { class: 'note-s' }, 'Menu sa načíta cez Extra › Načítať z webstránky. Tu ho môžete skontrolovať a upraviť.'), h('button', { onclick: () => go('menu') }, ico('list', 'Upraviť menu')));
     if (sl.kind === 'reviews') body.append(h('label', {}, 'Recenzie'), reviewsEditor(sl));
     if (sl.kind !== 'people' && sl.kind !== 'reviews' && sl.kind !== 'videos' && sl.kind !== 'docs' && sl.kind !== 'extra' && sl.kind !== 'map') {
       if (sl.kind === 'title') {
