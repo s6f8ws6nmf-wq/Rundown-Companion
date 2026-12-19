@@ -177,7 +177,7 @@
   const PLAY = '<svg viewBox="0 0 24 24" width="22" height="22"><path d="M8.9 7.4Q8.9 6 10.08 6.75L17.12 11.25Q18.3 12 17.12 12.75L10.08 17.25Q8.9 18 8.9 16.6Z" fill="#fff"/></svg>';
   function people(p) {
     const minor = p.people.filter((q) => q.minor && q.name);
-    p = Object.assign({}, p, { people: p.people.filter((q) => !q.minor) });
+    p = Object.assign({}, p, { people: p.people.filter((q) => !q.minor && !q.hideOv) });
     if (!p.people.length && !p.peopleNote && !minor.length) return '';
     let h = '<div class="day" style="margin-top:0"><h2 class="bar">POSTAVY</h2>';
     if (p.people.length) {

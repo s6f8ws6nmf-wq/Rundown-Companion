@@ -190,7 +190,7 @@
     }
     const pageBreak = () => body.push('<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="auto"/></w:pPr><w:r><w:rPr><w:sz w:val="2"/></w:rPr><w:br w:type="page"/></w:r></w:p>');
     // ----- POSTAVY ----- (vedľajšie postavy without photos in a short list)
-    const mainP = p.people.filter((q) => !q.minor), minorP = p.people.filter((q) => q.minor && q.name);
+    const mainP = p.people.filter((q) => !q.minor && !q.hideOv), minorP = p.people.filter((q) => q.minor && q.name);
     if (mainP.length || p.peopleNote || minorP.length) {
       pageBreak();
       body.push(para(run('POSTAVY', { b: true, color: 'FFFFFF', sz: 24 }), { shd: NAVY, after: 120, keepNext: true }));
