@@ -58,20 +58,19 @@
   }
   // gallery as a 5 × 2 board: tiles can span cells, be empty (omitted) or hold text; wide gaps between tiles
   const GAP = 16;
-  function tileRect(t, w, h, gn) {
-    if (gn) {     // plátno 16 × 16 ŠTVORCOV: štvorcové plátno vysoké ako galéria, vodorovne vycentrované; medzera iba pri susedných okrajoch
-      const cs = h / 16, ox = (w - h) / 2, g = GAP / 2;
-      const x1 = t.c * cs + (t.c > 0 ? g : 0), x2 = (t.c + t.w) * cs - (t.c + t.w < 16 ? g : 0), y1 = t.r * cs + (t.r > 0 ? g : 0), y2 = (t.r + t.h) * cs - (t.r + t.h < 16 ? g : 0);
-      return { x: ox + x1, y: y1, w: x2 - x1, h: y2 - y1 };
-    }
-    const cw = (w - GAP * 4) / 5, ch = (h - GAP) / 2;
+  function tileRect(t, w, h, cols, rows) {
+    cols = cols || 5; rows = rows || 2;
+    const cw = (w - GAP * (cols - 1)) / cols, ch = (h - GAP * (rows - 1)) / rows;
     return { x: t.c * (cw + GAP), y: t.r * (ch + GAP), w: t.w * cw + (t.w - 1) * GAP, h: t.h * ch + (t.h - 1) * GAP };
   }
-  function board(tiles, w, h, gn) {
-    const out = tiles.filter((t) => (t.t === 'text' ? String(t.text || '').trim() : t.m)).map((t) => { const r = tileRect(t, w, h, gn), st = `left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px`;
+  function board(tiles, w, h, cols, rows) {
+    const out = tiles.filter((t) => (t.t === 'text' ? String(t.text || '').trim() : t.m)).map((t) => { const r = tileRect(t, w, h, cols, rows), st = `left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px`;
       return t.t === 'text' ? `<div class="ph tx" style="${st}"><div class="tt">${rich(t.text)}</div></div>` : `<div class="ph" style="${st}"><img src="${esc(src(t.m))}"${fit(t.m)}></div>`; });
     return `<div class="grid" style="width:${w}px;height:${h}px">${out.join('')}</div>`;
   }
+  // fotky pri texte / základných údajoch: ak má snímka vlastné rozloženie (políčka 3 × 4), vykreslí sa ako doska, inak automaticky
+  const hasPh = (sl) => (sl.photos || []).length > 0 || (Array.isArray(sl.grid) && sl.grid.some((t) => t.t === 'text' ? String(t.text || '').trim() : t.m));
+  const sideGal = (sl, w, h) => (Array.isArray(sl.grid) ? board(sl.grid, w, h, 3, 4) : grid(sl.photos, w, h));
   function grid(ph, w, h) {
     const rs = layout(ph.length, w, h); if (!rs.length) return '';
     const out = rs.map((r, i) => `<div class="ph" style="left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px"><img src="${esc(src(ph[i]))}"${fit(ph[i])}></div>`);
@@ -140,11 +139,11 @@
         const m = sl.photos[0];
         pages.push(`${head(sl.title)}<div class="hero">${m ? `<img src="${esc(src(m))}"${fit(m)}>` : ''}${sl.link ? `<a class="yt" href="${esc(sl.link)}">${PLAY}</a>` : ''}</div>${sl.map ? `<div class="map"><img src="${esc(sl.map)}">${sl.addr ? `<div class="mapc">${esc(sl.addr)}</div>` : ''}</div>` : ''}${sl.map2 ? `<img class="map2" src="${esc(sl.map2)}">` : ''}${sl.text ? `<div class="cap">${rich(sl.text)}</div>` : ''}`);
       } else if (sl.kind === 'text') {
-        const has = sl.photos.length;
-        pages.push(`${head(sl.title, has ? 700 : 1232)}<div class="txt" style="width:${has ? 700 : 1232}px">${rich(sl.text)}</div>${has ? `<div class="right">${grid(sl.photos, 516, 616)}</div>` : ''}${sl.link ? `<a class="all" href="${esc(sl.link)}">${ALLIC}${TL('VŠETKY FOTKY')}</a>` : ''}`);
+        const has = hasPh(sl);
+        pages.push(`${head(sl.title, has ? 700 : 1232)}<div class="txt" style="width:${has ? 700 : 1232}px">${rich(sl.text)}</div>${has ? `<div class="right">${sideGal(sl, 516, 616)}</div>` : ''}${sl.link ? `<a class="all" href="${esc(sl.link)}">${ALLIC}${TL('VŠETKY FOTKY')}</a>` : ''}`);
       } else if (sl.kind === 'info') {
-        const rows = ((p.venue && p.venue.fields) || []).filter((f) => f.label && (f.value || f.note)), has = sl.photos.length, w = has ? 700 : 1232;
-        pages.push(`${head(sl.title, w)}<div class="inf" style="width:${w}px">${rows.length ? rows.map((f) => `<div class="ir"><div class="il">${esc(f.label)}</div><div class="iv">${esc(f.value)}</div>${f.note ? `<div class="in">${esc(f.note)}</div>` : ''}</div>`).join('') : '<div class="in">Údaje doplňte v Casting › Podnik.</div>'}</div>${has ? `<div class="right">${grid(sl.photos, 516, 616)}</div>` : ''}${sl.text ? `<div class="cap">${rich(sl.text)}</div>` : ''}${sl.link ? `<a class="all" href="${esc(sl.link)}">${ALLIC}${TL('VŠETKY FOTKY')}</a>` : ''}`);
+        const rows = ((p.venue && p.venue.fields) || []).filter((f) => f.label && (f.value || f.note)), has = hasPh(sl), w = has ? 700 : 1232;
+        pages.push(`${head(sl.title, w)}<div class="inf" style="width:${w}px">${rows.length ? rows.map((f) => `<div class="ir"><div class="il">${esc(f.label)}</div><div class="iv">${esc(f.value)}</div>${f.note ? `<div class="in">${esc(f.note)}</div>` : ''}</div>`).join('') : '<div class="in">Údaje doplňte v Casting › Podnik.</div>'}</div>${has ? `<div class="right">${sideGal(sl, 516, 616)}</div>` : ''}${sl.text ? `<div class="cap">${rich(sl.text)}</div>` : ''}${sl.link ? `<a class="all" href="${esc(sl.link)}">${ALLIC}${TL('VŠETKY FOTKY')}</a>` : ''}`);
       } else if (sl.kind === 'menu') {
         const M = p.menu, secs = ((M && M.sections) || []).filter((c) => (c.items || []).some((i) => i.name));
         const row = (i) => `<div class="mi"><div class="mn"><b>${esc(i.name)}</b>${i.desc ? `<span>${esc(i.desc)}</span>` : ''}</div>${i.price ? `<div class="mp">${esc(i.price)}</div>` : ''}</div>`;
@@ -177,7 +176,7 @@
         if (!chunks.length) chunks.push([]);
         chunks.forEach((ch) => pages.push(`${head(sl.title)}${ch.wide ? `<div class="pplw">${ch.wide.map((c) => `<div class="pcol">${c.map(personWide).join('')}</div>`).join('')}</div>` : `<div class="ppl">${ch.map((q) => person(q, 290)).join('')}</div>`}${sl.text ? `<div class="cap">${rich(sl.text)}</div>` : ''}`));
       } else {
-        pages.push(`${head(sl.title)}<div class="gal">${Array.isArray(sl.grid) ? board(sl.grid, 1232, sl.link ? 560 : 616, sl.gn) : grid(sl.photos, 1232, sl.link ? 560 : 616)}</div>${sl.link ? `<a class="all" href="${esc(sl.link)}">${ALLIC}${TL('VŠETKY FOTKY')}</a>` : ''}`);
+        pages.push(`${head(sl.title)}<div class="gal">${Array.isArray(sl.grid) ? board(sl.grid, 1232, sl.link ? 560 : 616, sl.gc) : grid(sl.photos, 1232, sl.link ? 560 : 616)}</div>${sl.link ? `<a class="all" href="${esc(sl.link)}">${ALLIC}${TL('VŠETKY FOTKY')}</a>` : ''}`);
       }
     }
     const css = `@page{size:1280px 720px;margin:0}*{box-sizing:border-box}html,body{margin:0;padding:0}
@@ -222,16 +221,32 @@ body{font-family:Helvetica,Arial,'Liberation Sans',sans-serif;color:#222;-webkit
 @media screen{body{zoom:var(--z,1);background:#888}.s{margin-bottom:10px}}`;
     return `<!DOCTYPE html><html lang="sk"><head><meta charset="utf-8"><title>${esc(p.title || 'Prezentácia')}</title><style>${css}</style></head><body>${pages.map((x) => `<div class="s"><div class="wm">${wm}</div>${x}</div>`).join('')}</body></html>`;
   }
-  // starting board from the automatic layout: n photos → tiles in 5 × 2 cells
-  function autoBoard(photos) {
-    const ph = photos.slice(0, 10), n = ph.length, out = [];
-    const split = (k) => { const b = Math.floor(5 / k), x = 5 - b * k, a = []; for (let i = 0; i < k; i++) a.push(b + (i < x ? 1 : 0)); return a; };
+  // starting board from the automatic layout: n photos → tiles in cols × 2 cells (5 = older boards, 7 = new)
+  function autoBoard(photos, cols) {
+    cols = cols || 5;
+    const ph = photos.slice(0, cols * 2), n = ph.length, out = [];
+    const split = (k) => { const b = Math.floor(cols / k), x = cols - b * k, a = []; for (let i = 0; i < k; i++) a.push(b + (i < x ? 1 : 0)); return a; };
     const mk = (m, c, r, w, h) => out.push({ id: rid('g'), c, r, w, h, t: 'photo', m, text: '' });
-    if (n === 1) mk(ph[0], 0, 0, 5, 2);
-    else if (n === 2) { mk(ph[0], 0, 0, 5, 1); mk(ph[1], 0, 1, 5, 1); }
-    else if (n === 3) { mk(ph[0], 0, 0, 3, 2); mk(ph[1], 3, 0, 2, 1); mk(ph[2], 3, 1, 2, 1); }
+    if (n === 1) mk(ph[0], 0, 0, cols, 2);
+    else if (n === 2) { mk(ph[0], 0, 0, cols, 1); mk(ph[1], 0, 1, cols, 1); }
+    else if (n === 3) { mk(ph[0], 0, 0, cols - 2, 2); mk(ph[1], cols - 2, 0, 2, 1); mk(ph[2], cols - 2, 1, 2, 1); }
     else if (n >= 4) { let i = 0; [Math.ceil(n / 2), Math.floor(n / 2)].forEach((k, r) => { let c = 0; for (const w of split(k)) { mk(ph[i++], c, r, w, 1); c += w; } }); }
     return out;
   }
-  return { html, defaults, reviewsHtml, reviewsFit, KINDS, VENUE_DEF, layout, slots, autoBoard, tileRect, GAP };
+  // pás (3 × 4 políčka) vedľa textu: fotky pod sebou na celú šírku, pri viacerých po dve-tri vedľa seba
+  function autoBoardSide(photos, cols, rows) {
+    const n = Math.min(photos.length, cols * rows), out = [];
+    const mk = (m, c, r, w, h) => out.push({ id: rid('g'), c, r, w, h, t: 'photo', m, text: '' });
+    const lines = n <= rows ? n : rows;
+    const per = []; for (let i = 0; i < lines; i++) per.push(Math.floor(n / lines) + (i < n % lines ? 1 : 0));
+    const hs = []; { const base = Math.floor(rows / lines), x = rows - base * lines; for (let i = 0; i < lines; i++) hs.push(base + (i < x ? 1 : 0)); }
+    let r = 0, k = 0;
+    for (let i = 0; i < lines; i++) {
+      const cnt = per[i], b = Math.floor(cols / cnt), x = cols - b * cnt; let c = 0;
+      for (let j = 0; j < cnt; j++) { const w = b + (j < x ? 1 : 0); mk(photos[k++], c, r, w, hs[i]); c += w; }
+      r += hs[i];
+    }
+    return out;
+  }
+  return { html, defaults, autoBoardSide, reviewsHtml, reviewsFit, KINDS, VENUE_DEF, layout, slots, autoBoard, tileRect, GAP };
 });

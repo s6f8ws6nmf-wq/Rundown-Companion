@@ -1,10 +1,10 @@
 {
-  "version": "1.5.49",
-  "notes": "Fotogaléria v prezentácii: štvorcové plátno 16 × 16 štvorcov (ťahaním označíte oblasť, vložíte fotku alebo text), fotku možno orezať.",
+  "version": "1.5.50",
+  "notes": "Fotogaléria 7 × 2 políčka: označíte políčka ťahaním, okraje fotky sa dajú ťahať na všetky strany, šípky na spájanie pri prechode myšou, orez s možnosťou „Celá fotka“. Rovnaký systém políčok (3 × 4) aj v snímkach „Text a fotky“ a „Základné údaje“. Plátno 16 × 16 zrušené.",
   "ios": {
-    "version": "1.5.49",
-    "build": 163,
+    "version": "1.5.50",
+    "build": 164,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Fotogaléria v prezentácii: štvorcové plátno 16 × 16 štvorcov (ťahaním označíte oblasť, vložíte fotku alebo text), fotku možno orezať."
+    "notes": "Fotogaléria 7 × 2 políčka: označíte políčka ťahaním, okraje fotky sa dajú ťahať na všetky strany, šípky na spájanie pri prechode myšou, orez s možnosťou „Celá fotka“. Rovnaký systém políčok (3 × 4) aj v snímkach „Text a fotky“ a „Základné údaje“. Plátno 16 × 16 zrušené."
   }
 }
