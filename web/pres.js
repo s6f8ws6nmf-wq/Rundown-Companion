@@ -163,10 +163,10 @@
         pages.push(`${head(sl.title)}<div class="hero">${m ? `<img src="${esc(src(m))}"${fit(m)}>` : ''}${sl.link ? `<a class="yt" href="${esc(sl.link)}">${PLAY}</a>` : ''}</div>${sl.map ? `<div class="map"><img src="${esc(sl.map)}">${sl.addr ? `<div class="mapc">${esc(sl.addr)}</div>` : ''}</div>` : ''}${sl.map2 ? `<img class="map2" src="${esc(sl.map2)}">` : ''}${sl.text ? `<div class="cap">${rich(sl.text)}</div>` : ''}`);
       } else if (sl.kind === 'text') {
         const has = hasPh(sl);
-        pages.push(`${head(sl.title, has ? 700 : 1232)}<div class="txt" style="width:${has ? 700 : 1232}px">${rich(sl.text)}</div>${has ? `<div class="right">${sideGal(sl, 516, 616)}</div>` : ''}${sl.link ? `<a class="all" href="${esc(sl.link)}">${PHOTOIC}${TL('VŠETKY FOTKY')}</a>` : ''}`);
+        pages.push(`${head(sl.title)}<div class="txt" style="width:${has ? 700 : 1232}px">${rich(sl.text)}</div>${has ? `<div class="right">${sideGal(sl, 516, 500)}</div>` : ''}${sl.link ? `<a class="all" href="${esc(sl.link)}">${PHOTOIC}${TL('VŠETKY FOTKY')}</a>` : ''}`);
       } else if (sl.kind === 'info') {
         const rows = ((p.venue && p.venue.fields) || []).filter((f) => f.label && (f.value || f.note)), has = hasPh(sl), w = has ? 700 : 1232;
-        pages.push(`${head(sl.title, w)}<div class="inf" style="width:${w}px">${rows.length ? rows.map((f) => `<div class="ir"><div class="il">${esc(f.label)}</div><div class="iv">${esc(f.value)}</div>${f.note ? `<div class="in">${esc(f.note)}</div>` : ''}</div>`).join('') : '<div class="in">Údaje doplňte v Casting › Podnik.</div>'}</div>${has ? `<div class="right">${sideGal(sl, 516, 616)}</div>` : ''}${sl.text ? `<div class="cap">${rich(sl.text)}</div>` : ''}${sl.link ? `<a class="all" href="${esc(sl.link)}">${PHOTOIC}${TL('VŠETKY FOTKY')}</a>` : ''}`);
+        pages.push(`${head(sl.title)}<div class="inf" style="width:${w}px">${rows.length ? rows.map((f) => `<div class="ir"><div class="il">${esc(f.label)}</div><div class="iv">${esc(f.value)}</div>${f.note ? `<div class="in">${esc(f.note)}</div>` : ''}</div>`).join('') : '<div class="in">Údaje doplňte v Casting › Podnik.</div>'}</div>${has ? `<div class="right">${sideGal(sl, 516, 500)}</div>` : ''}${sl.text ? `<div class="cap">${rich(sl.text)}</div>` : ''}${sl.link ? `<a class="all" href="${esc(sl.link)}">${PHOTOIC}${TL('VŠETKY FOTKY')}</a>` : ''}`);
       } else if (sl.kind === 'videos' || sl.kind === 'docs') {
         const vs = (sl.kind === 'docs' ? sl.docs : sl.vids) || [].filter((v) => v.url);
         for (let o = 0; o < Math.max(1, vs.length); o += 6) {
@@ -241,7 +241,7 @@ body{font-family:Helvetica,Arial,'Liberation Sans',sans-serif;color:#222;-webkit
 .il{font-weight:bold;color:#333}.iv{color:#111}.in{grid-column:2;font-size:12px;color:#555;font-style:italic}
 .cap{position:absolute;left:24px;bottom:12px;right:24px;font-size:12px;color:#333}
 .txt{position:absolute;left:24px;top:92px;height:600px;overflow:hidden;font-size:13.5px;line-height:1.45;text-align:justify;columns:auto}
-.txt p{margin:0 0 9px}.right{position:absolute;left:740px;top:36px}
+.txt p{margin:0 0 9px}.right{position:absolute;left:740px;top:92px}
 .grid{position:relative}.ph{position:absolute;overflow:hidden;background:#bbb}.ph img{width:100%;height:100%;object-fit:cover;display:block}.ph.tx{background:#fff;display:flex;align-items:center}.ph.tx .tt{padding:14px 18px;font:20px/1.35 Helvetica,Arial,sans-serif;color:#222;width:100%}
 .gal{position:absolute;left:24px;top:86px}
 .ph .cap{position:absolute;left:0;right:0;bottom:0;padding:8px 12px;background:rgba(0,0,0,.58);color:#fff;font:600 16px/1.25 Helvetica,Arial,sans-serif}
