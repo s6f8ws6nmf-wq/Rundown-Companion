@@ -30,20 +30,17 @@ struct RundownDocument: FileDocument {
 struct RundownApp: App {
     @UIApplicationDelegateAdaptor(AppDel.self) var appDel
     var body: some Scene {
-        DocumentGroup(newDocument: RundownDocument()) { file in
-            EditorScreen(document: file.$document, fileName: file.fileURL?.deletingPathExtension().lastPathComponent ?? "")
+        WindowGroup {
+            EditorScreen()
         }
     }
 }
 
+/// Appka sa otvorí rovno v prehliadači scenárov (bez dokumentového prehliadača iOS) – scenáre sa berú z priečinka projektov.
 struct EditorScreen: View {
-    @Binding var document: RundownDocument
-    let fileName: String
-
     var body: some View {
-        WebEditor(document: $document, fileName: fileName)
+        WebEditor()
             .ignoresSafeArea(.container, edges: .bottom)
-            .navigationBarTitleDisplayMode(.inline)
-            .onOpenURL { TVPair.handle($0) }
+            .onOpenURL { u in if u.isFileURL { Workspace.openExternal(u) } else { TVPair.handle(u) } }
     }
 }

@@ -4062,7 +4062,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
   const dirFile = (scope) => ADDR + dirOld(scope);
   async function sharedGet(name, old) {
     let t = null;
-    if (!Host.libTree && ADDR_W.test(name)) return addrComposeW(name);    // iOS / prehliadač: adresár rozdelený na lokácie, štáb, postavy
+    if ((!Host.libTree || Host.kind === 'ios') && ADDR_W.test(name)) return addrComposeW(name);    // iOS / prehliadač: adresár rozdelený na lokácie, štáb, postavy
     try { t = Host.sharedRead ? await Host.sharedRead({ name }) : null; } catch (_) {}
     if (t == null && /^00 SYSTEM\//.test(name)) { try { t = await Host.sharedRead({ name: name.replace(/^00 SYSTEM\//, '04 System/') }); } catch (_) {} }
     if (t == null && old) { try { t = await Host.sharedRead({ name: old }); } catch (_) {} }
@@ -4123,7 +4123,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
         try {
           const merged = dirMerge(dir[scope], await dirReadFile(scope));        // someone else (other device) may have changed it
           dir[scope] = merged;
-          { const txt = JSON.stringify(Object.assign({ format: 'rundown-companion-adresar', version: 1 }, merged), null, 1); if (!Host.libTree) await addrSplitW(dirFile(scope), txt); else await Host.sharedWrite({ name: dirFile(scope), text: txt }); }
+          { const txt = JSON.stringify(Object.assign({ format: 'rundown-companion-adresar', version: 1 }, merged), null, 1); if (!Host.libTree || Host.kind === 'ios') await addrSplitW(dirFile(scope), txt); else await Host.sharedWrite({ name: dirFile(scope), text: txt }); }
         } catch (_) {}
       }
     }, 800);
@@ -6202,7 +6202,8 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
         h('button', { onclick: () => openLibSettings('', (nm) => { libSel = nm; load(); }) }, ico('plus', 'Nová knižnica')),
         Host.scenPick ? h('button', { title: 'Vybrať scenáre alebo priečinok (.rundown aj záloha .bak) – skopírujú sa do knižníc a pomenujú podľa zoznamu epizód', onclick: () => importScenarios(() => { load(); }) }, ico('import', 'Importovať scenáre / .bak')) : null,
         Host.libImport ? h('button', { title: 'Otvoriť knižnicu, ktorú vám niekto poslal (.rundownlib)', onclick: () => { const p = h('input', { type: 'file', accept: '.rundownlib', hidden: true }); p.addEventListener('change', () => { if (p.files[0]) receiveLibrary(p.files[0]); p.remove(); }); document.body.append(p); p.click(); } }, ico('library', 'Pridať prijatú knižnicu')) : null,
-        h('button', { onclick: () => Host.libReveal({}) }, ico('folder', 'Vo Finderi')),
+        Host.kind === 'ios' ? h('button', { title: 'Vyberte priečinok, v ktorom máte scenáre (napr. RUNDOWN APPS v Nextcloude alebo iCloude)', onclick: async () => { const n = await Host.archivePick(); if (n) { toast('Priečinok projektov: ' + n); load(); } } }, ico('folder', 'Priečinok projektov…'))
+          : h('button', { onclick: () => Host.libReveal({}) }, ico('folder', 'Vo Finderi')),
         Host.tidyProjects ? h('button', { title: 'Zlúči duplicitné scenáre a každý scenár uloží do priečinka jeho knižnice (najprv ukáže zoznam, čo sa stane)', onclick: () => openTidy() }, ico('tidy', 'Upratať knižnice')) : null,
         h('button', { class: 'ib', title: 'Obnoviť – načítať knižnice a scenáre znova (napr. po zmene v inom zariadení)', onclick: () => { load(); toast('Knižnice sú obnovené.'); } }, ico('refresh')))),
       dupBox,

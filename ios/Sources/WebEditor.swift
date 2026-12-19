@@ -6,9 +6,6 @@ import UniformTypeIdentifiers
 /// Hosts the shared editor (web/index.html) and answers its Host bridge calls:
 /// JS → window.webkit.messageHandlers.host.postMessage({id, cmd, args}); Swift → Host._reply(id, ok, value).
 struct WebEditor: UIViewRepresentable {
-    @Binding var document: RundownDocument
-    let fileName: String
-
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
     func makeUIView(context: Context) -> WKWebView {
@@ -41,7 +38,7 @@ struct WebEditor: UIViewRepresentable {
         private var pdf: PDFMaker?
         private var pdfs: [PDFMaker] = []
 
-        init(_ p: WebEditor) { parent = p }
+        init(_ p: WebEditor) { parent = p; super.init(); NotificationCenter.default.addObserver(forName: Workspace.openedNotification, object: nil, queue: .main) { [weak self] _ in self?.web?.evaluateJavaScript("location.reload()", completionHandler: nil) } }
 
         // ---- bridge ----
         func userContentController(_ uc: WKUserContentController, didReceive message: WKScriptMessage) {
@@ -59,11 +56,25 @@ struct WebEditor: UIViewRepresentable {
         private func handle(_ cmd: String, _ a: [String: Any], _ done: @escaping (Bool, Any?) -> Void) {
             switch cmd {
             case "load":
-                let t = parent.document.text
-                done(true, t.isEmpty ? ["text": "", "isNew": true, "title": parent.fileName] as [String: Any] : ["text": t, "name": parent.fileName] as [String: Any])
+                if let p = Workspace.current, let t = Archive.readAny(p) {
+                    done(true, ["text": t, "name": (p as NSString).lastPathComponent, "path": p] as [String: Any])
+                } else {
+                    Workspace.current = nil
+                    done(true, ["text": "", "isNew": true, "browse": true] as [String: Any])
+                }
             case "save":
-                let text = a["text"] as? String ?? ""
-                DispatchQueue.main.async { if self.parent.document.text != text { self.parent.document.text = text } ; done(true, true) }
+                let ok = Archive.saveCurrent(text: a["text"] as? String ?? "", title: a["title"] as? String ?? "", base: a["base"] as? String ?? "", show: a["show"] as? String ?? "")
+                done(ok, ok ? true : "Scenár sa nepodarilo uložiť.")
+            case "libTree":
+                DispatchQueue.global(qos: .userInitiated).async { let t = Archive.libTree(); done(true, t) }
+            case "openHere":
+                let p = a["path"] as? String ?? ""
+                if let t = Archive.readAny(p) { Workspace.current = p; done(true, ["text": t, "name": (p as NSString).lastPathComponent, "path": p] as [String: Any]) }
+                else { done(false, "Súbor sa nepodarilo otvoriť (možno ešte nie je stiahnutý z cloudu).") }
+            case "newHere":
+                Workspace.current = nil; done(true, true)
+            case "libCreate":
+                if Archive.libCreate(name: a["name"] as? String ?? "", color: a["color"] as? String ?? "") { done(true, true) } else { done(false, "Knižnicu sa nepodarilo založiť.") }
             case "exportFile":
                 let name = a["name"] as? String ?? "export"
                 var data = Data()
@@ -308,5 +319,146 @@ extension UIApplication {
         var top = scene?.windows.first { $0.isKeyWindow }?.rootViewController ?? scene?.windows.first?.rootViewController
         while let p = top?.presentedViewController { top = p }
         return top
+    }
+}
+
+/// Aktuálne otvorený scenár (cesta k súboru) – nie je viazaný na dokumentový prehliadač iOS.
+enum Workspace {
+    static var current: String?
+    static let openedNotification = Notification.Name("rdOpened")
+    /// .rundown otvorený zvonka (Súbory, AirDrop, „Otvoriť v…“) – ostáva na mieste, prístup sa nechá otvorený
+    static func openExternal(_ u: URL) {
+        _ = u.startAccessingSecurityScopedResource()
+        current = u.path
+        NotificationCenter.default.post(name: openedNotification, object: nil)
+    }
+}
+
+extension Archive {
+    /// root = vybraný priečinok projektov (napr. z Nextcloudu), inak Documents
+    static func withRoot<T>(_ body: (URL) -> T) -> T {
+        let f = folder(); let ok = f?.startAccessingSecurityScopedResource() ?? false
+        defer { if ok { f?.stopAccessingSecurityScopedResource() } }
+        return body(ok ? f! : documents)
+    }
+
+    static func readAny(_ path: String) -> String? {
+        withRoot { _ in
+            var out: String?
+            var err: NSError?
+            NSFileCoordinator().coordinate(readingItemAt: URL(fileURLWithPath: path), options: [], error: &err) { u in out = try? String(contentsOf: u, encoding: .utf8) }
+            return out
+        }
+    }
+
+    private static func safe(_ s: String) -> String {
+        s.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-").trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    static func saveCurrent(text: String, title: String, base: String, show: String) -> Bool {
+        withRoot { root in
+            let fm = FileManager.default
+            var target: URL
+            if let p = Workspace.current { target = URL(fileURLWithPath: p) }
+            else {
+                // prvé uloženie nového scenára: 01 LIBRARY/<knižnica>/<scenár>/<súbor>.rundown
+                let lib = safe(show).isEmpty ? "Bez relácie" : safe(show)
+                let name = safe(title).isEmpty ? "Bez názvu" : safe(title)
+                let libDir = root.appendingPathComponent("01 LIBRARY", isDirectory: true).appendingPathComponent(lib, isDirectory: true)
+                var dir = libDir.appendingPathComponent(name, isDirectory: true); var n = 2
+                while fm.fileExists(atPath: dir.path) { dir = libDir.appendingPathComponent("\(name) \(n)", isDirectory: true); n += 1 }
+                try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
+                let file = safe(base).isEmpty ? "Scenar" : safe(base)
+                target = dir.appendingPathComponent(file + ".rundown")
+                Workspace.current = target.path
+            }
+            var res = false
+            var err: NSError?
+            NSFileCoordinator().coordinate(writingItemAt: target, options: .forReplacing, error: &err) { x in res = (try? Data(text.utf8).write(to: x, options: .atomic)) != nil }
+            return res
+        }
+    }
+
+    static func libCreate(name: String, color: String) -> Bool {
+        let n = safe(name); if n.isEmpty { return false }
+        return withRoot { root in
+            let d = root.appendingPathComponent("01 LIBRARY", isDirectory: true).appendingPathComponent(n, isDirectory: true)
+            for sub in ["", "ARCHIVE", "CASTING"] { try? FileManager.default.createDirectory(at: sub.isEmpty ? d : d.appendingPathComponent(sub), withIntermediateDirectories: true) }
+            let meta: [String: Any] = ["format": "rundown-companion-library", "version": 1, "name": n, "color": color, "logo": "", "stars": "", "crew": false, "m": Int(Date().timeIntervalSince1970 * 1000)]
+            if let data = try? JSONSerialization.data(withJSONObject: meta, options: [.prettyPrinted]) { try? data.write(to: d.appendingPathComponent("library.json"), options: .atomic) }
+            return true
+        }
+    }
+
+    private static var infoCache: [String: (Double, [String: Any])] = [:]
+
+    private static func scenarioInfo(_ u: URL, mtime: Double) -> [String: Any]? {
+        if let c = infoCache[u.path], c.0 == mtime { return c.1 }
+        var text: String?
+        var err: NSError?
+        NSFileCoordinator().coordinate(readingItemAt: u, options: [], error: &err) { x in text = try? String(contentsOf: x, encoding: .utf8) }
+        guard let t = text, let d = t.data(using: .utf8), let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { return nil }
+        func str(_ k: String) -> String { if let s = o[k] as? String { return s }; if let n = o[k] as? NSNumber { return n.stringValue }; return "" }
+        let days = (o["days"] as? [[String: Any]]) ?? []
+        var scenes = 0, filled = 0, logs = false
+        for dd in days {
+            let bl = (dd["blocks"] as? [[String: Any]]) ?? []
+            if !bl.isEmpty { filled += 1 }
+            for b in bl {
+                let ty = b["type"] as? String ?? "scene"
+                if ty == "scene" || ty == "tmz" { scenes += 1 }
+                if let l = b["log"] as? [Any], !l.isEmpty { logs = true }
+            }
+        }
+        var ep = ""
+        if let s = Int(str("season")), let e = Int(str("episode")) { ep = String(format: "S%02dE%02d", s, e) }
+        let info: [String: Any] = ["path": u.path, "name": u.deletingPathExtension().lastPathComponent, "mtime": mtime, "id": str("id"), "show": str("show"),
+                                   "title": str("title"), "season": str("season"), "episode": str("episode"), "ep": ep, "current": Workspace.current == u.path,
+                                   "logs": logs, "days": filled, "scenes": scenes]
+        infoCache[u.path] = (mtime, info)
+        return info
+    }
+
+    static func libTree() -> [[String: Any]] {
+        withRoot { root in
+            let fm = FileManager.default
+            var urls: [URL] = []
+            scan(root, depth: 0, into: &urls)
+            var libs: [String: [String: Any]] = [:]
+            var order: [String] = []
+            func lib(_ n: String, _ dir: URL?) -> String {
+                let name = n.precomposedStringWithCanonicalMapping, k = name.lowercased()
+                if libs[k] == nil {
+                    var meta: [String: Any] = ["color": "", "logo": "", "stars": "", "crew": false]
+                    if let d = dir, let data = try? Data(contentsOf: d.appendingPathComponent("library.json")), let m = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+                        meta["color"] = m["color"] as? String ?? ""; meta["stars"] = m["stars"] as? String ?? ""; meta["crew"] = m["crew"] as? Bool ?? false
+                    }
+                    libs[k] = ["name": name, "path": (dir ?? root).path, "files": [[String: Any]](), "meta": meta]
+                    order.append(k)
+                }
+                return k
+            }
+            let libRoot = root.appendingPathComponent("01 LIBRARY", isDirectory: true)
+            if let items = try? fm.contentsOfDirectory(at: libRoot, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles]) {
+                for u in items where (try? u.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true { _ = lib(u.lastPathComponent, u) }
+            }
+            var archive: [[String: Any]] = []
+            let rootParts = root.standardizedFileURL.pathComponents
+            for u in urls {
+                let parts = Array(u.standardizedFileURL.pathComponents.dropFirst(rootParts.count))
+                if parts.contains("00 SYSTEM") || parts.contains("EXPORT") || parts.contains(".verzie") { continue }
+                let m = ((try? u.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate)?.timeIntervalSince1970 ?? 0) * 1000
+                guard let info = scenarioInfo(u, mtime: m) else { continue }
+                if parts.contains("ARCHIVE") || parts.contains("Archív") || parts.contains("03 Archive") { archive.append(info); continue }
+                let n = (parts.first == "01 LIBRARY" && parts.count >= 3) ? parts[1] : ((info["show"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? "Bez relácie")
+                let k = lib(n, parts.first == "01 LIBRARY" && parts.count >= 3 ? libRoot.appendingPathComponent(parts[1]) : nil)
+                var l = libs[k]!; var f = l["files"] as! [[String: Any]]; f.append(info); l["files"] = f; libs[k] = l
+            }
+            var out: [[String: Any]] = order.compactMap { libs[$0] }
+            for i in out.indices { out[i]["files"] = (out[i]["files"] as! [[String: Any]]).sorted { ($0["mtime"] as? Double ?? 0) > ($1["mtime"] as? Double ?? 0) } }
+            out.sort { ($0["name"] as? String ?? "").localizedCompare($1["name"] as? String ?? "") == .orderedAscending }
+            out.append(["name": "Archív", "path": root.path, "archive": true, "files": archive.sorted { ($0["mtime"] as? Double ?? 0) > ($1["mtime"] as? Double ?? 0) }])
+            return out
+        }
     }
 }

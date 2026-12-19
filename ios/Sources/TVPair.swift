@@ -5,6 +5,7 @@ import UIKit
 final class AppDel: NSObject, UIApplicationDelegate {
     func application(_ app: UIApplication, open url: URL, options: [UIApplication.OpenURLOptionsKey: Any] = [:]) -> Bool {
         if url.scheme == "rundowntv" { TVPair.handle(url); return true }
+        if url.isFileURL { Workspace.openExternal(url); return true }
         return false
     }
 }

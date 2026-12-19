@@ -91,7 +91,7 @@
   else if (mac) Host = Object.assign({}, browser, window.rdHost, { kind: 'mac' });
   else if (ios) {
     Host = { kind: 'ios' };
-    for (const k of ['load', 'save', 'exportFile', 'exportPdf', 'http', 'openUrl', 'prefGet', 'prefSet', 'copy', 'paste', 'close', 'archiveList', 'archiveRead', 'archiveSave', 'archivePick', 'sharedRead', 'sharedWrite', 'renderPdf']) Host[k] = (a) => iosCall(k, a || {});
+    for (const k of ['load', 'save', 'exportFile', 'exportPdf', 'http', 'openUrl', 'prefGet', 'prefSet', 'copy', 'paste', 'close', 'archiveList', 'archiveRead', 'archiveSave', 'archivePick', 'sharedRead', 'sharedWrite', 'renderPdf', 'libTree', 'openHere', 'newHere', 'libCreate']) Host[k] = (a) => iosCall(k, a || {});
     // iOS prints PDFs with UIPrintPageRenderer, which drops links: every <a href> gets two invisible markers,
     // PDFMaker finds them in the finished PDF and puts link annotations there
     const markLinks = (html) => {
