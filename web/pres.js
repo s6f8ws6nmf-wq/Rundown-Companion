@@ -6,6 +6,11 @@
 })(typeof self !== 'undefined' ? self : this, function (RD) {
   const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const rid = (p) => (RD && RD.rid ? RD.rid(p) : p + Math.random().toString(36).slice(2, 12));
+  // farby knižnice (rovnaké ako v Nastaveniach knižnice): pozadie snímky = veľmi jemný odtieň hlavnej farby s plynulým prechodom;
+  // vlastná farba (mimo ponuky) = bielo-sivý prechod
+  const PRESET_COLORS = ['#3B4D6B', '#1F2937', '#6B4A2E', '#7A1F2B', '#B01C1C', '#2F5D3A', '#0F6E73', '#5B3E8C', '#C2571A'];
+  const mixW = (hex, k) => { const n = parseInt(hex.slice(1), 16), c = [n >> 16 & 255, n >> 8 & 255, n & 255].map((v) => Math.round(v + (255 - v) * k)); return '#' + c.map((v) => v.toString(16).padStart(2, '0')).join(''); };
+  const bgOf = (C) => (PRESET_COLORS.includes(String(C).toUpperCase()) ? `linear-gradient(180deg,${mixW(String(C), 0.94)} 0%,${mixW(String(C), 0.82)} 100%)` : 'linear-gradient(180deg,#f5f6f8 0%,#dcdee3 100%)');
   const col = (p) => (p && /^#[0-9a-f]{6}$/i.test(p.presColor || '') ? p.presColor : RD && RD.themeColor ? RD.themeColor(p) : '#3B4D6B');
   const src = (m) => (m ? (/^data:image\//.test(m.url) ? m.url : m.thumb || m.url) : '') || '';
   const rich = (t) => { t = String(t || ''); if (!/<[a-z]/i.test(t)) return esc(t).replace(/\n/g, '<br>'); return RD && RD.cleanHtml ? RD.cleanHtml(t) : t; };
@@ -209,7 +214,7 @@
     contMark();
     const css = `@page{size:1280px 720px;margin:0}*{box-sizing:border-box}html,body{margin:0;padding:0}
 body{font-family:Helvetica,Arial,'Liberation Sans',sans-serif;color:#222;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-.s{position:relative;width:1280px;height:720px;overflow:hidden;page-break-after:always;break-after:page;background:linear-gradient(180deg,#e9eaed 0%,#cfd2d8 100%)}
+.s{position:relative;width:1280px;height:720px;overflow:hidden;page-break-after:always;break-after:page;background:${bgOf(C)}}
 .s:last-child{page-break-after:auto;break-after:auto}
 .wm{position:absolute;left:0;right:0;top:250px;text-align:center;font:italic 900 230px/1 Helvetica,Arial,sans-serif;color:rgba(255,255,255,.28);letter-spacing:-4px;white-space:nowrap;transform:skewX(-8deg)}
 .sub{position:absolute;left:24px;top:14px;font-size:15px;color:#333}
@@ -278,5 +283,5 @@ body{font-family:Helvetica,Arial,'Liberation Sans',sans-serif;color:#222;-webkit
     }
     return out;
   }
-  return { html, defaults, autoBoardSide, reviewsHtml, reviewsFit, KINDS, VENUE_DEF, layout, slots, autoBoard, tileRect, GAP };
+  return { bgOf, html, defaults, autoBoardSide, reviewsHtml, reviewsFit, KINDS, VENUE_DEF, layout, slots, autoBoard, tileRect, GAP };
 });

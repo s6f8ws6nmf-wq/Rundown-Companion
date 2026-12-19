@@ -378,3 +378,5 @@ macOS 11.7 Big Sur → Electron 32.3.3. iPhone/iPad iOS 16+, sideload cez Sidelo
 - 1.5.56: tlačidlá v PDF prezentácie: menu = „PREJSŤ NA WEB“ so zemeguľou (`GLOBEIC`), galéria/text = „VŠETKY FOTKY“ s ikonou fotografie (`PHOTOIC`), biele čiarové ikony.
 
 - 1.5.57: nová prezentácia (`newPresentation`) vždy dostane `RDPres.defaults` (6 snímok), `presOf()` naplní šablónou aj prázdnu `pres.slides` (predtým po zavedení povinnej úvodnej snímky ostala iba úvodná).
+
+- 1.5.58: pozadie snímky prezentácie = `RDPres.bgOf(farba)`: farba z ponuky knižnice (`PRESET_COLORS`, rovnaké ako `COLORS` v app.js – pri novej farbe doplniť aj tam) → jemný odtieň (mix s bielou 94 % → 82 %) ako zvislý prechod; vlastná farba → bielo-sivý prechod.

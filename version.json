@@ -1,10 +1,10 @@
 {
-  "version": "1.5.57",
-  "notes": "Nová prezentácia sa hneď založí so šablónami snímok (úvodná, o podniku, základné údaje, postavy, recenzie, fotogaléria) – už nie iba úvodná; prázdna prezentácia sa naplní šablónou. K tomu tlačidlá „Prejsť na web“ a „Všetky fotky“ s ikonami, Dokumenty, Extra, export PowerPoint.",
+  "version": "1.5.58",
+  "notes": "Prezentácia: pozadie snímok je jemný odtieň hlavnej farby knižnice s plynulým prechodom (vlastná farba = bielo-sivé pozadie). Nová prezentácia sa založí so šablónami snímok. Tlačidlá „Prejsť na web“ a „Všetky fotky“ s ikonami, Dokumenty, Extra, export PowerPoint.",
   "ios": {
-    "version": "1.5.57",
-    "build": 171,
+    "version": "1.5.58",
+    "build": 172,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Nová prezentácia sa hneď založí so šablónami snímok (úvodná, o podniku, základné údaje, postavy, recenzie, fotogaléria) – už nie iba úvodná; prázdna prezentácia sa naplní šablónou. K tomu tlačidlá „Prejsť na web“ a „Všetky fotky“ s ikonami, Dokumenty, Extra, export PowerPoint."
+    "notes": "Prezentácia: pozadie snímok je jemný odtieň hlavnej farby knižnice s plynulým prechodom (vlastná farba = bielo-sivé pozadie). Nová prezentácia sa založí so šablónami snímok. Tlačidlá „Prejsť na web“ a „Všetky fotky“ s ikonami, Dokumenty, Extra, export PowerPoint."
   }
 }
