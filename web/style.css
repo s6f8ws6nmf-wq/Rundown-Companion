@@ -1244,3 +1244,14 @@ body.dragcard .ldrop{border-color:var(--acc)}
 #docKind .kic{margin:0;vertical-align:0}
 #docKind .kic svg{width:15px;height:15px;display:block}
 .dbar h3{display:flex;align-items:center;gap:8px}
+
+/* ikonka druhu dokumentu = veľká, vľavo od riadkov SxxExx + názov (patrí ku konkrétnemu scenáru/dispozícii/prezentácii, nie ku knižnici) */
+#side .ttl{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:10px;align-items:center}
+#side .ttl .showrow{display:contents}
+#side #docShow{grid-column:1/-1;grid-row:1}
+#side #docKind{grid-column:1;grid-row:2/4;display:inline-flex;align-self:center}
+#side #docKind .kic svg{width:38px;height:38px}
+#side #docEp{grid-column:2;grid-row:2}
+#side #docTitle{grid-column:2;grid-row:3}
+#side #docKind .kic,#side #docKind .kic i{width:38px;height:38px;display:inline-flex;align-items:center;justify-content:center}
+#side #docKind .kic svg{width:38px!important;height:38px!important}
