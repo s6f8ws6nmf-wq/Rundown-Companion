@@ -326,7 +326,7 @@
       box.append(h('button', { class: 'sv', title: 'Nový podnik: založí prezentáciu aj začiatok scenára', onclick: newPresentation }, ico('plus', 'Nová prezentácia')));
       if (!noScen) {
         box.append(h('button', { class: 'sv' + (view === 'people' ? ' on' : ''), title: 'Postavy tohto scenára – ukladajú sa do adresára postáv', onclick: () => go('people') }, ico('user', `Postavy (${doc.people.length})`)));
-        box.append(h('button', { class: 'sv' + (view === 'venue' ? ' on' : ''), title: 'Základné údaje o podniku – počet miest, zamestnanci, poznámky', onclick: () => go('venue') }, ico('box', 'Údaje o podniku')));
+        box.append(h('button', { class: 'sv' + (view === 'venue' ? ' on' : ''), title: 'Základné údaje o podniku – počet miest, zamestnanci, poznámky', onclick: () => go('venue') }, ico('box', 'Všeobecné údaje')));
         box.append(h('button', { class: 'sv' + (view === 'menu' ? ' on' : ''), title: 'Menu podniku – vygeneruje sa automaticky z webstránky reštaurácie', onclick: () => go('menu') }, ico('list', 'Menu podniku')));
         box.append(h('button', { class: 'sv' + (view === 'pres' ? ' on' : ''), title: 'Castingová prezentácia – snímky 16:9', onclick: () => go('pres') }, ico('photo', 'Prezentácia')));
       }
@@ -414,7 +414,7 @@
     if (doc.dispo) { const m = hit(textsOf(doc.dispo, [], 0).join(' · ')); if (m) hits.push({ sec: 'dispo', where: 'Dispozície', m, go: () => go('dispo') }); }
     { const P = doc.pres, sl = P && P.slides ? P.slides : [];
       sl.forEach((x, i) => { const m = hit(textsOf(x, [], 0).join(' · ')); if (m) hits.push({ sec: 'pres', where: 'Snímka ' + (i + 1) + (x.title ? ' › ' + x.title : ''), m, go: () => go('pres') }); });
-      if (doc.venue) { const m = hit(textsOf(doc.venue, [], 0).join(' · ')); if (m) hits.push({ sec: 'pres', where: 'Údaje o podniku', m, go: () => go('pres') }); } }
+      if (doc.venue) { const m = hit(textsOf(doc.venue, [], 0).join(' · ')); if (m) hits.push({ sec: 'pres', where: 'Všeobecné údaje', m, go: () => go('pres') }); } }
     for (const x of hits) if (!x.sec) x.sec = 'scen';
     return hits;
   }
@@ -966,7 +966,7 @@
             P0.videos = P0.videos || []; for (const u of q.videos || []) if (!P0.videos.some((v) => v.url === u)) { P0.videos.push({ id: RD.rid('m'), kind: 'video', url: u, title: P0.videos.length ? `Video ${P0.videos.length + 1}` : 'Video' }); nVid++; }
             onSlide.add(P0); ids.push(P0.id);
           }
-          if (S.fields.length) {      // základné údaje → Casting › Údaje o podniku (rovnaký štítok = doplní hodnotu)
+          if (S.fields.length) {      // základné údaje → Casting › Všeobecné údaje (rovnaký štítok = doplní hodnotu)
             if (!doc.venue) doc.venue = { m: 0, fields: RDPres.VENUE_DEF.map((l) => ({ id: RD.rid('v'), label: l, value: '', note: '' })) };
             for (const f of S.fields) {
               const o = doc.venue.fields.find((x) => x.label.toLowerCase() === f.label.toLowerCase());
@@ -1158,7 +1158,7 @@
       list.querySelectorAll('textarea').forEach((t, i) => { t.value = V.fields[i].note; });
       icons(list);
     };
-    page.append(h('div', { class: 'card cbar' }, h('div', { class: 'cbar-t' }, h('h3', {}, 'Údaje o podniku'), h('p', { class: 'note-s' }, 'Základné údaje o reštaurácii – počet miest, zamestnanci na smene… Zobrazia sa na snímke „Základné údaje“ v prezentácii.'))),
+    page.append(h('div', { class: 'card cbar' }, h('div', { class: 'cbar-t' }, h('h3', {}, 'Všeobecné údaje'), h('p', { class: 'note-s' }, 'Základné údaje o reštaurácii – počet miest, zamestnanci na smene… Zobrazia sa na snímke „Základné údaje“ v prezentácii.'))),
       list, h('div', { class: 'btns' }, h('button', { onclick: () => { V.fields.push({ id: RD.rid('v'), label: '', value: '', note: '' }); vc(); draw(); } }, ico('plus', 'Pridať položku'))));
     draw(); return page;
   }
@@ -1846,11 +1846,11 @@
         try { sl.map = await presMapRender(a, sl.zoom || 16); sl.zoom = sl.zoom || 16; pcommit(); drawMap(); toast('Mapka je vložená na úvodnú snímku.'); makeCountry(true); }
         catch (e) { toast('Mapka sa nepodarila: ' + e.message); }
       }
-      body.append(h('label', { class: 'chk', style: 'display:flex;gap:8px;align-items:center' }, h('input', { type: 'checkbox', checked: !sl.nomap, onchange: (e) => { if (e.target.checked) delete sl.nomap; else sl.nomap = true; pcommit(); } }), 'Mapka a mapa štátu na úvodnej snímke'));
+      body.append(h('label', {}, 'Mapy'), h('label', { class: 'chk', style: 'display:flex;gap:8px;align-items:center' }, h('input', { type: 'checkbox', checked: !sl.nomap, onchange: (e) => { if (e.target.checked) delete sl.nomap; else sl.nomap = true; pcommit(); } }), 'Mapka a mapa štátu na úvodnej snímke'));
       body.append(h('label', {}, 'Mapka – adresa'), h('div', {}, addr, h('div', { class: 'btns' }, zoom, h('button', { onclick: makeMap }, ico('pin', sl.map ? 'Obnoviť mapku' : 'Vložiť mapku')), h('button', { title: 'Obrys Slovenska alebo Česka s bodom, kde sa nachádzame', onclick: () => makeCountry(false) }, ico('globe', sl.map2 ? 'Obnoviť mapu štátu' : 'Mapa štátu')), prev)));
       drawMap();
     }
-    if (sl.kind === 'info') body.append(h('p', { class: 'note-s' }, 'Údaje sa berú z Casting › Údaje o podniku.'));
+    if (sl.kind === 'info') body.append(h('p', { class: 'note-s' }, 'Údaje sa berú z Casting › Všeobecné údaje.'));
     if (sl.kind === 'menu') body.append(h('label', { class: 'chk', style: 'display:flex;gap:8px;align-items:center' }, h('input', { type: 'checkbox', checked: !!sl.one, onchange: (e) => { sl.one = e.target.checked; pcommit(); } }), 'Iba jedna strana (neúplné menu – čo sa nezmestí, sa vynechá)'));
     if (sl.kind === 'menu') body.append(h('p', { class: 'note-s' }, 'Menu sa berie z Casting › Menu podniku (generuje sa z webstránky reštaurácie).'), h('button', { onclick: () => go('menu') }, ico('list', 'Otvoriť Menu podniku')));
     if (sl.kind === 'reviews') body.append(h('label', {}, 'Recenzie'), reviewsEditor(sl));
@@ -7086,7 +7086,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       'Verzie – appka si odloží predošlý stav pri novom sedení (nie po každej zmene); obnovia sa ako nový scenár.']],
     ['Casting', [
       'Prihlášky – všetky prihlášky na jednom mieste (z webu aj z Excelu). Klik na „Prihlášky“ v menu zoznam hneď aktualizuje zo stránky, nové sú označené „NOVÁ“. „Do postáv“ prenesie uchádzača do scenára.',
-      'Údaje o podniku a Prezentácia – castingové snímky 16:9 a PDF bez limitu veľkosti. Import hotovej prezentácie z PDF: strany sa rozsekajú na snímky, fotky a texty sa vyrežú a uložia do domovského priečinka v cloude.',
+      'Všeobecné údaje a Prezentácia – castingové snímky 16:9 a PDF bez limitu veľkosti. Import hotovej prezentácie z PDF: strany sa rozsekajú na snímky, fotky a texty sa vyrežú a uložia do domovského priečinka v cloude.',
       'Prehliadač prezentácií – všetky prezentácie podľa knižníc, oddelené od scenárov; dajú sa zaradiť ku knižnici, sérii a epizóde.']],
     ['Produkcia', [
       'Dispozície – odchody, zraz a príchod podľa trasy (Mapy.com / OpenStreetMap), štáb, autá, ubytovanie, vlastné riadky; PDF a Excel, online verzia cez cloud. Import starých dispozícií z .xlsx alebo PDF.',
