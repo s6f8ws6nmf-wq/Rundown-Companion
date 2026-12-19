@@ -1,10 +1,10 @@
 {
-  "version": "1.5.66",
-  "notes": "Adresár postáv je v moduloch Casting, Scenár aj Produkcia. Export dispozícií: „Poslať štábu e-mailom“ – všetci z Štábu s e-mailom, PDF v prílohe (skrytá kópia). Na Macu sa e-mail pripraví v aplikácii Mail.",
+  "version": "1.5.67",
+  "notes": "Moderátori: fotka vľavo, údaje vpravo, karty pod sebou (oprava rozloženia z 1.5.65).",
   "ios": {
-    "version": "1.5.66",
-    "build": 180,
+    "version": "1.5.67",
+    "build": 181,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Adresár postáv je v moduloch Casting, Scenár aj Produkcia. Export dispozícií: „Poslať štábu e-mailom“ – všetci z Štábu s e-mailom, PDF v prílohe (skrytá kópia). Na Macu sa e-mail pripraví v aplikácii Mail."
+    "notes": "Moderátori: fotka vľavo, údaje vpravo, karty pod sebou (oprava rozloženia z 1.5.65)."
   }
 }
