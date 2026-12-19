@@ -5913,7 +5913,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       try {
         const j = JSON.parse(await Host.castingRead({ path: c.path }));
         const own = tree.flatMap((l) => l.files || []).find((x) => j.id && x.id === j.id);
-        if (own) { openScenario(own); return; }       // the scenario of this presentation exists – open it
+        if (own) { await openScenario(own); go('pres'); return; }       // the scenario of this presentation exists – open it, but show the PRESENTATION
         clearTimeout(saveT); if (dirty) await save();
         if (Host.newHere) await Host.newHere();
         start({ text: '', isNew: true, show: c.show });
