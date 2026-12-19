@@ -1,10 +1,10 @@
 {
-  "version": "1.5.55",
-  "notes": "Prezentácia: nové snímky Dokumenty (články, PDF, Word s náhľadom a odkazom) a Extra (prázdna stránka; Načítať z webstránky – text/menu aj z PDF, fotky, dokumenty), menu v stĺpcoch s textom „⇊ pokračovanie ⇊“ a voľbou iba jednej strany, export PowerPoint (.pptx; Keynote ho otvorí), rohové „L“ na spájanie políčok.",
+  "version": "1.5.56",
+  "notes": "Prezentácia: tlačidlo pri menu „Prejsť na web“ so zemeguľou, „Všetky fotky“ s ikonou fotografie; k tomu Dokumenty, Extra (Načítať z webstránky), menu v stĺpcoch s „pokračovanie“, export PowerPoint (.pptx).",
   "ios": {
-    "version": "1.5.55",
-    "build": 169,
+    "version": "1.5.56",
+    "build": 170,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Prezentácia: nové snímky Dokumenty (články, PDF, Word s náhľadom a odkazom) a Extra (prázdna stránka; Načítať z webstránky – text/menu aj z PDF, fotky, dokumenty), menu v stĺpcoch s textom „⇊ pokračovanie ⇊“ a voľbou iba jednej strany, export PowerPoint (.pptx; Keynote ho otvorí), rohové „L“ na spájanie políčok."
+    "notes": "Prezentácia: tlačidlo pri menu „Prejsť na web“ so zemeguľou, „Všetky fotky“ s ikonou fotografie; k tomu Dokumenty, Extra (Načítať z webstránky), menu v stĺpcoch s „pokračovanie“, export PowerPoint (.pptx)."
   }
 }
