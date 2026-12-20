@@ -1,10 +1,10 @@
 {
-  "version": "1.5.80",
-  "notes": "Import prezentácie z PDF je prezentácia (nie scenár). Dispozície červená.",
+  "version": "1.5.81",
+  "notes": "Prehliadač knižníc: 3 stĺpce, LOG ako štítok, archivovanie celého riadku, WORK v akcentovej farbe.",
   "ios": {
-    "version": "1.5.80",
-    "build": 194,
+    "version": "1.5.81",
+    "build": 195,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Import prezentácie z PDF je prezentácia (nie scenár). Dispozície červená."
+    "notes": "Prehliadač knižníc: 3 stĺpce, LOG ako štítok, archivovanie celého riadku, WORK v akcentovej farbe."
   }
 }
