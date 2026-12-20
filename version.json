@@ -1,10 +1,10 @@
 {
-  "version": "1.5.98",
-  "notes": "Knižnica: prepojené karty zapadajú do seba ako puzzle, bez medzery a s jedinou čiarou spoja.",
+  "version": "1.5.99",
+  "notes": "Diagnostika v okne (Pomoc › Diagnostika…) s odoslaním e-mailom vývojárovi, nič sa neukladá na plochu; oprava mazania jednotlivých dní vo výrobe; menu knižníc bez počtu súborov.",
   "ios": {
-    "version": "1.5.98",
-    "build": 212,
+    "version": "1.5.99",
+    "build": 213,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Knižnica: prepojené karty zapadajú do seba ako puzzle, bez medzery a s jedinou čiarou spoja."
+    "notes": "Diagnostika v okne (Pomoc › Diagnostika…) s odoslaním e-mailom vývojárovi, nič sa neukladá na plochu; oprava mazania jednotlivých dní vo výrobe; menu knižníc bez počtu súborov."
   }
 }
