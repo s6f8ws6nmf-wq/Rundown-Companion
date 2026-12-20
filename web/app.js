@@ -259,6 +259,8 @@
     for (const b of nav.children) b.classList.toggle('on', b.dataset.mod === mod);
   }
   // prepínač knižníc (relácií) – vľavo od modulov, oddelený; knižnica určuje, v čom sa pracuje
+  let projView = (() => { try { return localStorage.getItem('rd.projView') || 'all'; } catch (_) { return 'all'; } })();
+  const setProjView = (k) => { projView = k; try { localStorage.setItem('rd.projView', k); } catch (_) {} if (view === 'projects') renderMain(); else go('projects'); renderSide(); };
   let libMetas = {};
   async function libRefresh() { try { const t = await Host.libTree(); libMetas = {}; for (const l of t) if (!l.archive) libMetas[l.name.toLowerCase()] = l; } catch (_) {} drawLibSw(); }
   const actLib = () => { let v = ''; try { v = localStorage.getItem('rd.lib') || ''; } catch (_) {} return String(v || doc.show || '').normalize('NFC').trim(); };   // vybraná knižnica (prepínač hore)
@@ -415,11 +417,12 @@
     }
     if (mod === 'scen' && noScen) {
       // no scenario open: the episodes of the chosen library (newest first) – click = open, or start a new one
-      const lib = actLib(), L = libMetas[lib.toLowerCase()], fl = ((L && L.files) || []).filter((f) => !f.kind || f.kind === 'scen');
+      const lib = actLib(), L = libMetas[lib.toLowerCase()], all = (L && L.files) || [];
+      const cnt = { pres: all.filter((x) => x.kind === 'pres').length, scen: all.filter((x) => !x.kind || x.kind === 'scen').length, dispo: all.filter((x) => x.kind === 'dispo').length };
+      const PV = [['all', 'Všetko', 'folder', all.length], ['pres', 'Prezentácie', 'photo', cnt.pres], ['scen', 'Scenáre', 'film', cnt.scen], ['dispo', 'Dispozície', 'route', cnt.dispo], ['arc', 'Archív', 'archive', null]];
+      for (const [k, lab, ic, n] of PV) box.append(h('button', { class: 'sv' + (view === 'projects' && projView === k ? ' on' : ''), title: 'Ukázať v knižnici: ' + lab.toLowerCase(), onclick: () => setProjView(k) }, ico(ic, lab), n != null ? h('span', { class: 'note-s', style: 'margin-left:auto' }, String(n)) : null));
+      box.append(h('div', { class: 'ssep' }));
       if (lib) box.append(h('button', { class: 'sv', title: `Nový scenár (epizóda) v knižnici ${lib}`, onclick: () => newScenario(lib) }, ico('plus', 'Nový scenár')));
-      box.append(h('button', { class: 'sv' + (view === 'projects' ? ' on' : ''), title: 'Knižnice a scenáre – otvoriť, presunúť, premenovať', onclick: () => go('projects') }, ico('folder', 'Knižnice a scenáre')));
-      if (fl.length) box.append(h('div', { class: 'souts' }, fl.slice(0, 60).map((it) => h('div', { class: 'so', title: 'Otvoriť: ' + (it.title || it.name), onclick: () => openScenario(it) }, h('span', { class: 'dot' }), listTitle(it) || it.title || it.name))));
-      else box.append(h('p', { class: 'note-s', style: 'padding:6px 10px' }, lib ? `V knižnici ${lib} zatiaľ nie je žiadny scenár.` : 'Vyberte knižnicu vľavo hore.'));
       s.scrollTop = top; icons(s); return;
     }
     if (mod === 'scen') {
@@ -6317,14 +6320,13 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
         files.append(bar);
       }
       const sections = [['pres', 'PREZENTÁCIE', (x) => x.kind === 'pres', () => newPresentation()], ['scen', 'SCENÁRE', (x) => !x.kind || x.kind === 'scen', () => newScenario(l.name)], ['dispo', 'DISPOZÍCIE', (x) => x.kind === 'dispo', () => newDispoMenu()]];
-      for (const [k, title, test, mk] of sections) {
-        const list = shown.filter(test);
-        files.append(h('div', { class: 'proj-sec' }, h('h4', {}, kindIc(k), title, h('small', {}, String(list.length))), l.archive ? null : h('button', { class: 'ib', title: 'Nový', onclick: mk }, ico('plus'))));
-        if (!list.length) files.append(h('div', { class: 'empty sm' }, '—')); else for (const it of list) files.append(cardOf(it, l, !!l.archive));
-      }
-      const al = tree.find((x) => x.archive), aitems = al ? al.files.filter((x) => safeLib(x.show).toLowerCase() === l.name.toLowerCase()) : [];
-      files.append(h('div', { class: 'proj-sec' }, h('h4', {}, ico('archive'), 'ARCHÍV', h('small', {}, String(aitems.length))), al ? h('button', { class: 'ib', title: 'Archív podľa sérií', onclick: () => toggleArc(true) }, ico('open')) : null));
-      if (!aitems.length) files.append(h('div', { class: 'empty sm' }, '—')); else for (const it of aitems) files.append(cardOf(it, al, true));
+      const al = tree.find((x) => x.archive), aitems = al ? al.files.filter((x) => safeLib(x.show).toLowerCase() === l.name.toLowerCase() && (!projQuery || f([x.title, x.name, x.ep].join(' ')).includes(f(projQuery)))) : [];
+      const col = (ic, title, list, mk, arcL) => h('div', { class: 'proj-col' }, h('div', { class: 'proj-sec' }, h('h4', {}, ic, title, h('small', {}, String(list.length))), mk ? h('button', { class: 'ib', title: 'Nový', onclick: mk }, ico('plus')) : null),
+        list.length ? list.map((it) => cardOf(it, arcL || l, !!arcL)) : h('div', { class: 'empty sm' }, '—'));
+      const pv = projView;
+      if (pv === 'arc') files.append(h('div', { class: 'proj-cols one' }, col(ico('archive'), 'ARCHÍV', aitems, null, al || l)));
+      else if (pv === 'all') files.append(h('div', { class: 'proj-cols' }, sections.map(([k, t, test, mk]) => col(kindIc(k), t, shown.filter(test), mk))));
+      else { const [k, t, test, mk] = sections.find((x) => x[0] === pv) || sections[1]; files.append(h('div', { class: 'proj-cols one' }, col(kindIc(k), t, shown.filter(test), mk))); }
       icons(files);
     };
     let dragIt = null;
@@ -6385,6 +6387,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
           h('button', { class: 'pri', onclick: async () => { try { const r = await Host.migrateKinds({ dry: false }); toast(r.errors && r.errors.length ? 'Chyba: ' + r.errors[0] : `Oddelené: ${r.pres} prezentácií, ${r.dispo} dispozícií.`); } catch (e) { toast(e.message); } load(); } }, ico('tidy', 'Oddeliť')))); } catch (_) {} }
       icons(dupBox);
       drawLibs(); drawFiles();
+      libRefresh().then(() => { if (view === 'projects') renderSide(); });
     };
     load();
     return page;

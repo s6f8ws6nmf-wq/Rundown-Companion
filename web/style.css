@@ -1279,3 +1279,14 @@ body.ios #mods{display:none!important}
 .proj-sec h4{display:flex;align-items:center;gap:8px;margin:0;font-size:12px;letter-spacing:.08em;color:var(--ink2);flex:1}
 .proj-sec h4 small{opacity:.6;font-weight:500}
 .empty.sm{padding:6px 2px;opacity:.5;text-align:left}
+
+.proj-cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;align-items:start}
+.proj-cols.one{grid-template-columns:1fr}
+.proj-cols .proj-sec{margin-top:14px}
+.proj-cols .proj-card{flex-wrap:wrap}
+.proj-cols:not(.one) .pc-path,.proj-cols:not(.one) .pc-open{display:none}
+@media (max-width:1000px){.proj-cols{grid-template-columns:1fr}}
+
+.proj-cols:not(.one) .proj-card{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;align-items:center;padding:10px 12px}
+.proj-cols:not(.one) .pc-ep,.proj-cols:not(.one) .pc-arc,.proj-cols:not(.one) .pc-del{display:none}
+.proj-cols:not(.one) .pc-t{min-width:0}.proj-cols:not(.one) .pc-t b{white-space:normal}
