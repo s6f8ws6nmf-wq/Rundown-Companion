@@ -1273,3 +1273,9 @@ body.dragcard .ldrop{border-color:var(--acc)}
 .lp2 .lp-empty{padding:10px;opacity:.6}
 
 body.ios #mods{display:none!important}
+
+.proj-wrap{grid-template-columns:1fr!important}.proj-libs{display:none!important}
+.proj-sec{display:flex;align-items:center;gap:8px;margin:22px 0 8px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+.proj-sec h4{display:flex;align-items:center;gap:8px;margin:0;font-size:12px;letter-spacing:.08em;color:var(--ink2);flex:1}
+.proj-sec h4 small{opacity:.6;font-weight:500}
+.empty.sm{padding:6px 2px;opacity:.5;text-align:left}

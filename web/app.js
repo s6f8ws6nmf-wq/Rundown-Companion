@@ -6271,6 +6271,18 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       if (!tree.length) libs.append(h('p', { class: 'note-s' }, 'Zatiaľ žiadne knižnice.'));
       icons(libs);
     };
+    const cardOf = (it, l, arc) => (h('div', { class: 'proj-card' + (it.current ? ' cur' : '') + (sel.has(it.path) ? ' picked' : ''), onclick: () => openScenario(it),
+        draggable: !arc && Host.scenarioSetShow ? 'true' : null, ondragstart: (e) => { dragIt = it; e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', it.title || it.name); } catch (_) {} }, ondragend: () => { dragIt = null; } },
+        it.path && !arc ? h('input', { type: 'checkbox', class: 'pc-chk', title: 'Označiť – potom naraz vymazať, presunúť alebo archivovať', checked: sel.has(it.path), onclick: (e) => e.stopPropagation(), onchange: (e) => { if (e.target.checked) sel.set(it.path, it); else sel.delete(it.path); drawFiles(); } }) : '',
+        h('div', { class: 'pc-ep' }, it.id ? epCodeChip(it, it.ep || '', () => drawFiles(), 'pc') : (it.ep || '')),
+        h('div', { class: 'pc-t' }, h('b', {}, kindIc(it.kind || 'scen'), listTitle(it) || it.title || it.name), h('small', {}, `${it.days} dní · ${it.scenes} scén · ${new Date(it.mtime).toLocaleDateString('sk-SK')}${it.logs ? ' · logy z výroby' : ''}`), it.path && Host.libReveal ? h('span', { class: 'pc-path', title: it.path }, it.path) : null),
+        it.path && Host.libReveal ? h('button', { class: 'ib pc-arc', title: 'Ukázať súbor na disku – tam ho môžete upraviť alebo zmazať', onclick: (e) => { e.stopPropagation(); Host.libReveal({ path: it.path }); } }, ico('folder')) : '',
+        it.current ? h('span', { class: 'arc-log', style: 'background:var(--acc)' }, 'otvorený') : h('button', { class: 'pc-open', onclick: (e) => { e.stopPropagation(); openScenario(it); } }, 'Otvoriť'),
+        !arc && Host.scenarioSetShow ? h('button', { class: 'ib pc-arc', title: 'Presunúť do inej knižnice (relácie) – dá sa aj potiahnuť kartu na knižnicu vľavo', onclick: (e) => { e.stopPropagation(); moveDlg(it, l); } }, ico('move')) : '',
+        Host.versions ? h('button', { class: 'ib pc-arc', title: 'Verzie – aktuálna a staršie', onclick: (e) => { e.stopPropagation(); openVersions(it); } }, ico('clock')) : '',
+        Host.archiveMove ? (arc ? h('button', { class: 'ib pc-arc', title: 'Vrátiť z archívu do knižnice relácie', onclick: (e) => { e.stopPropagation(); restoreScenario(it); } }, ico('up'))
+          : h('button', { class: 'ib pc-arc', title: 'Archivovať – scenár sa presunie do archívu (zmizne z knižnice, ostane v Archíve relácií; dá sa vrátiť)', onclick: (e) => { e.stopPropagation(); archiveScenario(it); } }, ico('archive'))) : '',
+        Host.trashScenario ? h('button', { class: 'ib pc-del', title: it.current ? 'Vymazať scenár – je otvorený, appka sa najprv opýta' : 'Vymazať scenár (presunie sa do Koša, odkiaľ sa dá vrátiť)', onclick: (e) => { e.stopPropagation(); trashScenario(it); } }, ico('trash')) : ''));
     const drawFiles = () => {
       files.innerHTML = '';
       const l = tree.find((x) => x.name === libSel);
@@ -6304,18 +6316,15 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
             h('button', { onclick: () => { sel.clear(); drawFiles(); } }, 'Zrušiť výber')) : null);
         files.append(bar);
       }
-      for (const it of shown) files.append(h('div', { class: 'proj-card' + (it.current ? ' cur' : '') + (sel.has(it.path) ? ' picked' : ''), onclick: () => openScenario(it),
-        draggable: !l.archive && Host.scenarioSetShow ? 'true' : null, ondragstart: (e) => { dragIt = it; e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', it.title || it.name); } catch (_) {} }, ondragend: () => { dragIt = null; } },
-        it.path ? h('input', { type: 'checkbox', class: 'pc-chk', title: 'Označiť – potom naraz vymazať, presunúť alebo archivovať', checked: sel.has(it.path), onclick: (e) => e.stopPropagation(), onchange: (e) => { if (e.target.checked) sel.set(it.path, it); else sel.delete(it.path); drawFiles(); } }) : '',
-        h('div', { class: 'pc-ep' }, it.id ? epCodeChip(it, it.ep || '', () => drawFiles(), 'pc') : (it.ep || '')),
-        h('div', { class: 'pc-t' }, h('b', {}, kindIc('scen'), listTitle(it) || it.title || it.name), h('small', {}, `${it.days} dní · ${it.scenes} scén · ${new Date(it.mtime).toLocaleDateString('sk-SK')}${it.logs ? ' · logy z výroby' : ''}`), it.path && Host.libReveal ? h('span', { class: 'pc-path', title: it.path }, it.path) : null),
-        it.path && Host.libReveal ? h('button', { class: 'ib pc-arc', title: 'Ukázať súbor na disku – tam ho môžete upraviť alebo zmazať', onclick: (e) => { e.stopPropagation(); Host.libReveal({ path: it.path }); } }, ico('folder')) : '',
-        it.current ? h('span', { class: 'arc-log', style: 'background:var(--acc)' }, 'otvorený') : h('button', { class: 'pc-open', onclick: (e) => { e.stopPropagation(); openScenario(it); } }, 'Otvoriť'),
-        !l.archive && Host.scenarioSetShow ? h('button', { class: 'ib pc-arc', title: 'Presunúť do inej knižnice (relácie) – dá sa aj potiahnuť kartu na knižnicu vľavo', onclick: (e) => { e.stopPropagation(); moveDlg(it, l); } }, ico('move')) : '',
-        Host.versions ? h('button', { class: 'ib pc-arc', title: 'Verzie – aktuálna a staršie', onclick: (e) => { e.stopPropagation(); openVersions(it); } }, ico('clock')) : '',
-        Host.archiveMove ? (l.archive ? h('button', { class: 'ib pc-arc', title: 'Vrátiť z archívu do knižnice relácie', onclick: (e) => { e.stopPropagation(); restoreScenario(it); } }, ico('up'))
-          : h('button', { class: 'ib pc-arc', title: 'Archivovať – scenár sa presunie do archívu (zmizne z knižnice, ostane v Archíve relácií; dá sa vrátiť)', onclick: (e) => { e.stopPropagation(); archiveScenario(it); } }, ico('archive'))) : '',
-        Host.trashScenario ? h('button', { class: 'ib pc-del', title: it.current ? 'Vymazať scenár – je otvorený, appka sa najprv opýta' : 'Vymazať scenár (presunie sa do Koša, odkiaľ sa dá vrátiť)', onclick: (e) => { e.stopPropagation(); trashScenario(it); } }, ico('trash')) : ''));
+      const sections = [['pres', 'PREZENTÁCIE', (x) => x.kind === 'pres', () => newPresentation()], ['scen', 'SCENÁRE', (x) => !x.kind || x.kind === 'scen', () => newScenario(l.name)], ['dispo', 'DISPOZÍCIE', (x) => x.kind === 'dispo', () => newDispoMenu()]];
+      for (const [k, title, test, mk] of sections) {
+        const list = shown.filter(test);
+        files.append(h('div', { class: 'proj-sec' }, h('h4', {}, kindIc(k), title, h('small', {}, String(list.length))), l.archive ? null : h('button', { class: 'ib', title: 'Nový', onclick: mk }, ico('plus'))));
+        if (!list.length) files.append(h('div', { class: 'empty sm' }, '—')); else for (const it of list) files.append(cardOf(it, l, !!l.archive));
+      }
+      const al = tree.find((x) => x.archive), aitems = al ? al.files.filter((x) => safeLib(x.show).toLowerCase() === l.name.toLowerCase()) : [];
+      files.append(h('div', { class: 'proj-sec' }, h('h4', {}, ico('archive'), 'ARCHÍV', h('small', {}, String(aitems.length))), al ? h('button', { class: 'ib', title: 'Archív podľa sérií', onclick: () => toggleArc(true) }, ico('open')) : null));
+      if (!aitems.length) files.append(h('div', { class: 'empty sm' }, '—')); else for (const it of aitems) files.append(cardOf(it, al, true));
       icons(files);
     };
     let dragIt = null;
@@ -6360,7 +6369,8 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     };
     const load = async () => {
       try { await seasonsLoad(); tree = await Host.libTree(); } catch (e) { files.append(h('p', { class: 'err' }, e.message)); return; }
-      for (const l of tree) if (!l.archive && Host.kind !== 'ios') l.files = (l.files || []).filter((f) => !f.kind || f.kind === 'scen');      // prezentácie a dispozície majú vlastné zoznamy (Casting, Produkcia)
+            // prezentácie a dispozície majú vlastné zoznamy (Casting, Produkcia)
+      libSel = actLib() || libSel;
       const same = tree.find((x) => x.name.toLowerCase() === String(libSel || '').toLowerCase());
       if (same) libSel = same.name;        // the same library (also when written with other letters) – the view does not jump
       else libSel = (tree.find((x) => x.name.toLowerCase() === String(doc.show || '').toLowerCase()) || tree[0] || {}).name || '';
