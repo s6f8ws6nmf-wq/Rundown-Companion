@@ -6262,15 +6262,36 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       h('div', { class: 'row-r' }, h('button', { class: 'pri', onclick: go2 }, ico('plus', 'Vytvoriť výrobu'))));
     dialog('Nová výroba od ' + RDPlan.fmt(date), box); setTimeout(() => name.focus(), 50);
   }
-  async function planExportPdf() {
-    const P = PL(), base = (RD.fileBase(doc) || 'Harmonogram').replace(/^NANOZE_/, '');
-    toast('Pripravujem harmonogram (PDF)…');
-    try { await Host.exportPdf({ html: RDPlan.html(P, { title: doc.title, others: planOthers, logoOf: planLogoOf }), name: base + '.pdf', plan: true, maxMB: 0 }); } catch (e) { toast('PDF zlyhalo: ' + e.message); }
+  // export: najprv sa opýta, z ktorých knižníc; názov súboru = HARMONOGRAM <2 písmená knižníc> <poradové číslo> <RRRRMMDD>
+  const planCode = (n) => String(n || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9]/g, '').slice(0, 2).toUpperCase();
+  function planExportAsk(kind) {
+    const P = PL(), libs = [...new Set(P.prods.map((q) => planLibOf(q)).filter(Boolean))];
+    if (!libs.length) libs.push(actLib());
+    const d = new Date(), z = (n) => String(n).padStart(2, '0'), day = `${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}`;
+    const nameFor = (sel, bump) => {
+      const codes = sel.map(planCode).filter(Boolean).join(' '), key = day + '|' + codes;
+      let st = {}; try { st = JSON.parse(localStorage.getItem('rd.planExpN') || '{}'); } catch (_) {}
+      const n = (st[key] || 0) + 1; if (bump) { st = { [key]: n }; try { localStorage.setItem('rd.planExpN', JSON.stringify({ ...JSON.parse(localStorage.getItem('rd.planExpN') || '{}'), ...st })); } catch (_) {} }
+      return `HARMONOGRAM${codes ? ' ' + codes : ''} ${n} ${day}`;
+    };
+    const chks = libs.map((l) => { const c = h('input', { type: 'checkbox' }); c.checked = true; return c; });
+    const pv = h('p', { class: 'note-s' }), sel = () => libs.filter((_, i) => chks[i].checked);
+    const upd = () => { pv.textContent = 'Názov súboru: ' + nameFor(sel(), false) + (kind === 'pdf' ? '.pdf' : '.xlsx'); };
+    chks.forEach((c) => c.addEventListener('change', upd)); upd();
+    const box = h('div', { class: 'card' }, h('p', { class: 'note-s' }, 'Vyberte knižnice, z ktorých sa majú výroby exportovať:'),
+      ...libs.map((l, i) => h('label', { class: 'chk', style: 'display:flex;gap:8px;margin:6px 0' }, chks[i], `${l} (${P.prods.filter((q) => planLibOf(q) === l).length})`)), pv,
+      h('div', { class: 'row-r' }, h('button', { class: 'pri', onclick: async () => {
+        const ls = sel(); if (!ls.length) { toast('Vyberte aspoň jednu knižnicu.'); return; }
+        closeDialog();
+        const F = JSON.parse(JSON.stringify(P)), keep = new Set(F.prods.filter((q) => ls.includes(planLibOf(q))).map((q) => q.id));
+        F.prods = F.prods.filter((q) => keep.has(q.id)); F.rules = (F.rules || []).filter((r) => keep.has(r.prod)); F.links = (F.links || []).filter((g) => g.every((k) => keep.has(k.split('|')[0])));
+        const name = nameFor(ls, true);
+        if (kind === 'pdf') { toast('Pripravujem harmonogram (PDF)…'); try { await Host.exportPdf({ html: RDPlan.html(F, { title: doc.title, others: planOthers, logoOf: planLogoOf }), name: name + '.pdf', plan: true, maxMB: 0 }); } catch (e) { toast('PDF zlyhalo: ' + e.message); } }
+        else { try { await Host.exportFile({ name: name + '.xlsx', base64: Host.b64(RDPlan.xlsx(F, { title: doc.title })), mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }); } catch (e) { toast('Excel zlyhal: ' + e.message); } }
+      } }, ico('export', 'Exportovať'))));
+    dialog(kind === 'pdf' ? 'Export harmonogramu – PDF' : 'Export harmonogramu – Excel', box);
   }
-  async function planExportXlsx() {
-    const P = PL(), base = (RD.fileBase(doc) || 'Harmonogram').replace(/^NANOZE_/, '');
-    try { await Host.exportFile({ name: base + '.xlsx', base64: Host.b64(RDPlan.xlsx(P, { title: doc.title })), mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }); } catch (e) { toast('Excel zlyhal: ' + e.message); }
-  }
+  const planExportPdf = () => planExportAsk('pdf'), planExportXlsx = () => planExportAsk('xlsx');
   async function planOverDialog() {
     let tree = []; try { tree = (await Host.libTree()).filter((l) => !l.archive); } catch (_) {}
     const cur = new Set(planOverKeys().map((k) => k.path)), box = h('div', { class: 'card' });
