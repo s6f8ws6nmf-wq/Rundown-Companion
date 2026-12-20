@@ -1,10 +1,10 @@
 {
-  "version": "1.5.87",
-  "notes": "iPhone a iPad: prepínač modulov (Preprodukcia, Casting, Scenár, Produkcia). Apple TV: moduly, bočný panel scenára, výpisy a produkčné poznámky, harmonogram. Prehliadač knižnice: čistejší spoj prepojených kariet a WORK karta.",
+  "version": "1.5.88",
+  "notes": "Harmonogram: knižnica pri každej výrobe (ručne alebo podľa zhody názvu so scenármi) a jej logo, nová výroba v aktuálnej knižnici. Modul Preprodukcia sa volá Harmonogram.",
   "ios": {
-    "version": "1.5.87",
-    "build": 201,
+    "version": "1.5.88",
+    "build": 202,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "iPhone a iPad: prepínač modulov (Preprodukcia, Casting, Scenár, Produkcia). Apple TV: moduly, bočný panel scenára, výpisy a produkčné poznámky, harmonogram. Prehliadač knižnice: čistejší spoj prepojených kariet a WORK karta."
+    "notes": "Harmonogram: knižnica pri každej výrobe (ručne alebo podľa zhody názvu so scenármi) a jej logo, nová výroba v aktuálnej knižnici. Modul Preprodukcia sa volá Harmonogram."
   }
 }
