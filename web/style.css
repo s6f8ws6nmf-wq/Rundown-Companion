@@ -1453,3 +1453,10 @@ body.ios #sbar{display:none}body.ios #wrap{bottom:0}
 body:not(.ios) #saveState{display:none}
 #sbar #sbAct.ok::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#22c55e;margin-right:6px}
 #sbar #sbAct.lnk{cursor:pointer;border-radius:6px;padding:0 6px;margin-right:-6px}#sbar #sbAct.lnk:hover{background:color-mix(in srgb,var(--ink) 8%,transparent);text-decoration:underline}
+
+.pl-hov{position:fixed;z-index:60;display:flex;gap:2px;padding:3px;border-radius:10px;background:var(--surface);border:1px solid var(--line);box-shadow:0 6px 20px rgba(0,0,0,.22)}
+.pl-hov button{width:28px;height:28px;padding:0;border:0;background:transparent;border-radius:7px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;color:var(--ink)}
+.pl-hov button:hover{background:color-mix(in srgb,var(--ink) 9%,transparent)}.pl-hov button.dng{color:#e5484d}
+.pl-hov button i{display:inline-flex;line-height:0}.pl-hov button svg{width:16px;height:16px}
+.pl-rep-opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin:10px 0}
+.pl-rep ul{margin:4px 0 14px 18px;padding:0}.pl-rep li{margin:3px 0}

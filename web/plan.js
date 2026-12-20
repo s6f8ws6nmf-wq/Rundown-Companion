@@ -198,6 +198,26 @@
     return hard.length ? { ok: false, problems: hard.map((w) => w.text).slice(0, 4), plan: next } : { ok: true, plan: next, count: set.size, soft: warnings(next, others).filter((w) => !w.off && !before.has(w.key)).map((w) => w.text) };
   }
 
+  // zmazanie označených dní ('výroba|štítok'): výroba bez dní zmizne; inak sa zvyšné dni prečíslujú a pripnú na svoje dátumy (manual)
+  function removeDays(plan, keys) {
+    const ent = expand(plan).entries, ks = new Set(keys), next = norm(JSON.parse(JSON.stringify(plan))), hit = new Set();
+    for (const q of next.prods.slice()) {
+      const mine = ent.filter((e) => e.prod === q.id && !e.extra), rem = mine.filter((e) => !ks.has(e.prod + '|' + e.lbl));
+      if (rem.length === mine.length) continue;
+      hit.add(q.id);
+      if (!rem.length) { next.prods = next.prods.filter((x) => x !== q); continue; }
+      const pre = rem.filter((e) => /^D0/.test(e.lbl)), days = rem.filter((e) => /^D\d+$/.test(e.lbl)), ret = rem.filter((e) => /^Návrat/.test(e.lbl));
+      q.prep = pre.length; q.days = days.length; q.ret = ret.length;
+      const lbls = slotsOf(q), man = {}; [...pre, ...days, ...ret].forEach((e, i) => { man[lbls[i]] = e.date; });
+      q.manual = man; q.lock = false; q.start = man[lbls[0]] || q.start;
+    }
+    const ids = new Set(next.prods.map((x) => x.id));
+    next.rules = (next.rules || []).filter((r) => ids.has(r.prod));
+    next.links = (next.links || []).filter((g) => !g.some((k) => hit.has(k.split('|')[0])));
+    for (const x of next.prods) if (x.glue && !ids.has(x.glue)) x.glue = '';
+    return next;
+  }
+
   // pripomienky: výroby, ktoré začínajú do `days` dní a majú nehotové úlohy; files = [{kind, title}] dokumenty knižnice (automatická kontrola scenára/dispozícií/prezentácie)
   const fold = (x) => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   const STOP = ['hotel', 'penzion', 'penzio', 'restauracia', 'restaurace', 'restaurant', 'noze', 'seria', 'serie', 'harmonogram', 'vyroba', 'vizitka'];
@@ -404,6 +424,6 @@ td{border:1px solid #999;padding:0 2px;height:11.5px;white-space:nowrap;overflow
     plan.cache = { e: en.map((e) => [e.date, e.prod, e.lbl]), hd }; return plan;
   }
 
-  root.RDPlan = { bake, moveDays, compare, WD, MN, PALETTE, TEAM_COLORS, rid, iso, parse, addDays, addMonths, dow, fmt, publicHolidays, holidayName, defaultSchool, norm, blank, expand, warnings, move, labelOf, docsFor, fromDates, reminders, hasDoc, defaultTodo, html, xlsx, fromItems, teamOf, monthsOf, monthDays, index, textOn, tint };
+  root.RDPlan = { bake, moveDays, removeDays, compare, WD, MN, PALETTE, TEAM_COLORS, rid, iso, parse, addDays, addMonths, dow, fmt, publicHolidays, holidayName, defaultSchool, norm, blank, expand, warnings, move, labelOf, docsFor, fromDates, reminders, hasDoc, defaultTodo, html, xlsx, fromItems, teamOf, monthsOf, monthDays, index, textOn, tint };
   if (typeof module !== 'undefined' && module.exports) module.exports = root.RDPlan;
 })(typeof window !== 'undefined' ? window : globalThis);
