@@ -1304,3 +1304,13 @@ body.ios #mods{display:none!important}
 
 .pr-unlink{margin-top:12px;padding:12px;border:1px dashed var(--line);border-radius:12px;text-align:center;font-size:12px;opacity:.55}
 .pr-unlink.drop-on{opacity:1}
+
+/* puzzle: spojené strany sú zubkované (výčnelok / výrez), nespojené zaoblené */
+.pr-row{column-gap:0}.pr-cell{padding:0 7px}.pr-cell.jl{padding-left:0}.pr-cell.jr{padding-right:0}
+.pr-row.pr-head .proj-sec{margin-left:7px;margin-right:7px}
+.pr-cell.jr .proj-card,.pr-cell.jl .proj-card{position:relative;overflow:visible}
+.pr-cell.jr .proj-card{border-top-right-radius:0;border-bottom-right-radius:0}
+.pr-cell.jl .proj-card{border-top-left-radius:0;border-bottom-left-radius:0}
+.pr-cell.jr .proj-card::after{content:'';position:absolute;z-index:2;right:-13px;top:50%;width:26px;height:26px;margin-top:-13px;border-radius:50%;background:var(--surface);border:1px solid var(--line);clip-path:inset(-2px -2px -2px calc(50% - 1px));pointer-events:none}
+.pr-cell.jl .proj-card::before{content:'';position:absolute;z-index:1;left:-16px;top:50%;width:32px;height:32px;margin-top:-16px;border-radius:50%;background:var(--bg,#f5f6f8);border:1px solid var(--line);clip-path:inset(-2px -2px -2px calc(50% - 1px));pointer-events:none;display:block}
+.pr-cell.jl .proj-card{padding-left:26px}.pr-cell.jr .proj-card{padding-right:26px}

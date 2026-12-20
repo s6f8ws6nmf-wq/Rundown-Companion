@@ -405,3 +405,4 @@ macOS 11.7 Big Sur → Electron 32.3.3. iPhone/iPad iOS 16+, sideload cez Sidelo
 - 1.5.76 Prehliadač knižníc (viewProjects): knižnicu určuje prepínač hore (actLib), okno ukazuje sekcie PREZENTÁCIE / SCENÁRE / DISPOZÍCIE / ARCHÍV (cardOf); stĺpec knižníc vľavo skrytý. Otvorenie dokumentu prepne modul hore podľa kind.
 - 1.5.76 Ľavé menu bez scenára = prepínač zobrazenia knižnice (projView, rd.projView): Všetko (3 stĺpce) / Prezentácie / Scenáre / Dispozície / Archív.
 - 1.5.77 (nevydané): Prehliadač knižníc – Všetko = riadky prezentácia | scenár | dispozícia prepojené cez link.id; samostatné bez scenára. Drag and drop na riadok scenára = prepojiť, na pruh dole = zrušiť (ipc rd:setLink).
+- 1.5.77: puzzle spoje v riadkoch prehliadača (.pr-cell.jl/.jr, ::before výrez / ::after výčnelok), ľavé menu: Nový scenár / Nová prezentácia / Nová dispozícia, fialové tlačidlo Nový scenár v hlavičke knižnice zrušené, nový dokument prepne modul.

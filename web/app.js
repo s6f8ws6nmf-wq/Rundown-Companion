@@ -422,7 +422,11 @@
       const PV = [['all', 'Všetko', 'folder', all.length], ['pres', 'Prezentácie', 'photo', cnt.pres], ['scen', 'Scenáre', 'film', cnt.scen], ['dispo', 'Dispozície', 'route', cnt.dispo], ['arc', 'Archív', 'archive', null]];
       for (const [k, lab, ic, n] of PV) box.append(h('button', { class: 'sv' + (view === 'projects' && projView === k ? ' on' : ''), title: 'Ukázať v knižnici: ' + lab.toLowerCase(), onclick: () => setProjView(k) }, ico(ic, lab), n != null ? h('span', { class: 'note-s', style: 'margin-left:auto' }, String(n)) : null));
       box.append(h('div', { class: 'ssep' }));
-      if (lib) box.append(h('button', { class: 'sv', title: `Nový scenár (epizóda) v knižnici ${lib}`, onclick: () => newScenario(lib) }, ico('plus', 'Nový scenár')));
+      if (lib) {
+        box.append(h('button', { class: 'sv', title: `Nový scenár (epizóda) v knižnici ${lib}`, onclick: () => newScenario(lib) }, ico('plus', 'Nový scenár')));
+        box.append(h('button', { class: 'sv', title: 'Nová prezentácia', onclick: () => newPresentation() }, ico('plus', 'Nová prezentácia')));
+        box.append(h('button', { class: 'sv', title: 'Nová dispozícia', onclick: () => newDispoMenu() }, ico('plus', 'Nová dispozícia')));
+      }
       s.scrollTop = top; icons(s); return;
     }
     if (mod === 'scen') {
@@ -6107,7 +6111,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     clearTimeout(saveT); if (dirty) await save();
     if (Host.newHere) await Host.newHere();
     start({ text: '', isNew: true, show });
-    doc.kind = 'pres'; doc.title = r[0].trim(); doc.pres = { m: Date.now(), sub: doc.title, slides: RDPres.defaults(doc) };      // nová prezentácia = hneď všetky šablóny snímok (úvodná, o podniku, základné údaje, postavy, recenzie, fotogaléria)
+    doc.kind = 'pres'; mod = 'cast'; keepMod(); doc.title = r[0].trim(); doc.pres = { m: Date.now(), sub: doc.title, slides: RDPres.defaults(doc) };      // nová prezentácia = hneď všetky šablóny snímok (úvodná, o podniku, základné údaje, postavy, recenzie, fotogaléria)
     presOf();
     commit(doc); go('pres'); toast(`Nová prezentácia „${doc.title}“ – scenár sa založil automaticky.`);
     presReviewsAuto();
@@ -6291,7 +6295,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       const l = tree.find((x) => x.name === libSel);
       if (!l) { files.append(h('div', { class: 'empty' }, 'Vyberte knižnicu vľavo.')); return; }
       files.append(h('div', { class: 'proj-libh' }, h('h3', {}, l.name),
-        l.archive ? h('button', { onclick: () => toggleArc(true) }, ico('archive', 'Archív podľa sérií')) : h('button', { class: 'pri', onclick: () => newScenario(l.name) }, ico('plus', 'Nový scenár')),
+        l.archive ? h('button', { onclick: () => toggleArc(true) }, ico('archive', 'Archív podľa sérií')) : null,
         l.path && !l.archive && Host.libExport ? h('button', { title: 'Celá knižnica v jednom súbore (.rundownlib) – pošlite ho mailom, AirDropom, cez USB; otvorí sa na Macu aj vo Windows', onclick: () => sendLibrary(l) }, ico('share', 'Poslať knižnicu')) : null,
         !l.archive && Host.libRename ? h('button', { title: 'Premenovať knižnicu – zmení sa názov relácie vo všetkých jej scenároch', onclick: () => renameLib(l) }, ico('edit', 'Premenovať')) : null,
         l.path ? h('button', { title: 'Ukázať priečinok knižnice na disku', onclick: () => Host.libReveal({ path: l.path }) }, ico('folder', 'Na disku')) : null,
@@ -6328,7 +6332,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       else if (pv === 'all') {
         // scenáre v strede; prezentácia a dispozícia prepojená so scenárom (link.id) je v tom istom riadku, samostatné majú riadok bez scenára
         const P = shown.filter(sections[0][2]), S = shown.filter(sections[1][2]), D = shown.filter(sections[2][2]);
-        const cell = (list, k) => h('div', { class: 'pr-cell k-' + k }, list.length ? list.map((it) => cardOf(it, l, false)) : h('div', { class: 'pr-none' }, '—'));
+        const cell = (list, k, jl, jr) => h('div', { class: 'pr-cell k-' + k + (jl ? ' jl' : '') + (jr ? ' jr' : '') }, list.length ? list.map((it) => cardOf(it, l, false)) : h('div', { class: 'pr-none' }, '—'));
         const head = h('div', { class: 'pr-row pr-head' }, [['pres', 'PREZENTÁCIE', P.length, sections[0][3]], ['scen', 'SCENÁRE', S.length, sections[1][3]], ['dispo', 'DISPOZÍCIE', D.length, sections[2][3]]].map(([k, t, n, mk]) => h('div', { class: 'proj-sec' }, h('h4', {}, kindIc(k), t, h('small', {}, String(n))), h('button', { class: 'ib', title: 'Nový', onclick: mk }, ico('plus')))));
         const relink = async (it, sc) => { try { await Host.setLink({ path: it.path, link: sc ? { id: sc.id, title: sc.title || sc.name } : null }); toast(sc ? `„${it.title || it.name}“ je prepojené so scenárom „${sc.title || sc.name}“.` : 'Prepojenie zrušené.'); } catch (e) { toast(e.message); } load(); };
         const dropRow = (row, sc) => {      // potiahnutie prezentácie / dispozície na riadok scenára = prepojiť; na samostatný riadok = zrušiť prepojenie
@@ -6338,7 +6342,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
           return row;
         };
         const rows = h('div', { class: 'pr-rows' }, head), ids = new Set(S.map((x) => x.id)), used = new Set();
-        for (const sc of S) { const lp = P.filter((x) => x.link === sc.id), ld = D.filter(x => x.link === sc.id); lp.forEach((x) => used.add(x)); ld.forEach((x) => used.add(x)); rows.append(dropRow(h('div', { class: 'pr-row' + (lp.length || ld.length ? ' linked' : '') }, cell(lp, 'pres'), cell([sc], 'scen'), cell(ld, 'dispo')), sc)); }
+        for (const sc of S) { const lp = P.filter((x) => x.link === sc.id), ld = D.filter(x => x.link === sc.id); lp.forEach((x) => used.add(x)); ld.forEach((x) => used.add(x)); rows.append(dropRow(h('div', { class: 'pr-row' + (lp.length || ld.length ? ' linked' : '') }, cell(lp, 'pres', false, lp.length > 0), cell([sc], 'scen', lp.length > 0, ld.length > 0), cell(ld, 'dispo', ld.length > 0, false)), sc)); }
         for (const x of P) if (!used.has(x)) rows.append(dropRow(h('div', { class: 'pr-row solo' }, cell([x], 'pres'), cell([], 'scen'), cell([], 'dispo')), null));
         for (const x of D) if (!used.has(x)) rows.append(dropRow(h('div', { class: 'pr-row solo' }, cell([], 'pres'), cell([], 'scen'), cell([x], 'dispo')), null));
         if (Host.setLink) rows.append(dropRow(h('div', { class: 'pr-unlink' }, 'Potiahnite sem prezentáciu alebo dispozíciu, aby ste zrušili prepojenie so scenárom'), null));
@@ -6474,7 +6478,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     clearTimeout(saveT); if (dirty) await save();
     if (Host.newHere) await Host.newHere();
     start({ text: '', isNew: true, show });
-    doc.kind = 'scen'; rememberShow(show);
+    doc.kind = 'scen'; mod = 'scen'; keepMod(); rememberShow(show);
     go('head'); toast(`Nový scenár v knižnici ${show}.`);
     pickCasting(show).finally(() => setTimeout(ncEpisodeSplash, 400));
   }
