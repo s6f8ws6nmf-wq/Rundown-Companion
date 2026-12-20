@@ -46,20 +46,23 @@
   const defaultSchool = () => SCHOOL_DEF.map((x) => ({ id: rid('h'), from: x[0], to: x[1], name: x[2], kraj: x[3] }));
 
   // ---------- model ----------
+  const defaultTodo = () => [{ id: rid('o'), text: 'Scenár', done: false, auto: 'scen' }, { id: rid('o'), text: 'Dispozície', done: false, auto: 'dispo' }, { id: rid('o'), text: 'Prezentácia (casting)', done: false, auto: 'pres' }];
   function norm(x) {
     x = x && typeof x === 'object' ? x : {};
-    const p = { m: Number(x.m) || 0, title: S(x.title, 120), from: isoOk(x.from) || '', to: isoOk(x.to) || '', teams: [], prods: [], marks: [], school: [], rules: [], warnOff: [] };
+    const p = { m: Number(x.m) || 0, title: S(x.title, 120), from: isoOk(x.from) || '', to: isoOk(x.to) || '', teams: [], prods: [], marks: [], school: [], rules: [], warnOff: [], dateDismiss: [], disp: { team: true, name: true, place: false, code: true, note: false, logo: false } };
+    if (x.disp && typeof x.disp === 'object') for (const k of Object.keys(p.disp)) if (typeof x.disp[k] === 'boolean') p.disp[k] = x.disp[k];
     const ids = new Set(), uid = (v, pre) => { let i = S(v, 40) || rid(pre); while (ids.has(i)) i = rid(pre); ids.add(i); return i; };
     for (const t of Array.isArray(x.teams) ? x.teams : []) if (t && S(t.name)) p.teams.push({ id: uid(t.id, 't'), name: S(t.name, 60), color: S(t.color, 9) || TEAM_COLORS[p.teams.length % TEAM_COLORS.length] });
     for (const q of Array.isArray(x.prods) ? x.prods : []) {
       if (!q) continue;
       p.prods.push({ id: uid(q.id, 'v'), name: S(q.name, 120), place: S(q.place, 120), code: S(q.code, 20), team: S(q.team, 40), color: S(q.color, 9) || PALETTE[p.prods.length % PALETTE.length],
         start: isoOk(q.start), prep: Math.max(0, Math.min(10, Number(q.prep) || 0)), days: Math.max(0, Math.min(60, Number(q.days) || 0)), ret: Math.max(0, Math.min(5, Number(q.ret) || 0)),
-        wk: q.wk === false ? false : true, hol: q.hol === true, lock: q.lock === false ? false : true, glue: S(q.glue, 40), note: S(q.note, 400), manual: q.manual && typeof q.manual === 'object' ? Object.fromEntries(Object.entries(q.manual).slice(0, 100).map(([k, v]) => [S(k, 10), isoOk(v)]).filter((e) => e[1])) : {} });
+        wk: q.wk === false ? false : true, hol: q.hol === true, todo: Array.isArray(q.todo) ? q.todo.filter((t) => t && S(t.text)).slice(0, 30).map((t) => ({ id: S(t.id, 40) || rid('o'), text: S(t.text, 120), done: !!t.done, auto: ['scen', 'dispo', 'pres'].includes(t.auto) ? t.auto : '' })) : defaultTodo(), lock: q.lock === false ? false : true, glue: S(q.glue, 40), note: S(q.note, 400), manual: q.manual && typeof q.manual === 'object' ? Object.fromEntries(Object.entries(q.manual).slice(0, 100).map(([k, v]) => [S(k, 10), isoOk(v)]).filter((e) => e[1])) : {} });
     }
     for (const m of Array.isArray(x.marks) ? x.marks : []) if (m && isoOk(m.from)) p.marks.push({ id: uid(m.id, 'm'), from: isoOk(m.from), to: isoOk(m.to) || isoOk(m.from), text: S(m.text, 160), color: S(m.color, 9) || '#00A2E8' });
-    for (const h of Array.isArray(x.school) ? x.school : []) if (h && isoOk(h.from)) p.school.push({ id: uid(h.id, 'h'), from: isoOk(h.from), to: isoOk(h.to) || isoOk(h.from), name: S(h.name, 80), kraj: S(h.kraj, 40) });
+    for (const h of Array.isArray(x.school) ? x.school : []) if (h && isoOk(h.from)) p.school.push({ id: uid(h.id, 'h'), from: isoOk(h.from), to: isoOk(h.to) || isoOk(h.from), name: S(h.name, 80), kraj: S(h.kraj, 40), off: h.off === true });
     for (const r of Array.isArray(x.rules) ? x.rules : []) if (r && r.prod) p.rules.push({ id: uid(r.id, 'r'), prod: S(r.prod, 40), op: ['after', 'before', 'on'].includes(r.op) ? r.op : 'after', date: isoOk(r.date), add: Math.max(1, Math.min(60, Number(r.add) || 1)), gap: Math.max(0, Math.min(24, Number(r.gap) || 0)), on: r.on !== false });
+    p.dateDismiss = (Array.isArray(x.dateDismiss) ? x.dateDismiss : []).map((v) => S(v, 120)).slice(-200);
     p.warnOff = (Array.isArray(x.warnOff) ? x.warnOff : []).map((v) => S(v, 80)).slice(0, 500);
     return p;
   }
@@ -88,7 +91,7 @@
     const entries = [], notes = [];
     for (const q of plan.prods) {
       if (!q.start) continue;
-      const labels = slotsOf(q), mk = (lbl, date, extra) => ({ date, prod: q.id, lbl, code: q.code ? `${q.code}/${lbl}` : lbl, team: q.team, color: q.color, name: q.name, place: q.place, extra: !!extra });
+      const labels = slotsOf(q), mk = (lbl, date, extra) => ({ date, prod: q.id, lbl, note: q.note, code: q.code ? `${q.code}/${lbl}` : lbl, team: q.team, color: q.color, name: q.name, place: q.place, extra: !!extra });
       let cur = q.start, last = '';
       labels.forEach((lbl, i) => {
         const man = !q.lock && q.manual && q.manual[lbl];
@@ -108,6 +111,8 @@
     entries.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
     return { entries, notes };
   }
+  // text položky podľa nastavenia zobrazenia (názov, miesto, poznámka)
+  const labelOf = (e, disp) => { disp = disp || {}; const n = []; if (disp.name !== false) n.push(e.name); if (disp.place && e.place) n.push(e.place); if (disp.note && e.note) n.push(e.note); return n.filter(Boolean).join(' – '); };
   const teamOf = (plan, id) => plan.teams.find((t) => t.id === id) || null;
 
   // ---------- upozornenia ----------
@@ -115,7 +120,7 @@
   function warnings(plan, others) {
     const { entries } = expand(plan), W = [], off = new Set(plan.warnOff || []);
     const add = (e, kind, text) => { const key = `${e.date}|${e.prod}|${kind}`; W.push({ date: e.date, prod: e.prod, kind, text, key, off: off.has(key) }); };
-    const school = (d) => plan.school.filter((h) => d >= h.from && d <= h.to);
+    const school = (d) => plan.school.filter((h) => !h.off && d >= h.from && d <= h.to);
     const byTeam = new Map(), tn = (e, pl) => { const t = (pl.teams.find((x) => x.id === e.team) || {}).name || e.team || ''; return String(t).toLowerCase().trim(); };
     const take = (pl, label, list) => { for (const e of list) { const t = tn(e, pl); if (!t) continue; const k = t + '|' + e.date; if (!byTeam.has(k)) byTeam.set(k, []); byTeam.get(k).push({ e, label, name: e.name }); } };
     take(plan, '', entries);
@@ -152,6 +157,35 @@
     return hard.length ? { ok: false, problems: hard.map((w) => w.text).slice(0, 4), plan: next } : { ok: true, plan: next, soft: warnings(next, others).filter((w) => !w.off && !before.has(w.key)).map((w) => w.text) };
   }
 
+  // pripomienky: výroby, ktoré začínajú do `days` dní a majú nehotové úlohy; files = [{kind, title}] dokumenty knižnice (automatická kontrola scenára/dispozícií/prezentácie)
+  const fold = (x) => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const STOP = ['hotel', 'penzion', 'penzio', 'restauracia', 'restaurace', 'restaurant', 'noze', 'seria', 'serie', 'harmonogram', 'vyroba', 'vizitka'];
+  const keysOf = (q) => fold(q.name + ' ' + q.place).split(/[^a-z0-9]+/).filter((w) => w.length >= 4 && !STOP.includes(w) && !/^\d+$/.test(w));
+  const hasDoc = (q, kind, files) => { const k = keysOf(q); return !!k.length && (files || []).some((f) => f.kind === kind && k.some((w) => fold(f.title || f.name).includes(w))); };
+  const docsFor = (q, kind, files) => { const k = keysOf(q); return k.length ? (files || []).filter((f) => f.kind === kind && k.some((w) => fold(f.title || f.name).includes(w))) : []; };
+  // dátumy z dokumentu (scenár / dispozície) → začiatok a počet výrobných dní výroby (príprava D0 sa odpočíta späť podľa pravidiel výroby)
+  function fromDates(q, dates) {
+    const ds = [...new Set(dates.filter((d) => parse(d)))].sort(); if (!ds.length) return null;
+    let st = ds[0];
+    for (let i = 0; i < (q.prep || 0); i++) { st = addDays(st, -1); let g = 0; while (isOff(st, q) && g++ < 14) st = addDays(st, -1); }
+    return { start: st, days: ds.length, first: ds[0], last: ds[ds.length - 1] };
+  }
+  function reminders(plan, today, days, files, opt) {
+    opt = opt || {}; const out = [], { entries } = expand(plan), end = addDays(today, days);
+    for (const q of plan.prods) {
+      const mine = entries.filter((e) => e.prod === q.id); if (!mine.length) continue;
+      const first = mine[0].date; if (first < today || first > end) continue;
+      const miss = [];
+      for (const t of q.todo || []) {
+        if (t.done) continue;
+        if (t.auto) { if (opt.auto !== false && !hasDoc(q, t.auto, files)) miss.push({ text: t.text, auto: true }); }
+        else if (opt.todo !== false) miss.push({ text: t.text, auto: false });
+      }
+      if (miss.length) out.push({ prod: q.id, name: q.name || q.code, code: q.code, date: first, inDays: Math.round((parse(first) - parse(today)) / 86400000), miss });
+    }
+    return out;
+  }
+
   // ---------- kalendár (HTML do PDF a náhľadu) ----------
   function monthsOf(plan, extraDates) {
     let a = parse(plan.from), b = parse(plan.to);
@@ -170,7 +204,7 @@
     const n = new Date(y, m + 1, 0).getDate(), out = [];
     for (let d = 1; d <= n; d++) {
       const s = `${y}-${pad(m + 1)}-${pad(d)}`;
-      out.push({ date: s, wd: dow(s), entries: byDate.get(s) || [], other: (others && others.get(s)) || [], holiday: holidayName(s), school: plan.school.filter((h) => s >= h.from && s <= h.to), marks: plan.marks.filter((k) => s >= k.from && s <= k.to) });
+      out.push({ date: s, wd: dow(s), entries: byDate.get(s) || [], other: (others && others.get(s)) || [], holiday: holidayName(s), school: plan.school.filter((h) => !h.off && s >= h.from && s <= h.to), marks: plan.marks.filter((k) => s >= k.from && s <= k.to) });
     }
     return out;
   }
@@ -190,7 +224,7 @@
       const left = `<td class="wd" style="${mk ? `background:${mk.color};color:${textOn(mk.color)};font-weight:700` : st}">${WD[d.wd]}</td>`;
       const dt = `<td class="dt" style="${st}">${fmt(d.date)}</td>`;
       const extra = d.other.length ? ` <i class="ov">${esc(d.other.map((x) => (x.tname ? x.tname + ' · ' : '') + (x.lib ? x.lib + ': ' : '') + (x.name || x.code)).join(' | '))}</i>` : '';
-      const body = e ? `<td class="tm" style="background:${e.color};color:${fg}">${esc(tname(e))}</td><td class="nm" style="background:${e.color};color:${fg}">${esc(e.name)}${extra}</td><td class="cd" style="background:${e.color};color:${fg}">${esc(e.code)}</td>`
+      const body = e ? `<td class="tm" style="background:${e.color};color:${fg}">${plan.disp.team ? esc(tname(e)) : ''}</td><td class="nm" style="background:${e.color};color:${fg}">${plan.disp.logo && o.logo ? `<img class="lg" src="${o.logo}">` : ''}${esc(labelOf(e, plan.disp))}${extra}</td><td class="cd" style="background:${e.color};color:${fg}">${plan.disp.code ? esc(e.code) : ''}</td>`
         : `<td class="tm" style="${st}"></td><td class="nm" style="${st}">${mk ? `<span style="color:${mk.color};font-weight:700">${esc(mk.text)}</span> ` : ''}${tag ? `<span style="font-style:italic">${esc(tag)}</span>` : ''}${extra}</td><td class="cd" style="${st}"></td>`;
       return `<tr>${left}${dt}${body}</tr>`;
     };
@@ -202,7 +236,7 @@
 h1{font-size:13pt;text-align:center;margin:0 0 4px}.band{display:grid;grid-template-columns:repeat(${per},1fr);gap:3px;margin-bottom:8px;break-inside:avoid}
 table.mo{border-collapse:collapse;width:100%;table-layout:fixed}th{background:#fff;border:1px solid #000;font-size:9pt;padding:2px}
 td{border:1px solid #999;padding:0 2px;height:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:6.4pt}
-.wd{width:15%}.dt{width:19%}.tm{width:11%;font-weight:700}.nm{width:41%}.cd{width:14%;text-align:right;font-weight:700}i.ov{font-style:normal;background:#fff;color:#000;border:1px dashed #666;padding:0 2px;margin-left:3px}
+.wd{width:15%}.dt{width:19%}.tm{width:11%;font-weight:700}.nm{width:41%}.cd{width:14%;text-align:right;font-weight:700}img.lg{height:8px;vertical-align:middle;margin-right:3px;max-width:30px;object-fit:contain}i.ov{font-style:normal;background:#fff;color:#000;border:1px dashed #666;padding:0 2px;margin-left:3px}
 .leg{display:flex;flex-wrap:wrap;gap:12px;margin-top:6px}.lg{display:flex;align-items:center;gap:4px;font-size:7pt}.lg b{display:inline-block;width:22px;height:9px;border:1px solid #666}
 </style></head><body><h1>${esc(o.title || plan.title || 'Harmonogram výroby')}</h1>${bands.map((b) => `<div class="band">${b.map(tbl).join('')}</div>`).join('')}<div class="leg">${legend}</div></body></html>`;
   }
@@ -226,9 +260,9 @@ td{border:1px solid #999;padding:0 2px;height:11.5px;white-space:nowrap;overflow
         const fgWhite = e ? textOn(e.color) === '#fff' : false;
         put(r, c0, WD[d.wd], xfId(d.marks[0] ? fillId(d.marks[0].color) : fb, false, 'left'));
         put(r, c0 + 1, fmt(d.date), xfId(fb, false, 'left'));
-        put(r, c0 + 2, e ? ((plan.teams.find((t) => t.id === e.team) || {}).name || e.team || '') : '', xfId(f, true, 'left', fgWhite));
-        put(r, c0 + 3, e ? e.name : [d.marks[0] && d.marks[0].text, d.holiday || (d.school[0] && d.school[0].name)].filter(Boolean).join(' · '), xfId(f, false, 'left', fgWhite));
-        put(r, c0 + 4, e ? e.code : '', xfId(f, true, 'right', fgWhite));
+        put(r, c0 + 2, e && plan.disp.team ? ((plan.teams.find((t) => t.id === e.team) || {}).name || e.team || '') : '', xfId(f, true, 'left', fgWhite));
+        put(r, c0 + 3, e ? labelOf(e, plan.disp) : [d.marks[0] && d.marks[0].text, d.holiday || (d.school[0] && d.school[0].name)].filter(Boolean).join(' · '), xfId(f, false, 'left', fgWhite));
+        put(r, c0 + 4, e && plan.disp.code ? e.code : '', xfId(f, true, 'right', fgWhite));
         if (r > maxRow) maxRow = r;
       });
     });
@@ -290,6 +324,6 @@ td{border:1px solid #999;padding:0 2px;height:11.5px;white-space:nowrap;overflow
     return norm(out);
   }
 
-  root.RDPlan = { WD, MN, PALETTE, TEAM_COLORS, rid, iso, parse, addDays, addMonths, dow, fmt, publicHolidays, holidayName, defaultSchool, norm, blank, expand, warnings, move, html, xlsx, fromItems, teamOf, monthsOf, monthDays, index, textOn, tint };
+  root.RDPlan = { WD, MN, PALETTE, TEAM_COLORS, rid, iso, parse, addDays, addMonths, dow, fmt, publicHolidays, holidayName, defaultSchool, norm, blank, expand, warnings, move, labelOf, docsFor, fromDates, reminders, hasDoc, defaultTodo, html, xlsx, fromItems, teamOf, monthsOf, monthDays, index, textOn, tint };
   if (typeof module !== 'undefined' && module.exports) module.exports = root.RDPlan;
 })(typeof window !== 'undefined' ? window : globalThis);

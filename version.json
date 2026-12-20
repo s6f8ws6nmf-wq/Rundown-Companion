@@ -1,10 +1,10 @@
 {
-  "version": "1.5.82",
-  "notes": "Export logu z výroby (markery Avid/Premiere/Resolve, text), logy z TC Loggera ako .rundownlog, farby WORK podľa modulu, rovnaká výška kariet.",
+  "version": "1.5.83",
+  "notes": "Nový modul Preprodukcia (modrý): harmonogram výroby – kalendár, ťahanie výrob s kontrolou podmienok, zámok dní, tímy, obmedzenia vo vlastných farbách, sviatky a prázdniny, upozornenia, prekrytie knižníc, export PDF a Excel, import PDF, oznámenia a prenos dátumov zo scenára a dispozícií.",
   "ios": {
-    "version": "1.5.82",
-    "build": 196,
+    "version": "1.5.83",
+    "build": 197,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Export logu z výroby (markery Avid/Premiere/Resolve, text), logy z TC Loggera ako .rundownlog, farby WORK podľa modulu, rovnaká výška kariet."
+    "notes": "Nový modul Preprodukcia (modrý): harmonogram výroby – kalendár, ťahanie výrob s kontrolou podmienok, zámok dní, tímy, obmedzenia vo vlastných farbách, sviatky a prázdniny, upozornenia, prekrytie knižníc, export PDF a Excel, import PDF, oznámenia a prenos dátumov zo scenára a dispozícií."
   }
 }
