@@ -121,7 +121,7 @@
     grip.addEventListener('dblclick', () => { set(0); try { localStorage.removeItem('rd.sideW'); } catch (_) {} });
   })();
   const needsScen = (v) => !['projects', 'presbrowser', 'talent', 'cdir', 'noscen'].includes(v);
-  const noScenView = (m) => (m === 'cast' ? 'presbrowser' : m === 'prod' ? 'noscen' : 'projects');
+  const noScenView = (m) => (Host.kind === 'ios' ? 'projects' : m === 'cast' ? 'presbrowser' : m === 'prod' ? 'noscen' : 'projects');
 
   // every edit goes through here
   function commit(obj, opts) {
@@ -319,7 +319,7 @@
   // druhy dokumentov: '' = starý spoločný scenár (všetko v jednom), scen / pres / dispo = samostatné dokumenty, každý vo svojom module
   const KOK = { scen: ['', 'scen'], cast: ['', 'pres'], prod: ['', 'dispo'] };
   const kindMod = (k) => (k === 'pres' ? 'cast' : k === 'dispo' ? 'prod' : 'scen');
-  const docFits = (m) => !Host.newHere || !Host.libTree || noScen || !doc || KOK[m].includes(doc.kind || '');
+  const docFits = (m) => Host.kind === 'ios' || !Host.newHere || !Host.libTree || noScen || !doc || KOK[m].includes(doc.kind || '');
   async function leaveDoc(m) {          // otvorený dokument patrí do iného modulu → uloží sa a modul ukáže svoj zoznam
     clearTimeout(saveT); if (dirty) await save();
     await Host.newHere(); mod = m; keepMod();
@@ -6360,7 +6360,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     };
     const load = async () => {
       try { await seasonsLoad(); tree = await Host.libTree(); } catch (e) { files.append(h('p', { class: 'err' }, e.message)); return; }
-      for (const l of tree) if (!l.archive) l.files = (l.files || []).filter((f) => !f.kind || f.kind === 'scen');      // prezentácie a dispozície majú vlastné zoznamy (Casting, Produkcia)
+      for (const l of tree) if (!l.archive && Host.kind !== 'ios') l.files = (l.files || []).filter((f) => !f.kind || f.kind === 'scen');      // prezentácie a dispozície majú vlastné zoznamy (Casting, Produkcia)
       const same = tree.find((x) => x.name.toLowerCase() === String(libSel || '').toLowerCase());
       if (same) libSel = same.name;        // the same library (also when written with other letters) – the view does not jump
       else libSel = (tree.find((x) => x.name.toLowerCase() === String(doc.show || '').toLowerCase()) || tree[0] || {}).name || '';
@@ -7626,7 +7626,9 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     if (data && data.browse && Host.libTree && !sc) view = 'projects';
     else if (!sc && prefs.startMod && !startModDone) view = prefs.startMod === 'cast' ? 'people' : prefs.startMod === 'prod' ? 'dispo' : view;
     startModDone = true;
-    if (doc.kind && !noScen && !sc) { mod = kindMod(doc.kind); keepMod(); if (doc.kind === 'pres') view = 'pres'; else if (doc.kind === 'dispo') view = 'dispo'; }      // samostatný dokument sa otvorí vo svojom module
+    if (Host.kind === 'ios') document.body.classList.add('ios');
+    if (Host.kind === 'ios' && !noScen && !sc) { mod = kindMod(doc.kind); keepMod(); if (doc.kind === 'pres') view = 'pres'; else if (doc.kind === 'dispo') view = 'dispo'; }      // iOS: otvorí sa jeden dokument a jeho druh určuje menu, bez prepínača modulov
+    else if (doc.kind && !noScen && !sc) { mod = kindMod(doc.kind); keepMod(); if (doc.kind === 'pres') view = 'pres'; else if (doc.kind === 'dispo') view = 'dispo'; }      // samostatný dokument sa otvorí vo svojom module
     if (innerWidth <= 900 || sc) document.body.classList.add('noside');
     if (!nav.busy) { if (!nav.list.length && nav.started) { nav.list.push(navPrev); nav.i = 0; } nav.started = true; navPush(view, null); }
     render();
