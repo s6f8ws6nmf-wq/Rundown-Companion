@@ -440,3 +440,4 @@ macOS 11.7 Big Sur → Electron 32.3.3. iPhone/iPad iOS 16+, sideload cez Sidelo
 - 1.5.92 Modul `pre` sa volá „Kalendár“ (predtým Harmonogram; interné názvy `plan`/`RDPlan` ostali).
 - 1.5.92 i18n: angličtina „Rundown“ (nie Script), Produkcia → Dispozície (SK aj EN „Call sheets“), Kalendár; doplnených ~490 chýbajúcich anglických textov (iba EN; cs/de/hu/pl bez doplnenia). Chýbajúce texty nájde skript: reťazce z app.js so slovenskou diakritikou, pre ktoré `tr(s,"en") === s`.
 - 1.5.93 Oznam o ukladaní (`#saveState`) sa v hornej lište skrýva (iba iOS ho ukazuje), zobrazuje sa vpravo dole v stavovej lište (`#sbAct`, `statusDraw`).
+- 1.5.94 Stavová lišta: zelená bodka pri „Uložené“; klik na oznam o ukladaní (`#sbAct.lnk`) otvorí Verzie a zmeny (`openVersions`) aktuálneho dokumentu.

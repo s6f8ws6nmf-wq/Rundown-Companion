@@ -76,6 +76,7 @@
     const ss = $('saveState') ? $('saveState').textContent : '', sy = typeof syncSt !== 'undefined' && syncSt && typeof syncText === 'function' ? syncText(syncSt) : '';
     a.textContent = sbMsg || [ss, sy].filter(Boolean).join('  ·  ') || 'Pripravené';
     a.classList.toggle('busy', !!sbMsg || /Neuložené|…/.test(ss + sy));
+    { const can = !noScen && !!(doc && doc.id) && !!Host.versions; a.classList.toggle('lnk', can); a.title = can ? 'Verzie a zmeny – vrátiť sa o niekoľko uložení späť' : ''; }
     a.classList.toggle('ok', !sbMsg && /^Uložené/.test(ss) && !/Neuložené|…/.test(sy));
   }
   function setStatus(msg, ms) { sbMsg = msg || ''; clearTimeout(sbT); if (msg) sbT = setTimeout(() => { sbMsg = ''; statusDraw(); }, ms || 7000); statusDraw(); }
@@ -8148,6 +8149,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
   $('btnCheck').addEventListener('click', openCheck);
   $('btnFind').addEventListener('click', () => openFind());
   $('navHome').addEventListener('click', () => go('projects')); $('navBack').addEventListener('click', () => navStep(-1)); $('navFwd').addEventListener('click', () => navStep(1)); navBtns();
+  { const sa = $('sbAct'); if (sa) sa.addEventListener('click', () => { if (sa.classList.contains('lnk')) openVersions({ id: doc.id, title: doc.title, mtime: doc.m, current: true }); }); }
   { const ss = $('saveState'); if (ss && window.MutationObserver) new MutationObserver(() => { ss.title = ss.textContent; }).observe(ss, { childList: true, characterData: true, subtree: true }); }   // na užšom okne je vidno iba bodku – text v tooltipe
   $('findIn').addEventListener('input', () => { findQ = $('findIn').value; showFind(); });
   $('findIn').addEventListener('focus', () => showFind());

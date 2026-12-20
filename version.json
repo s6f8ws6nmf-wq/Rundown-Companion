@@ -1,10 +1,10 @@
 {
-  "version": "1.5.93",
-  "notes": "Oznam o ukladaní je v spodnej stavovej lište vpravo.",
+  "version": "1.5.94",
+  "notes": "Klik na oznam o ukladaní vpravo dole otvorí Verzie a zmeny (návrat o niekoľko uložení späť); zelená bodka pri „Uložené“.",
   "ios": {
-    "version": "1.5.93",
-    "build": 207,
+    "version": "1.5.94",
+    "build": 208,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Oznam o ukladaní je v spodnej stavovej lište vpravo."
+    "notes": "Klik na oznam o ukladaní vpravo dole otvorí Verzie a zmeny (návrat o niekoľko uložení späť); zelená bodka pri „Uložené“."
   }
 }
