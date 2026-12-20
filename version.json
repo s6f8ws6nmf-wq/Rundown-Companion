@@ -1,10 +1,10 @@
 {
-  "version": "1.5.92",
-  "notes": "Modul Produkcia sa volá Dispozície, Harmonogram je Kalendár; angličtina: Rundown a Call sheets, doplnených veľa chýbajúcich prekladov.",
+  "version": "1.5.93",
+  "notes": "Oznam o ukladaní je v spodnej stavovej lište vpravo.",
   "ios": {
-    "version": "1.5.92",
-    "build": 206,
+    "version": "1.5.93",
+    "build": 207,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Modul Produkcia sa volá Dispozície, Harmonogram je Kalendár; angličtina: Rundown a Call sheets, doplnených veľa chýbajúcich prekladov."
+    "notes": "Oznam o ukladaní je v spodnej stavovej lište vpravo."
   }
 }
