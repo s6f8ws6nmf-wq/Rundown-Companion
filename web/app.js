@@ -6097,7 +6097,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     document.body.append(inp); inp.click();
   }
   // ---------- Preprodukcia: harmonogram výroby (kind 'plan', RDPlan v plan.js) ----------
-  let planOffered = '', planTab = 'cal', planOthers = [], planBox = null, planSelProd = '';
+  let planScroll = null, planScrollDoc = '', planOffered = '', planTab = 'cal', planOthers = [], planBox = null, planSelProd = '';
   const PL = () => (doc.plan || (doc.plan = RDPlan.blank(doc.title)));
   const planSave = () => { PL().m = Date.now(); commit(doc, { side: false }); };
   const planOverKeys = () => { try { return JSON.parse(localStorage.getItem('rd.planOver') || '[]'); } catch (_) { return []; } };
@@ -6283,7 +6283,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       if (a && a[0] === 'yes' && r.plan) { doc.plan = r.plan; planSave(); planRedraw(); }
     };
     for (const mo of RDPlan.monthsOf(P, [...oth.keys()])) {
-      const t = h('div', { class: 'pl-mo' }, h('h4', {}, `${RDPlan.MN[mo.m]} ${mo.y}`));
+      const t = h('div', { class: 'pl-mo', 'data-ym': mo.y * 12 + mo.m }, h('h4', {}, `${RDPlan.MN[mo.m]} ${mo.y}`));
       for (const d of RDPlan.monthDays(P, mo.y, mo.m, by, oth)) {
         const e = d.entries[0], mk = d.marks[0];
         const row = h('div', { class: 'pl-d' + (d.wd === 6 ? ' sat' : d.wd === 0 ? ' sun' : '') + (d.holiday ? ' hol' : '') + (d.school.length ? ' sch' : ''), 'data-date': d.date, style: mk ? `background:${RDPlan.tint(mk.color, 0.45)} !important;box-shadow:inset 5px 0 0 ${mk.color}` : '', title: [d.holiday, ...d.school.map((x) => x.name), mk && mk.text].filter(Boolean).join(' · ') },
@@ -6308,6 +6308,15 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       }
       wrap.append(t);
     }
+    if (planScrollDoc !== doc.id) { planScrollDoc = doc.id; planScroll = null; }
+    wrap.addEventListener('scroll', () => { planScroll = wrap.scrollLeft; });
+    setTimeout(() => {      // kalendár sa otvorí na aktuálnom mesiaci (alebo najbližšom, ak je mimo rozsahu); po prekreslení ostane posun
+      if (planScroll != null) { wrap.scrollLeft = planScroll; return; }
+      const now = new Date(), cur = now.getFullYear() * 12 + now.getMonth(), mos = [...wrap.children];
+      if (!mos.length) return;
+      const ym = mos.map((x) => +x.dataset.ym), tgt = cur < ym[0] ? mos[0] : cur > ym[ym.length - 1] ? mos[mos.length - 1] : mos[ym.indexOf(cur)];
+      if (tgt) { wrap.scrollLeft = tgt.offsetLeft - wrap.offsetLeft; planScroll = wrap.scrollLeft; }
+    }, 0);
     const dsp = h('div', { class: 'pl-disp' }, h('b', {}, 'V položke zobraziť:'), ...[['team', 'Tím'], ['name', 'Názov'], ['place', 'Miesto'], ['code', 'Kód'], ['note', 'Poznámka'], ['logo', 'Logo knižnice']].map(([k, n]) => { const c = h('input', { type: 'checkbox', onchange: (e) => { P.disp[k] = e.target.checked; planSave(); planRedraw(); } }); c.checked = !!P.disp[k]; return h('label', { class: 'chk' }, c, n); }));
     return h('div', {}, dsp, h('p', { class: 'note-s' }, 'Výrobu presuniete ťahaním ľubovoľného jej dňa na iný dátum – dni držia k sebe. Zelený riadok = presun je v poriadku, červený = porušuje obmedzenie alebo tím. Alt + ťahanie presunie iba jeden deň odomknutej výroby.'), wrap);
   }
