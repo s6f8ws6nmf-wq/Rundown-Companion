@@ -1052,6 +1052,7 @@
         const blank = !doc.days.some((d) => d.blocks.length) && !(doc.pres && doc.pres.m) && (!doc.title || /^(n[áa]zov|bez n|nov)/i.test(doc.title.trim()));
         if (!blank && Host.newHere) { const show = String((view === 'presbrowser' && presSel) || actLib() || doc.show || ''); clearTimeout(saveT); if (dirty) await save(); await Host.newHere(); start({ text: '', isNew: true, show }); dialog(T, box); }
         if (!doc.title || /^(n[áa]zov|bez n|nov)/i.test(doc.title.trim())) doc.title = guess;
+        if (!doc.kind && !doc.days.some((d) => d.blocks.length)) { doc.kind = 'pres'; mod = 'cast'; keepMod(); }      // import PDF = prezentácia, nie scenár
         if (home && ncUserMode()) { doc.nextcloud.dir = home; }
         const lib = await window.RDImport.loadPdfjs();
         const buf = await file.arrayBuffer();
@@ -1129,8 +1130,8 @@
         if (ctx.batch) { ctx.results.push({ name: file.name, title: doc.title, slides: made.length, ph: nPh, ppl: nPpl }); return; }
         dialog(T, h('div', {}, PG.el,
           h('p', {}, `Prezentácia „${doc.title}“: ${made.length} snímok, ${nPh} fotiek` + (nPpl ? `, ${nPpl} ${nPpl === 1 ? 'postava' : nPpl < 5 ? 'postavy' : 'postáv'}` : '') + (nInf ? `, ${nInf} údajov o podniku` : '') + (nVid ? `, ${nVid} videí (play)` : '') + '. Všetko sa dá upravovať v Castingu (Postavy, Údaje, Prezentácia).'),
-          h('p', { class: 'note-s' }, `Scenár „${doc.title}“ sa založil v knižnici ${doc.show || ''} a je pripravený na písanie${where ? ' (originál PDF je v jeho priečinku PODKLADY)' : ''}.${home ? ' Obrázky a súbory sú v priečinku ' + home + '.' : ''}`),
-          h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: () => { closeDialog(); go('pres'); } }, 'Zobraziť prezentáciu'), h('button', { onclick: () => { closeDialog(); go('head'); } }, 'Písať scenár'))));
+          h('p', { class: 'note-s' }, `Prezentácia „${doc.title}“ sa založila v knižnici ${doc.show || ''}${where ? ' (originál PDF je v jej priečinku PODKLADY)' : ''}.${home ? ' Obrázky a súbory sú v priečinku ' + home + '.' : ''}`),
+          h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: () => { closeDialog(); go('pres'); } }, 'Zobraziť prezentáciu'), h('button', { onclick: closeDialog }, 'Zavrieť'))));
       } catch (e) { if (ctx.batch) { ctx.results.push({ name: file.name, err: (e && e.message) || String(e) }); return; } dialog(T, h('div', {}, h('p', { class: 'err' }, 'Import zlyhal: ' + (e && e.message || e)), h('div', { class: 'btns' }, h('button', { onclick: closeDialog }, 'Zavrieť')))); }
     };
     // more PDFs at once: every one becomes its own scenario + presentation in the library, one after another; one summary at the end
@@ -1144,7 +1145,7 @@
       const ok = ctx.results.filter((x) => !x.err), bad = ctx.results.filter((x) => x.err);
       dialog('Import prezentácií – hotovo', h('div', {}, h('p', {}, `Z ${ctx.n} súborov sa naimportovalo ${ok.length}${bad.length ? `, ${bad.length} sa nepodarilo` : ''}.`),
         h('ul', { class: 'note-s' }, ...ctx.results.map((x) => h('li', {}, x.err ? `${x.name} – ${x.err}` : `${x.title}: ${x.slides} snímok, ${x.ph} fotiek${x.ppl ? ', ' + x.ppl + ' postáv' : ''}`))),
-        h('p', { class: 'note-s' }, `Každá prezentácia je vlastný scenár v knižnici ${doc.show || actLib() || ''}.`),
+        h('p', { class: 'note-s' }, `Každá prezentácia je samostatný dokument v knižnici ${doc.show || actLib() || ''}.`),
         h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: () => { closeDialog(); go(Host.castingList ? 'presbrowser' : 'pres'); } }, Host.castingList ? 'Prehliadač prezentácií' : 'Zobraziť'), h('button', { onclick: closeDialog }, 'Zavrieť'))));
     };
     if (Array.isArray(fileArg)) { runAll(fileArg); return; }
