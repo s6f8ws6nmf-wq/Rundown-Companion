@@ -6356,7 +6356,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       icons($('dlgBody'));
     };
     const toggleCardWork = async (it) => { try { if (it.current) toggleWork(); else await Host.setWork({ path: it.path, work: !it.work }); } catch (e) { toast(e.message); } setTimeout(load, it.current ? 300 : 0); };
-    const cardOf = (it, l, arc, logs) => (h('div', { class: 'proj-card' + (it.current ? ' cur' : '') + (it.work ? ' work' : '') + (sel.has(it.path) ? ' picked' : ''), onclick: () => openScenario(it),
+    const cardOf = (it, l, arc, logs) => (h('div', { class: 'proj-card kc-' + (it.kind || 'scen') + (it.current ? ' cur' : '') + (it.work ? ' work' : '') + (sel.has(it.path) ? ' picked' : ''), onclick: () => openScenario(it),
         draggable: !arc && (Host.scenarioSetShow || Host.setLink) ? 'true' : null, ondragstart: (e) => { dragIt = it; e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', it.title || it.name); } catch (_) {} }, ondragend: () => { dragIt = null; } },
         it.path && !arc ? h('input', { type: 'checkbox', class: 'pc-chk', title: 'Označiť – potom naraz vymazať, presunúť alebo archivovať', checked: sel.has(it.path), onclick: (e) => e.stopPropagation(), onchange: (e) => { if (e.target.checked) sel.set(it.path, it); else sel.delete(it.path); drawFiles(); } }) : '',
         h('div', { class: 'pc-ep' }, it.id ? epCodeChip(it, it.ep || '', () => drawFiles(), 'pc') : (it.ep || '')),
