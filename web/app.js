@@ -297,7 +297,7 @@
     const cur = actLib(), m = (libMetas[cur.toLowerCase()] || {}).meta || {};
     box.innerHTML = '';
     box.append(h('button', { title: (cur ? cur + ' – ' : '') + 'knižnica (relácia) určuje, v čom pracujete. Kliknite pre zmenu.', onclick: openLibPop },
-      libLogo(cur, m) ? h('img', { src: libLogo(cur, m), alt: '' }) : h('i', { class: 'lsi', style: `color:${m.color || RD.themeColor(doc)}` }, ico('library')), h('span', {}, cur || 'Knižnica'), ico('down')));
+      libLogo(cur, m) ? h('img', { src: libLogo(cur, m), alt: '' }) : h('i', { class: 'lsd', style: `background:${m.color || RD.themeColor(doc)}` }), h('span', {}, cur || 'Knižnica'), ico('down')));
     icons(box);
   }
   async function openLibPop() {      // tlačidlo hore iba prepína knižnice
