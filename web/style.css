@@ -317,7 +317,7 @@ body.dragmode{user-select:none;-webkit-user-select:none;cursor:grabbing}
 .exp button b{font-size:14.5px;color:var(--ink)}
 .exp button small{color:var(--mut);font-weight:400}
 .note-s{font-size:12.5px;color:var(--mut)}
-#toast{position:fixed;left:50%;bottom:calc(22px + var(--safe-b));transform:translateX(-50%);background:var(--toast);color:#fff;padding:10px 16px;border-radius:12px;z-index:70;display:flex;gap:14px;align-items:center;box-shadow:0 10px 30px rgba(0,0,0,.3);max-width:92vw;font-size:13.5px}
+#toast{position:fixed;left:50%;bottom:calc(40px + var(--safe-b));transform:translateX(-50%);background:var(--toast);color:#fff;padding:10px 16px;border-radius:12px;z-index:70;display:flex;gap:14px;align-items:center;box-shadow:0 10px 30px rgba(0,0,0,.3);max-width:92vw;font-size:13.5px}
 #toast[hidden]{display:none}
 #updBox{position:fixed;right:16px;bottom:calc(16px + var(--safe-b));width:min(340px,calc(100vw - 32px));background:var(--toast);color:#fff;padding:10px 14px;border-radius:12px;z-index:69;font-size:12.5px;box-shadow:0 10px 30px rgba(0,0,0,.3)}
 #updBox[hidden]{display:none}
@@ -1410,3 +1410,10 @@ body.ios #mods{display:none!important}
 .pl-d[style*=background]{background-blend-mode:normal}.pl-d.hol[style*=background]{background:#9BF08B!important}
 .pl-sw{display:inline-flex;gap:4px;align-items:center}.pl-sw button{width:22px;height:22px;border-radius:50%;border:2px solid transparent;padding:0;cursor:pointer}.pl-sw button.on{border-color:#222;box-shadow:0 0 0 2px #fff inset}.pl-sw input[type=color]{width:30px;height:26px;padding:0;border:0;background:none}
 .pl-disp{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin:4px 0 10px;font-size:13px}.pl-disp .chk{display:flex;gap:5px;align-items:center}.pl-d .ent img.lg{height:14px;max-width:34px;object-fit:contain;flex:none;background:#fff;border-radius:2px}
+
+/* stavový riadok dole */
+#sbar{position:fixed;left:0;right:0;bottom:0;height:24px;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:0 12px;background:var(--surface);border-top:1px solid var(--line);font-size:11.5px;color:#7a8190;z-index:20;white-space:nowrap}
+#sbar #sbWhere{overflow:hidden;text-overflow:ellipsis;min-width:0}#sbar #sbAct{flex:none;max-width:60%;overflow:hidden;text-overflow:ellipsis}#sbar #sbAct.busy::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#E0A030;margin-right:6px}
+#wrap{bottom:24px}.dup-x{flex:none;margin-left:2px}
+@media (max-width:760px){#sbar{display:none}#wrap{bottom:0}}
+body.ios #sbar{display:none}body.ios #wrap{bottom:0}

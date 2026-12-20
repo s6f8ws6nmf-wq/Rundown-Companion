@@ -64,8 +64,22 @@
     try { localStorage.setItem('rd.theme', t); } catch (_) {}
   }
   function toggleWork() { doc.work = !doc.work; doc.workAt = doc.work ? Date.now() : 0; commit(doc); setTitle(); libRefresh().then(() => renderSide()); toast(doc.work ? 'Označené ako rozpracované (WORK).' : 'WORK zrušené.'); }
+  // ---------- stavový riadok dole (ako v TC Loggeri): kde som a čo sa práve deje ----------
+  let sbMsg = '', sbT = null;
+  const VIEW_NAMES = { head: 'Úvod a hlavička', people: 'Postavy', all: 'Scenár', dispo: 'Dispozície', lists: 'Výpisy', pres: 'Prezentácia', projects: 'Prehliadač knižnice', plan: 'Kalendár výrob', planlist: 'Harmonogramy', logger: 'Timecode Logger', talent: 'Prihlásenie na web', cdir: 'Prihlášky', venue: 'Všeobecné údaje', menu: 'Menu podniku', concept: 'Koncept', presbrowser: 'Prehliadač prezentácií', noscen: 'Produkcia' };
+  function statusDraw() {
+    const w = $('sbWhere'), a = $('sbAct'); if (!w || !a) return;
+    const m = (typeof MODS !== 'undefined' && MODS.find((x) => x[0] === mod) || [])[1] || '';
+    const day = doc && doc.days && doc.days.find((d) => d.id === view);
+    const parts = [typeof actLib === 'function' ? actLib() : '', m, day ? day.label : (VIEW_NAMES[view] || ''), !noScen && doc && doc.title ? doc.title : ''].filter(Boolean);
+    w.textContent = parts.join('  ›  ');
+    const ss = $('saveState') ? $('saveState').textContent : '', sy = typeof syncSt !== 'undefined' && syncSt && typeof syncText === 'function' ? syncText(syncSt) : '';
+    a.textContent = sbMsg || [ss, sy].filter(Boolean).join('  ·  ') || 'Pripravené';
+    a.classList.toggle('busy', !!sbMsg || /Neuložené|…/.test(ss + sy));
+  }
+  function setStatus(msg, ms) { sbMsg = msg || ''; clearTimeout(sbT); if (msg) sbT = setTimeout(() => { sbMsg = ''; statusDraw(); }, ms || 7000); statusDraw(); }
   function setTitle() {
-    document.body.classList.toggle('noscen', noScen);
+    document.body.classList.toggle('noscen', noScen); try { statusDraw(); } catch (_) {}
     if (noScen) { $('docShow').textContent = doc.show || ''; $('docEp').textContent = ''; $('docTitle').textContent = 'Žiadny otvorený scenár'; document.title = 'Rundown Companion'; return; }
     $('docShow').textContent = doc.show || '';
     { const wb = $('docWork'); if (wb) wb.classList.toggle('on', !!doc.work); }
@@ -158,6 +172,7 @@
   function toast(msg, action) {
     const t = $('toast'); t.innerHTML = ''; t.append(h('span', {}, msg));
     if (action) t.append(h('button', { onclick: () => { t.hidden = true; action.fn(); } }, action.label));
+    try { setStatus(msg); } catch (_) {}
     t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, action ? 7000 : 3200);
   }
   function dialog(title, body, wide) {
@@ -6786,11 +6801,13 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       const ids = new Map(); for (const l of tree) for (const it of l.files || []) if (it.id) ids.set(it.id, (ids.get(it.id) || 0) + 1);
       const dupN = [...ids.values()].filter((n) => n > 1), extra = dupN.reduce((a, n) => a + n - 1, 0);
       dupBox.innerHTML = '';
-      if (extra && Host.tidyProjects) dupBox.append(h('div', { class: 'dup-bar' }, ico('copy'), h('span', {}, `${dupN.length} ${dupN.length === 1 ? 'scenár je' : dupN.length < 5 ? 'scenáre sú' : 'scenárov je'} v knižniciach viackrát (${extra} ${extra === 1 ? 'kópia navyše' : extra < 5 ? 'kópie navyše' : 'kópií navyše'}). Zlúčia sa do najnovšej, ostatné pôjdu do Koša.`),
-        h('button', { class: 'pri', onclick: () => openTidy() }, ico('tidy', 'Zlúčiť duplicity'))));
+      let dOff = {}; try { dOff = JSON.parse(localStorage.getItem('rd.dupOff') || '{}'); } catch (_) {}
+      const closeX = (key, sig) => h('button', { class: 'ib dup-x', title: 'Ignorovať toto oznámenie (ukáže sa znova, až keď pribudnú ďalšie)', onclick: (e) => { dOff[key] = sig; try { localStorage.setItem('rd.dupOff', JSON.stringify(dOff)); } catch (_) {} e.target.closest('.dup-bar').remove(); } }, ico('x'));
+      if (extra && Host.tidyProjects && dOff.dup !== extra) dupBox.append(h('div', { class: 'dup-bar' }, ico('copy'), h('span', {}, `${dupN.length} ${dupN.length === 1 ? 'scenár je' : dupN.length < 5 ? 'scenáre sú' : 'scenárov je'} v knižniciach viackrát (${extra} ${extra === 1 ? 'kópia navyše' : extra < 5 ? 'kópie navyše' : 'kópií navyše'}). Zlúčia sa do najnovšej, ostatné pôjdu do Koša.`),
+        h('button', { class: 'pri', onclick: () => openTidy() }, ico('tidy', 'Zlúčiť duplicity')), closeX('dup', extra)));
       if (Host.migrateKinds) { try { const m = await Host.migrateKinds({ dry: true });
-        if (m && m.scenarios) dupBox.append(h('div', { class: 'dup-bar' }, ico('doc'), h('span', {}, `${m.scenarios} starých scenárov obsahuje aj prezentáciu (${m.pres}) alebo dispozície (${m.dispo}). Oddelia sa na samostatné dokumenty prepojené so scenárom; pôvodný súbor sa zálohuje.`),
-          h('button', { class: 'pri', onclick: async () => { try { const r = await Host.migrateKinds({ dry: false }); toast(r.errors && r.errors.length ? 'Chyba: ' + r.errors[0] : `Oddelené: ${r.pres} prezentácií, ${r.dispo} dispozícií.`); } catch (e) { toast(e.message); } load(); } }, ico('tidy', 'Oddeliť')))); } catch (_) {} }
+        if (m && m.scenarios && dOff.mig !== m.scenarios) dupBox.append(h('div', { class: 'dup-bar' }, ico('doc'), h('span', {}, `${m.scenarios} starých scenárov obsahuje aj prezentáciu (${m.pres}) alebo dispozície (${m.dispo}). Oddelia sa na samostatné dokumenty prepojené so scenárom; pôvodný súbor sa zálohuje.`),
+          h('button', { class: 'pri', onclick: async () => { try { const r = await Host.migrateKinds({ dry: false }); toast(r.errors && r.errors.length ? 'Chyba: ' + r.errors[0] : `Oddelené: ${r.pres} prezentácií, ${r.dispo} dispozícií.`); } catch (e) { toast(e.message); } load(); } }, ico('tidy', 'Oddeliť')), closeX('mig', m.scenarios))); } catch (_) {} }
       icons(dupBox);
       drawLibs(); drawFiles();
       libRefresh().then(() => { if (view === 'projects') renderSide(); });
@@ -8041,7 +8058,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
   Host.on('libImported', (r) => libReceived(r));
   let syncErr = '';
   Host.on('ncsync', (s) => {
-    syncSt = s; const el = document.querySelector('.ncstat'); if (el) el.textContent = syncText(s);
+    syncSt = s; try { statusDraw(); } catch (_) {} const el = document.querySelector('.ncstat'); if (el) el.textContent = syncText(s);
     if (s.state === 'error' && s.msg !== syncErr) { syncErr = s.msg; toast('Cloud: ' + s.msg); } else if (s.state === 'ok') syncErr = '';
     if (s.state === 'ok' && (s.down || s.del) && view === 'projects') renderMain();
   });
@@ -8088,6 +8105,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
   if (WIN) { document.body.classList.add('win'); for (const el of document.querySelectorAll('[title]')) el.title = wtx(el.title); }
   window.App = { get doc() { return doc; }, cmd: (n) => CMD[n] && CMD[n](), start, render };
   icons();
+  try { new MutationObserver(() => statusDraw()).observe($('saveState'), { childList: true, characterData: true, subtree: true }); } catch (_) {}
   (async () => {
     try { const f = await Host.prefGet({ key: 'ncFav' }); if (Array.isArray(f)) ncFav = f; } catch (_) {}
     try { const sd = await Host.prefGet({ key: 'sceneDef' }); if (sd) prefs.sceneDef = Object.assign(prefs.sceneDef, sd); } catch (_) {}
