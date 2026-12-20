@@ -6298,7 +6298,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     dialog('Nová výroba od ' + RDPlan.fmt(date), box); setTimeout(() => name.focus(), 50);
   }
   // export: najprv sa opýta, z ktorých knižníc; názov súboru = HARMONOGRAM <2 písmená knižníc> <poradové číslo> <RRRRMMDD>
-  const planCode = (n) => String(n || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9]/g, '').slice(0, 2).toUpperCase();
+  const planCode = (n) => { const w = String(n || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(/[^A-Za-z0-9]+/).filter(Boolean); return (w.length > 1 ? w.map((x) => x[0]).join('') : (w[0] || '').slice(0, 2)).toUpperCase(); };      // začiatočné písmená slov: NA NOŽE → NN, HOTEL SK → HS
   function planExportAsk(kind) {
     const P = PL(), libs = [...new Set(P.prods.map((q) => planLibOf(q)).filter(Boolean))];
     if (!libs.length) libs.push(actLib());
