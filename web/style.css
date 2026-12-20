@@ -1347,7 +1347,7 @@ body.ios #mods{display:none!important}
 .dchoices .dchoice b{white-space:normal}
 
 /* farby modulov: Dispozície červená, Logger azúrovozelená */
-#mods [data-mod=prod] svg{color:#D64545}#mods [data-mod=log] svg{color:#12A9A0}
-.kic.k-dispo{color:#D64545}.kic.k-log{color:#12A9A0}
+#mods [data-mod=prod] svg{color:#E8423D}#mods [data-mod=log] svg{color:#12A9A0}
+.kic.k-dispo{color:#E8423D}.kic.k-log{color:#12A9A0}
 
 .dchoice.pri{background:var(--acc);border-color:var(--acc);color:#fff}.dchoice.pri b,.dchoice.pri .note-s,.dchoice.pri svg{color:#fff}.dchoice.pri .note-s{opacity:.85}
