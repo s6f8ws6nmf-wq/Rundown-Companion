@@ -266,7 +266,7 @@
 
   // ---------- sidebar ----------
   // modules in the top bar: each one has its own menu in the sidebar
-  const MODS = [['pre', 'Preprodukcia', 'calendar', 'Preprodukcia – harmonogram výroby, obmedzenia, sviatky a prázdniny'], ['cast', 'Casting', 'user', 'Casting – postavy, adresár postáv'], ['scen', 'Scenár', 'film', 'Scenár – úvod, postavy, dni a scény'], ['prod', 'Produkcia', 'route', 'Produkcia – dispozície, štáb, lokácie, výpisy'], ['log', 'Logger', 'link', 'Logger – prepojenie s aplikáciou Timecode Logger: export, import, otvoriť']];      // Archív nie je modul – otvára sa v prehliadači knižníc (Archív)
+  const MODS = [['pre', 'Harmonogram', 'calendar', 'Harmonogram – kalendár výrob, obmedzenia, sviatky a prázdniny'], ['cast', 'Casting', 'user', 'Casting – postavy, adresár postáv'], ['scen', 'Scenár', 'film', 'Scenár – úvod, postavy, dni a scény'], ['prod', 'Produkcia', 'route', 'Produkcia – dispozície, štáb, lokácie, výpisy'], ['log', 'Logger', 'link', 'Logger – prepojenie s aplikáciou Timecode Logger: export, import, otvoriť']];      // Archív nie je modul – otvára sa v prehliadači knižníc (Archív)
   let mod = (() => { try { const m = localStorage.getItem('rd.mod'); return m && m !== 'arc' ? m : 'scen'; } catch (_) { return 'scen'; } })();
   const modOf = (v) => v === 'plan' || v === 'planlist' ? 'pre' : v === 'logger' ? 'log' : v === 'dispo' || v === 'lists' || v === 'noscen' ? 'prod' : v === 'pres' || v === 'presbrowser' || v === 'talent' || v === 'cdir' || v === 'venue' || v === 'menu' ? 'cast' : v === 'people' && (mod === 'cast' || mod === 'scen') ? mod : v === 'projects' ? mod : 'scen';
   const keepMod = () => { try { localStorage.setItem('rd.mod', mod); } catch (_) {} };
@@ -6439,7 +6439,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
   }
   function viewPlan() {
     const page = h('div', { class: 'page pl-page' }), P = PL();
-    page.append(h('div', { class: 'arc-head' }, h('div', {}, h('h2', {}, kindIc('plan'), ' ' + (doc.title || 'Harmonogram výroby')), h('p', { class: 'note-s' }, 'Preprodukcia – kalendár výrob, tímy, obmedzenia, sviatky a prázdniny.'))));
+    page.append(h('div', { class: 'arc-head' }, h('div', {}, h('h2', {}, kindIc('plan'), ' ' + (doc.title || 'Harmonogram výroby')), h('p', { class: 'note-s' }, 'Harmonogram – kalendár výrob, tímy, obmedzenia, sviatky a prázdniny.'))));
     page.append(h('div', { class: 'pl-name' }, h('input', { value: doc.title || '', placeholder: 'Názov harmonogramu', oninput: (e) => { doc.title = e.target.value; commit(doc, { side: false }); } })));
     planBox = planDraw(); page.append(planBox);
     planLoadOthers().then(() => { if (planOthers.length && planBox && planBox.isConnected) planRedraw(); }).catch(() => {});

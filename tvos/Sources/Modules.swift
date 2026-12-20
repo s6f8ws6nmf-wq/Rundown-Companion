@@ -1,13 +1,13 @@
 import SwiftUI
 
-/// Hlavná obrazovka: lišta modulov hore (Preprodukcia, Casting, Scenár, Produkcia), každý modul má vlastný zoznam dokumentov knižnice.
+/// Hlavná obrazovka: lišta modulov hore (Harmonogram, Casting, Scenár, Produkcia), každý modul má vlastný zoznam dokumentov knižnice.
 struct RootView: View {
     @StateObject private var lib: LibStore
     @AppStorage("tvTab") private var tab = 2
     init(dav: Dav) { _lib = StateObject(wrappedValue: LibStore(dav: dav)) }
     var body: some View {
         TabView(selection: $tab) {
-            PreTab().tabItem { Label("Preprodukcia", systemImage: "calendar") }.tag(0)
+            PreTab().tabItem { Label("Harmonogram", systemImage: "calendar") }.tag(0)
             CastTab().tabItem { Label("Casting", systemImage: "person.crop.rectangle.stack") }.tag(1)
             ScenTab().tabItem { Label("Scenár", systemImage: "film") }.tag(2)
             ProdTab().tabItem { Label("Produkcia", systemImage: "road.lanes") }.tag(3)
@@ -67,7 +67,7 @@ struct PreTab: View {
                     ForEach(plans) { d in NavigationLink(d.title) { PlanView(dav: lib.dav, doc: d) } }
                 }
             }
-            .navigationTitle("Preprodukcia")
+            .navigationTitle("Harmonogram")
         }
     }
 }
