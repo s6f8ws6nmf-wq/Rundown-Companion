@@ -1,10 +1,10 @@
 {
-  "version": "1.5.88",
-  "notes": "Harmonogram: knižnica pri každej výrobe (ručne alebo podľa zhody názvu so scenármi) a jej logo, nová výroba v aktuálnej knižnici. Modul Preprodukcia sa volá Harmonogram.",
+  "version": "1.5.89",
+  "notes": "Verzie a zmeny: posledných 50 uložení, porovnanie vedľa seba a kopírovanie zmien.",
   "ios": {
-    "version": "1.5.88",
-    "build": 202,
+    "version": "1.5.89",
+    "build": 203,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Harmonogram: knižnica pri každej výrobe (ručne alebo podľa zhody názvu so scenármi) a jej logo, nová výroba v aktuálnej knižnici. Modul Preprodukcia sa volá Harmonogram."
+    "notes": "Verzie a zmeny: posledných 50 uložení, porovnanie vedľa seba a kopírovanie zmien."
   }
 }
