@@ -1,10 +1,10 @@
 {
-  "version": "1.5.79",
-  "notes": "Prepojené dokumenty (zmeny a názvy sa prenášajú medzi scenárom, prezentáciou a dispozíciou, s verziami), značka WORK (rozpracované hore, zoznam Rozpracované, W_RRRRMMDD_HHMM v exportoch), stĺpec LOG, archív s prepojeniami, modul Logger (prepojenie s Timecode Loggerom), moduly sa dajú vypínať (Nastavenia › Všeobecné), Dispozície červená, Logger azúrovozelená.",
+  "version": "1.5.80",
+  "notes": "Farba modulu Dispozície je červená (232 66 61).",
   "ios": {
-    "version": "1.5.79",
-    "build": 193,
+    "version": "1.5.80",
+    "build": 194,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Prepojené dokumenty (zmeny a názvy sa prenášajú medzi scenárom, prezentáciou a dispozíciou, s verziami), značka WORK (rozpracované hore, zoznam Rozpracované, W_RRRRMMDD_HHMM v exportoch), stĺpec LOG, archív s prepojeniami, modul Logger (prepojenie s Timecode Loggerom), moduly sa dajú vypínať (Nastavenia › Všeobecné), Dispozície červená, Logger azúrovozelená."
+    "notes": "Farba modulu Dispozície je červená (232 66 61)."
   }
 }
