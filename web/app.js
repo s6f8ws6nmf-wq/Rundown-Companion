@@ -266,7 +266,7 @@
 
   // ---------- sidebar ----------
   // modules in the top bar: each one has its own menu in the sidebar
-  const MODS = [['pre', 'Kalendár', 'calendar', 'Kalendár – plán výrob, obmedzenia, sviatky a prázdniny'], ['cast', 'Casting', 'user', 'Casting – postavy, adresár postáv'], ['scen', 'Scenár', 'film', 'Scenár – úvod, postavy, dni a scény'], ['prod', 'Produkcia', 'route', 'Produkcia – dispozície, štáb, lokácie, výpisy'], ['log', 'Logger', 'link', 'Logger – prepojenie s aplikáciou Timecode Logger: export, import, otvoriť']];      // Archív nie je modul – otvára sa v prehliadači knižníc (Archív)
+  const MODS = [['pre', 'Kalendár', 'calendar', 'Kalendár – plán výrob, obmedzenia, sviatky a prázdniny'], ['cast', 'Casting', 'user', 'Casting – postavy, adresár postáv'], ['scen', 'Scenár', 'film', 'Scenár – úvod, postavy, dni a scény'], ['prod', 'Dispozície', 'route', 'Dispozície – štáb, autá, lokácie, výpisy'], ['log', 'Logger', 'link', 'Logger – prepojenie s aplikáciou Timecode Logger: export, import, otvoriť']];      // Archív nie je modul – otvára sa v prehliadači knižníc (Archív)
   let mod = (() => { try { const m = localStorage.getItem('rd.mod'); return m && m !== 'arc' ? m : 'scen'; } catch (_) { return 'scen'; } })();
   const modOf = (v) => v === 'plan' || v === 'planlist' ? 'pre' : v === 'logger' ? 'log' : v === 'dispo' || v === 'lists' || v === 'noscen' ? 'prod' : v === 'pres' || v === 'presbrowser' || v === 'talent' || v === 'cdir' || v === 'venue' || v === 'menu' ? 'cast' : v === 'people' && (mod === 'cast' || mod === 'scen') ? mod : v === 'projects' ? mod : 'scen';
   const keepMod = () => { try { localStorage.setItem('rd.mod', mod); } catch (_) {} };
@@ -682,7 +682,7 @@
     };
     libRefresh().then(draw); draw();
     return h('div', { class: 'page' }, h('div', { class: 'card' },
-      h('h3', {}, 'Produkcia' + (lib ? ' – ' + lib : '')),
+      h('h3', {}, 'Dispozície' + (lib ? ' – ' + lib : '')),
       h('p', { class: 'note-s' }, 'Dispozícia je samostatný dokument. Založte novú (vlastnú, alebo z dní a scén scenára, na ktorý sa naviaže), alebo otvorte existujúcu. Adresár štábu a lokácií funguje aj bez nej.'),
       h('div', { class: 'btns' },
         lib ? h('button', { class: 'pri', onclick: newDispoMenu }, ico('plus', 'Nová dispozícia')) : null,
@@ -7915,13 +7915,13 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       'Prihlášky – všetky prihlášky na jednom mieste (z webu aj z Excelu). Klik na „Prihlášky“ v menu zoznam hneď aktualizuje zo stránky, nové sú označené „NOVÁ“. „Do postáv“ prenesie uchádzača do scenára.',
       'Všeobecné údaje a Prezentácia – castingové snímky 16:9 a PDF bez limitu veľkosti. Import hotovej prezentácie z PDF: strany sa rozsekajú na snímky, fotky a texty sa vyrežú a uložia do domovského priečinka v cloude.',
       'Prehliadač prezentácií – všetky prezentácie podľa knižníc, oddelené od scenárov; dajú sa zaradiť ku knižnici, sérii a epizóde.']],
-    ['Produkcia', [
+    ['Dispozície', [
       'Dispozície – odchody, zraz a príchod podľa trasy (Mapy.com / OpenStreetMap), štáb, autá, ubytovanie, vlastné riadky; PDF a Excel, online verzia cez cloud. Import starých dispozícií z .xlsx alebo PDF.',
       'Adresár štábu a lokácií – spoločné kontakty a adresy pre všetky scenáre knižnice.',
       'Výpisy – rekvizity, PP a postavy zo všetkých scén. Archív dispozícií – dispozície starších epizód, prevzatie štábu a áut.']],
     ['Archív', [
       'Archív relácií – archivované scenáre podľa sérií, hľadanie v celom texte aj cez AI, náhľad, „Vrátiť do knižnice“.',
-      'Archív postáv – adresár postáv zo všetkých scenárov. Archív dispozícií – pozri Produkcia.']],
+      'Archív postáv – adresár postáv zo všetkých scenárov. Archív dispozícií – pozri Dispozície.']],
     ['Export, import a zdieľanie', [
       'Export – PDF (aj s logom z výroby z Timecode Loggera), Word, text pre Clauda, prezentácia, dispozície. AI export môže preložiť do ľubovoľného jazyka.',
       'Import – scenár z PDF, Wordu, Pages alebo textu; scenáre .rundown / .bak do knižníc; hotová prezentácia z PDF.',
@@ -8054,7 +8054,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
         const sg = h('div', { class: 'seg' });
         const draw = () => { sg.innerHTML = ''; for (const [v, n] of [['', 'Naposledy použitý'], ...MODS.map((m) => [m[0], m[1]])]) sg.append(h('button', { class: (prefs.startMod || '') === v ? 'on' : '', onclick: () => { prefs.startMod = v; Host.prefSet({ key: 'startMod', value: v }); draw(); } }, n)); };
         draw(); return sg; })(),
-      h('p', { class: 'note-s', style: 'margin-top:8px' }, 'Modul (Casting, Scenár, Produkcia, Archív), ktorý bude po otvorení appky aktívny.'));
+      h('p', { class: 'note-s', style: 'margin-top:8px' }, 'Modul (Casting, Scenár, Dispozície, Archív), ktorý bude po otvorení appky aktívny.'));
     // AI for „Vytvoriť cez AI“ (Koncept): provider, key, model – the key is stored encrypted only on this device
     const aiCard = (() => {
       const A = Object.assign({ provider: 'gemini', key: '', model: '', url: '' }, prefs.ai || {});

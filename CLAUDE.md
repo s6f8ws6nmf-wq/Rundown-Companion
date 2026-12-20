@@ -438,3 +438,4 @@ macOS 11.7 Big Sur → Electron 32.3.3. iPhone/iPad iOS 16+, sideload cez Sidelo
 
 - 1.5.91 Tlačidlo Domov `#navHome` (ikona library) vedľa šípok Späť/Dopredu v hornej lište → `go('projects')` = prehliadač knižníc. Prehliadač: rámik má iba otvorený dokument (`.cur`), nie každý prepojený scenár.
 - 1.5.92 Modul `pre` sa volá „Kalendár“ (predtým Harmonogram; interné názvy `plan`/`RDPlan` ostali).
+- 1.5.92 i18n: angličtina „Rundown“ (nie Script), Produkcia → Dispozície (SK aj EN „Call sheets“), Kalendár; doplnených ~490 chýbajúcich anglických textov (iba EN; cs/de/hu/pl bez doplnenia). Chýbajúce texty nájde skript: reťazce z app.js so slovenskou diakritikou, pre ktoré `tr(s,"en") === s`.
