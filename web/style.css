@@ -1451,3 +1451,4 @@ body.ios #sbar{display:none}body.ios #wrap{bottom:0}
 #top #navHome svg{width:17px;height:17px}
 /* 1.5.93: oznam o ukladaní je v spodnej stavovej lište vpravo (#sbAct); hore ostáva iba na iOS, kde stavová lišta nie je */
 body:not(.ios) #saveState{display:none}
+#sbar #sbAct.ok::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#22c55e;margin-right:6px}

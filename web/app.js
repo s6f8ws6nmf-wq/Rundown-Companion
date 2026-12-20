@@ -76,6 +76,7 @@
     const ss = $('saveState') ? $('saveState').textContent : '', sy = typeof syncSt !== 'undefined' && syncSt && typeof syncText === 'function' ? syncText(syncSt) : '';
     a.textContent = sbMsg || [ss, sy].filter(Boolean).join('  ·  ') || 'Pripravené';
     a.classList.toggle('busy', !!sbMsg || /Neuložené|…/.test(ss + sy));
+    a.classList.toggle('ok', !sbMsg && /^Uložené/.test(ss) && !/Neuložené|…/.test(sy));
   }
   function setStatus(msg, ms) { sbMsg = msg || ''; clearTimeout(sbT); if (msg) sbT = setTimeout(() => { sbMsg = ''; statusDraw(); }, ms || 7000); statusDraw(); }
   function setTitle() {
