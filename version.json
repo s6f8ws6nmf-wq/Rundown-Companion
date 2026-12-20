@@ -1,10 +1,10 @@
 {
-  "version": "1.5.95",
-  "notes": "Kalendár: výrobu aj jednotlivé dni možno presunúť na víkend a sviatok.",
+  "version": "1.5.96",
+  "notes": "Kalendár: mazanie výrob a dní, hover menu pri výrobe (označiť, spojiť, rozpojiť, zmazať), Výpis v bočnom menu, export s výberom knižníc a názvom HARMONOGRAM.",
   "ios": {
-    "version": "1.5.95",
-    "build": 209,
+    "version": "1.5.96",
+    "build": 210,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Kalendár: výrobu aj jednotlivé dni možno presunúť na víkend a sviatok."
+    "notes": "Kalendár: mazanie výrob a dní, hover menu pri výrobe (označiť, spojiť, rozpojiť, zmazať), Výpis v bočnom menu, export s výberom knižníc a názvom HARMONOGRAM."
   }
 }
