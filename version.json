@@ -1,10 +1,10 @@
 {
-  "version": "1.5.89",
-  "notes": "Verzie a zmeny: posledných 50 uložení, porovnanie vedľa seba a kopírovanie zmien.",
+  "version": "1.5.90",
+  "notes": "Verzie a zmeny: hodinky priamo v hover lište bloku, uchováva sa posledných 100 uložení.",
   "ios": {
-    "version": "1.5.89",
-    "build": 203,
+    "version": "1.5.90",
+    "build": 204,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Verzie a zmeny: posledných 50 uložení, porovnanie vedľa seba a kopírovanie zmien."
+    "notes": "Verzie a zmeny: hodinky priamo v hover lište bloku, uchováva sa posledných 100 uložení."
   }
 }
