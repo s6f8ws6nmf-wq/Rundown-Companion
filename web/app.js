@@ -3336,6 +3336,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
         { label: 'Duplikovať', fn: () => { const c = RD.normalize({ days: [{ blocks: [JSON.parse(JSON.stringify(b))] }] }).days[0].blocks[0]; c.id = RD.rid('b'); delete c.log; d.blocks.splice(i() + 1, 0, c); commit(c); renderMain(); } },
         { label: 'Presunúť do iného dňa…', fn: () => moveToDay(d, b) },
         { label: 'Kopírovať deň pre Clauda', fn: () => openClaude(d.id) },
+        { label: 'Verzie a zmeny…', fn: () => openVersions({ id: doc.id, title: doc.title, mtime: doc.m, current: true }) },
       ]) }, ico('more')),
       h('button', { title: 'Vymazať', class: 'dng', onclick: () => {
         const k = i(); const copy = JSON.stringify(b); d.blocks.splice(k, 1); (doc.gone = doc.gone || {})[b.id] = Date.now(); commit(null); renderMain();
@@ -6644,15 +6645,72 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     let list = []; try { list = await Host.versions({ id: it.id }); } catch (e) { body.innerHTML = ''; body.append(h('p', { class: 'err' }, ipcErr(e))); return; }
     const when = (t) => new Date(t).toLocaleString('sk-SK', { day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' });
     body.innerHTML = '';
-    body.append(h('p', { class: 'note-s' }, 'Úsporne: verzia = stav scenára pred ďalším sedením (keď ste na ňom nepracovali aspoň 2 hodiny), pri dlhej práci najviac raz za 8 hodín. Posledné 2 týždne sa nechávajú všetky, staršie jedna za týždeň. Pracujete vždy v aktuálnej verzii – staršie sa dajú pozrieť, vložiť z nich deň alebo obnoviť ako samostatný scenár (nič sa neprepíše).'),
+    body.append(h('p', { class: 'note-s' }, 'Uchováva sa posledných 50 uložení (pri úprave najviac jedno za 20 sekúnd). Kliknutím na zmenu uvidíte aktuálnu a staršiu verziu vedľa seba a môžete si z nej skopírovať, čo treba, alebo vymeniť všetko.'),
       h('div', { class: 'ver-row cur' }, h('span', { class: 'arc-log', style: 'background:var(--acc)' }, 'AKTUÁLNA'), h('b', {}, it.title || it.name), h('small', {}, 'uložené ' + when(it.mtime)),
         it.current || it.cur ? h('small', {}, '– otvorená') : h('button', { onclick: () => { closeDialog(); openScenario(it); } }, 'Otvoriť')),
       h('div', { class: 'dsec' }, `Staršie verzie (${list.length})`));
     if (!list.length) body.append(h('p', { class: 'note-s' }, 'Zatiaľ žiadne – prvá sa uloží pri ďalšej úprave.'));
     for (const v of list) body.append(h('div', { class: 'ver-row' }, h('span', { class: 'arc-log ver-old' }, 'STARŠIA'), h('b', {}, when(v.at)), h('small', {}, Math.max(1, Math.round(v.size / 1024)) + ' kB'),
+      ...(it.current || it.id === doc.id ? [h('button', { class: 'pri', title: 'Porovnať s aktuálnou verziou a skopírovať si, čo treba', onclick: () => openVerCompare(it, v) }, ico('copy', 'Porovnať'))] : []),
       h('button', { title: 'Pozrieť verziu v paneli Archív (iba na čítanie, dá sa z nej vložiť deň)', onclick: () => { closeDialog(); toggleArc(true); arcShow = { path: v.path, title: it.title, ver: v.at }; renderArc(); } }, ico('eye', 'Zobraziť')),
       h('button', { title: 'Uloží túto verziu ako nový scenár vedľa aktuálneho (s „verzia …“ v názve)', onclick: async () => { try { const r = await Host.versionCopy({ path: v.path }); closeDialog(); toast(`Obnovené ako „${r.title}“.`); if (view === 'projects') renderMain(); } catch (e) { toast(ipcErr(e)); } } }, ico('copy', 'Obnoviť ako kópiu'))));
     icons(body);
+  }
+  // side by side: the current document and an older version; copy single days / blocks or replace everything
+  async function openVerCompare(it, v) {
+    const body = h('div', { class: 'vcmp' }, h('p', { class: 'note-s' }, 'Načítavam…'));
+    dialog('Zmeny – ' + (doc.title || it.title || ''), body, true);
+    let old; try { old = RD.normalize(await Host.archiveRead({ path: v.path })); } catch (e) { body.innerHTML = ''; body.append(h('p', { class: 'err' }, ipcErr(e))); return; }
+    const when = (t) => new Date(t).toLocaleString('sk-SK', { day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+    const clone = (x) => JSON.parse(JSON.stringify(x));
+    const same = (x, y) => { const f = (o) => JSON.stringify(o, (k, val) => (k === 'm' ? undefined : val)); return f(x) === f(y); };
+    const bsum = (b) => { const t = (RD.BLOCK_TYPES[b.type] || {}).short || b.type || ''; const x = [b.time, b.title, b.text || b.note || (b.tmz && b.tmz.source) || ''].filter(Boolean).join(' · '); return (t ? t + ' – ' : '') + (x.length > 140 ? x.slice(0, 140) + '…' : x); };
+    const dname = (d, n) => (d.label || 'DEŇ ' + (n + 1)) + (d.title ? ' – ' + d.title : '');
+    const done = (msg) => { commit(null); renderMain(); toast(msg); draw(); };
+    const cell = (txt, cls) => h('div', { class: 'vc-c ' + (cls || '') }, txt || '');
+    const draw = () => {
+      body.innerHTML = '';
+      const rows = []; let diffs = 0;
+      old.days.forEach((od, oi) => {
+        const cd = doc.days.find((x) => x.id === od.id), cn = cd ? doc.days.indexOf(cd) : -1;
+        if (!cd) { diffs++; rows.push(h('div', { class: 'vc-day' }, h('b', {}, dname(od, oi)), h('span', { class: 'note-s' }, 'v aktuálnej verzii chýba'),
+          h('button', { onclick: () => { doc.days.splice(Math.min(oi, doc.days.length), 0, clone(od)); done('Deň obnovený.'); } }, ico('copy', 'Obnoviť deň')))); return; }
+        const dr = [];
+        const cur = new Map(cd.blocks.map((b) => [b.id, b]));
+        od.blocks.forEach((ob, k) => {
+          const cb = cur.get(ob.id);
+          if (cb && same(cb, ob)) return;
+          diffs++;
+          const put = () => {
+            if (cb) { cd.blocks[cd.blocks.indexOf(cb)] = clone(ob); }
+            else { let at = 0; for (let j = k - 1; j >= 0; j--) { const p = cd.blocks.findIndex((x) => x.id === od.blocks[j].id); if (p >= 0) { at = p + 1; break; } } cd.blocks.splice(at, 0, clone(ob)); if (doc.gone) delete doc.gone[ob.id]; }
+            done('Skopírované do aktuálnej verzie.');
+          };
+          dr.push(h('div', { class: 'vc-row' }, cell(cb ? bsum(cb) : '— chýba —', cb ? 'cur' : 'none'), h('button', { class: 'vc-go', title: cb ? 'Nahradiť blok starou verziou' : 'Vložiť blok z starej verzie', onclick: put }, ico('left', cb ? 'Nahradiť' : 'Vložiť')), cell(bsum(ob), 'old')));
+        });
+        const oids = new Set(od.blocks.map((b) => b.id));
+        for (const cb of cd.blocks) if (!oids.has(cb.id)) { diffs++; dr.push(h('div', { class: 'vc-row' }, cell(bsum(cb), 'cur new'), h('span', { class: 'note-s vc-go' }, 'nový'), cell('— v starej nebolo —', 'none'))); }
+        if (dr.length) rows.push(h('div', { class: 'vc-day' }, h('b', {}, dname(cd, cn)), h('span', { class: 'note-s' }, dr.length + ' zmien')), ...dr);
+      });
+      for (const cd of doc.days) if (!old.days.some((x) => x.id === cd.id)) { diffs++; rows.push(h('div', { class: 'vc-day' }, h('b', {}, dname(cd, doc.days.indexOf(cd))), h('span', { class: 'note-s' }, 'nový deň – v starej verzii nebol'))); }
+      const rest = !same({ ...clone(doc), days: 0, gone: 0 }, { ...clone(old), days: 0, gone: 0 });
+      body.append(
+        h('div', { class: 'vc-head' }, h('div', {}, h('span', { class: 'arc-log', style: 'background:var(--acc)' }, 'AKTUÁLNA'), h('small', {}, ' ' + when(doc.m || it.mtime))),
+          h('div', {}), h('div', {}, h('span', { class: 'arc-log ver-old' }, 'STARŠIA'), h('small', {}, ' ' + when(v.at)))),
+        ...(rows.length ? rows : [h('p', { class: 'note-s' }, 'V dňoch a blokoch sa verzie nelíšia.' + (rest ? ' Líšia sa iné časti dokumentu (hlavička, postavy, prezentácia…) – tie sa dajú vymeniť tlačidlom „Nahradiť všetko“.' : ''))]),
+        h('div', { class: 'btns' },
+          h('button', { class: 'pri danger', title: 'Celý dokument sa vymení za starú verziu (dá sa vrátiť)', onclick: () => {
+            const before = clone(doc), keep = { id: doc.id, kind: doc.kind, show: doc.show, link: doc.link };
+            for (const k of Object.keys(doc)) delete doc[k];
+            Object.assign(doc, clone(old), keep, { m: Date.now() }); if (!keep.link) delete doc.link;
+            commit(null); renderMain(); closeDialog();
+            toast('Dokument je vymenený za verziu z ' + when(v.at) + '.', { label: 'Vrátiť', fn: () => { for (const k of Object.keys(doc)) delete doc[k]; Object.assign(doc, before, { m: Date.now() }); commit(null); renderMain(); } });
+          } }, ico('refresh', 'Nahradiť všetko')),
+          h('button', { onclick: () => openVersions(it) }, ico('left', 'Späť na zoznam')),
+          h('button', { onclick: closeDialog }, 'Zavrieť')));
+      icons(body);
+    };
+    draw();
   }
   function delLib(l) {
     const n = l.files.length;

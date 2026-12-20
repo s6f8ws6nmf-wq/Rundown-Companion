@@ -1434,3 +1434,14 @@ body.ios #sbar{display:none}body.ios #wrap{bottom:0}
 /* prepojené karty: jediný malý kruh na spoji (bez výrezu a výčnelku) */
 .pr-cell.jr .proj-card::after{content:'';position:absolute;z-index:2;right:-8px;top:50%;width:16px;height:16px;margin-top:-8px;border-radius:50%;background:radial-gradient(circle,var(--ink2) 0 2.5px,var(--surface) 3px);border:1px solid var(--line);pointer-events:none}
 .pr-cell.jr .proj-card.work::after{border-color:var(--kc)}
+
+.vcmp .vc-head,.vcmp .vc-row{display:grid;grid-template-columns:1fr 112px 1fr;gap:8px;align-items:center}
+.vcmp .vc-head{position:sticky;top:0;background:var(--surface);padding:6px 0;z-index:1}
+.vcmp .vc-day{display:flex;gap:10px;align-items:center;margin:12px 0 4px;padding-top:6px;border-top:1px solid var(--line)}
+.vcmp .vc-day b{flex:1}
+.vcmp .vc-row{margin:3px 0}
+.vcmp .vc-c{padding:7px 9px;border-radius:9px;background:color-mix(in srgb,var(--ink) 7%,var(--surface));font-size:12.5px;line-height:1.35;overflow:hidden;word-break:break-word}
+.vcmp .vc-c.old{background:color-mix(in srgb,var(--acc) 12%,var(--surface))}
+.vcmp .vc-c.none{opacity:.55;font-style:italic}
+.vcmp .vc-go{justify-self:center;font-size:12px}
+.vcmp .btns{margin-top:14px;display:flex;gap:8px;flex-wrap:wrap}
