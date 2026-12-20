@@ -5439,11 +5439,17 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
   }
   function openCheck() {
     if (view === 'dispo') {
-      const list = h('div', { class: 'issues' }), items = dispoChecks(doc);
-      if (!items.length) list.append(h('p', {}, 'Bez nálezov.'));
+      const list = h('div', { class: 'issues' }), local = dispoChecks(doc);
+      const drawD = (items) => { list.innerHTML = ''; if (!items.length) list.append(h('p', {}, 'Bez nálezov.'));
       for (const c of items) list.append(h('div', { class: 'issue', onclick: () => closeDialog() },
-        h('span', { class: 'lv ' + c.level }, c.level === 'error' ? 'CHYBA' : c.level === 'warn' ? 'POZOR' : 'INFO'), h('div', {}, h('div', {}, c.msg), h('div', { class: 'w' }, c.where))));
-      dialog('Kontrola dispozícií', h('div', {}, h('p', { class: 'note-s' }, 'Dátumy dní, časy odchodov a ciele, autá (počet miest, vodič), ten istý človek v dvoch autách naraz, kto kde spí, telefóny štábu a kontakty.'), list), true);
+        h('span', { class: 'lv ' + c.level }, c.level === 'error' ? 'CHYBA' : c.level === 'warn' ? 'POZOR' : 'INFO'), h('div', {}, h('div', {}, c.msg), h('div', { class: 'w' }, c.where)))); };
+      drawD(local);
+      const gb = h('button', { class: 'pri', onclick: async () => {
+        gb.disabled = true; gb.textContent = 'AI kontroluje…';
+        try { const g = await window.RDAI.groqCheckDispo(doc, prefs.groqKey, prefs.groqModel, { local: local.map((c) => `- ${c.where}: ${c.msg}`).join('\n'), onProgress: (i, n) => { gb.textContent = n > 1 ? `AI kontroluje… deň ${i} / ${n}` : 'AI kontroluje…'; }, onWait: (sec) => { gb.textContent = `AI: čakám ${sec} s na bezplatný limit…`; } }); drawD(g.concat(local)); gb.textContent = `AI: ${g.length} nálezov`; }
+        catch (e) { toast(e.message); gb.textContent = 'Skontrolovať cez AI'; gb.disabled = false; if (/kľúč/.test(e.message)) openSettings(); }
+      } }, 'Skontrolovať cez AI');
+      dialog('Kontrola dispozícií', h('div', {}, h('p', { class: 'note-s' }, 'Dátumy dní, časy odchodov a ciele, autá (počet miest, vodič), ten istý človek v dvoch autách naraz, kto kde spí, telefóny štábu a kontakty. Tlačidlo AI navyše hľadá nereálne časy, preplnené autá, dlhé dni bez prestávky a rozpory v programe.'), h('div', { class: 'btns' }, gb), list), true);
       return;
     }
     const list = h('div', { class: 'issues' });

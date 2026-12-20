@@ -90,6 +90,39 @@ Odpovedz IBA JSON objektom: {"issues":[{"id":"id scény z {…} alebo prázdne",
       return { level: /^(error|warn|info)$/.test(x.level) ? x.level : 'warn', msg: String(x.msg), day: hit ? hit.d.id : '', block: hit ? hit.b.id : '', where: hit ? `${hit.d.label} › ${hit.b.title}` : '', src: backend ? 'AI' : 'Groq' };
     });
   }
+
+  // ---------- Groq: kontrola dispozícií ----------
+  const DSYS = `Si skúsený výrobný manažér reality TV. Kontroluješ DISPOZÍCIE (denný plán natáčania, slovenčina) a hľadáš:
+- nereálne časy (príchod pred odchodom, jazda dlhšia/kratšia než sa zdá, zraz neskoro voči začiatku natáčania, prekrývajúce sa odchody),
+- ľudí alebo autá na dvoch miestach naraz, preplnené auto, auto bez vodiča, štáb mimo dňa, kde má byť,
+- chýbajúce jedlo/prestávku v dlhom dni, príliš dlhý deň, chýbajúci návrat alebo ubytovanie po neskorom konci,
+- rozpory medzi programom a odchodmi, nejasné miesta/ciele, chýbajúce kontakty alebo časy,
+- čokoľvek, čo by na výrobe spôsobilo problém.
+Odpovedz IBA JSON objektom: {"issues":[{"where":"názov dňa/odchodu","level":"error|warn|info","msg":"krátko po slovensky, čo je zle a ako to opraviť"}]}. Ak je všetko v poriadku, vráť {"issues":[]}. Neopakuj nálezy, ktoré už automatická kontrola našla.`;
+  function dispoText(p) {
+    const D = p.dispo || { days: [], crew: [], cars: [], hotels: [], contacts: [] }, nm = new Map(D.crew.map((c) => [c.id, c.name || c.role || '?'])), car = new Map(D.cars.map((c) => [c.id, c]));
+    const head = [`DISPOZÍCIE: ${p.title || ''} (${p.show || ''})`, 'ŠTÁB: ' + D.crew.map((c) => `${c.name}${c.role ? ' (' + c.role + ')' : ''}`).join(', '), 'AUTÁ: ' + D.cars.map((c) => `${c.name} ${c.seats ? c.seats + ' miest' : ''} vodič ${nm.get(c.driver) || '-'}`).join('; '), 'UBYTOVANIE: ' + D.hotels.map((c) => c.name).join(', ')].join('\n');
+    const days = D.days.map((d) => {
+      const sc = (p.days.find((x) => x.id === d.dayId) || { blocks: [] }).blocks.filter((b) => b.time || b.title).map((b) => `  ${b.time || '--'} ${b.title || ''}`).join('\n');
+      const dep = d.departs.map((g) => `  odchod zraz ${g.time || '?'} príchod ${g.arrive || '?'}: ${g.fromName || g.from || '?'} -> ${g.toName || g.to || '?'}; auto ${(car.get(g.car) || {}).name || g.vehicle || '-'}; ľudia ${g.crew.map((i) => nm.get(i) || '?').join(', ') || g.who || '-'}`).join('\n');
+      const rows = d.rows.map((r) => `  ${r.time || '--'} ${r.kind ? '[' + r.kind + '] ' : ''}${r.text}`).join('\n');
+      return `DEŇ ${d.label || ''} ${d.date || 'bez dátumu'} (${d.start || '?'}–${d.end || '?'})\nODCHODY:\n${dep || '  -'}\nPROGRAM:\n${sc || '  -'}\nVLASTNÉ RIADKY:\n${rows || '  -'}`;
+    });
+    return { head, days };
+  }
+  async function groqCheckDispo(p, key, model, opts) {
+    opts = opts || {};
+    if (!key && !backend) throw new Error('Chýba Groq API kľúč – zadajte ho v Nastaveniach.');
+    const t = dispoText(p); if (!t.days.length) return [];
+    const issues = [];
+    for (let i = 0; i < t.days.length; i++) {
+      if (opts.onProgress) opts.onProgress(i + 1, t.days.length);
+      const user = `${t.head.slice(0, 2500)}\n\nAutomatická kontrola už našla (neopakuj):\n${(opts.local || '(nič)').slice(0, 1500)}\n\n${t.days[i].slice(0, 9000)}`;
+      const out = jsonOf(await groqText(key, model, DSYS, user, { max: 1500, onWait: opts.onWait }));
+      for (const x of out.issues || []) if (x && x.msg) issues.push(x);
+    }
+    return issues.slice(0, 40).map((x) => ({ level: /^(error|warn|info)$/.test(x.level) ? x.level : 'warn', msg: String(x.msg), where: String(x.where || 'Dispozície'), dispo: true, src: 'AI' }));
+  }
   async function groqModels(key) {
     const r = await Host.http({ url: 'https://api.groq.com/openai/v1/models', headers: { Authorization: 'Bearer ' + key } });
     if (r.status >= 400) return [];
@@ -207,5 +240,5 @@ Dostaneš časť dokumentu (scenár, podklady alebo poznámky). Prepíš ju do f
     const out = jsonOf(await groqText(key, model, sys, `OTÁZKA: ${query}\n\nEPIZÓDY:\n\n${list}`, { max: 1200, onWait: opts && opts.onWait }));
     return (out.hits || []).filter((x) => x && items[Number(x.n)]).map((x) => ({ item: items[Number(x.n)], why: String(x.why || '') }));
   }
-  root.RDAI = { groqAnnotate, groqArcSearch, CLAUDE_RULES, claudePrompt, importPrompt, refText, outline, groqCheck, groqModels, groqText, groqConvert, groqAdapt, setBackend, DEFAULT_MODEL };
+  root.RDAI = { groqAnnotate, groqArcSearch, CLAUDE_RULES, claudePrompt, importPrompt, refText, outline, groqCheck, groqCheckDispo, groqModels, groqText, groqConvert, groqAdapt, setBackend, DEFAULT_MODEL };
 })(typeof self !== 'undefined' ? self : this);
