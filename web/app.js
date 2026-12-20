@@ -66,7 +66,7 @@
   function toggleWork() { doc.work = !doc.work; doc.workAt = doc.work ? Date.now() : 0; commit(doc); setTitle(); libRefresh().then(() => renderSide()); toast(doc.work ? 'Označené ako rozpracované (WORK).' : 'WORK zrušené.'); }
   // ---------- stavový riadok dole (ako v TC Loggeri): kde som a čo sa práve deje ----------
   let sbMsg = '', sbT = null;
-  const VIEW_NAMES = { head: 'Úvod a hlavička', people: 'Postavy', all: 'Scenár', dispo: 'Dispozície', lists: 'Výpisy', pres: 'Prezentácia', projects: 'Prehliadač knižnice', plan: 'Kalendár výrob', planlist: 'Harmonogramy', logger: 'Timecode Logger', talent: 'Prihlásenie na web', cdir: 'Prihlášky', venue: 'Všeobecné údaje', menu: 'Menu podniku', concept: 'Koncept', presbrowser: 'Prehliadač prezentácií', noscen: 'Produkcia' };
+  const VIEW_NAMES = { head: 'Úvod a hlavička', people: 'Postavy', all: 'Scenár', dispo: 'Dispozície', lists: 'Výpisy', pres: 'Prezentácia', projects: 'Prehliadač knižnice', plan: 'Kalendár výrob', planlist: 'Kalendáre', logger: 'Timecode Logger', talent: 'Prihlásenie na web', cdir: 'Prihlášky', venue: 'Všeobecné údaje', menu: 'Menu podniku', concept: 'Koncept', presbrowser: 'Prehliadač prezentácií', noscen: 'Produkcia' };
   function statusDraw() {
     const w = $('sbWhere'), a = $('sbAct'); if (!w || !a) return;
     const m = (typeof MODS !== 'undefined' && MODS.find((x) => x[0] === mod) || [])[1] || '';
@@ -266,7 +266,7 @@
 
   // ---------- sidebar ----------
   // modules in the top bar: each one has its own menu in the sidebar
-  const MODS = [['pre', 'Harmonogram', 'calendar', 'Harmonogram – kalendár výrob, obmedzenia, sviatky a prázdniny'], ['cast', 'Casting', 'user', 'Casting – postavy, adresár postáv'], ['scen', 'Scenár', 'film', 'Scenár – úvod, postavy, dni a scény'], ['prod', 'Produkcia', 'route', 'Produkcia – dispozície, štáb, lokácie, výpisy'], ['log', 'Logger', 'link', 'Logger – prepojenie s aplikáciou Timecode Logger: export, import, otvoriť']];      // Archív nie je modul – otvára sa v prehliadači knižníc (Archív)
+  const MODS = [['pre', 'Kalendár', 'calendar', 'Kalendár – plán výrob, obmedzenia, sviatky a prázdniny'], ['cast', 'Casting', 'user', 'Casting – postavy, adresár postáv'], ['scen', 'Scenár', 'film', 'Scenár – úvod, postavy, dni a scény'], ['prod', 'Produkcia', 'route', 'Produkcia – dispozície, štáb, lokácie, výpisy'], ['log', 'Logger', 'link', 'Logger – prepojenie s aplikáciou Timecode Logger: export, import, otvoriť']];      // Archív nie je modul – otvára sa v prehliadači knižníc (Archív)
   let mod = (() => { try { const m = localStorage.getItem('rd.mod'); return m && m !== 'arc' ? m : 'scen'; } catch (_) { return 'scen'; } })();
   const modOf = (v) => v === 'plan' || v === 'planlist' ? 'pre' : v === 'logger' ? 'log' : v === 'dispo' || v === 'lists' || v === 'noscen' ? 'prod' : v === 'pres' || v === 'presbrowser' || v === 'talent' || v === 'cdir' || v === 'venue' || v === 'menu' ? 'cast' : v === 'people' && (mod === 'cast' || mod === 'scen') ? mod : v === 'projects' ? mod : 'scen';
   const keepMod = () => { try { localStorage.setItem('rd.mod', mod); } catch (_) {} };
@@ -440,9 +440,9 @@
       if (noScen) workSide(box);
     }
     if (mod === 'pre') {
-      box.append(h('button', { class: 'sv' + (view === 'planlist' ? ' on' : ''), onclick: () => go('planlist') }, ico('library', 'Harmonogramy')));
+      box.append(h('button', { class: 'sv' + (view === 'planlist' ? ' on' : ''), onclick: () => go('planlist') }, ico('library', 'Kalendáre')));
       if (!noScen && doc.kind === 'plan') box.append(h('button', { class: 'sv' + (view === 'plan' ? ' on' : ''), onclick: () => go('plan') }, ico('calendar', 'Kalendár výrob')));
-      box.append(h('button', { class: 'sv', onclick: () => newPlan(actLib()) }, ico('plus', 'Nový harmonogram')));
+      box.append(h('button', { class: 'sv', onclick: () => newPlan(actLib()) }, ico('plus', 'Nový kalendár')));
       box.append(h('button', { class: 'sv', onclick: async () => { await newPlan(actLib()); planImportFile(); } }, ico('import', 'Importovať PDF')));
       workSide(box); s.scrollTop = top; icons(s); return;
     }
@@ -583,7 +583,7 @@
     } catch (e) { toast('Prezentáciu sa nepodarilo otvoriť: ' + e.message); }
   }
   // ikonka druhu dokumentu: scenár = film, dispozície = trasa, prezentácia = fotka (rovnaké farby ako moduly)
-  const KINDS_IC = { scen: ['film', 'Scenár'], dispo: ['route', 'Dispozície'], pres: ['photo', 'Prezentácia'], log: ['list', 'Scenár s logmi z TC Loggera'], plan: ['calendar', 'Harmonogram výroby'] };
+  const KINDS_IC = { scen: ['film', 'Scenár'], dispo: ['route', 'Dispozície'], pres: ['photo', 'Prezentácia'], log: ['list', 'Scenár s logmi z TC Loggera'], plan: ['calendar', 'Kalendár výrob'] };
   const kindIc = (k) => h('span', { class: 'kic k-' + k, title: KINDS_IC[k][1] }, ico(KINDS_IC[k][0]));
   const FSEC = [['scen', 'Scenár'], ['dispo', 'Dispozície'], ['pres', 'Prezentácia'], ['arc', 'Archív scenárov'], ['darc', 'Archív dispozícií'], ['lib', 'Prezentácie v knižniciach']];
   let findTok = 0, findT = 0;
@@ -6114,8 +6114,8 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     clearTimeout(saveT); if (dirty) await save();
     if (Host.newHere) await Host.newHere();
     start({ text: '', isNew: true, show });
-    doc.kind = 'plan'; doc.title = 'Harmonogram výroby'; doc.plan = RDPlan.blank(doc.title); mod = 'pre'; keepMod(); rememberShow(show);
-    planTab = 'cal'; planSave(); go('plan'); toast(`Nový harmonogram v knižnici ${show}.`);
+    doc.kind = 'plan'; doc.title = 'Kalendár výrob'; doc.plan = RDPlan.blank(doc.title); mod = 'pre'; keepMod(); rememberShow(show);
+    planTab = 'cal'; planSave(); go('plan'); toast(`Nový kalendár v knižnici ${show}.`);
   }
   async function planImportFile() {
     const inp = h('input', { type: 'file', accept: '.pdf,application/pdf', hidden: true });
@@ -6441,7 +6441,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
   function viewPlan() {
     const page = h('div', { class: 'page pl-page' }), P = PL();
     page.append(h('div', { class: 'arc-head' }, h('div', {}, h('h2', {}, kindIc('plan'), ' ' + (doc.title || 'Harmonogram výroby')), h('p', { class: 'note-s' }, 'Harmonogram – kalendár výrob, tímy, obmedzenia, sviatky a prázdniny.'))));
-    page.append(h('div', { class: 'pl-name' }, h('input', { value: doc.title || '', placeholder: 'Názov harmonogramu', oninput: (e) => { doc.title = e.target.value; commit(doc, { side: false }); } })));
+    page.append(h('div', { class: 'pl-name' }, h('input', { value: doc.title || '', placeholder: 'Názov kalendára', oninput: (e) => { doc.title = e.target.value; commit(doc, { side: false }); } })));
     planBox = planDraw(); page.append(planBox);
     planLoadOthers().then(() => { if (planOthers.length && planBox && planBox.isConnected) planRedraw(); }).catch(() => {});
     if (planOffered !== doc.id) { planOffered = doc.id; setTimeout(() => planDateOffers().catch(() => {}), 700); }
@@ -6449,10 +6449,10 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
   }
   function viewPlanList() {
     const page = h('div', { class: 'page' }), lib = actLib(), L = libMetas[lib.toLowerCase()], plans = ((L && L.files) || []).filter((x) => x.kind === 'plan');
-    page.append(h('div', { class: 'arc-head' }, h('div', {}, h('h2', {}, 'Harmonogramy – ' + (lib || 'vyberte knižnicu')), h('p', { class: 'note-s' }, 'Harmonogramy výroby tejto knižnice. Z iných knižníc ich viete prekryť v kalendári (tlačidlo Prekryť).')),
-      h('div', { class: 'arc-tools' }, h('button', { class: 'pri', onclick: () => newPlan(lib) }, ico('plus', 'Nový harmonogram')), h('button', { onclick: async () => { await newPlan(lib); planImportFile(); } }, ico('import', 'Importovať PDF')))));
+    page.append(h('div', { class: 'arc-head' }, h('div', {}, h('h2', {}, 'Kalendáre – ' + (lib || 'vyberte knižnicu')), h('p', { class: 'note-s' }, 'Harmonogramy výroby tejto knižnice. Z iných knižníc ich viete prekryť v kalendári (tlačidlo Prekryť).')),
+      h('div', { class: 'arc-tools' }, h('button', { class: 'pri', onclick: () => newPlan(lib) }, ico('plus', 'Nový kalendár')), h('button', { onclick: async () => { await newPlan(lib); planImportFile(); } }, ico('import', 'Importovať PDF')))));
     const card = h('div', { class: 'card' });
-    if (!plans.length) card.append(h('p', {}, 'Zatiaľ žiadny harmonogram. Vytvorte nový, alebo načítajte PDF/Excel s harmonogramom.'));
+    if (!plans.length) card.append(h('p', {}, 'Zatiaľ žiadny kalendár. Vytvorte nový, alebo načítajte PDF/Excel s harmonogramom.'));
     for (const it of plans) card.append(h('div', { class: 'proj-card kc-plan', onclick: () => openScenario(it) }, h('div', { class: 'pc-t' }, h('b', {}, kindIc('plan'), it.title || it.name), h('small', {}, new Date(it.mtime).toLocaleDateString('sk-SK')))));
     page.append(card); icons(page); return page;
   }
