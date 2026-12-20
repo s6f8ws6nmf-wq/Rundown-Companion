@@ -1324,3 +1324,4 @@ body.ios #mods{display:none!important}
 .pr-row .pc-t{flex:1 0 calc(100% - 44px)!important}.pr-row .proj-card .pc-arc:first-of-type{margin-left:36px}
 .pr-cell .proj-card{flex-shrink:0;height:auto}
 .pr-row .proj-card{flex-wrap:wrap!important}
+.pr-row .pc-t{min-width:0;overflow:hidden}.pr-row .pc-t b{display:block;white-space:nowrap!important;overflow:hidden;text-overflow:ellipsis}.pr-row .pc-t small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
