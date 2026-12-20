@@ -182,7 +182,16 @@
     for (const k of set) { const i = k.indexOf('|'); const pid = k.slice(0, i), l = k.slice(i + 1); (by.get(pid) || by.set(pid, new Set()).get(pid)).add(l); }
     for (const [pid, ls] of by) {
       const nq = next.prods.find((x) => x.id === pid); if (!nq) continue;
-      if (ls.size === ent.filter((e) => e.prod === pid).length) { nq.start = addDays(nq.start, shift); nq.manual = Object.fromEntries(Object.entries(nq.manual || {}).map(([l, v]) => [l, addDays(v, shift)])); }
+      if (ls.size === ent.filter((e) => e.prod === pid).length) {
+        nq.start = addDays(nq.start, shift); nq.manual = Object.fromEntries(Object.entries(nq.manual || {}).map(([l, v]) => [l, addDays(v, shift)]));
+        // výroba môže byť aj cez víkend / sviatok: ak by sa deň presunul na „vypnutý“ deň, expand by ho preskočil → dni sa pripnú na presné dátumy
+        // (pri „dni držia k sebe“ sa vypne preskakovanie víkendov / sviatkov tejto výroby)
+        const moved = ent.filter((e) => e.prod === pid).map((e) => [e.lbl, addDays(e.date, shift)]);
+        if (moved.some(([, d]) => isOff(d, nq, next))) {
+          if (nq.lock) { if (moved.some(([, d]) => nq.wk && [0, 6].includes(dow(d)))) nq.wk = false; if (moved.some(([, d]) => nq.hol && holidayName(d))) nq.hol = false; }
+          else nq.manual = Object.fromEntries(moved);
+        }
+      }
       else { const man = {}; for (const e of ent) if (e.prod === pid) man[e.lbl] = ls.has(e.lbl) ? addDays(e.date, shift) : e.date; nq.manual = man; }
     }
     const before = new Set(warnings(plan, others).filter((w) => !w.off).map((w) => w.key)), hard = warnings(next, others).filter((w) => !w.off && !before.has(w.key) && ['obmedzenie', 'tím'].includes(w.kind));
