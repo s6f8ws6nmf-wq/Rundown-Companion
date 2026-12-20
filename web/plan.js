@@ -324,6 +324,37 @@ td{border:1px solid #999;padding:0 2px;height:11.5px;white-space:nowrap;overflow
     return norm(out);
   }
 
-  root.RDPlan = { WD, MN, PALETTE, TEAM_COLORS, rid, iso, parse, addDays, addMonths, dow, fmt, publicHolidays, holidayName, defaultSchool, norm, blank, expand, warnings, move, labelOf, docsFor, fromDates, reminders, hasDoc, defaultTodo, html, xlsx, fromItems, teamOf, monthsOf, monthDays, index, textOn, tint };
+  // porovnanie starého harmonogramu s novým (z PDF): zlúči nový do starého, zachová poznámky, to-do, farby, zámky a pod.
+  function compare(old, nu) {
+    const key = (q) => ((q.code || '') + '|' + (q.name || '')).toLowerCase().replace(/\s+/g, ' ').trim();
+    const grp = (pl) => { const m = {}; pl.prods.slice().sort((a, b) => (a.start || '').localeCompare(b.start || '')).forEach((q) => { (m[key(q)] = m[key(q)] || []).push(q); }); return m; };
+    const og = grp(old), ng = grp(nu), tn = (pl, id) => ((pl.teams.find((t) => t.id === id) || {}).name || '');
+    const lab = (q) => (q.code ? q.code + ' · ' : '') + (q.name || 'výroba'), changes = [], idMap = {}, used = new Set();
+    const out = JSON.parse(JSON.stringify(old)); out.prods = [];
+    const tmap = {};
+    nu.teams.forEach((t) => { const o = old.teams.find((x) => x.name.toLowerCase() === t.name.toLowerCase()); if (o) tmap[t.id] = o.id; else { tmap[t.id] = t.id; out.teams.push(t); changes.push({ type: 'add', text: `Nový tím: ${t.name}` }); } });
+    for (const k of Object.keys(ng)) {
+      ng[k].forEach((q, i) => {
+        const o = (og[k] || [])[i], team = tmap[q.team] || q.team;
+        if (!o) { out.prods.push({ ...q, team }); changes.push({ type: 'add', text: `Pribudla: ${lab(q)} – ${fmt(q.start)}, ${q.days} dní` }); return; }
+        used.add(o.id); idMap[o.id] = o.id;
+        const diffs = [];
+        if (o.start !== q.start) diffs.push(`začiatok ${fmt(o.start)} → ${fmt(q.start)}`);
+        if ((o.days || 0) !== (q.days || 0)) diffs.push(`dni ${o.days} → ${q.days}`);
+        if ((o.prep || 0) !== (q.prep || 0)) diffs.push(`D0 ${o.prep || 0} → ${q.prep || 0}`);
+        if ((o.ret || 0) !== (q.ret || 0)) diffs.push(`návrat ${o.ret || 0} → ${q.ret || 0}`);
+        if (o.team !== team) diffs.push(`tím ${tn(old, o.team) || '–'} → ${tn(nu, q.team) || '–'}`);
+        const m = { ...o, start: q.start, prep: q.prep, days: q.days, ret: q.ret, team };
+        if (diffs.length) { m.manual = {}; changes.push({ type: 'chg', text: `${lab(q)}: ${diffs.join(', ')}` }); }
+        out.prods.push(m);
+      });
+    }
+    for (const o of old.prods) if (!used.has(o.id)) changes.push({ type: 'del', text: `Zmizla: ${lab(o)} (${fmt(o.start)}, ${o.days} dní)`, prod: o });
+    const starts = out.prods.map((q) => q.start).filter(Boolean).sort();
+    if (starts.length && (!out.from || starts[0] < out.from)) out.from = starts[0].slice(0, 8) + '01';
+    return { merged: norm(out), changes, removed: changes.filter((c) => c.type === 'del').map((c) => c.prod) };
+  }
+
+  root.RDPlan = { compare, WD, MN, PALETTE, TEAM_COLORS, rid, iso, parse, addDays, addMonths, dow, fmt, publicHolidays, holidayName, defaultSchool, norm, blank, expand, warnings, move, labelOf, docsFor, fromDates, reminders, hasDoc, defaultTodo, html, xlsx, fromItems, teamOf, monthsOf, monthDays, index, textOn, tint };
   if (typeof module !== 'undefined' && module.exports) module.exports = root.RDPlan;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -6127,8 +6127,30 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
         const pl = RDPlan.fromItems(pages, f.name.replace(/\.pdf$/i, '').replace(/_/g, ' '));
         if (!pl.prods.length) { toast('V PDF som nenašiel riadky harmonogramu (dátum, tím, výroba, kód).'); return; }
         if (noScen || doc.kind !== 'plan') { await newPlan(actLib()); }
-        const old = PL(); pl.title = old.title || ''; pl.marks = old.marks;
-        doc.plan = pl; doc.title = f.name.replace(/\.pdf$/i, '').replace(/_/g, ' '); planSave(); renderMain();
+        const old = PL(), name = f.name.replace(/\.pdf$/i, '').replace(/_/g, ' ');
+        if (old.prods.length) {       // už tu je harmonogram – ukázať rozdiely a opýtať sa
+          const cmp = RDPlan.compare(old, pl);
+          const body = h('div', {});
+          if (!cmp.changes.length) body.append(h('p', {}, 'Nový PDF súbor sa zhoduje s terajším harmonogramom, nič sa nezmenilo.'));
+          else {
+            body.append(h('p', {}, `Zmien: ${cmp.changes.length}. Poznámky, to-do, farby, zámky a obmedzenia ostanú zachované.`));
+            const ul = h('div', { style: 'max-height:50vh;overflow:auto;margin:8px 0' });
+            const tag = { add: 'PRIBUDLA', chg: 'ZMENA', del: 'ZMIZLA' };
+            cmp.changes.forEach((c) => ul.append(h('div', { class: 'pl-w' + (c.type === 'del' ? ' k-obmedzenie' : ''), style: 'display:block' }, c.text)));
+            body.append(ul);
+          }
+          const keepDel = h('input', { type: 'checkbox' });
+          if (cmp.removed.length) body.append(h('label', { class: 'chk', style: 'display:flex;gap:6px;margin:6px 0' }, keepDel, `Ponechať ${cmp.removed.length} zmiznutých výrob`));
+          const doIt = () => { closeDialog(); const m = cmp.merged; if (keepDel.checked) cmp.removed.forEach((q) => m.prods.push(q)); doc.plan = m; planSave(); renderMain(); toast(cmp.changes.length ? `Harmonogram aktualizovaný (${cmp.changes.length} zmien).` : 'Bez zmien.'); };
+          const asNew = async () => { closeDialog(); await newPlan(actLib()); pl.title = old.title || ''; doc.plan = pl; doc.title = name; planSave(); renderMain(); toast('Načítané ako nový harmonogram.'); };
+          body.append(h('div', { class: 'row', style: 'display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap' },
+            h('button', { onclick: closeDialog }, ico('x', 'Zrušiť')),
+            h('button', { onclick: asNew }, ico('plus', 'Uložiť ako nový')),
+            h('button', { class: 'pri', onclick: doIt }, ico('refresh', cmp.changes.length ? 'Aktualizovať' : 'Zavrieť'))));
+          dialog('Nový harmonogram z PDF – porovnanie', body, true); return;
+        }
+        pl.title = old.title || ''; pl.marks = old.marks;
+        doc.plan = pl; doc.title = name; planSave(); renderMain();
         toast(`Načítané: ${pl.prods.length} výrob, ${pl.teams.length} tímov. Farby a dni si skontrolujte.`);
       } catch (e) { toast('Import zlyhal: ' + e.message); }
     };
