@@ -1417,3 +1417,5 @@ body.ios #mods{display:none!important}
 #wrap{bottom:24px}.dup-x{flex:none;margin-left:2px}
 @media (max-width:760px){#sbar{display:none}#wrap{bottom:0}}
 body.ios #sbar{display:none}body.ios #wrap{bottom:0}
+
+.pl-mbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0}.pl-mc{padding:3px 10px;border-radius:14px;border:1px solid var(--line,#ccd);background:transparent;color:inherit;cursor:pointer;font-size:12px}.pl-mc.cur{border-color:#2F80ED;box-shadow:inset 0 -2px 0 #2F80ED}.pl-mc.on{background:#2F80ED;border-color:#2F80ED;color:#fff}
