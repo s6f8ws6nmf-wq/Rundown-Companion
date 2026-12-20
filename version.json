@@ -1,10 +1,10 @@
 {
-  "version": "1.5.74",
-  "notes": "Koncept: ⌘A označí všetky polia a ⌘C skopíruje celý koncept. Apple TV: ručné prepojenie (adresa a kód) v Nastaveniach › Súbory a cloud › Apple TV, keď QR kód nezaberie.",
+  "version": "1.5.75",
+  "notes": "iPhone/iPad: scenáre priamo v cloude (Nextcloud) – prihlásenie v prehliadači scenárov, bez výberu priečinka; otvorenie aj ukladanie do cloudu.",
   "ios": {
-    "version": "1.5.74",
-    "build": 188,
+    "version": "1.5.75",
+    "build": 189,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Koncept: ⌘A označí všetky polia a ⌘C skopíruje celý koncept. Apple TV: ručné prepojenie (adresa a kód) v Nastaveniach › Súbory a cloud › Apple TV, keď QR kód nezaberie."
+    "notes": "iPhone/iPad: scenáre priamo v cloude (Nextcloud) – prihlásenie v prehliadači scenárov, bez výberu priečinka; otvorenie aj ukladanie do cloudu."
   }
 }
