@@ -404,6 +404,53 @@
     return out;
   }
 
+
+  // ---------- prepojené dokumenty (scenár ↔ prezentácia / dispozícia) ----------
+  // linkSync(src, dst): zmeny uloženého dokumentu `src` sa preniesu do prepojeného `dst` (mení iba dst, vráti true ak sa niečo zmenilo).
+  // Zdieľané: názov, séria/epizóda, postavy (podľa id, novší m), pri dispozícii aj program (dni a bloky zo scenára; čas bloku späť do scenára, ak je v dispozícii novší).
+  function linkSync(src, dst) {
+    if (!src || !dst || src.id === dst.id) return false;
+    const rel = (src.link && src.link.id === dst.id) || (dst.link && dst.link.id === src.id);
+    if (!rel) return false;
+    const kd = (x) => (x.kind === 'pres' || x.kind === 'dispo' ? x.kind : 'scen');
+    if (kd(src) === kd(dst)) return false;
+    const clone = (v) => JSON.parse(JSON.stringify(v));
+    let ch = false;
+    const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+    const srcNewer = (src.m || 0) >= (dst.m || 0);
+    if (srcNewer) for (const k of ['title', 'season', 'episode']) if (src[k] !== dst[k]) { dst[k] = src[k]; ch = true; }
+    if (dst.link && dst.link.id === src.id && dst.link.title !== src.title && srcNewer) { dst.link.title = src.title; ch = true; }
+    // postavy
+    if (kd(src) !== 'dispo') {
+      const red = kd(dst) === 'dispo';
+      const dg = dst.gone || (dst.gone = {});
+      for (const [id, t] of Object.entries(src.gone || {})) { const i = dst.people.findIndex((q) => q.id === id); if (i >= 0) { dst.people.splice(i, 1); ch = true; } if (!dg[id]) { dg[id] = t; ch = true; } }
+      for (const q of src.people) {
+        if (dg[q.id]) continue;
+        const o = dst.people.find((x) => x.id === q.id), r = red ? { id: q.id, name: q.name, role: q.role, minor: q.minor, host: q.host, m: q.m } : clone(q);
+        if (!o) { dst.people.push(r); ch = true; }
+        else if ((q.m || 0) > (o.m || 0)) { Object.assign(o, r); ch = true; }
+      }
+    }
+    // program: scenár → dispozícia (dni a bloky), čas bloku z dispozície → scenár
+    if (kd(src) === 'scen' && kd(dst) === 'dispo') {
+      const keep = (b, old) => {
+        const n = { id: b.id, type: b.type, m: b.m, time: b.time, title: b.title, location: b.location, crew: b.crew, color: b.color, props: b.props, pp: b.pp, people: b.people,
+          crews: (b.crews || []).map((c) => ({ id: c.id, name: c.name, who: c.who, people: c.people })), items: (b.items || []).map((x) => ({ id: x.id, name: x.name, person: x.person })) };
+        if (old && (old.m || 0) > (b.m || 0)) { n.time = old.time; n.m = old.m; }       // novší čas z dispozície ostáva (a pri jej uložení ide do scenára)
+        return clone(n);
+      };
+      const old = new Map(); for (const d of dst.days) for (const b of d.blocks) old.set(b.id, b);
+      const days = src.days.map((d) => Object.assign(clone(Object.assign({}, d, { blocks: [] })), { blocks: d.blocks.map((b) => keep(b, old.get(b.id))) }));
+      if (!same(days, dst.days)) { dst.days = days; ch = true; }
+    } else if (kd(src) === 'dispo' && kd(dst) === 'scen') {
+      const mine = new Map(); for (const d of dst.days) for (const b of d.blocks) mine.set(b.id, b);
+      for (const d of src.days) for (const b of d.blocks) { const o = mine.get(b.id); if (o && (b.m || 0) > (o.m || 0) && b.time !== o.time) { o.time = b.time; o.m = b.m; ch = true; } }
+    }
+    if (ch) dst.m = Math.max(dst.m || 0, src.m || 0);
+    return ch;
+  }
+
   // ---------- crew sections ----------
   // For every block of a day: which split it belongs to (or null) and the crews defined there.
   function crewMap(day) {
@@ -768,6 +815,6 @@
     return `${SK_DAYS[d.getDay()]} ${Number(m[3])}. ${Number(m[2])}. ${m[1]}`;
   }
 
-  return { epCode, newCrew, peopleNames, FORMAT, VERSION, BLOCK_TYPES, CREW_COLORS, DEFAULT_LISTS, rid, esc, newBlock, newDay, newProject, normalize, serialize, merge, crewMap, crewLabel,
+  return { epCode, newCrew, peopleNames, FORMAT, VERSION, BLOCK_TYPES, CREW_COLORS, DEFAULT_LISTS, rid, esc, newBlock, newDay, newProject, normalize, serialize, merge, linkSync, crewMap, crewLabel,
     techSummary, syncItems, cropOf, cropRect, AUTO_RATIO, themeColor, tint, checks, toText, fromText, cleanHtml, htmlToText, htmlToMd, mdToHtml, fileBase, footerText, fmtDate, headerRows, prodText, BLOCK_COLORS, setBlockColors, blockColor, BAND_KINDS, bandColor, bandLabel, sceneLike, newDispo, normDispo, propsList, sceneLists, usesText, noteItems, AVATAR, photoOf };
 });

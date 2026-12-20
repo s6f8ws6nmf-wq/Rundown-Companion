@@ -6416,7 +6416,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
   async function newDispoLinked() {      // samostatná dispozícia z otvoreného scenára (kópia dní a scén, odkaz na scenár)
     clearTimeout(saveT); if (dirty) await save();
     const src = doc, n = dispoOnly(src), lib = src.show;
-    n.id = RD.newProject().id; n.title = (src.title || 'Scenár') + ' – dispozícia'; n.m = Date.now(); n.kind = 'dispo'; n.link = { id: src.id, title: src.title || '' };
+    n.id = RD.newProject().id; n.title = src.title || 'Scenár'; n.m = Date.now(); n.kind = 'dispo'; n.link = { id: src.id, title: src.title || '' };
     if (n.dispo) { n.dispo.online = null; n.dispo.imported = null; }
     if (Host.newHere) await Host.newHere();
     start({ text: RD.serialize(n), isNew: true, show: lib });
@@ -6438,7 +6438,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
           closeDialog();
           clearTimeout(saveT); if (dirty) await save();
           if (Host.newHere) await Host.newHere();
-          const n = dispoOnly(src); n.id = RD.newProject().id; n.show = lib; n.title = (src.title || 'Scenár') + ' – dispozícia'; n.m = Date.now(); n.episode = ''; n.kind = 'dispo'; n.link = { id: src.id, title: src.title || '' }; if (n.dispo) { n.dispo.online = null; n.dispo.imported = null; }
+          const n = dispoOnly(src); n.id = RD.newProject().id; n.show = lib; n.title = src.title || 'Scenár'; n.m = Date.now(); n.episode = ''; n.kind = 'dispo'; n.link = { id: src.id, title: src.title || '' }; if (n.dispo) { n.dispo.online = null; n.dispo.imported = null; }
           start({ text: RD.serialize(n), isNew: true, show: lib });
           rememberShow(lib); commit(doc); go('dispo'); toast(`Dispozície z „${src.title || f.name}“ sú v novom scenári v knižnici ${lib}.`);
         } catch (e) { toast(e.message); }
@@ -7604,6 +7604,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
   if (Host.log) { addEventListener('error', (e) => Host.log('error', 'ui', `${e.message} @${String(e.filename || '').split('/').pop()}:${e.lineno}`)); addEventListener('unhandledrejection', (e) => Host.log('warn', 'ui', String((e.reason && e.reason.message) || e.reason))); }
   // the same file changed on another device (iCloud) – merge, newer block wins
   Host.on('libLogo', (r) => { if (!r || libKey(doc.show) !== libKey(r.show)) return; if (r.logo) doc.logo = r.logo; else if (doc.logo === r.old) doc.logo = ''; else return; commit(doc); render(); });
+  Host.on('linkSync', (t) => { try { const src = RD.normalize(t); if (RD.linkSync(src, doc)) { commit(doc); render(); renderSide(); drawLibSw(); toast('Zmena z prepojeného dokumentu („' + (src.title || '') + '“) je prenesená.'); } } catch (_) {} });
   Host.on('setEp', (r) => { if (!r) return; doc.season = r.season || ''; doc.episode = r.episode || ''; commit(doc); render(); });
   Host.on('setShow', (show) => { if (!show) return; doc.show = show; commit(doc); rememberShow && rememberShow(show); render(); });
   Host.on('external', (text) => {

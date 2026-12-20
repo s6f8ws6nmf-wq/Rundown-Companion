@@ -269,6 +269,38 @@ ipcMain.handle('rd:versionCopy', (e, { path: f }) => {
   fs.mkdirSync(path.dirname(to), { recursive: true }); writeAtomic(to, RD.serialize(p)); buildMenu();
   return { path: to, title: p.title };
 });
+
+// ---------- prepojené dokumenty: po uložení sa zmeny prenesú do partnerov (RD.linkSync) ----------
+const linkIdx = new Map();      // knižnica → { at, items: [{file, id, linkId}] }
+function linkIndex(show) {
+  const key = safeName(show).toLowerCase(), c = linkIdx.get(key);
+  if (c && Date.now() - c.at < 120000) return c.items;
+  const items = [];
+  for (const f of rundownFiles(libDirOf(show), 0)) { if (isArchived(f)) continue; try { const j = JSON.parse(fs.readFileSync(f, 'utf8')); items.push({ file: f, id: j.id, linkId: (j.link && j.link.id) || '' }); } catch (_) {} }
+  linkIdx.set(key, { at: Date.now(), items }); return items;
+}
+const linkT = new Map();
+function syncPartners(file, text) {
+  clearTimeout(linkT.get(file));
+  linkT.set(file, setTimeout(() => {
+    linkT.delete(file);
+    try {
+      const p = RD.normalize(text); if (!p.kind) return;
+      const items = linkIndex(p.show);
+      if (p.link && p.link.id && !items.some((i) => i.id === p.id && i.file === file)) linkIdx.delete(safeName(p.show).toLowerCase());
+      for (const it of linkIndex(p.show)) {
+        if (it.file === file || !(it.linkId === p.id || (p.link && p.link.id === it.id))) continue;
+        const open = [...wins.values()].find((st) => st.file && path.resolve(st.file) === path.resolve(it.file) && st.win && !st.win.isDestroyed());
+        if (open) { open.win.webContents.send('rd:event', 'linkSync', text); continue; }
+        const prevText = fs.readFileSync(it.file, 'utf8'), q = RD.normalize(prevText);
+        if (!RD.linkSync(p, q)) continue;
+        try { keepVersion(prevText, fs.statSync(it.file).mtimeMs); } catch (_) {}      // zmenu z prepojeného dokumentu sa dá vrátiť cez Verzie
+        writeAtomic(it.file, RD.serialize(q)); backupSoon();
+        log.info('prepojenie', `${path.basename(file)} → ${path.basename(it.file)}`);
+      }
+    } catch (e) { log.info('prepojenie', 'chyba: ' + e.message); }
+  }, 2500));
+}
 ipcMain.handle('rd:save', (e, { text, base, title }) => {
   const st = stOf(e); if (!st) return false;
   if (!st.file) {   // first save of a new scenario → Rundown Companion › 01 Rundown › <názov scenára>/
@@ -279,6 +311,7 @@ ipcMain.handle('rd:save', (e, { text, base, title }) => {
   }
   try { if (fs.existsSync(st.file)) { const prev = fs.readFileSync(st.file, 'utf8'); if (prev !== text) keepVersion(prev, fs.statSync(st.file).mtimeMs); } } catch (_) {}   // the state before this work session
   writeAtomic(st.file, text);
+  syncPartners(st.file, text);
   st.lastWrite = Date.now();
   try { st.lastWrite = fs.statSync(st.file).mtimeMs; } catch (_) {}
   st.win.setTitle(path.basename(st.file, '.rundown') + ' — Rundown Companion');
@@ -1706,8 +1739,8 @@ function migrateKinds(dry) {
         const n = Object.assign({}, base, { id: RD.newProject().id, intro: '', logo: '', themes: [], header: [], place: { text: '', photos: [] }, pres: undefined, venue: undefined, menu: undefined, concept: undefined,
           days: base.days.map((d) => Object.assign({}, d, { blocks: (d.blocks || []).map(keep) })), people: base.people.map((q) => ({ id: q.id, name: q.name, role: q.role, minor: q.minor, host: q.host })) });
         n.dispo = Object.assign({}, base.dispo, { online: null, imported: null });
-        n.kind = 'dispo'; n.link = link; n.m = now; n.title = (p.title || 'Scenár') + ' – dispozícia'; n.episode = '';
-        place(n.title, n);
+        n.kind = 'dispo'; n.link = link; n.m = now; n.title = p.title || 'Scenár'; n.episode = p.episode;
+        place(n.title + ' – dispozícia', n);
       }
       // pôvodný súbor sa prepíše až po úspešnom zápise nových (stará verzia ostáva v 00 SYSTEM/.zalohy)
       const o = JSON.parse(RD.serialize(p)); delete o.pres; delete o.venue; delete o.menu; delete o.dispo; o.kind = 'scen'; o.m = now;
