@@ -310,7 +310,7 @@
     const away = (e) => { if (!pop.contains(e.target) && !btn.contains(e.target)) close(); };
     const cur = actLib().toLowerCase();
     for (const l of Object.values(libMetas)) pop.append(h('button', { class: l.name.toLowerCase() === cur ? 'on' : '', onclick: () => { close(); switchLib(l.name); } },
-      libLogo(l.name, l.meta) ? h('img', { src: libLogo(l.name, l.meta), alt: '' }) : h('i', { class: 'lsd', style: `background:${(l.meta && l.meta.color) || '#888'}` }), `${l.name} (${l.files.length})`));
+      libLogo(l.name, l.meta) ? h('img', { src: libLogo(l.name, l.meta), alt: '' }) : h('i', { class: 'lsd', style: `background:${(l.meta && l.meta.color) || '#888'}` }), l.name));
     pop.append(h('hr'), h('button', { onclick: () => { close(); openLibSettings('', (nm) => { libRefresh(); switchLib(nm); }); } }, ico('plus', 'Nová knižnica…')),
       h('button', { onclick: () => { close(); go('projects'); } }, ico('folder', 'Prehliadač knižníc')));
     document.body.append(pop); icons(pop); setTimeout(() => document.addEventListener('mousedown', away, true), 0);
