@@ -1291,7 +1291,7 @@ body.dragcard .ldrop{border-color:var(--acc)}
 .proj-cols:not(.one) .pc-t{min-width:0}.proj-cols:not(.one) .pc-t b{white-space:normal}
 
 .pr-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:start;padding:6px 0}
-.pr-row.pr-head{padding:0}.pr-row.linked .pr-cell.k-scen .proj-card{border-color:var(--acc)}
+.pr-row.pr-head{padding:0}
 .pr-row.solo{opacity:.95}.pr-cell{display:flex;flex-direction:column;gap:8px;min-width:0}
 .pr-none{opacity:.25;padding:10px 4px}
 .pr-row .proj-card{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;align-items:center;padding:10px 12px}
