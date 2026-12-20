@@ -1311,9 +1311,6 @@ body.ios #mods{display:none!important}
 .pr-cell.jr .proj-card,.pr-cell.jl .proj-card{position:relative;overflow:visible}
 .pr-cell.jr .proj-card{border-top-right-radius:0;border-bottom-right-radius:0}
 .pr-cell.jl .proj-card{border-top-left-radius:0;border-bottom-left-radius:0}
-.pr-cell.jr .proj-card::after{content:'';position:absolute;z-index:2;right:-13px;top:50%;width:26px;height:26px;margin-top:-13px;border-radius:50%;background:var(--surface);border:1px solid var(--line);clip-path:inset(-2px -2px -2px calc(50% - 1px));pointer-events:none}
-.pr-cell.jl .proj-card::before{content:'';position:absolute;z-index:1;left:-16px;top:50%;width:32px;height:32px;margin-top:-16px;border-radius:50%;background:var(--bg,#f5f6f8);border:1px solid var(--line);clip-path:inset(-2px -2px -2px calc(50% - 1px));pointer-events:none;display:block}
-.pr-cell.jl .proj-card{padding-left:26px}.pr-cell.jr .proj-card{padding-right:26px}
 
 /* akcie na kartách (presunúť, verzie, archivovať, vymazať) ostávajú viditeľné aj v riadkoch prehliadača */
 .pr-row .proj-card,.proj-cols:not(.one) .proj-card{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
@@ -1388,7 +1385,7 @@ body.ios #mods{display:none!important}
 .proj-card.kc-dispo{--kc:#E8423D;--kcs:rgba(232,66,61,.15)}
 .proj-card.kc-log{--kc:#12A9A0;--kcs:rgba(18,169,160,.16)}
 .proj-card.kc-scen{--kc:var(--acc);--kcs:var(--acc-s)}
-.proj-card.work{box-shadow:inset 3px 0 0 var(--kc);background:linear-gradient(135deg,var(--kcs),var(--surface) 85%);border-color:var(--kc)}
+.proj-card.work{box-shadow:none;background:linear-gradient(135deg,var(--kcs),var(--surface) 85%);border-color:var(--kc)}
 .proj-card.work .pc-t>b,.proj-card.work .wtag{color:var(--kc)}
 .proj-card.work .workchip.on{background:var(--kc);border-color:var(--kc)}
 
@@ -1426,9 +1423,15 @@ body.ios #sbar{display:none}body.ios #wrap{bottom:0}
 .pl-d.sch:not(.hol){background-image:linear-gradient(90deg,rgba(214,48,49,.11),rgba(214,48,49,0) 70%)}
 .pl-d.hol .wd,.pl-d.hol .dt,.pl-d.sch .wd,.pl-d.sch .dt,.pl-d.hol .tag,.pl-d.sch .tag{color:#E03C3C;font-weight:700}
 /* WORK karta v tmavom režime: jednotný jemný odtieň farby modulu namiesto prechodu, svetlejší nadpis */
-:root[data-theme=dark] .proj-card.work{background:color-mix(in srgb,var(--kc) 14%,var(--surface));border-color:var(--kc);box-shadow:inset 4px 0 0 var(--kc)}
+:root[data-theme=dark] .proj-card.work{background:color-mix(in srgb,var(--kc) 14%,var(--surface));border-color:var(--kc);box-shadow:none}
 :root[data-theme=dark] .proj-card.work .pc-t>b,:root[data-theme=dark] .proj-card.work .wtag{color:color-mix(in srgb,var(--kc) 40%,#fff)}
 @media (prefers-color-scheme:dark){
-  :root[data-theme=auto] .proj-card.work{background:color-mix(in srgb,var(--kc) 14%,var(--surface));border-color:var(--kc);box-shadow:inset 4px 0 0 var(--kc)}
+  :root[data-theme=auto] .proj-card.work{background:color-mix(in srgb,var(--kc) 14%,var(--surface));border-color:var(--kc);box-shadow:none}
   :root[data-theme=auto] .proj-card.work .pc-t>b,:root[data-theme=auto] .proj-card.work .wtag{color:color-mix(in srgb,var(--kc) 40%,#fff)}
 }
+/* WORK karta: jednoduchý farebný okraj, spoj (výrez/výčnelok) v rovnakej farbe a odtieni – bez dvojitej čiary */
+.proj-card.work{--wbg:color-mix(in srgb,var(--kc) 14%,var(--surface));background:var(--wbg)}
+
+/* prepojené karty: jediný malý kruh na spoji (bez výrezu a výčnelku) */
+.pr-cell.jr .proj-card::after{content:'';position:absolute;z-index:2;right:-8px;top:50%;width:16px;height:16px;margin-top:-8px;border-radius:50%;background:radial-gradient(circle,var(--ink2) 0 2.5px,var(--surface) 3px);border:1px solid var(--line);pointer-events:none}
+.pr-cell.jr .proj-card.work::after{border-color:var(--kc)}
