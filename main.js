@@ -1675,6 +1675,49 @@ ipcMain.handle('rd:saveBeside', (e, { name, text }) => {
   const n = safeName(name) || 'Scenár', dir = path.join(runDir(showOfText(text)), n); fs.mkdirSync(dir, { recursive: true });
   const f = uniqueFile(dir, n, '.rundown'); writeAtomic(f, String(text)); buildMenu(); return f;
 });
+// ---------- rozdelenie starých spoločných súborov na scenár / prezentáciu / dispozície ----------
+function migrateKinds(dry) {
+  const openFiles = new Set([...wins.values()].map((x) => x.file).filter(Boolean));
+  const res = { scenarios: 0, pres: 0, dispo: 0, skipped: 0, errors: [] };
+  const hasD = (p) => !!(p.dispo && ((p.dispo.days || []).length || (p.dispo.crew || []).length || (p.dispo.contacts || []).length || (p.dispo.cars || []).length));
+  const hasP = (p) => !!(p.pres && (p.pres.slides || []).length);
+  for (const f of rundownFiles(projectsDir(), 0)) {
+    if (isSystem(f) || isArchived(f)) continue;
+    let p; try { p = RD.normalize(fs.readFileSync(f, 'utf8')); } catch (_) { continue; }
+    if (p.kind) continue;
+    const dP = hasP(p), dD = hasD(p);
+    if (!dP && !dD) continue;
+    if (openFiles.has(f)) { res.skipped++; continue; }
+    res.scenarios++; if (dP) res.pres++; if (dD) res.dispo++;
+    if (dry) continue;
+    try {
+      const base = JSON.parse(RD.serialize(p)), now = Date.now(), link = { id: p.id, title: p.title || '' };
+      const made = [];
+      const place = (title, doc) => { const n = safeName(title) || 'Dokument', dir = path.join(runDir(doc.show || p.show), n); fs.mkdirSync(dir, { recursive: true }); const nf = uniqueFile(dir, n, '.rundown'); writeAtomic(nf, RD.serialize(RD.normalize(JSON.stringify(doc)))); made.push(nf); };
+      if (dP) {
+        const n = RD.newProject();
+        for (const k of ['show', 'title', 'season', 'episode', 'place', 'people', 'venue', 'menu', 'pres', 'presColor', 'color', 'logo', 'nextcloud']) if (base[k] !== undefined) n[k] = JSON.parse(JSON.stringify(base[k]));
+        n.kind = 'pres'; n.link = link; n.m = now; n.days = []; n.title = (p.title || 'Prezentácia'); n.dispo = undefined;
+        place(n.title + ' – prezentácia', n);
+      }
+      if (dD) {
+        const keep = (b) => ({ id: b.id, type: b.type, m: b.m, time: b.time, title: b.title, location: b.location, crew: b.crew, color: b.color, props: b.props, pp: b.pp, people: b.people,
+          crews: (b.crews || []).map((c) => ({ id: c.id, name: c.name, who: c.who, people: c.people })), items: (b.items || []).map((x) => ({ id: x.id, name: x.name, person: x.person })) });
+        const n = Object.assign({}, base, { id: RD.newProject().id, intro: '', logo: '', themes: [], header: [], place: { text: '', photos: [] }, pres: undefined, venue: undefined, menu: undefined, concept: undefined,
+          days: base.days.map((d) => Object.assign({}, d, { blocks: (d.blocks || []).map(keep) })), people: base.people.map((q) => ({ id: q.id, name: q.name, role: q.role, minor: q.minor, host: q.host })) });
+        n.dispo = Object.assign({}, base.dispo, { online: null, imported: null });
+        n.kind = 'dispo'; n.link = link; n.m = now; n.title = (p.title || 'Scenár') + ' – dispozícia'; n.episode = '';
+        place(n.title, n);
+      }
+      // pôvodný súbor sa prepíše až po úspešnom zápise nových (stará verzia ostáva v 00 SYSTEM/.zalohy)
+      const o = JSON.parse(RD.serialize(p)); delete o.pres; delete o.venue; delete o.menu; delete o.dispo; o.kind = 'scen'; o.m = now;
+      writeAtomic(f, RD.serialize(RD.normalize(JSON.stringify(o))));
+    } catch (e) { res.errors.push(path.basename(f) + ': ' + e.message); }
+  }
+  if (!dry && res.scenarios) backupSoon();
+  return res;
+}
+ipcMain.handle('rd:migrateKinds', (e, { dry }) => migrateKinds(!!dry));
 ipcMain.handle('rd:tidyProjects', (e, { dry }) => tidyProjects(!!dry));
 ipcMain.handle('rd:projDirReset', (e) => setProjDir(e, ''));
 // preferred storage: iCloud or Nextcloud – then only that one is used

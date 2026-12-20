@@ -6370,6 +6370,9 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       dupBox.innerHTML = '';
       if (extra && Host.tidyProjects) dupBox.append(h('div', { class: 'dup-bar' }, ico('copy'), h('span', {}, `${dupN.length} ${dupN.length === 1 ? 'scenár je' : dupN.length < 5 ? 'scenáre sú' : 'scenárov je'} v knižniciach viackrát (${extra} ${extra === 1 ? 'kópia navyše' : extra < 5 ? 'kópie navyše' : 'kópií navyše'}). Zlúčia sa do najnovšej, ostatné pôjdu do Koša.`),
         h('button', { class: 'pri', onclick: () => openTidy() }, ico('tidy', 'Zlúčiť duplicity'))));
+      if (Host.migrateKinds) { try { const m = await Host.migrateKinds({ dry: true });
+        if (m && m.scenarios) dupBox.append(h('div', { class: 'dup-bar' }, ico('doc'), h('span', {}, `${m.scenarios} starých scenárov obsahuje aj prezentáciu (${m.pres}) alebo dispozície (${m.dispo}). Oddelia sa na samostatné dokumenty prepojené so scenárom; pôvodný súbor sa zálohuje.`),
+          h('button', { class: 'pri', onclick: async () => { try { const r = await Host.migrateKinds({ dry: false }); toast(r.errors && r.errors.length ? 'Chyba: ' + r.errors[0] : `Oddelené: ${r.pres} prezentácií, ${r.dispo} dispozícií.`); } catch (e) { toast(e.message); } load(); } }, ico('tidy', 'Oddeliť')))); } catch (_) {} }
       icons(dupBox);
       drawLibs(); drawFiles();
     };
