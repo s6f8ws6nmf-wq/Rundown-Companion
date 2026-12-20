@@ -1391,3 +1391,18 @@ body.ios #mods{display:none!important}
 .proj-card.work{box-shadow:inset 3px 0 0 var(--kc);background:linear-gradient(135deg,var(--kcs),var(--surface) 85%);border-color:var(--kc)}
 .proj-card.work .pc-t>b,.proj-card.work .wtag{color:var(--kc)}
 .proj-card.work .workchip.on{background:var(--kc);border-color:var(--kc)}
+
+/* Preprodukcia – harmonogram výroby (modrá) */
+#mods [data-mod=pre] svg{color:#2F80ED}.kic.k-plan{color:#2F80ED}.proj-card.kc-plan{--kc:#2F80ED}
+.pl-tabs{margin:6px 0 10px}.pl-tools{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}.pl-name input{width:100%;max-width:520px;margin-bottom:8px}
+.pl-warn{background:#FFF4E5;border:1px solid #F5A623;color:#7a4a00;border-radius:8px;padding:8px 12px;margin-bottom:10px;cursor:pointer}
+.pl-cal{display:flex;gap:8px;overflow-x:auto;padding-bottom:10px;align-items:flex-start}.pl-mo{flex:0 0 245px;border:1px solid var(--line,#ccd);border-radius:8px;overflow:hidden;background:var(--surface,#fff)}
+.pl-mo h4{margin:0;padding:5px 8px;background:#2F80ED;color:#fff;font-size:13px;text-align:center}
+.pl-d{display:flex;align-items:center;gap:4px;height:22px;padding:0 4px;border-top:1px solid rgba(0,0,0,.08);font-size:11px;white-space:nowrap;overflow:hidden;position:relative}
+.pl-d .wd{width:18px;color:#667}.pl-d .dt{width:36px;color:#667}.pl-d.sat{background:#e4e6ea}.pl-d.sun{background:#cfd2d8}.pl-d.hol{background:#9BF08B}.pl-d.sch .wd{background:#FF7A00;color:#fff;border-radius:3px;text-align:center}
+.pl-d .mk{width:6px;height:16px;border-radius:2px;flex:none}.pl-d .ent{flex:1;min-width:0;display:flex;gap:4px;padding:1px 5px;border-radius:4px;overflow:hidden;text-overflow:ellipsis;cursor:grab;font-weight:600}
+.pl-d .ent u{text-decoration:none;opacity:.85}.pl-d .ent s{text-decoration:none;margin-left:auto;font-weight:700}.pl-d .ent.oth{background:transparent!important;border:1px dashed #667;color:inherit;cursor:default;font-weight:400}
+.pl-d.ok{outline:2px solid #2DB84B;outline-offset:-2px;background:#d9f7de}.pl-d.bad{outline:2px solid #E8423D;outline-offset:-2px;background:#fde1df}
+.pl-grid{display:grid;grid-template-columns:170px 1fr;gap:8px 12px;align-items:center;margin:8px 0}.pl-line{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0}.pl-rules{margin-top:10px}
+.pl-prod h3 small{color:#667}.pl-w{display:flex;gap:8px;align-items:center;padding:6px 8px;border-radius:6px;margin:4px 0;background:#fff4e5}.pl-w.off{opacity:.45}.pl-w.ktim,.pl-w.kobmedzenie{background:#fde1df}.pl-w b{text-transform:uppercase;font-size:11px}
+.pl-d .ent .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}.pl-d .ent s{flex:none}.pl-mo{flex-basis:300px}

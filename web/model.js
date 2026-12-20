@@ -213,7 +213,7 @@
     for (const k of ['dispoColor', 'presColor']) if (typeof x[k] === 'string' && /^#[0-9a-f]{6}$/i.test(x[k])) p[k] = x[k];      // library colours: dispozície, casting presentations
     for (const k of ['season', 'episode']) if (x[k] != null) p[k] = S(String(x[k]), 10);
     // druh dokumentu: '' = starý spoločný scenár (scenár + prezentácia + dispozície v jednom súbore), scen / pres / dispo = samostatné dokumenty
-    p.kind = ['scen', 'pres', 'dispo', 'log'].includes(x.kind) ? x.kind : '';
+    p.kind = ['scen', 'pres', 'dispo', 'log', 'plan'].includes(x.kind) ? x.kind : '';
     p.work = !!x.work; p.workAt = p.work ? (Number(x.workAt) || 0) : 0;
     if (x.link && typeof x.link === 'object' && x.link.id) p.link = { id: S(x.link.id, 64), title: S(x.link.title, 200) };      // dispozícia → scenár, z ktorého vznikla
     // Koncept: sections of bullet points (+ photos) – ideas for the scenario and the base for AI
@@ -254,6 +254,7 @@
       role: S(q.role, 120), phone: S(q.phone, 60), email: S(q.email, 160), desc: S(q.desc), story: S(q.story, 400), hear: S(q.hear), photo: typeof q.photo === 'string' ? q.photo : '', absent: !!q.absent,
       host: !!q.host, hideOv: !!q.hideOv, minor: !!q.minor, map: normMapObj(q.map), videos: arr(q.videos).map(normMedia).filter(Boolean).map((v) => Object.assign(v, { kind: 'video' })) }));
     if (x.dispo) p.dispo = normDispo(x.dispo);
+    if (x.plan && typeof x.plan === 'object') p.plan = typeof RDPlan !== 'undefined' && RDPlan.norm ? RDPlan.norm(x.plan) : x.plan;      // harmonogram výroby (kind 'plan')
     p.props = arr(x.props).filter((r) => r && typeof r === 'object').map((r) => ({ id: S(r.id, 64) || rid('k'), name: S(r.name, 300), qty: S(String(r.qty == null ? '' : r.qty), 20),
       block: S(r.block, 64), who: S(r.who, 200), note: S(r.note, 1000), done: !!r.done, m: Number(r.m) || 0 }));
     if (x.nextcloud) p.nextcloud = { url: S(x.nextcloud.url, 500), password: S(x.nextcloud.password, 200), dir: S(x.nextcloud.dir, 500) };
@@ -399,6 +400,7 @@
     { const ids = new Set(out.people.map((q) => q.id)); other.people.forEach((q, i) => { if (!ids.has(q.id) && !gone[q.id]) { out.people.splice(Math.min(i, out.people.length), 0, JSON.parse(JSON.stringify(q))); ids.add(q.id); } }); }
     { const have = new Set((out.ignored || []).map((i) => i.t + '|' + i.b)); for (const i of other.ignored || []) if (!have.has(i.t + '|' + i.b)) (out.ignored = out.ignored || []).push(Object.assign({}, i)); }
     if (other.lists && out.lists) for (const k of ['cameras', 'sound', 'locations']) for (const v of other.lists[k] || []) if (out.lists[k] && !out.lists[k].includes(v)) out.lists[k].push(v);
+    if (other.plan && (!out.plan || (other.plan.m || 0) > (out.plan.m || 0))) out.plan = JSON.parse(JSON.stringify(other.plan));
     if (other.dispo && (!out.dispo || (other.dispo.m || 0) > (out.dispo.m || 0))) out.dispo = JSON.parse(JSON.stringify(other.dispo));
     out.days = out.days.filter((d) => !gone[d.id]); for (const d of out.days) d.blocks = d.blocks.filter((b) => !gone[b.id]);
     out.m = Math.max(mine.m || 0, theirs.m || 0);

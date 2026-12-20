@@ -122,8 +122,8 @@
       document.addEventListener('mousemove', mv); document.addEventListener('mouseup', up); });
     grip.addEventListener('dblclick', () => { set(0); try { localStorage.removeItem('rd.sideW'); } catch (_) {} });
   })();
-  const needsScen = (v) => !['projects', 'presbrowser', 'talent', 'cdir', 'noscen', 'logger'].includes(v);
-  const noScenView = (m) => (Host.kind === 'ios' ? 'projects' : m === 'cast' ? 'presbrowser' : m === 'prod' ? 'noscen' : m === 'log' ? 'logger' : 'projects');
+  const needsScen = (v) => !['projects', 'presbrowser', 'talent', 'cdir', 'noscen', 'logger', 'planlist'].includes(v);
+  const noScenView = (m) => (Host.kind === 'ios' ? 'projects' : m === 'cast' ? 'presbrowser' : m === 'prod' ? 'noscen' : m === 'log' ? 'logger' : m === 'pre' ? 'planlist' : 'projects');
 
   // every edit goes through here
   function commit(obj, opts) {
@@ -251,9 +251,9 @@
 
   // ---------- sidebar ----------
   // modules in the top bar: each one has its own menu in the sidebar
-  const MODS = [['cast', 'Casting', 'user', 'Casting – postavy, adresár postáv'], ['scen', 'Scenár', 'film', 'Scenár – úvod, postavy, dni a scény'], ['prod', 'Produkcia', 'route', 'Produkcia – dispozície, štáb, lokácie, výpisy'], ['log', 'Logger', 'link', 'Logger – prepojenie s aplikáciou Timecode Logger: export, import, otvoriť']];      // Archív nie je modul – otvára sa v prehliadači knižníc (Archív)
+  const MODS = [['pre', 'Preprodukcia', 'calendar', 'Preprodukcia – harmonogram výroby, obmedzenia, sviatky a prázdniny'], ['cast', 'Casting', 'user', 'Casting – postavy, adresár postáv'], ['scen', 'Scenár', 'film', 'Scenár – úvod, postavy, dni a scény'], ['prod', 'Produkcia', 'route', 'Produkcia – dispozície, štáb, lokácie, výpisy'], ['log', 'Logger', 'link', 'Logger – prepojenie s aplikáciou Timecode Logger: export, import, otvoriť']];      // Archív nie je modul – otvára sa v prehliadači knižníc (Archív)
   let mod = (() => { try { const m = localStorage.getItem('rd.mod'); return m && m !== 'arc' ? m : 'scen'; } catch (_) { return 'scen'; } })();
-  const modOf = (v) => v === 'logger' ? 'log' : v === 'dispo' || v === 'lists' || v === 'noscen' ? 'prod' : v === 'pres' || v === 'presbrowser' || v === 'talent' || v === 'cdir' || v === 'venue' || v === 'menu' ? 'cast' : v === 'people' && (mod === 'cast' || mod === 'scen') ? mod : v === 'projects' ? mod : 'scen';
+  const modOf = (v) => v === 'plan' || v === 'planlist' ? 'pre' : v === 'logger' ? 'log' : v === 'dispo' || v === 'lists' || v === 'noscen' ? 'prod' : v === 'pres' || v === 'presbrowser' || v === 'talent' || v === 'cdir' || v === 'venue' || v === 'menu' ? 'cast' : v === 'people' && (mod === 'cast' || mod === 'scen') ? mod : v === 'projects' ? mod : 'scen';
   const keepMod = () => { try { localStorage.setItem('rd.mod', mod); } catch (_) {} };
   // moduly sa dajú vypnúť (Nastavenia › Všeobecné › Moduly); Logger je predvolene zapnutý iba ak je v počítači aplikácia Timecode Logger
   let modPref = {}, loggerInstalled = false;
@@ -313,8 +313,8 @@
     toast(was ? `Knižnica ${name}. Scenár „${was}“ je uložený a zavretý.` : `Knižnica ${name}.`);
   }
   // druhy dokumentov: '' = starý spoločný scenár (všetko v jednom), scen / pres / dispo = samostatné dokumenty, každý vo svojom module
-  const KOK = { scen: ['', 'scen', 'log'], cast: ['', 'pres'], prod: ['', 'dispo'], log: ['', 'scen', 'log', 'pres', 'dispo'] };
-  const kindMod = (k) => (k === 'pres' ? 'cast' : k === 'dispo' ? 'prod' : 'scen');
+  const KOK = { scen: ['', 'scen', 'log'], cast: ['', 'pres'], prod: ['', 'dispo'], log: ['', 'scen', 'log', 'pres', 'dispo'], pre: ['plan'] };
+  const kindMod = (k) => (k === 'plan' ? 'pre' : k === 'pres' ? 'cast' : k === 'dispo' ? 'prod' : 'scen');
   const docFits = (m) => Host.kind === 'ios' || !Host.newHere || !Host.libTree || noScen || !doc || KOK[m].includes(doc.kind || '');
   async function leaveDoc(m) {          // otvorený dokument patrí do iného modulu → uloží sa a modul ukáže svoj zoznam
     clearTimeout(saveT); if (dirty) await save();
@@ -325,6 +325,7 @@
     if (!docFits(k)) { leaveDoc(k); return; }
     mod = k; keepMod();
     if (document.body.classList.contains('arc-on')) toggleArc(false);
+    if (k === 'pre') { if (noScen || doc.kind !== 'plan') return go('planlist'); if (view !== 'plan') return go('plan'); document.body.classList.add('side-open'); renderSide(); return; }
     if (k === 'log') { if (view !== 'logger') return go('logger'); document.body.classList.add('side-open'); renderSide(); return; }
     if (k === 'cast' && view !== 'people') return go('people');
     if (k === 'prod' && view !== 'dispo' && view !== 'lists') return go('dispo');
@@ -421,6 +422,13 @@
       box.append(h('button', { class: 'sv', title: 'Predvolené lokácie – základňa, hotely, miesta natáčania; ponúkajú sa v dispozíciách', onclick: () => openDir('places') }, ico('home', 'Adresár lokácií')));
       if (!noScen) { const L = RD.sceneLists(doc); box.append(h('button', { class: 'sv' + (view === 'lists' ? ' on' : ''), title: 'Výpisy rekvizít, PP a postáv – kedy (deň, čas, scéna) ich treba', onclick: () => go('lists') }, ico('list', `Výpisy (${L.props.length + L.pp.length})`))); }
       if (noScen) workSide(box);
+    }
+    if (mod === 'pre') {
+      box.append(h('button', { class: 'sv' + (view === 'planlist' ? ' on' : ''), onclick: () => go('planlist') }, ico('library', 'Harmonogramy')));
+      if (!noScen && doc.kind === 'plan') box.append(h('button', { class: 'sv' + (view === 'plan' ? ' on' : ''), onclick: () => go('plan') }, ico('calendar', 'Kalendár výrob')));
+      box.append(h('button', { class: 'sv', onclick: () => newPlan(actLib()) }, ico('plus', 'Nový harmonogram')));
+      box.append(h('button', { class: 'sv', onclick: async () => { await newPlan(actLib()); planImportFile(); } }, ico('import', 'Importovať PDF')));
+      workSide(box); s.scrollTop = top; icons(s); return;
     }
     if (mod === 'log') {
       box.append(h('button', { class: 'sv' + (view === 'logger' ? ' on' : ''), onclick: () => go('logger') }, ico('link', 'Timecode Logger')));
@@ -559,7 +567,7 @@
     } catch (e) { toast('Prezentáciu sa nepodarilo otvoriť: ' + e.message); }
   }
   // ikonka druhu dokumentu: scenár = film, dispozície = trasa, prezentácia = fotka (rovnaké farby ako moduly)
-  const KINDS_IC = { scen: ['film', 'Scenár'], dispo: ['route', 'Dispozície'], pres: ['photo', 'Prezentácia'], log: ['list', 'Scenár s logmi z TC Loggera'] };
+  const KINDS_IC = { scen: ['film', 'Scenár'], dispo: ['route', 'Dispozície'], pres: ['photo', 'Prezentácia'], log: ['list', 'Scenár s logmi z TC Loggera'], plan: ['calendar', 'Harmonogram výroby'] };
   const kindIc = (k) => h('span', { class: 'kic k-' + k, title: KINDS_IC[k][1] }, ico(KINDS_IC[k][0]));
   const FSEC = [['scen', 'Scenár'], ['dispo', 'Dispozície'], ['pres', 'Prezentácia'], ['arc', 'Archív scenárov'], ['darc', 'Archív dispozícií'], ['lib', 'Prezentácie v knižniciach']];
   let findTok = 0, findT = 0;
@@ -2790,6 +2798,8 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     else if (view === 'projects') m.append(viewProjects());
     else if (view === 'presbrowser') m.append(viewPresBrowser());
     else if (view === 'logger') m.append(viewLogger());
+    else if (view === 'plan') m.append(viewPlan());
+    else if (view === 'planlist') m.append(viewPlanList());
     else if (view === 'noscen') m.append(viewNoScen());
     else if (view === 'all') { if (!doc.days.length) { view = 'head'; m.append(viewHead()); } else for (const d of doc.days) m.append(viewDay(d)); }
     else { const d = curDay(); if (!d) { view = 'head'; m.append(viewHead()); } else m.append(viewDay(d)); }
@@ -6065,6 +6075,199 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     });
     document.body.append(inp); inp.click();
   }
+  // ---------- Preprodukcia: harmonogram výroby (kind 'plan', RDPlan v plan.js) ----------
+  let planTab = 'cal', planOthers = [], planBox = null, planSelProd = '';
+  const PL = () => (doc.plan || (doc.plan = RDPlan.blank(doc.title)));
+  const planSave = () => { PL().m = Date.now(); commit(doc, { side: false }); };
+  const planOverKeys = () => { try { return JSON.parse(localStorage.getItem('rd.planOver') || '[]'); } catch (_) { return []; } };
+  async function planLoadOthers() {       // prekryté harmonogramy z iných knižníc (čítajú sa zo súborov, nič sa v nich nemení)
+    const keys = planOverKeys(); planOthers = [];
+    for (const k of keys) {
+      try { const p = RD.normalize(await Host.archiveRead({ path: k.path })); if (p.plan && p.id !== doc.id) planOthers.push({ name: k.lib + ' › ' + (p.title || k.title || ''), plan: p.plan }); } catch (_) {}
+    }
+  }
+  async function newPlan(show) {
+    if (!show) { toast('Najprv vyberte knižnicu hore.'); return; }
+    clearTimeout(saveT); if (dirty) await save();
+    if (Host.newHere) await Host.newHere();
+    start({ text: '', isNew: true, show });
+    doc.kind = 'plan'; doc.title = 'Harmonogram výroby'; doc.plan = RDPlan.blank(doc.title); mod = 'pre'; keepMod(); rememberShow(show);
+    planTab = 'cal'; planSave(); go('plan'); toast(`Nový harmonogram v knižnici ${show}.`);
+  }
+  async function planImportFile() {
+    const inp = h('input', { type: 'file', accept: '.pdf,application/pdf', hidden: true });
+    document.body.append(inp);
+    inp.onchange = async () => {
+      const f = inp.files && inp.files[0]; inp.remove(); if (!f) return;
+      toast('Čítam harmonogram z PDF…');
+      try {
+        const lib = await window.RDImport.loadPdfjs(), pdf = await lib.getDocument({ data: new Uint8Array(await f.arrayBuffer()), isEvalSupported: false }).promise, pages = [];
+        for (let i = 1; i <= pdf.numPages; i++) { const tc = await (await pdf.getPage(i)).getTextContent(); pages.push(tc.items.map((t) => ({ str: t.str, x: t.transform[4], y: t.transform[5] }))); }
+        const pl = RDPlan.fromItems(pages, f.name.replace(/\.pdf$/i, '').replace(/_/g, ' '));
+        if (!pl.prods.length) { toast('V PDF som nenašiel riadky harmonogramu (dátum, tím, výroba, kód).'); return; }
+        if (noScen || doc.kind !== 'plan') { await newPlan(actLib()); }
+        const old = PL(); pl.title = old.title || ''; pl.marks = old.marks;
+        doc.plan = pl; doc.title = f.name.replace(/\.pdf$/i, '').replace(/_/g, ' '); planSave(); renderMain();
+        toast(`Načítané: ${pl.prods.length} výrob, ${pl.teams.length} tímov. Farby a dni si skontrolujte.`);
+      } catch (e) { toast('Import zlyhal: ' + e.message); }
+    };
+    inp.click();
+  }
+  async function planExportPdf() {
+    const P = PL(), base = (RD.fileBase(doc) || 'Harmonogram').replace(/^NANOZE_/, '');
+    toast('Pripravujem harmonogram (PDF)…');
+    try { await Host.exportPdf({ html: RDPlan.html(P, { title: doc.title, others: planOthers }), name: base + '.pdf', plan: true, maxMB: 0 }); } catch (e) { toast('PDF zlyhalo: ' + e.message); }
+  }
+  async function planExportXlsx() {
+    const P = PL(), base = (RD.fileBase(doc) || 'Harmonogram').replace(/^NANOZE_/, '');
+    try { await Host.exportFile({ name: base + '.xlsx', base64: Host.b64(RDPlan.xlsx(P, { title: doc.title })), mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }); } catch (e) { toast('Excel zlyhal: ' + e.message); }
+  }
+  async function planOverDialog() {
+    let tree = []; try { tree = (await Host.libTree()).filter((l) => !l.archive); } catch (_) {}
+    const cur = new Set(planOverKeys().map((k) => k.path)), box = h('div', { class: 'card' });
+    const items = tree.flatMap((l) => (l.files || []).filter((f) => f.kind === 'plan' && f.id !== doc.id).map((f) => ({ lib: l.name, path: f.path, title: f.title || f.name })));
+    box.append(h('p', { class: 'note-s' }, 'Vyberte harmonogramy z iných knižníc – zobrazia sa v kalendári prerušovaným rámikom a kontrolujú sa tímy (rovnaké meno tímu v rovnaký deň = upozornenie).'));
+    if (!items.length) box.append(h('p', {}, 'V iných knižniciach zatiaľ nie je žiadny harmonogram.'));
+    const chk = items.map((it) => { const c = h('input', { type: 'checkbox' }); c.checked = cur.has(it.path); box.append(h('label', { class: 'chk', style: 'display:flex;gap:8px;margin:6px 0' }, c, `${it.lib} › ${it.title}`)); return c; });
+    box.append(h('div', { class: 'row-r' }, h('button', { class: 'pri', onclick: async () => { const sel = items.filter((_, i) => chk[i].checked); try { localStorage.setItem('rd.planOver', JSON.stringify(sel)); } catch (_) {} closeDialog(); await planLoadOthers(); planRedraw(); } }, 'Použiť')));
+    dialog('Prekryť harmonogramy z iných knižníc', box);
+  }
+  function planRedraw() { if (!planBox) return; const sc = planBox.querySelector('.pl-cal'), x = sc ? sc.scrollLeft : 0, y = window.scrollY; const n = planDraw(); planBox.replaceWith(n); planBox = n; const c2 = n.querySelector('.pl-cal'); if (c2) c2.scrollLeft = x; icons(n); }
+  function planDraw() {
+    const P = PL(), W = RDPlan.warnings(P, planOthers), live = W.filter((w) => !w.off), box = h('div', { class: 'pl' });
+    const TABS = [['cal', 'Kalendár'], ['prods', 'Výroby'], ['marks', 'Obmedzenia'], ['hol', 'Prázdniny'], ['warn', 'Upozornenia' + (live.length ? ` (${live.length})` : '')]];
+    box.append(h('div', { class: 'seg pl-tabs' }, ...TABS.map(([k, n]) => h('button', { class: planTab === k ? 'on' : '', onclick: () => { planTab = k; planRedraw(); } }, n))));
+    const tools = h('div', { class: 'pl-tools' },
+      h('button', { onclick: planOverDialog, title: 'Zobraziť harmonogramy z iných knižníc v tomto kalendári' }, ico('copy', 'Prekryť' + (planOthers.length ? ` (${planOthers.length})` : ''))),
+      h('button', { onclick: planImportFile, title: 'Načítať harmonogram z PDF' }, ico('import', 'Importovať PDF')),
+      h('button', { onclick: planExportPdf }, ico('export', 'PDF')),
+      h('button', { onclick: planExportXlsx }, ico('doc', 'Excel (.xlsx)')));
+    box.append(tools);
+    if (live.length && planTab === 'cal') box.append(h('div', { class: 'pl-warn', onclick: () => { planTab = 'warn'; planRedraw(); } }, ico('eye', `${live.length} upozornení – ${[...new Set(live.map((w) => w.kind))].join(', ')}. Kliknite pre zoznam.`)));
+    box.append(planTab === 'cal' ? planCal(P) : planTab === 'prods' ? planProds(P) : planTab === 'marks' ? planMarks(P) : planTab === 'hol' ? planHol(P) : planWarn(P, W));
+    return box;
+  }
+  function planCal(P) {
+    const { entries } = RDPlan.expand(P), by = RDPlan.index(entries), oth = new Map(), cache = {};
+    for (const x of planOthers) for (const e of RDPlan.expand(x.plan).entries) { if (!oth.has(e.date)) oth.set(e.date, []); oth.get(e.date).push({ ...e, lib: x.name, tname: (x.plan.teams.find((t) => t.id === e.team) || {}).name || '' }); }
+    const tname = (e) => (P.teams.find((t) => t.id === e.team) || {}).name || '';
+    const wrap = h('div', { class: 'pl-cal' });
+    let drag = null;
+    const doMove = async (date, single) => {
+      if (!drag) return; const d = drag; drag = null;
+      const q = P.prods.find((x) => x.id === d.prod); if (single && q && q.lock) { toast('Dni tejto výroby sú uzamknuté k sebe – odomknite ich vo „Výroby“.'); return; }
+      const r = RDPlan.move(P, d.prod, date, single ? d.lbl : null, planOthers);
+      if (r.ok) { doc.plan = r.plan; planSave(); planRedraw(); if (r.soft && r.soft.length) toast('Pozor: ' + r.soft[0] + (r.soft.length > 1 ? ` (+${r.soft.length - 1})` : '')); return; }
+      const a = await ask('Presun porušuje podmienky', [{ label: r.problems.join('\n'), seg: [['no', 'Zrušiť'], ['yes', 'Presunúť aj tak']], value: 'no' }]);
+      if (a && a[0] === 'yes' && r.plan) { doc.plan = r.plan; planSave(); planRedraw(); }
+    };
+    for (const mo of RDPlan.monthsOf(P, [...oth.keys()])) {
+      const t = h('div', { class: 'pl-mo' }, h('h4', {}, `${RDPlan.MN[mo.m]} ${mo.y}`));
+      for (const d of RDPlan.monthDays(P, mo.y, mo.m, by, oth)) {
+        const e = d.entries[0], mk = d.marks[0];
+        const row = h('div', { class: 'pl-d' + (d.wd === 6 ? ' sat' : d.wd === 0 ? ' sun' : '') + (d.holiday ? ' hol' : '') + (d.school.length ? ' sch' : ''), 'data-date': d.date, title: [d.holiday, ...d.school.map((x) => x.name), mk && mk.text].filter(Boolean).join(' · ') },
+          h('span', { class: 'wd' }, RDPlan.WD[d.wd].slice(0, 2)), h('span', { class: 'dt' }, d.date.slice(8) + '.' + d.date.slice(5, 7) + '.'));
+        if (mk) row.append(h('i', { class: 'mk', style: `background:${mk.color}`, title: mk.text }));
+        for (const x of d.entries) {
+          const chip = h('b', { class: 'ent', draggable: 'true', style: `background:${x.color};color:${RDPlan.textOn(x.color)}`, title: `${x.name}${x.place ? ' – ' + x.place : ''}\nPresun ťahaním (celá výroba); s Alt iba tento deň (ak je odomknutá)` }, h('u', {}, tname(x)), h('span', { class: 'n' }, x.name || ''), h('s', {}, x.code));
+          chip.addEventListener('dragstart', (ev) => { drag = { prod: x.prod, lbl: x.lbl }; try { ev.dataTransfer.setData('text/plain', x.prod); ev.dataTransfer.effectAllowed = 'move'; } catch (_) {} });
+          chip.addEventListener('dragend', () => { drag = null; wrap.querySelectorAll('.ok,.bad').forEach((n) => n.classList.remove('ok', 'bad')); });
+          row.append(chip);
+        }
+        for (const x of d.other) row.append(h('b', { class: 'ent oth', title: x.lib + ' – ' + (x.name || '') }, h('u', {}, x.tname), ' ' + (x.lib.split(' › ')[0]) + ': ' + (x.name || x.code)));
+        row.addEventListener('dragover', (ev) => {
+          if (!drag) return; ev.preventDefault();
+          const k = d.date + (ev.altKey ? 'a' : ''); if (!(k in cache)) cache[k] = RDPlan.move(P, drag.prod, d.date, ev.altKey ? drag.lbl : null, planOthers).ok;
+          row.classList.toggle('ok', !!cache[k]); row.classList.toggle('bad', !cache[k]);
+        });
+        row.addEventListener('dragleave', () => row.classList.remove('ok', 'bad'));
+        row.addEventListener('drop', (ev) => { ev.preventDefault(); row.classList.remove('ok', 'bad'); doMove(d.date, ev.altKey); });
+        t.append(row);
+      }
+      wrap.append(t);
+    }
+    return h('div', {}, h('p', { class: 'note-s' }, 'Výrobu presuniete ťahaním ľubovoľného jej dňa na iný dátum – dni držia k sebe. Zelený riadok = presun je v poriadku, červený = porušuje obmedzenie alebo tím. Alt + ťahanie presunie iba jeden deň odomknutej výroby.'), wrap);
+  }
+  function planProds(P) {
+    const wrap = h('div', {});
+    const save = () => planSave(), redraw = () => planRedraw();
+    const text = (o, k, ph, w) => h('input', { value: o[k] || '', placeholder: ph || '', style: w ? `width:${w}` : '', oninput: (e) => { o[k] = e.target.value; save(); } });
+    const num = (o, k, min, max) => h('input', { type: 'number', min, max, value: o[k], style: 'width:80px', oninput: (e) => { o[k] = Number(e.target.value) || 0; save(); }, onchange: redraw });
+    const date = (o, k) => h('input', { type: 'date', value: o[k] || '', oninput: (e) => { o[k] = e.target.value; save(); }, onchange: redraw });
+    const color = (o, k) => h('input', { type: 'color', value: /^#[0-9a-f]{6}$/i.test(o[k]) ? o[k] : '#999999', oninput: (e) => { o[k] = e.target.value; save(); }, onchange: redraw });
+    const chk = (o, k, label, inv) => { const c = h('input', { type: 'checkbox', onchange: (e) => { o[k] = inv ? !e.target.checked : e.target.checked; save(); redraw(); } }); c.checked = inv ? !o[k] : !!o[k]; return h('label', { class: 'chk', style: 'display:flex;gap:6px;align-items:center' }, c, label); };
+    const sel = (o, k, opts) => { const s = h('select', { onchange: (e) => { o[k] = e.target.value; save(); redraw(); } }, ...opts.map(([v, n]) => h('option', { value: v }, n))); s.value = o[k] || ''; return s; };
+    const grid = (...kids) => h('div', { class: 'pl-grid' }, ...kids);
+    // tímy
+    const tc = h('div', { class: 'card' }, h('h3', {}, 'Štáby / tímy natáčania'), h('p', { class: 'note-s' }, 'Tím nemôže natáčať dve výroby naraz (ani vo vyššie prekrytých harmonogramoch) – inak sa ukáže upozornenie.'));
+    for (const t of P.teams) tc.append(h('div', { class: 'pl-line' }, text(t, 'name', 'Meno tímu', '180px'), color(t, 'color'), h('button', { class: 'ib', title: 'Zmazať tím', onclick: () => { P.teams = P.teams.filter((x) => x !== t); for (const q of P.prods) if (q.team === t.id) q.team = ''; save(); redraw(); } }, ico('trash'))));
+    tc.append(h('button', { onclick: () => { P.teams.push({ id: RDPlan.rid('t'), name: 'Tím ' + (P.teams.length + 1), color: RDPlan.TEAM_COLORS[P.teams.length % RDPlan.TEAM_COLORS.length] }); save(); redraw(); } }, ico('plus', 'Pridať tím')));
+    wrap.append(tc);
+    for (const q of P.prods) {
+      const { entries } = RDPlan.expand(P), mine = entries.filter((e) => e.prod === q.id), last = mine.length ? mine[mine.length - 1].date : '';
+      const c = h('div', { class: 'card pl-prod', style: `border-left:6px solid ${q.color}` }, h('h3', {}, (q.code ? q.code + ' · ' : '') + (q.name || 'Nová výroba'), h('small', { style: 'margin-left:10px;font-weight:400' }, mine.length ? `${RDPlan.fmt(mine[0].date)} – ${RDPlan.fmt(last)}` : 'bez dátumu')));
+      c.append(grid(
+        h('label', {}, 'Názov'), text(q, 'name', 'napr. HOTEL SEVERKA – Zákopčie'), h('label', {}, 'Miesto / poznámka'), text(q, 'place', 'miesto natáčania'), h('label', {}, 'Kód'), text(q, 'code', 'R03', '110px'),
+        h('label', {}, 'Tím'), sel(q, 'team', [['', '— bez tímu —'], ...P.teams.map((t) => [t.id, t.name])]), h('label', {}, 'Farba'), color(q, 'color'),
+        h('label', {}, 'Začiatok'), date(q, 'start'), h('label', {}, 'Príprava / príjazd (D0)'), num(q, 'prep', 0, 10), h('label', {}, 'Výrobné dni'), num(q, 'days', 0, 60), h('label', {}, 'Návrat (dni)'), num(q, 'ret', 0, 5),
+        h('label', {}, 'Preskakovať'), h('div', {}, chk(q, 'wk', 'víkendy'), chk(q, 'hol', 'štátne sviatky')),
+        h('label', {}, 'Zámok'), h('div', {}, chk(q, 'lock', 'dni držia k sebe (výroba sa presúva ako celok)'),
+          h('div', { style: 'margin-top:6px' }, 'Uzamknúť k výrobe: ', sel(q, 'glue', [['', '— žiadnej —'], ...P.prods.filter((x) => x !== q).map((x) => [x.id, (x.code ? x.code + ' · ' : '') + (x.name || 'výroba')])]))),
+        h('label', {}, 'Poznámka'), text(q, 'note', '')));
+      // pravidlá: ak výroba skončí k dátumu → pridaj dni neskôr
+      const rules = P.rules.filter((r) => r.prod === q.id);
+      c.append(h('div', { class: 'pl-rules' }, h('b', {}, 'Podmienky (pravidlá)'), ...rules.map((r) => h('div', { class: 'pl-line' }, 'Ak výroba skončí', sel(r, 'op', [['after', 'po'], ['before', 'pred'], ['on', 'presne v']]), date(r, 'date'), ' pridaj', num(r, 'add', 1, 60), 'dní', ' o', num(r, 'gap', 0, 24), 'mes. neskôr',
+        (() => { const k = h('input', { type: 'checkbox', onchange: (e) => { r.on = e.target.checked; save(); redraw(); } }); k.checked = r.on !== false; return h('label', { class: 'chk' }, k, 'platí'); })(),
+        h('button', { class: 'ib', onclick: () => { P.rules = P.rules.filter((x) => x !== r); save(); redraw(); } }, ico('trash')))),
+        h('button', { onclick: () => { P.rules.push({ id: RDPlan.rid('r'), prod: q.id, op: 'after', date: last || q.start || '', add: 3, gap: 1, on: true }); save(); redraw(); } }, ico('plus', 'Pridať podmienku'))));
+      c.append(h('div', { class: 'row-r' }, h('button', { onclick: () => { P.prods = P.prods.filter((x) => x !== q); P.rules = P.rules.filter((r) => r.prod !== q.id); for (const x of P.prods) if (x.glue === q.id) x.glue = ''; save(); redraw(); } }, ico('trash', 'Zmazať výrobu'))));
+      wrap.append(c);
+    }
+    wrap.append(h('button', { class: 'pri', onclick: () => { const last = RDPlan.expand(P).entries.slice(-1)[0]; P.prods.push(RDPlan.norm({ prods: [{ id: RDPlan.rid('v'), name: '', code: 'R' + String(P.prods.length + 1).padStart(2, '0'), start: last ? RDPlan.addDays(last.date, 7) : P.from, prep: 1, days: 3, ret: 1, color: RDPlan.PALETTE[P.prods.length % RDPlan.PALETTE.length] }] }).prods[0]); save(); redraw(); } }, ico('plus', 'Nová výroba')));
+    return wrap;
+  }
+  function planMarks(P) {
+    const wrap = h('div', { class: 'card' }, h('h3', {}, 'Obmedzenia'), h('p', { class: 'note-s' }, 'Obdobia, keď sa nedá natáčať (dovolenka, iný projekt, nedostupná lokácia…). Každé má vlastnú farbu a výroba, ktorá do nich spadne, dostane upozornenie.'));
+    for (const m of P.marks) wrap.append(h('div', { class: 'pl-line' }, h('input', { type: 'date', value: m.from, onchange: (e) => { m.from = e.target.value; if (m.to < m.from) m.to = m.from; planSave(); planRedraw(); } }), '–', h('input', { type: 'date', value: m.to, onchange: (e) => { m.to = e.target.value; planSave(); planRedraw(); } }),
+      h('input', { value: m.text, placeholder: 'dôvod', style: 'flex:1;min-width:160px', oninput: (e) => { m.text = e.target.value; planSave(); } }), h('input', { type: 'color', value: m.color, onchange: (e) => { m.color = e.target.value; planSave(); planRedraw(); } }), h('button', { class: 'ib', onclick: () => { P.marks = P.marks.filter((x) => x !== m); planSave(); planRedraw(); } }, ico('trash'))));
+    wrap.append(h('button', { class: 'pri', onclick: () => { const d = P.from || RDPlan.iso(new Date()); P.marks.push({ id: RDPlan.rid('m'), from: d, to: d, text: '', color: ['#00A2E8', '#E8423D', '#F5C400', '#12A9A0', '#B146C2'][P.marks.length % 5] }); planSave(); planRedraw(); } }, ico('plus', 'Pridať obmedzenie')));
+    return wrap;
+  }
+  function planHol(P) {
+    const wrap = h('div', { class: 'card' }, h('h3', {}, 'Školské prázdniny'), h('p', { class: 'note-s' }, 'Predvyplnené iba hlavné prázdniny pre celé Slovensko – údaje si overte na stránke ministerstva školstva (minedu.sk), hlavne jarné prázdniny podľa krajov, a upravte. Štátne sviatky sa počítajú samy (vrátane Veľkej noci).'));
+    for (const s of P.school) wrap.append(h('div', { class: 'pl-line' }, h('input', { type: 'date', value: s.from, onchange: (e) => { s.from = e.target.value; if (s.to < s.from) s.to = s.from; planSave(); } }), '–', h('input', { type: 'date', value: s.to, onchange: (e) => { s.to = e.target.value; planSave(); } }),
+      h('input', { value: s.name, placeholder: 'názov', style: 'flex:1;min-width:140px', oninput: (e) => { s.name = e.target.value; planSave(); } }), h('input', { value: s.kraj, placeholder: 'kraj (prázdne = celé SR)', style: 'width:200px', oninput: (e) => { s.kraj = e.target.value; planSave(); } }), h('button', { class: 'ib', onclick: () => { P.school = P.school.filter((x) => x !== s); planSave(); planRedraw(); } }, ico('trash'))));
+    wrap.append(h('div', { class: 'pl-line' }, h('button', { class: 'pri', onclick: () => { const d = P.from || RDPlan.iso(new Date()); P.school.push({ id: RDPlan.rid('h'), from: d, to: d, name: 'Prázdniny', kraj: '' }); planSave(); planRedraw(); } }, ico('plus', 'Pridať prázdniny')),
+      h('button', { onclick: () => { P.school = RDPlan.defaultSchool(); planSave(); planRedraw(); } }, ico('refresh', 'Obnoviť predvolené'))));
+    const ys = new Set(); for (const q of RDPlan.expand(P).entries) ys.add(q.date.slice(0, 4)); if (!ys.size) ys.add(String(new Date().getFullYear()));
+    const hs = [...ys].flatMap((y) => Object.entries(RDPlan.publicHolidays(Number(y)))).sort((a, b) => (a[0] < b[0] ? -1 : 1));
+    wrap.append(h('h3', { style: 'margin-top:16px' }, 'Štátne sviatky v období'), h('div', { class: 'note-s' }, hs.map(([d, n]) => `${RDPlan.fmt(d)} – ${n}`).join(' · ')));
+    return wrap;
+  }
+  function planWarn(P, W) {
+    const wrap = h('div', { class: 'card' }, h('h3', {}, 'Upozornenia'));
+    if (!W.length) { wrap.append(h('p', {}, 'Žiadne upozornenia – výroby nevychádzajú na víkend, sviatok, prázdniny ani do obmedzení a tímy sa neprekrývajú.')); return wrap; }
+    for (const w of W) { const c = h('input', { type: 'checkbox', title: 'Ignorovať toto upozornenie', onchange: (e) => { const s = new Set(P.warnOff); if (e.target.checked) s.add(w.key); else s.delete(w.key); P.warnOff = [...s]; planSave(); planRedraw(); } }); c.checked = w.off;
+      wrap.append(h('div', { class: 'pl-w k-' + w.kind.replace(/[^a-z]/gi, '') + (w.off ? ' off' : '') }, h('b', {}, w.kind), ' ' + w.text, h('label', { class: 'chk', style: 'margin-left:auto;display:flex;gap:4px' }, c, 'ignorovať'))); }
+    return wrap;
+  }
+  function viewPlan() {
+    const page = h('div', { class: 'page pl-page' }), P = PL();
+    page.append(h('div', { class: 'arc-head' }, h('div', {}, h('h2', {}, kindIc('plan'), ' ' + (doc.title || 'Harmonogram výroby')), h('p', { class: 'note-s' }, 'Preprodukcia – kalendár výrob, tímy, obmedzenia, sviatky a prázdniny.'))));
+    page.append(h('div', { class: 'pl-name' }, h('input', { value: doc.title || '', placeholder: 'Názov harmonogramu', oninput: (e) => { doc.title = e.target.value; commit(doc, { side: false }); } })));
+    planBox = planDraw(); page.append(planBox);
+    planLoadOthers().then(() => { if (planOthers.length && planBox && planBox.isConnected) planRedraw(); }).catch(() => {});
+    icons(page); return page;
+  }
+  function viewPlanList() {
+    const page = h('div', { class: 'page' }), lib = actLib(), L = libMetas[lib.toLowerCase()], plans = ((L && L.files) || []).filter((x) => x.kind === 'plan');
+    page.append(h('div', { class: 'arc-head' }, h('div', {}, h('h2', {}, 'Harmonogramy – ' + (lib || 'vyberte knižnicu')), h('p', { class: 'note-s' }, 'Harmonogramy výroby tejto knižnice. Z iných knižníc ich viete prekryť v kalendári (tlačidlo Prekryť).')),
+      h('div', { class: 'arc-tools' }, h('button', { class: 'pri', onclick: () => newPlan(lib) }, ico('plus', 'Nový harmonogram')), h('button', { onclick: async () => { await newPlan(lib); planImportFile(); } }, ico('import', 'Importovať PDF')))));
+    const card = h('div', { class: 'card' });
+    if (!plans.length) card.append(h('p', {}, 'Zatiaľ žiadny harmonogram. Vytvorte nový, alebo načítajte PDF/Excel s harmonogramom.'));
+    for (const it of plans) card.append(h('div', { class: 'proj-card kc-plan', onclick: () => openScenario(it) }, h('div', { class: 'pc-t' }, h('b', {}, kindIc('plan'), it.title || it.name), h('small', {}, new Date(it.mtime).toLocaleDateString('sk-SK')))));
+    page.append(card); icons(page); return page;
+  }
   function viewLogger() {
     const page = h('div', { class: 'page' });
     const lib = actLib(), L = libMetas[lib.toLowerCase()], logs = ((L && L.files) || []).filter((x) => x.kind === 'log');
@@ -7780,8 +7983,8 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     else if (!sc && prefs.startMod && !startModDone) view = prefs.startMod === 'cast' ? 'people' : prefs.startMod === 'prod' ? 'dispo' : view;
     startModDone = true;
     if (Host.kind === 'ios') document.body.classList.add('ios');
-    if (Host.kind === 'ios' && !noScen && !sc) { mod = kindMod(doc.kind); keepMod(); if (doc.kind === 'pres') view = 'pres'; else if (doc.kind === 'dispo') view = 'dispo'; }      // iOS: otvorí sa jeden dokument a jeho druh určuje menu, bez prepínača modulov
-    else if (doc.kind && !noScen && !sc) { mod = kindMod(doc.kind); keepMod(); if (doc.kind === 'pres') view = 'pres'; else if (doc.kind === 'dispo') view = 'dispo'; }      // samostatný dokument sa otvorí vo svojom module
+    if (Host.kind === 'ios' && !noScen && !sc) { mod = kindMod(doc.kind); keepMod(); if (doc.kind === 'pres') view = 'pres'; else if (doc.kind === 'dispo') view = 'dispo'; else if (doc.kind === 'plan') view = 'plan'; }      // iOS: otvorí sa jeden dokument a jeho druh určuje menu, bez prepínača modulov
+    else if (doc.kind && !noScen && !sc) { mod = kindMod(doc.kind); keepMod(); if (doc.kind === 'pres') view = 'pres'; else if (doc.kind === 'dispo') view = 'dispo'; else if (doc.kind === 'plan') view = 'plan'; }      // samostatný dokument sa otvorí vo svojom module
     if (innerWidth <= 900 || sc) document.body.classList.add('noside');
     if (!nav.busy) { if (!nav.list.length && nav.started) { nav.list.push(navPrev); nav.i = 0; } nav.started = true; navPush(view, null); }
     render();

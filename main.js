@@ -339,13 +339,13 @@ ipcMain.handle('rd:exportFile', async (e, { name, base64, text }) => {
 });
 // A4 PDF from print HTML (header text red on top, footer text + STRANA x z y at the bottom)
 // PDFs stay under the limit (15 MB; casting presentation: no limit): when bigger, the photos are re-sampled smaller and the PDF is made again
-async function makePdf(html, watermark, footer, maxMB, slides) {
+async function makePdf(html, watermark, footer, maxMB, slides, plan) {
   const lim = maxMB === 0 ? Infinity : (maxMB || 15) * 1048576;   // maxMB 0 = bez limitu (prezentácia)
-  let pdf = await makePdfOnce(html, watermark, footer, null, slides);
-  for (const q of [[1600, 0.74], [1200, 0.66], [900, 0.58], [650, 0.5], [480, 0.45]]) { if (pdf.length <= lim) break; pdf = await makePdfOnce(html, watermark, footer, q, slides); }
+  let pdf = await makePdfOnce(html, watermark, footer, null, slides, plan);
+  for (const q of [[1600, 0.74], [1200, 0.66], [900, 0.58], [650, 0.5], [480, 0.45]]) { if (pdf.length <= lim) break; pdf = await makePdfOnce(html, watermark, footer, q, slides, plan); }
   return pdf;
 }
-async function makePdfOnce(html, watermark, footer, shrink, slides) {
+async function makePdfOnce(html, watermark, footer, shrink, slides, plan) {
   const tmp = path.join(os.tmpdir(), 'rdc-print-' + Date.now() + '-' + Math.random().toString(36).slice(2) + '.html');
   fs.writeFileSync(tmp, html);
   const pw = new BrowserWindow({ show: false, webPreferences: { offscreen: false } });
@@ -359,6 +359,7 @@ async function makePdfOnce(html, watermark, footer, shrink, slides) {
         c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); im.src = c.toDataURL('image/jpeg', q); await new Promise((r) => { if (im.complete) r(); else im.onload = r; }); } catch (_) {} } })()`);
     const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;');
     // presentation slides 16:9 (casting): page size from CSS, no header/footer
+    if (plan) return await pw.webContents.printToPDF({ printBackground: true, preferCSSPageSize: true, landscape: true, margins: { top: 0, bottom: 0, left: 0, right: 0 } });      // harmonogram: strana z CSS (@page A3 na šírku)
     if (slides) return await pw.webContents.printToPDF({ printBackground: true, preferCSSPageSize: true, pageSize: { width: 13.333, height: 7.5 }, margins: { top: 0, bottom: 0, left: 0, right: 0 } });
     return await pw.webContents.printToPDF({
       pageSize: 'A4', printBackground: true, displayHeaderFooter: true, preferCSSPageSize: false,
@@ -426,11 +427,11 @@ ipcMain.handle('rd:heicConvert', async (e, { base64, max }) => {
     return fs.readFileSync(out).toString('base64');
   } finally { try { fs.rmSync(dir, { recursive: true, force: true }); } catch (_) {} }
 });
-ipcMain.handle('rd:renderPdf', async (e, { html, watermark, footer, maxMB, slides }) => Buffer.from(await makePdf(html, watermark, footer, maxMB, slides)).toString('base64'));
-ipcMain.handle('rd:exportPdf', async (e, { html, name, watermark, footer, maxMB, slides }) => {
+ipcMain.handle('rd:renderPdf', async (e, { html, watermark, footer, maxMB, slides, plan }) => Buffer.from(await makePdf(html, watermark, footer, maxMB, slides, plan)).toString('base64'));
+ipcMain.handle('rd:exportPdf', async (e, { html, name, watermark, footer, maxMB, slides, plan }) => {
   const st = stOf(e);
   {
-    const pdf = await makePdf(html, watermark, footer, maxMB, slides);
+    const pdf = await makePdf(html, watermark, footer, maxMB, slides, plan);
     const def = path.join(slides ? castingDirOf(st) : exportDirOf(st), name);
     const r = process.env.RDC_EXPORT_DIR ? { filePath: path.join(process.env.RDC_EXPORT_DIR, name) } : await dialog.showSaveDialog(st.win, { defaultPath: def, title: 'Uložiť PDF', filters: [{ name: 'PDF', extensions: ['pdf'] }] });
     if (r.canceled || !r.filePath) return false;
