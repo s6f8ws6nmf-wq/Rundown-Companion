@@ -225,7 +225,7 @@ ipcMain.handle('rd:load', (e) => {
 });
 // versions of a document: <projects>/00 SYSTEM/.verzie/<id>/<RRRRMMDD_HHMMSS>.rundown – the state BEFORE every save that changed something
 // (not more often than once per VERS_GAP), the newest VERS_MAX are kept. A hidden folder: not in the libraries, the archive, the search or the sync.
-const VERS = '.verzie', VERS_MAX = 50, DAY = 24 * 3600 * 1000;
+const VERS = '.verzie', VERS_MAX = 100, DAY = 24 * 3600 * 1000;
 const VERS_GAP = process.env.RDC_VERS_GAP ? Number(process.env.RDC_VERS_GAP) : 20 * 1000;   // RDC_VERS_GAP: tests
 const versionDir = (id) => path.join(projectsDir(), L_SYS, VERS, safeName(id) || 'x');
 const vstamp = (t) => { const d = new Date(t), z = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}_${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}`; };

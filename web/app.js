@@ -6645,7 +6645,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     let list = []; try { list = await Host.versions({ id: it.id }); } catch (e) { body.innerHTML = ''; body.append(h('p', { class: 'err' }, ipcErr(e))); return; }
     const when = (t) => new Date(t).toLocaleString('sk-SK', { day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' });
     body.innerHTML = '';
-    body.append(h('p', { class: 'note-s' }, 'Uchováva sa posledných 50 uložení (pri úprave najviac jedno za 20 sekúnd). Kliknutím na zmenu uvidíte aktuálnu a staršiu verziu vedľa seba a môžete si z nej skopírovať, čo treba, alebo vymeniť všetko.'),
+    body.append(h('p', { class: 'note-s' }, 'Uchováva sa posledných 100 uložení (pri úprave najviac jedno za 20 sekúnd). Kliknutím na zmenu uvidíte aktuálnu a staršiu verziu vedľa seba a môžete si z nej skopírovať, čo treba, alebo vymeniť všetko.'),
       h('div', { class: 'ver-row cur' }, h('span', { class: 'arc-log', style: 'background:var(--acc)' }, 'AKTUÁLNA'), h('b', {}, it.title || it.name), h('small', {}, 'uložené ' + when(it.mtime)),
         it.current || it.cur ? h('small', {}, '– otvorená') : h('button', { onclick: () => { closeDialog(); openScenario(it); } }, 'Otvoriť')),
       h('div', { class: 'dsec' }, `Staršie verzie (${list.length})`));
