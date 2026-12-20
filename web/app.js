@@ -82,7 +82,7 @@
     document.body.classList.toggle('noscen', noScen); try { statusDraw(); } catch (_) {}
     if (noScen) { $('docShow').textContent = doc.show || ''; $('docEp').textContent = ''; $('docTitle').textContent = 'Žiadny otvorený scenár'; document.title = 'Rundown Companion'; return; }
     $('docShow').textContent = doc.show || '';
-    { const wb = $('docWork'); if (wb) wb.classList.toggle('on', !!doc.work); }
+    { const wb = $('docWork'); if (wb) { wb.classList.toggle('on', !!doc.work); wb.style.display = doc.kind === 'plan' ? 'none' : ''; } }
     $('docEp').textContent = doc.kind === 'plan' ? '' : RD.epCode(doc);
     $('docTitle').textContent = doc.title || 'Bez názvu';
     document.title = (doc.title || 'Rundown Companion') + ' — Rundown Companion';
@@ -6097,7 +6097,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     document.body.append(inp); inp.click();
   }
   // ---------- Preprodukcia: harmonogram výroby (kind 'plan', RDPlan v plan.js) ----------
-  let planScroll = null, planScrollDoc = '', planMonths = new Set(), planOffered = '', planTab = 'cal', planOthers = [], planBox = null, planSelProd = '';
+  let planScroll = null, planScrollDoc = '', planMonths = new Set(), planSel = new Set(), planOffered = '', planTab = 'cal', planOthers = [], planBox = null, planSelProd = '';
   const PL = () => (doc.plan || (doc.plan = RDPlan.blank(doc.title)));
   const planSave = () => { PL().m = Date.now(); commit(doc, { side: false }); };
   const planOverKeys = () => { try { return JSON.parse(localStorage.getItem('rd.planOver') || '[]'); } catch (_) { return []; } };
@@ -6234,6 +6234,21 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       h('div', { class: 'row-r' }, h('button', { class: 'pri', onclick: () => { Object.assign(q, { name: name.value, place: place.value, code: code.value, note: note.value, team: team.value, color: col.value }); planSave(); closeDialog(); planRedraw(); } }, 'Uložiť')));
     dialog('Úprava výroby', box);
   }
+  function planNewAt(date) {        // klik na prázdny deň v kalendári = nová výroba od tohto dňa
+    const P = PL(), n = P.prods.length + 1;
+    const name = h('input', { placeholder: 'názov výroby (podnik)', style: 'width:100%' }), code = h('input', { value: 'R' + String(n).padStart(2, '0') }), place = h('input', { placeholder: 'miesto natáčania', style: 'width:100%' });
+    const team = h('select', {}, h('option', { value: '' }, '— bez tímu —'), ...P.teams.map((t) => h('option', { value: t.id }, t.name)));
+    const days = h('input', { type: 'number', min: 1, max: 30, value: 3, style: 'width:80px' }), prep = h('input', { type: 'checkbox' }), ret = h('input', { type: 'checkbox' });
+    const go2 = () => {
+      const q = RDPlan.norm({ prods: [{ id: RDPlan.rid('v'), name: name.value, place: place.value, code: code.value, team: team.value, start: date, prep: prep.checked ? 1 : 0, days: Math.max(1, +days.value || 1), ret: ret.checked ? 1 : 0, color: RDPlan.PALETTE[P.prods.length % RDPlan.PALETTE.length] }] }).prods[0];
+      P.prods.push(q); planSave(); closeDialog(); planRedraw(); toast('Výroba pridaná – dvojklikom na ňu ju upravíte.');
+    };
+    name.addEventListener('keydown', (e) => { if (e.key === 'Enter') go2(); });
+    const box = h('div', { class: 'card' }, h('div', { class: 'pl-grid' }, h('label', {}, 'Názov'), name, h('label', {}, 'Kód'), code, h('label', {}, 'Miesto'), place, h('label', {}, 'Tím'), team, h('label', {}, 'Dni natáčania'), days,
+      h('label', {}, 'D0 (príprava)'), h('label', { class: 'chk' }, prep, 'pridať deň D0 pred natáčaním'), h('label', {}, 'Návrat'), h('label', { class: 'chk' }, ret, 'pridať deň návratu')),
+      h('div', { class: 'row-r' }, h('button', { class: 'pri', onclick: go2 }, ico('plus', 'Vytvoriť výrobu'))));
+    dialog('Nová výroba od ' + RDPlan.fmt(date), box); setTimeout(() => name.focus(), 50);
+  }
   async function planExportPdf() {
     const P = PL(), base = (RD.fileBase(doc) || 'Harmonogram').replace(/^NANOZE_/, '');
     toast('Pripravujem harmonogram (PDF)…');
@@ -6276,13 +6291,14 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     let drag = null;
     const doMove = async (date, single) => {
       if (!drag) return; const d = drag; drag = null;
-      const q = P.prods.find((x) => x.id === d.prod); if (single && q && q.lock) { toast('Dni tejto výroby sú uzamknuté k sebe – odomknite ich vo „Výroby“.'); return; }
-      const r = RDPlan.move(P, d.prod, date, single ? d.lbl : null, planOthers);
+      const r = RDPlan.moveDays(P, d.keys, d.key, date, planOthers, single);
       if (r.ok) { doc.plan = r.plan; planSave(); planRedraw(); if (r.soft && r.soft.length) toast('Pozor: ' + r.soft[0] + (r.soft.length > 1 ? ` (+${r.soft.length - 1})` : '')); return; }
       const a = await ask('Presun porušuje podmienky', [{ label: r.problems.join('\n'), seg: [['no', 'Zrušiť'], ['yes', 'Presunúť aj tak']], value: 'no' }]);
       if (a && a[0] === 'yes' && r.plan) { doc.plan = r.plan; planSave(); planRedraw(); }
     };
-    if (planScrollDoc !== doc.id) { planScrollDoc = doc.id; planScroll = null; planMonths = new Set(); }
+    if (planScrollDoc !== doc.id) { planScrollDoc = doc.id; planScroll = null; planMonths = new Set(); planSel = new Set(); }
+    const bound = new Set();
+    { const en = RDPlan.expand(P).entries; for (const e of en) { const q = P.prods.find((y) => y.id === e.prod); if (q && (q.lock || q.glue || P.prods.some((y) => y.glue === q.id))) bound.add(e.prod + '|' + e.lbl); } for (const g of P.links || []) for (const k of g) bound.add(k); }
     const allMo = RDPlan.monthsOf(P, [...oth.keys()]);
     for (const mo of allMo.filter((x) => !planMonths.size || planMonths.has(x.y * 12 + x.m))) {
       const t = h('div', { class: 'pl-mo', 'data-ym': mo.y * 12 + mo.m }, h('h4', {}, `${RDPlan.MN[mo.m]} ${mo.y}`));
@@ -6292,20 +6308,25 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
           h('span', { class: 'wd' }, RDPlan.WD[d.wd].slice(0, 2)), h('span', { class: 'dt' }, d.date.slice(8) + '.' + d.date.slice(5, 7) + '.'));
         if (!d.entries.length && (mk || d.holiday || d.school.length)) row.append(h('em', { class: 'tag' }, [mk && mk.text, d.holiday || (d.school[0] && d.school[0].name)].filter(Boolean).join(' · ')));
         for (const x of d.entries) {
-          const chip = h('b', { class: 'ent', draggable: 'true', style: `background:${x.color};color:${RDPlan.textOn(x.color)}`, title: `${x.name}${x.place ? ' – ' + x.place : ''}\nPresun ťahaním (celá výroba); s Alt iba tento deň (ak je odomknutá); dvojklik = úprava` }, ...(P.disp.team ? [h('u', {}, tname(x))] : []), ...(P.disp.logo && planLogo() ? [h('img', { class: 'lg', src: planLogo() })] : []), h('span', { class: 'n' }, RDPlan.labelOf(x, P.disp)), ...(P.disp.code ? [h('s', {}, x.code)] : []));
+          const chip = h('b', { class: 'ent', draggable: 'true', style: `background:${x.color};color:${RDPlan.textOn(x.color)}`, title: `${x.name}${x.place ? ' – ' + x.place : ''}\nPresun ťahaním; klik = označiť deň (viac dní naraz); dvojklik = úprava${bound.has(x.prod + '|' + x.lbl) ? '\nSpojený deň – ťahá sa spolu s ostatnými spojenými' : ''}` }, ...(P.disp.team ? [h('u', {}, tname(x))] : []), ...(P.disp.logo && planLogo() ? [h('img', { class: 'lg', src: planLogo() })] : []), h('span', { class: 'n' }, RDPlan.labelOf(x, P.disp)), ...(P.disp.code ? [h('s', {}, x.code)] : []));
+          const dk = x.prod + '|' + x.lbl;
+          chip.addEventListener('click', () => { planSel.has(dk) ? planSel.delete(dk) : planSel.add(dk); planRedraw(); });
+          if (planSel.has(dk)) chip.classList.add('sel');
+          if (bound.has(dk)) chip.classList.add('gl');
           chip.addEventListener('dblclick', () => planEditItem(x.prod));
-          chip.addEventListener('dragstart', (ev) => { drag = { prod: x.prod, lbl: x.lbl }; try { ev.dataTransfer.setData('text/plain', x.prod); ev.dataTransfer.effectAllowed = 'move'; } catch (_) {} });
+          chip.addEventListener('dragstart', (ev) => { drag = { key: x.prod + '|' + x.lbl, keys: planSel.has(x.prod + '|' + x.lbl) ? [...planSel] : [] }; try { ev.dataTransfer.setData('text/plain', x.prod); ev.dataTransfer.effectAllowed = 'move'; } catch (_) {} });
           chip.addEventListener('dragend', () => { drag = null; wrap.querySelectorAll('.ok,.bad').forEach((n) => n.classList.remove('ok', 'bad')); });
           row.append(chip);
         }
         for (const x of d.other) row.append(h('b', { class: 'ent oth', title: x.lib + ' – ' + (x.name || '') }, h('u', {}, x.tname), ' ' + (x.lib.split(' › ')[0]) + ': ' + (x.name || x.code)));
         row.addEventListener('dragover', (ev) => {
           if (!drag) return; ev.preventDefault();
-          const k = d.date + (ev.altKey ? 'a' : ''); if (!(k in cache)) cache[k] = RDPlan.move(P, drag.prod, d.date, ev.altKey ? drag.lbl : null, planOthers).ok;
+          const k = d.date + (ev.altKey ? 'a' : ''); if (!(k in cache)) cache[k] = RDPlan.moveDays(P, drag.keys, drag.key, d.date, planOthers, ev.altKey).ok;
           row.classList.toggle('ok', !!cache[k]); row.classList.toggle('bad', !cache[k]);
         });
         row.addEventListener('dragleave', () => row.classList.remove('ok', 'bad'));
         row.addEventListener('drop', (ev) => { ev.preventDefault(); row.classList.remove('ok', 'bad'); doMove(d.date, ev.altKey); });
+        row.addEventListener('click', (ev) => { if (ev.target.closest('.ent')) return; planNewAt(d.date); });
         t.append(row);
       }
       wrap.append(t);
@@ -6320,10 +6341,24 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     }, 0);
     const dsp = h('div', { class: 'pl-disp' }, h('b', {}, 'V položke zobraziť:'), ...[['team', 'Tím'], ['name', 'Názov'], ['place', 'Miesto'], ['code', 'Kód'], ['note', 'Poznámka'], ['logo', 'Logo knižnice']].map(([k, n]) => { const c = h('input', { type: 'checkbox', onchange: (e) => { P.disp[k] = e.target.checked; planSave(); planRedraw(); } }); c.checked = !!P.disp[k]; return h('label', { class: 'chk' }, c, n); }));
     const nowD = new Date(), curYM = nowD.getFullYear() * 12 + nowD.getMonth();
+    { const ok = new Set(RDPlan.expand(P).entries.map((e) => e.prod + '|' + e.lbl)); for (const k of [...planSel]) if (!ok.has(k)) planSel.delete(k); }
+    const selBar = planSel.size ? h('div', { class: 'pl-selbar' }, h('b', {}, `Označené dni: ${planSel.size}`), h('span', { class: 'note-s' }, 'ťahaním ktoréhokoľvek sa presunú spolu'),
+      h('button', { disabled: planSel.size < 2, title: 'Označené dni sa budú vždy ťahať spolu', onclick: () => {
+        const sel = [...planSel], hit = (P.links || []).filter((g) => g.some((k) => planSel.has(k)));
+        P.links = (P.links || []).filter((g) => !hit.includes(g)); P.links.push([...new Set([...sel, ...hit.flat()])]);
+        planSel = new Set(); planSave(); planRedraw(); toast(`Spojené: ${sel.length} dní – ťahajú sa spolu.`);
+      } }, ico('link', 'Spojiť dni')),
+      h('button', { title: 'Označené dni sa budú ťahať samostatne', onclick: () => {
+        P.links = (P.links || []).map((g) => g.filter((k) => !planSel.has(k))).filter((g) => g.length > 1);
+        for (const k of planSel) { const q = P.prods.find((y) => y.id === k.split('|')[0]); if (q) { q.lock = false; if (q.glue) q.glue = ''; for (const y of P.prods) if (y.glue === q.id) y.glue = ''; } }
+        planSel = new Set(); planSave(); planRedraw(); toast('Označené dni sú rozpojené.');
+      } }, ico('x', 'Rozpojiť')),
+      h('button', { onclick: () => { for (const k of [...planSel]) { const pid = k.split('|')[0]; for (const e of RDPlan.expand(P).entries) if (e.prod === pid) planSel.add(e.prod + '|' + e.lbl); } planRedraw(); } }, ico('plus', 'Celá výroba')),
+      h('button', { onclick: () => { planSel = new Set(); planRedraw(); } }, ico('clear', 'Zrušiť výber'))) : null;
     const mbar = h('div', { class: 'pl-mbar' }, h('b', {}, 'Mesiace:'),
       h('button', { class: 'pl-mc' + (planMonths.size ? '' : ' on'), onclick: () => { planMonths = new Set(); planScroll = null; planRedraw(); } }, 'Všetky'),
       ...allMo.map((mo) => { const k = mo.y * 12 + mo.m; return h('button', { class: 'pl-mc' + (planMonths.has(k) ? ' on' : '') + (k === curYM ? ' cur' : ''), title: planMonths.has(k) ? 'Skryť mesiac' : 'Zobraziť mesiac (klikom pridáte ďalšie)', onclick: () => { planMonths.has(k) ? planMonths.delete(k) : planMonths.add(k); planScroll = null; planRedraw(); } }, `${RDPlan.MN[mo.m].slice(0, 3)} ${String(mo.y).slice(2)}`); }));
-    return h('div', {}, dsp, mbar, h('p', { class: 'note-s' }, 'Výrobu presuniete ťahaním ľubovoľného jej dňa na iný dátum – dni držia k sebe. Zelený riadok = presun je v poriadku, červený = porušuje obmedzenie alebo tím. Alt + ťahanie presunie iba jeden deň odomknutej výroby.'), wrap);
+    return h('div', {}, dsp, mbar, ...(selBar ? [selBar] : []), h('p', { class: 'note-s' }, 'Výrobu presuniete ťahaním ľubovoľného jej dňa na iný dátum – dni držia k sebe. Klik na deň ho označí (môžete označiť viac dní), „Spojiť dni“ ich zviaže, aby sa ťahali vždy spolu. Klik na prázdny deň vytvorí novú výrobu. Zelený riadok = presun je v poriadku, červený = porušuje obmedzenie alebo tím. Alt + ťahanie presunie iba jeden deň.'), wrap);
   }
   function planProds(P) {
     const wrap = h('div', {});
@@ -6709,7 +6744,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
         it.path && Host.libReveal ? h('button', { class: 'ib pc-arc', title: 'Ukázať súbor na disku – tam ho môžete upraviť alebo zmazať', onclick: (e) => { e.stopPropagation(); Host.libReveal({ path: it.path }); } }, ico('folder')) : '',
         it.current ? h('span', { class: 'arc-log', style: 'background:var(--acc)' }, 'otvorený') : h('button', { class: 'pc-open', onclick: (e) => { e.stopPropagation(); openScenario(it); } }, 'Otvoriť'),
         !arc && Host.scenarioSetShow ? h('button', { class: 'ib pc-arc', title: 'Presunúť do inej knižnice (relácie) – dá sa aj potiahnuť kartu na knižnicu vľavo', onclick: (e) => { e.stopPropagation(); moveDlg(it, l); } }, ico('move')) : '',
-        !arc ? h('button', { class: 'workchip pc-work' + (it.work ? ' on' : ''), title: it.work ? 'Zrušiť značku WORK (rozpracované)' : 'Označiť ako rozpracované (WORK) – bude hore a v zozname Rozpracované', onclick: (e) => { e.stopPropagation(); toggleCardWork(it); } }, 'WORK') : '',
+        !arc && it.kind !== 'plan' ? h('button', { class: 'workchip pc-work' + (it.work ? ' on' : ''), title: it.work ? 'Zrušiť značku WORK (rozpracované)' : 'Označiť ako rozpracované (WORK) – bude hore a v zozname Rozpracované', onclick: (e) => { e.stopPropagation(); toggleCardWork(it); } }, 'WORK') : '',
         Host.versions ? h('button', { class: 'ib pc-arc', title: 'Verzie – aktuálna a staršie', onclick: (e) => { e.stopPropagation(); openVersions(it); } }, ico('clock')) : '',
         Host.archiveMove ? (arc ? h('button', { class: 'ib pc-arc', title: 'Vrátiť z archívu do knižnice relácie', onclick: (e) => { e.stopPropagation(); rowAct(it, l, true); } }, ico('up'))
           : h('button', { class: 'ib pc-arc', title: 'Archivovať – scenár sa presunie do archívu (zmizne z knižnice, ostane v Archíve relácií; dá sa vrátiť)', onclick: (e) => { e.stopPropagation(); rowAct(it, l, false); } }, ico('archive'))) : '',

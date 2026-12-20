@@ -50,6 +50,7 @@
   function norm(x) {
     x = x && typeof x === 'object' ? x : {};
     const p = { m: Number(x.m) || 0, title: S(x.title, 120), from: isoOk(x.from) || '', to: isoOk(x.to) || '', teams: [], prods: [], marks: [], school: [], rules: [], warnOff: [], dateDismiss: [], disp: { team: true, name: true, place: false, code: true, note: false, logo: false } };
+    p.links = Array.isArray(x.links) ? x.links.filter(Array.isArray).map((g) => [...new Set(g.map((k) => S(k, 60)).filter(Boolean))]).filter((g) => g.length > 1).slice(0, 200) : [];
     if (x.disp && typeof x.disp === 'object') for (const k of Object.keys(p.disp)) if (typeof x.disp[k] === 'boolean') p.disp[k] = x.disp[k];
     const ids = new Set(), uid = (v, pre) => { let i = S(v, 40) || rid(pre); while (ids.has(i)) i = rid(pre); ids.add(i); return i; };
     for (const t of Array.isArray(x.teams) ? x.teams : []) if (t && S(t.name)) p.teams.push({ id: uid(t.id, 't'), name: S(t.name, 60), color: S(t.color, 9) || TEAM_COLORS[p.teams.length % TEAM_COLORS.length] });
@@ -140,7 +141,7 @@
 
   // presun ťahaním: celá výroba (dni držia k sebe) alebo jeden deň (iba odomknutá výroba); výroby uzamknuté k tejto (glue) idú s ňou o rovnaký počet dní
   const diffDays = (a, b) => Math.round((parse(b) - parse(a)) / 86400000);
-  function move(plan, prodId, date, lbl, others) {
+  function move(plan, prodId, date, lbl, others, also) {
     const q = plan.prods.find((x) => x.id === prodId); if (!q || !parse(date)) return { ok: false, problems: ['Výroba sa nenašla.'] };
     const next = norm(JSON.parse(JSON.stringify(plan)));
     const nq = next.prods.find((x) => x.id === prodId);
@@ -149,12 +150,41 @@
     else {
       const first = cur[0]; if (!first) return { ok: false, problems: ['Výroba nemá dni.'] };
       const clicked = lbl ? cur.find((e) => e.lbl === lbl) : first, shift = diffDays((clicked || first).date, date);
-      const todo = new Set([prodId]), grow = () => { let ch = false; for (const x of next.prods) if (!todo.has(x.id) && ((x.glue && todo.has(x.glue)) || next.prods.some((y) => todo.has(y.id) && y.glue === x.id))) { todo.add(x.id); ch = true; } return ch; };
+      const todo = new Set([prodId, ...(also || []).filter((id) => next.prods.some((x) => x.id === id))]), grow = () => { let ch = false; for (const x of next.prods) if (!todo.has(x.id) && ((x.glue && todo.has(x.glue)) || next.prods.some((y) => todo.has(y.id) && y.glue === x.id))) { todo.add(x.id); ch = true; } return ch; };
       while (grow());
       for (const x of next.prods) if (todo.has(x.id) && x.start) { x.start = addDays(x.start, shift); x.manual = {}; }
     }
     const before = new Set(warnings(plan, others).filter((w) => !w.off).map((w) => w.key)), hard = warnings(next, others).filter((w) => !w.off && !before.has(w.key) && ['obmedzenie', 'tím'].includes(w.kind));
     return hard.length ? { ok: false, problems: hard.map((w) => w.text).slice(0, 4), plan: next } : { ok: true, plan: next, soft: warnings(next, others).filter((w) => !w.off && !before.has(w.key)).map((w) => w.text) };
+  }
+
+  // presun dní ťahaním: `keys` = označené dni ('výroba|štítok'); spolu s nimi idú dni spojené (links), dni výrob s „dni držia k sebe“ (lock) a zviazané výroby (glue).
+  // solo = iba tento deň, bez spojení. Celá výroba sa posúva ako blok (preskakuje víkendy), inak sa dni presúvajú na presný dátum (manual).
+  function moveDays(plan, keys, clickKey, date, others, solo) {
+    const ent = expand(plan).entries, kd = new Map(ent.map((e) => [e.prod + '|' + e.lbl, e])), clicked = kd.get(clickKey);
+    if (!clicked || !parse(date)) return { ok: false, problems: ['Deň sa nenašiel.'] };
+    const set = new Set(solo ? [clickKey] : [clickKey, ...(keys || []).filter((k) => kd.has(k))]);
+    {
+      const addProd = (pid) => { let ch = false; for (const e of ent) if (e.prod === pid) { const k = e.prod + '|' + e.lbl; if (!set.has(k)) { set.add(k); ch = true; } } return ch; };
+      for (let again = true; again;) {
+        again = false;
+        for (const k of [...set]) {
+          const pid = k.split('|')[0], q = plan.prods.find((x) => x.id === pid);
+          if (q && q.lock && addProd(pid)) again = true;
+          if (!solo) for (const y of plan.prods) if ((q && q.glue === y.id) || y.glue === pid) { if (addProd(y.id)) again = true; }
+        }
+        if (!solo) for (const g of plan.links || []) if (g.some((k) => set.has(k))) for (const k of g) if (kd.has(k) && !set.has(k)) { set.add(k); again = true; }
+      }
+    }
+    const shift = diffDays(clicked.date, date), next = norm(JSON.parse(JSON.stringify(plan))), by = new Map();
+    for (const k of set) { const i = k.indexOf('|'); const pid = k.slice(0, i), l = k.slice(i + 1); (by.get(pid) || by.set(pid, new Set()).get(pid)).add(l); }
+    for (const [pid, ls] of by) {
+      const nq = next.prods.find((x) => x.id === pid); if (!nq) continue;
+      if (ls.size === ent.filter((e) => e.prod === pid).length) { nq.start = addDays(nq.start, shift); nq.manual = Object.fromEntries(Object.entries(nq.manual || {}).map(([l, v]) => [l, addDays(v, shift)])); }
+      else { const man = {}; for (const e of ent) if (e.prod === pid) man[e.lbl] = ls.has(e.lbl) ? addDays(e.date, shift) : e.date; nq.manual = man; }
+    }
+    const before = new Set(warnings(plan, others).filter((w) => !w.off).map((w) => w.key)), hard = warnings(next, others).filter((w) => !w.off && !before.has(w.key) && ['obmedzenie', 'tím'].includes(w.kind));
+    return hard.length ? { ok: false, problems: hard.map((w) => w.text).slice(0, 4), plan: next } : { ok: true, plan: next, count: set.size, soft: warnings(next, others).filter((w) => !w.off && !before.has(w.key)).map((w) => w.text) };
   }
 
   // pripomienky: výroby, ktoré začínajú do `days` dní a majú nehotové úlohy; files = [{kind, title}] dokumenty knižnice (automatická kontrola scenára/dispozícií/prezentácie)
@@ -218,18 +248,18 @@
     const tname = (e) => (plan.teams.find((t) => t.id === e.team) || {}).name || e.team || '';
     const cellRow = (d) => {
       const e = d.entries[0], mk = d.marks[0], sc = d.school.length;
-      const base = mk ? tint(mk.color, 0.45) : d.holiday ? '#9BF08B' : sc ? '#FFB366' : d.wd === 0 ? '#BFBFBF' : d.wd === 6 ? '#D9D9D9' : '';
+      const base = mk ? tint(mk.color, 0.45) : d.wd === 0 ? '#BFBFBF' : d.wd === 6 ? '#D9D9D9' : '', hs = !mk && (d.holiday || sc), rd = (d.holiday || sc) ? 'color:#D32F2F;font-weight:700;' : '';
       const bg = e ? e.color : base, fg = bg ? textOn(bg) : '#111', st = base ? `background:${base}` : '';
       const tag = d.holiday ? d.holiday : sc ? d.school[0].name : '';
-      const left = `<td class="wd" style="${mk ? `background:${mk.color};color:${textOn(mk.color)};font-weight:700` : st}">${WD[d.wd]}</td>`;
-      const dt = `<td class="dt" style="${st}">${fmt(d.date)}</td>`;
+      const left = `<td class="wd" style="${mk ? `background:${mk.color};color:${textOn(mk.color)};font-weight:700` : st + ';' + rd}">${WD[d.wd]}</td>`;
+      const dt = `<td class="dt" style="${st};${rd}">${fmt(d.date)}</td>`;
       const extra = d.other.length ? ` <i class="ov">${esc(d.other.map((x) => (x.tname ? x.tname + ' · ' : '') + (x.lib ? x.lib + ': ' : '') + (x.name || x.code)).join(' | '))}</i>` : '';
       const body = e ? `<td class="tm" style="background:${e.color};color:${fg}">${plan.disp.team ? esc(tname(e)) : ''}</td><td class="nm" style="background:${e.color};color:${fg}">${plan.disp.logo && o.logo ? `<img class="lg" src="${o.logo}">` : ''}${esc(labelOf(e, plan.disp))}${extra}</td><td class="cd" style="background:${e.color};color:${fg}">${plan.disp.code ? esc(e.code) : ''}</td>`
-        : `<td class="tm" style="${st}"></td><td class="nm" style="${st}">${mk ? `<span style="color:${mk.color};font-weight:700">${esc(mk.text)}</span> ` : ''}${tag ? `<span style="font-style:italic">${esc(tag)}</span>` : ''}${extra}</td><td class="cd" style="${st}"></td>`;
-      return `<tr>${left}${dt}${body}</tr>`;
+        : `<td class="tm" style="${st}"></td><td class="nm" style="${st}">${mk ? `<span style="color:${mk.color};font-weight:700">${esc(mk.text)}</span> ` : ''}${tag ? `<span style="font-style:italic;${rd}">${esc(tag)}</span>` : ''}${extra}</td><td class="cd" style="${st}"></td>`;
+      return `<tr${hs ? ` style="background-image:linear-gradient(90deg,rgba(214,48,49,${d.holiday ? '.22' : '.12'}),rgba(214,48,49,0) 85%)"` : ''}>${left}${dt}${body}</tr>`;
     };
     const tbl = (mo) => `<table class="mo"><thead><tr><th colspan="5">${MN[mo.m]} ${mo.y}</th></tr></thead><tbody>${monthDays(plan, mo.y, mo.m, by, oth).map(cellRow).join('')}</tbody></table>`;
-    const legend = [['#D9D9D9', 'Soboty'], ['#BFBFBF', 'Nedele'], ['#FFB366', 'Školské prázdniny'], ['#9BF08B', 'Štátne sviatky'], ...plan.marks.filter((m, i, a) => a.findIndex((x) => x.text === m.text && x.color === m.color) === i).map((m) => [m.color, m.text]),
+    const legend = [['#D9D9D9', 'Soboty'], ['#BFBFBF', 'Nedele'], ['#FBE1E1', 'Školské prázdniny (červené písmo)'], ['#F5C2C2', 'Štátne sviatky (červené písmo)'], ...plan.marks.filter((m, i, a) => a.findIndex((x) => x.text === m.text && x.color === m.color) === i).map((m) => [m.color, m.text]),
       ...plan.teams.map((t) => [t.color, 'Tím ' + t.name])].map((l) => `<span class="lg"><b style="background:${l[0]}"></b>${esc(l[1])}</span>`).join('');
     return `<!doctype html><html><head><meta charset="utf-8"><style>
 @page{size:A3 landscape;margin:8mm}*{box-sizing:border-box}body{font:7pt Arial,Helvetica,sans-serif;color:#111;margin:0}
@@ -246,7 +276,7 @@ td{border:1px solid #999;padding:0 2px;height:11.5px;white-space:nowrap;overflow
     o = o || {};
     const { entries } = expand(plan), by = index(entries), months = monthsOf(plan), x = esc;
     const fills = ['none', 'gray125'], fillId = (hex) => { hex = String(hex || '').replace('#', '').toUpperCase(); if (!/^[0-9A-F]{6}$/.test(hex)) return 0; let i = fills.indexOf(hex); if (i < 0) { fills.push(hex); i = fills.length - 1; } return i; };
-    const xfs = [], xfId = (fill, bold, align, white) => { const k = [fill, bold ? 1 : 0, align || 'l', white ? 1 : 0].join('|'); let i = xfs.findIndex((q) => q.k === k); if (i < 0) { xfs.push({ k, fill, bold, align: align || 'left', white }); i = xfs.length - 1; } return i; };
+    const xfs = [], xfId = (fill, bold, align, white, red) => { const k = [fill, bold ? 1 : 0, align || 'l', white ? 1 : 0, red ? 1 : 0].join('|'); let i = xfs.findIndex((q) => q.k === k); if (i < 0) { xfs.push({ k, fill, bold, align: align || 'left', white, red }); i = xfs.length - 1; } return i; };
     xfId(0, false); const rows = {}, put = (r, c, v, st) => { (rows[r] = rows[r] || {})[c] = { v, st }; };
     const col = (n) => { let s = ''; n++; while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; };
     const W = 5; let maxRow = 1;
@@ -256,10 +286,11 @@ td{border:1px solid #999;padding:0 2px;height:11.5px;white-space:nowrap;overflow
       put(3, c0, `${MN[mo.m]} ${mo.y}`, xfId(0, true, 'center'));
       for (let k = 1; k < W; k++) put(3, c0 + k, '', xfId(0, true, 'center'));
       monthDays(plan, mo.y, mo.m, by).forEach((d, j) => {
-        const r = 4 + j, e = d.entries[0], base = d.marks[0] ? tint(d.marks[0].color, 0.45).slice(1).toUpperCase() : d.holiday ? '9BF08B' : d.school.length ? 'FFB366' : d.wd === 0 ? 'BFBFBF' : d.wd === 6 ? 'D9D9D9' : '', f = fillId(e ? e.color : base), fb = fillId(base);
+        const r = 4 + j, e = d.entries[0], base = d.marks[0] ? tint(d.marks[0].color, 0.45).slice(1).toUpperCase() : d.holiday ? 'F5C2C2' : d.school.length ? 'FBE1E1' : d.wd === 0 ? 'BFBFBF' : d.wd === 6 ? 'D9D9D9' : '', f = fillId(e ? e.color : base), fb = fillId(base);
         const fgWhite = e ? textOn(e.color) === '#fff' : false;
-        put(r, c0, WD[d.wd], xfId(d.marks[0] ? fillId(d.marks[0].color) : fb, false, 'left'));
-        put(r, c0 + 1, fmt(d.date), xfId(fb, false, 'left'));
+        const rd = !!(d.holiday || d.school.length);
+        put(r, c0, WD[d.wd], xfId(d.marks[0] ? fillId(d.marks[0].color) : fb, rd, 'left', false, rd));
+        put(r, c0 + 1, fmt(d.date), xfId(fb, rd, 'left', false, rd));
         put(r, c0 + 2, e && plan.disp.team ? ((plan.teams.find((t) => t.id === e.team) || {}).name || e.team || '') : '', xfId(f, true, 'left', fgWhite));
         put(r, c0 + 3, e ? labelOf(e, plan.disp) : [d.marks[0] && d.marks[0].text, d.holiday || (d.school[0] && d.school[0].name)].filter(Boolean).join(' · '), xfId(f, false, 'left', fgWhite));
         put(r, c0 + 4, e && plan.disp.code ? e.code : '', xfId(f, true, 'right', fgWhite));
@@ -271,9 +302,9 @@ td{border:1px solid #999;padding:0 2px;height:11.5px;white-space:nowrap;overflow
     const cols = months.map((m, i) => { const c = i * (W + 1) + 1; return `<col min="${c}" max="${c}" width="10" customWidth="1"/><col min="${c + 1}" max="${c + 1}" width="11" customWidth="1"/><col min="${c + 2}" max="${c + 2}" width="7" customWidth="1"/><col min="${c + 3}" max="${c + 3}" width="30" customWidth="1"/><col min="${c + 4}" max="${c + 4}" width="9" customWidth="1"/><col min="${c + 5}" max="${c + 5}" width="2" customWidth="1"/>`; }).join('');
     const sheet = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0" showGridLines="0"/></sheetViews><sheetFormatPr defaultRowHeight="12"/><cols>${cols}</cols><sheetData>${sheetRows}</sheetData><mergeCells count="${months.length}">${merges}</mergeCells><pageMargins left="0.2" right="0.2" top="0.3" bottom="0.3" header="0.1" footer="0.1"/><pageSetup paperSize="8" orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>`;
     const B = '<border>' + ['left', 'right', 'top', 'bottom'].map((k) => `<${k} style="thin"><color rgb="FF9A9A9A"/></${k}>`).join('') + '<diagonal/></border>';
-    const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="4"><font><sz val="8"/><name val="Arial"/></font><font><b/><sz val="8"/><name val="Arial"/></font><font><sz val="8"/><color rgb="FFFFFFFF"/><name val="Arial"/></font><font><b/><sz val="8"/><color rgb="FFFFFFFF"/><name val="Arial"/></font></fonts>`
+    const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="6"><font><sz val="8"/><name val="Arial"/></font><font><b/><sz val="8"/><name val="Arial"/></font><font><sz val="8"/><color rgb="FFFFFFFF"/><name val="Arial"/></font><font><b/><sz val="8"/><color rgb="FFFFFFFF"/><name val="Arial"/></font><font><sz val="8"/><color rgb="FFD32F2F"/><name val="Arial"/></font><font><b/><sz val="8"/><color rgb="FFD32F2F"/><name val="Arial"/></font></fonts>`
       + `<fills count="${fills.length}">${fills.map((f, i) => i === 0 ? '<fill><patternFill patternType="none"/></fill>' : i === 1 ? '<fill><patternFill patternType="gray125"/></fill>' : `<fill><patternFill patternType="solid"><fgColor rgb="FF${f}"/><bgColor indexed="64"/></patternFill></fill>`).join('')}</fills><borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border>${B}</borders>`
-      + `<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="${xfs.length}">${xfs.map((q) => `<xf fontId="${q.white ? (q.bold ? 3 : 2) : (q.bold ? 1 : 0)}" fillId="${q.fill}" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="${q.align}" vertical="center"/></xf>`).join('')}</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+      + `<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="${xfs.length}">${xfs.map((q) => `<xf fontId="${q.white ? (q.bold ? 3 : 2) : q.red ? (q.bold ? 5 : 4) : (q.bold ? 1 : 0)}" fillId="${q.fill}" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="${q.align}" vertical="center"/></xf>`).join('')}</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
     const wb = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Harmonogram" sheetId="1" r:id="rId1"/></sheets></workbook>`;
     const wbRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`;
     const rootRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`;
@@ -355,6 +386,6 @@ td{border:1px solid #999;padding:0 2px;height:11.5px;white-space:nowrap;overflow
     return { merged: norm(out), changes, removed: changes.filter((c) => c.type === 'del').map((c) => c.prod) };
   }
 
-  root.RDPlan = { compare, WD, MN, PALETTE, TEAM_COLORS, rid, iso, parse, addDays, addMonths, dow, fmt, publicHolidays, holidayName, defaultSchool, norm, blank, expand, warnings, move, labelOf, docsFor, fromDates, reminders, hasDoc, defaultTodo, html, xlsx, fromItems, teamOf, monthsOf, monthDays, index, textOn, tint };
+  root.RDPlan = { moveDays, compare, WD, MN, PALETTE, TEAM_COLORS, rid, iso, parse, addDays, addMonths, dow, fmt, publicHolidays, holidayName, defaultSchool, norm, blank, expand, warnings, move, labelOf, docsFor, fromDates, reminders, hasDoc, defaultTodo, html, xlsx, fromItems, teamOf, monthsOf, monthDays, index, textOn, tint };
   if (typeof module !== 'undefined' && module.exports) module.exports = root.RDPlan;
 })(typeof window !== 'undefined' ? window : globalThis);
