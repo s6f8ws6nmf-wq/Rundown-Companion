@@ -6248,8 +6248,9 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
   // hover menu pri výrobe v kalendári: označiť, spojiť, rozpojiť, celá výroba, upraviť, zmazať
   let planHovEl = null, planHovT = 0;
   function planHoverHide(soft) { clearTimeout(planHovT); const go2 = () => { if (planHovEl) { planHovEl.remove(); planHovEl = null; } }; if (soft) planHovT = setTimeout(go2, 260); else go2(); }
+  let planHovKey = '';
   function planHover(chip, key, pid) {
-    planHoverHide(); if (!chip.isConnected) return;
+    planHoverHide(); if (!chip.isConnected) return; planHovKey = key; chip.addEventListener('mouseleave', () => { if (planHovKey === key) planHovKey = ''; }, { once: true });
     const P = PL(), pk = (e) => e.prod + '|' + e.lbl, mineAll = () => RDPlan.expand(P).entries.filter((e) => e.prod === pid).map(pk);
     const redo = () => { planHoverHide(); planRedraw(); };
     const btn = (ic, title, fn, cls) => h('button', { class: cls || '', title, onclick: (e) => { e.stopPropagation(); fn(e); } }, ico(ic));
@@ -8264,6 +8265,14 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
   document.querySelector('#top .ttl').addEventListener('click', () => go('head'));
   $('btnCheck').addEventListener('click', openCheck);
   $('btnFind').addEventListener('click', () => openFind());
+  // kalendár: Delete / Backspace zmaže označené dni (alebo deň, nad ktorým je myš); nie počas písania a nie v dialógu
+  document.addEventListener('keydown', (e) => {
+    if ((e.key !== 'Delete' && e.key !== 'Backspace') || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (view !== 'plan' || noScen || doc.kind !== 'plan' || !$('dlg').hidden) return;
+    const t = e.target; if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+    const keys = planSel.size ? [...planSel] : (planHovKey ? [planHovKey] : []); if (!keys.length) return;
+    e.preventDefault(); planHoverHide(); planHovKey = ''; planDelete(keys);
+  });
   $('navHome').addEventListener('click', () => go('projects')); $('navBack').addEventListener('click', () => navStep(-1)); $('navFwd').addEventListener('click', () => navStep(1)); navBtns();
   { const sa = $('sbAct'); if (sa) sa.addEventListener('click', () => { if (sa.classList.contains('lnk')) openVersions({ id: doc.id, title: doc.title, mtime: doc.m, current: true }); }); }
   { const ss = $('saveState'); if (ss && window.MutationObserver) new MutationObserver(() => { ss.title = ss.textContent; }).observe(ss, { childList: true, characterData: true, subtree: true }); }   // na užšom okne je vidno iba bodku – text v tooltipe
