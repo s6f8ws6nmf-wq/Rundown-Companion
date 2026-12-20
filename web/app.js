@@ -624,6 +624,18 @@
       h('div', { class: 'btns' },
         h('button', { title: 'Skopíruje koncept, postavy a vzory zo starých scenárov s pokynmi – vložíte do Clauda alebo inej AI, odpoveď vložíte späť', onclick: () => openAiCopy() }, ico('copy', 'Skopírovať pre AI')),
         h('button', { class: 'pri', title: 'AI priamo v aplikácii (API kľúč v Nastaveniach › AI) – postaví scenár, ukáže náhľad, schválite alebo dáte prerobiť', onclick: () => openAiCreate() }, ico('spark', 'Vytvoriť cez AI')))));
+    // ⌘A v koncepte označí VŠETKY polia (inak označí iba jedno textové pole), ⌘C potom skopíruje celý koncept
+    let allSel = false;
+    const clearAll = () => { allSel = false; page.classList.remove('allsel'); };
+    const onKey = (e) => {
+      if (!page.isConnected) { document.removeEventListener('keydown', onKey, true); document.removeEventListener('copy', onCopy, true); document.removeEventListener('mousedown', onDown, true); return; }
+      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && String(e.key).toLowerCase() === 'a' && page.contains(e.target)) { e.preventDefault(); allSel = true; page.classList.add('allsel'); getSelection().removeAllRanges(); }
+      else if (allSel && !(e.metaKey || e.ctrlKey) && e.key.length === 1) clearAll();
+      else if (e.key === 'Escape') clearAll();
+    };
+    const onCopy = (e) => { if (!allSel || !page.isConnected) return; e.preventDefault(); e.clipboardData.setData('text/plain', conceptPlain()); toast('Celý koncept je v schránke.'); };
+    const onDown = () => { if (allSel) clearAll(); };
+    document.addEventListener('keydown', onKey, true); document.addEventListener('copy', onCopy, true); document.addEventListener('mousedown', onDown, true);
     for (const sec of C.sections) page.append(conceptSection(sec));
     page.append(h('button', { class: 'sadd', onclick: async () => {
       const r = await ask('Nové pole konceptu', [{ label: 'Názov', ph: 'napr. Prestavba, Menu, Kampaň' }]); if (!r || !r[0].trim()) return;
@@ -2520,6 +2532,8 @@
     const its = s.items.filter((i) => i.text.trim()).map((i) => '  '.repeat(i.lvl) + '- ' + i.text.trim());
     return its.length || s.photos.length ? `## ${s.title || 'Pole'}\n${its.join('\n')}${s.photos.length ? `\n(fotky: ${s.photos.length}${s.photos.filter((m) => m.url).map((m) => ' ' + m.url).join('')})` : ''}` : '';
   }).filter(Boolean).join('\n\n') : '');
+  // celý koncept ako čistý text: názov poľa a pod ním odrážky (všetky polia, aj Nápady na scény)
+  const conceptPlain = () => conceptText().replace(/^## /gm, '').trim();
   const castingText = () => doc.people.filter((q) => q.name).map((q) => `- ${q.name}${q.age ? ', ' + q.age : ''}${q.role ? ' – ' + q.role : ''}${q.host ? ' (moderátor)' : ''}${q.minor ? ' (vedľajšia)' : ''}${q.absent ? ' – NEÚČINKUJE' : ''}${q.desc ? '\n  ' + RD.htmlToText(q.desc).replace(/\n+/g, ' ') : ''}${q.story ? '\n  Príbeh: ' + RD.htmlToText(q.story).replace(/\n+/g, ' ') : ''}`).join('\n');
   // older scenarios of the same show as a reference (outline only – keeps the tokens down)
   async function aiRefs(max, each) {

@@ -1255,3 +1255,6 @@ body.dragcard .ldrop{border-color:var(--acc)}
 #side #docTitle{grid-column:2;grid-row:3}
 #side #docKind .kic,#side #docKind .kic i{width:38px;height:38px;display:inline-flex;align-items:center;justify-content:center}
 #side #docKind .kic svg{width:38px!important;height:38px!important}
+
+.page.concept.allsel .csec{outline:2px solid var(--acc);background:var(--acc-s)}
+.page.concept.allsel textarea{background:transparent}
