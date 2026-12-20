@@ -8146,7 +8146,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
   document.querySelector('#top .ttl').addEventListener('click', () => go('head'));
   $('btnCheck').addEventListener('click', openCheck);
   $('btnFind').addEventListener('click', () => openFind());
-  $('navBack').addEventListener('click', () => navStep(-1)); $('navFwd').addEventListener('click', () => navStep(1)); navBtns();
+  $('navHome').addEventListener('click', () => go('projects')); $('navBack').addEventListener('click', () => navStep(-1)); $('navFwd').addEventListener('click', () => navStep(1)); navBtns();
   { const ss = $('saveState'); if (ss && window.MutationObserver) new MutationObserver(() => { ss.title = ss.textContent; }).observe(ss, { childList: true, characterData: true, subtree: true }); }   // na užšom okne je vidno iba bodku – text v tooltipe
   $('findIn').addEventListener('input', () => { findQ = $('findIn').value; showFind(); });
   $('findIn').addEventListener('focus', () => showFind());

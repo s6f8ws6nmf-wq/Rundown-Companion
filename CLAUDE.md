@@ -435,3 +435,5 @@ macOS 11.7 Big Sur → Electron 32.3.3. iPhone/iPad iOS 16+, sideload cez Sidelo
 - 1.5.88: výroba má `lib` (knižnica/relácia): ručne, inak `planAutoLib` (zhoda názvu so scenármi/prezentáciami/dispozíciami v knižniciach), inak knižnica harmonogramu; logo knižnice je natvrdo pri každej výrobe (`planLogoOf`, PDF `logoOf`). Nová výroba dostane `actLib()`. Modul `pre` sa volá „Harmonogram“. Klik na deň (označenie) prekresľuje s oneskorením 280 ms, aby fungoval dvojklik. iOS build 202.
 
 - 1.5.89 Verzie a zmeny: `keepVersion` ukladá stav pred KAŽDÝM uložením, ktoré niečo zmenilo (najviac 1 za 20 s, `RDC_VERS_GAP` pre testy), posledných 100 (`VERS_MAX`), bez preriedenia. Hover lišta bloku › ikona hodiniek „Verzie a zmeny“ (vedľa šípok) (`openVersions` s `current`) → „Porovnať“ = `openVerCompare`: aktuálna a stará verzia vedľa seba po dňoch/blokoch (Nahradiť / Vložiť blok, Obnoviť deň), „Nahradiť všetko“ vymení celý dokument (toast Vrátiť). Test: `vc.js`.
+
+- 1.5.91 Tlačidlo Domov `#navHome` (ikona home) vedľa šípok Späť/Dopredu v hornej lište → `go('projects')` = prehliadač knižníc. Prehliadač: rámik má iba otvorený dokument (`.cur`), nie každý prepojený scenár.
