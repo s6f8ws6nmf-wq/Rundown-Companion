@@ -1376,3 +1376,9 @@ body.ios #mods{display:none!important}
 .pc-logchip:hover{background:#12A9A0!important;color:#fff!important}
 
 .pc-meta{display:flex;align-items:center;gap:8px;min-width:0}.pc-meta small{flex:1 1 auto;min-width:0}
+
+/* 1.5.82 rovnaké šírky kariet v riadku: spoj = kruhový „článok“ cez medzeru medzi kartami (nie zrezané okraje) */
+.pr-cell.jl,.pr-cell.jr{padding:0 7px!important}
+.pr-cell.jl .proj-card,.pr-cell.jr .proj-card{border-radius:12px!important;padding:12px 14px!important}
+.pr-cell.jl .proj-card::before{display:none!important}
+.pr-cell.jr .proj-card::after{content:'';display:block;position:absolute;z-index:3;right:-18px;top:50%;left:auto;width:22px;height:22px;margin-top:-11px;border-radius:50%;background:var(--acc-s);border:2px solid var(--acc);clip-path:none;pointer-events:none}
