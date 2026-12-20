@@ -271,20 +271,36 @@
       libLogo(cur, m) ? h('img', { src: libLogo(cur, m), alt: '' }) : h('i', { class: 'lsi', style: `color:${m.color || RD.themeColor(doc)}` }, ico('library')), h('span', {}, cur || 'Knižnica'), ico('down')));
     icons(box);
   }
+  let popKind = '';
   async function openLibPop() {
     await libRefresh(); const btn = $('libsw').firstChild; if (!btn) return;
     document.querySelectorAll('.libpop').forEach((x) => x.remove());
-    const r = btn.getBoundingClientRect(), pop = h('div', { class: 'libpop', style: `left:${r.left}px;top:${r.bottom + 6}px` });
+    if (!popKind) popKind = { cast: 'pres', prod: 'dispo' }[mod] || 'scen';
+    const r = btn.getBoundingClientRect(), pop = h('div', { class: 'libpop lp2', style: `left:${r.left}px;top:${r.bottom + 6}px` });
     const close = () => { pop.remove(); document.removeEventListener('mousedown', away, true); };
     const away = (e) => { if (!pop.contains(e.target) && !btn.contains(e.target)) close(); };
-    const cur = actLib().toLowerCase();
-    for (const l of Object.values(libMetas)) pop.append(h('button', { class: l.name.toLowerCase() === cur ? 'on' : '', onclick: () => { close(); switchLib(l.name); } },
-      libLogo(l.name, l.meta) ? h('img', { src: libLogo(l.name, l.meta), alt: '' }) : h('i', { class: 'lsd', style: `background:${(l.meta && l.meta.color) || '#888'}` }), `${l.name} (${l.files.length})`));
-    const curLib = actLib();
-    pop.append(h('hr'), curLib ? h('button', { onclick: () => { close(); newScenario(curLib); } }, ico('plus', `Nový scenár v ${curLib}`)) : null,
-      h('button', { onclick: () => { close(); openLibSettings('', (nm) => { libRefresh(); switchLib(nm); }); } }, ico('plus', 'Nová knižnica…')),
-      h('button', { onclick: () => { close(); go('projects'); } }, ico('folder', 'Prehliadač knižníc')));
-    document.body.append(pop); icons(pop); setTimeout(() => document.addEventListener('mousedown', away, true), 0);
+    let showLibs = false;
+    const draw = () => {
+      pop.innerHTML = '';
+      const cur = actLib(), lm = libMetas[cur.toLowerCase()] || {}, files = (lm.files || []).filter((f) => popKind === 'scen' ? (!f.kind || f.kind === 'scen') : f.kind === popKind);
+      const KL = [['scen', 'Scenár', 'film'], ['pres', 'Prezentácia', 'photo'], ['dispo', 'Dispozícia', 'route']];
+      pop.append(h('div', { class: 'lp-row' },
+        h('button', { class: 'lp-lib', title: 'Zmeniť knižnicu', onclick: () => { showLibs = !showLibs; draw(); } },
+          libLogo(cur, lm.meta) ? h('img', { src: libLogo(cur, lm.meta), alt: '' }) : ico('library'), h('b', {}, cur || 'Knižnica'), ico('down')),
+        h('div', { class: 'lp-kind' }, KL.map(([k, lab, ic]) => h('button', { class: popKind === k ? 'on' : '', onclick: () => { popKind = k; draw(); } }, ico(ic, lab))))));
+      if (showLibs) {
+        pop.append(h('div', { class: 'lp-list' }, Object.values(libMetas).map((l) => h('button', { class: l.name.toLowerCase() === cur.toLowerCase() ? 'on' : '', onclick: () => { switchLib(l.name); showLibs = false; setTimeout(async () => { await libRefresh(); draw(); }, 200); } },
+          libLogo(l.name, l.meta) ? h('img', { src: libLogo(l.name, l.meta), alt: '' }) : h('i', { class: 'lsd', style: `background:${(l.meta && l.meta.color) || '#888'}` }), l.name))),
+          h('button', { onclick: () => { close(); openLibSettings('', (nm) => { libRefresh(); switchLib(nm); }); } }, ico('plus', 'Nová knižnica…')));
+      } else {
+        pop.append(h('div', { class: 'lp-list' }, files.length ? files.slice(0, 80).map((f) => h('button', { title: f.title || f.name, onclick: () => { close(); openScenario(f); } }, h('span', { class: 'dot' }), f.title || f.name)) : h('div', { class: 'lp-empty' }, 'V tejto knižnici zatiaľ nič nie je.')));
+        const mk = popKind === 'pres' ? () => newPresentation() : popKind === 'dispo' ? () => newDispoMenu() : () => newScenario(cur);
+        pop.append(h('hr'), h('button', { onclick: () => { close(); mk(); } }, ico('plus', popKind === 'pres' ? 'Nová prezentácia' : popKind === 'dispo' ? 'Nová dispozícia' : 'Nový scenár')),
+          h('button', { onclick: () => { close(); go(popKind === 'pres' ? 'presbrowser' : popKind === 'dispo' ? 'noscen' : 'projects'); } }, ico('folder', 'Prehliadač knižníc')));
+      }
+      icons(pop);
+    };
+    draw(); document.body.append(pop); setTimeout(() => document.addEventListener('mousedown', away, true), 0);
   }
   // switch the library (top bar): a scenario of another library is saved and closed – the modules then work with the new library
   // (Casting › prezentácie, prihlášky; Produkcia › adresáre; Scenár › zoznam epizód knižnice), a scenario is opened only when you choose one
@@ -300,7 +316,17 @@
     if (document.body.classList.contains('arc-on')) { arcItems = null; renderArc(); }
     toast(was ? `Knižnica ${name}. Scenár „${was}“ je uložený a zavretý.` : `Knižnica ${name}.`);
   }
+  // druhy dokumentov: '' = starý spoločný scenár (všetko v jednom), scen / pres / dispo = samostatné dokumenty, každý vo svojom module
+  const KOK = { scen: ['', 'scen'], cast: ['', 'pres'], prod: ['', 'dispo'] };
+  const kindMod = (k) => (k === 'pres' ? 'cast' : k === 'dispo' ? 'prod' : 'scen');
+  const docFits = (m) => !Host.newHere || !Host.libTree || noScen || !doc || KOK[m].includes(doc.kind || '');
+  async function leaveDoc(m) {          // otvorený dokument patrí do iného modulu → uloží sa a modul ukáže svoj zoznam
+    clearTimeout(saveT); if (dirty) await save();
+    await Host.newHere(); mod = m; keepMod();
+    start({ text: '', isNew: true, browse: true }); go(noScenView(m));
+  }
   function setMod(k) {
+    if (!docFits(k)) { leaveDoc(k); return; }
     mod = k; keepMod();
     if (document.body.classList.contains('arc-on')) toggleArc(false);
     if (k === 'cast' && view !== 'people') return go('people');
@@ -368,6 +394,10 @@
     }
     if (mod === 'prod') {
       box.append(h('button', { class: 'sv', title: 'Nová dispozícia – z otvoreného scenára, vlastná (bez scenára) alebo z iného scenára', onclick: newDispoMenu }, ico('plus', 'Nová dispozícia')));
+      if (noScen) {
+        const ds = (((libMetas[actLib().toLowerCase()] || {}).files) || []).filter((f) => f.kind === 'dispo');
+        if (ds.length) box.append(h('div', { class: 'souts' }, ds.slice(0, 60).map((it) => h('div', { class: 'so', title: 'Otvoriť: ' + (it.title || it.name), onclick: () => openScenario(it) }, h('span', { class: 'dot' }), it.title || it.name))));
+      }
       if (!noScen) {
         // Dispozície + their days (collapsible like the groups): click a day = jump to it
         const dd = doc.dispo && doc.dispo.days.length ? doc.dispo.days : doc.days.map((d) => ({ dayId: d.id }));
@@ -385,7 +415,7 @@
     }
     if (mod === 'scen' && noScen) {
       // no scenario open: the episodes of the chosen library (newest first) – click = open, or start a new one
-      const lib = actLib(), L = libMetas[lib.toLowerCase()], fl = (L && L.files) || [];
+      const lib = actLib(), L = libMetas[lib.toLowerCase()], fl = ((L && L.files) || []).filter((f) => !f.kind || f.kind === 'scen');
       if (lib) box.append(h('button', { class: 'sv', title: `Nový scenár (epizóda) v knižnici ${lib}`, onclick: () => newScenario(lib) }, ico('plus', 'Nový scenár')));
       box.append(h('button', { class: 'sv' + (view === 'projects' ? ' on' : ''), title: 'Knižnice a scenáre – otvoriť, presunúť, premenovať', onclick: () => go('projects') }, ico('folder', 'Knižnice a scenáre')));
       if (fl.length) box.append(h('div', { class: 'souts' }, fl.slice(0, 60).map((it) => h('div', { class: 'so', title: 'Otvoriť: ' + (it.title || it.name), onclick: () => openScenario(it) }, h('span', { class: 'dot' }), listTitle(it) || it.title || it.name))));
@@ -596,15 +626,23 @@
   // Produkcia without an open scenario: the address books work, dispozície and výpisy belong to a scenario
   function viewNoScen() {
     const lib = actLib();
+    const list = h('div', { class: 'arc-list' });
+    const draw = () => {
+      list.innerHTML = '';
+      const L = libMetas[lib.toLowerCase()], ds = ((L && L.files) || []).filter((f) => f.kind === 'dispo');
+      if (!ds.length) { list.append(h('p', { class: 'note-s' }, lib ? 'V tejto knižnici zatiaľ nie je žiadna samostatná dispozícia.' : 'Vyberte knižnicu vľavo hore.')); return; }
+      for (const it of ds) list.append(h('div', { class: 'arc-item' }, h('b', {}, it.title || it.name), h('small', {}, [it.ep, it.mtime ? new Date(it.mtime).toLocaleDateString('sk-SK') : ''].filter(Boolean).join(' · ')),
+        h('button', { class: 'pc-open', onclick: () => openScenario(it) }, 'Otvoriť')));
+    };
+    libRefresh().then(draw); draw();
     return h('div', { class: 'page' }, h('div', { class: 'card' },
       h('h3', {}, 'Produkcia' + (lib ? ' – ' + lib : '')),
-      h('p', { class: 'note-s' }, 'Nie je otvorený žiadny scenár. Adresár štábu a lokácií funguje aj bez neho; dispozície a výpisy patria k scenáru epizódy – otvorte ho alebo založte nový.'),
+      h('p', { class: 'note-s' }, 'Dispozícia je samostatný dokument. Založte novú (vlastnú, alebo z dní a scén scenára, na ktorý sa naviaže), alebo otvorte existujúcu. Adresár štábu a lokácií funguje aj bez nej.'),
       h('div', { class: 'btns' },
+        lib ? h('button', { class: 'pri', onclick: newDispoMenu }, ico('plus', 'Nová dispozícia')) : null,
         h('button', { onclick: () => openDir('crew') }, ico('box', 'Adresár štábu')),
-        h('button', { onclick: () => openDir('places') }, ico('home', 'Adresár lokácií')),
-        h('button', { onclick: () => { mod = 'scen'; keepMod(); go('projects'); } }, ico('folder', 'Otvoriť scenár…')),
-        lib ? h('button', { class: 'pri', onclick: () => newDispo(lib) }, ico('plus', 'Nová dispozícia')) : null,
-        lib ? h('button', { onclick: () => newScenario(lib) }, ico('plus', 'Nový scenár')) : null)));
+        h('button', { onclick: () => openDir('places') }, ico('home', 'Adresár lokácií')))),
+      h('div', { class: 'card' }, h('h3', {}, 'Dispozície knižnice'), list));
   }
   // ---------- Koncept (module Scenár): ideas in bullet points + photos, in fields of your own; the base for AI ----------
   const CONCEPT_DEF = ['Obsahový koncept', 'Prestavba', 'Nápady na scény'];
@@ -6066,7 +6104,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     clearTimeout(saveT); if (dirty) await save();
     if (Host.newHere) await Host.newHere();
     start({ text: '', isNew: true, show });
-    doc.title = r[0].trim(); doc.pres = { m: Date.now(), sub: doc.title, slides: RDPres.defaults(doc) };      // nová prezentácia = hneď všetky šablóny snímok (úvodná, o podniku, základné údaje, postavy, recenzie, fotogaléria)
+    doc.kind = 'pres'; doc.title = r[0].trim(); doc.pres = { m: Date.now(), sub: doc.title, slides: RDPres.defaults(doc) };      // nová prezentácia = hneď všetky šablóny snímok (úvodná, o podniku, základné údaje, postavy, recenzie, fotogaléria)
     presOf();
     commit(doc); go('pres'); toast(`Nová prezentácia „${doc.title}“ – scenár sa založil automaticky.`);
     presReviewsAuto();
@@ -6322,6 +6360,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     };
     const load = async () => {
       try { await seasonsLoad(); tree = await Host.libTree(); } catch (e) { files.append(h('p', { class: 'err' }, e.message)); return; }
+      for (const l of tree) if (!l.archive) l.files = (l.files || []).filter((f) => !f.kind || f.kind === 'scen');      // prezentácie a dispozície majú vlastné zoznamy (Casting, Produkcia)
       const same = tree.find((x) => x.name.toLowerCase() === String(libSel || '').toLowerCase());
       if (same) libSel = same.name;        // the same library (also when written with other letters) – the view does not jump
       else libSel = (tree.find((x) => x.name.toLowerCase() === String(doc.show || '').toLowerCase()) || tree[0] || {}).name || '';
@@ -6340,16 +6379,28 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
   async function openScenario(it) {
     if (it.current) { go(doc.days.some((d) => d.blocks.length) ? doc.days[0].id : 'head'); return; }
     clearTimeout(saveT); if (dirty) await save();
-    try { const r = await Host.openHere({ path: it.path }); if (r && r.text) { start(r); toast('Otvorené: ' + (it.title || it.name)); } } catch (e) { toast(e.message); }
+    try {
+      const r = await Host.openHere({ path: it.path });
+      if (r && r.text) { start(r); toast('Otvorené: ' + (it.title || it.name)); }
+    } catch (e) { toast(e.message); }
   }
   // „+ Nová dispozícia“: tri cesty – z otvoreného scenára, vlastná (prázdny scenár iba na dispozície), alebo skopírovaná z iného scenára
   function newDispoMenu() {
     const lib = actLib(), open = !noScen;
     const choice = (icon, title, sub, fn, dis) => h('button', { class: 'dchoice', disabled: !!dis, onclick: () => { closeDialog(); fn(); } }, h('b', {}, ico(icon, title)), h('span', { class: 'note-s' }, sub));
     dialog('Nová dispozícia', h('div', { class: 'dchoices' },
-      open ? choice('film', 'Z otvoreného scenára', `Dispozície scenára „${doc.title || 'bez názvu'}“ – dni, scény a časy sa preberú zo scenára.`, () => go('dispo')) : null,
+      open && doc.kind !== 'pres' ? choice('film', 'Z otvoreného scenára', doc.kind === 'scen' ? `Nová samostatná dispozícia s dňami, scénami a časmi zo scenára „${doc.title || 'bez názvu'}“ – nadviaže sa naň.` : `Dispozície scenára „${doc.title || 'bez názvu'}“ – dni, scény a časy sa preberú zo scenára.`, () => (doc.kind === 'scen' ? newDispoLinked() : go('dispo'))) : null,
       choice('plus', 'Vlastná dispozícia', lib ? `Nový prázdny scenár v knižnici ${lib} iba na dispozície – dni a program si pridáte sami.` : 'Najprv vyberte knižnicu hore.', () => newDispo(lib), !lib),
       choice('copy', 'Z iného scenára', 'Skopíruje dispozície (dni, štáb, autá, ubytovanie) existujúceho scenára do nového.', () => newDispoFrom(lib), !lib)));
+  }
+  async function newDispoLinked() {      // samostatná dispozícia z otvoreného scenára (kópia dní a scén, odkaz na scenár)
+    clearTimeout(saveT); if (dirty) await save();
+    const src = doc, n = dispoOnly(src), lib = src.show;
+    n.id = RD.newProject().id; n.title = (src.title || 'Scenár') + ' – dispozícia'; n.m = Date.now(); n.kind = 'dispo'; n.link = { id: src.id, title: src.title || '' };
+    if (n.dispo) { n.dispo.online = null; n.dispo.imported = null; }
+    if (Host.newHere) await Host.newHere();
+    start({ text: RD.serialize(n), isNew: true, show: lib });
+    mod = 'prod'; keepMod(); rememberShow(lib); commit(doc); go('dispo'); toast(`Nová dispozícia z „${src.title || 'scenára'}“ (samostatný dokument).`);
   }
   async function newDispoFrom(lib) {
     await libRefresh();
@@ -6363,11 +6414,11 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       for (const f of items) list.append(h('button', { class: 'sv', style: 'display:block;width:100%;text-align:left', onclick: async () => {
         try {
           const src = RD.normalize(await Host.archiveRead({ path: f.path }));
-          if (!hasDispo(src)) { toast('Tento scenár nemá dispozície.'); return; }
+          if (!hasDispo(src) && src.kind !== 'scen') { toast('Tento scenár nemá dispozície.'); return; }
           closeDialog();
           clearTimeout(saveT); if (dirty) await save();
           if (Host.newHere) await Host.newHere();
-          const n = dispoOnly(src); n.id = RD.newProject().id; n.show = lib; n.title = (src.title || 'Scenár') + ' – dispozícia'; n.m = Date.now(); n.episode = ''; if (n.dispo) { n.dispo.online = null; n.dispo.imported = null; }
+          const n = dispoOnly(src); n.id = RD.newProject().id; n.show = lib; n.title = (src.title || 'Scenár') + ' – dispozícia'; n.m = Date.now(); n.episode = ''; n.kind = 'dispo'; n.link = { id: src.id, title: src.title || '' }; if (n.dispo) { n.dispo.online = null; n.dispo.imported = null; }
           start({ text: RD.serialize(n), isNew: true, show: lib });
           rememberShow(lib); commit(doc); go('dispo'); toast(`Dispozície z „${src.title || f.name}“ sú v novom scenári v knižnici ${lib}.`);
         } catch (e) { toast(e.message); }
@@ -6381,7 +6432,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     clearTimeout(saveT); if (dirty) await save();
     if (Host.newHere) await Host.newHere();
     start({ text: '', isNew: true, show });
-    rememberShow(show);
+    doc.kind = 'dispo'; mod = 'prod'; keepMod(); rememberShow(show);
     go('dispo'); toast(`Nová dispozícia v knižnici ${show}.`);
     pickCasting(show).catch(() => {});
   }
@@ -6389,7 +6440,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     clearTimeout(saveT); if (dirty) await save();
     if (Host.newHere) await Host.newHere();
     start({ text: '', isNew: true, show });
-    rememberShow(show);
+    doc.kind = 'scen'; rememberShow(show);
     go('head'); toast(`Nový scenár v knižnici ${show}.`);
     pickCasting(show).finally(() => setTimeout(ncEpisodeSplash, 400));
   }
@@ -7575,6 +7626,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     if (data && data.browse && Host.libTree && !sc) view = 'projects';
     else if (!sc && prefs.startMod && !startModDone) view = prefs.startMod === 'cast' ? 'people' : prefs.startMod === 'prod' ? 'dispo' : view;
     startModDone = true;
+    if (doc.kind && !noScen && !sc) { mod = kindMod(doc.kind); keepMod(); if (doc.kind === 'pres') view = 'pres'; else if (doc.kind === 'dispo') view = 'dispo'; }      // samostatný dokument sa otvorí vo svojom module
     if (innerWidth <= 900 || sc) document.body.classList.add('noside');
     if (!nav.busy) { if (!nav.list.length && nav.started) { nav.list.push(navPrev); nav.i = 0; } nav.started = true; navPush(view, null); }
     render();

@@ -1258,3 +1258,16 @@ body.dragcard .ldrop{border-color:var(--acc)}
 
 .page.concept.allsel .csec{outline:2px solid var(--acc);background:var(--acc-s)}
 .page.concept.allsel textarea{background:transparent}
+
+.arc-item{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line,rgba(128,128,128,.2))}.arc-item b{flex:1;min-width:0}
+
+.libpop.lp2{min-width:420px;max-width:92vw;padding:10px}
+.lp2 .lp-row{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+.lp2 .lp-lib{display:flex;align-items:center;gap:8px;padding:8px 12px;border:1px solid var(--line,#ddd);border-radius:10px;background:transparent;white-space:nowrap}
+.lp2 .lp-lib img{width:20px;height:20px;object-fit:contain}
+.lp2 .lp-kind{display:flex;gap:4px;flex:1;background:rgba(127,127,127,.12);border-radius:10px;padding:3px}
+.lp2 .lp-kind button{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;padding:6px 8px;border-radius:8px;background:transparent;white-space:nowrap}
+.lp2 .lp-kind button.on{background:var(--card,#fff);box-shadow:0 1px 3px rgba(0,0,0,.18)}
+.lp2 .lp-list{display:flex;flex-direction:column;max-height:50vh;overflow:auto}
+.lp2 .lp-list button{display:flex;align-items:center;gap:8px;text-align:left}
+.lp2 .lp-empty{padding:10px;opacity:.6}

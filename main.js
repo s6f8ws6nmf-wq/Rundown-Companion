@@ -715,7 +715,7 @@ function libDir(show) { const n = safeName(show); return n ? path.join(projectsD
 function scenarioInfo(f, st) {
   try {
     const p = RD.normalize(fs.readFileSync(f, 'utf8'));
-    return { path: f, name: path.basename(f, '.rundown'), mtime: fs.statSync(f).mtimeMs, id: p.id, show: p.show, title: p.title, season: p.season, episode: p.episode, ep: RD.epCode(p),
+    return { path: f, name: path.basename(f, '.rundown'), mtime: fs.statSync(f).mtimeMs, id: p.id, kind: p.kind || '', show: p.show, title: p.title, season: p.season, episode: p.episode, ep: RD.epCode(p),
       current: !!(st && st.file === f), logs: p.days.some((d) => d.blocks.some((b) => b.log && b.log.length)), days: p.days.filter((d) => d.blocks.length).length,
       scenes: p.days.reduce((a, d) => a + d.blocks.filter((b) => b.type === 'scene' || b.type === 'tmz').length, 0) };
   } catch (_) { return null; }
