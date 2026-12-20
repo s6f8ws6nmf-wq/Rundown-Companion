@@ -23,14 +23,29 @@ struct LibBar: View {
     @EnvironmentObject var store: Store
     var body: some View {
         Section {
-            Menu {
-                ForEach(lib.libs) { l in Button(l.name) { Task { await lib.select(l) } } }
-            } label: {
+            NavigationLink { LibPicker() } label: {
                 Label("Knižnica: " + (lib.lib?.name ?? "—"), systemImage: "books.vertical")
             }
             Button { Task { await lib.reload() } } label: { Label(lib.loading ? "Načítavam…" : "Obnoviť zoznam", systemImage: "arrow.clockwise") }
             if !lib.err.isEmpty { Text(lib.err).foregroundColor(.red) }
         }
+    }
+}
+
+struct LibPicker: View {
+    @EnvironmentObject var lib: LibStore
+    @EnvironmentObject var store: Store
+    @Environment(\.dismiss) private var dismiss
+    var body: some View {
+        List {
+            ForEach(lib.libs) { l in
+                Button { Task { await lib.select(l); dismiss() } } label: {
+                    HStack { Text(l.name); Spacer(minLength: 0); if lib.lib?.id == l.id { Image(systemName: "checkmark") } }
+                }
+            }
+            Section { Button("Odhlásiť z cloudu", role: .destructive) { store.logout() } }
+        }
+        .navigationTitle("Knižnica")
     }
 }
 
