@@ -1,10 +1,10 @@
 {
-  "version": "1.5.90",
-  "notes": "Verzie a zmeny: hodinky priamo v hover lište bloku, uchováva sa posledných 100 uložení.",
+  "version": "1.5.91",
+  "notes": "Tlačidlo Domov (prehliadač knižníc) vedľa šípok, zvýraznený je iba otvorený dokument v knižnici, prepínač knižníc bez loga ukáže bodku.",
   "ios": {
-    "version": "1.5.90",
-    "build": 204,
+    "version": "1.5.91",
+    "build": 205,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Verzie a zmeny: hodinky priamo v hover lište bloku, uchováva sa posledných 100 uložení."
+    "notes": "Tlačidlo Domov (prehliadač knižníc) vedľa šípok, zvýraznený je iba otvorený dokument v knižnici, prepínač knižníc bez loga ukáže bodku."
   }
 }
