@@ -6247,7 +6247,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       importScenarios(() => { load(); }, got);
     });
     const libs = h('div', { class: 'proj-libs' }), files = h('div', { class: 'proj-files' }), dupBox = h('div', {});
-    const q = h('input', { type: 'search', placeholder: 'Hľadať scenár…', value: projQuery, oninput: (e) => { projQuery = e.target.value; drawFiles(); } });
+    const q = h('input', { type: 'search', placeholder: 'Hľadať…', value: projQuery, oninput: (e) => { projQuery = e.target.value; drawFiles(); } });
     // sort: by date (last change), name, episode – ascending / descending (remembered)
     const sortBox = h('div', { class: 'seg proj-sort' });
     const drawSort = () => {
@@ -6462,7 +6462,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
         } catch (e) { toast(e.message); }
       } }, h('b', {}, f.title || f.name || 'scenár'), h('span', { class: 'note-s' }, '  ' + f.lib)));
     };
-    const inp = h('input', { type: 'search', placeholder: 'Hľadať scenár…', style: 'width:100%;margin-bottom:8px', oninput: (e) => { q = e.target.value; draw(); } });
+    const inp = h('input', { type: 'search', placeholder: 'Hľadať…', style: 'width:100%;margin-bottom:8px', oninput: (e) => { q = e.target.value; draw(); } });
     dialog('Dispozícia z iného scenára', h('div', {}, inp, list)); draw(); setTimeout(() => inp.focus(), 50);
   }
   async function newDispo(show) {       // dispozície patria k scenáru epizódy → založí sa nový scenár a rovno sa otvoria jeho dispozície
