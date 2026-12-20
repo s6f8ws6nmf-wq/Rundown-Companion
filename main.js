@@ -1287,7 +1287,7 @@ function buildMenu() {
       { type: 'separator' }, { label: 'Kontrola scenára…', accelerator: 'CmdOrCtrl+K', click: () => send('check') }, { label: 'Claude – poslať / vložiť…', accelerator: 'CmdOrCtrl+J', click: () => send('claude') }] },
     { label: 'Zobraziť', submenu: [{ role: 'zoomIn', label: 'Zväčšiť' }, { role: 'zoomOut', label: 'Zmenšiť' }, { role: 'resetZoom', label: 'Skutočná veľkosť' }, { type: 'separator' }, { role: 'togglefullscreen', label: 'Celá obrazovka' }, { role: 'toggleDevTools', label: 'Vývojárske nástroje' }] },
     { role: 'windowMenu', label: 'Okno' },
-    { role: 'help', label: 'Pomoc', submenu: [{ label: 'Pomoc – popis funkcií', click: () => send('help') }, { label: 'Uložiť diagnostiku na plochu…', click: () => saveDiagnostics() }, { label: 'Zobraziť logy', click: () => shell.openPath(log.dir) }, { type: 'separator' }, { label: 'Stránka aplikácie (GitHub)', click: () => shell.openExternal('https://github.com/s6f8ws6nmf-wq/Rundown-Companion') }] },
+    { role: 'help', label: 'Pomoc', submenu: [{ label: 'Pomoc – popis funkcií', click: () => send('help') }, { label: 'Diagnostika…', click: () => send('diag') }, { label: 'Zobraziť logy', click: () => shell.openPath(log.dir) }, { type: 'separator' }, { label: 'Stránka aplikácie (GitHub)', click: () => shell.openExternal('https://github.com/s6f8ws6nmf-wq/Rundown-Companion') }] },
   ];
   if (!MAC) {        // Windows: no app menu – its items go to Súbor and Pomoc, labels for Explorer
     const appMenu = tpl.shift().submenu;
@@ -1909,7 +1909,7 @@ async function useNcApp(w, ask) {
   return Object.assign(projInfo(), { copied });
 }
 // ---------- Pomoc: diagnostics file on the Desktop (as in Timecode Logger) – the app log, settings without keys / passwords, the folders of the libraries ----------
-async function saveDiagnostics(w) {
+async function diagText() {
   const lines = [], add = (k, v) => lines.push(`${k}: ${typeof v === 'string' ? v : JSON.stringify(v)}`);
   add('Rundown Companion', PKG.version);
   add('Electron', process.versions.electron);
@@ -1951,18 +1951,32 @@ async function saveDiagnostics(w) {
   tree(root, 0, '');
   let upd = ''; try { upd = fs.readFileSync(path.join(app.getPath('userData'), 'update.log'), 'utf8').split('\n').slice(-40).join('\n'); } catch (_) {}
   const body = log.clean(lines.join('\n')) + '\n\n================ AKTUALIZÁCIE ================\n' + upd + '\n\n================ LOG ================\n' + log.tail(3000);
-  const d = new Date(), p2 = (n) => String(n).padStart(2, '0');
-  const file = path.join(app.getPath('desktop'), `RundownCompanion-diagnostika-${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}_${p2(d.getHours())}-${p2(d.getMinutes())}.txt`);
-  fs.writeFileSync(file, body, 'utf8');
-  log.info('diag', 'diagnostika uložená: ' + file);
-  if (!process.env.RDC_EXPORT_DIR) {
-    shell.showItemInFolder(file);
-    const win = w || BrowserWindow.getFocusedWindow() || BrowserWindow.getAllWindows()[0];
-    if (win) dialog.showMessageBox(win, { type: 'info', message: 'Diagnostika je uložená na ploche.', detail: path.basename(file) + '\n\nPošlite tento súbor – je v ňom log aplikácie, nastavenia (bez hesiel a kľúčov) a prehľad priečinkov knižníc (názvy priečinkov, nie texty scenárov).' });
-  }
-  return file;
+  return body;
 }
-ipcMain.handle('rd:saveDiag', (e) => saveDiagnostics(BrowserWindow.fromWebContents(e.sender)));
+// diagnostics are NOT written to the Desktop: the dialog (Pomoc › Diagnostika) shows them; „Poslať vývojárovi“ opens an e-mail with the report attached (Mac: Mail via osascript, otherwise mailto + clipboard), „Uložiť do súboru…“ asks where
+const diagName = () => { const d = new Date(), p2 = (n) => String(n).padStart(2, '0'); return `RundownCompanion-diagnostika-${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}_${p2(d.getHours())}-${p2(d.getMinutes())}.txt`; };
+ipcMain.handle('rd:diagGet', () => diagText());
+ipcMain.handle('rd:diagSend', async (e, { text }) => {
+  const to = 'domansky@creativision.sk', subj = 'Rundown Companion ' + PKG.version + ' – diagnostika', intro = 'Dobrý deň,\n\n(popíšte, čo nefungovalo)\n\n';
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-diag-')), file = path.join(dir, diagName());
+  fs.writeFileSync(file, text, 'utf8');
+  if (process.env.RDC_EXPORT_DIR) return { mode: 'test', file };
+  if (MAC) {
+    const q = (x) => String(x).replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, '" & linefeed & "');
+    const script = `tell application "Mail"\nset m to make new outgoing message with properties {subject:"${q(subj)}", content:"${q(intro + 'Diagnostický záznam je v prílohe.')}", visible:true}\ntell m to make new to recipient with properties {address:"${to}"}\ntell content of m to make new attachment with properties {file name:(POSIX file "${q(file)}")} at after the last paragraph\nactivate\nend tell`;
+    try { await new Promise((res, rej) => require('child_process').execFile('osascript', ['-e', script], { timeout: 15000 }, (er) => er ? rej(er) : res())); log.info('diag', 'e-mail s prílohou pripravený'); return { mode: 'mail' }; }
+    catch (er) { log.warn('diag', 'Mail s prílohou sa nepodaril, použijem mailto: ' + String(er.message).slice(0, 200)); }
+  }
+  clipboard.writeText(text);
+  await shell.openExternal('mailto:' + to + '?subject=' + encodeURIComponent(subj) + '&body=' + encodeURIComponent(intro + 'Diagnostika je skopírovaná v schránke – vložte ju sem (' + (MAC ? '⌘V' : 'Ctrl+V') + ').\n'));
+  return { mode: 'mailto' };
+});
+ipcMain.handle('rd:diagSave', async (e, { text }) => {
+  const win = BrowserWindow.fromWebContents(e.sender);
+  const r = await dialog.showSaveDialog(win, { defaultPath: path.join(app.getPath('documents'), diagName()), filters: [{ name: 'Text', extensions: ['txt'] }] });
+  if (r.canceled || !r.filePath) return null;
+  fs.writeFileSync(r.filePath, text, 'utf8'); return r.filePath;
+});
 ipcMain.on('rd:log', (e, { level, area, msg }) => log.write(['info', 'warn', 'error'].includes(level) ? level : 'info', String(area || 'ui').slice(0, 20), String(msg || '').slice(0, 2000)));
 ipcMain.handle('rd:helpAction', (e, { what }) => {
   if (what === 'logs') return shell.openPath(log.dir);

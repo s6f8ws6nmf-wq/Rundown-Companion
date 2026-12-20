@@ -206,7 +206,7 @@
       if (rem.length === mine.length) continue;
       hit.add(q.id);
       if (!rem.length) { next.prods = next.prods.filter((x) => x !== q); continue; }
-      const pre = rem.filter((e) => /^D0/.test(e.lbl)), days = rem.filter((e) => /^D\d+$/.test(e.lbl)), ret = rem.filter((e) => /^Návrat/.test(e.lbl));
+      const pre = rem.filter((e) => /^D0/.test(e.lbl)), days = rem.filter((e) => /^D[1-9]\d*$/.test(e.lbl)), ret = rem.filter((e) => /^Návrat/.test(e.lbl));
       q.prep = pre.length; q.days = days.length; q.ret = ret.length;
       const lbls = slotsOf(q), man = {}; [...pre, ...days, ...ret].forEach((e, i) => { man[lbls[i]] = e.date; });
       q.manual = man; q.lock = false; q.start = man[lbls[0]] || q.start;

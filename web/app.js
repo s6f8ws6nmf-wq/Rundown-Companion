@@ -8052,7 +8052,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       'Synchronizácia nikdy nezmaže súbor, ktorý je iba v cloude (iCloud ho dočasne nestiahol), a keď naraz zmizne veľa súborov, nezmaže nič a ohlási to.']],
     ['Aktualizácie a pomoc', [
       'Mac a Windows sa aktualizujú samé (Nastavenia › Všeobecné). iPhone/iPad: nová .ipa cez Sideloadly.',
-      'Keď niečo nefunguje: „Uložiť diagnostiku na plochu“ nižšie a pošlite súbor vývojárovi. Obsahuje log aplikácie, nastavenia bez hesiel a kľúčov a prehľad priečinkov knižníc.']],
+      'Keď niečo nefunguje: „Diagnostika…“ nižšie a kliknite „Poslať vývojárovi“ (otvorí sa e-mail s prílohou). Obsahuje log aplikácie, nastavenia bez hesiel a kľúčov a prehľad priečinkov knižníc.']],
   ];
   function helpCard() {
     const card = h('div', { class: 'card help' }, h('h3', {}, 'Pomoc – čo appka vie'));
@@ -8060,12 +8060,27 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     if (Host.storageSet) card.append(h('div', { class: 'btns', style: 'margin-top:10px' }, h('button', { onclick: () => { firstRunWizard(true); } }, ico('spark', 'Spustiť úvodné nastavenie (úložisko, cloud)'))));
     return card;
   }
+  // Diagnostika (ako vo Vimeo Viewer): okno s textom; „Poslať vývojárovi“ otvorí e-mail s prílohou, nič sa neukladá na plochu
+  async function openDiag() {
+    if (!Host.diagGet) { toast('Diagnostika je v aplikácii na Macu alebo vo Windows.'); return; }
+    const ta = h('textarea', { readonly: true, style: 'width:100%;height:46vh;font:11px/1.4 ui-monospace,Menlo,Consolas,monospace;white-space:pre;resize:vertical' }, 'Zbieram údaje…');
+    const bsend = h('button', { class: 'pri', disabled: true }, ico('envelope', 'Poslať vývojárovi')), bcopy = h('button', { disabled: true }, ico('copy', 'Kopírovať všetko')), bsave = h('button', { disabled: true }, ico('export', 'Uložiť do súboru…'));
+    dialog('Diagnostika', h('div', {},
+      h('p', { class: 'note-s' }, 'Ak niečo nefunguje, zopakujte to a kliknite „Poslať vývojárovi“ – otvorí sa e-mail s priloženým záznamom (log aplikácie, nastavenia bez hesiel a kľúčov, prehľad priečinkov knižníc – nie texty scenárov). Dopíšte, čo nefungovalo, a odošlite. Na plochu sa nič neukladá.'),
+      ta, h('div', { class: 'btns', style: 'margin-top:10px' }, bsend, bcopy, bsave)), true);
+    let text = '';
+    try { text = await Host.diagGet(); } catch (er) { ta.value = ipcErr(er); return; }
+    ta.value = text; ta.scrollTop = ta.scrollHeight; [bsend, bcopy, bsave].forEach((b) => { b.disabled = false; });
+    bsend.onclick = async () => { bsend.disabled = true; try { const r = await Host.diagSend({ text }); if (r && r.mode === 'mailto') toast('Diagnostika je v schránke – vložte ju do e-mailu (⌘V / Ctrl+V).'); } catch (er) { toast(ipcErr(er)); } bsend.disabled = false; };
+    bcopy.onclick = async () => { try { await Host.copy({ text }); toast('Diagnostika je skopírovaná.'); } catch (er) { toast(ipcErr(er)); } };
+    bsave.onclick = async () => { try { const f = await Host.diagSave({ text }); if (f) toast('Uložené: ' + f); } catch (er) { toast(ipcErr(er)); } };
+  }
   function diagCard() {
     const card = h('div', { class: 'card' }, h('h3', {}, 'Diagnostika'));
-    if (!Host.saveDiag) { card.append(h('p', { class: 'note-s' }, 'Diagnostika sa ukladá v aplikácii na Macu alebo vo Windows.')); return card; }
-    card.append(h('p', { class: 'note-s' }, 'Súbor s logom aplikácie, nastaveniami (bez hesiel a kľúčov) a prehľadom priečinkov knižníc – uloží sa na plochu, pošlite ho vývojárovi.'),
+    if (!Host.diagGet) { card.append(h('p', { class: 'note-s' }, 'Diagnostika je v aplikácii na Macu alebo vo Windows.')); return card; }
+    card.append(h('p', { class: 'note-s' }, 'Log aplikácie, nastavenia (bez hesiel a kľúčov) a prehľad priečinkov knižníc. Zobrazí sa v okne a odošle sa vývojárovi e-mailom – na plochu sa nič neukladá.'),
       h('div', { class: 'btns' },
-        h('button', { class: 'pri', onclick: async (e) => { const b = e.currentTarget; b.disabled = true; try { await Host.saveDiag(); } catch (er) { toast(ipcErr(er)); } b.disabled = false; } }, ico('doc', 'Uložiť diagnostiku na plochu')),
+        h('button', { class: 'pri', onclick: openDiag }, ico('doc', 'Diagnostika…')),
         Host.helpAction ? h('button', { onclick: () => Host.helpAction({ what: 'logs' }) }, ico('folder', 'Zobraziť logy')) : '',
         Host.helpAction ? h('button', { onclick: () => Host.helpAction({ what: 'mail' }) }, ico('open', 'Napísať vývojárovi')) : ''),
       h('p', { class: 'note-s', style: 'margin-top:10px' }, 'Rundown Companion · © CREATIVISION s. r. o. · domansky@creativision.sk'));
@@ -8307,11 +8322,11 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
 
   // commands from the native menu (Mac) / toolbar (iOS)
   const CMD = { check: openCheck, claude: () => openClaude(curDay() ? curDay().id : ''), export: openExport, pdf: () => exportPdf({ logs: hasLogs() }), docx: () => exportDocx({ logs: hasLogs() }),
-    settings: openSettings, help: () => openSettings('help'), undo, addDay, find: openFind, import: () => askImport(), archive: () => toggleArc(true), projects: () => go('projects'),
+    settings: openSettings, help: () => openSettings('help'), diag: openDiag, undo, addDay, find: openFind, import: () => askImport(), archive: () => toggleArc(true), projects: () => go('projects'),
     undoSmart: () => { const a = document.activeElement; if (a && (a.isContentEditable || /^(INPUT|TEXTAREA)$/.test(a.tagName))) document.execCommand('undo'); else undo(); }, head: () => go('head'), people: () => go('people'), save,
     addScene: () => { const d = curDay() || doc.days[0]; go(d.id); insertBlock(d, d.blocks.length, 'scene'); } };
   Host.on('menu', (name) => { if (CMD[name]) CMD[name](); });
-  // errors of the editor go into the app log (Pomoc › Uložiť diagnostiku)
+  // errors of the editor go into the app log (Pomoc › Diagnostika)
   if (Host.log) { addEventListener('error', (e) => Host.log('error', 'ui', `${e.message} @${String(e.filename || '').split('/').pop()}:${e.lineno}`)); addEventListener('unhandledrejection', (e) => Host.log('warn', 'ui', String((e.reason && e.reason.message) || e.reason))); }
   // the same file changed on another device (iCloud) – merge, newer block wins
   Host.on('libLogo', (r) => { if (!r || libKey(doc.show) !== libKey(r.show)) return; if (r.logo) doc.logo = r.logo; else if (doc.logo === r.old) doc.logo = ''; else return; commit(doc); render(); });
