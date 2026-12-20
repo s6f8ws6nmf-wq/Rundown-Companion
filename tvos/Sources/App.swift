@@ -68,7 +68,10 @@ struct LoginView: View {
                 Text("2. Naskenujte QR kód fotoaparátom iPhonu a potvrďte „Prepojiť“.").font(.title3)
                 Text("3. Apple TV dostane rovnaké prihlásenie ako telefón.").font(.title3)
                 Text("iPhone aj Apple TV musia byť v rovnakej Wi‑Fi sieti.").font(.callout).foregroundColor(.secondary)
-                if !pair.address.isEmpty { Text(pair.address).font(.caption).foregroundColor(.secondary) }
+                if !pair.address.isEmpty {
+                    Text("Ak QR kód nejde: v iPhone appke Nastavenia › Súbory a cloud › Apple TV zadajte").font(.callout).foregroundColor(.secondary)
+                    Text("Adresa: \(pair.address)   Kód: \(pair.code)").font(.title3.monospacedDigit())
+                }
                 Button("Prihlásiť ručne") { manual = true }
             }
         }

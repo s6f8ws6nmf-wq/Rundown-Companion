@@ -7010,6 +7010,26 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
   const ipcErr = (e) => String((e && e.message) || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
   // preferred storage of the libraries: iCloud or Nextcloud – only that one is used
   let storageNow = '';
+  // prepojenie Apple TV ručne (ak QR kód nezaberie): adresa a kód z obrazovky Apple TV → pošle sa prihlásenie do cloudu
+  function tvCard() {
+    const addr = h('input', { placeholder: 'adresa z Apple TV, napr. 192.168.1.20:51234', style: 'width:100%', autocapitalize: 'off', spellcheck: 'false' });
+    const code = h('input', { placeholder: 'kód z Apple TV (6 číslic)', inputmode: 'numeric', style: 'width:100%' });
+    const msg = h('p', { class: 'note-s' });
+    return h('div', { class: 'card' }, h('h3', {}, 'Apple TV'),
+      h('p', { class: 'note-s' }, 'Apple TV prihlásite do cloudu QR kódom (naskenujte ho fotoaparátom iPhonu). Ak to nejde, prepíšte sem adresu a kód, ktoré Apple TV ukazuje pod QR kódom. iPhone a Apple TV musia byť v rovnakej Wi‑Fi.'),
+      addr, h('div', { style: 'height:6px' }), code, msg,
+      h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: async (e) => {
+        const a = addr.value.trim().replace(/^https?:\/\//, ''), c = code.value.trim();
+        if (!ncAcc.server || !ncAcc.user || !ncAcc.key) { msg.className = 'err note-s'; msg.textContent = 'Najprv sa prihláste do cloudu (Súbory a cloud).'; return; }
+        if (!/^[\d.]+:\d+$/.test(a) || !c) { msg.className = 'err note-s'; msg.textContent = 'Zadajte adresu (číslo:port) a kód.'; return; }
+        e.currentTarget.disabled = true; msg.className = 'note-s'; msg.textContent = 'Posielam…';
+        try {
+          const r = await Host.http({ url: `http://${a}/pair`, method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: c, server: ncAcc.server, user: ncAcc.user, key: ncAcc.key }) });
+          if (r.status === 200) { msg.textContent = 'Hotovo – Apple TV je prepojená.'; toast('Apple TV je prepojená.'); } else { msg.className = 'err note-s'; msg.textContent = r.status === 400 ? 'Nesprávny kód – skontrolujte ho na Apple TV.' : 'Apple TV odpovedala chybou ' + r.status + '.'; }
+        } catch (err) { msg.className = 'err note-s'; msg.textContent = 'Nepodarilo sa spojiť: ' + err.message + ' (rovnaká Wi‑Fi? povolená lokálna sieť?)'; }
+        e.currentTarget.disabled = false;
+      } }, ico('link', 'Prepojiť Apple TV'))));
+  }
   function storageCard() {
     if (!Host.storageSet) return null;
     const card = h('div', { class: 'card' });
@@ -7441,7 +7461,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       ['gen', 'Všeobecné', () => [langCard, updCard, looks, Host.libTree ? startCard : null, about]],
       ['lib', 'Knižnica', () => [libCard()]],
       ['scene', 'Scenár', () => [sdCard, blockColorsCard()]],
-      ['files', 'Súbory a cloud', () => [storageCard(), projDirCard(), ncSyncCard(), ncCard]],
+      ['files', 'Súbory a cloud', () => [storageCard(), projDirCard(), ncSyncCard(), ncCard, ...(Host.kind === 'ios' ? [tvCard()] : [])]],
       ['arc', 'Archív', () => [h('div', { class: 'card' }, h('h3', {}, 'Archív relácií'), h('label', { class: 'chk', title: 'Pod názvom epizódy ukáže aj názov súboru' }, h('input', { type: 'checkbox', checked: arcFiles, onchange: (e) => { arcFiles = e.target.checked; try { localStorage.setItem('rd.arcFiles', arcFiles ? '1' : ''); } catch (_) {} if (document.body.classList.contains('arc-on')) renderArc(); } }), ' Zobrazovať aj názvy súborov')), seasonsCard()]],
       ['dispo', 'Dispozície', () => [mapCard]],
       ['cast', 'Casting', () => [serpCard, googleCard, vimeoCard]],
