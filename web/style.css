@@ -1377,11 +1377,11 @@ body.ios #mods{display:none!important}
 
 .pc-meta{display:flex;align-items:center;gap:8px;min-width:0}.pc-meta small{flex:1 1 auto;min-width:0}
 
-/* 1.5.82 rovnaké šírky kariet v riadku: spoj = kruhový „článok“ cez medzeru medzi kartami (nie zrezané okraje) */
+/* 1.5.82 rovnaké šírky kariet v riadku: bunky majú vždy rovnaký padding, prepojená prezentácia a dispozícia sa o 14 px posunú ku scenáru (puzzle spoj ostáva) */
 .pr-cell.jl,.pr-cell.jr{padding:0 7px!important}
-.pr-cell.jl .proj-card,.pr-cell.jr .proj-card{border-radius:12px!important;padding:12px 14px!important}
-.pr-cell.jl .proj-card::before{display:none!important}
-.pr-cell.jr .proj-card::after{content:'';display:block;position:absolute;z-index:3;right:-18px;top:50%;left:auto;width:22px;height:22px;margin-top:-11px;border-radius:50%;background:var(--acc-s);border:2px solid var(--acc);clip-path:none;pointer-events:none}
+.pr-cell.k-pres.jr .proj-card{transform:translateX(14px)}
+.pr-cell.k-dispo.jl .proj-card{transform:translateX(-14px)}
+.pr-cell.k-scen.jl .proj-card::before,.pr-cell.k-scen.jr .proj-card::after{z-index:4}
 
 /* 1.5.82 WORK: farba panela a názvu podľa modulu dokumentu */
 .proj-card.kc-pres{--kc:#E0793F;--kcs:rgba(224,121,63,.16)}
@@ -1390,3 +1390,4 @@ body.ios #mods{display:none!important}
 .proj-card.kc-scen{--kc:var(--acc);--kcs:var(--acc-s)}
 .proj-card.work{box-shadow:inset 3px 0 0 var(--kc);background:linear-gradient(135deg,var(--kcs),var(--surface) 85%);border-color:var(--kc)}
 .proj-card.work .pc-t>b,.proj-card.work .wtag{color:var(--kc)}
+.proj-card.work .workchip.on{background:var(--kc);border-color:var(--kc)}
