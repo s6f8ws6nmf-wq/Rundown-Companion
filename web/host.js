@@ -109,6 +109,118 @@
       return { html: /<\/head>/i.test(out) ? out.replace(/<\/head>/i, css + '</head>') : css + out, links };
     };
     for (const k of ['exportPdf', 'renderPdf']) Host[k] = (a) => { a = a || {}; const r = markLinks(a.html); return iosCall(k, Object.assign({}, a, { html: r.html, links: r.links })); };
+    // ---- iPhone/iPad: scenáre priamo v cloude (Nextcloud WebDAV), bez výberu priečinka a bez dokumentového prehliadača ----
+    // cesta scenára = cesta od koreňa používateľa, napr. „RUNDOWN APPS/01 LIBRARY/NA NOŽE/Epizóda/scenar.rundown“
+    const cloud = { cur: null, cfg: null, at: 0, tree: null, treeAt: 0 };
+    const nfc = (x) => String(x || '').normalize('NFC');
+    async function cfg() {
+      if (cloud.cfg && Date.now() - cloud.at < 30000) return cloud.cfg;
+      const nc = await iosCall('prefGet', { key: 'nc' }).catch(() => null), sy = await iosCall('prefGet', { key: 'ncSync' }).catch(() => null);
+      if (!nc || !nc.server || !nc.user || !nc.key) { cloud.cfg = null; return null; }
+      const server = String(nc.server).trim().replace(/\/+$/, '').replace(/\/index\.php$/, '');
+      const root = String((sy && sy.root) || '/RUNDOWN APPS').split('/').filter(Boolean).join('/');
+      cloud.cfg = { server, user: nc.user, key: nc.key, webdav: nc.type === 'webdav', root, auth: 'Basic ' + btoa(unescape(encodeURIComponent(nc.user + ':' + nc.key))) };
+      cloud.at = Date.now(); return cloud.cfg;
+    }
+    const need = async () => { const c = await cfg(); if (!c) throw new Error('Najprv sa prihláste do cloudu (tlačidlo „Prihlásiť do cloudu“).'); return c; };
+    const davUrl = (c, path) => (c.webdav ? c.server : `${c.server}/remote.php/dav/files/${encodeURIComponent(c.user)}`) + '/' + String(path).split('/').filter(Boolean).map(encodeURIComponent).join('/');
+    async function dav(c, method, path, o) {
+      o = o || {};
+      const r = await iosCall('http', { url: davUrl(c, path), method, headers: Object.assign({ Authorization: c.auth }, o.headers || {}), body: o.body });
+      if (r.status === 401) throw new Error('Cloud odmietol prihlásenie (401). Prihláste sa znova.');
+      return r;
+    }
+    async function davList(c, path) {
+      const r = await dav(c, 'PROPFIND', path, { headers: { Depth: '1', 'Content-Type': 'application/xml' }, body: '<?xml version="1.0"?><d:propfind xmlns:d="DAV:"><d:prop><d:resourcetype/><d:getlastmodified/></d:prop></d:propfind>' });
+      if (r.status === 404) return [];
+      if (r.status >= 400) throw new Error('Cloud odpovedal chybou ' + r.status + '.');
+      const x = new DOMParser().parseFromString(r.text, 'application/xml'), out = [];
+      let first = true;
+      for (const e of x.getElementsByTagNameNS('DAV:', 'response')) {
+        if (first) { first = false; continue; }          // prvý záznam je samotný priečinok
+        const href = decodeURIComponent((e.getElementsByTagNameNS('DAV:', 'href')[0] || {}).textContent || '');
+        const i = href.indexOf('/files/'); let rel = i >= 0 ? href.slice(href.indexOf('/', i + 7) + 1) : href.replace(/^\/+/, '');
+        rel = rel.replace(/\/+$/, ''); if (c.webdav) rel = rel;
+        const name = rel.split('/').pop(); if (!name) continue;
+        out.push({ name, path: rel, dir: !!e.getElementsByTagNameNS('DAV:', 'collection').length, mtime: Date.parse((e.getElementsByTagNameNS('DAV:', 'getlastmodified')[0] || {}).textContent || '') || 0 });
+      }
+      return out;
+    }
+    async function davMkdirs(c, path) {
+      let cur = '';
+      for (const part of String(path).split('/').filter(Boolean)) { cur += (cur ? '/' : '') + part; const r = await dav(c, 'MKCOL', cur); if (r.status >= 400 && r.status !== 405) throw new Error('Priečinok sa nepodarilo vytvoriť (' + r.status + ').'); }
+    }
+    async function davPut(c, path, text) {
+      const r = await dav(c, 'PUT', path, { headers: { 'Content-Type': 'application/json; charset=utf-8' }, body: text });
+      if (r.status >= 400) throw new Error('Uloženie do cloudu zlyhalo (' + r.status + ').');
+    }
+    async function pool(items, n, fn) { const out = []; let i = 0; await Promise.all(Array.from({ length: n }, async () => { while (i < items.length) { const k = i++; out[k] = await fn(items[k]); } })); return out; }
+    const epOf = (n) => { const m = /S(\d{1,2})\s*E(\d{1,3})/i.exec(n); return m ? { season: String(+m[1]), episode: String(+m[2]), ep: 'S' + String(+m[1]).padStart(2, '0') + 'E' + String(+m[2]).padStart(2, '0') } : { season: '', episode: '', ep: '' }; };
+
+    Host.libTree = async () => {
+      const c = await need();
+      if (cloud.tree && Date.now() - cloud.treeAt < 20000) return cloud.tree;
+      const lib = c.root + '/01 LIBRARY';
+      const libs = (await davList(c, lib)).filter((x) => x.dir && !x.name.startsWith('.'));
+      const out = await pool(libs, 4, async (l) => {
+        const items = await davList(c, l.path);
+        const folders = items.filter((x) => x.dir && !/^(ARCHIVE|CASTING|EXPORT)$/i.test(x.name) && !x.name.startsWith('.'));
+        const files = (await pool(folders, 6, async (f) => {
+          const fl = await davList(c, f.path); const r = fl.find((x) => !x.dir && /\.rundown$/i.test(x.name)); if (!r) return null;
+          const t = nfc(f.name);
+          return Object.assign({ path: r.path, name: nfc(r.name.replace(/\.rundown$/i, '')), mtime: r.mtime || f.mtime, id: r.path, show: nfc(l.name), title: t, current: !!(cloud.cur && cloud.cur.path === r.path), logs: false, days: 0, scenes: 0 }, epOf(t));
+        })).filter(Boolean).sort((a, b) => b.mtime - a.mtime);
+        return { name: nfc(l.name), path: l.path, files, meta: { color: '', logo: '', stars: '', crew: false } };
+      });
+      out.sort((a, b) => a.name.localeCompare(b.name, 'sk'));
+      out.push({ name: 'Archív', path: lib, archive: true, files: [] });
+      cloud.tree = out; cloud.treeAt = Date.now(); return out;
+    };
+    Host.openHere = async (a) => {
+      const c = await need(); const r = await dav(c, 'GET', a.path);
+      if (r.status >= 400 || !r.text) throw new Error('Scenár sa nepodarilo načítať z cloudu (' + r.status + ').');
+      cloud.cur = { path: a.path }; return { text: r.text, name: a.path.split('/').pop(), path: a.path };
+    };
+    Host.newHere = async () => { cloud.cur = null; return true; };
+    Host.libCreate = async (a) => {
+      const c = await need(); const n = String(a.name || '').replace(/[\/:]/g, '-').trim(); if (!n) throw new Error('Zadajte názov knižnice.');
+      const d = c.root + '/01 LIBRARY/' + n;
+      for (const sub of ['', '/ARCHIVE', '/CASTING']) await davMkdirs(c, d + sub);
+      await davPut(c, d + '/library.json', JSON.stringify({ format: 'rundown-companion-library', version: 1, name: n, color: a.color || '', logo: '', stars: '', crew: false, m: Date.now() }));
+      cloud.tree = null; return true;
+    };
+    const swiftLoad = Host.load, swiftSave = Host.save, swiftShRead = Host.sharedRead, swiftShWrite = Host.sharedWrite;
+    Host.load = async () => {
+      const r = await swiftLoad();                        // súbor otvorený zo Súborov / AirDropu
+      if (r && r.text) { cloud.cur = null; cloud.local = true; return r; }
+      return { text: '', isNew: true, browse: true };
+    };
+    Host.save = async (a) => {
+      const c = await cfg();
+      if (cloud.local && !cloud.cur) return swiftSave(a);
+      if (!c) return swiftSave(a);
+      if (cloud.cur) { await davPut(c, cloud.cur.path, a.text); cloud.tree = null; return true; }
+      const safe = (x) => String(x || '').replace(/[\/:]/g, '-').trim();
+      const lib = c.root + '/01 LIBRARY/' + (safe(a.show) || 'Bez relácie');
+      const name = safe(a.title) || 'Bez názvu';
+      const exist = (await davList(c, lib)).map((x) => x.name);
+      let dir = name, k = 2; while (exist.includes(dir)) dir = `${name} ${k++}`;
+      await davMkdirs(c, lib + '/' + dir);
+      const path = lib + '/' + dir + '/' + (safe(a.base) || 'Scenar') + '.rundown';
+      await davPut(c, path, a.text); cloud.cur = { path }; cloud.tree = null; return true;
+    };
+    // adresár, série, nastavenia knižníc… = malé súbory v koreňovom priečinku cloudu (rovnako ako na Macu)
+    Host.sharedRead = async (a) => {
+      const c = await cfg(); if (!c) return swiftShRead(a);
+      const r = await dav(c, 'GET', c.root + '/' + String(a.name || '').replace(/^\/+/, ''));
+      return r.status === 200 ? r.text : null;
+    };
+    Host.sharedWrite = async (a) => {
+      const c = await cfg(); if (!c) return swiftShWrite(a);
+      const p = c.root + '/' + String(a.name || '').replace(/^\/+/, ''); await davMkdirs(c, p.split('/').slice(0, -1).join('/')); await davPut(c, p, a.text); return true;
+    };
+    Host.cloudReady = async () => !!(await cfg());
+    Host._cloudReset = () => { cloud.cfg = null; cloud.tree = null; };
     const listeners = {};
     Host.on = (ev, fn) => { (listeners[ev] = listeners[ev] || []).push(fn); };
     Host._emit = (ev, data) => { for (const fn of listeners[ev] || []) fn(data); };
