@@ -1,10 +1,10 @@
 {
-  "version": "1.5.94",
-  "notes": "Klik na oznam o ukladaní vpravo dole otvorí Verzie a zmeny (návrat o niekoľko uložení späť); zelená bodka pri „Uložené“.",
+  "version": "1.5.95",
+  "notes": "Kalendár: výrobu aj jednotlivé dni možno presunúť na víkend a sviatok.",
   "ios": {
-    "version": "1.5.94",
-    "build": 208,
+    "version": "1.5.95",
+    "build": 209,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Klik na oznam o ukladaní vpravo dole otvorí Verzie a zmeny (návrat o niekoľko uložení späť); zelená bodka pri „Uložené“."
+    "notes": "Kalendár: výrobu aj jednotlivé dni možno presunúť na víkend a sviatok."
   }
 }
