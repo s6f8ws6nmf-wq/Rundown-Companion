@@ -6051,9 +6051,10 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     try { await save(); const c = JSON.parse(RD.serialize(doc)); delete c.concept; delete c.dispo; delete c.pres; delete c.venue; delete c.menu; const ok = await Host.exportFile({ name: RD.fileBase(doc) + '.rundown', text: RD.serialize(RD.normalize(JSON.stringify(c))), mime: 'application/json' }); if (ok !== false) toast('Scenár je uložený pre Timecode Logger – otvorte ho tam.'); } catch (e) { toast('Export zlyhal: ' + e.message); }
   }
   function importFromLogger() {
-    const inp = h('input', { type: 'file', accept: '.rundown,.json,.bak', hidden: true });
+    const inp = h('input', { type: 'file', accept: '.rundownlog,.rundown,.json,.bak', hidden: true });
     inp.addEventListener('change', async () => {
       const f = inp.files[0]; inp.remove(); if (!f) return;
+      if (!/\.rundownlog$/i.test(f.name) && !confirm('Súbor „' + f.name + '“ nemá príponu .rundownlog (logy z TC Loggera). Naozaj ho načítať ako scenár s logmi?')) return;
       try {
         const imp = RD.normalize(await f.text());
         const origId = imp.id; imp.id = RD.newProject().id; imp.kind = 'log'; imp.link = { id: origId, title: imp.title || '' }; imp.m = Date.now(); delete imp.work; imp.show = imp.show || actLib();
@@ -6072,7 +6073,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       h('div', { class: 'card' }, h('div', { class: 'dchoices' },
         big('open', 'Otvoriť Timecode Logger', 'Spustí aplikáciu Timecode Logger v tomto počítači', openLoggerApp, true),
         big('up', 'Exportovať scenár do TC Loggera', noScen || (doc.kind && doc.kind !== 'scen') ? 'Najprv otvorte scenár v module Scenár' : `Kópia scenára „${doc.title || ''}“ pre TC Logger (.rundown)`, exportToLogger),
-        big('import', 'Importovať scenár z TC Loggera', 'Vyberte súbor .rundown z TC Loggera – vznikne scenár s logmi v knižnici ' + (lib || ''), importFromLogger))),
+        big('import', 'Importovať scenár z TC Loggera', 'Vyberte súbor .rundownlog z TC Loggera – vznikne scenár s logmi v knižnici ' + (lib || ''), importFromLogger))),
       h('div', { class: 'card' }, h('h3', {}, 'Scenáre s logmi v knižnici ' + (lib || '')),
         logs.length ? logs.map((it) => h('div', { class: 'proj-card', onclick: () => openScenario(it) }, h('div', { class: 'pc-t' }, h('b', {}, kindIc('log'), it.title || it.name), h('small', {}, new Date(it.mtime).toLocaleDateString('sk-SK')))))
           : h('p', { class: 'note-s' }, 'Zatiaľ žiadne – po importe z TC Loggera sa objavia tu aj v stĺpci LOG v prehliadači knižníc.')));
