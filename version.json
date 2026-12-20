@@ -1,10 +1,10 @@
 {
-  "version": "1.5.81",
-  "notes": "Prehliadač knižníc: 3 stĺpce, LOG ako štítok, archivovanie celého riadku, WORK v akcentovej farbe.",
+  "version": "1.5.82",
+  "notes": "Export logu z výroby (markery Avid/Premiere/Resolve, text), logy z TC Loggera ako .rundownlog, farby WORK podľa modulu, rovnaká výška kariet.",
   "ios": {
-    "version": "1.5.81",
-    "build": 195,
+    "version": "1.5.82",
+    "build": 196,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Prehliadač knižníc: 3 stĺpce, LOG ako štítok, archivovanie celého riadku, WORK v akcentovej farbe."
+    "notes": "Export logu z výroby (markery Avid/Premiere/Resolve, text), logy z TC Loggera ako .rundownlog, farby WORK podľa modulu, rovnaká výška kariet."
   }
 }

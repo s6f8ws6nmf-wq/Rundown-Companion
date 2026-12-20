@@ -6864,7 +6864,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
   }
   const hasLogs = () => doc.days.some((d) => d.blocks.some((b) => (b.log && b.log.length) || b.prod));
   // export: first what (scenár / jeden deň / dispozície / kópia), then the format
-  let dispoListsMode = 'with';
+  let dispoListsMode = 'with', logFilter = 'all';
   function openExport(start) {
     const logs = h('input', { type: 'checkbox', checked: hasLogs() });
     const opt = (o) => Object.assign({ logs: logs.checked }, o || {});
@@ -6877,6 +6877,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
         big('Scenár', 'Celý scenár – hlavička, postavy, všetky dni', () => step2('scenar')),
         big('Jeden deň scenára', cur ? `Napr. ${cur.label}${cur.title ? ' – ' + cur.title : ''}` : 'Vyberiete deň', () => step2('den')),
         big('Dispozície', 'Zraz, presuny, program dňa, štáb, ubytovanie, výpisy', () => step2('dispo')),
+        ...(hasLogs() ? [big('Log z výroby', 'Markery pre Avid, Premiere a Resolve, PDF scenára s logmi alebo čistý text', () => step2('log'))] : []),
         big('Kópia súboru (.rundown / .txt)', 'Pre TC Logger, na import inde, alebo text pre Clauda – aj preložené do iného jazyka', () => step2('subor'))),
         h('p', { class: 'note-s', style: 'margin-top:8px' }, `Názov súboru: ${RD.fileBase(doc)}.…`)));
     }
@@ -6895,6 +6896,25 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
           big('PDF', 'Na čítanie a zdieľanie – odkazy ostanú klikateľné', done(() => exportPdf(o()))),
           big('Word (.docx) / Pages', 'Otvoríte v Pages alebo Worde a upravíte', done(() => exportDocx(o())))),
           h('label', { class: 'chk', style: 'display:flex;gap:8px;margin-top:12px' }, logs, 'Pridať logy a poznámky z výroby (z TC Loggera)'), langPick());
+      } else if (what === 'log') {
+        const fl = h('div', { class: 'seg' });
+        const drawFl = () => { fl.innerHTML = ''; for (const [v, n] of [['all', 'Všetko'], ['slates', 'Iba klapky'], ['logs', 'Bez klapiek']]) fl.append(h('button', { class: logFilter === v ? 'on' : '', onclick: () => { logFilter = v; drawFl(); } }, n)); };
+        drawFl();
+        const mk = (kind, label) => done(async () => {
+          try { const r = RDLogExport.build(kind, doc, { filter: logFilter, base: RD.fileBase(doc).replace(/(_W_\d{8}_\d{4})?_\d{8}_\d{4}$/, '') });
+            if (!r.count) { toast('Žiadne záznamy na export.'); return; }
+            const suf = kind === 'txt' ? '_LOG' : '_' + kind.toUpperCase() + '-MARKERY';
+            const ok = await Host.exportFile({ name: RD.fileBase(doc) + suf + (logFilter === 'slates' ? '_KLAPKY' : logFilter === 'logs' ? '_BEZ-KLAPIEK' : '') + '.' + r.ext, text: r.text, mime: 'text/plain' });
+            if (ok !== false) toast(`${label}: ${r.count} záznamov.`);
+          } catch (e) { toast('Export zlyhal: ' + e.message); }
+        });
+        body.append(h('div', { class: 'share-mode', style: 'margin:0 0 12px' }, h('div', { class: 'note-s', style: 'margin-bottom:6px' }, 'Čo exportovať z logu'), fl),
+          h('div', { class: 'exp' },
+            big('PDF – scenár s logmi', 'Scenár s tretím stĺpcom LOG Z VÝROBY', done(() => exportPdf({ logs: true }))),
+            big('Markery: Avid Media Composer (.txt)', 'Tools › Markers › Import Markers', mk('avid', 'Markery pre Avid')),
+            big('Markery: Adobe Premiere Pro (.xml)', 'Sekvencia so značkami (Final Cut XML)', mk('premiere', 'Markery pre Premiere Pro')),
+            big('Markery: DaVinci Resolve (.edl)', 'Importovať ako markery časovej osi', mk('resolve', 'Markery pre DaVinci Resolve')),
+            big('Poznámky – text (.txt)', 'Čitateľný zoznam zápisov s timecodmi', mk('txt', 'Text logu'))));
       } else if (what === 'dispo') {
         const lm = h('div', { class: 'seg' });
         const drawLm = () => { lm.innerHTML = ''; for (const [v, n] of [['with', 'S výpismi'], ['without', 'Bez výpisov'], ['only', 'Iba výpisy']]) lm.append(h('button', { class: dispoListsMode === v ? 'on' : '', onclick: () => { dispoListsMode = v; drawLm(); } }, n)); };
@@ -6916,7 +6936,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
           h('label', { class: 'chk', style: 'display:flex;gap:8px;margin-top:12px' }, logs, 'Pridať logy a poznámky z výroby (z TC Loggera)'), langPick());
       }
       body.append(back());
-      dialog({ scenar: 'Export – scenár', den: 'Export – jeden deň', dispo: 'Export – dispozície', subor: 'Export – kópia súboru' }[what], body);
+      dialog({ scenar: 'Export – scenár', den: 'Export – jeden deň', dispo: 'Export – dispozície', subor: 'Export – kópia súboru', log: 'Export – log z výroby' }[what], body);
     }
     if (typeof start === 'string') step2(start); else step1();
   }
