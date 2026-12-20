@@ -137,7 +137,7 @@
     grip.addEventListener('dblclick', () => { set(0); try { localStorage.removeItem('rd.sideW'); } catch (_) {} });
   })();
   const needsScen = (v) => !['projects', 'presbrowser', 'talent', 'cdir', 'noscen', 'logger', 'planlist'].includes(v);
-  const noScenView = (m) => (Host.kind === 'ios' ? 'projects' : m === 'cast' ? 'presbrowser' : m === 'prod' ? 'noscen' : m === 'log' ? 'logger' : m === 'pre' ? 'planlist' : 'projects');
+  const noScenView = (m) => (Host.kind === 'ios' ? (m === 'pre' ? 'planlist' : (projView = { scen: 'scen', cast: 'pres', prod: 'dispo' }[m] || 'all', (() => { try { localStorage.setItem('rd.projView', projView); } catch (_) {} })(), 'projects')) : m === 'cast' ? 'presbrowser' : m === 'prod' ? 'noscen' : m === 'log' ? 'logger' : m === 'pre' ? 'planlist' : 'projects');
 
   // every edit goes through here
   function commit(obj, opts) {
@@ -330,7 +330,7 @@
   // druhy dokumentov: '' = starý spoločný scenár (všetko v jednom), scen / pres / dispo = samostatné dokumenty, každý vo svojom module
   const KOK = { scen: ['', 'scen', 'log'], cast: ['', 'pres'], prod: ['', 'dispo'], log: ['', 'scen', 'log', 'pres', 'dispo'], pre: ['plan'] };
   const kindMod = (k) => (k === 'plan' ? 'pre' : k === 'pres' ? 'cast' : k === 'dispo' ? 'prod' : 'scen');
-  const docFits = (m) => Host.kind === 'ios' || !Host.newHere || !Host.libTree || noScen || !doc || KOK[m].includes(doc.kind || '');
+  const docFits = (m) => !Host.newHere || !Host.libTree || noScen || !doc || KOK[m].includes(doc.kind || '');
   async function leaveDoc(m) {          // otvorený dokument patrí do iného modulu → uloží sa a modul ukáže svoj zoznam
     clearTimeout(saveT); if (dirty) await save();
     await Host.newHere(); mod = m; keepMod();
@@ -340,6 +340,7 @@
     if (!docFits(k)) { leaveDoc(k); return; }
     mod = k; keepMod();
     if (document.body.classList.contains('arc-on')) toggleArc(false);
+    if (noScen && Host.kind === 'ios' && k !== 'log') return go(noScenView(k));      // iPhone/iPad: modul ukáže svoj zoznam dokumentov knižnice
     if (k === 'pre') { if (noScen || doc.kind !== 'plan') return go('planlist'); if (view !== 'plan') return go('plan'); document.body.classList.add('side-open'); renderSide(); return; }
     if (k === 'log') { if (view !== 'logger') return go('logger'); document.body.classList.add('side-open'); renderSide(); return; }
     if (k === 'cast' && view !== 'people') return go('people');

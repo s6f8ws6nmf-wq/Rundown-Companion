@@ -172,6 +172,25 @@
         })).filter(Boolean).sort((a, b) => b.mtime - a.mtime);
         return { name: nfc(l.name), path: l.path, files, meta: { color: '', logo: '', stars: '', crew: false } };
       });
+      // druh dokumentu (scenár / prezentácia / dispozícia / harmonogram), WORK a prepojenie: z začiatku súboru (Range), inak celý súbor; výsledok sa pamätá podľa cesty a času úpravy
+      const kc = (() => { try { return JSON.parse(localStorage.getItem('rd.iosKinds') || '{}'); } catch (_) { return {}; } })();
+      const all = out.flatMap((l) => l.files);
+      await pool(all, 4, async (f) => {
+        const key = f.path + '|' + f.mtime; let m = kc[key];
+        if (!m) {
+          m = { kind: '', work: false, workAt: 0, link: null };
+          try {
+            let r = await dav(c, 'GET', f.path, { headers: { Range: 'bytes=0-65535' } }), t = r.text || '';
+            if (!/"kind"\s*:\s*"/.test(t)) { r = await dav(c, 'GET', f.path); t = r.text || ''; }
+            let d = null; try { d = JSON.parse(t); } catch (_) {}
+            if (d) { m = { kind: d.kind || '', work: !!d.work, workAt: d.workAt || 0, link: d.link && d.link.id ? { id: d.link.id, title: d.link.title || '' } : null, days: (d.days || []).length, scenes: (d.days || []).reduce((n, x) => n + ((x.blocks || []).filter((b) => b.type === 'scene').length), 0) }; }
+            else { const k = /"kind"\s*:\s*"(\w*)"/.exec(t), l = /"link"\s*:\s*\{\s*"id"\s*:\s*"([^"]*)"/.exec(t); m = { kind: k ? k[1] : '', work: /"work"\s*:\s*true/.test(t), workAt: 0, link: l ? { id: l[1], title: '' } : null }; }
+          } catch (_) { return; }
+          kc[key] = m;
+        }
+        Object.assign(f, m);
+      });
+      try { const ks = Object.keys(kc); if (ks.length > 1500) for (const k of ks.slice(0, ks.length - 1500)) delete kc[k]; localStorage.setItem('rd.iosKinds', JSON.stringify(kc)); } catch (_) {}
       out.sort((a, b) => a.name.localeCompare(b.name, 'sk'));
       out.push({ name: 'Archív', path: lib, archive: true, files: [] });
       cloud.tree = out; cloud.treeAt = Date.now(); return out;
