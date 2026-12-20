@@ -122,8 +122,8 @@
       document.addEventListener('mousemove', mv); document.addEventListener('mouseup', up); });
     grip.addEventListener('dblclick', () => { set(0); try { localStorage.removeItem('rd.sideW'); } catch (_) {} });
   })();
-  const needsScen = (v) => !['projects', 'presbrowser', 'talent', 'cdir', 'noscen'].includes(v);
-  const noScenView = (m) => (Host.kind === 'ios' ? 'projects' : m === 'cast' ? 'presbrowser' : m === 'prod' ? 'noscen' : 'projects');
+  const needsScen = (v) => !['projects', 'presbrowser', 'talent', 'cdir', 'noscen', 'logger'].includes(v);
+  const noScenView = (m) => (Host.kind === 'ios' ? 'projects' : m === 'cast' ? 'presbrowser' : m === 'prod' ? 'noscen' : m === 'log' ? 'logger' : 'projects');
 
   // every edit goes through here
   function commit(obj, opts) {
@@ -251,9 +251,9 @@
 
   // ---------- sidebar ----------
   // modules in the top bar: each one has its own menu in the sidebar
-  const MODS = [['cast', 'Casting', 'user', 'Casting – postavy, adresár postáv'], ['scen', 'Scenár', 'film', 'Scenár – úvod, postavy, dni a scény'], ['prod', 'Produkcia', 'route', 'Produkcia – dispozície, štáb, lokácie, výpisy']];      // Archív nie je modul – otvára sa v prehliadači knižníc (Archív)
+  const MODS = [['cast', 'Casting', 'user', 'Casting – postavy, adresár postáv'], ['scen', 'Scenár', 'film', 'Scenár – úvod, postavy, dni a scény'], ['prod', 'Produkcia', 'route', 'Produkcia – dispozície, štáb, lokácie, výpisy'], ['log', 'Logger', 'link', 'Logger – prepojenie s aplikáciou Timecode Logger: export, import, otvoriť']];      // Archív nie je modul – otvára sa v prehliadači knižníc (Archív)
   let mod = (() => { try { const m = localStorage.getItem('rd.mod'); return m && m !== 'arc' ? m : 'scen'; } catch (_) { return 'scen'; } })();
-  const modOf = (v) => v === 'dispo' || v === 'lists' || v === 'noscen' ? 'prod' : v === 'pres' || v === 'presbrowser' || v === 'talent' || v === 'cdir' || v === 'venue' || v === 'menu' ? 'cast' : v === 'people' && (mod === 'cast' || mod === 'scen') ? mod : v === 'projects' ? mod : 'scen';
+  const modOf = (v) => v === 'logger' ? 'log' : v === 'dispo' || v === 'lists' || v === 'noscen' ? 'prod' : v === 'pres' || v === 'presbrowser' || v === 'talent' || v === 'cdir' || v === 'venue' || v === 'menu' ? 'cast' : v === 'people' && (mod === 'cast' || mod === 'scen') ? mod : v === 'projects' ? mod : 'scen';
   const keepMod = () => { try { localStorage.setItem('rd.mod', mod); } catch (_) {} };
   function drawMods() {
     const nav = $('mods'); if (!nav) return;
@@ -303,7 +303,7 @@
     toast(was ? `Knižnica ${name}. Scenár „${was}“ je uložený a zavretý.` : `Knižnica ${name}.`);
   }
   // druhy dokumentov: '' = starý spoločný scenár (všetko v jednom), scen / pres / dispo = samostatné dokumenty, každý vo svojom module
-  const KOK = { scen: ['', 'scen'], cast: ['', 'pres'], prod: ['', 'dispo'] };
+  const KOK = { scen: ['', 'scen', 'log'], cast: ['', 'pres'], prod: ['', 'dispo'], log: ['', 'scen', 'log', 'pres', 'dispo'] };
   const kindMod = (k) => (k === 'pres' ? 'cast' : k === 'dispo' ? 'prod' : 'scen');
   const docFits = (m) => Host.kind === 'ios' || !Host.newHere || !Host.libTree || noScen || !doc || KOK[m].includes(doc.kind || '');
   async function leaveDoc(m) {          // otvorený dokument patrí do iného modulu → uloží sa a modul ukáže svoj zoznam
@@ -315,6 +315,7 @@
     if (!docFits(k)) { leaveDoc(k); return; }
     mod = k; keepMod();
     if (document.body.classList.contains('arc-on')) toggleArc(false);
+    if (k === 'log') { if (view !== 'logger') return go('logger'); document.body.classList.add('side-open'); renderSide(); return; }
     if (k === 'cast' && view !== 'people') return go('people');
     if (k === 'prod' && view !== 'dispo' && view !== 'lists') return go('dispo');
     if (k === 'scen' && modOf(view) !== 'scen') return go('all');
@@ -411,11 +412,18 @@
       if (!noScen) { const L = RD.sceneLists(doc); box.append(h('button', { class: 'sv' + (view === 'lists' ? ' on' : ''), title: 'Výpisy rekvizít, PP a postáv – kedy (deň, čas, scéna) ich treba', onclick: () => go('lists') }, ico('list', `Výpisy (${L.props.length + L.pp.length})`))); }
       if (noScen) workSide(box);
     }
+    if (mod === 'log') {
+      box.append(h('button', { class: 'sv' + (view === 'logger' ? ' on' : ''), onclick: () => go('logger') }, ico('link', 'Timecode Logger')));
+      box.append(h('button', { class: 'sv', title: 'Otvoriť aplikáciu Timecode Logger', onclick: openLoggerApp }, ico('open', 'Otvoriť TC Logger')));
+      box.append(h('button', { class: 'sv', title: 'Uložiť kópiu otvoreného scenára pre Timecode Logger', onclick: exportToLogger }, ico('up', 'Export do TC Loggera')));
+      box.append(h('button', { class: 'sv', title: 'Načítať scenár s logmi z Timecode Loggera', onclick: importFromLogger }, ico('import', 'Import z TC Loggera')));
+      workSide(box); s.scrollTop = top; icons(s); return;
+    }
     if (mod === 'scen' && noScen) {
       // no scenario open: the episodes of the chosen library (newest first) – click = open, or start a new one
       const lib = actLib(), L = libMetas[lib.toLowerCase()], all = (L && L.files) || [];
-      const cnt = { pres: all.filter((x) => x.kind === 'pres').length, scen: all.filter((x) => !x.kind || x.kind === 'scen').length, dispo: all.filter((x) => x.kind === 'dispo').length };
-      const PV = [['all', 'Všetko', 'folder', all.length], ['pres', 'Prezentácie', 'photo', cnt.pres], ['scen', 'Scenáre', 'film', cnt.scen], ['dispo', 'Dispozície', 'route', cnt.dispo], ['arc', 'Archív', 'archive', null]];
+      const cnt = { pres: all.filter((x) => x.kind === 'pres').length, scen: all.filter((x) => !x.kind || x.kind === 'scen').length, dispo: all.filter((x) => x.kind === 'dispo').length, log: all.filter((x) => x.kind === 'log').length };
+      const PV = [['all', 'Všetko', 'folder', all.length], ['pres', 'Prezentácie', 'photo', cnt.pres], ['scen', 'Scenáre', 'film', cnt.scen], ['dispo', 'Dispozície', 'route', cnt.dispo], ['log', 'Logy', 'list', cnt.log], ['arc', 'Archív', 'archive', null]];
       for (const [k, lab, ic, n] of PV) box.append(h('button', { class: 'sv' + (view === 'projects' && projView === k ? ' on' : ''), title: 'Ukázať v knižnici: ' + lab.toLowerCase(), onclick: () => setProjView(k) }, ico(ic, lab), n != null ? h('span', { class: 'note-s', style: 'margin-left:auto' }, String(n)) : null));
       box.append(h('div', { class: 'ssep' }));
       if (lib) {
@@ -541,7 +549,7 @@
     } catch (e) { toast('Prezentáciu sa nepodarilo otvoriť: ' + e.message); }
   }
   // ikonka druhu dokumentu: scenár = film, dispozície = trasa, prezentácia = fotka (rovnaké farby ako moduly)
-  const KINDS_IC = { scen: ['film', 'Scenár'], dispo: ['route', 'Dispozície'], pres: ['photo', 'Prezentácia'] };
+  const KINDS_IC = { scen: ['film', 'Scenár'], dispo: ['route', 'Dispozície'], pres: ['photo', 'Prezentácia'], log: ['list', 'Scenár s logmi z TC Loggera'] };
   const kindIc = (k) => h('span', { class: 'kic k-' + k, title: KINDS_IC[k][1] }, ico(KINDS_IC[k][0]));
   const FSEC = [['scen', 'Scenár'], ['dispo', 'Dispozície'], ['pres', 'Prezentácia'], ['arc', 'Archív scenárov'], ['darc', 'Archív dispozícií'], ['lib', 'Prezentácie v knižniciach']];
   let findTok = 0, findT = 0;
@@ -577,7 +585,7 @@
     const f = $('findIn'); f.focus(); f.select(); showFind();      // synchronously – iOS opens the keyboard only inside the tap
   }
   // history of the pages visited (top-bar back / forward); an entry of another scenario is skipped unless the page does not depend on one
-  const nav = { list: [], i: -1, busy: false }, navFree = (v) => ['projects', 'presbrowser', 'talent', 'cdir', 'noscen'].includes(v);
+  const nav = { list: [], i: -1, busy: false }, navFree = (v) => ['projects', 'presbrowser', 'talent', 'cdir', 'noscen', 'logger'].includes(v);
   function navPush(v, blockId) {
     if (nav.busy) return;
     const e = { v, b: blockId || null, mod, doc: doc && doc.id }, c = nav.list[nav.i];
@@ -2770,6 +2778,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     else if (view === 'lists') m.append(viewLists());
     else if (view === 'projects') m.append(viewProjects());
     else if (view === 'presbrowser') m.append(viewPresBrowser());
+    else if (view === 'logger') m.append(viewLogger());
     else if (view === 'noscen') m.append(viewNoScen());
     else if (view === 'all') { if (!doc.days.length) { view = 'head'; m.append(viewHead()); } else for (const d of doc.days) m.append(viewDay(d)); }
     else { const d = curDay(); if (!d) { view = 'head'; m.append(viewHead()); } else m.append(viewDay(d)); }
@@ -4810,7 +4819,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: () => { closeDialog(); if (view === 'dispo') dispoRedraw(); if (view === 'people') renderMain(); } }, 'Hotovo'))), only === 'people');
   }
   // ---------- online dispozície: PDF in Nextcloud under a fixed name + public link; re-uploaded after changes ----------
-  const onlineName = () => RDDisp.fileBase(doc).replace(/_\d{8}_\d{4}$/, '') + '.pdf';
+  const onlineName = () => RDDisp.fileBase(doc).replace(/(_W_\d{8}_\d{4})?_\d{8}_\d{4}$/, '') + '.pdf';
   let onlineT = null, onlineBusy = false, onlineLast = '', onlineMsg = '';
   function onlineSoon(now) {
     const O = doc.dispo && doc.dispo.online; if (!O || !Host.renderPdf) return;
@@ -5715,7 +5724,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
         if (!p.episode) p.episode = String(m.i + 1);
         matched.add(m.s.id + ':' + m.i);
         base = `${show}_S${z(m.s.num)}E${z(m.i + 1)}_${info.name}${info.place ? `(${info.place})` : ''}${info.year ? '_' + info.year : ''}`;
-      } else base = RD.fileBase(p).replace(/_\d{8}_\d{4}$/, '');
+      } else base = RD.fileBase(p).replace(/(_W_\d{8}_\d{4})?_\d{8}_\d{4}$/, '');
       rows.push({ base, ok: !!(m.s && m.i >= 0), src: names[0], title: p.title });
       items.push({ text: RD.serialize(p), base, folder: base, show, mtime: times.get(p.id) || 0, label: p.title || base });
     }
@@ -5849,7 +5858,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
         if (tgt.value === 'archive') {
           if (!imp.title || /^(bez n|n[áa]zov$)/i.test(imp.title)) imp.title = base;
           if (r.json) imp.id = RD.rid('p');
-          Host.archiveSave({ name: RD.fileBase(imp).replace(/_\d{8}_\d{4}$/, ''), text: RD.serialize(imp), show: imp.show || '' })
+          Host.archiveSave({ name: RD.fileBase(imp).replace(/(_W_\d{8}_\d{4})?_\d{8}_\d{4}$/, ''), text: RD.serialize(imp), show: imp.show || '' })
             .then(() => { closeDialog(); toast(`Uložené do archívu: ${imp.title} (${imp.days.length} dní).`); toggleArc(true); })
             .catch((e) => toast('Archív: ' + e.message));
           return;
@@ -5975,7 +5984,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
   // one archive file per scenario: the name is fixed the first time (renaming the scenario does not create a second file)
   function arcName(p) {
     let m = {}; try { m = JSON.parse(localStorage.getItem('rd.arcNames') || '{}'); } catch (_) {}
-    if (!m[p.id]) { m[p.id] = RD.fileBase(p).replace(/_\d{8}_\d{4}$/, '') + '_' + String(p.id || '').slice(-6); try { localStorage.setItem('rd.arcNames', JSON.stringify(m)); } catch (_) {} }
+    if (!m[p.id]) { m[p.id] = RD.fileBase(p).replace(/(_W_\d{8}_\d{4})?_\d{8}_\d{4}$/, '') + '_' + String(p.id || '').slice(-6); try { localStorage.setItem('rd.arcNames', JSON.stringify(m)); } catch (_) {} }
     return m[p.id];
   }
   let autoArcT = null, lastDispoArc = '', lastDocArc = '';
@@ -6022,6 +6031,42 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     return strip;
   }
   const openPresBrowser = () => go('presbrowser');
+  // ---------- Logger: prepojenie s aplikáciou Timecode Logger ----------
+  async function openLoggerApp() {
+    try { const r = Host.openApp ? await Host.openApp({ names: ['Timecode Logger', 'TC Logger'] }) : false; if (!r) toast('Timecode Logger sa nepodarilo otvoriť – je nainštalovaný?'); } catch (e) { toast(e.message); }
+  }
+  async function exportToLogger() {
+    if (noScen || !doc || (doc.kind && doc.kind !== 'scen')) { toast('Najprv otvorte scenár (modul Scenár) – do TC Loggera sa posiela scenár.'); return; }
+    try { await save(); const c = JSON.parse(RD.serialize(doc)); delete c.concept; delete c.dispo; delete c.pres; delete c.venue; delete c.menu; const ok = await Host.exportFile({ name: RD.fileBase(doc) + '.rundown', text: RD.serialize(RD.normalize(JSON.stringify(c))), mime: 'application/json' }); if (ok !== false) toast('Scenár je uložený pre Timecode Logger – otvorte ho tam.'); } catch (e) { toast('Export zlyhal: ' + e.message); }
+  }
+  function importFromLogger() {
+    const inp = h('input', { type: 'file', accept: '.rundown,.json,.bak', hidden: true });
+    inp.addEventListener('change', async () => {
+      const f = inp.files[0]; inp.remove(); if (!f) return;
+      try {
+        const imp = RD.normalize(await f.text());
+        const origId = imp.id; imp.id = RD.newProject().id; imp.kind = 'log'; imp.link = { id: origId, title: imp.title || '' }; imp.m = Date.now(); delete imp.work; imp.show = imp.show || actLib();
+        const path = await Host.saveBeside({ name: (imp.title || 'Scenár') + ' – log', text: RD.serialize(imp) });
+        toast(`Scenár s logmi „${imp.title}“ je v knižnici ${imp.show}.`);
+        await libRefresh(); if (path) openScenario({ path, title: imp.title });
+      } catch (e) { toast('Import zlyhal: ' + e.message); }
+    });
+    document.body.append(inp); inp.click();
+  }
+  function viewLogger() {
+    const page = h('div', { class: 'page' });
+    const lib = actLib(), L = libMetas[lib.toLowerCase()], logs = ((L && L.files) || []).filter((x) => x.kind === 'log');
+    const big = (ic, t, sub, fn) => h('button', { class: 'dchoice', onclick: fn }, h('b', {}, ico(ic, t)), h('span', { class: 'note-s' }, sub));
+    page.append(h('div', { class: 'arc-head' }, h('div', {}, h('h2', {}, 'Timecode Logger'), h('p', { class: 'note-s' }, 'Rundown Companion a Timecode Logger spolu pracujú so scenárom: scenár pošlete do TC Loggera, po natáčaní z neho prinesiete scenár s logmi a úpravami z výroby. Ten sa uloží ako samostatný dokument (stĺpec LOG v knižnici), prepojený s pôvodným scenárom.'))),
+      h('div', { class: 'card' }, h('div', { class: 'dchoices' },
+        big('open', 'Otvoriť Timecode Logger', 'Spustí aplikáciu Timecode Logger v tomto počítači', openLoggerApp),
+        big('up', 'Exportovať scenár do TC Loggera', noScen || (doc.kind && doc.kind !== 'scen') ? 'Najprv otvorte scenár v module Scenár' : `Kópia scenára „${doc.title || ''}“ pre TC Logger (.rundown)`, exportToLogger),
+        big('import', 'Importovať scenár z TC Loggera', 'Vyberte súbor .rundown z TC Loggera – vznikne scenár s logmi v knižnici ' + (lib || ''), importFromLogger))),
+      h('div', { class: 'card' }, h('h3', {}, 'Scenáre s logmi v knižnici ' + (lib || '')),
+        logs.length ? logs.map((it) => h('div', { class: 'proj-card', onclick: () => openScenario(it) }, h('div', { class: 'pc-t' }, h('b', {}, kindIc('log'), it.title || it.name), h('small', {}, new Date(it.mtime).toLocaleDateString('sk-SK')))))
+          : h('p', { class: 'note-s' }, 'Zatiaľ žiadne – po importe z TC Loggera sa objavia tu aj v stĺpci LOG v prehliadači knižníc.')));
+    icons(page); return page;
+  }
   function viewPresBrowser() {
     const page = h('div', { class: 'page proj' });
     let tree = [], all = [];
@@ -6323,31 +6368,39 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
             h('button', { onclick: () => { sel.clear(); drawFiles(); } }, 'Zrušiť výber')) : null);
         files.append(bar);
       }
-      const sections = [['pres', 'PREZENTÁCIE', (x) => x.kind === 'pres', () => newPresentation()], ['scen', 'SCENÁRE', (x) => !x.kind || x.kind === 'scen', () => newScenario(l.name)], ['dispo', 'DISPOZÍCIE', (x) => x.kind === 'dispo', () => newDispoMenu()]];
+      const sections = [['pres', 'PREZENTÁCIE', (x) => x.kind === 'pres', () => newPresentation()], ['scen', 'SCENÁRE', (x) => !x.kind || x.kind === 'scen', () => newScenario(l.name)], ['dispo', 'DISPOZÍCIE', (x) => x.kind === 'dispo', () => newDispoMenu()], ['log', 'LOG', (x) => x.kind === 'log', () => go('logger')]];
       const al = tree.find((x) => x.archive), aitems = al ? al.files.filter((x) => safeLib(x.show).toLowerCase() === l.name.toLowerCase() && (!projQuery || f([x.title, x.name, x.ep].join(' ')).includes(f(projQuery)))) : [];
       const col = (ic, title, list, mk, arcL) => h('div', { class: 'proj-col' }, h('div', { class: 'proj-sec' }, h('h4', {}, ic, title, h('small', {}, String(list.length))), mk ? h('button', { class: 'ib', title: 'Nový', onclick: mk }, ico('plus')) : null),
         list.length ? list.map((it) => cardOf(it, arcL || l, !!arcL)) : h('div', { class: 'empty sm' }, '—'));
-      const pv = projView;
-      if (pv === 'arc') files.append(h('div', { class: 'proj-cols one' }, col(ico('archive'), 'ARCHÍV', aitems, null, al || l)));
-      else if (pv === 'all') {
-        // scenáre v strede; prezentácia a dispozícia prepojená so scenárom (link.id) je v tom istom riadku, samostatné majú riadok bez scenára
-        const P = shown.filter(sections[0][2]), S = shown.filter(sections[1][2]), D = shown.filter(sections[2][2]);
-        const cell = (list, k, jl, jr) => h('div', { class: 'pr-cell k-' + k + (jl ? ' jl' : '') + (jr ? ' jr' : '') }, list.length ? list.map((it) => cardOf(it, l, false)) : h('div', { class: 'pr-none' }, '—'));
-        const head = h('div', { class: 'pr-row pr-head' }, [['pres', 'PREZENTÁCIE', P.length, sections[0][3]], ['scen', 'SCENÁRE', S.length, sections[1][3]], ['dispo', 'DISPOZÍCIE', D.length, sections[2][3]]].map(([k, t, n, mk]) => h('div', { class: 'proj-sec' }, h('h4', {}, kindIc(k), t, h('small', {}, String(n))), h('button', { class: 'ib', title: 'Nový', onclick: mk }, ico('plus')))));
+      // riadky: prezentácia | scenár (v strede) | dispozícia | log; prepojené dokumenty (link.id) sú v riadku scenára, samostatné majú riadok bez scenára
+      const linkedRows = (items, lib, arc) => {
+        const P = items.filter(sections[0][2]), S = items.filter(sections[1][2]), D = items.filter(sections[2][2]), G = items.filter((x) => x.kind === 'log');
+        const cell = (list, k, jl, jr) => h('div', { class: 'pr-cell k-' + k + (jl ? ' jl' : '') + (jr ? ' jr' : '') }, list.length ? list.map((it) => cardOf(it, lib, arc)) : h('div', { class: 'pr-none' }, '—'));
+        const hd = (k, t, n, mk) => h('div', { class: 'proj-sec' }, h('h4', {}, kindIc(k), t, h('small', {}, String(n))), !arc && mk ? h('button', { class: 'ib', title: 'Nový', onclick: mk }, ico('plus')) : null);
+        const head = h('div', { class: 'pr-row pr-head' }, hd('pres', 'PREZENTÁCIE', P.length, sections[0][3]), hd('scen', 'SCENÁRE', S.length, sections[1][3]), hd('dispo', 'DISPOZÍCIE', D.length, sections[2][3]), hd('log', 'LOG', G.length, () => go('logger')));
         const relink = async (it, sc) => { try { await Host.setLink({ path: it.path, link: sc ? { id: sc.id, title: sc.title || sc.name } : null }); toast(sc ? `„${it.title || it.name}“ je prepojené so scenárom „${sc.title || sc.name}“.` : 'Prepojenie zrušené.'); } catch (e) { toast(e.message); } load(); };
-        const dropRow = (row, sc) => {      // potiahnutie prezentácie / dispozície na riadok scenára = prepojiť; na samostatný riadok = zrušiť prepojenie
-          row.addEventListener('dragover', (e) => { if (dragIt && (dragIt.kind === 'pres' || dragIt.kind === 'dispo') && Host.setLink) { e.preventDefault(); row.classList.add('drop-on'); } });
+        const draggable = (x) => x && (x.kind === 'pres' || x.kind === 'dispo' || x.kind === 'log');
+        const dropRow = (row, sc) => {      // potiahnutie prezentácie / dispozície / logu na riadok scenára = prepojiť; na samostatný riadok = zrušiť prepojenie
+          if (arc) return row;
+          row.addEventListener('dragover', (e) => { if (draggable(dragIt) && Host.setLink) { e.preventDefault(); row.classList.add('drop-on'); } });
           row.addEventListener('dragleave', (e) => { if (!row.contains(e.relatedTarget)) row.classList.remove('drop-on'); });
-          row.addEventListener('drop', (e) => { row.classList.remove('drop-on'); if (!dragIt || !(dragIt.kind === 'pres' || dragIt.kind === 'dispo') || !Host.setLink) return; e.preventDefault(); e.stopPropagation(); const it = dragIt; dragIt = null; if ((it.link || '') === (sc ? sc.id : '')) return; relink(it, sc); });
+          row.addEventListener('drop', (e) => { row.classList.remove('drop-on'); if (!draggable(dragIt) || !Host.setLink) return; e.preventDefault(); e.stopPropagation(); const it = dragIt; dragIt = null; if ((it.link || '') === (sc ? sc.id : '')) return; relink(it, sc); });
           return row;
         };
-        const rows = h('div', { class: 'pr-rows' }, head), ids = new Set(S.map((x) => x.id)), used = new Set();
-        for (const sc of S) { const lp = P.filter((x) => x.link === sc.id), ld = D.filter(x => x.link === sc.id); lp.forEach((x) => used.add(x)); ld.forEach((x) => used.add(x)); rows.append(dropRow(h('div', { class: 'pr-row' + (lp.length || ld.length ? ' linked' : '') }, cell(lp, 'pres', false, lp.length > 0), cell([sc], 'scen', lp.length > 0, ld.length > 0), cell(ld, 'dispo', ld.length > 0, false)), sc)); }
-        for (const x of P) if (!used.has(x)) rows.append(dropRow(h('div', { class: 'pr-row solo' }, cell([x], 'pres'), cell([], 'scen'), cell([], 'dispo')), null));
-        for (const x of D) if (!used.has(x)) rows.append(dropRow(h('div', { class: 'pr-row solo' }, cell([], 'pres'), cell([], 'scen'), cell([x], 'dispo')), null));
-        if (Host.setLink) rows.append(dropRow(h('div', { class: 'pr-unlink' }, 'Potiahnite sem prezentáciu alebo dispozíciu, aby ste zrušili prepojenie so scenárom'), null));
-        files.append(rows);
-      }
+        const rows = h('div', { class: 'pr-rows' }, head), used = new Set();
+        for (const sc of S) {
+          const lp = P.filter((x) => x.link === sc.id), ld = D.filter((x) => x.link === sc.id), lg = G.filter((x) => x.link === sc.id);
+          [...lp, ...ld, ...lg].forEach((x) => used.add(x));
+          rows.append(dropRow(h('div', { class: 'pr-row' + (lp.length || ld.length || lg.length ? ' linked' : '') }, cell(lp, 'pres', false, lp.length > 0), cell([sc], 'scen', lp.length > 0, ld.length > 0), cell(ld, 'dispo', ld.length > 0, false), cell(lg, 'log')), sc));
+        }
+        for (const x of items.filter((y) => !used.has(y) && (y.kind === 'pres' || y.kind === 'dispo' || y.kind === 'log')))
+          rows.append(dropRow(h('div', { class: 'pr-row solo' }, cell(x.kind === 'pres' ? [x] : [], 'pres'), cell([], 'scen'), cell(x.kind === 'dispo' ? [x] : [], 'dispo'), cell(x.kind === 'log' ? [x] : [], 'log')), null));
+        if (!arc && Host.setLink) rows.append(dropRow(h('div', { class: 'pr-unlink' }, 'Potiahnite sem prezentáciu, dispozíciu alebo log, aby ste zrušili prepojenie so scenárom'), null));
+        return rows;
+      };
+      const pv = projView;
+      if (pv === 'arc') files.append(linkedRows(aitems, al || l, true));
+      else if (pv === 'all') files.append(linkedRows(shown, l, false));
       else { const [k, t, test, mk] = sections.find((x) => x[0] === pv) || sections[1]; files.append(h('div', { class: 'proj-cols one' }, col(kindIc(k), t, shown.filter(test), mk))); }
       icons(files);
     };

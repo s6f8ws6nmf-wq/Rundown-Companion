@@ -213,7 +213,7 @@
     for (const k of ['dispoColor', 'presColor']) if (typeof x[k] === 'string' && /^#[0-9a-f]{6}$/i.test(x[k])) p[k] = x[k];      // library colours: dispozície, casting presentations
     for (const k of ['season', 'episode']) if (x[k] != null) p[k] = S(String(x[k]), 10);
     // druh dokumentu: '' = starý spoločný scenár (scenár + prezentácia + dispozície v jednom súbore), scen / pres / dispo = samostatné dokumenty
-    p.kind = ['scen', 'pres', 'dispo'].includes(x.kind) ? x.kind : '';
+    p.kind = ['scen', 'pres', 'dispo', 'log'].includes(x.kind) ? x.kind : '';
     p.work = !!x.work; p.workAt = p.work ? (Number(x.workAt) || 0) : 0;
     if (x.link && typeof x.link === 'object' && x.link.id) p.link = { id: S(x.link.id, 64), title: S(x.link.title, 200) };      // dispozícia → scenár, z ktorého vznikla
     // Koncept: sections of bullet points (+ photos) – ideas for the scenario and the base for AI
@@ -413,6 +413,7 @@
     if (!src || !dst || src.id === dst.id) return false;
     const rel = (src.link && src.link.id === dst.id) || (dst.link && dst.link.id === src.id);
     if (!rel) return false;
+    if (src.kind === 'log' || dst.kind === 'log') return false;      // scenár s logmi z TC Loggera je samostatná kópia
     const kd = (x) => (x.kind === 'pres' || x.kind === 'dispo' ? x.kind : 'scen');
     if (kd(src) === kd(dst)) return false;
     const clone = (v) => JSON.parse(JSON.stringify(v));
@@ -795,7 +796,9 @@
     const title = plain(p.title).toLowerCase().split(/\s+/).filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1)).join('_') || 'Scenar';
     const d = date || new Date();
     const pad = (n) => String(n).padStart(2, '0');
-    return `${show}_${title}_${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}`;
+    let w = '';      // značka WORK: za názvom W_RRRRMMDD_HHMM (čas zapnutia) – vo všetkých exportoch
+    if (p.work) { const t = new Date(p.workAt || Date.now()); w = `_W_${t.getFullYear()}${pad(t.getMonth() + 1)}${pad(t.getDate())}_${pad(t.getHours())}${pad(t.getMinutes())}`; }
+    return `${show}_${title}${w}_${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}`;
   }
 
   const SK_DAYS = ['nedeľa', 'pondelok', 'utorok', 'streda', 'štvrtok', 'piatok', 'sobota'];

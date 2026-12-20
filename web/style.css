@@ -1334,3 +1334,14 @@ body.ios #mods{display:none!important}
 .so .wl{opacity:.55;font-size:11px;margin-left:6px}
 
 .wtag{font-size:10.5px;font-weight:700;letter-spacing:.4px;color:#E0793F;margin-left:6px;white-space:nowrap}
+
+.pr-row{grid-template-columns:repeat(4,minmax(0,1fr))!important}.pr-cell.k-log{padding-left:14px}
+@media (max-width:1100px){.pr-row{grid-template-columns:1fr!important}}
+
+#mods [data-mod=log] svg{color:#7A8794}.kic.k-log{color:#7A8794}
+.dchoices{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+#mods{max-width:600px!important}
+#top #mods button{padding-left:10px;padding-right:10px}
+.dchoices{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))!important;min-width:0!important}
+.dchoices .dchoice{min-width:0;white-space:normal;overflow-wrap:anywhere}
+.dchoices .dchoice b{white-space:normal}

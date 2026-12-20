@@ -265,7 +265,7 @@ ipcMain.handle('rd:versionCopy', (e, { path: f }) => {
   const p = RD.normalize(fs.readFileSync(f, 'utf8'));
   const m = /(\d{4})(\d{2})(\d{2})_(\d{2})(\d{2})/.exec(path.basename(f)); const when = m ? `${+m[3]}. ${+m[2]}. ${m[4]}:${m[5]}` : '';
   p.id = RD.rid('p'); p.title = `${p.title || 'Scenár'} (verzia ${when})`;
-  const to = path.join(uniqueDir(path.join(runDir(p.show), safeName(p.title) || 'Verzia')), RD.fileBase(p).replace(/_\d{8}_\d{4}$/, '') + '.rundown');
+  const to = path.join(uniqueDir(path.join(runDir(p.show), safeName(p.title) || 'Verzia')), RD.fileBase(p).replace(/(_W_\d{8}_\d{4})?_\d{8}_\d{4}$/, '') + '.rundown');
   fs.mkdirSync(path.dirname(to), { recursive: true }); writeAtomic(to, RD.serialize(p)); buildMenu();
   return { path: to, title: p.title };
 });
@@ -304,7 +304,7 @@ function syncPartners(file, text) {
 ipcMain.handle('rd:save', (e, { text, base, title }) => {
   const st = stOf(e); if (!st) return false;
   if (!st.file) {   // first save of a new scenario → Rundown Companion › 01 Rundown › <názov scenára>/
-    const short = String(base || 'Scenar').replace(/_\d{8}_\d{4}$/, '');
+    const short = String(base || 'Scenar').replace(/(_W_\d{8}_\d{4})?_\d{8}_\d{4}$/, '');
     const dir = uniqueDir(path.join(runDir(showOfText(text)), safeName(title) || 'Bez názvu')); fs.mkdirSync(dir, { recursive: true });
     st.file = path.join(dir, short + '.rundown');
     setRep(st.win, st.file); watch(st); addRecent(st.file);
@@ -1128,7 +1128,7 @@ function renameScenarioFolder(st, title) {
     const from = st.file, gone = goneOf([dir]);
     unwatch(st); fs.renameSync(dir, to); told(gone);
     let f = path.join(to, path.basename(from));
-    try { const base = RD.fileBase(RD.normalize(fs.readFileSync(f, 'utf8'))).replace(/_\d{8}_\d{4}$/, ''); if (base && base + '.rundown' !== path.basename(f)) { const nf = uniqueFile(to, base, '.rundown'); fs.renameSync(f, nf); try { fs.renameSync(f + '.bak', nf + '.bak'); } catch (_) {} f = nf; } } catch (_) {}
+    try { const base = RD.fileBase(RD.normalize(fs.readFileSync(f, 'utf8'))).replace(/(_W_\d{8}_\d{4})?_\d{8}_\d{4}$/, ''); if (base && base + '.rundown' !== path.basename(f)) { const nf = uniqueFile(to, base, '.rundown'); fs.renameSync(f, nf); try { fs.renameSync(f + '.bak', nf + '.bak'); } catch (_) {} f = nf; } } catch (_) {}
     st.file = f; st.lastWrite = Date.now(); watch(st); setRep(st.win, f); addRecent(f); if (shareSrv) shareSrv.moved(from, f);
     st.win.setTitle(path.basename(f, '.rundown') + ' — Rundown Companion'); buildMenu(); backupSoon();
   } catch (_) {}
@@ -1211,13 +1211,13 @@ function openFile(f) {
       const p = RD.normalize(fs.readFileSync(f, 'utf8'));
       const known = rundownFiles(projectsDir(), 0).find((q) => { try { return RD.normalize(fs.readFileSync(q, 'utf8')).id === p.id; } catch (_) { return false; } });
       if (known) { f = known; }
-      else { const out = path.join(uniqueDir(path.join(runDir(p.show || 'Bez relácie'), folderName(p.title, f))), RD.fileBase(p).replace(/_\d{8}_\d{4}$/, '') + '.rundown'); fs.mkdirSync(path.dirname(out), { recursive: true }); fs.writeFileSync(out, RD.serialize(p)); f = out; }
+      else { const out = path.join(uniqueDir(path.join(runDir(p.show || 'Bez relácie'), folderName(p.title, f))), RD.fileBase(p).replace(/(_W_\d{8}_\d{4})?_\d{8}_\d{4}$/, '') + '.rundown'); fs.mkdirSync(path.dirname(out), { recursive: true }); fs.writeFileSync(out, RD.serialize(p)); f = out; }
     } catch (e) { dialog.showErrorBox('Súbor sa nedá otvoriť', e.message); return; }
   }
   if (/\.txt$/i.test(f)) {                // text from Claude → new scenario
     try {
       const p = RD.fromText(fs.readFileSync(f, 'utf8')).project;
-      const out = path.join(uniqueDir(path.join(runDir(p.show), folderName(p.title, f))), RD.fileBase(p).replace(/_\d{8}_\d{4}$/, '') + '.rundown'); fs.mkdirSync(path.dirname(out), { recursive: true });
+      const out = path.join(uniqueDir(path.join(runDir(p.show), folderName(p.title, f))), RD.fileBase(p).replace(/(_W_\d{8}_\d{4})?_\d{8}_\d{4}$/, '') + '.rundown'); fs.mkdirSync(path.dirname(out), { recursive: true });
       fs.writeFileSync(out, RD.serialize(p)); f = out;
     } catch (e) { dialog.showErrorBox('Súbor sa nedá otvoriť', e.message); return; }
   } else {
@@ -1751,6 +1751,14 @@ function migrateKinds(dry) {
   return res;
 }
 ipcMain.handle('rd:migrateKinds', (e, { dry }) => migrateKinds(!!dry));
+ipcMain.handle('rd:openApp', async (e, { names }) => {
+  const { execFile } = require('child_process');
+  for (const n of (names || []).map(String).filter((x) => /^[\w .-]+$/.test(x))) {
+    const ok = await new Promise((res) => (process.platform === 'darwin' ? execFile('open', ['-a', n], (er) => res(!er)) : process.platform === 'win32' ? execFile('cmd', ['/c', 'start', '""', n], (er) => res(!er)) : res(false)));
+    if (ok) return true;
+  }
+  return false;
+});
 ipcMain.handle('rd:setWork', (e, { path: f, work }) => {
   const file = path.resolve(String(f || '')); if (!inProjects(file) || !/\.rundown$/i.test(file) || !fs.existsSync(file)) throw new Error('Dokument sa nenašiel.');
   for (const st of wins.values()) if (st.file && path.resolve(st.file) === file) throw new Error('Dokument je otvorený – značku WORK zmeníte v ňom.');
