@@ -50,6 +50,8 @@
   function norm(x) {
     x = x && typeof x === 'object' ? x : {};
     const p = { m: Number(x.m) || 0, title: S(x.title, 120), from: isoOk(x.from) || '', to: isoOk(x.to) || '', teams: [], prods: [], marks: [], school: [], rules: [], warnOff: [], dateDismiss: [], disp: { team: true, name: true, place: false, code: true, note: false, logo: false } };
+    // vopred vypočítané dni (pre Apple TV a iné čítačky bez pravidiel): [[dátum, id výroby, štítok]] a popisy dní (sviatok/prázdniny/obmedzenie)
+    p.cache = { e: x.cache && Array.isArray(x.cache.e) ? x.cache.e.slice(0, 6000).filter(Array.isArray).map((a) => [S(a[0], 10), S(a[1], 40), S(a[2], 20)]) : [], hd: x.cache && x.cache.hd && typeof x.cache.hd === 'object' ? Object.fromEntries(Object.entries(x.cache.hd).slice(0, 2000).map(([k, v]) => [S(k, 10), S(v, 120)])) : {} };
     p.links = Array.isArray(x.links) ? x.links.filter(Array.isArray).map((g) => [...new Set(g.map((k) => S(k, 60)).filter(Boolean))]).filter((g) => g.length > 1).slice(0, 200) : [];
     if (x.disp && typeof x.disp === 'object') for (const k of Object.keys(p.disp)) if (typeof x.disp[k] === 'boolean') p.disp[k] = x.disp[k];
     const ids = new Set(), uid = (v, pre) => { let i = S(v, 40) || rid(pre); while (ids.has(i)) i = rid(pre); ids.add(i); return i; };
@@ -386,6 +388,13 @@ td{border:1px solid #999;padding:0 2px;height:11.5px;white-space:nowrap;overflow
     return { merged: norm(out), changes, removed: changes.filter((c) => c.type === 'del').map((c) => c.prod) };
   }
 
-  root.RDPlan = { moveDays, compare, WD, MN, PALETTE, TEAM_COLORS, rid, iso, parse, addDays, addMonths, dow, fmt, publicHolidays, holidayName, defaultSchool, norm, blank, expand, warnings, move, labelOf, docsFor, fromDates, reminders, hasDoc, defaultTodo, html, xlsx, fromItems, teamOf, monthsOf, monthDays, index, textOn, tint };
+  // zapíše do harmonogramu vypočítané dni (čítačky ako Apple TV nepočítajú pravidlá, iba ich čítajú)
+  function bake(plan) {
+    const en = expand(plan).entries, by = index(en), hd = {};
+    for (const mo of monthsOf(plan, [])) for (const d of monthDays(plan, mo.y, mo.m, by, new Map())) { const t = [d.marks[0] && d.marks[0].text, d.holiday || (d.school[0] && d.school[0].name)].filter(Boolean).join(' · '); if (t) hd[d.date] = t; }
+    plan.cache = { e: en.map((e) => [e.date, e.prod, e.lbl]), hd }; return plan;
+  }
+
+  root.RDPlan = { bake, moveDays, compare, WD, MN, PALETTE, TEAM_COLORS, rid, iso, parse, addDays, addMonths, dow, fmt, publicHolidays, holidayName, defaultSchool, norm, blank, expand, warnings, move, labelOf, docsFor, fromDates, reminders, hasDoc, defaultTodo, html, xlsx, fromItems, teamOf, monthsOf, monthDays, index, textOn, tint };
   if (typeof module !== 'undefined' && module.exports) module.exports = root.RDPlan;
 })(typeof window !== 'undefined' ? window : globalThis);

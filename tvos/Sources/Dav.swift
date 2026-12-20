@@ -42,13 +42,14 @@ final class Dav {
         return URL(string: s)
     }
 
-    private func request(_ path: String, method: String, depth: String? = nil) async throws -> Data {
+    private func request(_ path: String, method: String, depth: String? = nil, range: String? = nil) async throws -> Data {
         guard let u = url(path) else { throw DavError.badURL }
         var r = URLRequest(url: u)
         r.httpMethod = method
         r.timeoutInterval = 60
         r.setValue(auth, forHTTPHeaderField: "Authorization")
         if let d = depth { r.setValue(d, forHTTPHeaderField: "Depth") }
+        if let g = range { r.setValue(g, forHTTPHeaderField: "Range") }
         if method == "PROPFIND" {
             r.setValue("application/xml", forHTTPHeaderField: "Content-Type")
             r.httpBody = Data("<?xml version=\"1.0\"?><d:propfind xmlns:d=\"DAV:\"><d:prop><d:resourcetype/></d:prop></d:propfind>".utf8)
@@ -82,6 +83,7 @@ final class Dav {
     }
 
     func get(_ path: String) async throws -> Data { try await request(path, method: "GET") }
+    func head(_ path: String, bytes: Int = 65536) async throws -> Data { try await request(path, method: "GET", range: "bytes=0-\(bytes - 1)") }
 }
 
 private final class PropParser: NSObject, XMLParserDelegate {

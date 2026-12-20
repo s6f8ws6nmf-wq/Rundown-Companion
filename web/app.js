@@ -6100,7 +6100,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
   // ---------- Preprodukcia: harmonogram výroby (kind 'plan', RDPlan v plan.js) ----------
   let planScroll = null, planScrollDoc = '', planMonths = new Set(), planSel = new Set(), planOffered = '', planTab = 'cal', planOthers = [], planBox = null, planSelProd = '';
   const PL = () => (doc.plan || (doc.plan = RDPlan.blank(doc.title)));
-  const planSave = () => { PL().m = Date.now(); commit(doc, { side: false }); };
+  const planSave = () => { const P = PL(); P.m = Date.now(); try { RDPlan.bake(P); } catch (_) {} commit(doc, { side: false }); };
   const planOverKeys = () => { try { return JSON.parse(localStorage.getItem('rd.planOver') || '[]'); } catch (_) { return []; } };
   async function planLoadOthers() {       // prekryté harmonogramy z iných knižníc (čítajú sa zo súborov, nič sa v nich nemení)
     const keys = planOverKeys(); planOthers = [];

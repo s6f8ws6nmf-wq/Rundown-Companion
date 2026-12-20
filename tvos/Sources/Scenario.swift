@@ -26,6 +26,9 @@ struct Line: Identifiable {
     let people: String
     let kind: String          // scene | other
     let image: UIImage?
+    var props = ""            // rekvizity
+    var pp = ""               // product placement
+    var note = ""             // produkčná poznámka
 }
 
 struct DayData: Identifiable {
@@ -77,13 +80,16 @@ func parseScenario(_ data: Data) -> Scenario? {
                 let t = plain(f["text"] as? String ?? "")
                 if !t.isEmpty { parts.append((f["label"] as? String ?? "") + ": " + t) }
             }
-            if let t = b["note"] as? String, !plain(t).isEmpty { parts.append("Poznámka: " + plain(t)) }
+            let noteTxt = plain(b["note"] as? String ?? ""), propsTxt = plain(b["props"] as? String ?? ""), ppTxt = plain(b["pp"] as? String ?? "")
+            if !noteTxt.isEmpty { parts.append("Poznámka: " + noteTxt) }
+            if !propsTxt.isEmpty { parts.append("Rekvizity: " + propsTxt) }
+            if !ppTxt.isEmpty { parts.append("PP: " + ppTxt) }
             if let t = b["notes"] as? String, !plain(t).isEmpty { parts.append(plain(t)) }
             let who = ((b["people"] as? [String]) ?? []).compactMap { names[$0] }.filter { !$0.isEmpty }.joined(separator: ", ")
             var img: UIImage?
             if let m = (b["media"] as? [[String: Any]])?.first { img = imageFrom(dataURL: m["thumb"] as? String) }
             if head.isEmpty && parts.isEmpty { continue }
-            lines.append(Line(head: head, body: parts.joined(separator: "\n"), people: who, kind: type, image: img))
+            lines.append(Line(head: head, body: parts.joined(separator: "\n"), people: who, kind: type, image: img, props: propsTxt, pp: ppTxt, note: noteTxt))
         }
         let label = d["label"] as? String ?? "DEŇ"
         let t = d["title"] as? String ?? ""
@@ -93,37 +99,117 @@ func parseScenario(_ data: Data) -> Scenario? {
     return sc
 }
 
-struct ScenarioView: View {
+struct ScenarioLoader: View {
     let dav: Dav
-    let folder: DavItem
+    let doc: DocInfo
     var body: some View {
-        Loading(load: { () async throws -> ([DavItem], [DavItem], Scenario?) in
-            let items = try await dav.list(folder.path)
-            let exp = items.first { $0.isDir && $0.name == "EXPORT" }
-            let pdfs = exp != nil ? try await dav.list(exp!.path).filter { $0.name.lowercased().hasSuffix(".pdf") } : []
-            var sc: Scenario?
-            if let f = items.first(where: { $0.name.lowercased().hasSuffix(".rundown") }) { sc = parseScenario(try await dav.get(f.path)) }
-            return (items, pdfs, sc)
-        }) { (_, pdfs, sc) in
-            List {
-                if !pdfs.isEmpty {
-                    Section("Dokumenty (PDF)") {
-                        ForEach(pdfs) { f in NavigationLink(f.name.replacingOccurrences(of: ".pdf", with: "")) { PDFReader(dav: dav, file: f) } }
-                    }
-                }
-                if let s = sc {
-                    Section("Scenár") {
-                        ForEach(s.days) { d in NavigationLink(d.title) { DayView(day: d) } }
-                    }
-                    if !s.people.isEmpty {
-                        Section("Postavy") { NavigationLink("Postavy (\(s.people.count))") { PeopleView(people: s.people) } }
-                    }
-                } else if pdfs.isEmpty {
-                    Text("V priečinku nie je scenár ani PDF.")
-                }
+        Loading(load: { () async throws -> Scenario in
+            guard let f = doc.file, let sc = parseScenario(try await dav.get(f.path)) else { throw DavError.parse }
+            return sc
+        }) { sc in ScenarioSplit(sc: sc, title: doc.title) }
+    }
+}
+
+enum ScenSel: Hashable { case intro, people, lists, day(Int) }
+
+/// Scenár s bočným panelom: úvod, dni, postavy, výpisy a produkčné poznámky.
+struct ScenarioSplit: View {
+    let sc: Scenario
+    let title: String
+    @State private var sel: ScenSel = .day(0)
+
+    func row(_ text: String, _ icon: String, _ v: ScenSel) -> some View {
+        Button { sel = v } label: {
+            HStack {
+                Image(systemName: icon)
+                Text(text).lineLimit(2)
+                Spacer(minLength: 0)
+                if sel == v { Image(systemName: "checkmark").foregroundColor(.accentColor) }
             }
         }
-        .navigationTitle(folder.name)
+    }
+
+    var body: some View {
+        NavigationSplitView {
+            List {
+                Section(title) {
+                    if !sc.header.isEmpty { row("Úvod", "doc.text", .intro) }
+                    ForEach(Array(sc.days.enumerated()), id: \.offset) { i, d in row(d.title, "film", .day(i)) }
+                }
+                Section("Produkcia") {
+                    if !sc.people.isEmpty { row("Postavy (\(sc.people.count))", "person.2", .people) }
+                    row("Výpisy a poznámky", "list.bullet.clipboard", .lists)
+                }
+            }
+        } detail: {
+            switch sel {
+            case .intro: IntroView(rows: sc.header)
+            case .people: PeopleView(people: sc.people)
+            case .lists: ListsView(sc: sc)
+            case .day(let i): if i < sc.days.count { DayView(day: sc.days[i]) } else { Text("Scenár nemá dni.") }
+            }
+        }
+    }
+}
+
+struct IntroView: View {
+    let rows: [(String, String)]
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                ForEach(Array(rows.enumerated()), id: \.offset) { _, r in
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(r.0).font(.callout).foregroundColor(.secondary)
+                        Text(r.1).font(.title3)
+                    }
+                    .padding(20).frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Color.gray.opacity(0.15)).cornerRadius(16)
+                    .focusable()
+                }
+            }
+            .padding(40)
+        }
+        .navigationTitle("Úvod")
+    }
+}
+
+struct ListEntry: Identifiable {
+    let id = UUID()
+    let text: String
+    let where_: String
+}
+
+/// Rekvizity, product placement a poznámky scén – zo všetkých dní.
+struct ListsView: View {
+    let sc: Scenario
+    func entries(_ pick: (Line) -> String) -> [ListEntry] {
+        var out: [ListEntry] = []
+        for d in sc.days {
+            for l in d.lines {
+                let t = pick(l)
+                if t.isEmpty { continue }
+                out.append(ListEntry(text: t, where_: d.title + (l.head.isEmpty ? "" : " · " + l.head)))
+            }
+        }
+        return out
+    }
+    var body: some View {
+        let props = entries { $0.props }, pp = entries { $0.pp }, notes = entries { $0.note }
+        List {
+            if props.isEmpty && pp.isEmpty && notes.isEmpty { Text("Scenár nemá rekvizity, PP ani poznámky.").foregroundColor(.secondary) }
+            if !props.isEmpty { Section("Rekvizity") { ForEach(props) { e in item(e) } } }
+            if !pp.isEmpty { Section("Product placement (PP)") { ForEach(pp) { e in item(e) } } }
+            if !notes.isEmpty { Section("Produkčné poznámky") { ForEach(notes) { e in item(e) } } }
+        }
+        .navigationTitle("Výpisy a poznámky")
+    }
+    func item(_ e: ListEntry) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(e.text).font(.body)
+            Text(e.where_).font(.callout).foregroundColor(.secondary)
+        }
+        .padding(.vertical, 6)
+        .focusable()
     }
 }
 

@@ -6,7 +6,7 @@ struct RundownTVApp: App {
     var body: some Scene {
         WindowGroup {
             if let dav = store.dav {
-                NavigationStack { LibrariesView(dav: dav) }
+                RootView(dav: dav)
                     .environmentObject(store)
             } else {
                 LoginView().environmentObject(store)
@@ -119,53 +119,5 @@ struct Loading<T, Content: View>: View {
         .task {
             do { value = try await load() } catch { err = error.localizedDescription }
         }
-    }
-}
-
-struct LibrariesView: View {
-    let dav: Dav
-    @EnvironmentObject var store: Store
-    var body: some View {
-        Loading(load: { try await dav.list(dav.root + "/01 LIBRARY").filter { $0.isDir } }) { libs in
-            List {
-                ForEach(libs) { l in
-                    NavigationLink(l.name) { LibraryView(dav: dav, lib: l) }
-                }
-                Button("Odhlásiť") { store.logout() }
-            }
-        }
-        .navigationTitle("Knižnice")
-    }
-}
-
-struct LibraryView: View {
-    let dav: Dav
-    let lib: DavItem
-    var body: some View {
-        Loading(load: { try await dav.list(lib.path) }) { items in
-            let scen = items.filter { $0.isDir && $0.name != "ARCHIVE" && $0.name != "CASTING" }
-            let arc = items.first { $0.isDir && $0.name == "ARCHIVE" }
-            let cast = items.first { $0.isDir && $0.name == "CASTING" }
-            List {
-                Section("Scenáre") {
-                    ForEach(scen) { s in NavigationLink(s.name) { ScenarioView(dav: dav, folder: s) } }
-                }
-                if let c = cast {
-                    Section("Prezentácie") {
-                        Loading(load: { try await dav.list(c.path).filter { $0.name.lowercased().hasSuffix(".pdf") } }) { pdfs in
-                            ForEach(pdfs) { f in NavigationLink(f.name) { PDFReader(dav: dav, file: f) } }
-                        }
-                    }
-                }
-                if let a = arc {
-                    Section("Archív") {
-                        Loading(load: { try await dav.list(a.path).filter { $0.isDir } }) { old in
-                            ForEach(old) { s in NavigationLink(s.name) { ScenarioView(dav: dav, folder: s) } }
-                        }
-                    }
-                }
-            }
-        }
-        .navigationTitle(lib.name)
     }
 }
