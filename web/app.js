@@ -3332,11 +3332,11 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       h('button', { class: 'grip', title: 'Potiahnite a presuňte (alebo šípky)', onpointerdown: (e) => startDrag(e, d, b) }, ico('grip')),
       h('button', { title: 'Vyššie', onclick: () => move(-1) }, ico('up')),
       h('button', { title: 'Nižšie', onclick: () => move(1) }, ico('down')),
+      h('button', { title: 'Verzie a zmeny', onclick: () => openVersions({ id: doc.id, title: doc.title, mtime: doc.m, current: true }) }, ico('clock')),
       h('button', { title: 'Ďalšie', onclick: (e) => menu(e, [
         { label: 'Duplikovať', fn: () => { const c = RD.normalize({ days: [{ blocks: [JSON.parse(JSON.stringify(b))] }] }).days[0].blocks[0]; c.id = RD.rid('b'); delete c.log; d.blocks.splice(i() + 1, 0, c); commit(c); renderMain(); } },
         { label: 'Presunúť do iného dňa…', fn: () => moveToDay(d, b) },
         { label: 'Kopírovať deň pre Clauda', fn: () => openClaude(d.id) },
-        { label: 'Verzie a zmeny…', fn: () => openVersions({ id: doc.id, title: doc.title, mtime: doc.m, current: true }) },
       ]) }, ico('more')),
       h('button', { title: 'Vymazať', class: 'dng', onclick: () => {
         const k = i(); const copy = JSON.stringify(b); d.blocks.splice(k, 1); (doc.gone = doc.gone || {})[b.id] = Date.now(); commit(null); renderMain();
