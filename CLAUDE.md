@@ -421,3 +421,4 @@ macOS 11.7 Big Sur → Electron 32.3.3. iPhone/iPad iOS 16+, sideload cez Sidelo
 - 1.5.82 (úprava): všetky karty v riadku majú rovnakú šírku (bunky vždy padding 0 7px), spoj prepojených kariet = kruhový článok v medzere (`.pr-cell.jr .proj-card::after`), nie zrezané okraje.
 - 1.5.82 (úprava): WORK karta – gradient, rámik, pruh a farba názvu podľa modulu dokumentu (`kc-pres/scen/dispo/log`, premenné --kc/--kcs); tlačidlo WORK ostáva akcentové.
 - 1.5.82 (úprava): puzzle spoje sú späť (zúbkované okraje), rovnaké šírky kariet – prepojená prezentácia/dispozícia sa posunie o 14 px ku scenáru (`.pr-cell.k-pres.jr`, `.k-dispo.jl` translateX); tlačidlo WORK na karte má farbu modulu (--kc).
+- 1.5.82 (úprava): karty v jednom riadku majú rovnakú VÝŠKU (`.pr-cell` flex, karta flex:1), puzzle spoje s polmesiačikom ostali pôvodné (kruhové články aj posun o 14 px zrušené).

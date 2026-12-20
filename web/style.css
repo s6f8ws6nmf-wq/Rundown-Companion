@@ -1372,16 +1372,16 @@ body.ios #mods{display:none!important}
 
 /* 1.5.81 LOG = štítok na karte scenára (bez 4. stĺpca) */
 .pr-row .proj-card{position:relative}
-.pc-logchip{flex:none;background:rgba(18,169,160,.12)!important;border-color:#12A9A0!important;color:#0E8A82!important;font-size:11px;height:18px;line-height:1;padding:0 8px;margin:-3px 0}
+.pc-logchip{flex:none;background:rgba(18,169,160,.12)!important;border-color:#12A9A0!important;color:#0E8A82!important;font-size:11px;height:16px;line-height:14px;font-size:10px;padding:0 7px;margin:0}
 .pc-logchip:hover{background:#12A9A0!important;color:#fff!important}
 
 .pc-meta{display:flex;align-items:center;gap:8px;min-width:0}.pc-meta small{flex:1 1 auto;min-width:0}
 
-/* 1.5.82 rovnaké šírky kariet v riadku: bunky majú vždy rovnaký padding, prepojená prezentácia a dispozícia sa o 14 px posunú ku scenáru (puzzle spoj ostáva) */
-.pr-cell.jl,.pr-cell.jr{padding:0 7px!important}
-.pr-cell.k-pres.jr .proj-card{transform:translateX(14px)}
-.pr-cell.k-dispo.jl .proj-card{transform:translateX(-14px)}
-.pr-cell.k-scen.jl .proj-card::before,.pr-cell.k-scen.jr .proj-card::after{z-index:4}
+/* 1.5.82 rovnaká VÝŠKA kariet v riadku (puzzle spoje s polmesiačikom ostávajú pôvodné) */
+.pr-rows .pr-row{align-items:stretch!important}
+.pr-row .pr-cell{display:flex;flex-direction:column}
+.pr-row .pr-cell>.proj-card{flex:1 0 auto!important;height:auto}
+.pr-row .pr-cell>.proj-card .pc-acts{margin-top:auto}
 
 /* 1.5.82 WORK: farba panela a názvu podľa modulu dokumentu */
 .proj-card.kc-pres{--kc:#E0793F;--kcs:rgba(224,121,63,.16)}
