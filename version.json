@@ -1,10 +1,10 @@
 {
-  "version": "1.5.78",
-  "notes": "Prehliadač knižníc: akcie na kartách (presunúť, verzie, archivovať, vymazať), dlhé názvy skrátené na jeden riadok, tlačidlo knižníc hore iba prepína knižnice, pole hľadania bez slova scenár.",
+  "version": "1.5.79",
+  "notes": "Prepojené dokumenty (zmeny a názvy sa prenášajú medzi scenárom, prezentáciou a dispozíciou, s verziami), značka WORK (rozpracované hore, zoznam Rozpracované, W_RRRRMMDD_HHMM v exportoch), stĺpec LOG, archív s prepojeniami, modul Logger (prepojenie s Timecode Loggerom), moduly sa dajú vypínať (Nastavenia › Všeobecné), Dispozície červená, Logger azúrovozelená.",
   "ios": {
-    "version": "1.5.78",
-    "build": 192,
+    "version": "1.5.79",
+    "build": 193,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Prehliadač knižníc: akcie na kartách (presunúť, verzie, archivovať, vymazať), dlhé názvy skrátené na jeden riadok, tlačidlo knižníc hore iba prepína knižnice, pole hľadania bez slova scenár."
+    "notes": "Prepojené dokumenty (zmeny a názvy sa prenášajú medzi scenárom, prezentáciou a dispozíciou, s verziami), značka WORK (rozpracované hore, zoznam Rozpracované, W_RRRRMMDD_HHMM v exportoch), stĺpec LOG, archív s prepojeniami, modul Logger (prepojenie s Timecode Loggerom), moduly sa dajú vypínať (Nastavenia › Všeobecné), Dispozície červená, Logger azúrovozelená."
   }
 }

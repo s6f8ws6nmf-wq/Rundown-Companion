@@ -1751,6 +1751,13 @@ function migrateKinds(dry) {
   return res;
 }
 ipcMain.handle('rd:migrateKinds', (e, { dry }) => migrateKinds(!!dry));
+ipcMain.handle('rd:loggerInstalled', () => {
+  if (process.env.RDC_LOGGER) return process.env.RDC_LOGGER === '1';
+  const names = ['Timecode Logger', 'TC Logger'], os = require('os'), dirs = [];
+  if (process.platform === 'darwin') { for (const n of names) { dirs.push(`/Applications/${n}.app`, path.join(os.homedir(), 'Applications', n + '.app')); } }
+  else if (process.platform === 'win32') { for (const n of names) for (const b of [process.env.LOCALAPPDATA && path.join(process.env.LOCALAPPDATA, 'Programs'), process.env.ProgramFiles, process.env['ProgramFiles(x86)']]) if (b) dirs.push(path.join(b, n)); }
+  return dirs.some((d) => { try { return fs.existsSync(d); } catch (_) { return false; } });
+});
 ipcMain.handle('rd:openApp', async (e, { names }) => {
   const { execFile } = require('child_process');
   for (const n of (names || []).map(String).filter((x) => /^[\w .-]+$/.test(x))) {
