@@ -6381,7 +6381,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     clearTimeout(saveT); if (dirty) await save();
     try {
       const r = await Host.openHere({ path: it.path });
-      if (r && r.text) { start(r); toast('Otvorené: ' + (it.title || it.name)); }
+      if (r && r.text) { start(r); const lb = String(doc.show || '').normalize('NFC').trim(); if (lb) { try { localStorage.setItem('rd.lib', lb); localStorage.setItem('rd.show', lb); } catch (_) {} drawLibSw(); } toast('Otvorené: ' + (it.title || it.name)); }
     } catch (e) { toast(e.message); }
   }
   // „+ Nová dispozícia“: tri cesty – z otvoreného scenára, vlastná (prázdny scenár iba na dispozície), alebo skopírovaná z iného scenára
