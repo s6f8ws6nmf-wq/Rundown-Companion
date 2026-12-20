@@ -163,6 +163,7 @@
     while (y < b.getFullYear() || (y === b.getFullYear() && m <= b.getMonth())) { out.push({ y, m }); m++; if (m > 11) { m = 0; y++; } if (out.length > 60) break; }
     return out;
   }
+  const tint = (hex, a) => { const m = /^#?([0-9a-f]{6})$/i.exec(hex || ''); if (!m) return '#eeeeee'; const n = parseInt(m[1], 16), f = (v) => Math.round(v * a + 255 * (1 - a)).toString(16).padStart(2, '0'); return '#' + f(n >> 16) + f((n >> 8) & 255) + f(n & 255); };
   const textOn = (hex) => { const m = /^#?([0-9a-f]{6})$/i.exec(hex || ''); if (!m) return '#111'; const n = parseInt(m[1], 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255; return (r * 299 + g * 587 + b * 114) / 1000 < 140 ? '#fff' : '#111'; };
   // jeden mesiac: [{date, wd, entries[], holiday, school[], marks[]}]
   function monthDays(plan, y, m, byDate, others) {
@@ -182,17 +183,19 @@
     for (let i = 0; i < months.length; i += per) bands.push(months.slice(i, i + per));
     const tname = (e) => (plan.teams.find((t) => t.id === e.team) || {}).name || e.team || '';
     const cellRow = (d) => {
-      const e = d.entries[0], bg = e ? e.color : d.holiday ? '#9BF08B' : d.wd === 0 ? '#BFBFBF' : d.wd === 6 ? '#D9D9D9' : '', fg = bg ? textOn(bg) : '#111';
-      const mk = d.marks[0], sc = d.school.length;
-      const left = `<td class="wd" style="${mk ? `background:${mk.color};color:${textOn(mk.color)}` : sc ? 'background:#FF7A00;color:#fff' : d.holiday ? 'background:#9BF08B' : d.wd === 0 ? 'background:#BFBFBF' : d.wd === 6 ? 'background:#D9D9D9' : ''}">${WD[d.wd]}</td>`;
-      const dt = `<td class="dt" style="${d.holiday ? 'background:#9BF08B' : d.wd === 0 ? 'background:#BFBFBF' : d.wd === 6 ? 'background:#D9D9D9' : ''}">${fmt(d.date)}</td>`;
+      const e = d.entries[0], mk = d.marks[0], sc = d.school.length;
+      const base = mk ? tint(mk.color, 0.45) : d.holiday ? '#9BF08B' : sc ? '#FFB366' : d.wd === 0 ? '#BFBFBF' : d.wd === 6 ? '#D9D9D9' : '';
+      const bg = e ? e.color : base, fg = bg ? textOn(bg) : '#111', st = base ? `background:${base}` : '';
+      const tag = d.holiday ? d.holiday : sc ? d.school[0].name : '';
+      const left = `<td class="wd" style="${mk ? `background:${mk.color};color:${textOn(mk.color)};font-weight:700` : st}">${WD[d.wd]}</td>`;
+      const dt = `<td class="dt" style="${st}">${fmt(d.date)}</td>`;
       const extra = d.other.length ? ` <i class="ov">${esc(d.other.map((x) => (x.tname ? x.tname + ' · ' : '') + (x.lib ? x.lib + ': ' : '') + (x.name || x.code)).join(' | '))}</i>` : '';
       const body = e ? `<td class="tm" style="background:${e.color};color:${fg}">${esc(tname(e))}</td><td class="nm" style="background:${e.color};color:${fg}">${esc(e.name)}${extra}</td><td class="cd" style="background:${e.color};color:${fg}">${esc(e.code)}</td>`
-        : `<td class="tm"></td><td class="nm">${mk ? `<span style="color:${mk.color}">${esc(mk.text)}</span>` : ''}${extra}</td><td class="cd"></td>`;
+        : `<td class="tm" style="${st}"></td><td class="nm" style="${st}">${mk ? `<span style="color:${mk.color};font-weight:700">${esc(mk.text)}</span> ` : ''}${tag ? `<span style="font-style:italic">${esc(tag)}</span>` : ''}${extra}</td><td class="cd" style="${st}"></td>`;
       return `<tr>${left}${dt}${body}</tr>`;
     };
     const tbl = (mo) => `<table class="mo"><thead><tr><th colspan="5">${MN[mo.m]} ${mo.y}</th></tr></thead><tbody>${monthDays(plan, mo.y, mo.m, by, oth).map(cellRow).join('')}</tbody></table>`;
-    const legend = [['#D9D9D9', 'Soboty'], ['#BFBFBF', 'Nedele'], ['#FF7A00', 'Prázdniny'], ['#9BF08B', 'Štátne sviatky'], ...plan.marks.filter((m, i, a) => a.findIndex((x) => x.text === m.text && x.color === m.color) === i).map((m) => [m.color, m.text]),
+    const legend = [['#D9D9D9', 'Soboty'], ['#BFBFBF', 'Nedele'], ['#FFB366', 'Školské prázdniny'], ['#9BF08B', 'Štátne sviatky'], ...plan.marks.filter((m, i, a) => a.findIndex((x) => x.text === m.text && x.color === m.color) === i).map((m) => [m.color, m.text]),
       ...plan.teams.map((t) => [t.color, 'Tím ' + t.name])].map((l) => `<span class="lg"><b style="background:${l[0]}"></b>${esc(l[1])}</span>`).join('');
     return `<!doctype html><html><head><meta charset="utf-8"><style>
 @page{size:A3 landscape;margin:8mm}*{box-sizing:border-box}body{font:7pt Arial,Helvetica,sans-serif;color:#111;margin:0}
@@ -219,12 +222,12 @@ td{border:1px solid #999;padding:0 2px;height:11.5px;white-space:nowrap;overflow
       put(3, c0, `${MN[mo.m]} ${mo.y}`, xfId(0, true, 'center'));
       for (let k = 1; k < W; k++) put(3, c0 + k, '', xfId(0, true, 'center'));
       monthDays(plan, mo.y, mo.m, by).forEach((d, j) => {
-        const r = 4 + j, e = d.entries[0], base = d.holiday ? '9BF08B' : d.wd === 0 ? 'BFBFBF' : d.wd === 6 ? 'D9D9D9' : '', f = fillId(e ? e.color : base), fb = fillId(base);
+        const r = 4 + j, e = d.entries[0], base = d.marks[0] ? tint(d.marks[0].color, 0.45).slice(1).toUpperCase() : d.holiday ? '9BF08B' : d.school.length ? 'FFB366' : d.wd === 0 ? 'BFBFBF' : d.wd === 6 ? 'D9D9D9' : '', f = fillId(e ? e.color : base), fb = fillId(base);
         const fgWhite = e ? textOn(e.color) === '#fff' : false;
-        put(r, c0, WD[d.wd], xfId(d.marks[0] ? fillId(d.marks[0].color) : d.school.length ? fillId('FF7A00') : fb, false, 'left'));
+        put(r, c0, WD[d.wd], xfId(d.marks[0] ? fillId(d.marks[0].color) : fb, false, 'left'));
         put(r, c0 + 1, fmt(d.date), xfId(fb, false, 'left'));
         put(r, c0 + 2, e ? ((plan.teams.find((t) => t.id === e.team) || {}).name || e.team || '') : '', xfId(f, true, 'left', fgWhite));
-        put(r, c0 + 3, e ? e.name : (d.marks[0] ? d.marks[0].text : ''), xfId(f, false, 'left', fgWhite));
+        put(r, c0 + 3, e ? e.name : [d.marks[0] && d.marks[0].text, d.holiday || (d.school[0] && d.school[0].name)].filter(Boolean).join(' · '), xfId(f, false, 'left', fgWhite));
         put(r, c0 + 4, e ? e.code : '', xfId(f, true, 'right', fgWhite));
         if (r > maxRow) maxRow = r;
       });
@@ -287,6 +290,6 @@ td{border:1px solid #999;padding:0 2px;height:11.5px;white-space:nowrap;overflow
     return norm(out);
   }
 
-  root.RDPlan = { WD, MN, PALETTE, TEAM_COLORS, rid, iso, parse, addDays, addMonths, dow, fmt, publicHolidays, holidayName, defaultSchool, norm, blank, expand, warnings, move, html, xlsx, fromItems, teamOf, monthsOf, monthDays, index, textOn };
+  root.RDPlan = { WD, MN, PALETTE, TEAM_COLORS, rid, iso, parse, addDays, addMonths, dow, fmt, publicHolidays, holidayName, defaultSchool, norm, blank, expand, warnings, move, html, xlsx, fromItems, teamOf, monthsOf, monthDays, index, textOn, tint };
   if (typeof module !== 'undefined' && module.exports) module.exports = root.RDPlan;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -6165,9 +6165,9 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       const t = h('div', { class: 'pl-mo' }, h('h4', {}, `${RDPlan.MN[mo.m]} ${mo.y}`));
       for (const d of RDPlan.monthDays(P, mo.y, mo.m, by, oth)) {
         const e = d.entries[0], mk = d.marks[0];
-        const row = h('div', { class: 'pl-d' + (d.wd === 6 ? ' sat' : d.wd === 0 ? ' sun' : '') + (d.holiday ? ' hol' : '') + (d.school.length ? ' sch' : ''), 'data-date': d.date, title: [d.holiday, ...d.school.map((x) => x.name), mk && mk.text].filter(Boolean).join(' · ') },
+        const row = h('div', { class: 'pl-d' + (d.wd === 6 ? ' sat' : d.wd === 0 ? ' sun' : '') + (d.holiday ? ' hol' : '') + (d.school.length ? ' sch' : ''), 'data-date': d.date, style: mk ? `background:${RDPlan.tint(mk.color, 0.45)} !important;box-shadow:inset 5px 0 0 ${mk.color}` : '', title: [d.holiday, ...d.school.map((x) => x.name), mk && mk.text].filter(Boolean).join(' · ') },
           h('span', { class: 'wd' }, RDPlan.WD[d.wd].slice(0, 2)), h('span', { class: 'dt' }, d.date.slice(8) + '.' + d.date.slice(5, 7) + '.'));
-        if (mk) row.append(h('i', { class: 'mk', style: `background:${mk.color}`, title: mk.text }));
+        if (!d.entries.length && (mk || d.holiday || d.school.length)) row.append(h('em', { class: 'tag' }, [mk && mk.text, d.holiday || (d.school[0] && d.school[0].name)].filter(Boolean).join(' · ')));
         for (const x of d.entries) {
           const chip = h('b', { class: 'ent', draggable: 'true', style: `background:${x.color};color:${RDPlan.textOn(x.color)}`, title: `${x.name}${x.place ? ' – ' + x.place : ''}\nPresun ťahaním (celá výroba); s Alt iba tento deň (ak je odomknutá)` }, h('u', {}, tname(x)), h('span', { class: 'n' }, x.name || ''), h('s', {}, x.code));
           chip.addEventListener('dragstart', (ev) => { drag = { prod: x.prod, lbl: x.lbl }; try { ev.dataTransfer.setData('text/plain', x.prod); ev.dataTransfer.effectAllowed = 'move'; } catch (_) {} });
