@@ -6349,12 +6349,18 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
           h('button', { onclick: closeDialog }, 'Zrušiť'))));
       icons($('dlgBody'));
     };
+    const openLogs = (logs) => {
+      if (logs.length === 1) { openScenario(logs[0]); return; }
+      dialog('Logy z výroby', h('div', {}, h('div', { class: 'mv-libs' }, logs.map((x) => h('button', { onclick: () => { closeDialog(); openScenario(x); } }, ico('list', x.title || x.name)))), h('div', { class: 'btns' }, h('button', { onclick: closeDialog }, 'Zrušiť'))));
+      icons($('dlgBody'));
+    };
     const toggleCardWork = async (it) => { try { if (it.current) toggleWork(); else await Host.setWork({ path: it.path, work: !it.work }); } catch (e) { toast(e.message); } setTimeout(load, it.current ? 300 : 0); };
-    const cardOf = (it, l, arc) => (h('div', { class: 'proj-card' + (it.current ? ' cur' : '') + (it.work ? ' work' : '') + (sel.has(it.path) ? ' picked' : ''), onclick: () => openScenario(it),
+    const cardOf = (it, l, arc, logs) => (h('div', { class: 'proj-card' + (it.current ? ' cur' : '') + (it.work ? ' work' : '') + (sel.has(it.path) ? ' picked' : ''), onclick: () => openScenario(it),
         draggable: !arc && (Host.scenarioSetShow || Host.setLink) ? 'true' : null, ondragstart: (e) => { dragIt = it; e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', it.title || it.name); } catch (_) {} }, ondragend: () => { dragIt = null; } },
         it.path && !arc ? h('input', { type: 'checkbox', class: 'pc-chk', title: 'Označiť – potom naraz vymazať, presunúť alebo archivovať', checked: sel.has(it.path), onclick: (e) => e.stopPropagation(), onchange: (e) => { if (e.target.checked) sel.set(it.path, it); else sel.delete(it.path); drawFiles(); } }) : '',
         h('div', { class: 'pc-ep' }, it.id ? epCodeChip(it, it.ep || '', () => drawFiles(), 'pc') : (it.ep || '')),
         h('div', { class: 'pc-t' }, h('b', {}, kindIc(it.kind || 'scen'), listTitle(it) || it.title || it.name, it.work ? h('span', { class: 'wtag' }, ' ' + workTag(it)) : null), h('small', {}, `${it.days} dní · ${it.scenes} scén · ${new Date(it.mtime).toLocaleDateString('sk-SK')}${it.logs ? ' · logy z výroby' : ''}`), it.path && Host.libReveal ? h('span', { class: 'pc-path', title: it.path }, it.path) : null),
+        logs && logs.length ? h('button', { class: 'workchip pc-logchip', title: logs.length > 1 ? 'Logy z výroby – ' + logs.length + ' dokumentov' : 'Otvoriť scenár s logmi z výroby', onclick: (e) => { e.stopPropagation(); openLogs(logs); } }, 'LOG') : null,
         h('div', { class: 'pc-acts' },
         it.path && Host.libReveal ? h('button', { class: 'ib pc-arc', title: 'Ukázať súbor na disku – tam ho môžete upraviť alebo zmazať', onclick: (e) => { e.stopPropagation(); Host.libReveal({ path: it.path }); } }, ico('folder')) : '',
         it.current ? h('span', { class: 'arc-log', style: 'background:var(--acc)' }, 'otvorený') : h('button', { class: 'pc-open', onclick: (e) => { e.stopPropagation(); openScenario(it); } }, 'Otvoriť'),
@@ -6406,10 +6412,10 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       const linkedRows = (items, lib, arc) => {
         const P = items.filter(sections[0][2]), S = items.filter(sections[1][2]), D = items.filter(sections[2][2]), G = items.filter((x) => x.kind === 'log');
         const sP = modOn('cast'), sD = modOn('prod'), sG = modOn('log');
-        const cell = (list, k, jl, jr) => h('div', { class: 'pr-cell k-' + k + (jl ? ' jl' : '') + (jr ? ' jr' : '') }, list.length ? list.map((it) => cardOf(it, lib, arc)) : h('div', { class: 'pr-none' }, '—'));
+        const cell = (list, k, jl, jr, logs) => h('div', { class: 'pr-cell k-' + k + (jl ? ' jl' : '') + (jr ? ' jr' : '') }, list.length ? list.map((it) => cardOf(it, lib, arc, logs)) : h('div', { class: 'pr-none' }, '—'));
         const hd = (k, t, n, mk) => h('div', { class: 'proj-sec' }, h('h4', {}, kindIc(k), t, h('small', {}, String(n))), !arc && mk ? h('button', { class: 'ib', title: 'Nový', onclick: mk }, ico('plus')) : null);
-        const colsN = 1 + (sP ? 1 : 0) + (sD ? 1 : 0) + (sG ? 1 : 0), rst = `--cols:repeat(${colsN},minmax(0,1fr));width:${colsN > 3 ? colsN * 100 / 3 + '%' : '100%'};min-width:${colsN * 300}px`;
-        const head = h('div', { class: 'pr-row pr-head', style: rst }, sP ? hd('pres', 'PREZENTÁCIE', P.length, sections[0][3]) : null, hd('scen', 'SCENÁRE', S.length, sections[1][3]), sD ? hd('dispo', 'DISPOZÍCIE', D.length, sections[2][3]) : null, sG ? hd('log', 'LOG', G.length, () => go('logger')) : null);
+        const colsN = 1 + (sP ? 1 : 0) + (sD ? 1 : 0), rst = `--cols:repeat(${colsN},minmax(0,1fr));width:${colsN > 3 ? colsN * 100 / 3 + '%' : '100%'};min-width:${colsN * 300}px`;
+        const head = h('div', { class: 'pr-row pr-head', style: rst }, sP ? hd('pres', 'PREZENTÁCIE', P.length, sections[0][3]) : null, hd('scen', 'SCENÁRE', S.length, sections[1][3]), sD ? hd('dispo', 'DISPOZÍCIE', D.length, sections[2][3]) : null);
         const relink = async (it, sc) => { try { await Host.setLink({ path: it.path, link: sc ? { id: sc.id, title: sc.title || sc.name } : null }); toast(sc ? `„${it.title || it.name}“ je prepojené so scenárom „${sc.title || sc.name}“.` : 'Prepojenie zrušené.'); } catch (e) { toast(e.message); } load(); };
         const draggable = (x) => x && (x.kind === 'pres' || x.kind === 'dispo' || x.kind === 'log');
         const dropRow = (row, sc) => {      // potiahnutie prezentácie / dispozície / logu na riadok scenára = prepojiť; na samostatný riadok = zrušiť prepojenie
@@ -6423,10 +6429,10 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
         for (const sc of S) {
           const lp = P.filter((x) => x.link === sc.id), ld = D.filter((x) => x.link === sc.id), lg = G.filter((x) => x.link === sc.id);
           [...lp, ...ld, ...lg].forEach((x) => used.add(x));
-          rows.append(dropRow(h('div', { class: 'pr-row' + (lp.length || ld.length || lg.length ? ' linked' : ''), style: rst }, sP ? cell(lp, 'pres', false, lp.length > 0) : null, cell([sc], 'scen', sP && lp.length > 0, sD && ld.length > 0), sD ? cell(ld, 'dispo', ld.length > 0, false) : null, sG ? cell(lg, 'log') : null), sc));
+          rows.append(dropRow(h('div', { class: 'pr-row' + (lp.length || ld.length || lg.length ? ' linked' : ''), style: rst }, sP ? cell(lp, 'pres', false, lp.length > 0) : null, cell([sc], 'scen', sP && lp.length > 0, sD && ld.length > 0, sG ? lg : null), sD ? cell(ld, 'dispo', ld.length > 0, false) : null), sc));
         }
         for (const x of items.filter((y) => !used.has(y) && ((y.kind === 'pres' && sP) || (y.kind === 'dispo' && sD) || (y.kind === 'log' && sG))))
-          rows.append(dropRow(h('div', { class: 'pr-row solo', style: rst }, sP ? cell(x.kind === 'pres' ? [x] : [], 'pres') : null, cell([], 'scen'), sD ? cell(x.kind === 'dispo' ? [x] : [], 'dispo') : null, sG ? cell(x.kind === 'log' ? [x] : [], 'log') : null), null));
+          rows.append(dropRow(h('div', { class: 'pr-row solo', style: rst }, sP ? cell(x.kind === 'pres' ? [x] : [], 'pres') : null, cell(x.kind === 'log' ? [x] : [], 'scen'), sD ? cell(x.kind === 'dispo' ? [x] : [], 'dispo') : null), null));
         if (!arc && Host.setLink) rows.append(dropRow(h('div', { class: 'pr-unlink' }, 'Potiahnite sem prezentáciu, dispozíciu alebo log, aby ste zrušili prepojenie so scenárom'), null));
         return rows;
       };
