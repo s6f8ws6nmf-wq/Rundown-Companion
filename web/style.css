@@ -1290,3 +1290,17 @@ body.ios #mods{display:none!important}
 .proj-cols:not(.one) .proj-card{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;align-items:center;padding:10px 12px}
 .proj-cols:not(.one) .pc-ep,.proj-cols:not(.one) .pc-arc,.proj-cols:not(.one) .pc-del{display:none}
 .proj-cols:not(.one) .pc-t{min-width:0}.proj-cols:not(.one) .pc-t b{white-space:normal}
+
+.pr-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:start;padding:6px 0}
+.pr-row.pr-head{padding:0}.pr-row.linked .pr-cell.k-scen .proj-card{border-color:var(--acc)}
+.pr-row.solo{opacity:.95}.pr-cell{display:flex;flex-direction:column;gap:8px;min-width:0}
+.pr-none{opacity:.25;padding:10px 4px}
+.pr-row .proj-card{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;align-items:center;padding:10px 12px}
+.pr-row .pc-ep,.pr-row .pc-arc,.pr-row .pc-del,.pr-row .pc-path,.pr-row .pc-open{display:none}
+.pr-row .pc-t{min-width:0}.pr-row .pc-t b{white-space:normal}
+@media (max-width:1000px){.pr-row{grid-template-columns:1fr}}
+
+.pr-row.drop-on{outline:2px dashed var(--acc);outline-offset:3px;border-radius:12px;background:rgba(106,90,224,.06)}
+
+.pr-unlink{margin-top:12px;padding:12px;border:1px dashed var(--line);border-radius:12px;text-align:center;font-size:12px;opacity:.55}
+.pr-unlink.drop-on{opacity:1}
