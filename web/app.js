@@ -63,10 +63,12 @@
     prefs.theme = t; document.documentElement.dataset.theme = t;
     try { localStorage.setItem('rd.theme', t); } catch (_) {}
   }
+  function toggleWork() { doc.work = !doc.work; doc.workAt = doc.work ? Date.now() : 0; commit(doc); setTitle(); libRefresh().then(() => renderSide()); toast(doc.work ? 'Označené ako rozpracované (WORK).' : 'WORK zrušené.'); }
   function setTitle() {
     document.body.classList.toggle('noscen', noScen);
     if (noScen) { $('docShow').textContent = doc.show || ''; $('docEp').textContent = ''; $('docTitle').textContent = 'Žiadny otvorený scenár'; document.title = 'Rundown Companion'; return; }
     $('docShow').textContent = doc.show || '';
+    { const wb = $('docWork'); if (wb) wb.classList.toggle('on', !!doc.work); }
     $('docEp').textContent = RD.epCode(doc);
     $('docTitle').textContent = doc.title || 'Bez názvu';
     document.title = (doc.title || 'Rundown Companion') + ' — Rundown Companion';
@@ -345,6 +347,16 @@
     });
     return el;
   }
+  // štítok WORK s časom, kedy bola značka zapnutá: W_RRRRMMDD_HHMM
+  const workTag = (it) => { const d = new Date(it.workAt || it.mtime || Date.now()), z = (n) => String(n).padStart(2, '0'); return `W_${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}_${z(d.getHours())}${z(d.getMinutes())}`; };
+  // „Rozpracované“: všetky dokumenty so značkou WORK zo všetkých knižníc; klik otvorí dokument a prepne aj knižnicu
+  function workSide(box) {
+    const wk = []; for (const l of Object.values(libMetas)) for (const it of l.files || []) if (it.work) wk.push([l, it]);
+    if (!wk.length) return;
+    wk.sort((a, b) => (b[1].mtime || 0) - (a[1].mtime || 0));
+    box.append(h('div', { class: 'ssep' }), h('div', { class: 'smodh' }, 'Rozpracované'),
+      h('div', { class: 'souts' }, wk.map(([l, it]) => h('div', { class: 'so', title: `${l.name}: ${it.title || it.name}`, onclick: () => { try { localStorage.setItem('rd.lib', l.name); localStorage.setItem('rd.show', l.name); } catch (_) {} openScenario(it); } }, kindIc(it.kind || 'scen'), h('span', {}, ' ' + (listTitle(it) || it.title || it.name)), h('span', { class: 'wl' }, workTag(it)), h('span', { class: 'wl' }, l.name)))));
+  }
   function renderSide() {
     const s = $('side'); const top = s.scrollTop; const dbox = $('docBox'); s.innerHTML = '';
     { const dk = dbox.querySelector('#docKind'); if (dk) { dk.innerHTML = ''; dk.append(kindIc({ cast: 'pres', prod: 'dispo' }[mod] || 'scen')); } }
@@ -375,6 +387,7 @@
       if (sl.length) box.append(h('div', { class: 'souts' }, sl.map((x, i) => ((el) => (i ? sideReorder(el, x.id, (g, k, b) => slMove(x.id, g, k, b)) : (el.dataset.key = x.id, el)))(h('div', { class: 'so', title: x.title, onclick: () => { go('pres'); setTimeout(() => { const el = document.getElementById('sl-' + x.id); if (el) { el.scrollIntoView({ block: 'start' }); el.classList.add('flash'); } }, 60); } },
         h('span', { class: 'dot' }), `${i + 1}. ${x.title || RDPres.KINDS[x.kind]}`)))));
       if (!noScen) box.append(h('div', { class: 'souts' }, ADD_KINDS.map(([k, lab]) => h('div', { class: 'so', title: 'Pridať snímku: ' + lab, onclick: (e) => presAdd(k, undefined, e) }, '+ ' + lab))));
+      if (noScen) workSide(box);
     }
     if (mod === 'prod') {
       box.append(h('button', { class: 'sv', title: 'Nová dispozícia – z otvoreného scenára, vlastná (bez scenára) alebo z iného scenára', onclick: newDispoMenu }, ico('plus', 'Nová dispozícia')));
@@ -396,6 +409,7 @@
       box.append(h('button', { class: 'sv', title: 'Štáb relácie – uložený v iCloude / cloude', onclick: () => openDir('crew') }, ico('box', 'Adresár štábu')));
       box.append(h('button', { class: 'sv', title: 'Predvolené lokácie – základňa, hotely, miesta natáčania; ponúkajú sa v dispozíciách', onclick: () => openDir('places') }, ico('home', 'Adresár lokácií')));
       if (!noScen) { const L = RD.sceneLists(doc); box.append(h('button', { class: 'sv' + (view === 'lists' ? ' on' : ''), title: 'Výpisy rekvizít, PP a postáv – kedy (deň, čas, scéna) ich treba', onclick: () => go('lists') }, ico('list', `Výpisy (${L.props.length + L.pp.length})`))); }
+      if (noScen) workSide(box);
     }
     if (mod === 'scen' && noScen) {
       // no scenario open: the episodes of the chosen library (newest first) – click = open, or start a new one
@@ -409,6 +423,7 @@
         box.append(h('button', { class: 'sv', title: 'Nová prezentácia', onclick: () => newPresentation() }, ico('plus', 'Nová prezentácia')));
         box.append(h('button', { class: 'sv', title: 'Nová dispozícia', onclick: () => newDispoMenu() }, ico('plus', 'Nová dispozícia')));
       }
+      workSide(box);
       s.scrollTop = top; icons(s); return;
     }
     if (mod === 'scen') {
@@ -6260,14 +6275,16 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       if (!tree.length) libs.append(h('p', { class: 'note-s' }, 'Zatiaľ žiadne knižnice.'));
       icons(libs);
     };
-    const cardOf = (it, l, arc) => (h('div', { class: 'proj-card' + (it.current ? ' cur' : '') + (sel.has(it.path) ? ' picked' : ''), onclick: () => openScenario(it),
+    const toggleCardWork = async (it) => { try { if (it.current) toggleWork(); else await Host.setWork({ path: it.path, work: !it.work }); } catch (e) { toast(e.message); } setTimeout(load, it.current ? 300 : 0); };
+    const cardOf = (it, l, arc) => (h('div', { class: 'proj-card' + (it.current ? ' cur' : '') + (it.work ? ' work' : '') + (sel.has(it.path) ? ' picked' : ''), onclick: () => openScenario(it),
         draggable: !arc && (Host.scenarioSetShow || Host.setLink) ? 'true' : null, ondragstart: (e) => { dragIt = it; e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', it.title || it.name); } catch (_) {} }, ondragend: () => { dragIt = null; } },
         it.path && !arc ? h('input', { type: 'checkbox', class: 'pc-chk', title: 'Označiť – potom naraz vymazať, presunúť alebo archivovať', checked: sel.has(it.path), onclick: (e) => e.stopPropagation(), onchange: (e) => { if (e.target.checked) sel.set(it.path, it); else sel.delete(it.path); drawFiles(); } }) : '',
         h('div', { class: 'pc-ep' }, it.id ? epCodeChip(it, it.ep || '', () => drawFiles(), 'pc') : (it.ep || '')),
-        h('div', { class: 'pc-t' }, h('b', {}, kindIc(it.kind || 'scen'), listTitle(it) || it.title || it.name), h('small', {}, `${it.days} dní · ${it.scenes} scén · ${new Date(it.mtime).toLocaleDateString('sk-SK')}${it.logs ? ' · logy z výroby' : ''}`), it.path && Host.libReveal ? h('span', { class: 'pc-path', title: it.path }, it.path) : null),
+        h('div', { class: 'pc-t' }, h('b', {}, kindIc(it.kind || 'scen'), listTitle(it) || it.title || it.name, it.work ? h('span', { class: 'wtag' }, ' ' + workTag(it)) : null), h('small', {}, `${it.days} dní · ${it.scenes} scén · ${new Date(it.mtime).toLocaleDateString('sk-SK')}${it.logs ? ' · logy z výroby' : ''}`), it.path && Host.libReveal ? h('span', { class: 'pc-path', title: it.path }, it.path) : null),
         it.path && Host.libReveal ? h('button', { class: 'ib pc-arc', title: 'Ukázať súbor na disku – tam ho môžete upraviť alebo zmazať', onclick: (e) => { e.stopPropagation(); Host.libReveal({ path: it.path }); } }, ico('folder')) : '',
         it.current ? h('span', { class: 'arc-log', style: 'background:var(--acc)' }, 'otvorený') : h('button', { class: 'pc-open', onclick: (e) => { e.stopPropagation(); openScenario(it); } }, 'Otvoriť'),
         !arc && Host.scenarioSetShow ? h('button', { class: 'ib pc-arc', title: 'Presunúť do inej knižnice (relácie) – dá sa aj potiahnuť kartu na knižnicu vľavo', onclick: (e) => { e.stopPropagation(); moveDlg(it, l); } }, ico('move')) : '',
+        !arc ? h('button', { class: 'workchip pc-work' + (it.work ? ' on' : ''), title: it.work ? 'Zrušiť značku WORK (rozpracované)' : 'Označiť ako rozpracované (WORK) – bude hore a v zozname Rozpracované', onclick: (e) => { e.stopPropagation(); toggleCardWork(it); } }, 'WORK') : '',
         Host.versions ? h('button', { class: 'ib pc-arc', title: 'Verzie – aktuálna a staršie', onclick: (e) => { e.stopPropagation(); openVersions(it); } }, ico('clock')) : '',
         Host.archiveMove ? (arc ? h('button', { class: 'ib pc-arc', title: 'Vrátiť z archívu do knižnice relácie', onclick: (e) => { e.stopPropagation(); restoreScenario(it); } }, ico('up'))
           : h('button', { class: 'ib pc-arc', title: 'Archivovať – scenár sa presunie do archívu (zmizne z knižnice, ostane v Archíve relácií; dá sa vrátiť)', onclick: (e) => { e.stopPropagation(); archiveScenario(it); } }, ico('archive'))) : '',
@@ -6294,6 +6311,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       shown.sort((a, b) => dir * (sk === 'name' ? String(a.title || a.name).localeCompare(String(b.title || b.name), 'sk', { numeric: true })
         : sk === 'ep' ? (epN(a) - epN(b)) || String(a.title || a.name).localeCompare(String(b.title || b.name), 'sk') : (a.mtime - b.mtime)));
       if (!shown.length) files.append(h('div', { class: 'empty' }, l.files.length ? 'Nič sa nenašlo.' : 'Knižnica je prázdna – založte nový scenár.'));
+      shown.sort((a, b) => (b.work ? 1 : 0) - (a.work ? 1 : 0));      // WORK = rozpracované je vždy prvé
       for (const k of [...sel.keys()]) if (!l.files.some((x) => x.path === k)) sel.delete(k);
       if (shown.length > 1 || sel.size) {
         const bar = h('div', { class: 'proj-sel' + (sel.size ? ' on' : '') },
@@ -7559,6 +7577,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     else document.body.classList.toggle('noside');
   });
   $('docShow').addEventListener('click', (e) => { e.stopPropagation(); editInline($('docShow'), 'show'); });
+  $('docWork').addEventListener('click', (e) => { e.stopPropagation(); if (!noScen) toggleWork(); });
   $('docTitle').addEventListener('click', (e) => { e.stopPropagation(); editInline($('docTitle'), 'title'); });
   document.querySelector('#top .ttl').addEventListener('click', () => go('head'));
   $('btnCheck').addEventListener('click', openCheck);

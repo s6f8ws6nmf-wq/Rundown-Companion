@@ -214,6 +214,7 @@
     for (const k of ['season', 'episode']) if (x[k] != null) p[k] = S(String(x[k]), 10);
     // druh dokumentu: '' = starý spoločný scenár (scenár + prezentácia + dispozície v jednom súbore), scen / pres / dispo = samostatné dokumenty
     p.kind = ['scen', 'pres', 'dispo'].includes(x.kind) ? x.kind : '';
+    p.work = !!x.work; p.workAt = p.work ? (Number(x.workAt) || 0) : 0;
     if (x.link && typeof x.link === 'object' && x.link.id) p.link = { id: S(x.link.id, 64), title: S(x.link.title, 200) };      // dispozícia → scenár, z ktorého vznikla
     // Koncept: sections of bullet points (+ photos) – ideas for the scenario and the base for AI
     if (x.concept && Array.isArray(x.concept.sections)) p.concept = { m: Number(x.concept.m) || 0, presAdded: !!x.concept.presAdded, linksAdded: !!x.concept.linksAdded, sections: x.concept.sections.filter((o) => o && typeof o === 'object').map((sec) => ({

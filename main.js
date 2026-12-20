@@ -748,7 +748,7 @@ function libDir(show) { const n = safeName(show); return n ? path.join(projectsD
 function scenarioInfo(f, st) {
   try {
     const p = RD.normalize(fs.readFileSync(f, 'utf8'));
-    return { path: f, name: path.basename(f, '.rundown'), mtime: fs.statSync(f).mtimeMs, id: p.id, kind: p.kind || '', link: (p.link && p.link.id) || '', show: p.show, title: p.title, season: p.season, episode: p.episode, ep: RD.epCode(p),
+    return { path: f, name: path.basename(f, '.rundown'), mtime: fs.statSync(f).mtimeMs, id: p.id, kind: p.kind || '', work: !!p.work, workAt: p.workAt || 0, link: (p.link && p.link.id) || '', show: p.show, title: p.title, season: p.season, episode: p.episode, ep: RD.epCode(p),
       current: !!(st && st.file === f), logs: p.days.some((d) => d.blocks.some((b) => b.log && b.log.length)), days: p.days.filter((d) => d.blocks.length).length,
       scenes: p.days.reduce((a, d) => a + d.blocks.filter((b) => b.type === 'scene' || b.type === 'tmz').length, 0) };
   } catch (_) { return null; }
@@ -1751,6 +1751,11 @@ function migrateKinds(dry) {
   return res;
 }
 ipcMain.handle('rd:migrateKinds', (e, { dry }) => migrateKinds(!!dry));
+ipcMain.handle('rd:setWork', (e, { path: f, work }) => {
+  const file = path.resolve(String(f || '')); if (!inProjects(file) || !/\.rundown$/i.test(file) || !fs.existsSync(file)) throw new Error('Dokument sa nenašiel.');
+  for (const st of wins.values()) if (st.file && path.resolve(st.file) === file) throw new Error('Dokument je otvorený – značku WORK zmeníte v ňom.');
+  const p = RD.normalize(fs.readFileSync(file, 'utf8')); p.work = !!work; p.workAt = work ? Date.now() : 0; p.m = Date.now(); writeAtomic(file, RD.serialize(p)); backupSoon(); return true;
+});
 ipcMain.handle('rd:setLink', (e, { path: f, link }) => {
   const file = path.resolve(String(f || '')); if (!inProjects(file) || !/\.rundown$/i.test(file) || !fs.existsSync(file)) throw new Error('Dokument sa nenašiel.');
   for (const st of wins.values()) if (st.file && path.resolve(st.file) === file) throw new Error('Dokument je otvorený – najprv ho zatvorte.');
