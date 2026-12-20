@@ -22,6 +22,13 @@
       <key>CFBundleTypeExtensions</key><array><string>rundownlib</string></array>
       <key>LSItemContentTypes</key><array><string>sk.creativision.rundownlib</string></array>
     </dict>
+    <dict>
+      <key>CFBundleTypeName</key><string>Scenár s logmi z výroby</string>
+      <key>CFBundleTypeRole</key><string>Viewer</string>
+      <key>LSHandlerRank</key><string>Owner</string>
+      <key>CFBundleTypeExtensions</key><array><string>rundownlog</string></array>
+      <key>LSItemContentTypes</key><array><string>sk.creativision.rundownlog</string></array>
+    </dict>
   </array>
   <key>UTExportedTypeDeclarations</key>
   <array>
@@ -36,6 +43,12 @@
       <key>UTTypeDescription</key><string>Knižnica Rundown Companion</string>
       <key>UTTypeConformsTo</key><array><string>public.data</string></array>
       <key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><array><string>rundownlib</string></array></dict>
+    </dict>
+    <dict>
+      <key>UTTypeIdentifier</key><string>sk.creativision.rundownlog</string>
+      <key>UTTypeDescription</key><string>Scenár s logmi z výroby</string>
+      <key>UTTypeConformsTo</key><array><string>public.json</string><string>public.data</string></array>
+      <key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><array><string>rundownlog</string></array></dict>
     </dict>
   </array>
 </dict>

@@ -1200,10 +1200,19 @@ ipcMain.handle('rd:archiveOpen', (e, { path: f }) => { if (inProjects(f)) openFi
 
 // ---------- files ----------
 async function openDialog(win) {
-  const r = await dialog.showOpenDialog(win, { defaultPath: projectsDir(), properties: ['openFile', 'multiSelections'], filters: [{ name: 'Scenár alebo knižnica', extensions: ['rundown', 'rundownlib', 'json', 'txt', 'bak'] }] });
+  const r = await dialog.showOpenDialog(win, { defaultPath: projectsDir(), properties: ['openFile', 'multiSelections'], filters: [{ name: 'Scenár alebo knižnica', extensions: ['rundown', 'rundownlog', 'rundownlib', 'json', 'txt', 'bak'] }] });
   if (!r.canceled) for (const f of r.filePaths) openFile(f);
 }
+// .rundownlog = scenár s logmi z výroby (TC Logger) – nikdy sa nemieša so scenármi: vznikne samostatný dokument druhu 'log' prepojený s pôvodným scenárom
+function importLogFile(f) {
+  const p = RD.normalize(fs.readFileSync(f, 'utf8'));
+  const origId = p.id; p.id = RD.newProject().id; p.kind = 'log'; p.link = { id: origId, title: p.title || '' }; p.m = Date.now(); delete p.work; p.workAt = 0;
+  const n = safeName((p.title || 'Scenár') + ' – log') || 'Scenár – log', dir = path.join(runDir(p.show || 'Bez relácie'), n); fs.mkdirSync(dir, { recursive: true });
+  const out = uniqueFile(dir, n, '.rundown'); writeAtomic(out, RD.serialize(p)); buildMenu();
+  return out;
+}
 function openFile(f) {
+  if (/\.rundownlog$/i.test(f)) { try { const out = importLogFile(f); log.info('logger', 'import .rundownlog: ' + f); openFile(out); } catch (e) { dialog.showErrorBox('Súbor .rundownlog sa nedá otvoriť', e.message); } return; }
   if (new RegExp('\\.' + LIBEXT + '$', 'i').test(f)) { if (!BrowserWindow.getAllWindows().length) newWindow(); openLibFile(f); return; }
   for (const st of wins.values()) if (st.file === f) { st.win.show(); st.win.focus(); return; }
   if (/\.bak$/i.test(f)) {               // záloha (.rundown.bak) → obnoví sa ako scenár v knižnici (originál ostáva)
@@ -1490,7 +1499,7 @@ ipcMain.handle('rd:shareRevoke', (e, { token }) => getShare().revoke(token));
 ipcMain.handle('rd:shareTunnel', async (e, { on }) => { const sh = getShare(); await sh.start(); return on ? sh.tunnelStart() : sh.tunnelStop(); });
 app.on('will-quit', () => { if (shareSrv) shareSrv.stop(); });
 
-const argFilesOf = (argv) => argv.slice(1).filter((a) => /\.(rundown|rundownlib|txt)$/i.test(a) && fs.existsSync(a));
+const argFilesOf = (argv) => argv.slice(1).filter((a) => /\.(rundown|rundownlog|rundownlib|txt)$/i.test(a) && fs.existsSync(a));
 if (WIN) {
   if (!app.requestSingleInstanceLock()) app.quit();
   app.on('second-instance', (e, argv) => {

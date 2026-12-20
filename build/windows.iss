@@ -60,6 +60,11 @@ Root: HKCU; Subkey: "Software\Classes\RundownCompanion.Scenar"; ValueType: strin
 Root: HKCU; Subkey: "Software\Classes\RundownCompanion.Scenar\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\Rundown Companion.exe,0"
 Root: HKCU; Subkey: "Software\Classes\RundownCompanion.Scenar\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\Rundown Companion.exe"" ""%1"""
 
+Root: HKCU; Subkey: "Software\Classes\.rundownlog"; ValueType: string; ValueName: ""; ValueData: "RundownCompanion.Log"; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Classes\RundownCompanion.Log"; ValueType: string; ValueName: ""; ValueData: "Scenár s logmi z výroby"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\RundownCompanion.Log\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\Rundown Companion.exe,0"
+Root: HKCU; Subkey: "Software\Classes\RundownCompanion.Log\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\Rundown Companion.exe"" ""%1"""
+
 Root: HKCU; Subkey: "Software\Classes\.rundownlib"; ValueType: string; ValueName: ""; ValueData: "RundownCompanion.Kniznica"; Flags: uninsdeletevalue
 Root: HKCU; Subkey: "Software\Classes\RundownCompanion.Kniznica"; ValueType: string; ValueName: ""; ValueData: "Knižnica Rundown Companion"; Flags: uninsdeletekey
 Root: HKCU; Subkey: "Software\Classes\RundownCompanion.Kniznica\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\Rundown Companion.exe,0"
