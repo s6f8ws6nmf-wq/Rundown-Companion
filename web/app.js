@@ -273,36 +273,18 @@
       libLogo(cur, m) ? h('img', { src: libLogo(cur, m), alt: '' }) : h('i', { class: 'lsi', style: `color:${m.color || RD.themeColor(doc)}` }, ico('library')), h('span', {}, cur || 'Knižnica'), ico('down')));
     icons(box);
   }
-  let popKind = '';
-  async function openLibPop() {
+  async function openLibPop() {      // tlačidlo hore iba prepína knižnice
     await libRefresh(); const btn = $('libsw').firstChild; if (!btn) return;
     document.querySelectorAll('.libpop').forEach((x) => x.remove());
-    if (!popKind) popKind = { cast: 'pres', prod: 'dispo' }[mod] || 'scen';
-    const r = btn.getBoundingClientRect(), pop = h('div', { class: 'libpop lp2', style: `left:${r.left}px;top:${r.bottom + 6}px` });
+    const r = btn.getBoundingClientRect(), pop = h('div', { class: 'libpop', style: `left:${r.left}px;top:${r.bottom + 6}px` });
     const close = () => { pop.remove(); document.removeEventListener('mousedown', away, true); };
     const away = (e) => { if (!pop.contains(e.target) && !btn.contains(e.target)) close(); };
-    let showLibs = false;
-    const draw = () => {
-      pop.innerHTML = '';
-      const cur = actLib(), lm = libMetas[cur.toLowerCase()] || {}, files = (lm.files || []).filter((f) => popKind === 'scen' ? (!f.kind || f.kind === 'scen') : f.kind === popKind);
-      const KL = [['scen', 'Scenár', 'film'], ['pres', 'Prezentácia', 'photo'], ['dispo', 'Dispozícia', 'route']];
-      pop.append(h('div', { class: 'lp-row' },
-        h('button', { class: 'lp-lib', title: 'Zmeniť knižnicu', onclick: () => { showLibs = !showLibs; draw(); } },
-          libLogo(cur, lm.meta) ? h('img', { src: libLogo(cur, lm.meta), alt: '' }) : ico('library'), h('b', {}, cur || 'Knižnica'), ico('down')),
-        h('div', { class: 'lp-kind' }, KL.map(([k, lab, ic]) => h('button', { class: popKind === k ? 'on' : '', onclick: () => { popKind = k; draw(); } }, ico(ic, lab))))));
-      if (showLibs) {
-        pop.append(h('div', { class: 'lp-list' }, Object.values(libMetas).map((l) => h('button', { class: l.name.toLowerCase() === cur.toLowerCase() ? 'on' : '', onclick: () => { switchLib(l.name); showLibs = false; setTimeout(async () => { await libRefresh(); draw(); }, 200); } },
-          libLogo(l.name, l.meta) ? h('img', { src: libLogo(l.name, l.meta), alt: '' }) : h('i', { class: 'lsd', style: `background:${(l.meta && l.meta.color) || '#888'}` }), l.name))),
-          h('button', { onclick: () => { close(); openLibSettings('', (nm) => { libRefresh(); switchLib(nm); }); } }, ico('plus', 'Nová knižnica…')));
-      } else {
-        pop.append(h('div', { class: 'lp-list' }, files.length ? files.slice(0, 80).map((f) => h('button', { title: f.title || f.name, onclick: () => { close(); openScenario(f); } }, h('span', { class: 'dot' }), f.title || f.name)) : h('div', { class: 'lp-empty' }, 'V tejto knižnici zatiaľ nič nie je.')));
-        const mk = popKind === 'pres' ? () => newPresentation() : popKind === 'dispo' ? () => newDispoMenu() : () => newScenario(cur);
-        pop.append(h('hr'), h('button', { onclick: () => { close(); mk(); } }, ico('plus', popKind === 'pres' ? 'Nová prezentácia' : popKind === 'dispo' ? 'Nová dispozícia' : 'Nový scenár')),
-          h('button', { onclick: () => { close(); go(popKind === 'pres' ? 'presbrowser' : popKind === 'dispo' ? 'noscen' : 'projects'); } }, ico('folder', 'Prehliadač knižníc')));
-      }
-      icons(pop);
-    };
-    draw(); document.body.append(pop); setTimeout(() => document.addEventListener('mousedown', away, true), 0);
+    const cur = actLib().toLowerCase();
+    for (const l of Object.values(libMetas)) pop.append(h('button', { class: l.name.toLowerCase() === cur ? 'on' : '', onclick: () => { close(); switchLib(l.name); } },
+      libLogo(l.name, l.meta) ? h('img', { src: libLogo(l.name, l.meta), alt: '' }) : h('i', { class: 'lsd', style: `background:${(l.meta && l.meta.color) || '#888'}` }), `${l.name} (${l.files.length})`));
+    pop.append(h('hr'), h('button', { onclick: () => { close(); openLibSettings('', (nm) => { libRefresh(); switchLib(nm); }); } }, ico('plus', 'Nová knižnica…')),
+      h('button', { onclick: () => { close(); go('projects'); } }, ico('folder', 'Prehliadač knižníc')));
+    document.body.append(pop); icons(pop); setTimeout(() => document.addEventListener('mousedown', away, true), 0);
   }
   // switch the library (top bar): a scenario of another library is saved and closed – the modules then work with the new library
   // (Casting › prezentácie, prihlášky; Produkcia › adresáre; Scenár › zoznam epizód knižnice), a scenario is opened only when you choose one

@@ -1314,3 +1314,13 @@ body.ios #mods{display:none!important}
 .pr-cell.jr .proj-card::after{content:'';position:absolute;z-index:2;right:-13px;top:50%;width:26px;height:26px;margin-top:-13px;border-radius:50%;background:var(--surface);border:1px solid var(--line);clip-path:inset(-2px -2px -2px calc(50% - 1px));pointer-events:none}
 .pr-cell.jl .proj-card::before{content:'';position:absolute;z-index:1;left:-16px;top:50%;width:32px;height:32px;margin-top:-16px;border-radius:50%;background:var(--bg,#f5f6f8);border:1px solid var(--line);clip-path:inset(-2px -2px -2px calc(50% - 1px));pointer-events:none;display:block}
 .pr-cell.jl .proj-card{padding-left:26px}.pr-cell.jr .proj-card{padding-right:26px}
+
+/* akcie na kartách (presunúť, verzie, archivovať, vymazať) ostávajú viditeľné aj v riadkoch prehliadača */
+.pr-row .proj-card,.proj-cols:not(.one) .proj-card{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
+.pr-row .pc-arc,.pr-row .pc-del,.proj-cols:not(.one) .pc-arc,.proj-cols:not(.one) .pc-del{display:inline-flex}
+.pr-row .pc-t{flex:1 1 calc(100% - 44px)}
+.pr-row .proj-card .ib{width:28px;height:28px;padding:0}
+.pr-row .proj-card .pc-arc:first-of-type{margin-left:auto}
+.pr-row .pc-t{flex:1 0 calc(100% - 44px)!important}.pr-row .proj-card .pc-arc:first-of-type{margin-left:36px}
+.pr-cell .proj-card{flex-shrink:0;height:auto}
+.pr-row .proj-card{flex-wrap:wrap!important}
