@@ -1432,8 +1432,12 @@ body.ios #sbar{display:none}body.ios #wrap{bottom:0}
 .proj-card.work{--wbg:color-mix(in srgb,var(--kc) 14%,var(--surface));background:var(--wbg)}
 
 /* prepojené karty: jediný malý kruh na spoji (bez výrezu a výčnelku) */
-.pr-cell.jr .proj-card::after{content:'';position:absolute;z-index:2;right:-8px;top:50%;width:16px;height:16px;margin-top:-8px;border-radius:50%;background:radial-gradient(circle,var(--ink2) 0 2.5px,var(--surface) 3px);border:1px solid var(--line);pointer-events:none}
-.pr-cell.jr .proj-card.work::after{border-color:var(--kc)}
+/* prepojené karty: puzzle – výčnelok jednej karty zapadá do výrezu druhej (obe v rovnakej farbe okraja) */
+.pr-cell.jr .proj-card::after{content:'';position:absolute;z-index:2;right:-13px;top:50%;width:26px;height:26px;margin-top:-13px;border-radius:50%;background:var(--surface);border:1px solid var(--line);clip-path:inset(-2px -2px -2px calc(50% - 1px));pointer-events:none}
+.pr-cell.jl .proj-card::before{content:'';position:absolute;z-index:1;left:-16px;top:50%;width:32px;height:32px;margin-top:-16px;border-radius:50%;background:var(--bg,#f5f6f8);border:1px solid var(--line);clip-path:inset(-2px -2px -2px calc(50% - 1px));pointer-events:none;display:block}
+.pr-cell.jl .proj-card{padding-left:26px}.pr-cell.jr .proj-card{padding-right:26px}
+.pr-cell.jr .proj-card.work::after{background:var(--wbg);border-color:var(--kc)}
+.pr-cell.jl .proj-card.work::before{border-color:var(--kc)}
 
 .vcmp .vc-head,.vcmp .vc-row{display:grid;grid-template-columns:1fr 112px 1fr;gap:8px;align-items:center}
 .vcmp .vc-head{position:sticky;top:0;background:var(--surface);padding:6px 0;z-index:1}
