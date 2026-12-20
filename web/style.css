@@ -1327,9 +1327,9 @@ body.ios #mods{display:none!important}
 .pr-row .pc-t{min-width:0;overflow:hidden}.pr-row .pc-t b{display:block;white-space:nowrap!important;overflow:hidden;text-overflow:ellipsis}.pr-row .pc-t small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
 .workchip{font-size:10px;font-weight:800;letter-spacing:.8px;padding:2px 7px;border-radius:7px;border:1px solid var(--line);background:transparent;color:var(--mut);cursor:pointer}
-.workchip.on{background:linear-gradient(135deg,var(--acc-d),var(--acc-t));border-color:var(--acc);color:#fff}
+.workchip.on{background:var(--acc);border-color:var(--acc);color:#fff}
 #docWork{margin-left:6px}body.noscen #docWork{display:none!important}
-.proj-card.work{box-shadow:inset 3px 0 0 var(--acc)}
+.proj-card.work{box-shadow:inset 3px 0 0 var(--acc);background:linear-gradient(135deg,var(--acc-s),var(--surface) 85%);border-color:var(--acc-t)}
 .pc-work{margin-left:auto}
 .so .wl{opacity:.55;font-size:11px;margin-left:6px}
 
@@ -1372,5 +1372,7 @@ body.ios #mods{display:none!important}
 
 /* 1.5.81 LOG = štítok na karte scenára (bez 4. stĺpca) */
 .pr-row .proj-card{position:relative}
-.pc-logchip{position:absolute;right:12px;top:27px;background:rgba(18,169,160,.12)!important;border-color:#12A9A0!important;color:#0E8A82!important;font-size:11px;height:24px;padding:0 10px}
+.pc-logchip{flex:none;background:rgba(18,169,160,.12)!important;border-color:#12A9A0!important;color:#0E8A82!important;font-size:11px;height:18px;line-height:1;padding:0 8px;margin:-3px 0}
 .pc-logchip:hover{background:#12A9A0!important;color:#fff!important}
+
+.pc-meta{display:flex;align-items:center;gap:8px;min-width:0}.pc-meta small{flex:1 1 auto;min-width:0}
