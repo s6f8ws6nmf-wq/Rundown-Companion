@@ -413,3 +413,4 @@ macOS 11.7 Big Sur → Electron 32.3.3. iPhone/iPad iOS 16+, sideload cez Sidelo
 - 1.5.79 moduly: Nastavenia › Všeobecné › Moduly (pref modules, modOn/setModOn); Logger predvolene zapnutý iba ak rd:loggerInstalled (aplikácia Timecode Logger / TC Logger v Applications alebo Programs; test RDC_LOGGER=0|1). Farby: Dispozície červená #E8423D, Logger azúrovozelená #12A9A0.
 - 1.5.80: farba modulu Dispozície červená #E8423D.
 - 1.5.80: import prezentácie z PDF nastaví kind pres (predtým kind "" = zobrazené ako scenár).
+- 1.5.81: prehliadač knižníc – riadky majú 3 viditeľné stĺpce, LOG je za vodorovným posuvníkom (`--cols`, `.pr-rows` overflow-x); akcie karty v `.pc-acts` v jednom riadku; archivovať/vrátiť = predvolene celý riadok (`rowAct`/`groupOf`, dialóg „celý riadok / iba tento“); WORK farba bridlicová #4A5568 (oranžová sa kryla s prezentáciami).

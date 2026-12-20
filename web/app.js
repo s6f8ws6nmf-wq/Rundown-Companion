@@ -6331,20 +6331,39 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       if (!tree.length) libs.append(h('p', { class: 'note-s' }, 'Zatiaľ žiadne knižnice.'));
       icons(libs);
     };
+    // archivovanie / vrátenie: predvolene celý riadok (scenár + prepojená prezentácia, dispozícia, log), alebo iba samostatná položka
+    const groupOf = (it, files) => {
+      const sc = (!it.kind || it.kind === 'scen') ? it : files.find((x) => (!x.kind || x.kind === 'scen') && x.id && x.id === it.link);
+      return sc && sc.id ? [sc, ...files.filter((x) => x !== sc && x.link === sc.id)] : [it];
+    };
+    const rowAct = (it, l, restore) => {
+      const grp = groupOf(it, (l && l.files) || []), name = (x) => x.title || x.name;
+      const one = (items) => { sel.clear(); for (const x of items) if (x.path) sel.set(x.path, x); bulk(restore ? 'restore' : 'arc'); };
+      if (grp.length < 2) { if (restore) restoreScenario(it); else archiveScenario(it); return; }
+      dialog(restore ? 'Vrátiť z archívu' : 'Archivovať', h('div', {},
+        h('p', {}, `„${name(it)}“ je prepojené s ďalšími dokumentmi v riadku:`),
+        h('ul', { class: 'note-s' }, grp.map((x) => h('li', {}, (x.kind === 'pres' ? 'Prezentácia' : x.kind === 'dispo' ? 'Dispozícia' : x.kind === 'log' ? 'Log' : 'Scenár') + ': ' + name(x)))),
+        h('div', { class: 'btns' },
+          h('button', { class: 'pri', onclick: () => { closeDialog(); one(grp); } }, ico(restore ? 'up' : 'archive', `${restore ? 'Vrátiť' : 'Archivovať'} celý riadok (${grp.length})`)),
+          h('button', { onclick: () => { closeDialog(); if (restore) restoreScenario(it); else archiveScenario(it); } }, 'Iba tento'),
+          h('button', { onclick: closeDialog }, 'Zrušiť'))));
+      icons($('dlgBody'));
+    };
     const toggleCardWork = async (it) => { try { if (it.current) toggleWork(); else await Host.setWork({ path: it.path, work: !it.work }); } catch (e) { toast(e.message); } setTimeout(load, it.current ? 300 : 0); };
     const cardOf = (it, l, arc) => (h('div', { class: 'proj-card' + (it.current ? ' cur' : '') + (it.work ? ' work' : '') + (sel.has(it.path) ? ' picked' : ''), onclick: () => openScenario(it),
         draggable: !arc && (Host.scenarioSetShow || Host.setLink) ? 'true' : null, ondragstart: (e) => { dragIt = it; e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', it.title || it.name); } catch (_) {} }, ondragend: () => { dragIt = null; } },
         it.path && !arc ? h('input', { type: 'checkbox', class: 'pc-chk', title: 'Označiť – potom naraz vymazať, presunúť alebo archivovať', checked: sel.has(it.path), onclick: (e) => e.stopPropagation(), onchange: (e) => { if (e.target.checked) sel.set(it.path, it); else sel.delete(it.path); drawFiles(); } }) : '',
         h('div', { class: 'pc-ep' }, it.id ? epCodeChip(it, it.ep || '', () => drawFiles(), 'pc') : (it.ep || '')),
         h('div', { class: 'pc-t' }, h('b', {}, kindIc(it.kind || 'scen'), listTitle(it) || it.title || it.name, it.work ? h('span', { class: 'wtag' }, ' ' + workTag(it)) : null), h('small', {}, `${it.days} dní · ${it.scenes} scén · ${new Date(it.mtime).toLocaleDateString('sk-SK')}${it.logs ? ' · logy z výroby' : ''}`), it.path && Host.libReveal ? h('span', { class: 'pc-path', title: it.path }, it.path) : null),
+        h('div', { class: 'pc-acts' },
         it.path && Host.libReveal ? h('button', { class: 'ib pc-arc', title: 'Ukázať súbor na disku – tam ho môžete upraviť alebo zmazať', onclick: (e) => { e.stopPropagation(); Host.libReveal({ path: it.path }); } }, ico('folder')) : '',
         it.current ? h('span', { class: 'arc-log', style: 'background:var(--acc)' }, 'otvorený') : h('button', { class: 'pc-open', onclick: (e) => { e.stopPropagation(); openScenario(it); } }, 'Otvoriť'),
         !arc && Host.scenarioSetShow ? h('button', { class: 'ib pc-arc', title: 'Presunúť do inej knižnice (relácie) – dá sa aj potiahnuť kartu na knižnicu vľavo', onclick: (e) => { e.stopPropagation(); moveDlg(it, l); } }, ico('move')) : '',
         !arc ? h('button', { class: 'workchip pc-work' + (it.work ? ' on' : ''), title: it.work ? 'Zrušiť značku WORK (rozpracované)' : 'Označiť ako rozpracované (WORK) – bude hore a v zozname Rozpracované', onclick: (e) => { e.stopPropagation(); toggleCardWork(it); } }, 'WORK') : '',
         Host.versions ? h('button', { class: 'ib pc-arc', title: 'Verzie – aktuálna a staršie', onclick: (e) => { e.stopPropagation(); openVersions(it); } }, ico('clock')) : '',
-        Host.archiveMove ? (arc ? h('button', { class: 'ib pc-arc', title: 'Vrátiť z archívu do knižnice relácie', onclick: (e) => { e.stopPropagation(); restoreScenario(it); } }, ico('up'))
-          : h('button', { class: 'ib pc-arc', title: 'Archivovať – scenár sa presunie do archívu (zmizne z knižnice, ostane v Archíve relácií; dá sa vrátiť)', onclick: (e) => { e.stopPropagation(); archiveScenario(it); } }, ico('archive'))) : '',
-        Host.trashScenario ? h('button', { class: 'ib pc-del', title: it.current ? 'Vymazať scenár – je otvorený, appka sa najprv opýta' : 'Vymazať scenár (presunie sa do Koša, odkiaľ sa dá vrátiť)', onclick: (e) => { e.stopPropagation(); trashScenario(it); } }, ico('trash')) : ''));
+        Host.archiveMove ? (arc ? h('button', { class: 'ib pc-arc', title: 'Vrátiť z archívu do knižnice relácie', onclick: (e) => { e.stopPropagation(); rowAct(it, l, true); } }, ico('up'))
+          : h('button', { class: 'ib pc-arc', title: 'Archivovať – scenár sa presunie do archívu (zmizne z knižnice, ostane v Archíve relácií; dá sa vrátiť)', onclick: (e) => { e.stopPropagation(); rowAct(it, l, false); } }, ico('archive'))) : '',
+        Host.trashScenario ? h('button', { class: 'ib pc-del', title: it.current ? 'Vymazať scenár – je otvorený, appka sa najprv opýta' : 'Vymazať scenár (presunie sa do Koša, odkiaľ sa dá vrátiť)', onclick: (e) => { e.stopPropagation(); trashScenario(it); } }, ico('trash')) : '')));
     const drawFiles = () => {
       files.innerHTML = '';
       const l = tree.find((x) => x.name === libSel);
@@ -6389,7 +6408,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
         const sP = modOn('cast'), sD = modOn('prod'), sG = modOn('log');
         const cell = (list, k, jl, jr) => h('div', { class: 'pr-cell k-' + k + (jl ? ' jl' : '') + (jr ? ' jr' : '') }, list.length ? list.map((it) => cardOf(it, lib, arc)) : h('div', { class: 'pr-none' }, '—'));
         const hd = (k, t, n, mk) => h('div', { class: 'proj-sec' }, h('h4', {}, kindIc(k), t, h('small', {}, String(n))), !arc && mk ? h('button', { class: 'ib', title: 'Nový', onclick: mk }, ico('plus')) : null);
-        const colsN = 1 + (sP ? 1 : 0) + (sD ? 1 : 0) + (sG ? 1 : 0), rst = `grid-template-columns:repeat(${colsN},minmax(0,1fr))`;
+        const colsN = 1 + (sP ? 1 : 0) + (sD ? 1 : 0) + (sG ? 1 : 0), rst = `--cols:repeat(${colsN},minmax(0,1fr));width:${colsN > 3 ? colsN * 100 / 3 + '%' : '100%'};min-width:${colsN * 300}px`;
         const head = h('div', { class: 'pr-row pr-head', style: rst }, sP ? hd('pres', 'PREZENTÁCIE', P.length, sections[0][3]) : null, hd('scen', 'SCENÁRE', S.length, sections[1][3]), sD ? hd('dispo', 'DISPOZÍCIE', D.length, sections[2][3]) : null, sG ? hd('log', 'LOG', G.length, () => go('logger')) : null);
         const relink = async (it, sc) => { try { await Host.setLink({ path: it.path, link: sc ? { id: sc.id, title: sc.title || sc.name } : null }); toast(sc ? `„${it.title || it.name}“ je prepojené so scenárom „${sc.title || sc.name}“.` : 'Prepojenie zrušené.'); } catch (e) { toast(e.message); } load(); };
         const draggable = (x) => x && (x.kind === 'pres' || x.kind === 'dispo' || x.kind === 'log');
