@@ -3,7 +3,7 @@
   "notes": "Harmonogram: ťahanie dní s označovaním a spájaním, nová výroba klikom na prázdny deň, výber mesiacov, kalendár na aktuálnom mesiaci, porovnanie nového PDF so starým harmonogramom, sviatky červeným písmom, bez WORK. Čitateľné WORK karty a upozornenia v tmavom režime.",
   "ios": {
     "version": "1.5.86",
-    "build": 199,
+    "build": 200,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
     "notes": "Harmonogram: ťahanie dní s označovaním a spájaním, nová výroba klikom na prázdny deň, výber mesiacov, kalendár na aktuálnom mesiaci, porovnanie nového PDF so starým harmonogramom, sviatky červeným písmom, bez WORK. Čitateľné WORK karty a upozornenia v tmavom režime."
   }
