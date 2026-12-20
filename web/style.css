@@ -1425,3 +1425,10 @@ body.ios #sbar{display:none}body.ios #wrap{bottom:0}
 .pl-d.hol,.pl-d.sch{background-image:linear-gradient(90deg,rgba(214,48,49,.2),rgba(214,48,49,0) 80%)}
 .pl-d.sch:not(.hol){background-image:linear-gradient(90deg,rgba(214,48,49,.11),rgba(214,48,49,0) 70%)}
 .pl-d.hol .wd,.pl-d.hol .dt,.pl-d.sch .wd,.pl-d.sch .dt,.pl-d.hol .tag,.pl-d.sch .tag{color:#E03C3C;font-weight:700}
+/* WORK karta v tmavom režime: jednotný jemný odtieň farby modulu namiesto prechodu, svetlejší nadpis */
+:root[data-theme=dark] .proj-card.work{background:color-mix(in srgb,var(--kc) 14%,var(--surface));border-color:var(--kc);box-shadow:inset 4px 0 0 var(--kc)}
+:root[data-theme=dark] .proj-card.work .pc-t>b,:root[data-theme=dark] .proj-card.work .wtag{color:color-mix(in srgb,var(--kc) 40%,#fff)}
+@media (prefers-color-scheme:dark){
+  :root[data-theme=auto] .proj-card.work{background:color-mix(in srgb,var(--kc) 14%,var(--surface));border-color:var(--kc);box-shadow:inset 4px 0 0 var(--kc)}
+  :root[data-theme=auto] .proj-card.work .pc-t>b,:root[data-theme=auto] .proj-card.work .wtag{color:color-mix(in srgb,var(--kc) 40%,#fff)}
+}
