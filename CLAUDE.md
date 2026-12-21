@@ -467,3 +467,4 @@ macOS 11.7 Big Sur → Electron 32.3.3. iPhone/iPad iOS 16+, sideload cez Sidelo
 - 1.6.10 Adresár lokácií: pole adresy má našepkávač z máp (`attachSuggest`), vyplní aj prázdny názov.
 - 1.6.10 Premenovanie výrobného dňa zachová jeho pripnutý dátum (`slotItems` nesie `ol` = pôvodný názov, `applySlots` prenesie `manual` pod nový názov).
 - 1.6.11 (nevydané) Zoznam kalendárov (view planlist): ikona koša na karte kalendára → `trashScenario` (do Koša).
+- 1.6.11 (nevydané) Kalendár › Obmedzenia › „Prevziať z kalendára…“ (`planMarksImport`): obmedzenia z iných kalendárov všetkých knižníc, výber, duplicity sa preskočia.

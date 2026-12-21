@@ -2,6 +2,13 @@
 (function (root) {
   'use strict';
   const DICT = {
+ "Prevziať z kalendára…": "Átvétel naptárból…",
+ "Skopírovať obmedzenia z iného kalendára": "Korlátozások másolása másik naptárból",
+ "Prevziať obmedzenia z kalendára": "Korlátozások átvétele naptárból",
+ "Prevziať vybrané": "Kijelöltek átvétele",
+ "V iných kalendároch nie sú žiadne obmedzenia.": "A többi naptárban nincs korlátozás.",
+ "Všetko vybrané už v kalendári je.": "Minden kijelölt már szerepel a naptárban.",
+ "(bez dôvodu)": "(ok nélkül)",
  "Obmedzenia": "Korlátozások",
  "obmedzenia": "korlátozások",
  "Zatiaľ žiadni účinkujúci – každá postava s menom sa sem uloží sama.": "Még nincs szereplő – minden névvel rendelkező szereplő automatikusan ide mentődik.",

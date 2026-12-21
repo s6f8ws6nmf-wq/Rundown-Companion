@@ -3,6 +3,13 @@
 (function (root) {
   'use strict';
   const DICT = {
+ "Prevziať z kalendára…": "Take over from calendar…",
+ "Skopírovať obmedzenia z iného kalendára": "Copy restrictions from another calendar",
+ "Prevziať obmedzenia z kalendára": "Take over restrictions from a calendar",
+ "Prevziať vybrané": "Take over selected",
+ "V iných kalendároch nie sú žiadne obmedzenia.": "There are no restrictions in other calendars.",
+ "Všetko vybrané už v kalendári je.": "Everything selected is already in the calendar.",
+ "(bez dôvodu)": "(no reason)",
  "Obmedzenia": "Restrictions",
  "obmedzenia": "restrictions",
  "Zatiaľ žiadni účinkujúci – každá postava s menom sa sem uloží sama.": "No cast yet – every character with a name is saved here automatically.",

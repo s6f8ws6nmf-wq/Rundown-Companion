@@ -6691,11 +6691,34 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     wrap.append(h('button', { class: 'pri', onclick: () => { const last = RDPlan.expand(P).entries.slice(-1)[0]; P.prods.push(RDPlan.norm({ prods: [{ id: RDPlan.rid('v'), name: '', lib: actLib(), code: 'R' + String(P.prods.length + 1).padStart(2, '0'), start: last ? RDPlan.addDays(last.date, 7) : P.from, prep: 1, days: 3, ret: 1, color: RDPlan.PALETTE[P.prods.length % RDPlan.PALETTE.length] }] }).prods[0]); save(); redraw(); } }, ico('plus', 'Nová výroba')));
     return wrap;
   }
+  // prevzatie obmedzení z iného kalendára (zo všetkých knižníc); duplicity (rovnaké obdobie a dôvod) sa preskočia
+  async function planMarksImport() {
+    let tree = []; try { tree = (await Host.libTree()).filter((l) => !l.archive); } catch (_) {}
+    const cals = [];
+    for (const l of tree) for (const f of (l.files || []).filter((x) => x.kind === 'plan')) {
+      try { const p = RD.normalize(await Host.archiveRead({ path: f.path })); if (p.plan && p.id !== doc.id && p.plan.marks.length) cals.push({ lib: l.name, title: p.title || f.title || f.name, marks: p.plan.marks }); } catch (_) {}
+    }
+    if (!cals.length) { toast('V iných kalendároch nie sú žiadne obmedzenia.'); return; }
+    const box = h('div', { class: 'card' }), picks = [];
+    for (const c of cals) {
+      box.append(h('h3', {}, c.lib + ' › ' + c.title));
+      for (const m of c.marks.slice().sort((a, b) => (a.from < b.from ? -1 : 1))) {
+        const k = h('input', { type: 'checkbox', checked: true }); picks.push({ k, m });
+        box.append(h('label', { class: 'chk', style: 'display:flex;gap:8px;margin:3px 0;align-items:center' }, k, h('span', { class: 'pl-sw' }, h('i', { style: `display:inline-block;width:12px;height:12px;border-radius:50%;background:${m.color || '#999'}` })), h('b', {}, RDPlan.fmt(m.from) + (m.to !== m.from ? ' – ' + RDPlan.fmt(m.to) : '')), h('span', {}, m.text || '(bez dôvodu)')));
+      }
+    }
+    box.append(h('div', { class: 'row-r' }, h('button', { onclick: closeDialog }, ico('x', 'Zrušiť')), h('button', { class: 'pri', onclick: () => {
+      const P = PL(); let n = 0;
+      for (const { k, m } of picks) { if (!k.checked || P.marks.some((x) => x.from === m.from && x.to === m.to && (x.text || '') === (m.text || ''))) continue; P.marks.push({ id: RDPlan.rid('m'), from: m.from, to: m.to, text: m.text || '', color: m.color || '#00A2E8' }); n++; }
+      closeDialog(); planSave(); planRedraw(); toast(n ? `Prevzatých obmedzení: ${n}.` : 'Všetko vybrané už v kalendári je.');
+    } }, ico('import', 'Prevziať vybrané'))));
+    dialog('Prevziať obmedzenia z kalendára', box, true);
+  }
   function planMarks(P) {
     const wrap = h('div', { class: 'card' }, h('h3', {}, 'Obmedzenia'), h('p', { class: 'note-s' }, 'Obdobia, keď sa nedá natáčať (dovolenka, iný projekt, nedostupná lokácia…). Každé má vlastnú farbu a výroba, ktorá do nich spadne, dostane upozornenie.'));
     for (const m of P.marks) wrap.append(h('div', { class: 'pl-line' }, h('input', { type: 'date', value: m.from, onchange: (e) => { m.from = e.target.value; if (m.to < m.from) m.to = m.from; planSave(); planRedraw(); } }), '–', h('input', { type: 'date', value: m.to, onchange: (e) => { m.to = e.target.value; planSave(); planRedraw(); } }),
       h('input', { value: m.text, placeholder: 'dôvod', style: 'flex:1;min-width:160px', oninput: (e) => { m.text = e.target.value; planSave(); } }), h('span', { class: 'pl-sw' }, ...['#00A2E8', '#E8423D', '#F5C400', '#12A9A0', '#B146C2', '#FF7A00', '#7A8794', '#2DB84B'].map((c) => h('button', { type: 'button', class: m.color.toLowerCase() === c.toLowerCase() ? 'on' : '', style: `background:${c}`, title: c, onclick: () => { m.color = c; planSave(); planRedraw(); } })), h('input', { type: 'color', value: m.color, title: 'Vlastná farba', onchange: (e) => { m.color = e.target.value; planSave(); planRedraw(); } })), h('button', { class: 'ib', onclick: () => { P.marks = P.marks.filter((x) => x !== m); planSave(); planRedraw(); } }, ico('trash'))));
-    wrap.append(h('button', { class: 'pri', onclick: () => { const d = RDPlan.iso(new Date()); P.marks.push({ id: RDPlan.rid('m'), from: d, to: d, text: '', color: ['#00A2E8', '#E8423D', '#F5C400', '#12A9A0', '#B146C2'][P.marks.length % 5] }); planSave(); planRedraw(); } }, ico('plus', 'Pridať obmedzenie')));
+    wrap.append(h('button', { class: 'pri', onclick: () => { const d = RDPlan.iso(new Date()); P.marks.push({ id: RDPlan.rid('m'), from: d, to: d, text: '', color: ['#00A2E8', '#E8423D', '#F5C400', '#12A9A0', '#B146C2'][P.marks.length % 5] }); planSave(); planRedraw(); } }, ico('plus', 'Pridať obmedzenie')), h('button', { title: 'Skopírovať obmedzenia z iného kalendára', style: 'margin-left:8px', onclick: planMarksImport }, ico('copy', 'Prevziať z kalendára…')));
     return wrap;
   }
   // štátne sviatky a školské prázdniny ľubovoľnej krajiny: OpenHolidays (Európa, aj školské prázdniny), inak Nager.Date (štátne sviatky ~100 krajín)
