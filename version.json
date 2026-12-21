@@ -1,10 +1,10 @@
 {
-  "version": "1.6.12",
-  "notes": "Kalendár: menu dňa (kopírovať, vystrihnúť, pridať, vložiť), klik na prázdny deň otvorí menu, nová výroba aj na deň, ktorý už má výrobu.",
+  "version": "1.6.13",
+  "notes": "Scenár: nová položka Mustra (základný vzor výroby, import, export PDF/Excel/Word). Kalendár: malé tlačidlo Zmazať vpravo.",
   "ios": {
-    "version": "1.6.12",
-    "build": 230,
+    "version": "1.6.13",
+    "build": 231,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Kalendár: menu dňa (kopírovať, vystrihnúť, pridať, vložiť), klik na prázdny deň otvorí menu, nová výroba aj na deň, ktorý už má výrobu."
+    "notes": "Scenár: nová položka Mustra (základný vzor výroby, import, export PDF/Excel/Word). Kalendár: malé tlačidlo Zmazať vpravo."
   }
 }
