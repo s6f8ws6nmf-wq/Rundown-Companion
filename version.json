@@ -1,10 +1,10 @@
 {
-  "version": "1.6.11",
-  "notes": "Kalendár: kopírovanie dní (Ctrl/Cmd C, X, V), prevzatie obmedzení z iného kalendára, mazanie kalendára, miesto výroby s návrhmi z máp.",
+  "version": "1.6.12",
+  "notes": "Kalendár: menu dňa (kopírovať, vystrihnúť, pridať, vložiť), klik na prázdny deň otvorí menu, nová výroba aj na deň, ktorý už má výrobu.",
   "ios": {
-    "version": "1.6.11",
-    "build": 229,
+    "version": "1.6.12",
+    "build": 230,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Kalendár: kopírovanie dní (Ctrl/Cmd C, X, V), prevzatie obmedzení z iného kalendára, mazanie kalendára, miesto výroby s návrhmi z máp."
+    "notes": "Kalendár: menu dňa (kopírovať, vystrihnúť, pridať, vložiť), klik na prázdny deň otvorí menu, nová výroba aj na deň, ktorý už má výrobu."
   }
 }

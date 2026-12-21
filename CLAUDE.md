@@ -470,5 +470,5 @@ macOS 11.7 Big Sur → Electron 32.3.3. iPhone/iPad iOS 16+, sideload cez Sidelo
 - 1.6.11 Kalendár › Obmedzenia › „Prevziať z kalendára…“ (`planMarksImport`): obmedzenia z iných kalendárov všetkých knižníc, výber, duplicity sa preskočia.
 - 1.6.11 Kalendár: ⌘/Ctrl+C kopíruje označené dni (alebo deň pod myšou), ⌘/Ctrl+X vystrihne, ⌘/Ctrl+V vloží ako novú výrobu od dňa pod myšou (`planClip`, zachová odstupy dní, uloží snímku výroby, takže vystrihnuté sa dá vložiť).
 - 1.6.11 Kalendár: pole „Miesto“ výroby (nová výroba, úprava, záložka Výroby) má našepkávač z máp (`placeSuggest` → `attachSuggest`).
-- 1.6.12 (nevydané) Kalendár: klik na prázdny deň otvorí hover menu (`planEmptyHover`: nová výroba, vložiť skopírované dni `planPaste`), nevytvára výrobu hneď.
-- 1.6.12 (nevydané) Hover menu dňa v kalendári: Kopírovať a Vystrihnúť (`planCopy`, ikony `cut`/`paste`); menu prázdneho dňa: Pridať novú výrobu, Vložiť.
+- 1.6.12 Kalendár: klik na prázdny deň otvorí hover menu (`planEmptyHover`: nová výroba, vložiť skopírované dni `planPaste`), nevytvára výrobu hneď.
+- 1.6.12 Hover menu dňa v kalendári: Kopírovať a Vystrihnúť (`planCopy`, ikony `cut`/`paste`); menu prázdneho dňa: Pridať novú výrobu, Vložiť.
