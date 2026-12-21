@@ -4986,7 +4986,12 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
         if ((only === 'crew' || only === 'places') && k !== only) continue;
         const L = listOf(k), box = h('div', { class: 'dlist' });
         L.forEach((it) => box.append(h('div', { class: 'drowN', style: `grid-template-columns:${cols.map((c) => c[2]).join(' ')} auto auto` },
-          cols.map(([f, ph]) => h('input', { value: it[f] || '', placeholder: ph, oninput: (e) => { it[f] = e.target.value; dirPut(k, it); } })),
+          cols.map(([f, ph]) => h('input', { value: it[f] || '', placeholder: ph, oninput: (e) => { it[f] = e.target.value; dirPut(k, it); },
+            onfocus: k === 'places' && f === 'addr' ? (e) => attachSuggest(e.target, (p) => {      // našepkávač adries z máp (Mapy.com / OSM)
+              const row = e.target.closest('.drowN'); it.addr = p.addr; e.target.value = p.addr;
+              if (p.name && !it.name) { it.name = p.name; const n = row && row.querySelector('input'); if (n) n.value = p.name; }
+              dirPut(k, it);
+            }) : null })),
           h('label', { class: 'chk keep', title: 'Zapamätať aj do ďalších knižníc a projektov' }, h('input', { type: 'checkbox', checked: it.keep, onchange: (e) => { dirKeep(k, it, e.target.checked); it.keep = e.target.checked; } }), ' zapamätať'),
           h('button', { class: 'ib', title: 'Odstrániť z adresára', onclick: () => { dirDrop(k, it.id); draw(); } }, ico('x')))));
         if (!L.length) box.append(h('p', { class: 'note-s' }, empty));
