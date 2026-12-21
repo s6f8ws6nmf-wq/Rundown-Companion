@@ -1,10 +1,10 @@
 {
-  "version": "1.6.17",
-  "notes": "iOS a tvOS: kalendár ako na Macu (mesačná mriežka); scenáre, dispozície a prezentácie sa otvoria rovno ako PDF.",
+  "version": "1.6.18",
+  "notes": "AI: scenár priamo v aplikácii cez Claude (Haiku/Sonnet), prepisy videí postáv, modul AI so zadaním pre knižnicu, archív, odhad ceny.",
   "ios": {
     "version": "1.6.16",
-    "build": 235,
+    "build": 236,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "iOS a tvOS: kalendár ako na Macu (mesačná mriežka); scenáre, dispozície a prezentácie sa otvoria rovno ako PDF."
+    "notes": "Bez zmien v iPhone appke (nová verzia kvôli Mac a Windows)."
   }
 }
