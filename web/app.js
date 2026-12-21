@@ -108,6 +108,58 @@
         h('button', { onclick: closeDialog }, 'Zahodiť'))));
   }
   function toggleWork() { if (doc.final) { doc.final = false; doc.work = true; doc.workAt = Date.now(); commit(doc); setTitle(); libRefresh().then(() => renderSide()); toast('Značka FINAL zrušená – scenár je znova rozpracovaný (WORK).'); return; } doc.work = !doc.work; doc.workAt = doc.work ? Date.now() : 0; if (doc.work) doc.final = false; commit(doc); setTitle(); libRefresh().then(() => renderSide()); toast(doc.work ? 'Označené ako rozpracované (WORK).' : 'WORK zrušené.'); }
+  // ---------- meno autora (bez konta): pýta sa pri prvom spustení, mení sa v Nastaveniach › Všeobecné; ukladá sa do dokumentu (`by`) a do histórie ----------
+  let AUTHOR = '';
+  const stampBy = () => { if (AUTHOR && doc) doc.by = { n: AUTHOR, at: Date.now() }; };
+  const cleanAuthor = (v) => String(v || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+  function setAuthor(v) { AUTHOR = cleanAuthor(v); Host.prefSet({ key: 'author', value: { name: AUTHOR } }).catch(() => {}); presenceBeat(true); statusDraw(); }
+  function nameSplash() {
+    return new Promise((resolve) => {
+      if (AUTHOR || !Host.prefSet) { resolve(); return; }
+      let fin = false; const end = () => { if (fin) return; fin = true; obs.disconnect(); resolve(); };
+      const inp = h('input', { placeholder: 'napr. Jana Nováková', maxlength: 40, style: 'width:100%;margin:10px 0 14px;font-size:16px', onkeydown: (e) => { if (e.key === 'Enter') go1(); } });
+      const go1 = () => { const v = cleanAuthor(inp.value); if (!v) { inp.focus(); return; } setAuthor(v); closeDialog(); end(); };
+      const obs = new MutationObserver(() => { if ($('dlg').hidden) end(); }); obs.observe($('dlg'), { attributes: true, attributeFilter: ['hidden'] });
+      dialog('Ako sa voláte?', h('div', { class: 'welcome' },
+        h('p', {}, 'Pri každej zmene sa v histórii ukáže, kto ju urobil, a v spodnom riadku uvidíte, kto má práve čo otvorené. Stačí meno – žiadne konto netreba.'),
+        inp, h('p', { class: 'note-s' }, 'Meno viete neskôr zmeniť v Nastaveniach › Všeobecné.'),
+        h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: go1 }, 'Pokračovať'))));
+      setTimeout(() => inp.focus(), 60);
+    });
+  }
+  function nameCard() {
+    const inp = h('input', { value: AUTHOR, maxlength: 40, placeholder: 'vaše meno', style: 'width:260px', onchange: (e) => { const v = cleanAuthor(e.target.value); if (v) { setAuthor(v); toast('Meno uložené.'); } else e.target.value = AUTHOR; } });
+    return h('div', { class: 'card' }, h('h3', {}, 'Vaše meno'), h('p', { class: 'note-s' }, 'Zobrazuje sa v histórii zmien (Autor) a v spodnom riadku pri kolegoch, ktorí majú otvorený dokument.'), inp);
+  }
+  // kto má čo otvorené: každý zapisuje <00 SYSTEM>/presence/<meno>.json (každé 2 minúty a pri zmene), čítajú sa všetky nedávne
+  let presLast = '', presAt = 0, presOthers = [], lastEdit = null;
+  function noteEdit(obj) {
+    let w = '';
+    if (obj && obj !== doc) { const bt = (RD.BLOCK_TYPES[obj.type] || {}).short; w = obj.label ? [obj.label, obj.title].filter(Boolean).join(' – ') : [bt, obj.title].filter(Boolean).join(' – '); }
+    if (!w) { const day = doc.days && doc.days.find((d) => d.id === view); w = day ? day.label : (VIEW_NAMES[view] || ''); }
+    lastEdit = { w, at: Date.now() };
+  }
+  const ago = (t) => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'práve teraz' : m < 60 ? `pred ${m} min` : `pred ${Math.round(m / 60)} h`; };
+  function openWho() {
+    const rows = [{ n: AUTHOR + ' (vy)', doc: noScen || !doc ? '' : doc.title, mod: (MODS.find((x) => x[0] === mod) || [])[1] || '', edit: lastEdit && lastEdit.w, editAt: lastEdit && lastEdit.at, at: Date.now() }, ...presOthers];
+    const body = h('div', { class: 'who' }, h('p', { class: 'note-s' }, 'Kto má práve otvorený dokument a čo naposledy upravil. Údaje sa obnovujú každých pár desiatok sekúnd; v histórii dokumentu (Verzie a zmeny) vidíte pri každej verzii Autora.'));
+    if (!presOthers.length) body.append(h('p', { class: 'note-s' }, 'Nikto iný nie je práve pripojený.'));
+    for (const r of rows) body.append(h('div', { class: 'ver-row' }, h('b', {}, r.n), h('span', {}, r.doc ? `${r.doc}${r.mod ? ' · ' + r.mod : ''}` : (r.mod || 'bez otvoreného dokumentu')),
+      r.edit ? h('small', {}, `upravuje: ${r.edit}${r.editAt ? ' (' + ago(r.editAt) + ')' : ''}`) : h('small', {}, 'zatiaľ nič neupravil')));
+    dialog('Kto na čom pracuje', body, false);
+  }
+  async function presenceBeat(force) {
+    if (!AUTHOR || !Host.sharedWrite) return;
+    const mine = { n: AUTHOR, edit: lastEdit ? lastEdit.w : '', editAt: lastEdit ? lastEdit.at : 0, doc: noScen || !doc ? '' : (doc.title || ''), id: noScen || !doc ? '' : doc.id, lib: typeof actLib === 'function' ? actLib() : '', mod: (MODS.find((x) => x[0] === mod) || [])[1] || '' };
+    const key = JSON.stringify(mine);
+    if (document.hasFocus() && (force || key !== presLast || Date.now() - presAt > 120000)) {
+      presLast = key; presAt = Date.now();
+      try { await Host.sharedWrite({ name: '00 SYSTEM/presence/' + AUTHOR.replace(/[\/\\:*?"<>|]/g, '') + '.json', text: JSON.stringify(Object.assign({ at: Date.now() }, mine)) }); } catch (_) {}
+    }
+    if (Host.presenceList) { try { presOthers = (await Host.presenceList()).filter((x) => x.n !== AUTHOR && Date.now() - (x.at || 0) < 5 * 60 * 1000); } catch (_) {} }
+    statusDraw();
+  }
+
   // ---------- stavový riadok dole (ako v TC Loggeri): kde som a čo sa práve deje ----------
   let sbMsg = '', sbT = null;
   const VIEW_NAMES = { head: 'Úvod a hlavička', people: 'Postavy', all: 'Scenár', dispo: 'Dispozície', lists: 'Výpisy', pres: 'Prezentácia', projects: 'Prehliadač knižnice', plan: 'Kalendár výrob', planrep: 'Výpis', planlist: 'Kalendáre', logger: 'Timecode Logger', talent: 'Prihlásenie na web', cdir: 'Prihlášky', venue: 'Všeobecné údaje', menu: 'Menu podniku', concept: 'Koncept', presbrowser: 'Prehliadač prezentácií', noscen: 'Produkcia' };
@@ -117,6 +169,7 @@
     const day = doc && doc.days && doc.days.find((d) => d.id === view);
     const parts = [typeof actLib === 'function' ? actLib() : '', m, day ? day.label : (VIEW_NAMES[view] || ''), !noScen && doc && doc.title ? doc.title : ''].filter(Boolean);
     w.textContent = parts.join('  ›  ');
+    { const u = $('sbWho'); if (u) { const o = presOthers.map((x) => x.n + (x.doc ? ' – ' + x.doc : x.mod ? ' – ' + x.mod : '')); u.textContent = [AUTHOR, ...o].filter(Boolean).join('  ·  '); u.title = AUTHOR ? 'Kliknutím uvidíte, kto na čom pracuje' : ''; u.classList.toggle('lnk', !!AUTHOR); } }
     const ss = $('saveState') ? $('saveState').textContent : '', sy = typeof syncSt !== 'undefined' && syncSt && typeof syncText === 'function' ? syncText(syncSt) : '';
     a.textContent = sbMsg || [ss, sy].filter(Boolean).join('  ·  ') || 'Pripravené';
     a.classList.toggle('busy', !!sbMsg || /Neuložené|…/.test(ss + sy));
@@ -163,7 +216,7 @@
   // no scenario open (Mac/Windows: after the start, after switching the library in the top bar) – the modules work with the chosen library;
   // a new scenario is written to disk only once it has some content (before, empty „NÁZOV“ scenarios appeared from logo/colour/default changes)
   let noScen = false, pristine = '';
-  const SIG_SKIP = new Set(['m', 'logo', 'show', 'color', 'dispoColor', 'presColor', 'nextcloud', 'gone']);
+  const SIG_SKIP = new Set(['by', 'm', 'logo', 'show', 'color', 'dispoColor', 'presColor', 'nextcloud', 'gone']);
   const docSig = (p, dispo) => JSON.stringify(p, (k, v) => (SIG_SKIP.has(k) || (k === 'dispo' && !dispo) || ((k === 'pres' || k === 'concept' || k === 'venue' || k === 'menu') && v && !v.m) ? undefined : v));
   // without an open scenario the buttons of the top bar stay visible (dimmed) – a click explains why nothing happens
   document.addEventListener('click', (e) => {
@@ -190,6 +243,7 @@
     const t = Date.now();
     if (obj) obj.m = t;
     doc.m = t;
+    try { noteEdit(obj); } catch (_) {}
     if (noScen && docSig(doc, false) !== pristine) { noScen = false; document.body.classList.remove('noscen'); }      // something real was written → it is a scenario now
     $('saveState').textContent = 'Neuložené'; dirty = true;
     clearTimeout(saveT); saveT = setTimeout(save, 700);
@@ -209,6 +263,7 @@
   async function save() {
     if (pristine && docSig(doc, !noScen) === pristine) { $('saveState').textContent = ''; dirty = false; return; }      // a new, still empty scenario – no file yet
     $('saveState').textContent = 'Ukladám…';
+    stampBy();
     try { await Host.save({ text: RD.serialize(doc), title: doc.title, base: RD.fileBase(doc), show: doc.show }); $('saveState').textContent = 'Uložené'; dirty = false; pristine = ''; if (noScen) { noScen = false; setTitle(); renderSide(); } onlineSoon(); castingSoon(); autoArcSoon(); dispoPdfSoon(); }
     catch (e) { $('saveState').textContent = 'Neuložené!'; toast('Uloženie zlyhalo: ' + e.message); }
   }
@@ -4981,7 +5036,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       } catch (_) {}
     }, Number(localStorage.getItem('rd.test.dpdfMs')) || 30000);
   }
-  function commitQuiet() { doc.m = Date.now(); clearTimeout(saveT); saveT = setTimeout(async () => { try { await Host.save({ text: RD.serialize(doc), title: doc.title, base: RD.fileBase(doc), show: doc.show }); $('saveState').textContent = 'Uložené'; dirty = false; } catch (_) {} }, 700); }
+  function commitQuiet() { doc.m = Date.now(); clearTimeout(saveT); saveT = setTimeout(async () => { stampBy(); try { await Host.save({ text: RD.serialize(doc), title: doc.title, base: RD.fileBase(doc), show: doc.show }); $('saveState').textContent = 'Uložené'; dirty = false; } catch (_) {} }, 700); }
   function onlineStatus() { for (const n of document.querySelectorAll('.onlst')) n.textContent = onlineMsg; }
   // public link: Nextcloud account → OCS share link (read only); public folder link → the file inside that folder
   async function onlineLink(path) {
@@ -6854,11 +6909,11 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     const when = (t) => new Date(t).toLocaleString('sk-SK', { day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' });
     body.innerHTML = '';
     body.append(h('p', { class: 'note-s' }, 'Uchováva sa posledných 100 uložení (pri úprave najviac jedno za 20 sekúnd). Kliknutím na zmenu uvidíte aktuálnu a staršiu verziu vedľa seba a môžete si z nej skopírovať, čo treba, alebo vymeniť všetko.'),
-      h('div', { class: 'ver-row cur' }, h('span', { class: 'arc-log', style: 'background:var(--acc)' }, 'AKTUÁLNA'), h('b', {}, it.title || it.name), h('small', {}, 'uložené ' + when(it.mtime)),
+      h('div', { class: 'ver-row cur' }, h('span', { class: 'arc-log', style: 'background:var(--acc)' }, 'AKTUÁLNA'), h('b', {}, it.title || it.name), h('small', {}, 'uložené ' + when(it.mtime)), ...(it.id === doc.id && doc.by && doc.by.n ? [h('small', {}, 'Autor: ' + doc.by.n)] : []),
         it.current || it.cur ? h('small', {}, '– otvorená') : h('button', { onclick: () => { closeDialog(); openScenario(it); } }, 'Otvoriť')),
       h('div', { class: 'dsec' }, `Staršie verzie (${list.length})`));
     if (!list.length) body.append(h('p', { class: 'note-s' }, 'Zatiaľ žiadne – prvá sa uloží pri ďalšej úprave.'));
-    for (const v of list) body.append(h('div', { class: 'ver-row' }, h('span', { class: 'arc-log ver-old' }, 'STARŠIA'), h('b', {}, when(v.at)), h('small', {}, Math.max(1, Math.round(v.size / 1024)) + ' kB'),
+    for (const v of list) body.append(h('div', { class: 'ver-row' }, h('span', { class: 'arc-log ver-old' }, 'STARŠIA'), h('b', {}, when(v.at)), ...(v.by ? [h('small', {}, 'Autor: ' + v.by)] : []), h('small', {}, Math.max(1, Math.round(v.size / 1024)) + ' kB'),
       ...(it.current || it.id === doc.id ? [h('button', { class: 'pri', title: 'Porovnať s aktuálnou verziou a skopírovať si, čo treba', onclick: () => openVerCompare(it, v) }, ico('copy', 'Porovnať'))] : []),
       h('button', { title: 'Pozrieť verziu v paneli Archív (iba na čítanie, dá sa z nej vložiť deň)', onclick: () => { closeDialog(); toggleArc(true); arcShow = { path: v.path, title: it.title, ver: v.at }; renderArc(); } }, ico('eye', 'Zobraziť')),
       h('button', { title: 'Uloží túto verziu ako nový scenár vedľa aktuálneho (s „verzia …“ v názve)', onclick: async () => { try { const r = await Host.versionCopy({ path: v.path }); closeDialog(); toast(`Obnovené ako „${r.title}“.`); if (view === 'projects') renderMain(); } catch (e) { toast(ipcErr(e)); } } }, ico('copy', 'Obnoviť ako kópiu'))));
@@ -8356,7 +8411,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     const modulesCard = () => h('div', { class: 'card' }, h('h3', {}, 'Moduly'), h('p', { class: 'note-s' }, 'Vypnutý modul sa nezobrazuje v hornej lište ani v prehliadači knižníc. Logger je predvolene zapnutý, iba ak je v počítači nainštalovaný Timecode Logger.'),
       MODS.map(([k, label, icon]) => h('label', { class: 'chk', style: 'display:flex;gap:8px;margin:6px 0' }, ((i) => { i.addEventListener('change', () => { if (!setModOn(k, i.checked)) i.checked = true; }); return i; })(h('input', { type: 'checkbox', checked: modOn(k) })), label)));
     const TABS = [
-      ['gen', 'Všeobecné', () => [langCard, updCard, looks, modulesCard(), Host.libTree ? startCard : null, about]],
+      ['gen', 'Všeobecné', () => [nameCard(), langCard, updCard, looks, modulesCard(), Host.libTree ? startCard : null, about]],
       ['lib', 'Knižnica', () => [libCard()]],
       ['scene', 'Scenár', () => [sdCard, blockColorsCard()]],
       ['files', 'Súbory a cloud', () => [storageCard(), projDirCard(), ncSyncCard(), ncCard, ...(Host.kind === 'ios' ? [tvCard()] : [iphoneCard()])]],
@@ -8522,6 +8577,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     try { const t = await Host.prefGet({ key: 'theme' }); if (t) applyTheme(t); } catch (_) {}
     try { const nt = await Host.prefGet({ key: 'notif' }); if (nt) prefs.notif = nt; } catch (_) {}
     if (Host.libTree) libRefresh();
+    try { const a = await Host.prefGet({ key: 'author' }); if (a && a.name) AUTHOR = cleanAuthor(a.name); } catch (_) {}
     try { const t = await Host.prefGet({ key: 'start' }); if (t) prefs.start = t; } catch (_) {}
     try { const t = await Host.prefGet({ key: 'startMod' }); if (t && t !== 'arc' && MODS.some((m) => m[0] === t)) { prefs.startMod = t; mod = t; keepMod(); } } catch (_) {}
     try { const c = await Host.prefGet({ key: 'blockColors' }); if (c) { prefs.blockColors = c; applyBlockColors(c); } } catch (_) {}
@@ -8529,7 +8585,9 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     let data = null;
     try { data = await Host.load(); } catch (e) { toast('Načítanie zlyhalo: ' + e.message); }
     start(data);
-    setTimeout(() => (Host.storageSet ? firstRunWizard() : welcomeSplash()), 1200);
+    setTimeout(() => nameSplash().then(() => (Host.storageSet ? firstRunWizard() : welcomeSplash())), 1200);
+    if ($('sbWho')) $('sbWho').addEventListener('click', () => { if (AUTHOR) { presenceBeat(true).then(openWho); } });
+    if (Host.sharedWrite) { setTimeout(() => presenceBeat(true), 3000); setInterval(() => presenceBeat(false), 30000); }
     if (Host.libTree) { setTimeout(() => notifRun().catch(() => {}), 9000); setInterval(() => notifRun().catch(() => {}), 3 * 3600 * 1000); }
     // iPhone/iPad: tell about a new version (installed with Sideloadly); the Mac app updates itself
     if (Host.kind === 'ios' && window.RD_APP) setTimeout(() => iosCheckUpdate(false), 4000);

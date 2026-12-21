@@ -232,14 +232,15 @@ const vstamp = (t) => { const d = new Date(t), z = (n) => String(n).padStart(2, 
 const vtime = (n) => { const m = /^(\d{4})(\d{2})(\d{2})_(\d{2})(\d{2})(\d{2})/.exec(n); return m ? new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]).getTime() : 0; };
 function keepVersion(prev, prevSaved) {
   try {
-    const id = JSON.parse(prev).id; if (!id) return;
+    const pj = JSON.parse(prev), id = pj.id; if (!id) return;
+    const who = pj.by && pj.by.n ? String(pj.by.n).replace(/[\/\\:*?"<>|~.]/g, '').trim().slice(0, 40) : '';
     const dir = versionDir(id), now = Date.now(); if (!(prevSaved > 1e12)) prevSaved = now;
     let list = []; try { list = fs.readdirSync(dir).filter((n) => /\.rundown$/.test(n)).sort(); } catch (_) {}
     const lastN = list[list.length - 1];
     if (lastN && prevSaved - vtime(lastN) < VERS_GAP) return;
     if (lastN && fs.readFileSync(path.join(dir, lastN), 'utf8') === prev) return;
     fs.mkdirSync(dir, { recursive: true });
-    const name = vstamp(prevSaved) + '.rundown'; writeAtomic(path.join(dir, name), prev); if (!list.includes(name)) list.push(name); list.sort();
+    const name = vstamp(prevSaved) + (who ? '~' + who : '') + '.rundown'; writeAtomic(path.join(dir, name), prev); if (!list.includes(name)) list.push(name); list.sort();
     for (const n of list.slice(0, Math.max(0, list.length - VERS_MAX))) { try { fs.unlinkSync(path.join(dir, n)); } catch (_) {} }
   } catch (_) {}
 }
@@ -247,7 +248,13 @@ ipcMain.handle('rd:versions', (e, { id }) => {
   // 04 System/.verzie (new) + .verzie in the root (before 1.4.27 – left where it is)
   const list = [];
   for (const dir of [versionDir(id), path.join(projectsDir(), SYSD, VERS, safeName(id) || 'x'), path.join(projectsDir(), VERS, safeName(id) || 'x')]) { try { for (const n of fs.readdirSync(dir)) if (/\.rundown$/.test(n) && !list.some((x) => x.n === n)) list.push({ n, dir }); } catch (_) {} }
-  return list.map(({ n, dir }) => { const f = path.join(dir, n); return { path: f, at: vtime(n) || fs.statSync(f).mtimeMs, size: fs.statSync(f).size }; }).sort((a, b) => b.at - a.at);
+  return list.map(({ n, dir }) => { const f = path.join(dir, n); const mm = /~(.+)\.rundown$/.exec(n); return { path: f, at: vtime(n) || fs.statSync(f).mtimeMs, size: fs.statSync(f).size, by: mm ? mm[1] : '' }; }).sort((a, b) => b.at - a.at);
+});
+// kto má práve čo otvorené: každý zapisuje svoj súbor <00 SYSTEM>/presence/<meno>.json (synchronizuje sa ako ostatné), tu sa čítajú všetky
+ipcMain.handle('rd:presenceList', () => {
+  const dir = path.join(projectsDir(), L_SYS, 'presence'), out = [];
+  try { for (const n of fs.readdirSync(dir)) if (/\.json$/.test(n)) { try { const j = JSON.parse(fs.readFileSync(path.join(dir, n), 'utf8')); if (j && j.n) out.push(j); } catch (_) {} } } catch (_) {}
+  return out;
 });
 // an older version as a new scenario (new id, „(verzia …)“ in the title) next to the current one – nothing is overwritten
 ipcMain.handle('rd:versionCopy', (e, { path: f }) => {

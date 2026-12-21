@@ -1411,7 +1411,7 @@ body.dragcard .ldrop{border-color:var(--acc)}
 
 /* stavový riadok dole */
 #sbar{position:fixed;left:0;right:0;bottom:0;height:24px;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:0 12px;background:var(--surface);border-top:1px solid var(--line);font-size:11.5px;color:#7a8190;z-index:20;white-space:nowrap}
-#sbar #sbWhere{overflow:hidden;text-overflow:ellipsis;min-width:0}#sbar #sbAct{flex:none;max-width:60%;overflow:hidden;text-overflow:ellipsis}#sbar #sbAct.busy::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#E0A030;margin-right:6px}
+#sbar #sbWhere{flex:1 1 0;overflow:hidden;text-overflow:ellipsis;min-width:0}#sbar #sbWho.lnk{cursor:pointer}#sbar #sbWho.lnk:hover{text-decoration:underline}#sbar #sbWho{flex:0 1 auto;min-width:0;max-width:34%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin:0 12px;opacity:.85}#sbar #sbAct{flex:none;max-width:60%;overflow:hidden;text-overflow:ellipsis}#sbar #sbAct.busy::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#E0A030;margin-right:6px}
 #wrap{bottom:24px}.dup-x{flex:none;margin-left:2px}
 @media (max-width:760px){#sbar{display:none}#wrap{bottom:0}}
 body.ios #sbar{display:none}body.ios #wrap{bottom:0}
