@@ -1495,3 +1495,8 @@ body:not(.ios) #saveState{display:none}
 
 #sbar #sbAi{flex:0 1 auto;min-width:0;display:flex;align-items:center;gap:0;overflow:hidden;white-space:nowrap;margin:0 12px}#sbar #sbAi[hidden]{display:none}#sbar #sbAi b{font-weight:600;color:var(--ink)}#sbar .sbai-b{margin-left:10px;border:1px solid var(--line);background:transparent;color:var(--acc,#3B4D6B);border-radius:6px;padding:0 8px;height:18px;font-size:11px;cursor:pointer}#sbar .sbai-b:hover{background:color-mix(in srgb,var(--ink) 8%,transparent)}
 #sbar .sbai-t+.sbai-t{margin-left:12px}
+
+.set-find{width:100%;box-sizing:border-box;margin:0 0 10px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-size:14px}
+.set-from{font-size:11.5px;text-transform:uppercase;letter-spacing:.04em;color:#7a8190;margin:12px 2px 4px}
+.dup-list{margin:-4px 0 10px;padding:10px 14px;border:1px solid var(--line);border-radius:10px;background:var(--surface);font-size:13px}
+.dup-g{padding:6px 0;border-bottom:1px solid var(--line)}.dup-g:last-child{border-bottom:0}.dup-f{color:#7a8190;margin-left:12px;font-size:12.5px}

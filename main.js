@@ -748,7 +748,7 @@ function libDir(show) { const n = safeName(show); return n ? path.join(projectsD
 function scenarioInfo(f, st) {
   try {
     const p = RD.normalize(fs.readFileSync(f, 'utf8'));
-    return { path: f, name: path.basename(f, '.rundown'), mtime: fs.statSync(f).mtimeMs, id: p.id, kind: p.kind || '', work: !!p.work, final: !!p.final, workAt: p.workAt || 0, link: (p.link && p.link.id) || '', show: p.show, title: p.title, season: p.season, episode: p.episode, ep: RD.epCode(p),
+    return { path: f, name: path.basename(f, '.rundown'), mtime: fs.statSync(f).mtimeMs, m: p.m || 0, id: p.id, kind: p.kind || '', work: !!p.work, final: !!p.final, workAt: p.workAt || 0, link: (p.link && p.link.id) || '', show: p.show, title: p.title, season: p.season, episode: p.episode, ep: RD.epCode(p),
       current: !!(st && st.file === f), logs: p.days.some((d) => d.blocks.some((b) => b.log && b.log.length)), days: p.days.filter((d) => d.blocks.length).length,
       scenes: p.days.reduce((a, d) => a + d.blocks.filter((b) => b.type === 'scene' || b.type === 'tmz').length, 0) };
   } catch (_) { return null; }
@@ -1720,7 +1720,7 @@ ipcMain.handle('rd:saveBeside', (e, { name, text }) => {
 // ---------- rozdelenie starých spoločných súborov na scenár / prezentáciu / dispozície ----------
 function migrateKinds(dry) {
   const openFiles = new Set([...wins.values()].map((x) => x.file).filter(Boolean));
-  const res = { scenarios: 0, pres: 0, dispo: 0, skipped: 0, errors: [] };
+  const res = { scenarios: 0, pres: 0, dispo: 0, skipped: 0, errors: [], list: [] };
   const hasD = (p) => !!(p.dispo && ((p.dispo.days || []).length || (p.dispo.crew || []).length || (p.dispo.contacts || []).length || (p.dispo.cars || []).length));
   const hasP = (p) => !!(p.pres && (p.pres.slides || []).length);
   for (const f of rundownFiles(projectsDir(), 0)) {
@@ -1731,6 +1731,7 @@ function migrateKinds(dry) {
     if (!dP && !dD) continue;
     if (openFiles.has(f)) { res.skipped++; continue; }
     res.scenarios++; if (dP) res.pres++; if (dD) res.dispo++;
+    res.list.push({ title: p.title || path.basename(f, '.rundown'), show: p.show || '', file: path.basename(f), pres: dP, dispo: dD });
     if (dry) continue;
     try {
       const base = JSON.parse(RD.serialize(p)), now = Date.now(), link = { id: p.id, title: p.title || '' };

@@ -176,12 +176,12 @@
       if (on) {
         const u = aiUseAll()[doc.id], est = aiEst && aiEst.id === doc.id ? aiEst : null;
         ai.append(h('span', { class: 'sbai-t', title: 'Claude: spotreba iba na tento scenár (ukladá sa len v tomto zariadení)' }, 'Claude · tento scenár: ', h('b', {}, u ? money(u.usd) : '0 USD')),
-          est ? h('span', { class: 'sbai-t', title: 'Odhad ceny ďalšieho odoslania scenára do Claude' }, 'odhad odoslania ≈ ', h('b', {}, money(est.usd))) : null,
+          ...(est ? [h('span', { class: 'sbai-t', title: 'Odhad ceny ďalšieho odoslania scenára do Claude' }, 'odhad odoslania ≈ ', h('b', {}, money(est.usd)))] : []),
           h('button', { class: 'sbai-b', title: 'Otvoriť stránku Claude (Anthropic) a dokúpiť kredity', onclick: () => Host.openUrl({ url: 'https://platform.claude.com/settings/billing' }) }, 'Kredity'));
       }
     } }
     const ss = $('saveState') ? $('saveState').textContent : '', sy = typeof syncSt !== 'undefined' && syncSt && typeof syncText === 'function' ? syncText(syncSt) : '';
-    a.textContent = sbMsg || [ss, sy].filter(Boolean).join('  ·  ') || 'Pripravené';
+    a.textContent = sbMsg || [ss, sy === 'Vypnuté.' ? 'Synchronizácia s cloudom vypnutá' : sy].filter(Boolean).join('  ·  ') || 'Pripravené';
     a.classList.toggle('busy', !!sbMsg || /Neuložené|…/.test(ss + sy));
     { const can = !noScen && !!(doc && doc.id) && !!Host.versions; a.classList.toggle('lnk', can); a.title = can ? 'Verzie a zmeny – vrátiť sa o niekoľko uložení späť' : ''; }
     a.classList.toggle('ok', !sbMsg && /^Uložené/.test(ss) && !/Neuložené|…/.test(sy));
@@ -7820,10 +7820,13 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       dupBox.innerHTML = '';
       let dOff = {}; try { dOff = JSON.parse(localStorage.getItem('rd.dupOff') || '{}'); } catch (_) {}
       const closeX = (key, sig) => h('button', { class: 'ib dup-x', title: 'Ignorovať toto oznámenie (ukáže sa znova, až keď pribudnú ďalšie)', onclick: (e) => { dOff[key] = sig; try { localStorage.setItem('rd.dupOff', JSON.stringify(dOff)); } catch (_) {} e.target.closest('.dup-bar').remove(); } }, ico('x'));
+      const dupList = () => { const by = new Map(); for (const l of tree) for (const it of l.files || []) if (it.id) { if (!by.has(it.id)) by.set(it.id, []); by.get(it.id).push({ lib: l.name, it }); } return [...by.values()].filter((a) => a.length > 1); };
+      const dupDetail = () => h('div', { class: 'dup-list' }, ...dupList().map((a) => { const best = a.reduce((x, y) => (((y.it.m || 0) - (x.it.m || 0)) || (y.it.mtime - x.it.mtime) > 0 ? y : x)); return h('div', { class: 'dup-g' }, h('b', {}, a[0].it.title || a[0].it.name), ...a.map((x) => h('div', { class: 'dup-f' }, (x === best ? 'ostane (najnovšia): ' : 'zlúčiť do nej, potom do Koša: ') + x.lib + ' › ' + x.it.name + '.rundown – ' + new Date(x.it.mtime).toLocaleString('sk-SK') + (x.it.days ? `, dni: ${x.it.days}, scény: ${x.it.scenes}` : '')))); }));
       if (extra && Host.tidyProjects && dOff.dup !== extra) dupBox.append(h('div', { class: 'dup-bar' }, ico('copy'), h('span', {}, `${dupN.length} ${dupN.length === 1 ? 'scenár je' : dupN.length < 5 ? 'scenáre sú' : 'scenárov je'} v knižniciach viackrát (${extra} ${extra === 1 ? 'kópia navyše' : extra < 5 ? 'kópie navyše' : 'kópií navyše'}). Zlúčia sa do najnovšej, ostatné pôjdu do Koša.`),
-        h('button', { class: 'pri', onclick: () => openTidy() }, ico('tidy', 'Zlúčiť duplicity')), closeX('dup', extra)));
+        h('button', { onclick: (e) => { const bar = e.target.closest('.dup-bar'); const ex = bar.nextElementSibling; if (ex && ex.classList.contains('dup-list')) ex.remove(); else bar.after(dupDetail()); } }, ico('eye', 'Ktoré')), h('button', { class: 'pri', onclick: () => openTidy() }, ico('tidy', 'Zlúčiť duplicity')), closeX('dup', extra)));
       if (Host.migrateKinds) { try { const m = await Host.migrateKinds({ dry: true });
         if (m && m.scenarios && dOff.mig !== m.scenarios) dupBox.append(h('div', { class: 'dup-bar' }, ico('doc'), h('span', {}, `${m.scenarios} starých scenárov obsahuje aj prezentáciu (${m.pres}) alebo dispozície (${m.dispo}). Oddelia sa na samostatné dokumenty prepojené so scenárom; pôvodný súbor sa zálohuje.`),
+          h('button', { onclick: (e) => { const bar = e.target.closest('.dup-bar'); const ex = bar.nextElementSibling; if (ex && ex.classList.contains('dup-list')) ex.remove(); else bar.after(h('div', { class: 'dup-list' }, ...(m.list || []).map((x) => h('div', { class: 'dup-g' }, h('b', {}, x.title), h('div', { class: 'dup-f' }, `${x.show ? x.show + ' › ' : ''}${x.file} – obsahuje ${[x.pres ? 'prezentáciu' : '', x.dispo ? 'dispozície' : ''].filter(Boolean).join(' aj ')}`))))); } }, ico('eye', 'Ktoré')),
           h('button', { class: 'pri', onclick: async () => { try { const r = await Host.migrateKinds({ dry: false }); toast(r.errors && r.errors.length ? 'Chyba: ' + r.errors[0] : `Oddelené: ${r.pres} prezentácií, ${r.dispo} dispozícií.`); } catch (e) { toast(e.message); } load(); } }, ico('tidy', 'Oddeliť')), closeX('mig', m.scenarios))); } catch (_) {} }
       icons(dupBox);
       drawLibs(); drawFiles();
@@ -8949,11 +8952,11 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
         h('button', { onclick: async () => { prefs.serpKey = skey.value.trim() || SERP_KEY; try { const f = await serpSearch('kaviareň Bratislava'); toast(`Kľúč funguje (${f.length} výsledkov, spotrebovalo sa 1 vyhľadávanie).`); } catch (e) { toast('Kľúč nefunguje: ' + e.message); } } }, 'Vyskúšať')),
       h('p', { class: 'note-s', style: 'margin-top:8px' }, 'Ak máte vložené oba kľúče, zdroj recenzií vyberiete tu:'), srcSeg);
     const vkey = h('input', { type: 'password', value: prefs.vimeoOwn || '', placeholder: 'Vimeo token (prázdne = vstavaný token)', style: 'width:100%' });
-    const vimeoCard = h('div', { class: 'card' }, h('h3', {}, 'Vimeo – nahrávanie videí'),
-      h('p', { class: 'note-s' }, 'Prehliadanie aj nahrávanie videí používa vstavaný token. Ak ho Vimeo pri nahrávaní odmietne, chýbajú mu práva Upload, Edit, Create alebo Private – vtedy sem vložte nový token s týmito právami:'),
+    const vimeoCard = h('div', { class: 'card' }, h('h3', {}, 'Vimeo – prepisy videí (SRT) a nahrávanie'),
+      h('p', { class: 'note-s' }, 'Prepisy (titulky SRT) a popis videa sa čítajú z Vimea cez prístupový token (API key). Ak sa prepis nenačíta alebo Vimeo odmieta nahrávanie, vstavaný token nemá potrebné práva – vložte vlastný token. Nemá titulky? Vimeo ich vytvorí samo, ak má účet zapnuté automatické titulky (Settings › Captions).'),
       h('ol', { class: 'note-s steps' },
         step('Otvorte Vimeo › Developer › My apps a vytvorte aplikáciu (napr. Rundown Companion).', 'https://developer.vimeo.com/apps'),
-        step('V aplikácii otvorte „Generate access token“, zvoľte Authenticated a zaškrtnite Public, Private, Create, Edit, Upload, Video Files.'),
+        step('V aplikácii otvorte „Generate access token“, zvoľte Authenticated a zaškrtnite Public, Private, Create, Edit, Upload, Video Files (pre prepisy stačí Public a Private).'),
         step('Token skopírujte, vložte sem a kliknite Uložiť.')),
       vkey, h('div', { class: 'btns' },
         h('button', { class: 'pri', onclick: async () => { prefs.vimeoOwn = vkey.value.trim(); prefs.vimeoKey = prefs.vimeoOwn || VIMEO_TOKEN; await Host.prefSet({ key: 'vimeo', value: { key: prefs.vimeoOwn } }); toast(prefs.vimeoOwn ? 'Vimeo token je uložený.' : 'Použije sa vstavaný token.'); } }, 'Uložiť'),
@@ -9038,20 +9041,37 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       ['arc', 'Archív', () => [h('div', { class: 'card' }, h('h3', {}, 'Archív relácií'), h('label', { class: 'chk', title: 'Pod názvom epizódy ukáže aj názov súboru' }, h('input', { type: 'checkbox', checked: arcFiles, onchange: (e) => { arcFiles = e.target.checked; try { localStorage.setItem('rd.arcFiles', arcFiles ? '1' : ''); } catch (_) {} if (document.body.classList.contains('arc-on')) renderArc(); } }), ' Zobrazovať aj názvy súborov')), seasonsCard()]],
       ['dispo', 'Dispozície', () => [mapCard]],
       ['notif', 'Oznámenia', () => [notifCard()]],
-      ['cast', 'Casting', () => [serpCard, googleCard, vimeoCard]],
+      ['cast', 'Casting', () => [vimeoCard, serpCard, googleCard]],
       ['ai', 'AI', () => aiCards],
       ['help', 'Pomoc', () => [helpCard(), diagCard()]],
     ];
     const tabs = h('div', { class: 'set-tabs' }), pages = h('div', { class: 'set-pages' });
     const show = (k) => {
-      setTab = k; pages.innerHTML = '';
+      setTab = k; pages.innerHTML = ''; if (typeof find !== 'undefined' && find.value) find.value = '';
       [...tabs.children].forEach((b) => b.classList.toggle('on', b.dataset.tab === k));
       const t = TABS.find((x) => x[0] === k) || TABS[0];
       for (const c of t[2]()) if (c) pages.append(c);
       icons(pages); pages.scrollTop = 0;
     };
     for (const [k, n] of TABS) tabs.append(h('button', { 'data-tab': k, onclick: () => show(k) }, n));
-    dialog('Nastavenia', h('div', { class: 'set-box' }, tabs, pages), true);
+    // hľadanie iba v nastaveniach: prejde karty všetkých záložiek (text, popisy, polia)
+    const fold = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    let allCards = null;
+    const find = h('input', { type: 'search', class: 'set-find', placeholder: 'Hľadať v nastaveniach…', 'aria-label': 'Hľadať v nastaveniach' });
+    const doFind = () => {
+      const q = fold(find.value).trim();
+      if (!q) { show(TABS.some((x) => x[0] === setTab) ? setTab : 'gen'); return; }
+      if (!allCards) allCards = TABS.flatMap(([k, n, fn]) => { try { return fn().filter(Boolean).map((c) => ({ k, n, c })); } catch (_) { return []; } });
+      const words = q.split(/\s+/);
+      const hit = allCards.filter(({ c }) => { const t = fold(c.textContent + ' ' + [...c.querySelectorAll('input,select,textarea,button')].map((x) => (x.placeholder || '') + ' ' + (x.title || '')).join(' ')); return words.every((w) => t.includes(w)); });
+      [...tabs.children].forEach((b) => b.classList.remove('on'));
+      pages.innerHTML = '';
+      if (!hit.length) pages.append(h('p', { class: 'note-s' }, 'V nastaveniach sa nič nenašlo.'));
+      for (const { n, c } of hit) { pages.append(h('div', { class: 'set-from' }, 'Záložka: ' + n)); pages.append(c); }
+      icons(pages); pages.scrollTop = 0;
+    };
+    find.addEventListener('input', doFind);
+    dialog('Nastavenia', h('div', { class: 'set-box' }, find, tabs, pages), true);
     show(TABS.some((x) => x[0] === setTab) ? setTab : 'gen');
     loadModels();
   }
