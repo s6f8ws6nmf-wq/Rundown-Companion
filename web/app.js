@@ -81,7 +81,7 @@
     return true;
   }
   function setDone(d, v) {
-    d.done = !!v; if (!v) d.lock = false; d.m = Date.now();
+    d.done = !!v; d.lock = !!v; d.m = Date.now();      // hotovo a zámok sa zapínajú aj vypínajú spolu
     if (!v && doc.final) { doc.final = false; setTitle(); }
     commit(d); if (!autoFinal()) { renderSide(); libRefresh(); }
   }
@@ -555,9 +555,8 @@
           commit(b); renderMain(); renderSide();
         }));
       }
-      const dchk = d.unassigned ? null : h('input', { type: 'checkbox', class: 'sday-done', checked: !!d.done, title: d.done ? 'Hotovo – kliknutím zrušíte' : 'Označiť deň ako hotový', onclick: (e) => e.stopPropagation(), onchange: (e) => setDone(d, e.target.checked) });
-      const dlock = d.unassigned || !d.done ? null : h('button', { class: 'ib sday-lock' + (d.lock ? ' on' : ''), title: d.lock ? 'Uzamknutý – import ho nezmení (kliknutím odomknete)' : 'Uzamknúť hotový deň – import ho nezmení', onclick: (e) => { e.stopPropagation(); setLock(d, !d.lock); } }, ico('lock'));
-      days.append(h('div', { class: 'sday' + (d.unassigned ? ' unas' : '') + (d.done ? ' done' : '') }, h('div', { class: 'sdayh' }, dchk, h('button', { class: 'sv' + (view === d.id ? ' on' : ''), onclick: () => go(d.id) }, d.label || 'DEŇ', h('small', {}, d.title ? d.title : '')), dlock, h('button', { class: 'ib smore', title: 'Deň – posunúť, vymazať…', onclick: (e) => dayMenu(e, d) }, ico('more'))), outs));
+      const dchk = d.unassigned ? null : h('input', { type: 'checkbox', class: 'sday-done', checked: !!d.done, title: d.done ? 'Hotovo a uzamknuté – import ho nezmení (kliknutím zrušíte)' : 'Označiť deň ako hotový a uzamknúť – import ho potom nezmení', onclick: (e) => e.stopPropagation(), onchange: (e) => setDone(d, e.target.checked) });
+      days.append(h('div', { class: 'sday' + (d.unassigned ? ' unas' : '') + (d.done ? ' done' : '') }, h('div', { class: 'sdayh' }, dchk, h('button', { class: 'sv' + (view === d.id ? ' on' : ''), onclick: () => go(d.id) }, d.label || 'DEŇ', h('small', {}, d.title ? d.title : '')), d.unassigned || !d.done ? null : h('button', { class: 'ib sday-lock' + (d.lock ? ' on' : ''), title: d.lock ? 'Uzamknuté – import deň nezmení (kliknutím odomknete)' : 'Odomknuté – kliknutím uzamknete', onclick: (e) => { e.stopPropagation(); setLock(d, !d.lock); } }, ico(d.lock ? 'lock' : 'lock')), h('button', { class: 'ib smore', title: 'Deň – posunúť, vymazať…', onclick: (e) => dayMenu(e, d) }, ico('more'))), outs));
     }
     s.append(days, h('button', { class: 'sadd', onclick: addDay }, ico('plus', 'Pridať deň')));
     s.scrollTop = top; icons(s);

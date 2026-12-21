@@ -1467,7 +1467,9 @@ body:not(.ios) #saveState{display:none}
 
 /* hotovo / zámok / FINAL / Nezaradené */
 .sday-done{margin:0 4px 0 2px;flex:none;cursor:pointer}
-.sday-lock{flex:none;color:var(--mut)}.sday-lock.on{color:var(--acc)}
+.sdayh .sday-lock,.sdayh .smore{flex:none;width:30px;height:30px;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:50%}
+.sdayh .sday-lock svg,.sdayh .smore svg{width:16px;height:16px}
+.sdayh .sday-lock{color:var(--mut);opacity:1}.sdayh .sday-lock.on{color:var(--acc)}
 .sday.done .sv small,.sday.done .sv{opacity:.7}
 .sday.unas .sv,.sday.unas .so{color:var(--faint);filter:grayscale(1);opacity:.6}
 .page.unas{filter:grayscale(1);opacity:.7}
