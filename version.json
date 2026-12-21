@@ -1,10 +1,10 @@
 {
-  "version": "1.6.5",
-  "notes": "Kalendár: výrobné dni si viete pomenovať a pridávať (nahrádza D0 a Návrat), výroba vo viacerých knižniciach (pri viac ako 3 logách iba červená značka).",
+  "version": "1.6.6",
+  "notes": "Kalendár: ku každému výrobnému dňu dátum s kalendárikom (dni si viete pomenovať, pridávať a mať mimo súvislého bloku).",
   "ios": {
-    "version": "1.6.5",
-    "build": 223,
+    "version": "1.6.6",
+    "build": 224,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Kalendár: výrobné dni si viete pomenovať a pridávať (nahrádza D0 a Návrat), výroba vo viacerých knižniciach (pri viac ako 3 logách iba červená značka)."
+    "notes": "Kalendár: ku každému výrobnému dňu dátum s kalendárikom (dni si viete pomenovať, pridávať a mať mimo súvislého bloku)."
   }
 }
