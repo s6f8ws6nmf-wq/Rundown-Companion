@@ -1,10 +1,10 @@
 {
-  "version": "1.6.28",
-  "notes": "Predtáčanie a dotáčanie: po kliknutí vzniknú dve okná (hlavné a malé), malé sa presúva ťahaním aj do iného dňa.",
+  "version": "1.6.29",
+  "notes": "Mapa v scéne: body A, B, C a dĺžky trasy; lepšia kvalita fotiek z prezentácie; Predtáčanie/Dotáčanie v exporte ako Playout; návrhy miesta v hlavičke.",
   "ios": {
-    "version": "1.6.28",
-    "build": 246,
+    "version": "1.6.29",
+    "build": 247,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Predtáčanie a dotáčanie: po kliknutí vzniknú dve okná (hlavné a malé), malé sa presúva ťahaním aj do iného dňa."
+    "notes": "Mapa v scéne: body A, B, C a dĺžky trasy; lepšia kvalita fotiek z prezentácie; Predtáčanie/Dotáčanie v exporte ako Playout; návrhy miesta v hlavičke."
   }
 }
