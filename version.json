@@ -1,10 +1,10 @@
 {
-  "version": "1.5.102",
-  "notes": "Mac: tick „hotovo“ a zámok pri dňoch scenára, nezaradené scény pri importe, export iba hotových/nehotových dní, automatický FINAL; oprava prepínania červenej v lište formátovania.",
+  "version": "1.5.103",
+  "notes": "Mac: pri dňoch scenára sa „hotovo“ a zámok zapínajú spolu, zámok a tri bodky sú rovnako veľké a zarovnané.",
   "ios": {
-    "version": "1.5.102",
-    "build": 216,
+    "version": "1.5.103",
+    "build": 217,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Mac: tick „hotovo“ a zámok pri dňoch scenára, nezaradené scény pri importe, export iba hotových/nehotových dní, automatický FINAL; oprava prepínania červenej v lište formátovania."
+    "notes": "Mac: pri dňoch scenára sa „hotovo“ a zámok zapínajú spolu, zámok a tri bodky sú rovnako veľké a zarovnané."
   }
 }
