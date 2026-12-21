@@ -1,10 +1,10 @@
 {
-  "version": "1.5.103",
-  "notes": "Mac: pri dňoch scenára sa „hotovo“ a zámok zapínajú spolu, zámok a tri bodky sú rovnako veľké a zarovnané.",
+  "version": "1.6.0",
+  "notes": "Nová natívna iPhone appka (párovanie QR, názov otvorenej knižnice, spoľahlivé prepínanie knižníc, ikony ako v Mac appke); Mac: hotovo + zámok dňa, nezaradené scény, export podľa hotových dní, FINAL, oprava červenej v lište a kariet, ktoré pretekali za okraj.",
   "ios": {
-    "version": "1.5.103",
-    "build": 217,
+    "version": "1.6.0",
+    "build": 218,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Mac: pri dňoch scenára sa „hotovo“ a zámok zapínajú spolu, zámok a tri bodky sú rovnako veľké a zarovnané."
+    "notes": "Nová natívna iPhone appka (párovanie QR, názov otvorenej knižnice, spoľahlivé prepínanie knižníc, ikony ako v Mac appke); Mac: hotovo + zámok dňa, nezaradené scény, export podľa hotových dní, FINAL, oprava červenej v lište a kariet, ktoré pretekali za okraj."
   }
 }
