@@ -3582,11 +3582,19 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       removeEventListener('pointermove', mv); removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
       clearInterval(scr); ghost.remove(); ind.remove(); src.classList.remove('dragging'); document.body.classList.remove('dragmode');
       if (!target) return;
+      const tid = target.el.dataset.id, td = doc.days.find((x) => x.blocks.some((y) => y.id === tid)); if (!td) return;      // cieľ môže byť aj v inom dni
       const k = d.blocks.indexOf(b); d.blocks.splice(k, 1);
-      let j = d.blocks.findIndex((x) => x.id === target.el.dataset.id); if (j < 0) { d.blocks.splice(k, 0, b); return; }
+      let j = td.blocks.findIndex((x) => x.id === tid); if (j < 0) { d.blocks.splice(k, 0, b); return; }
       if (!target.before) j++;
-      d.blocks.splice(j, 0, b);
-      if (j !== k) { commit(b); renderMain(); }
+      td.blocks.splice(j, 0, b);
+      // malé okno PREDTÁČANIA musí byť za hlavným, DOTÁČANIA pred ním (aj hlavné okno sa nesmie presunúť za/pred malé)
+      const all = doc.days.flatMap((x) => x.blocks), main = b.of ? all.find((x) => x.id === b.of) : b.twin ? b : null, mark = b.of ? b : b.twin ? all.find((x) => x.id === b.twin) : null;
+      if (main && mark && !RD.twinOk(doc, main, mark)) {
+        td.blocks.splice(td.blocks.indexOf(b), 1); d.blocks.splice(k, 0, b);
+        toast(main.color === 'dot' ? 'Malé okno DOTÁČANIA musí byť PRED hlavným oknom.' : 'Malé okno PREDTÁČANIA musí byť ZA hlavným oknom.'); return;
+      }
+      if (td !== d && b.crew) b.crew = '';
+      if (td !== d || j !== k) { commit(b); renderMain(); }
     };
     addEventListener('pointermove', mv); addEventListener('pointerup', up); addEventListener('pointercancel', up);
     mv(e);
@@ -3611,6 +3619,11 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     if (type === 'split') d.blocks.splice(i + 1, 0, applySceneDefaults(RD.newBlock('scene', { crew: 'A' })), applySceneDefaults(RD.newBlock('scene', { crew: 'B' })), RD.newBlock('merge'));
     if (type === 'band' && !d.blocks.some((x) => x.type === 'band' && x !== b)) b.title = 'STOPTRIK';
     if (type === 'band' && kind && RD.BAND_KINDS[kind]) { b.color = kind; b.title = RD.BAND_KINDS[kind]; }
+    if (type === 'band' && (kind === 'pred' || kind === 'dot')) {      // vzniknú dve okná: hlavné a malé (spojené zátvorkou); malé sa potiahne na miesto, kam patrí
+      const mk = RD.newBlock('band', { color: kind, title: '', of: b.id }); b.twin = mk.id;
+      d.blocks.splice(kind === 'dot' ? d.blocks.indexOf(b) : d.blocks.indexOf(b) + 1, 0, mk);
+      setTimeout(() => toast('Malé okno potiahnite za úchyt na miesto v scenári, kam patrí (aj do iného dňa).'), 400);
+    }
     if (type === 'sync') b.items = RD.syncItems(doc, b).map((it) => Object.assign({}, it, { id: RD.rid('s') }));
     commit(b); active = b.id; renderMain();
     setTimeout(() => { const el = document.querySelector(`.blk[data-id="${b.id}"]`); if (el) { el.scrollIntoView({ block: 'center' }); const t = el.querySelector('input.title'); if (t && type !== 'merge') { t.focus(); t.select(); } } }, 30);
