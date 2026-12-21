@@ -245,7 +245,7 @@
     let pre = '';
     if (b.type === 'band') {
       const ph = b.media.filter((m) => m.kind === 'photo');
-      pre = `<tr class="band"><td colspan="${N}" style="background:${rgb(RD.bandColor(b))}">${esc(b.title)}</td></tr>`;
+      pre = `<tr class="band"><td colspan="${N}" style="background:${rgb(RD.bandColor(b))}">${esc(RD.bandText(opts.p, b))}</td></tr>`;
       if (!RD.sceneLike(b)) return pre + (ph.length ? `<tr class="bandpics"><td colspan="${N}">${pics(ph)}</td></tr>` : '');
     }
     if (b.type === 'sync') {

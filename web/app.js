@@ -656,7 +656,7 @@
       for (const b of d.blocks) {
         const info = map.get(b.id);
         const dot = h('span', { class: 'dot', style: info && info.inside && b.crew && RD.CREW_COLORS[b.crew] ? `background:${RD.CREW_COLORS[b.crew]}` : '' });
-        const label = b.type === 'split' || b.type === 'merge' ? (b.title || RD.BLOCK_TYPES[b.type].short) : b.type === 'band' ? b.title : b.type === 'slate' ? 'KLAPKA' + (b.tc ? ' ' + b.tc : '') : (b.time ? b.time + ' ' : '') + (b.title || '(bez názvu)');
+        const label = b.type === 'split' || b.type === 'merge' ? (b.title || RD.BLOCK_TYPES[b.type].short) : b.type === 'band' ? RD.bandText(doc, b) : b.type === 'slate' ? 'KLAPKA' + (b.tc ? ' ' + b.tc : '') : (b.time ? b.time + ' ' : '') + (b.title || '(bez názvu)');
         const so = h('div', { class: 'so ' + b.type + (b.type === 'band' ? ' c-' + (b.color || 'red') : ''), title: label, onclick: () => go(d.id, b.id) }, b.type === 'split' || b.type === 'merge' || b.type === 'band' ? null : dot, label);
         so.dataset.grp = d.id;
         outs.append(sideReorder(so, b.id, (tg, tk, before) => {
@@ -3724,6 +3724,16 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       b.title = t.value; commit(b);
     } });
 
+    if (b.type === 'band' && b.of) {      // malé okno PREDTÁČANIA / DOTÁČANIA – pás spojený s hlavným oknom
+      const o = RD.twinOf(doc, b), main = o && o.b, bad = main && !RD.twinOk(doc, main, b);
+      el.classList.add('twin');
+      el.append(h('div', { class: 'twinbar' + (bad ? ' bad' : '') },
+        h('span', { class: 'tw-t' }, (b.color === 'dot' ? 'DOTOČENÉ' : 'PREDTOČENÉ') + (main ? ': ' + (main.title || '…') : ' – hlavné okno sa nenašlo')),
+        main ? h('span', { class: 'tw-w' }, (b.color === 'dot' ? '↑ ' : '↑ ') + (o.d.label || '') + (main.time ? ' · ' + main.time : '')) : null,
+        bad ? h('span', { class: 'tw-e' }, b.color === 'dot' ? 'musí byť pred hlavným oknom' : 'musí byť za hlavným oknom') : null,
+        ...(main ? [h('button', { onclick: () => go(o.d.id, main.id) }, ico('eye', 'Prejsť na hlavné')), h('button', { onclick: () => twinPlace(main) }, ico('move', 'Zmeniť miesto…'))] : [])));
+      return el;
+    }
     if (b.type === 'split') { el.append(splitEl(d, b)); return el; }
     if (b.type === 'merge') { el.append(h('div', { class: 'bar' }, h('span', { class: 'mergelab' }, 'ZLÚČENIE ŠTÁBU'))); return el; }
     if (b.type === 'sync') { el.append(syncEl(d, b)); return el; }
@@ -3780,6 +3790,14 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       } }, RD.crewLabel(c.id) + (c.name ? ' · ' + c.name : '')));
       chips.append(h('span', { class: 'chip', role: 'button', title: 'Pred scénu vloží DELENIE ŠTÁBU a za ňu ZLÚČENIE ŠTÁBU', onclick: () => openSplitDialog(d, b) }, prevSplit ? 'nové delenie…' : 'rozdeliť štáb…'));
       row.append(chips); ed.append(row);
+    }
+    if (b.type === 'band' && RD.BAND_KINDS[b.color] && !b.of) {
+      const tw = RD.twinOf(doc, b);
+      ed.append(h('div', { class: 'row' }, h('div', { class: 'lab' }, 'Malé okno'),
+        h('div', { class: 'mbtns' }, tw ? h('span', { class: 'note-s', style: 'align-self:center' }, RD.blockWhere(doc, tw)) : null,
+          h('button', { onclick: () => twinPlace(b) }, ico(tw ? 'move' : 'plus', tw ? 'Zmeniť miesto…' : 'Vložiť malé okno…')),
+          tw ? h('button', { onclick: () => go(tw.d.id, tw.b.id) }, ico('eye', 'Prejsť na malé okno')) : null,
+          tw ? h('button', { onclick: () => twinDrop(b) }, ico('trash', 'Zrušiť malé okno')) : null)));
     }
     if (b.type === 'tmz') {
       const src = h('input', { class: 'src', value: b.tmz.source, placeholder: 'https://… alebo cesta k súboru', oninput: (e) => { b.tmz.source = e.target.value; commit(b, { side: false }); drawSum(); } });
@@ -3969,6 +3987,44 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
         toast(`Vymazané: ${b.title || RD.BLOCK_TYPES[b.type].short}`, { label: 'Vrátiť', fn: () => { delete doc.gone[b.id]; d.blocks.splice(k, 0, JSON.parse(copy)); commit(null); renderMain(); } });
       } }, ico('trash')));
     return box;
+  }
+  // PREDTÁČANIE / DOTÁČANIE: malé okno (pás `of`) sa dá vložiť kamkoľvek (aj do iného dňa) – pri PREDTÁČANÍ až ZA hlavné okno, pri DOTÁČANÍ PRED ním
+  function twinSlots(main, skip) {
+    const out = []; let n = 0, mainOrd = -1;
+    for (const d of doc.days) for (const x of d.blocks) { if (x.id === skip) continue; if (x.id === main.id) mainOrd = n; n++; }
+    n = 0;
+    for (const d of doc.days) {
+      const items = d.blocks.filter((x) => x.id !== skip);
+      out.push({ d, at: 0, key: n - 0.5, label: 'na začiatku dňa' });
+      items.forEach((x, k) => { out.push({ d, at: k + 1, key: n + 0.5, label: 'za: ' + (x.type === 'split' || x.type === 'merge' ? RD.BLOCK_TYPES[x.type].short : (x.time ? x.time + ' ' : '') + (x.title || RD.BLOCK_TYPES[x.type].short)) }); n++; });
+    }
+    return out.filter((o) => (main.color === 'dot' ? o.key < mainOrd : o.key > mainOrd));
+  }
+  function twinPlace(main) {
+    const mk = main.twin ? doc.days.flatMap((d) => d.blocks).find((x) => x.id === main.twin) : null;
+    const slots = twinSlots(main, mk && mk.id), days = doc.days.filter((d) => slots.some((o) => o.d === d));
+    if (!slots.length) { toast(main.color === 'dot' ? 'Pred dotáčaním nie je kam malé okno vložiť.' : 'Za predtáčaním nie je kam malé okno vložiť.'); return; }
+    const first = mk ? (RD.twinOf(doc, main) || {}).d : null;
+    let dd = days.includes(first) ? first : days[0];
+    const dsel = h('select', { onchange: (e) => { dd = doc.days.find((x) => x.id === e.target.value); fill(); } }, days.map((d) => h('option', { value: d.id, selected: d === dd }, d.label + (d.title ? ' – ' + d.title : ''))));
+    const psel = h('select', { style: 'width:100%' });
+    const fill = () => { psel.innerHTML = ''; const l = slots.filter((o) => o.d === dd); for (const o of l) psel.append(h('option', { value: String(slots.indexOf(o)) }, o.label)); psel.value = String(slots.indexOf(main.color === 'dot' ? l[l.length - 1] : l[0])); };
+    fill();
+    dialog(main.color === 'dot' ? 'Malé okno DOTÁČANIA – kam patrí' : 'Malé okno PREDTÁČANIA – kam patrí', h('div', {},
+      h('p', { class: 'note-s' }, main.color === 'dot' ? 'Malé okno ukáže, kde v scenári sa dotočené použije – musí byť PRED hlavným oknom (aj v inom dni).' : 'Malé okno ukáže, kde v scenári sa predtočené použije – musí byť ZA hlavným oknom (aj v inom dni).'),
+      h('label', {}, 'Deň'), dsel, h('label', { style: 'margin-top:8px;display:block' }, 'Miesto v dni'), psel,
+      h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: () => {
+        const o = slots[+psel.value]; if (!o) return;
+        let m2 = mk; if (m2) { for (const d of doc.days) { const k = d.blocks.indexOf(m2); if (k >= 0) d.blocks.splice(k, 1); } } else { m2 = RD.newBlock('band', { color: main.color, title: '', of: main.id }); }
+        const items = o.d.blocks.filter((x) => x !== m2); const ref = o.at < items.length ? items[o.at] : null;
+        const idx = ref ? o.d.blocks.indexOf(ref) : o.d.blocks.length; o.d.blocks.splice(idx, 0, m2);
+        main.twin = m2.id; m2.m = Date.now(); commit(main); closeDialog(); renderMain(); go(o.d.id, m2.id);
+      } }, 'Vložiť'), h('button', { onclick: closeDialog }, 'Zavrieť'))));
+  }
+  function twinDrop(main) {
+    const mk = doc.days.flatMap((d) => d.blocks).find((x) => x.id === main.twin);
+    if (mk) { for (const d of doc.days) { const k = d.blocks.indexOf(mk); if (k >= 0) { d.blocks.splice(k, 1); (doc.gone = doc.gone || {})[mk.id] = Date.now(); } } }
+    delete main.twin; commit(main); renderMain();
   }
   function moveToDay(d, b) {
     menu({ stopPropagation() {}, currentTarget: document.querySelector(`.blk[data-id="${b.id}"] .tools`) }, doc.days.filter((x) => x !== d).map((x) => ({ label: x.label + (x.title ? ' – ' + x.title : ''), fn: () => {

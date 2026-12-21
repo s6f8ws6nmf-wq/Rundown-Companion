@@ -200,6 +200,7 @@
     if (type === 'split') b.crews = b.crews.map((c, i) => newCrew(c.id, arr(x.crews).filter((y) => y && y.id)[i]));
     if (type === 'sync') b.items = arr(x.items).filter((it) => it && typeof it === 'object').map((it) => ({ id: S(it.id, 40) || rid('s'), name: S(it.name, 80), sub: S(it.sub, 200), text: S(it.text), person: S(it.person, 64) }));
     if (x.fromLogger) b.fromLogger = true;
+    if (type === 'band' && (x.twin || x.of)) { if (x.twin) b.twin = S(x.twin, 64); if (x.of) b.of = S(x.of, 64); }      // PREDTÁČANIE / DOTÁČANIE: hlavné okno (twin) ↔ malé okno (of)
     if (type === 'slate') { b.tc = S(x.tc, 20); if (x.src) b.src = S(x.src, 64); }
     return b;
   }
@@ -499,6 +500,24 @@
   const bandColor = (b) => (b.color === 'navy' ? NAVY : b.color === 'grey' ? '#4A4E57' : BAND_KINDS[b.color] ? blockColor(b.color) : blockColor('band'));
   const bandLabel = (b) => BAND_KINDS[b.color] || 'PÁS';
   // a block other than a scene that has scene things filled in (time, notes, technique, people…) is drawn like a scene
+
+  // PREDTÁČANIE / DOTÁČANIE: hlavné okno (celá scéna, `twin` = id malého okna) a malé okno (pás, `of` = id hlavného).
+  // PREDTÁČANIE: malé okno je v scenári ZA hlavným (kde sa predtočené použije); DOTÁČANIE: malé okno je PRED hlavným.
+  function twinOf(p, b) {
+    const id = b && (b.twin || b.of); if (!id) return null;
+    let n = 0, me = -1, o = null;
+    (p.days || []).forEach((d, di) => (d.blocks || []).forEach((x, bi) => { if (x.id === b.id) me = n; if (x.id === id) o = { d, b: x, di, bi, ord: n }; n++; }));
+    if (!o) return null; o.me = me; return o;
+  }
+  const twinOk = (p, main, mark) => { const m = twinOf(p, main); if (!m || m.b.id !== mark.id) return true; return main.color === 'dot' ? m.ord < m.me : m.ord > m.me; };
+  const blockWhere = (p, o) => { const prev = o.bi > 0 ? o.d.blocks.slice(0, o.bi).reverse().find((x) => x.type === 'scene' || x.type === 'tmz') : null; return (o.d.label || 'DEŇ') + (prev ? ' · za „' + (prev.title || 'scéna') + '“' : ' · na začiatku'); };
+  // text pásu: malé okno ukazuje hlavné („PREDTOČENÉ: názov ← DEŇ 1“), hlavné okno ukáže, kam je vložené
+  function bandText(p, b) {
+    const o = twinOf(p, b), kind = b.color === 'dot' ? 'DOTOČENÉ' : 'PREDTOČENÉ';
+    if (b.of) return o ? `${kind}: ${o.b.title || '…'}   ${b.color === 'dot' ? '↓' : '↑'} ${o.d.label || ''}` : (b.title || bandLabel(b));
+    if (b.twin && o) return `${b.title}   ${b.color === 'dot' ? '↑' : '↓'} vložené: ${blockWhere(p, o)}`;
+    return b.title;
+  }
   const sceneLike = (b) => !!(b && (b.time || b.note || b.props || b.pp || (b.fields || []).some((f) => f.text) || (b.cams || []).length || b.camCount || (b.sound || []).length || (b.people || []).length || b.location || b.notes || b.goal || (b.type === 'band' && b.text && htmlToText(b.text).trim())));
   const tint = (hex, f) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) + (255 - parseInt(hex.slice(i, i + 2), 16)) * f).toString(16).padStart(2, '0')).join('').toUpperCase();
   const peopleNames = (p, b) => (b.people || []).map((id) => (p.people.find((q) => q.id === id) || {}).name).filter(Boolean);
@@ -832,5 +851,5 @@
   }
 
   return { epCode, newCrew, peopleNames, FORMAT, VERSION, BLOCK_TYPES, CREW_COLORS, DEFAULT_LISTS, rid, esc, newBlock, newDay, newProject, normalize, serialize, merge, linkSync, crewMap, crewLabel,
-    techSummary, syncItems, cropOf, cropRect, AUTO_RATIO, themeColor, tint, checks, toText, fromText, cleanHtml, htmlToText, htmlToMd, mdToHtml, fileBase, footerText, fmtDate, headerRows, prodText, BLOCK_COLORS, setBlockColors, blockColor, BAND_KINDS, bandColor, bandLabel, sceneLike, newDispo, normDispo, propsList, sceneLists, usesText, noteItems, AVATAR, photoOf };
+    techSummary, syncItems, cropOf, cropRect, AUTO_RATIO, themeColor, tint, checks, toText, fromText, cleanHtml, htmlToText, htmlToMd, mdToHtml, fileBase, footerText, fmtDate, headerRows, prodText, BLOCK_COLORS, setBlockColors, blockColor, BAND_KINDS, bandColor, bandLabel, twinOf, twinOk, blockWhere, bandText, sceneLike, newDispo, normDispo, propsList, sceneLists, usesText, noteItems, AVATAR, photoOf };
 });

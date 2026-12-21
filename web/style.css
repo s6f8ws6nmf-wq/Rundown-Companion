@@ -1513,3 +1513,11 @@ body:not(.ios) #saveState{display:none}
 
 #fmt button.on{background:rgba(255,255,255,.24);box-shadow:inset 0 -2px 0 var(--acc,#6aa7ff)}
 #fmt button.on:hover{background:rgba(255,255,255,.32)}
+
+/* malé okno PREDTÁČANIA / DOTÁČANIA */
+.blk.band.twin{padding:0;background:transparent;box-shadow:none;border:0}
+.blk.band.twin .twinbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:7px 14px;margin-right:0;background:var(--band);color:#fff;font-weight:800;letter-spacing:.6px;border-radius:6px}
+.blk.band.twin .twinbar .tw-w{opacity:.85;font-weight:600;letter-spacing:0}
+.blk.band.twin .twinbar .tw-e{background:#fff;color:#b01c1c;border-radius:5px;padding:1px 8px;font-size:12px;letter-spacing:0}
+.blk.band.twin .twinbar button{background:rgba(255,255,255,.18);color:#fff;border:0;border-radius:8px;padding:3px 10px;font-weight:600}
+.blk.band.twin .twinbar button + button{margin-left:0}

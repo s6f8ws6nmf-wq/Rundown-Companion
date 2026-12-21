@@ -286,7 +286,7 @@
           continue;
         }
         if (b.type === 'band') {
-          rows.push(row([cell(W, para(run(b.title, { b: true, color: 'FFFFFF', sz: 22 }), { align: 'center', after: 0 }), { span: 2, fill: RD.bandColor(b).slice(1) })]));
+          rows.push(row([cell(W, para(run(RD.bandText(p, b), { b: true, color: 'FFFFFF', sz: 22 }), { align: 'center', after: 0 }), { span: 2, fill: RD.bandColor(b).slice(1) })]));
           const ph = b.media.filter((m) => m.kind === 'photo');
           if (!RD.sceneLike(b)) {
             if (ph.length) rows.push(row([cell(W, (await picRow(ph, W - 200, true)) + para('', { after: 0, line: 20 }), { span: 2 })]));
