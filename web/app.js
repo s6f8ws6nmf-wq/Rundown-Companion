@@ -2993,7 +2993,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
   // ---------- AI (modul Scenár): zadanie pre knižnicu, zdroje (koncept, archív, prezentácia, prepisy videí) → scenár priamo v aplikácii ----------
   let AIS = null, aiLib = null, aiTimer = 0;
   const aiFile = () => '01 LIBRARY/' + (aiLib || 'Bez relácie') + '/ai.json';
-  const AI_DEFAULT_TASK = 'Vytvor scenár epizódy podľa mustry, konceptu, prezentácie postáv, prepisov videí postáv a vzorových scenárov z archívu. Drž sa štýlu, štruktúry a rytmu vzorových scenárov. Z prepisov videí použi to, čo postavy skutočne hovoria (situácie, vzťahy, konflikty), nič nevymýšľaj.';
+  const AI_DEFAULT_TASK = 'Vytvor scenár epizódy podľa mustry, konceptu, prezentácie postáv, prepisov videí postáv a všetkých scenárov z archívu. Drž sa štýlu, štruktúry a rytmu vzorových scenárov. Z prepisov videí použi to, čo postavy skutočne hovoria (situácie, vzťahy, konflikty), nič nevymýšľaj.';
   async function aiLoad() {
     aiLib = muLibNow(); let o = null;
     try { const t = await Host.sharedRead({ name: aiFile() }); if (t) o = JSON.parse(t); } catch (_) {}
@@ -3021,6 +3021,19 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     const t = (M.sections || []).map((x) => { const its = (x.items || []).filter((i) => i.text && i.text.trim()).map((i) => '  '.repeat(i.lvl || 0) + '- ' + RD.htmlToText(i.text).trim()); return its.length ? `## ${x.title || 'Pole'}\n${its.join('\n')}` : ''; }).filter(Boolean).join('\n\n');
     return t ? `\n\nMUSTRA – základný vzor výroby tejto knižnice (všeobecný scenár; drž sa jeho štruktúry a pravidiel):\n${t.slice(0, 30000)}` : '';
   }
+  // celý archív knižnice: všetky staršie scenáre (najnovšie prvé) v plnom texte, kým sa zmestia do limitu
+  async function aiArchiveFull(max, st) {
+    let list = []; try { list = await archiveList(); } catch (_) { return ''; }
+    const show = libKey(doc.show);
+    list = list.filter((it) => it.id !== doc.id && (!it.show || libKey(it.show) === show)).sort((a, b) => (b.mtime || 0) - (a.mtime || 0));
+    const out = []; let n = 0, skipped = 0;
+    for (const [i, it] of list.entries()) {
+      if (n >= max) { skipped = list.length - i; break; }
+      if (st) st(`Čítam archív ${i + 1}/${list.length}…`);
+      try { const p = await archiveLoad(it); if (p.kind && p.kind !== 'scen') continue; const t = RD.toText(p, { logs: true }).slice(0, Math.min(80000, max - n)); n += t.length; out.push(`### ${p.title || it.title || it.name}\n${t}`); } catch (_) {}
+    }
+    return list.length ? `\n\nARCHÍV KNIŽNICE – všetky staršie scenáre (${out.length} z ${list.length}${skipped ? `, ${skipped} najstarších sa nezmestilo` : ''}). Prečítaj ich celé: štýl, štruktúra, rytmus, delenie štábu, technika a skúsenosti z výroby; NEKOPÍRUJ mená ani fakty:\n${out.join('\n\n')}` : '';
+  }
   const vidsOf = () => doc.people.flatMap((q) => (q.videos || []).map((v) => ({ q, v })));
   function aiTransText(max, per) {
     const out = []; let n = 0;
@@ -3038,7 +3051,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     const hasKey = !!(A.key || (prov === 'groq' && prefs.groqKey));
     const task = h('textarea', { style: 'min-height:170px;font:inherit;width:100%', oninput: () => { AIS.task = task.value; aiSave(); } }); task.value = AIS.task;
     const chk = (k, label, tip) => h('label', { class: 'chk', title: tip || '', style: 'display:flex;gap:8px;align-items:center;margin:4px 0' }, h('input', { type: 'checkbox', checked: !!AIS[k], onchange: (e) => { AIS[k] = e.target.checked; aiSave(); } }), label);
-    const nref = h('select', { onchange: () => { AIS.nref = Number(nref.value); aiSave(); } }, [1, 2, 3, 5, 8].map((n) => h('option', { value: String(n), selected: n === AIS.nref }, `${n} posledné scenáre`)));
+    const nref = h('select', { onchange: () => { AIS.archMode = nref.value; aiSave(); } }, [['full', 'Všetky scenáre – celý text'], ['outline', 'Všetky scenáre – len prehľad (rýchlejšie a lacnejšie)']].map(([v, n]) => h('option', { value: v, selected: v === (AIS.archMode || 'full') }, n)));
     const cmodel = claude ? h('select', {}, CLAUDE_MODELS.map(([v, n]) => h('option', { value: v, selected: v === (A.model || AI_PROV.claude.model) }, n))) : null;
     const vids = vidsOf(), have = vids.filter((x) => x.v.tr).length;
     const status = h('p', { class: 'note-s' }, vids.length ? `Videá postáv: ${vids.length}, s prepisom: ${have}. Chýbajúce prepisy sa pri generovaní načítajú samy (Vimeo titulky, inak Groq).` : 'Postavy nemajú videá – prepisy sa nepoužijú.');
@@ -3048,7 +3061,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
         h('div', { class: 'btns' }, h('button', { onclick: () => { task.value = AI_DEFAULT_TASK; AIS.task = AI_DEFAULT_TASK; aiSave(); } }, 'Vrátiť predvolené'))),
       h('div', { class: 'card' }, h('h3', {}, 'Čo má AI prečítať'),
         chk('mustra', 'Mustra – základný vzor výroby knižnice'), chk('concept', 'Koncept'), chk('people', 'Postavy (casting)'), chk('pres', 'Prezentácia (prepojená v Koncepte)'), chk('trans', 'Prepisy videí postáv'),
-        chk('arch', 'Archív – vzorové scenáre knižnice'), h('div', { style: 'margin-left:26px' }, nref), status),
+        chk('arch', 'Archív – všetky scenáre knižnice'), h('div', { style: 'margin-left:26px' }, nref), status),
       h('div', { class: 'card' }, h('h3', {}, 'Vygenerovať'),
         h('p', { class: 'note-s' }, `${AI_PROV[prov].name}${claude ? '' : ' (' + (A.model || AI_PROV[prov].model) + ')'} – kľúč a poskytovateľ sú v Nastaveniach › AI.`),
         cmodel ? h('div', { class: 'grid2' }, h('label', {}, 'Model'), cmodel) : null,
@@ -3064,8 +3077,9 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
         }
         pr.set(`AI píše scenár… (môže to trvať aj niekoľko minút)`, null);
         const big = prov !== 'groq';
-        const more = (AIS.mustra ? await aiMustraText() : '') + (AIS.pres ? await aiPresText() : '') + (AIS.trans ? aiTransText(big ? 90000 : 9000, big ? 15000 : 2500) : '');
-        const user = await aiPrompt({ own: AIS.task, refs: AIS.arch ? AIS.nref : 0, each: big ? 6000 : 2500, noConcept: !AIS.concept, noPeople: !AIS.people, more });
+        const archFull = AIS.arch && (AIS.archMode || 'full') === 'full';
+        const more = (archFull ? await aiArchiveFull(big ? 350000 : 12000, (t) => pr.set(t, null)) : '') + (AIS.mustra ? await aiMustraText() : '') + (AIS.pres ? await aiPresText() : '') + (AIS.trans ? aiTransText(big ? 90000 : 9000, big ? 15000 : 2500) : '');
+        const user = await aiPrompt({ own: AIS.task, refs: AIS.arch && !archFull ? 500 : 0, each: big ? 4000 : 1500, noConcept: !AIS.concept, noPeople: !AIS.people, more });
         const text = await aiCall('Si scenárista reality TV. Odpovedáš IBA textom vo formáte RUNDOWN COMPANION, bez úvodu a bez vysvetlenia.', user, cmodel ? { model: cmodel.value } : undefined);
         const last = text.replace(/^```[a-z]*\n?|```\s*$/g, '').trim();
         let r = null; try { r = RD.fromText(last, JSON.parse(JSON.stringify(doc))); } catch (_) {}
