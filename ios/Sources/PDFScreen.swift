@@ -66,6 +66,7 @@ struct AutoPDF<Fallback: View>: View {
     let doc: DocInfo
     let prefer: String            // scen | pres | dispo
     let extra: [DavItem]          // ďalšie PDF (napr. prezentácie z priečinka CASTING)
+    var tools: AnyView? = nil     // tlačidlo nástrojov v lište (úpravy scenára)
     @ViewBuilder let fallback: () -> Fallback
     @State private var pdfs: [DavItem] = []
     @State private var sel: DavItem?
@@ -83,6 +84,7 @@ struct AutoPDF<Fallback: View>: View {
         .navigationTitle(doc.title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            ToolbarItem(placement: .navigationBarTrailing) { tools ?? AnyView(EmptyView()) }
             if pdfs.count > 1 {
                 ToolbarItem(placement: .navigationBarTrailing) {
                     Menu {

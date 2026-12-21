@@ -67,6 +67,8 @@ struct Empty: View {
 struct ScenTab: View {
     @EnvironmentObject var lib: LibStore
     @State private var settings = false
+    @State private var newOpen = false
+    @State private var newName = ""
     var body: some View {
         NavigationStack {
             List {
@@ -74,13 +76,38 @@ struct ScenTab: View {
                 let scen = lib.docs("scen")
                 if scen.isEmpty { Empty(text: "V tejto knižnici nie je scenár.") }
                 ForEach(scen) { d in
-                    NavigationLink { AutoPDF(dav: lib.dav, doc: d, prefer: "scen", extra: []) { ScenarioLoader(dav: lib.dav, doc: d) } } label: { Label(d.title, systemImage: d.work ? "pencil.circle.fill" : "film") }
+                    NavigationLink { AutoPDF(dav: lib.dav, doc: d, prefer: "scen", extra: [], tools: AnyView(NavigationLink { ScenarioHub(dav: lib.dav, doc: d) } label: { Image(systemName: "square.and.pencil") })) { ScenarioLoader(dav: lib.dav, doc: d) } } label: { Label(d.title, systemImage: d.work ? "pencil.circle.fill" : "film") }
                 }
             }
             .refreshable { await lib.reload() }
             .navigationTitle("Scenáre")
-            .toolbar { LibToolbar(lib: lib, settings: $settings) }
+            .toolbar {
+                LibToolbar(lib: lib, settings: $settings)
+                ToolbarItem(placement: .navigationBarLeading) { Button { newOpen = true } label: { Image(systemName: "plus") } }
+            }
             .sheet(isPresented: $settings) { SettingsView() }
+            .alert("Nový scenár", isPresented: $newOpen) {
+                TextField("Názov scenára", text: $newName)
+                Button("Vytvoriť") { create() }
+                Button("Zrušiť", role: .cancel) { newName = "" }
+            } message: { Text("Scenár vznikne v otvorenej knižnici. Koncept, prezentáciu a generovanie cez Claude nájdete po otvorení pod ikonou úprav.") }
+        }
+    }
+
+    private func create() {
+        let name = newName.trimmingCharacters(in: .whitespacesAndNewlines)
+        newName = ""
+        guard !name.isEmpty, let l = lib.lib else { return }
+        let safe = name.replacingOccurrences(of: "/", with: "-")
+        if lib.docs.contains(where: { $0.title.lowercased() == safe.lowercased() }) { lib.err = "Scenár s týmto názvom už existuje."; return }
+        Task {
+            do {
+                guard let text = RDJS.shared.call("rdNewScenario", [l.name, name]) else { throw rdError("Nový scenár sa nepodarilo vytvoriť. \(RDJS.shared.lastError)") }
+                let folder = l.path + "/" + safe
+                try await lib.dav.mkcol(folder)
+                try await lib.dav.put(folder + "/" + safe + ".rundown", Data(text.utf8))
+                await lib.reload()
+            } catch { lib.err = error.localizedDescription }
         }
     }
 }

@@ -10,6 +10,9 @@ targets:
     sources:
       - Sources
       - Resources
+      - path: ../web
+        includes: ["model.js", "ai.js"]
+        buildPhase: resources
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: sk.creativision.rundown

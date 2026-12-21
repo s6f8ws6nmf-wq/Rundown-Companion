@@ -43,7 +43,7 @@ final class Dav {
         return URL(string: s)
     }
 
-    private func request(_ path: String, method: String, depth: String? = nil, range: String? = nil) async throws -> Data {
+    private func request(_ path: String, method: String, depth: String? = nil, range: String? = nil, body: Data? = nil) async throws -> Data {
         guard let u = url(path) else { throw DavError.badURL }
         var r = URLRequest(url: u)
         r.httpMethod = method
@@ -55,6 +55,7 @@ final class Dav {
             r.setValue("application/xml", forHTTPHeaderField: "Content-Type")
             r.httpBody = Data("<?xml version=\"1.0\"?><d:propfind xmlns:d=\"DAV:\"><d:prop><d:resourcetype/><d:getlastmodified/></d:prop></d:propfind>".utf8)
         }
+        if let b = body { r.httpBody = b; r.setValue("application/json", forHTTPHeaderField: "Content-Type"); r.timeoutInterval = 120 }
         let (data, resp) = try await URLSession.shared.data(for: r)
         if let h = resp as? HTTPURLResponse, h.statusCode >= 400 { throw DavError.http(h.statusCode) }
         return data
@@ -84,6 +85,12 @@ final class Dav {
     }
 
     func get(_ path: String) async throws -> Data { try await request(path, method: "GET") }
+    /// Zápis súboru (WebDAV PUT) – prepíše existujúci.
+    func put(_ path: String, _ data: Data) async throws { _ = try await request(path, method: "PUT", body: data) }
+    /// Vytvorenie priečinka; ak už existuje (405), nič sa nestane.
+    func mkcol(_ path: String) async throws {
+        do { _ = try await request(path, method: "MKCOL") } catch DavError.http(let c) where c == 405 { }
+    }
     func head(_ path: String, bytes: Int = 65536) async throws -> Data { try await request(path, method: "GET", range: "bytes=0-\(bytes - 1)") }
 }
 
