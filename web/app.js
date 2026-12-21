@@ -383,7 +383,20 @@
     if (sel.isCollapsed) return redNodeOf(sel.anchorNode);
     const ns = selTextNodes(); return ns.length > 0 && ns.every(redNodeOf);
   };
-  const redBtnDraw = () => { const b = document.querySelector('#fmt [data-c="red"]'); if (b) b.classList.toggle('is-red', redState()); };
+  const redBtnDraw = () => {
+    const b = document.querySelector('#fmt [data-c="red"]'); if (b) b.classList.toggle('is-red', redState());
+    // ostatné tlačidlá ukazujú, čo je v označenom texte (alebo pri kurzore) zapnuté
+    const sel = window.getSelection(), inEd = !!(fmtEl && sel.rangeCount && fmtEl.contains(sel.anchorNode));
+    for (const x of document.querySelectorAll('#fmt button[data-c]')) {
+      const c = x.dataset.c; if (c === 'red' || c === 'removeFormat') continue;
+      let on = false;
+      if (inEd) {
+        if (c === 'link') { let n = sel.anchorNode; while (n && n !== fmtEl) { if (n.nodeType === 1 && n.tagName === 'A') { on = true; break; } n = n.parentNode; } }
+        else try { on = document.queryCommandState(c); } catch (_) {}
+      }
+      x.classList.toggle('on', on);
+    }
+  };
   document.addEventListener('selectionchange', () => { if (fmtEl && !$('fmt').hidden) redBtnDraw(); });
   $('fmt').addEventListener('click', async (e) => {
     const b = e.target.closest('button'); if (!b || !fmtEl) return;
@@ -416,6 +429,7 @@
       else document.execCommand('createLink', false, url);
     } else document.execCommand(c, false, null);
     fmtEl.dispatchEvent(new Event('input'));
+    setTimeout(redBtnDraw, 0);
   });
 
   // ---------- sidebar ----------
