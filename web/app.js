@@ -8581,6 +8581,40 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     const keys = planSel.size ? [...planSel] : (planHovKey ? [planHovKey] : []); if (!keys.length) return;
     e.preventDefault(); planHoverHide(); planHovKey = ''; planDelete(keys);
   });
+  // kalendár: ⌘C / Ctrl+C kopíruje označené dni (alebo deň pod myšou), ⌘X / Ctrl+X vystrihne, ⌘V / Ctrl+V vloží ako novú výrobu od dňa pod myšou (zachová odstupy medzi dňami)
+  let planClip = null, planHovDate = '';
+  document.addEventListener('mouseover', (e) => { const r = e.target && e.target.closest && e.target.closest('.pl-d'); if (r && r.dataset.date) planHovDate = r.dataset.date; });
+  document.addEventListener('keydown', (e) => {
+    if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || !/^[cxv]$/i.test(e.key)) return;
+    if (view !== 'plan' || noScen || doc.kind !== 'plan' || !$('dlg').hidden) return;
+    const t = e.target; if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+    const k = e.key.toLowerCase(), P = PL();
+    if (k === 'c' || k === 'x') {
+      const keys = planSel.size ? [...planSel] : (planHovKey ? [planHovKey] : []); if (!keys.length) return;
+      if (String(window.getSelection && window.getSelection()).trim()) return;
+      const ent = RDPlan.expand(P).entries, items = keys.map((kk) => ent.find((x) => x.prod + '|' + x.lbl === kk)).filter(Boolean).map((x) => ({ prod: x.prod, lbl: x.lbl, date: x.date }));
+      if (!items.length) return; e.preventDefault();
+      planClip = { items, prods: Object.fromEntries([...new Set(items.map((x) => x.prod))].map((id) => [id, JSON.parse(JSON.stringify(P.prods.find((y) => y.id === id) || null))])) };
+      try { navigator.clipboard.writeText(items.map((x) => { const q = P.prods.find((y) => y.id === x.prod) || {}; return `${RDPlan.fmt(x.date)}\t${q.code ? q.code + '/' + x.lbl : x.lbl}\t${q.name || ''}`; }).join('\n')); } catch (_) {}
+      if (k === 'x') { planHoverHide(); planHovKey = ''; planDelete(keys); toast(`Vystrihnuté dni: ${items.length}. Vložíte ich ⌘V na dni pod myšou.`); }
+      else toast(`Skopírované dni: ${items.length}. Vložíte ich ⌘V na dni pod myšou.`);
+    } else if (k === 'v') {
+      if (!planClip || !planClip.items.length) return; e.preventDefault();
+      if (!planHovDate) { toast('Najprv prejdite myšou na deň, kam chcete vložiť.'); return; }
+      const src = planClip.items.slice().sort((a, b) => (a.date < b.date ? -1 : 1)), base = Date.parse(src[0].date + 'T12:00:00'), target = Date.parse(planHovDate + 'T12:00:00'), delta = Math.round((target - base) / 86400000);
+      const groups = new Map(); for (const x of src) { if (!groups.has(x.prod)) groups.set(x.prod, []); groups.get(x.prod).push(x); }
+      let n = 0;
+      for (const [pid, list] of groups) {
+        const o = planClip.prods[pid]; if (!o) continue;
+        const man = {}, slots = []; for (const x of list) { const l = slots.includes(x.lbl) ? x.lbl + '*' : x.lbl; slots.push(l); man[l] = RDPlan.addDays(x.date, delta); }
+        const c = JSON.parse(JSON.stringify(o)); c.id = RDPlan.rid('v'); c.glue = ''; c.slots = slots; c.days = slots.length; c.prep = 0; c.ret = 0; c.manual = man; c.lock = false; c.start = man[slots[0]];
+        c.todo = (c.todo || []).map((t) => Object.assign({}, t, { done: false })); c.manual = man;
+        P.prods.push(RDPlan.norm({ prods: [c] }).prods[0]); n += list.length;
+      }
+      if (!n) { toast('Skopírované dni už v kalendári nie sú.'); return; }
+      planSel = new Set(); planSave(); planRedraw(); toast(`Vložené dni: ${n} (od ${RDPlan.fmt(RDPlan.addDays(src[0].date, delta))}).`);
+    }
+  });
   $('navHome').addEventListener('click', () => go('projects')); $('navBack').addEventListener('click', () => navStep(-1)); $('navFwd').addEventListener('click', () => navStep(1)); navBtns();
   { const sa = $('sbAct'); if (sa) sa.addEventListener('click', () => { if (sa.classList.contains('lnk')) openVersions({ id: doc.id, title: doc.title, mtime: doc.m, current: true }); }); }
   { const ss = $('saveState'); if (ss && window.MutationObserver) new MutationObserver(() => { ss.title = ss.textContent; }).observe(ss, { childList: true, characterData: true, subtree: true }); }   // na užšom okne je vidno iba bodku – text v tooltipe
