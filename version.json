@@ -1,10 +1,10 @@
 {
-  "version": "1.6.13",
-  "notes": "Scenár: nová položka Mustra (základný vzor výroby, import, export PDF/Excel/Word). Kalendár: malé tlačidlo Zmazať vpravo.",
+  "version": "1.6.14",
+  "notes": "Mustra je spoločná pre knižnicu (priečinok knižnice), import číta súbor ako bežný scenár. Tlačidlo WORK je pod názvom zarovnané s textom.",
   "ios": {
-    "version": "1.6.13",
-    "build": 231,
+    "version": "1.6.14",
+    "build": 232,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Scenár: nová položka Mustra (základný vzor výroby, import, export PDF/Excel/Word). Kalendár: malé tlačidlo Zmazať vpravo."
+    "notes": "Mustra je spoločná pre knižnicu (priečinok knižnice), import číta súbor ako bežný scenár. Tlačidlo WORK je pod názvom zarovnané s textom."
   }
 }
