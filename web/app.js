@@ -4874,7 +4874,11 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       p.header.forEach((r, i) => rows.append(h('div', { class: 'hrow' },
         h('input', { class: 'l', value: r.label, oninput: (e) => { r.label = e.target.value; commit(p); } }),
         /^(V[ÝY]ROBA|TERM[ÍI]N)/i.test(r.label) && RD.prodText(p) ? h('input', { value: RD.prodText(p).replace(/\n/g, ' · '), disabled: true, title: 'Výrobné dni s dátumami – menia sa v časti Termíny natáčania' }) :
-        h('input', { value: r.value, placeholder: /^(V[ÝY]ROBA|TERM[ÍI]N)/i.test(r.label) ? 'v exporte sa vypíšu výrobné dni s dátumami (Termíny natáčania)' : 'text alebo odkaz; **tučné**, [360° #1](https://…)', oninput: (e) => { r.value = e.target.value; commit(p); } }),
+        (() => {
+          const inp = h('input', { value: r.value, placeholder: /^(V[ÝY]ROBA|TERM[ÍI]N)/i.test(r.label) ? 'v exporte sa vypíšu výrobné dni s dátumami (Termíny natáčania)' : /^MIEST/i.test(r.label) ? 'začnite písať názov – napr. Restaurace Laguna – a vyberte z návrhov' : 'text alebo odkaz; **tučné**, [360° #1](https://…)', oninput: (e) => { r.value = e.target.value; commit(p); } });
+          inp.addEventListener('focus', () => { if (/^MIEST/i.test(r.label)) attachSuggest(inp, (it) => { inp.value = r.value = it.name && it.addr && !it.addr.startsWith(it.name) ? `${it.name}, ${it.addr}` : (it.addr || it.name || ''); commit(p); }); });
+          return inp;
+        })(),
         /^(V[ÝY]ROBA|TERM[ÍI]N)/i.test(r.label) ? null : h('button', { class: 'ib', title: 'Vložiť odkaz: Vlastný cloud, iCloud, Disk, iný cloud alebo súbor z počítača', onclick: (e) => headLink(e, r, drawRows) }, ico('link')),
         h('button', { class: 'ib', title: 'Odstrániť riadok', onclick: () => { p.header.splice(i, 1); commit(p); drawRows(); } }, ico('x')))));
       rows.append(h('button', { onclick: () => { p.header.push({ label: 'NOVÝ', value: '' }); commit(p); drawRows(); } }, ico('plus', 'Riadok')));

@@ -2674,6 +2674,7 @@
  "Názov kalendára": "Calendar name",
  "Zatiaľ žiadny kalendár. Vytvorte nový, alebo načítajte PDF/Excel s harmonogramom.": "No calendar yet. Create a new one or load a PDF/Excel calendar.",
  "Upratať knižnice": "Tidy up libraries",
+ "začnite písať názov – napr. Restaurace Laguna – a vyberte z návrhov": "start typing a name – e.g. Restaurace Laguna – and pick a suggestion",
  "Názov bodu (voliteľné) – napr. hotel, lokácia": "Point name (optional) – e.g. hotel, location",
  " (vzdušnou čiarou)": " (straight line)",
 };
