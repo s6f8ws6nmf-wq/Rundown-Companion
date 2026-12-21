@@ -127,13 +127,13 @@
     async function dav(c, method, path, o) {
       o = o || {};
       const r = await iosCall('http', { url: davUrl(c, path), method, headers: Object.assign({ Authorization: c.auth }, o.headers || {}), body: o.body });
-      if (r.status === 401) throw new Error('Cloud odmietol prihlásenie (401). Prihláste sa znova.');
+      if (r.status === 401) throw new Error('Vlastný cloud odmietol prihlásenie (401). Prihláste sa znova.');
       return r;
     }
     async function davList(c, path) {
       const r = await dav(c, 'PROPFIND', path, { headers: { Depth: '1', 'Content-Type': 'application/xml' }, body: '<?xml version="1.0"?><d:propfind xmlns:d="DAV:"><d:prop><d:resourcetype/><d:getlastmodified/></d:prop></d:propfind>' });
       if (r.status === 404) return [];
-      if (r.status >= 400) throw new Error('Cloud odpovedal chybou ' + r.status + '.');
+      if (r.status >= 400) throw new Error('Vlastný cloud odpovedal chybou ' + r.status + '.');
       const x = new DOMParser().parseFromString(r.text, 'application/xml'), out = [];
       let first = true;
       for (const e of x.getElementsByTagNameNS('DAV:', 'response')) {

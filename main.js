@@ -2154,6 +2154,7 @@ ipcMain.handle('rd:scenPick', async (e) => {
 const foldT = (x) => String(x || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 const SIMW = new Set('scenar final verzia version v1 v2 v3 na noze nanoze restauracia restaurant penzion hotel'.split(' '));
 const simToks = (x) => new Set(foldT(x).split(' ').filter((w) => w.length >= 3 && !SIMW.has(w) && !/^\d+$/.test(w)));
+const kindFam = (p) => (['pres', 'dispo', 'plan', 'log'].includes(p && p.kind) ? p.kind : 'scen');
 function similarScen(a, b) {
   if (a.id === b.id) return true;
   if ((safeName(a.show) || 'Bez relácie').toLowerCase() !== (safeName(b.show) || 'Bez relácie').toLowerCase()) return false;
@@ -2183,13 +2184,14 @@ function addCastingFrom(p) {
 }
 ipcMain.handle('rd:scenAdd', (e, { items }) => {
   const ex = [];
-  for (const f of rundownFiles(projectsDir(), 0)) if (!isArchived(f) && !isSystem(f)) { try { const p = RD.normalize(fs.readFileSync(f, 'utf8')); ex.push({ f, id: p.id, show: p.show, title: p.title, season: p.season, episode: p.episode }); } catch (_) {} }
+  for (const f of rundownFiles(projectsDir(), 0)) if (!isArchived(f) && !isSystem(f)) { try { const p = RD.normalize(fs.readFileSync(f, 'utf8')); ex.push({ f, id: p.id, kind: kindFam(p), show: p.show, title: p.title, season: p.season, episode: p.episode }); } catch (_) {} }
   const res = [];
   for (const it of Array.isArray(items) ? items : []) {
     try {
       const p = RD.normalize(String(it.text || ''));
       const at = Number(it.mtime) || Date.now();
-      const have = ex.find((x) => x.id === p.id) || ex.find((x) => similarScen(x, p));
+      const fam = kindFam(p);
+      const have = ex.find((x) => x.id === p.id) || ex.find((x) => x.kind === fam && similarScen(x, p));   // podobný názov sa hľadá iba medzi dokumentmi rovnakého druhu (scenár ≠ prezentácia ≠ dispozícia)
       if (have) {
         const mine = RD.normalize(fs.readFileSync(have.f, 'utf8'));
         const mineText = RD.serialize(mine), mineAt = fs.statSync(have.f).mtimeMs;
@@ -2210,7 +2212,7 @@ ipcMain.handle('rd:scenAdd', (e, { items }) => {
       const dir = uniqueDir(path.join(runDir(p.show || 'Bez relácie'), safeName(it.folder) || base));
       fs.mkdirSync(dir, { recursive: true });
       const out = path.join(dir, base + '.rundown');
-      fs.writeFileSync(out, RD.serialize(p)); ex.push({ f: out, id: p.id, show: p.show, title: p.title, season: p.season, episode: p.episode });
+      fs.writeFileSync(out, RD.serialize(p)); ex.push({ f: out, id: p.id, kind: fam, show: p.show, title: p.title, season: p.season, episode: p.episode });
       addCastingFrom(p);
       res.push({ ok: true, status: 'new', merged: false, path: out });
     } catch (err) { res.push({ ok: false, error: err.message }); }
