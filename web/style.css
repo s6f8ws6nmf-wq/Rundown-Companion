@@ -1477,3 +1477,4 @@ body:not(.ios) #saveState{display:none}
 .sday.unas .sv,.sday.unas .so{color:var(--faint);filter:grayscale(1);opacity:.6}
 .page.unas{filter:grayscale(1);opacity:.7}
 .workchip.final,.workchip.final.on,#docWork.final,#docWork.final.on,.proj-card.work .workchip.final{background:transparent!important;border-color:var(--line)!important;color:var(--mut)!important}
+
