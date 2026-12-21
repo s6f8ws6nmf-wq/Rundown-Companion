@@ -1417,7 +1417,7 @@ body.dragcard .ldrop{border-color:var(--acc)}
 body.ios #sbar{display:none}body.ios #wrap{bottom:0}
 
 .pl-mbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0}.pl-mc{padding:3px 10px;border-radius:14px;border:1px solid var(--line,#ccd);background:transparent;color:inherit;cursor:pointer;font-size:12px}.pl-mc.cur{border-color:#2F80ED;box-shadow:inset 0 -2px 0 #2F80ED}.pl-mc.on{background:#2F80ED;border-color:#2F80ED;color:#fff}
-.pl-d .ent.sel{outline:2px solid #2F80ED;outline-offset:1px}.pl-d .ent.gl{box-shadow:inset 4px 0 0 rgba(0,0,0,.55)}
+.pl-d .ent.sel{outline:3px solid #22C55E;outline-offset:1px;box-shadow:0 0 0 5px rgba(34,197,94,.28)}.pl-d .ent.gl{box-shadow:inset 4px 0 0 rgba(0,0,0,.55)}
 .pl-selbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0 10px;padding:6px 10px;border:1px solid #2F80ED;border-radius:8px;background:rgba(47,128,237,.1)}
 
 .pl-d.hol,.pl-d.sch{background-image:linear-gradient(90deg,rgba(214,48,49,.2),rgba(214,48,49,0) 80%)}
