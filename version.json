@@ -1,10 +1,10 @@
 {
-  "version": "1.6.4",
-  "notes": "Preklady (en/cs/de/hu/pl) pre meno autora, prehľad „Kto na čom pracuje“ a výber dátumu z kalendára.",
+  "version": "1.6.5",
+  "notes": "Kalendár: výrobné dni si viete pomenovať a pridávať (nahrádza D0 a Návrat), výroba vo viacerých knižniciach (pri viac ako 3 logách iba červená značka).",
   "ios": {
-    "version": "1.6.4",
-    "build": 222,
+    "version": "1.6.5",
+    "build": 223,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Preklady (en/cs/de/hu/pl) pre meno autora, prehľad „Kto na čom pracuje“ a výber dátumu z kalendára."
+    "notes": "Kalendár: výrobné dni si viete pomenovať a pridávať (nahrádza D0 a Návrat), výroba vo viacerých knižniciach (pri viac ako 3 logách iba červená značka)."
   }
 }
