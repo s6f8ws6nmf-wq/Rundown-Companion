@@ -37,7 +37,11 @@
     o[iso(gf)] = 'Veľký piatok'; o[iso(em)] = 'Veľkonočný pondelok';
     return (hcache[y] = o);
   }
-  const holidayName = (s) => (publicHolidays(Number(String(s).slice(0, 4))) || {})[s] || '';
+  // sviatky inej krajiny (natiahnuté z internetu a uložené v harmonograme: plan.pubHol {cc, name, items{dátum: názov}}); bez nich platia vstavané sviatky SR
+  let customHol = null;
+  const useHolidays = (ph) => { customHol = ph && ph.cc && ph.items ? ph.items : null; };
+  const holidayName = (s) => (customHol ? customHol[s] : (publicHolidays(Number(String(s).slice(0, 4))) || {})[s]) || '';
+  const holidayList = (years) => years.flatMap((y) => customHol ? Object.entries(customHol).filter(([d]) => d.slice(0, 4) === String(y)) : Object.entries(publicHolidays(Number(y)) || {})).sort((a, b) => (a[0] < b[0] ? -1 : 1));
   // predvolené školské prázdniny (celé Slovensko) – jarné prázdniny po krajoch si doplníte v harmonograme (Prázdniny); údaje over na minedu.sk
   const SCHOOL_DEF = [
     ['2026-07-01', '2026-08-31', 'Letné prázdniny', ''], ['2026-10-29', '2026-10-30', 'Jesenné prázdniny', ''], ['2026-12-23', '2027-01-07', 'Vianočné prázdniny', ''],
@@ -67,6 +71,7 @@
     for (const m of Array.isArray(x.marks) ? x.marks : []) if (m && isoOk(m.from)) p.marks.push({ id: uid(m.id, 'm'), from: isoOk(m.from), to: isoOk(m.to) || isoOk(m.from), text: S(m.text, 160), color: S(m.color, 9) || '#00A2E8' });
     for (const h of Array.isArray(x.school) ? x.school : []) if (h && isoOk(h.from)) p.school.push({ id: uid(h.id, 'h'), from: isoOk(h.from), to: isoOk(h.to) || isoOk(h.from), name: S(h.name, 80), kraj: S(h.kraj, 40), off: h.off === true });
     for (const r of Array.isArray(x.rules) ? x.rules : []) if (r && r.prod) p.rules.push({ id: uid(r.id, 'r'), prod: S(r.prod, 40), op: ['after', 'before', 'on'].includes(r.op) ? r.op : 'after', date: isoOk(r.date), add: Math.max(1, Math.min(60, Number(r.add) || 1)), gap: Math.max(0, Math.min(24, Number(r.gap) || 0)), on: r.on !== false });
+    if (x.pubHol && x.pubHol.cc && x.pubHol.items && typeof x.pubHol.items === 'object') p.pubHol = { cc: S(x.pubHol.cc, 3).toUpperCase(), name: S(x.pubHol.name, 60), at: Number(x.pubHol.at) || 0, items: Object.fromEntries(Object.entries(x.pubHol.items).filter(([d]) => isoOk(d)).slice(0, 3000).map(([d, v]) => [d, S(v, 80)])) };
     p.dateDismiss = (Array.isArray(x.dateDismiss) ? x.dateDismiss : []).map((v) => S(v, 120)).slice(-200);
     p.warnOff = (Array.isArray(x.warnOff) ? x.warnOff : []).map((v) => S(v, 80)).slice(0, 500);
     return p;
@@ -295,7 +300,7 @@
       const dt = `<td class="dt" style="${st};${rd}">${fmt(d.date)}</td>`;
       const extra = d.other.length ? ` <i class="ov">${esc(d.other.map((x) => (x.tname ? x.tname + ' · ' : '') + (x.lib ? x.lib + ': ' : '') + (x.name || x.code)).join(' | '))}</i>` : '';
       const body = e ? `<td class="tm" style="background:${e.color};color:${fg}">${plan.disp.team ? esc(tname(e)) : ''}</td><td class="nm" style="background:${e.color};color:${fg}">${(o.logosOf ? o.logosOf(e.prod) : [o.logoOf ? o.logoOf(e.prod) : o.logo].filter(Boolean)).map((s) => `<img class="lg" src="${s}">`).join('')}${esc(labelOf(e, plan.disp))}${extra}</td><td class="cd" style="background:${e.color};color:${fg}">${plan.disp.code ? esc(e.code) : ''}</td>`
-        : `<td class="tm" style="${st}"></td><td class="nm" style="${st}">${mk ? `<span style="color:${mk.color};font-weight:700">${esc(mk.text)}</span> ` : ''}${tag ? `<span style="font-style:italic;${rd}">${esc(tag)}</span>` : ''}${extra}</td><td class="cd" style="${st}"></td>`;
+        : `<td class="tm" style="${st}"></td><td class="nm" style="${st}">${mk ? `<span style="color:${tag ? '#7a808c' : mk.color};font-weight:700">${esc(mk.text)}</span> ` : ''}${tag ? `<span style="font-style:italic;${rd}">${esc(tag)}</span>` : ''}${extra}</td><td class="cd" style="${st}"></td>`;
       return `<tr${hs ? ` style="background-image:linear-gradient(90deg,rgba(214,48,49,${d.holiday ? '.22' : '.12'}),rgba(214,48,49,0) 85%)"` : ''}>${left}${dt}${body}</tr>`;
     };
     const tbl = (mo) => `<table class="mo"><thead><tr><th colspan="5">${MN[mo.m]} ${mo.y}</th></tr></thead><tbody>${monthDays(plan, mo.y, mo.m, by, oth).map(cellRow).join('')}</tbody></table>`;
@@ -433,6 +438,6 @@ td{border:1px solid #999;padding:0 2px;height:11.5px;white-space:nowrap;overflow
     plan.cache = { e: en.map((e) => [e.date, e.prod, e.lbl]), hd }; return plan;
   }
 
-  root.RDPlan = { bake, moveDays, removeDays, setDayCount, slotsOf, compare, WD, MN, PALETTE, TEAM_COLORS, rid, iso, parse, addDays, addMonths, dow, fmt, publicHolidays, holidayName, defaultSchool, norm, blank, expand, warnings, move, labelOf, docsFor, fromDates, reminders, hasDoc, defaultTodo, html, xlsx, fromItems, teamOf, monthsOf, monthDays, index, textOn, tint };
+  root.RDPlan = { bake, moveDays, removeDays, setDayCount, slotsOf, compare, WD, MN, PALETTE, TEAM_COLORS, rid, iso, parse, addDays, addMonths, dow, fmt, publicHolidays, holidayName, holidayList, useHolidays, defaultSchool, norm, blank, expand, warnings, move, labelOf, docsFor, fromDates, reminders, hasDoc, defaultTodo, html, xlsx, fromItems, teamOf, monthsOf, monthDays, index, textOn, tint };
   if (typeof module !== 'undefined' && module.exports) module.exports = root.RDPlan;
 })(typeof window !== 'undefined' ? window : globalThis);

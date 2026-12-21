@@ -2,6 +2,16 @@
 (function (root) {
   'use strict';
   const DICT = {
+ "Natiahnuť z krajiny…": "Aus einem Land laden…",
+ "Štátne sviatky a školské prázdniny z internetu (OpenHolidays, Nager.Date) pre ľubovoľnú krajinu": "Feiertage und Schulferien aus dem Internet (OpenHolidays, Nager.Date) für ein beliebiges Land",
+ "Sviatky a prázdniny z internetu": "Feiertage und Ferien aus dem Internet",
+ "Krajina": "Land",
+ "Čo natiahnuť": "Was laden",
+ "štátne sviatky": "Feiertage",
+ "školské prázdniny": "Schulferien",
+ "Natiahnuť": "Laden",
+ "Načítavam zoznam krajín…": "Länderliste wird geladen…",
+ "Zoznam krajín sa nepodarilo načítať – použite kód krajiny z ponuky.": "Die Länderliste konnte nicht geladen werden – verwenden Sie den Ländercode aus der Liste.",
  "Dátum dňa (prázdne = nadväzuje na predošlý deň)": "Datum des Tages (leer = folgt auf den vorherigen Tag)",
  "Knižnice": "Bibliotheken",
  "Knižnice (relácie)": "Bibliotheken (Sendungen)",

@@ -6248,7 +6248,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
   }
   // ---------- Preprodukcia: harmonogram výroby (kind 'plan', RDPlan v plan.js) ----------
   let planSelT = 0, planScroll = null, planScrollDoc = '', planMonths = new Set(), planSel = new Set(), planOffered = '', planTab = 'cal', planOthers = [], planBox = null, planSelProd = '';
-  const PL = () => (doc.plan || (doc.plan = RDPlan.blank(doc.title)));
+  const PL = () => { const P = doc.plan || (doc.plan = RDPlan.blank(doc.title)); RDPlan.useHolidays(P.pubHol); return P; };
   const planSave = () => { const P = PL(); P.m = Date.now(); try { RDPlan.bake(P); } catch (_) {} commit(doc, { side: false }); };
   const planOverKeys = () => { try { return JSON.parse(localStorage.getItem('rd.planOver') || '[]'); } catch (_) { return []; } };
   async function planLoadOthers() {       // prekryté harmonogramy z iných knižníc (čítajú sa zo súborov, nič sa v nich nemení)
@@ -6565,7 +6565,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
         const e = d.entries[0], mk = d.marks[0];
         const row = h('div', { class: 'pl-d' + (d.wd === 6 ? ' sat' : d.wd === 0 ? ' sun' : '') + (d.holiday ? ' hol' : '') + (d.school.length ? ' sch' : ''), 'data-date': d.date, style: mk ? `background:${RDPlan.tint(mk.color, 0.45)} !important;box-shadow:inset 5px 0 0 ${mk.color}` : '', title: [d.holiday, ...d.school.map((x) => x.name), mk && mk.text].filter(Boolean).join(' · ') },
           h('span', { class: 'wd' }, RDPlan.WD[d.wd].slice(0, 2)), h('span', { class: 'dt' }, d.date.slice(8) + '.' + d.date.slice(5, 7) + '.'));
-        if (!d.entries.length && (mk || d.holiday || d.school.length)) row.append(h('em', { class: 'tag' }, [mk && mk.text, d.holiday || (d.school[0] && d.school[0].name)].filter(Boolean).join(' · ')));
+        if (!d.entries.length && (mk || d.holiday || d.school.length)) { const ht = d.holiday || (d.school[0] && d.school[0].name); row.append(h('em', { class: 'tag' }, ...(mk && mk.text ? [h('span', { class: ht ? 'tg-mk' : '' }, mk.text)] : []), ...(mk && mk.text && ht ? [' · '] : []), ...(ht ? [h('span', { class: 'tg-hol' }, ht)] : []))); }
         for (const x of d.entries) {
           const chip = h('b', { class: 'ent', draggable: 'true', style: `background:${x.color};color:${RDPlan.textOn(x.color)}`, title: `${x.name}${x.place ? ' – ' + x.place : ''}\nKnižnica: ${planLibsOf(P.prods.find((y) => y.id === x.prod) || {}).join(', ')}\nPresun ťahaním; klik = označiť deň (viac dní naraz); dvojklik = úprava${bound.has(x.prod + '|' + x.lbl) ? '\nSpojený deň – ťahá sa spolu s ostatnými spojenými' : ''}` }, ...(P.disp.team ? [h('u', {}, tname(x))] : []), ...planLogosOf(x.prod).map((s) => h('img', { class: 'lg', src: s })), h('span', { class: 'n' }, RDPlan.labelOf(x, P.disp)), ...(P.disp.code ? [h('s', {}, x.code)] : []));
           const dk = x.prod + '|' + x.lbl;
@@ -6672,15 +6672,47 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     wrap.append(h('button', { class: 'pri', onclick: () => { const d = RDPlan.iso(new Date()); P.marks.push({ id: RDPlan.rid('m'), from: d, to: d, text: '', color: ['#00A2E8', '#E8423D', '#F5C400', '#12A9A0', '#B146C2'][P.marks.length % 5] }); planSave(); planRedraw(); } }, ico('plus', 'Pridať obmedzenie')));
     return wrap;
   }
+  // štátne sviatky a školské prázdniny ľubovoľnej krajiny: OpenHolidays (Európa, aj školské prázdniny), inak Nager.Date (štátne sviatky ~100 krajín)
+  async function planHolFetch() {
+    const P = PL(), jget = async (u) => { const r = await Host.http({ url: u, headers: { Accept: 'application/json' } }); if (!(r.status >= 200 && r.status < 300) || !r.text) throw new Error('HTTP ' + r.status); return JSON.parse(r.text); };
+    const pick = (arr) => { arr = arr || []; const x = arr.find((n) => /^SK$/i.test(n.language)) || arr.find((n) => /^EN$/i.test(n.language)) || arr[0]; return x ? x.text : ''; };
+    const FALL = [['SK', 'Slovensko'], ['CZ', 'Česko'], ['DE', 'Nemecko'], ['AT', 'Rakúsko'], ['HU', 'Maďarsko'], ['PL', 'Poľsko'], ['IT', 'Taliansko'], ['ES', 'Španielsko'], ['FR', 'Francúzsko'], ['GB', 'Spojené kráľovstvo'], ['US', 'USA'], ['HR', 'Chorvátsko']];
+    const sel = h('select', {}, ...FALL.map(([c, n]) => h('option', { value: c }, n + ' (' + c + ')'))); sel.value = (P.pubHol && P.pubHol.cc) || 'SK';
+    const y0 = Math.min(new Date().getFullYear(), Number((P.from || '').slice(0, 4)) || 9999), y1 = Math.max(y0 + 1, Number((P.to || '').slice(0, 4)) || 0), msg = h('p', { class: 'note-s' }, 'Načítavam zoznam krajín…');
+    const cs = h('input', { type: 'checkbox', checked: true }), cp = h('input', { type: 'checkbox', checked: true });
+    const years = [...Array(Math.min(4, y1 - y0 + 1)).keys()].map((i) => y0 + i);
+    (async () => { try { const L = await jget('https://openholidaysapi.org/Countries?languageIsoCode=SK'); const cur = sel.value; sel.innerHTML = ''; for (const c of L.sort((a, b) => pick(a.name).localeCompare(pick(b.name), 'sk'))) sel.append(h('option', { value: c.isoCode }, pick(c.name) + ' (' + c.isoCode + ')')); sel.value = cur; msg.textContent = ''; } catch (_) { try { const L = await jget('https://date.nager.at/api/v3/AvailableCountries'); const cur = sel.value; sel.innerHTML = ''; for (const c of L) sel.append(h('option', { value: c.countryCode }, c.name + ' (' + c.countryCode + ')')); sel.value = cur; msg.textContent = ''; } catch (_) { msg.textContent = 'Zoznam krajín sa nepodarilo načítať – použite kód krajiny z ponuky.'; } } })();
+    const run = h('button', { class: 'pri', onclick: async () => {
+      const cc = sel.value, name = (sel.selectedOptions[0] || {}).textContent || cc; run.disabled = true; let got = [];
+      try {
+        if (cp.checked) {
+          const items = {}; let src = '';
+          try { for (const y of years) for (const x of await jget(`https://openholidaysapi.org/PublicHolidays?countryIsoCode=${cc}&validFrom=${y}-01-01&validTo=${y}-12-31&languageIsoCode=SK`)) if (x.nationwide !== false) for (let d = x.startDate; d <= (x.endDate || x.startDate); d = RDPlan.addDays(d, 1)) items[d] = pick(x.name); if (Object.keys(items).length) src = 'OpenHolidays'; } catch (_) {}
+          if (!src) { try { for (const y of years) for (const x of await jget(`https://date.nager.at/api/v3/PublicHolidays/${y}/${cc}`)) if (x.global !== false) items[x.date] = x.localName || x.name; if (Object.keys(items).length) src = 'Nager.Date'; } catch (_) {} }
+          if (Object.keys(items).length) { P.pubHol = { cc, name: name.replace(/\s*\(.*\)$/, ''), at: Date.now(), items }; got.push(`štátne sviatky: ${Object.keys(items).length} dní (${src})`); } else got.push('štátne sviatky: zdroj pre túto krajinu nemá údaje');
+        }
+        if (cs.checked) {
+          const sch = [];
+          try { for (const y of years) for (const x of await jget(`https://openholidaysapi.org/SchoolHolidays?countryIsoCode=${cc}&validFrom=${y}-01-01&validTo=${y}-12-31&languageIsoCode=SK`)) sch.push({ id: RDPlan.rid('h'), from: x.startDate, to: x.endDate || x.startDate, name: pick(x.name), kraj: x.nationwide === false ? (x.subdivisions || []).map((s) => pick(s.name) || s.shortName || s.code).join(', ') : '' }); } catch (_) {}
+          const seen = new Set(), uniq = sch.filter((x) => { const k = x.from + x.to + x.name + x.kraj; if (seen.has(k)) return false; seen.add(k); return true; });
+          if (uniq.length) { P.school = uniq; got.push(`školské prázdniny: ${uniq.length} období`); } else got.push('školské prázdniny: zdroj pre túto krajinu nemá údaje (ostávajú pôvodné)');
+        }
+        planSave(); closeDialog(); planRedraw(); toast('Hotovo – ' + got.join('; ') + '.');
+      } catch (e) { run.disabled = false; msg.textContent = 'Zlyhalo: ' + e.message; }
+    } }, ico('globe', 'Natiahnuť'));
+    dialog('Sviatky a prázdniny z internetu', h('div', { class: 'card' }, h('p', { class: 'note-s' }, `Údaje pre roky ${years[0]}–${years[years.length - 1]} (podľa obdobia kalendára). Natiahnuté školské prázdniny nahradia súčasný zoznam prázdnin; štátne sviatky nahradia vstavané sviatky SR. Údaje si overte – zdrojom je OpenHolidays a Nager.Date.`),
+      h('div', { class: 'pl-grid' }, h('label', {}, 'Krajina'), sel, h('label', {}, 'Čo natiahnuť'), h('div', {}, h('label', { class: 'chk' }, cp, 'štátne sviatky'), h('label', { class: 'chk' }, cs, 'školské prázdniny'))), msg, h('div', { class: 'row-r' }, run)));
+  }
   function planHol(P) {
     const wrap = h('div', { class: 'card' }, h('h3', {}, 'Školské prázdniny'), h('p', { class: 'note-s' }, 'Predvyplnené iba hlavné prázdniny pre celé Slovensko – údaje si overte na stránke ministerstva školstva (minedu.sk), hlavne jarné prázdniny podľa krajov, a upravte. Štátne sviatky sa počítajú samy (vrátane Veľkej noci).'));
     for (const s of P.school) wrap.append(h('div', { class: 'pl-line' }, h('input', { type: 'date', value: s.from, onchange: (e) => { s.from = e.target.value; if (s.to < s.from) s.to = s.from; planSave(); } }), '–', h('input', { type: 'date', value: s.to, onchange: (e) => { s.to = e.target.value; planSave(); } }),
       h('input', { value: s.name, placeholder: 'názov', style: 'flex:1;min-width:140px', oninput: (e) => { s.name = e.target.value; planSave(); } }), h('input', { value: s.kraj, placeholder: 'kraj (prázdne = celé SR)', style: 'width:200px', oninput: (e) => { s.kraj = e.target.value; planSave(); } }), (() => { const k = h('input', { type: 'checkbox', onchange: (e) => { s.off = e.target.checked; planSave(); planRedraw(); } }); k.checked = !!s.off; return h('label', { class: 'chk', title: 'Ignorované prázdniny sa nefarbia v kalendári a nehlásia upozornenia' }, k, 'ignorovať'); })(), h('button', { class: 'ib', onclick: () => { P.school = P.school.filter((x) => x !== s); planSave(); planRedraw(); } }, ico('trash'))));
     wrap.append(h('div', { class: 'pl-line' }, h('button', { class: 'pri', onclick: () => { const d = RDPlan.iso(new Date()); P.school.push({ id: RDPlan.rid('h'), from: d, to: d, name: 'Prázdniny', kraj: '' }); planSave(); planRedraw(); } }, ico('plus', 'Pridať prázdniny')),
-      h('button', { onclick: () => { P.school = RDPlan.defaultSchool(); planSave(); planRedraw(); } }, ico('refresh', 'Obnoviť predvolené'))));
+      h('button', { onclick: () => { P.school = RDPlan.defaultSchool(); P.pubHol = null; planSave(); planRedraw(); } }, ico('refresh', 'Obnoviť predvolené')),
+      h('button', { title: 'Štátne sviatky a školské prázdniny z internetu (OpenHolidays, Nager.Date) pre ľubovoľnú krajinu', onclick: () => planHolFetch() }, ico('globe', 'Natiahnuť z krajiny…'))));
     const ys = new Set(); for (const q of RDPlan.expand(P).entries) ys.add(q.date.slice(0, 4)); if (!ys.size) ys.add(String(new Date().getFullYear()));
-    const hs = [...ys].flatMap((y) => Object.entries(RDPlan.publicHolidays(Number(y)))).sort((a, b) => (a[0] < b[0] ? -1 : 1));
-    wrap.append(h('h3', { style: 'margin-top:16px' }, 'Štátne sviatky v období'), h('div', { class: 'note-s' }, hs.map(([d, n]) => `${RDPlan.fmt(d)} – ${n}`).join(' · ')));
+    const hs = RDPlan.holidayList([...ys]);
+    wrap.append(h('h3', { style: 'margin-top:16px' }, 'Štátne sviatky v období' + (P.pubHol ? ` – ${P.pubHol.name || P.pubHol.cc}` : '')), h('div', { class: 'note-s' }, hs.map(([d, n]) => `${RDPlan.fmt(d)} – ${n}`).join(' · ')));
     return wrap;
   }
   function planWarn(P, W) {
