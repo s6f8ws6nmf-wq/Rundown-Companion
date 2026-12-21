@@ -6370,7 +6370,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     offers.forEach((o, i) => box.append(h('label', { class: 'pl-w', style: 'display:flex;gap:10px;cursor:pointer' }, checks[i], h('span', {}, h('b', {}, (o.q.code ? o.q.code + ' · ' : '') + (o.q.name || 'výroba')), h('br'), `teraz ${o.q.start ? RDPlan.fmt(o.q.start) : 'bez dátumu'}, ${o.q.days} dní → ${o.kind === 'scen' ? 'scenár' : 'dispozície'} „${o.f.title || o.f.name}“: ${RDPlan.fmt(o.r.first)} – ${RDPlan.fmt(o.r.last)} (${o.r.days} dní)`))));
     box.append(h('div', { class: 'row-r' },
       h('button', { onclick: () => { P.dateDismiss = [...(P.dateDismiss || []), ...offers.map((o) => o.sig)].slice(-200); planSave(); closeDialog(); } }, 'Nabudúce nepýtať'),
-      h('button', { class: 'pri', onclick: () => { offers.forEach((o, i) => { if (checks[i].checked) { o.q.start = o.r.start; o.q.days = o.r.days; o.q.manual = {}; } else P.dateDismiss = [...(P.dateDismiss || []), o.sig]; }); planSave(); closeDialog(); planRedraw(); toast('Dátumy z dokumentov sú v harmonograme.'); } }, 'Prevziať vybrané')));
+      h('button', { class: 'pri', onclick: () => { offers.forEach((o, i) => { if (checks[i].checked) { o.q.start = o.r.start; RDPlan.setDayCount(o.q, o.r.days); o.q.manual = {}; } else P.dateDismiss = [...(P.dateDismiss || []), o.sig]; }); planSave(); closeDialog(); planRedraw(); toast('Dátumy z dokumentov sú v harmonograme.'); } }, 'Prevziať vybrané')));
     dialog('Dátumy zo scenára / dispozícií', box, true);
   }
   // knižnica (relácia) výroby: určená ručne (q.lib), inak podľa zhody názvu so scenármi / prezentáciami / dispozíciami v knižniciach, inak knižnica harmonogramu
@@ -6416,6 +6416,24 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     const r = chip.getBoundingClientRect(), bw = bar.offsetWidth;
     bar.style.left = Math.max(6, Math.min(innerWidth - bw - 6, r.left)) + 'px'; bar.style.top = Math.max(6, r.top - bar.offsetHeight - 2) + 'px';
   }
+  // výrobné dni výroby: zoznam, ktorý si viete pomenovať (D0, D1, Návrat, Inštalácia…), pridávať, mazať a presúvať; spolu tvoria zviazanú výrobu
+  function slotsEditor(get, set) {
+    const box = h('div', { class: 'pl-slots' });
+    const nextName = (list) => { let n = 1; while (list.includes('D' + n)) n++; return 'D' + n; };
+    const draw = () => {
+      box.innerHTML = ''; const list = get();
+      list.forEach((lbl, i) => {
+        const inp = h('input', { value: lbl, maxlength: 24, style: 'width:150px', onchange: (e) => { const v = e.target.value.trim(); const l = get().slice(); if (!v || l.some((x, k) => k !== i && x === v)) { e.target.value = lbl; toast(!v ? 'Názov dňa nesmie byť prázdny.' : 'Taký deň už výroba má.'); return; } l[i] = v; set(l); draw(); } });
+        const mv = (d) => { const l = get().slice(), j = i + d; if (j < 0 || j >= l.length) return; [l[i], l[j]] = [l[j], l[i]]; set(l); draw(); };
+        box.append(h('div', { class: 'pl-line' }, h('small', { class: 'note-s', style: 'width:22px' }, String(i + 1) + '.'), inp,
+          h('button', { class: 'ib', type: 'button', title: 'Posunúť vyššie', disabled: i === 0, onclick: () => mv(-1) }, ico('up')), h('button', { class: 'ib', type: 'button', title: 'Posunúť nižšie', disabled: i === list.length - 1, onclick: () => mv(1) }, ico('down')),
+          h('button', { class: 'ib', type: 'button', title: 'Zmazať deň', disabled: list.length <= 1, onclick: () => { const l = get().slice(); l.splice(i, 1); set(l); draw(); } }, ico('trash'))));
+      });
+      box.append(h('div', { class: 'pl-line' }, h('button', { type: 'button', onclick: () => { const l = get().slice(); l.push(nextName(l)); set(l); draw(); } }, ico('plus', 'Pridať výrobný deň'))));
+      icons(box);
+    };
+    draw(); return box;
+  }
   function planEditItem(id) {       // rýchla úprava výroby z kalendára (dvojklik na položku)
     const P = PL(), q = P.prods.find((x) => x.id === id); if (!q) return;
     const f = (k, ph) => h('input', { value: q[k] || '', placeholder: ph || '', style: 'width:100%' });
@@ -6423,22 +6441,22 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     const team = h('select', {}, h('option', { value: '' }, '— bez tímu —'), ...P.teams.map((t) => h('option', { value: t.id }, t.name))); team.value = q.team || '';
     const col = h('input', { type: 'color', value: /^#[0-9a-f]{6}$/i.test(q.color) ? q.color : '#999999' });
     const libSel = h('select', {}, h('option', { value: '' }, 'Automaticky – ' + (planAutoLib(q) || doc.show || actLib() || '—')), ...planLibNames().map((n) => h('option', { value: n }, n))); libSel.value = q.lib || '';
-    const box = h('div', { class: 'card' }, h('div', { class: 'pl-grid' }, h('label', {}, 'Názov'), name, h('label', {}, 'Miesto'), place, h('label', {}, 'Kód'), code, h('label', {}, 'Tím'), team, h('label', {}, 'Farba'), col, h('label', {}, 'Knižnica'), libSel, h('label', {}, 'Poznámka'), note),
-      h('div', { class: 'row-r' }, h('button', { class: 'danger', title: 'Zmaže celú výrobu so všetkými dňami (dá sa vrátiť)', onclick: () => { closeDialog(); planDelete([q.id + '|*']); } }, ico('trash', 'Zmazať výrobu')), h('button', { class: 'pri', onclick: () => { Object.assign(q, { name: name.value, place: place.value, code: code.value, note: note.value, team: team.value, color: col.value, lib: libSel.value }); planSave(); closeDialog(); planRedraw(); } }, 'Uložiť')));
+    let sl = RDPlan.slotsOf(q); const slotsEd = slotsEditor(() => sl, (l) => { sl = l; });
+    const box = h('div', { class: 'card' }, h('div', { class: 'pl-grid' }, h('label', {}, 'Názov'), name, h('label', {}, 'Miesto'), place, h('label', {}, 'Kód'), code, h('label', {}, 'Tím'), team, h('label', {}, 'Farba'), col, h('label', {}, 'Knižnica'), libSel, h('label', {}, 'Výrobné dni'), slotsEd, h('label', {}, 'Poznámka'), note),
+      h('div', { class: 'row-r' }, h('button', { class: 'danger', title: 'Zmaže celú výrobu so všetkými dňami (dá sa vrátiť)', onclick: () => { closeDialog(); planDelete([q.id + '|*']); } }, ico('trash', 'Zmazať výrobu')), h('button', { class: 'pri', onclick: () => { Object.assign(q, { name: name.value, place: place.value, code: code.value, note: note.value, team: team.value, color: col.value, lib: libSel.value }); if (JSON.stringify(sl) !== JSON.stringify(RDPlan.slotsOf(q))) { const keep = Object.fromEntries(Object.entries(q.manual || {}).filter(([k]) => sl.includes(k))); q.slots = sl; q.days = sl.length; q.prep = 0; q.ret = 0; q.manual = keep; } planSave(); closeDialog(); planRedraw(); } }, 'Uložiť')));
     dialog('Úprava výroby', box);
   }
   function planNewAt(date) {        // klik na prázdny deň v kalendári = nová výroba od tohto dňa
     const P = PL(), n = P.prods.length + 1;
     const name = h('input', { placeholder: 'názov výroby (podnik)', style: 'width:100%' }), code = h('input', { value: 'R' + String(n).padStart(2, '0') }), place = h('input', { placeholder: 'miesto natáčania', style: 'width:100%' });
     const team = h('select', {}, h('option', { value: '' }, '— bez tímu —'), ...P.teams.map((t) => h('option', { value: t.id }, t.name)));
-    const days = h('input', { type: 'number', min: 1, max: 30, value: 3, style: 'width:80px' }), prep = h('input', { type: 'checkbox' }), ret = h('input', { type: 'checkbox' });
+    let sl = ['D1', 'D2', 'D3']; const slotsEd = slotsEditor(() => sl, (l) => { sl = l; });
     const go2 = () => {
-      const q = RDPlan.norm({ prods: [{ id: RDPlan.rid('v'), name: name.value, place: place.value, code: code.value, team: team.value, lib: actLib(), start: date, prep: prep.checked ? 1 : 0, days: Math.max(1, +days.value || 1), ret: ret.checked ? 1 : 0, color: RDPlan.PALETTE[P.prods.length % RDPlan.PALETTE.length] }] }).prods[0];
+      const q = RDPlan.norm({ prods: [{ id: RDPlan.rid('v'), name: name.value, place: place.value, code: code.value, team: team.value, lib: actLib(), start: date, slots: sl, color: RDPlan.PALETTE[P.prods.length % RDPlan.PALETTE.length] }] }).prods[0];
       P.prods.push(q); planSave(); closeDialog(); planRedraw(); toast('Výroba pridaná – dvojklikom na ňu ju upravíte.');
     };
     name.addEventListener('keydown', (e) => { if (e.key === 'Enter') go2(); });
-    const box = h('div', { class: 'card' }, h('div', { class: 'pl-grid' }, h('label', {}, 'Názov'), name, h('label', {}, 'Kód'), code, h('label', {}, 'Miesto'), place, h('label', {}, 'Tím'), team, h('label', {}, 'Dni natáčania'), days,
-      h('label', {}, 'D0 (príprava)'), h('label', { class: 'chk' }, prep, 'pridať deň D0 pred natáčaním'), h('label', {}, 'Návrat'), h('label', { class: 'chk' }, ret, 'pridať deň návratu')),
+    const box = h('div', { class: 'card' }, h('div', { class: 'pl-grid' }, h('label', {}, 'Názov'), name, h('label', {}, 'Kód'), code, h('label', {}, 'Miesto'), place, h('label', {}, 'Tím'), team, h('label', {}, 'Výrobné dni'), slotsEd),
       h('div', { class: 'row-r' }, h('button', { class: 'pri', onclick: go2 }, ico('plus', 'Vytvoriť výrobu'))));
     dialog('Nová výroba od ' + RDPlan.fmt(date), box); setTimeout(() => name.focus(), 50);
   }
@@ -6600,7 +6618,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
         h('label', {}, 'Názov'), text(q, 'name', 'napr. HOTEL SEVERKA – Zákopčie'), h('label', {}, 'Miesto / poznámka'), text(q, 'place', 'miesto natáčania'), h('label', {}, 'Kód'), text(q, 'code', 'R03', '110px'),
         h('label', {}, 'Tím'), sel(q, 'team', [['', '— bez tímu —'], ...P.teams.map((t) => [t.id, t.name])]), h('label', {}, 'Farba'), color(q, 'color'),
         h('label', {}, 'Knižnica (relácia)'), sel(q, 'lib', [['', 'Automaticky – ' + (planAutoLib(q) || doc.show || actLib() || '—')], ...planLibNames().map((n) => [n, n])]),
-        h('label', {}, 'Začiatok'), date(q, 'start'), h('label', {}, 'Príprava / príjazd (D0)'), num(q, 'prep', 0, 10), h('label', {}, 'Výrobné dni'), num(q, 'days', 0, 60), h('label', {}, 'Návrat (dni)'), num(q, 'ret', 0, 5),
+        h('label', {}, 'Začiatok'), date(q, 'start'), h('label', {}, 'Výrobné dni'), slotsEditor(() => RDPlan.slotsOf(q), (l) => { const keep = Object.fromEntries(Object.entries(q.manual || {}).filter(([k]) => l.includes(k))); q.slots = l; q.days = l.length; q.prep = 0; q.ret = 0; q.manual = keep; save(); }),
         h('label', {}, 'Preskakovať'), h('div', {}, chk(q, 'wk', 'víkendy'), chk(q, 'hol', 'štátne sviatky')),
         h('label', {}, 'Zámok'), h('div', {}, chk(q, 'lock', 'dni držia k sebe (výroba sa presúva ako celok)'),
           h('div', { style: 'margin-top:6px' }, 'Uzamknúť k výrobe: ', sel(q, 'glue', [['', '— žiadnej —'], ...P.prods.filter((x) => x !== q).map((x) => [x.id, (x.code ? x.code + ' · ' : '') + (x.name || 'výroba')])]))),

@@ -60,8 +60,9 @@
       if (!q) continue;
       p.prods.push({ id: uid(q.id, 'v'), name: S(q.name, 120), place: S(q.place, 120), code: S(q.code, 20), team: S(q.team, 40), color: S(q.color, 9) || PALETTE[p.prods.length % PALETTE.length],
         start: isoOk(q.start), prep: Math.max(0, Math.min(10, Number(q.prep) || 0)), days: Math.max(0, Math.min(60, Number(q.days) || 0)), ret: Math.max(0, Math.min(5, Number(q.ret) || 0)),
-        wk: q.wk === false ? false : true, hol: q.hol === true, todo: Array.isArray(q.todo) ? q.todo.filter((t) => t && S(t.text)).slice(0, 30).map((t) => ({ id: S(t.id, 40) || rid('o'), text: S(t.text, 120), done: !!t.done, auto: ['scen', 'dispo', 'pres'].includes(t.auto) ? t.auto : '' })) : defaultTodo(), lock: q.lock === false ? false : true, lib: S(q.lib, 80), glue: S(q.glue, 40), note: S(q.note, 400), manual: q.manual && typeof q.manual === 'object' ? Object.fromEntries(Object.entries(q.manual).slice(0, 100).map(([k, v]) => [S(k, 10), isoOk(v)]).filter((e) => e[1])) : {} });
+        wk: q.wk === false ? false : true, hol: q.hol === true, todo: Array.isArray(q.todo) ? q.todo.filter((t) => t && S(t.text)).slice(0, 30).map((t) => ({ id: S(t.id, 40) || rid('o'), text: S(t.text, 120), done: !!t.done, auto: ['scen', 'dispo', 'pres'].includes(t.auto) ? t.auto : '' })) : defaultTodo(), lock: q.lock === false ? false : true, slots: Array.isArray(q.slots) ? [...new Set(q.slots.map((v) => S(v, 24)).filter(Boolean))].slice(0, 60) : [], lib: S(q.lib, 80), glue: S(q.glue, 40), note: S(q.note, 400), manual: q.manual && typeof q.manual === 'object' ? Object.fromEntries(Object.entries(q.manual).slice(0, 100).map(([k, v]) => [S(k, 10), isoOk(v)]).filter((e) => e[1])) : {} });
     }
+    for (const q of p.prods) if (q.slots.length) { q.days = q.slots.length; q.prep = 0; q.ret = 0; }      // vlastné pomenované dni: počty D0 / návrat sa nepoužívajú
     for (const m of Array.isArray(x.marks) ? x.marks : []) if (m && isoOk(m.from)) p.marks.push({ id: uid(m.id, 'm'), from: isoOk(m.from), to: isoOk(m.to) || isoOk(m.from), text: S(m.text, 160), color: S(m.color, 9) || '#00A2E8' });
     for (const h of Array.isArray(x.school) ? x.school : []) if (h && isoOk(h.from)) p.school.push({ id: uid(h.id, 'h'), from: isoOk(h.from), to: isoOk(h.to) || isoOk(h.from), name: S(h.name, 80), kraj: S(h.kraj, 40), off: h.off === true });
     for (const r of Array.isArray(x.rules) ? x.rules : []) if (r && r.prod) p.rules.push({ id: uid(r.id, 'r'), prod: S(r.prod, 40), op: ['after', 'before', 'on'].includes(r.op) ? r.op : 'after', date: isoOk(r.date), add: Math.max(1, Math.min(60, Number(r.add) || 1)), gap: Math.max(0, Math.min(24, Number(r.gap) || 0)), on: r.on !== false });
@@ -83,11 +84,17 @@
     return false;
   };
   function slotsOf(q, extra) {
+    if (q.slots && q.slots.length) return q.slots.slice();
     const out = [];
     for (let i = 0; i < q.prep; i++) out.push('D0' + (q.prep > 1 ? i + 1 : ''));
     for (let i = 1; i <= q.days; i++) out.push('D' + i);
     for (let i = 0; i < q.ret; i++) out.push('Návrat' + (q.ret > 1 ? i + 1 : ''));
     return out;
+  }
+  // zmena počtu dní: pri vlastných (pomenovaných) dňoch sa dni pridajú / uberú od konca
+  function setDayCount(q, n) {
+    n = Math.max(0, Math.min(60, Number(n) || 0));
+    if (q.slots && q.slots.length) { const s = q.slots.slice(0, n); for (let i = 1; s.length < n; i++) if (!s.includes('D' + i)) s.push('D' + i); q.slots = s; q.days = s.length; } else q.days = n;
   }
   // pravidlá: „ak výroba končí po / pred / v dátume D → pridaj N dní o `gap` mesiacov neskôr“
   function expand(plan) {
@@ -206,6 +213,7 @@
       if (rem.length === mine.length) continue;
       hit.add(q.id);
       if (!rem.length) { next.prods = next.prods.filter((x) => x !== q); continue; }
+      if (q.slots && q.slots.length) { q.slots = rem.map((e) => e.lbl); q.days = q.slots.length; q.manual = Object.fromEntries(rem.map((e) => [e.lbl, e.date])); q.lock = false; q.start = rem[0].date; continue; }
       const pre = rem.filter((e) => /^D0/.test(e.lbl)), days = rem.filter((e) => /^D[1-9]\d*$/.test(e.lbl)), ret = rem.filter((e) => /^Návrat/.test(e.lbl));
       q.prep = pre.length; q.days = days.length; q.ret = ret.length;
       const lbls = slotsOf(q), man = {}; [...pre, ...days, ...ret].forEach((e, i) => { man[lbls[i]] = e.date; });
@@ -406,7 +414,7 @@ td{border:1px solid #999;padding:0 2px;height:11.5px;white-space:nowrap;overflow
         if ((o.prep || 0) !== (q.prep || 0)) diffs.push(`D0 ${o.prep || 0} → ${q.prep || 0}`);
         if ((o.ret || 0) !== (q.ret || 0)) diffs.push(`návrat ${o.ret || 0} → ${q.ret || 0}`);
         if (o.team !== team) diffs.push(`tím ${tn(old, o.team) || '–'} → ${tn(nu, q.team) || '–'}`);
-        const m = { ...o, start: q.start, prep: q.prep, days: q.days, ret: q.ret, team };
+        const m = { ...o, start: q.start, prep: q.prep, days: q.days, ret: q.ret, team, slots: [] };
         if (diffs.length) { m.manual = {}; changes.push({ type: 'chg', text: `${lab(q)}: ${diffs.join(', ')}` }); }
         out.prods.push(m);
       });
@@ -424,6 +432,6 @@ td{border:1px solid #999;padding:0 2px;height:11.5px;white-space:nowrap;overflow
     plan.cache = { e: en.map((e) => [e.date, e.prod, e.lbl]), hd }; return plan;
   }
 
-  root.RDPlan = { bake, moveDays, removeDays, compare, WD, MN, PALETTE, TEAM_COLORS, rid, iso, parse, addDays, addMonths, dow, fmt, publicHolidays, holidayName, defaultSchool, norm, blank, expand, warnings, move, labelOf, docsFor, fromDates, reminders, hasDoc, defaultTodo, html, xlsx, fromItems, teamOf, monthsOf, monthDays, index, textOn, tint };
+  root.RDPlan = { bake, moveDays, removeDays, setDayCount, slotsOf, compare, WD, MN, PALETTE, TEAM_COLORS, rid, iso, parse, addDays, addMonths, dow, fmt, publicHolidays, holidayName, defaultSchool, norm, blank, expand, warnings, move, labelOf, docsFor, fromDates, reminders, hasDoc, defaultTodo, html, xlsx, fromItems, teamOf, monthsOf, monthDays, index, textOn, tint };
   if (typeof module !== 'undefined' && module.exports) module.exports = root.RDPlan;
 })(typeof window !== 'undefined' ? window : globalThis);

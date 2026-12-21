@@ -2,6 +2,13 @@
 (function (root) {
   'use strict';
   const DICT = {
+ "Výrobné dni": "Gyártási napok",
+ "Pridať výrobný deň": "Gyártási nap hozzáadása",
+ "Posunúť vyššie": "Feljebb",
+ "Posunúť nižšie": "Lejjebb",
+ "Zmazať deň": "Nap törlése",
+ "Názov dňa nesmie byť prázdny.": "A nap neve nem lehet üres.",
+ "Taký deň už výroba má.": "Ilyen nap már van a gyártásban.",
  "Dátum z kalendára": "Dátum a naptárból",
  "Výroba tohto scenára": "E rundown gyártása",
  "Ostatné výroby": "További gyártások",

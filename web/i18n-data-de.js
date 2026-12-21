@@ -2,6 +2,13 @@
 (function (root) {
   'use strict';
   const DICT = {
+ "Výrobné dni": "Produktionstage",
+ "Pridať výrobný deň": "Produktionstag hinzufügen",
+ "Posunúť vyššie": "Nach oben",
+ "Posunúť nižšie": "Nach unten",
+ "Zmazať deň": "Tag löschen",
+ "Názov dňa nesmie byť prázdny.": "Der Tagesname darf nicht leer sein.",
+ "Taký deň už výroba má.": "Einen solchen Tag hat die Produktion schon.",
  "Dátum z kalendára": "Datum aus dem Kalender",
  "Výroba tohto scenára": "Produktion dieses Rundowns",
  "Ostatné výroby": "Andere Produktionen",
