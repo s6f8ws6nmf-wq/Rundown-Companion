@@ -1,10 +1,10 @@
 {
-  "version": "1.5.101",
-  "notes": "Nová natívna iPhone appka: párovanie QR kódom z Macu (Nastavenia › Súbory a cloud › Spárovať iPhone), čítanie scenárov, prezentácií, dispozícií a harmonogramu; Mac: karta Spárovať iPhone, preklad Diagnostika.",
+  "version": "1.5.102",
+  "notes": "Mac: tick „hotovo“ a zámok pri dňoch scenára, nezaradené scény pri importe, export iba hotových/nehotových dní, automatický FINAL; oprava prepínania červenej v lište formátovania.",
   "ios": {
-    "version": "1.5.101",
-    "build": 215,
+    "version": "1.5.102",
+    "build": 216,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Nová natívna iPhone appka: párovanie QR kódom z Macu (Nastavenia › Súbory a cloud › Spárovať iPhone), čítanie scenárov, prezentácií, dispozícií a harmonogramu; Mac: karta Spárovať iPhone, preklad Diagnostika."
+    "notes": "Mac: tick „hotovo“ a zámok pri dňoch scenára, nezaradené scény pri importe, export iba hotových/nehotových dní, automatický FINAL; oprava prepínania červenej v lište formátovania."
   }
 }
