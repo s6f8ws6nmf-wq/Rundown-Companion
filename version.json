@@ -1,10 +1,10 @@
 {
-  "version": "1.6.15",
-  "notes": "Oprava importu: scenár sa už nezlúči s prezentáciou s podobným názvom. Tlačidlo knižnice otvorí „Všetko“, priorita zobrazenia riadkov podľa stĺpca, „Cloud“ → „Vlastný cloud“.",
+  "version": "1.6.16",
+  "notes": "Adresár postáv: telefón, e-mail a obmedzenia v druhom riadku, ikona koša namiesto krížika.",
   "ios": {
-    "version": "1.6.15",
-    "build": 233,
+    "version": "1.6.16",
+    "build": 234,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Oprava importu: scenár sa už nezlúči s prezentáciou s podobným názvom. Tlačidlo knižnice otvorí „Všetko“, priorita zobrazenia riadkov podľa stĺpca, „Cloud“ → „Vlastný cloud“."
+    "notes": "Adresár postáv: telefón, e-mail a obmedzenia v druhom riadku, ikona koša namiesto krížika."
   }
 }
