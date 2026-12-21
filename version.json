@@ -1,10 +1,10 @@
 {
-  "version": "1.6.10",
-  "notes": "Adresár lokácií: dopĺňanie adries z máp. Kalendár: premenovaný výrobný deň si ponechá dátum.",
+  "version": "1.6.11",
+  "notes": "Kalendár: kopírovanie dní (Ctrl/Cmd C, X, V), prevzatie obmedzení z iného kalendára, mazanie kalendára, miesto výroby s návrhmi z máp.",
   "ios": {
-    "version": "1.6.10",
-    "build": 228,
+    "version": "1.6.11",
+    "build": 229,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Adresár lokácií: dopĺňanie adries z máp. Kalendár: premenovaný výrobný deň si ponechá dátum."
+    "notes": "Kalendár: kopírovanie dní (Ctrl/Cmd C, X, V), prevzatie obmedzení z iného kalendára, mazanie kalendára, miesto výroby s návrhmi z máp."
   }
 }
