@@ -6465,6 +6465,9 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       ...(planSel.size ? [btn('clear', 'Zrušiť výber – zruší označenie všetkých označených dní', () => { planSel = new Set(); redo(); })] : []),
       btn('copy', 'Kopírovať deň (alebo označené dni) – ⌘C', () => { planHoverHide(); planCopy(planSel.size ? [...planSel] : [key], false); }),
       btn('cut', 'Vystrihnúť deň (alebo označené dni) – ⌘X', () => { planCopy(planSel.size ? [...planSel] : [key], true); }),
+      btn('plus', 'Pridať…', (e) => menu(e, [
+        { label: 'Pridať ďalší deň k tejto výrobe', fn: () => { planHoverHide(); const q = P.prods.find((y) => y.id === pid); if (!q) return; RDPlan.setDayCount(q, (q.slots && q.slots.length ? q.slots.length : q.days) + 1); planSave(); planRedraw(); toast('Deň pridaný na koniec výroby.'); } },
+        { label: 'Pridať novú výrobu (od dňa po tejto výrobe)', fn: () => { planHoverHide(); const en = RDPlan.expand(P).entries.filter((x) => x.prod === pid).map((x) => x.date).sort(); planNewAt(en.length ? RDPlan.addDays(en[en.length - 1], 1) : RDPlan.iso(new Date())); } }])),
       btn('link', 'Spojiť označené dni (aj tento) – ťahajú sa spolu', () => {
         const sel = new Set([...planSel, key]); if (sel.size < 2) { toast('Najprv označte aspoň jeden ďalší deň.'); return; }
         const hit = (P.links || []).filter((g) => g.some((k) => sel.has(k))); P.links = (P.links || []).filter((g) => !hit.includes(g)); P.links.push([...new Set([...sel, ...hit.flat()])]);
