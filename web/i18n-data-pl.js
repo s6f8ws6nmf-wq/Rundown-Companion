@@ -2,6 +2,7 @@
 (function (root) {
   'use strict';
   const DICT = {
+ "Ťahaním ľubovoľného dňa výroby ju presuniete na iný dátum. Ak má výroba zapnuté „dni držia k sebe“ (záložka Výroby › Zámok), ide celá výroba spolu, inak sa presunie iba ten deň. Dni môžu byť aj cez víkend alebo sviatok (upozornenie ostane). Klik na deň ho označí (môžete označiť viac dní), „Spojiť dni“ ich zviaže, aby sa ťahali vždy spolu, a Delete zmaže označené dni. Klik na prázdny deň vytvorí novú výrobu. Zelený riadok = presun je v poriadku, červený = porušuje obmedzenie alebo tím. Alt + ťahanie presunie iba jeden deň.": "Przeciągnij dowolny dzień produkcji, aby przenieść ją na inną datę. Jeśli produkcja ma włączone „dni trzymają się razem” (zakładka Produkcje › Blokada), przesuwa się cała produkcja, w przeciwnym razie tylko ten dzień. Dni mogą wypadać także w weekend lub święto (ostrzeżenie pozostaje). Kliknięcie dnia zaznacza go (można zaznaczyć kilka), „Połącz dni” wiąże je, aby zawsze przeciągały się razem, a Delete usuwa zaznaczone dni. Kliknięcie pustego dnia tworzy nową produkcję. Zielony wiersz = przeniesienie jest w porządku, czerwony = narusza ograniczenie lub zespół. Alt + przeciągnięcie przesuwa tylko jeden dzień.",
  "Natiahnuť z krajiny…": "Pobierz z kraju…",
  "Štátne sviatky a školské prázdniny z internetu (OpenHolidays, Nager.Date) pre ľubovoľnú krajinu": "Święta państwowe i ferie szkolne z internetu (OpenHolidays, Nager.Date) dla dowolnego kraju",
  "Sviatky a prázdniny z internetu": "Święta i ferie z internetu",
