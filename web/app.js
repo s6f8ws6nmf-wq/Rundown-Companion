@@ -2951,6 +2951,9 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     if (g.status !== 200) { let m = ''; try { m = JSON.parse(g.text).error.message; } catch (_) {} throw new Error(`Groq prepis zlyhal (${g.status})${m ? ': ' + m : ''}`); }
     return String(g.text || '').trim();
   }
+  async function trDesc(v, id) {
+    try { const j = await vimeoGet(`https://api.vimeo.com/videos/${id}?fields=description`); const d = String(j.description || '').trim(); if (d) v.dsc = d.slice(0, 4000); } catch (_) {}
+  }
   async function getTranscript(v, st) {
     const id = window.RDTr.vimeoId(v.url);
     if (!id) throw new Error('Prepis sa dá načítať automaticky iba z videí na Vimeo. Pri iných videách nahrajte súbor SRT.');
@@ -2958,12 +2961,29 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     let t = ''; try { t = await trFromVimeo(id); } catch (_) {}
     if (!t) t = await trWhisper(id, st);
     if (!t) throw new Error('Prepis je prázdny.');
+    await trDesc(v, id);
     return t;
   }
-  // po pridaní videa k postave sa prepis načíta sám (tichý pokus)
-  function autoTranscript(v, done) {
-    if (!window.RDTr.vimeoId(v.url) || v.tr) return;
-    getTranscript(v).then((t) => { v.tr = t; done(); toast('Prepis videa je načítaný.'); }).catch(() => {});
+  // po pridaní videa z Vimeo sa prepis načíta sám: Vimeo video najprv spracúva, preto sa skúša opakovane (hneď, 1, 3, 7, 15, 30, 60 min)
+  // – najprv titulky z Vimeo, od 3. pokusu aj prepis zvuku cez Groq; pri otvorení Postáv sa to skúsi znova (najviac raz za 3 min)
+  const trState = new Map();
+  function autoTranscript(v, done, quiet) {
+    const id = window.RDTr.vimeoId(v.url);
+    if (!id || v.tr) return;
+    const st = trState.get(v.id);
+    if (st && (st.run || (quiet && Date.now() - st.at < 180000))) return;
+    trState.set(v.id, { run: true, at: Date.now() });
+    const delays = [0, 60, 120, 240, 480, 900, 1800, 3600];
+    const step = async (i) => {
+      if (v.tr) { trState.delete(v.id); return; }
+      let t = ''; try { t = await trFromVimeo(id); } catch (_) {}
+      if (!t && (i === 3 || i === 6)) { try { t = await trWhisper(id); } catch (_) {} }
+      if (t) { v.tr = t; await trDesc(v, id); trState.delete(v.id); done(); toast('Prepis videa je načítaný.'); return; }
+      if (i + 1 < delays.length) setTimeout(() => step(i + 1), delays[i + 1] * 1000);
+      else trState.set(v.id, { run: false, at: Date.now() });
+    };
+    trState.set(v.id, { run: true, at: Date.now() });
+    step(0);
   }
   function trBtn(q, v, redraw) {
     return h('div', { class: 'mbtns', style: 'margin:0 0 8px 30px' }, h('button', { title: v.tr ? 'Prepis videa (z titulkov SRT)' : 'Načíta titulky z Vimeo, alebo ich prepíše Groq; môžete nahrať aj vlastný SRT', onclick: () => openTranscript(q, v, redraw) }, ico('list', 'Prepis videa' + (v.tr ? '' : ' – načítať'))));
@@ -2977,7 +2997,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       const sf = h('input', { type: 'file', accept: '.srt,.vtt,.txt', hidden: true, onchange: () => { const f = sf.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => { const t = window.RDTr.srtToText(String(r.result)); if (!t) { toast('Súbor je prázdny.'); return; } v.tr = t; redraw(); show(); toast('Prepis je uložený pri videu.'); }; r.readAsText(f); sf.value = ''; } });
       body.append(sf);
       if (!v.tr) { body.append(h('p', { class: 'note-s' }, 'Video zatiaľ nemá prepis.'), h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: load }, ico('refresh', 'Načítať prepis')), h('button', { onclick: () => sf.click() }, ico('import', 'Nahrať SRT')))); icons(body); return; }
-      body.append(h('p', { class: 'note-s' }, `${words} slov. Prepis je uložený pri videu postavy a číta ho aj AI pri tvorbe scenára.`),
+      body.append(h('p', { class: 'note-s' }, `${words} slov. Prepis je uložený pri videu postavy a číta ho aj AI pri tvorbe scenára.`), v.dsc ? h('div', { style: 'white-space:pre-wrap;margin:0 0 10px;padding:10px 12px;background:var(--bg2,#f3f4f6);border-radius:8px;user-select:text' }, h('b', {}, 'Popis videa: '), v.dsc) : null,
         h('div', { style: 'max-height:56vh;overflow:auto;white-space:pre-wrap;line-height:1.5;padding:12px 14px;border:1px solid var(--line,#ddd);border-radius:8px;user-select:text' }, v.tr),
         h('div', { class: 'btns' },
           h('button', { onclick: async () => { await Host.copy({ text: v.tr }); toast('Prepis je skopírovaný.'); } }, ico('copy', 'Kopírovať')),
@@ -5813,6 +5833,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
           toast(`Nahrávam video ${f.name} do cloudu…`);
           try { const url = await ncUpload(f, 'video_' + q.name); addV([{ url, title: f.name.replace(/\.[^.]+$/, '') }]); toast('Video je v cloude a pri postave.'); } catch (e) { toast('Video: ' + e.message); }
         } });
+        q.videos.forEach((v) => autoTranscript(v, () => { ch(); drawVids(); }, true));
         vids.append(vf, h('div', { class: 'mbtns', style: 'margin-top:4px' },
           h('button', { onclick: (e) => menu(e, [
             { label: 'Odkaz na video (YouTube, Vimeo, cloud…)', fn: async () => { const r = await ask('Video – ' + (q.name || 'postava'), [{ label: 'Adresa', ph: 'https://…' }, { label: 'Názov (voliteľné)', ph: 'napr. ukážka z kuchyne' }]); if (r && r[0]) addV([{ url: /^https?:/i.test(r[0]) ? r[0] : 'https://' + r[0], title: r[1] }]); } },
