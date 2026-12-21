@@ -1,10 +1,10 @@
 {
-  "version": "1.6.2",
-  "notes": "Dátum dňa scenára sa dá vybrať z kalendára (harmonogramu) knižnice; nové obmedzenie a prázdniny v kalendári začínajú dnešným dátumom.",
+  "version": "1.6.3",
+  "notes": "Meno autora (úvodné okno, zmena v Nastaveniach), Autor v histórii zmien a prehľad „Kto na čom pracuje“ v spodnom riadku.",
   "ios": {
-    "version": "1.6.2",
-    "build": 220,
+    "version": "1.6.3",
+    "build": 221,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Dátum dňa scenára sa dá vybrať z kalendára (harmonogramu) knižnice; nové obmedzenie a prázdniny v kalendári začínajú dnešným dátumom."
+    "notes": "Meno autora (úvodné okno, zmena v Nastaveniach), Autor v histórii zmien a prehľad „Kto na čom pracuje“ v spodnom riadku."
   }
 }
