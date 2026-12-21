@@ -3047,6 +3047,28 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     clearTimeout(aiTimer); const name = aiFile(), A = AIS;
     aiTimer = setTimeout(() => { try { Host.sharedWrite({ name, text: JSON.stringify(Object.assign({ format: 'rundown-companion-ai', version: 1 }, A, { m: Date.now() })) }); } catch (_) {} }, 500);
   }
+  // Skilly z Claude (SKILL.md alebo ZIP/.skill) – ukladajú sa v ai.json knižnice a pripájajú k zadaniu pre AI
+  function skillParse(name, raw) {
+    let t = String(raw || '').replace(/^\uFEFF/, ''), nm = name.replace(/\.[^.]+$/, ''), desc = '';
+    const m = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?/.exec(t);
+    if (m) { const n = /^name:\s*(.+)$/m.exec(m[1]), d = /^description:\s*(.+)$/m.exec(m[1]); if (n) nm = n[1].trim().replace(/^["']|["']$/g, ''); if (d) desc = d[1].trim(); t = t.slice(m[0].length); }
+    return { id: 'sk' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name: nm, desc, text: t.trim().slice(0, 80000), on: true };
+  }
+  async function skillsFromFile(f) {
+    if (/\.(zip|skill)$/i.test(f.name)) {
+      const z = await window.RDImport.unzip(await f.arrayBuffer()), td = new TextDecoder();
+      const main = z.names.find((n) => /(^|\/)SKILL\.md$/i.test(n)); if (!main) throw new Error('V balíku chýba SKILL.md.');
+      const dir = main.replace(/SKILL\.md$/i, '');
+      let txt = td.decode(await z.get(main));
+      for (const n of z.names) if (n !== main && n.startsWith(dir) && /\.(md|txt)$/i.test(n) && !/\/$/.test(n)) { const b = await z.get(n); if (b && txt.length < 120000) txt += `\n\n### ${n.slice(dir.length)}\n` + td.decode(b); }
+      return skillParse(dir ? dir.replace(/\/$/, '').split('/').pop() : f.name, txt);
+    }
+    return skillParse(f.name, await f.text());
+  }
+  function aiSkillsText() {
+    const on = (AIS.skills || []).filter((x) => x.on && x.text); if (!on.length) return '';
+    return '\n\nSKILLY (pravidlá a postupy, ktoré musíš dodržať):\n' + on.map((x) => `### ${x.name}${x.desc ? ' – ' + x.desc : ''}\n${x.text}`).join('\n\n');
+  }
   async function aiPresText() {
     const sec = doc.concept && doc.concept.sections.find((x) => x.kind === 'pres' && x.link);
     let pres = null, people = [];
@@ -3112,6 +3134,25 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     const cmodel = claude ? h('select', {}, CLAUDE_MODELS.map(([v, n]) => h('option', { value: v, selected: v === (A.model || AI_PROV.claude.model) }, n))) : null;
     const vids = vidsOf(), have = vids.filter((x) => x.v.tr).length;
     const status = h('p', { class: 'note-s' }, vids.length ? `Videá postáv: ${vids.length}, s prepisom: ${have}. Chýbajúce prepisy sa pri generovaní načítajú samy (Vimeo titulky, inak Groq).` : 'Postavy nemajú videá – prepisy sa nepoužijú.');
+    const skillsCard = () => {
+      const box = h('div', {});
+      const draw = () => {
+        box.innerHTML = ''; const L = AIS.skills || [];
+        if (!L.length) box.append(h('p', { class: 'note-s' }, 'Zatiaľ žiadny skill.'));
+        for (const sk of L) box.append(h('div', { class: 'btns', style: 'align-items:center;gap:8px' },
+          h('label', { class: 'chk', style: 'flex:1' }, h('input', { type: 'checkbox', checked: sk.on, onchange: (e) => { sk.on = e.target.checked; aiSave(); } }), ' ', h('b', {}, sk.name), sk.desc ? h('span', { class: 'note-s' }, ' – ' + sk.desc.slice(0, 90)) : null, h('span', { class: 'note-s' }, ` (${Math.round(sk.text.length / 1000)} tis. znakov)`)),
+          h('button', { class: 'ib', title: 'Odstrániť skill', onclick: () => { AIS.skills = L.filter((x) => x !== sk); aiSave(); draw(); } }, ico('trash'))));
+      };
+      const add = (sk) => { AIS.skills = [...(AIS.skills || []), sk]; aiSave(); draw(); };
+      const pasteBox = h('div', { hidden: true }, h('input', { placeholder: 'Názov skillu', style: 'width:100%;margin:6px 0' }), h('textarea', { rows: 6, placeholder: 'Vložte text skillu (obsah SKILL.md)', style: 'width:100%' }),
+        h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: () => { const [n, t] = pasteBox.querySelectorAll('input,textarea'); if (!t.value.trim()) return; const sk = skillParse(n.value.trim() || 'Skill', t.value); if (n.value.trim()) sk.name = n.value.trim(); add(sk); n.value = t.value = ''; pasteBox.hidden = true; } }, 'Pridať')));
+      const pick = () => { const inp = h('input', { type: 'file', accept: '.md,.txt,.zip,.skill', multiple: true, hidden: true }); document.body.append(inp);
+        inp.onchange = async () => { const fs = [...(inp.files || [])]; inp.remove(); for (const f of fs) { try { add(await skillsFromFile(f)); toast('Skill pridaný.'); } catch (e) { toast('Skill sa nepodarilo načítať: ' + e.message); } } }; inp.click(); };
+      draw();
+      return h('div', { class: 'card' }, h('h3', {}, 'Skilly'),
+        h('p', { class: 'note-s' }, 'Skilly z Claude (SKILL.md alebo balík .zip / .skill stiahnutý z Claude › Nastavenia › Skilly) sa pripoja k zadaniu pri generovaní aj pri úprave scenára. Ukladajú sa k tejto knižnici; aplikácia sa na váš účet Claude sama nepripája.'),
+        box, h('div', { class: 'btns' }, h('button', { onclick: pick }, ico('import', 'Pridať skill zo súboru…')), h('button', { onclick: () => { pasteBox.hidden = !pasteBox.hidden; } }, ico('paste', 'Vložiť text skillu'))), pasteBox);
+    };
     const run = h('div', {}), est = h('div', {}), editEst = h('p', { class: 'note-s' });
     // úprava iba tohto scenára: AI číta iba otvorený scenár (nie archív ani podklady), pravidlá formátu a voliteľne Mustru
     const EK = 'rd.aiEdit.' + doc.id;
@@ -3122,6 +3163,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     page.append(h('div', { class: 'card cbar' }, h('div', { class: 'cbar-t' }, h('h3', {}, `AI – scenár pre knižnicu „${aiLib}“`), h('p', { class: 'note-s' }, 'Zadanie platí pre celú knižnicu. AI prečíta zvolené zdroje a vygeneruje scenár priamo do tohto dokumentu (Cmd+Z ho vráti).'))),
       h('div', { class: 'card' }, h('h3', {}, 'Zadanie pre AI'), task,
         h('div', { class: 'btns' }, h('button', { onclick: () => { task.value = AI_DEFAULT_TASK; AIS.task = AI_DEFAULT_TASK; aiSave(); } }, 'Vrátiť predvolené'))),
+      skillsCard(),
       h('div', { class: 'card' }, h('h3', {}, 'Čo má AI prečítať'),
         chk('mustra', 'Mustra – základný vzor výroby knižnice'), chk('concept', 'Koncept'), chk('people', 'Postavy (casting)'), chk('pres', 'Prezentácia (prepojená v Koncepte)'), chk('trans', 'Prepisy videí postáv'),
         chk('arch', 'Archív scenárov'), h('div', { style: 'margin-left:26px;display:flex;gap:8px;flex-wrap:wrap;align-items:center' }, archFrom, archN, cnt, nref), libsBox, status),
@@ -3135,7 +3177,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
         hasKey ? h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: () => generate() }, ico('star', 'Vygenerovať scenár')), h('button', { onclick: () => estimate() }, ico('list', 'Odhadnúť cenu'))) : h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: () => openSettings('ai') }, 'Nastaviť AI a kľúč')), run));
     const buildUser = async (st) => {
       const big = prov !== 'groq';
-      const more = (AIS.arch ? await aiArchiveFull(big ? 350000 : 12000, st, (AIS.archMode || 'full') === 'full') : '') + (AIS.mustra ? await aiMustraText() : '') + (AIS.pres ? await aiPresText() : '') + (AIS.trans ? aiTransText(big ? 90000 : 9000, big ? 15000 : 2500) : '');
+      const more = (AIS.arch ? await aiArchiveFull(big ? 350000 : 12000, st, (AIS.archMode || 'full') === 'full') : '') + (AIS.mustra ? await aiMustraText() : '') + (AIS.pres ? await aiPresText() : '') + (AIS.trans ? aiTransText(big ? 90000 : 9000, big ? 15000 : 2500) : '') + aiSkillsText();
       return aiPrompt({ own: AIS.task, refs: 0, each: 0, noConcept: !AIS.concept, noPeople: !AIS.people, more });
     };
     const estimate = async () => {
@@ -3156,7 +3198,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       run.innerHTML = ''; const pr = progress('AI upravuje scenár…'); pr.set(null, null); run.append(pr.el);
       try {
         const mu = editMu.checked ? await aiMustraText() : '';
-        const user = `${window.RDAI.CLAUDE_RULES}\n\nÚLOHA: Uprav IBA tento scenár podľa zadania. Zachovaj všetko, čo zadanie nemení (dni, bloky, časy, postavy, názvy). Vráť CELÝ upravený scenár vo formáte RUNDOWN COMPANION.\n\nZADANIE NA ÚPRAVU:\n${q}${mu}\n\nAKTUÁLNY SCENÁR:\n${RD.toText(doc, { logs: true })}`;
+        const user = `${window.RDAI.CLAUDE_RULES}\n\nÚLOHA: Uprav IBA tento scenár podľa zadania. Zachovaj všetko, čo zadanie nemení (dni, bloky, časy, postavy, názvy). Vráť CELÝ upravený scenár vo formáte RUNDOWN COMPANION.\n\nZADANIE NA ÚPRAVU:\n${q}${mu}${aiSkillsText()}\n\nAKTUÁLNY SCENÁR:\n${RD.toText(doc, { logs: true })}`;
         const text = await aiCall('Si scenárista reality TV. Odpovedáš IBA textom vo formáte RUNDOWN COMPANION, bez úvodu a bez vysvetlenia.', user, Object.assign({ scen: true }, cmodel ? { model: cmodel.value } : {}));
         const last = text.replace(/^```[a-z]*\n?|```\s*$/g, '').trim();
         let r = null; try { r = RD.fromText(last, JSON.parse(JSON.stringify(doc))); } catch (_) {}
