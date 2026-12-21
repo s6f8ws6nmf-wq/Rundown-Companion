@@ -459,3 +459,4 @@ macOS 11.7 Big Sur → Electron 32.3.3. iPhone/iPad iOS 16+, sideload cez Sidelo
 - 1.6.4 Preklady en/cs/de/hu/pl pre meno autora, prehľad „Kto na čom pracuje“ a výber dátumu z kalendára (DICT + RULES pre „Autor: …“, „upravuje: … (pred N min)“, „(vy)“).
 - 1.6.5 (nevydané) Výrobné dni výroby (kalendár): `q.slots` = pomenované dni (D0, D1, Návrat, Inštalácia…), `slotsOf`/`setDayCount`, `slotsEditor` v dialógoch Nová výroba, Úprava výroby a v záložke Výroby; prep/ret sa pri slots nepoužívajú (norm ich nuluje).
 - 1.6.5 (nevydané) Výroba v kalendári môže patriť do viacerých knižníc: `q.libs` (`lib` = prvá), `planLibsOf`, `libPicker`; loga všetkých knižníc (`planLogosOf`, PDF `logosOf`); export podľa knižníc berie výrobu, ak patrí aspoň do jednej vybranej.
+- 1.6.5 Viac ako 3 loga knižníc na výrobe = iba neutrálna červená značka (`MULTI_LOGO`, `planLogosOf`); výroba môže mať až 40 knižníc.

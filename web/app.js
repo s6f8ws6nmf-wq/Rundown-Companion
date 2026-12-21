@@ -6382,7 +6382,9 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
   };
   const planLibsOf = (q) => (q.libs && q.libs.length ? q.libs : [q.lib || planAutoLib(q) || doc.show || actLib()]).filter(Boolean);      // výroba môže patriť do viacerých knižníc
   const planLibOf = (q) => planLibsOf(q)[0] || '';
-  const planLogosOf = (id) => { try { const q = PL().prods.find((x) => x.id === id); if (!q) return []; return [...new Set(planLibsOf(q).map((n) => { const L = libMetas[n.toLowerCase()]; return libLogo(n, L && L.meta) || ''; }).filter(Boolean))]; } catch (_) { return []; } };      // loga všetkých knižníc výroby
+  const planLogosRaw = (id) => { try { const q = PL().prods.find((x) => x.id === id); if (!q) return []; return [...new Set(planLibsOf(q).map((n) => { const L = libMetas[n.toLowerCase()]; return libLogo(n, L && L.meta) || ''; }).filter(Boolean))]; } catch (_) { return []; } };      // loga všetkých knižníc výroby
+  const planLogosOf = (id) => { const l = planLogosRaw(id); return l.length > 3 ? [MULTI_LOGO] : l; };      // viac ako 3 loga = iba neutrálna červená značka
+  const MULTI_LOGO = 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#E53935"/></svg>');
   const planLogoOf = (id) => planLogosOf(id)[0] || '';
   // zmazanie dní alebo celých výrob (kľúč 'výroba|*' = celá výroba); s tlačidlom Vrátiť
   function planDelete(keys) {
