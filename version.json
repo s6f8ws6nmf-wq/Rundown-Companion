@@ -1,10 +1,10 @@
 {
-  "version": "1.6.3",
-  "notes": "Meno autora (úvodné okno, zmena v Nastaveniach), Autor v histórii zmien a prehľad „Kto na čom pracuje“ v spodnom riadku.",
+  "version": "1.6.4",
+  "notes": "Preklady (en/cs/de/hu/pl) pre meno autora, prehľad „Kto na čom pracuje“ a výber dátumu z kalendára.",
   "ios": {
-    "version": "1.6.3",
-    "build": 221,
+    "version": "1.6.4",
+    "build": 222,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Meno autora (úvodné okno, zmena v Nastaveniach), Autor v histórii zmien a prehľad „Kto na čom pracuje“ v spodnom riadku."
+    "notes": "Preklady (en/cs/de/hu/pl) pre meno autora, prehľad „Kto na čom pracuje“ a výber dátumu z kalendára."
   }
 }
