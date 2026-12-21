@@ -3,7 +3,6 @@
   'use strict';
   const DICT = {
  "Obmedzenia": "Einschränkungen",
- "Obmedzenia – alergie, nedostupnosť, diéta…": "Einschränkungen – Allergien, Nichtverfügbarkeit, Diät…",
  "Zatiaľ žiadni účinkujúci – každá postava s menom sa sem uloží sama.": "Noch keine Mitwirkenden – jede Figur mit Namen wird hier automatisch gespeichert.",
  "Obmedzenia: ": "Einschränkungen: ",
  "Importovať": "Importieren",

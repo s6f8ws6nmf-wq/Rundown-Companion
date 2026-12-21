@@ -4,7 +4,6 @@
   const DICT = {
  "Obmedzenia": "Ograniczenia",
  "obmedzenia": "ograniczenia",
- "Obmedzenia – alergie, nedostupnosť, diéta…": "Ograniczenia – alergie, niedostępność, dieta…",
  "Zatiaľ žiadni účinkujúci – každá postava s menom sa sem uloží sama.": "Brak występujących – każda postać z imieniem zapisuje się tu automatycznie.",
  "Obmedzenia: ": "Ograniczenia: ",
  "Importovať": "Importuj",

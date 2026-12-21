@@ -4,7 +4,6 @@
   const DICT = {
  "Obmedzenia": "Korlátozások",
  "obmedzenia": "korlátozások",
- "Obmedzenia – alergie, nedostupnosť, diéta…": "Korlátozások – allergia, elérhetetlenség, diéta…",
  "Zatiaľ žiadni účinkujúci – každá postava s menom sa sem uloží sama.": "Még nincs szereplő – minden névvel rendelkező szereplő automatikusan ide mentődik.",
  "Obmedzenia: ": "Korlátozások: ",
  "Importovať": "Importálás",
