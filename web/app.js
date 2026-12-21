@@ -849,28 +849,63 @@
     return page;
   }
   // ---------- Mustra (modul Scenár): základný vzor výroby – všeobecný scenár v poliach s odrážkami; import, úpravy, export PDF / Excel / Word ----------
-  function musterOf() {
-    if (!doc.muster) doc.muster = RDMuster.blank();
-    for (const s of doc.muster.sections) { if (!s.photos) s.photos = []; if (!s.items.length) s.items.push(newItem()); }
-    return doc.muster;
+  // Mustra je spoločná pre knižnicu: <knižnica>/mustra.json (01 LIBRARY), nie v scenári
+  let MU = null, muLib = null, muTimer = 0;
+  const muFile = () => '01 LIBRARY/' + (muLib || 'Bez relácie') + '/mustra.json';
+  const muLibNow = () => actLib() || String(doc.show || '').normalize('NFC').trim();
+  function muClean(M) { M = M || RDMuster.blank(); if (!Array.isArray(M.sections)) M.sections = []; for (const s of M.sections) { if (!s.photos) s.photos = []; if (!Array.isArray(s.items)) s.items = []; if (!s.items.length) s.items.push(newItem()); } return M; }
+  async function muLoad() {
+    muLib = muLibNow(); let M = null;
+    try { const t = await Host.sharedRead({ name: muFile() }); if (t) M = JSON.parse(t); } catch (_) {}
+    if (!M && doc.muster && doc.muster.sections && doc.muster.sections.some((x) => x.items.some((i) => i.text))) M = JSON.parse(JSON.stringify(doc.muster));   // prevzatie z predošlej verzie (mustra v scenári)
+    MU = muClean(M);
   }
-  const mcommit = () => { doc.muster.m = Date.now(); commit(doc, { side: false }); };
-  const musterName = () => (doc.muster && doc.muster.title) || ('Mustra ' + (doc.show || '')).trim();
+  function muSave() {
+    clearTimeout(muTimer); const lib = muLib, M = MU, name = muFile();
+    muTimer = setTimeout(() => { try { Host.sharedWrite({ name, text: JSON.stringify(Object.assign({ format: 'rundown-companion-mustra', version: 1 }, M)) }); } catch (_) {} }, 500);
+  }
+  const musterOf = () => MU;
+  const mcommit = () => { muClean(MU); MU.m = Date.now(); muSave(); };
+  const musterName = () => (MU && MU.title) || ('Mustra ' + (muLib || '')).trim();
+  // scenár (dni a bloky) → polia mustry: deň = pole, blok = odrážka, jeho text = pododrážky
+  function musterFromProject(p) {
+    const plain = (h2) => String(RD.htmlToText ? RD.htmlToText(h2 || '') : (h2 || '')).split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
+    const secs = [];
+    for (const d of p.days) {
+      const items = [];
+      for (const b of d.blocks) {
+        const t = [b.time, b.title].filter(Boolean).join(' ').trim() || (b.type === 'note' ? 'Poznámka' : '');
+        if (t) items.push({ id: RD.rid('i'), text: t, lvl: 0 });
+        for (const line of plain(b.text)) items.push({ id: RD.rid('i'), text: line.replace(/^[-•–*]\s*/, ''), lvl: t ? 1 : 0 });
+        for (const f of (b.fields || [])) if (f.text && String(f.text).trim()) items.push({ id: RD.rid('i'), text: (f.label ? f.label + ': ' : '') + plain(f.text).join(' '), lvl: 1 });
+      }
+      if (items.length) secs.push({ id: RD.rid('k'), title: d.label || d.title || 'Pole', items, photos: [] });
+    }
+    return secs;
+  }
   async function musterImport() {
-    const inp = h('input', { type: 'file', accept: '.pdf,.docx,.pages,.txt,.rtf,.xlsx,.md', hidden: true });
+    const inp = h('input', { type: 'file', accept: '.pdf,.docx,.pages,.txt,.rtf,.xlsx,.md,.rundown', hidden: true });
     document.body.append(inp);
     inp.onchange = async () => {
       const f = inp.files && inp.files[0]; inp.remove(); if (!f) return;
       toast('Čítam mustru…');
       try {
-        let lines;
-        if (/\.xlsx$/i.test(f.name)) { const sh = await window.RDDispImport.xlsxSheets(await f.arrayBuffer()); lines = RDMuster.fromRows(sh.flatMap((x) => x.rows)); }
-        else if (/\.pdf$/i.test(f.name)) { const b = Host.b64 ? Host.b64(new Uint8Array(await f.arrayBuffer())) : ''; lines = await pdfTextLines(b); }
-        else { const r = await window.RDImport.read(f); lines = String(r.text || '').split(/\r?\n/); }
-        const secs = RDMuster.parse(lines);
+        let secs = [];
+        if (/\.xlsx$/i.test(f.name)) { const sh = await window.RDDispImport.xlsxSheets(await f.arrayBuffer()); secs = RDMuster.parse(RDMuster.fromRows(sh.flatMap((x) => x.rows))); }
+        else {
+          const r = await window.RDImport.read(f);       // rovnako ako pri bežnom scenári
+          let p = null;
+          try {
+            if (r.json) p = RD.normalize(r.text);
+            else if (r.buf) { const pages = await window.RDImport.pdfLayout(r.buf.slice(0)); p = window.RDImport.layoutToProject(pages, RD, r.name); }
+            else if (isFormat(r.text)) p = RD.fromText(r.text, blankLike()).project;
+          } catch (_) { p = null; }
+          if (p) secs = musterFromProject(p);
+          if (!secs.length) secs = RDMuster.parse(String(r.text || '').split(/\r?\n/));
+        }
         if (!secs.length || !secs.some((x) => x.items.some((i) => i.text))) { toast('V súbore som nenašiel text.'); return; }
         const cur = musterOf(), has = cur.sections.some((x) => x.items.some((i) => i.text.trim()));
-        const apply = (replace) => { snapshot(); if (replace) cur.sections = secs; else cur.sections.push(...secs); if (!cur.title) cur.title = f.name.replace(/\.[a-z0-9]+$/i, '').replace(/_/g, ' '); mcommit(); renderMain(); toast(`Mustra načítaná: ${secs.length} polí.`, { label: 'Vrátiť', fn: () => undo() }); };
+        const apply = (replace) => { const before = JSON.stringify(MU); if (replace) cur.sections = secs; else cur.sections.push(...secs); if (!cur.title) cur.title = f.name.replace(/\.[a-z0-9]+$/i, '').replace(/_/g, ' '); mcommit(); renderMain(); toast(`Mustra načítaná: ${secs.length} polí.`, { label: 'Vrátiť', fn: () => { MU = muClean(JSON.parse(before)); mcommit(); renderMain(); } }); };
         if (!has) { apply(true); return; }
         dialog('Importovať do mustry', h('div', {}, h('p', {}, `V súbore „${f.name}“ je ${secs.length} polí. Mustra už niečo obsahuje.`),
           h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: () => { closeDialog(); apply(true); } }, ico('refresh', 'Nahradiť mustru')), h('button', { onclick: () => { closeDialog(); apply(false); } }, ico('plus', 'Pridať na koniec')), h('button', { onclick: closeDialog }, 'Zrušiť'))));
@@ -887,7 +922,9 @@
     } catch (e) { toast('Export zlyhal: ' + e.message); }
   }
   function viewMuster() {
-    const M = musterOf(), page = h('div', { class: 'page concept muster' });
+    const page = h('div', { class: 'page concept muster' });
+    if (!MU || muLib !== muLibNow()) { page.append(h('p', { class: 'note-s' }, 'Načítavam mustru…')); muLoad().then(() => { if (view === 'muster') renderMain(); }); return page; }
+    const M = musterOf();
     page.append(h('div', { class: 'card cbar' },
       h('div', { class: 'cbar-t' }, h('h3', {}, 'Mustra'), h('p', { class: 'note-s' }, 'Základný vzor výroby – všeobecný scenár, z ktorého vychádzate pri každej epizóde. Enter = nová odrážka, Tab = odsadiť, ⇧Tab = späť. Vložiť sa dá z PDF, Wordu, textu alebo Excelu; exportovať do PDF, Excelu a Wordu (otvorí aj Pages).')),
       h('div', { class: 'btns' },
