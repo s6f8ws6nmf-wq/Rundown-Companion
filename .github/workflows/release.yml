@@ -151,7 +151,6 @@ jobs:
           cd ios
           rm -rf Payload && mkdir Payload
           cp -R build/Build/Products/Release-iphoneos/RundownCompanion.app Payload/
-          ls Payload/RundownCompanion.app/web | head
           zip -qry ../Rundown-Companion.ipa Payload
           ls -la ../Rundown-Companion.ipa
       - name: Nahrať do vydania

@@ -1,0 +1,168 @@
+import SwiftUI
+
+/// Hlavná obrazovka: štyri záložky – Scenáre, Prezentácie, Dispozície, Harmonogram.
+struct RootView: View {
+    @StateObject private var lib: LibStore
+    init(dav: Dav) { _lib = StateObject(wrappedValue: LibStore(dav: dav)) }
+    var body: some View {
+        TabView {
+            ScenTab().tabItem { Label("Scenáre", systemImage: "film") }
+            PresTab().tabItem { Label("Prezentácie", systemImage: "rectangle.on.rectangle") }
+            DispoTab().tabItem { Label("Dispozície", systemImage: "road.lanes") }
+            PlanTab().tabItem { Label("Harmonogram", systemImage: "calendar") }
+        }
+        .environmentObject(lib)
+        .task { await lib.start() }
+    }
+}
+
+/// Lišta hore: výber knižnice a nastavenia.
+struct LibToolbar: ToolbarContent {
+    @ObservedObject var lib: LibStore
+    @Binding var settings: Bool
+    var body: some ToolbarContent {
+        ToolbarItem(placement: .navigationBarLeading) {
+            Menu {
+                ForEach(lib.libs) { l in
+                    Button { Task { await lib.select(l) } } label: {
+                        if lib.lib?.id == l.id { Label(l.name, systemImage: "checkmark") } else { Text(l.name) }
+                    }
+                }
+            } label: { Label(lib.lib?.name ?? "Knižnica", systemImage: "books.vertical") }
+        }
+        ToolbarItem(placement: .navigationBarTrailing) {
+            Button { settings = true } label: { Image(systemName: "gearshape") }
+        }
+    }
+}
+
+struct Empty: View {
+    let text: String
+    @EnvironmentObject var lib: LibStore
+    var body: some View {
+        VStack(spacing: 8) {
+            if lib.loading { ProgressView() }
+            Text(lib.loading ? "Načítavam…" : (lib.err.isEmpty ? text : lib.err)).foregroundColor(lib.err.isEmpty ? .secondary : .red).multilineTextAlignment(.center)
+        }
+        .frame(maxWidth: .infinity).padding(.vertical, 20)
+    }
+}
+
+struct ScenTab: View {
+    @EnvironmentObject var lib: LibStore
+    @State private var settings = false
+    var body: some View {
+        NavigationStack {
+            List {
+                let scen = lib.docs("scen")
+                if scen.isEmpty { Empty(text: "V tejto knižnici nie je scenár.") }
+                ForEach(scen) { d in
+                    NavigationLink { ScenarioLoader(dav: lib.dav, doc: d) } label: { Label(d.title, systemImage: d.work ? "pencil.circle.fill" : "film") }
+                }
+            }
+            .refreshable { await lib.reload() }
+            .navigationTitle("Scenáre")
+            .toolbar { LibToolbar(lib: lib, settings: $settings) }
+            .sheet(isPresented: $settings) { SettingsView() }
+        }
+    }
+}
+
+struct PresTab: View {
+    @EnvironmentObject var lib: LibStore
+    @State private var settings = false
+    var body: some View {
+        NavigationStack {
+            List {
+                let pres = lib.docs("pres")
+                if pres.isEmpty && lib.castingPDFs.isEmpty { Empty(text: "V tejto knižnici nie je prezentácia.") }
+                ForEach(lib.castingPDFs) { f in
+                    NavigationLink { PDFReader(dav: lib.dav, file: f) } label: { Label(f.name.replacingOccurrences(of: ".pdf", with: ""), systemImage: "doc.richtext") }
+                }
+                ForEach(pres) { d in
+                    NavigationLink { DocPDFs(dav: lib.dav, doc: d) } label: { Label(d.title, systemImage: "rectangle.on.rectangle") }
+                }
+            }
+            .refreshable { await lib.reload() }
+            .navigationTitle("Prezentácie")
+            .toolbar { LibToolbar(lib: lib, settings: $settings) }
+            .sheet(isPresented: $settings) { SettingsView() }
+        }
+    }
+}
+
+struct DispoTab: View {
+    @EnvironmentObject var lib: LibStore
+    @State private var settings = false
+    var body: some View {
+        NavigationStack {
+            List {
+                let dispo = lib.docs("dispo")
+                if dispo.isEmpty { Empty(text: "V tejto knižnici nie je dispozícia.") }
+                ForEach(dispo) { d in
+                    NavigationLink { DocPDFs(dav: lib.dav, doc: d) } label: { Label(d.title, systemImage: "road.lanes") }
+                }
+            }
+            .refreshable { await lib.reload() }
+            .navigationTitle("Dispozície")
+            .toolbar { LibToolbar(lib: lib, settings: $settings) }
+            .sheet(isPresented: $settings) { SettingsView() }
+        }
+    }
+}
+
+struct PlanTab: View {
+    @EnvironmentObject var lib: LibStore
+    @State private var settings = false
+    var body: some View {
+        NavigationStack {
+            List {
+                let plans = lib.docs("plan")
+                if plans.isEmpty { Empty(text: "V tejto knižnici nie je harmonogram.") }
+                ForEach(plans) { d in
+                    NavigationLink { PlanView(dav: lib.dav, doc: d) } label: { Label(d.title, systemImage: "calendar") }
+                }
+            }
+            .refreshable { await lib.reload() }
+            .navigationTitle("Harmonogram")
+            .toolbar { LibToolbar(lib: lib, settings: $settings) }
+            .sheet(isPresented: $settings) { SettingsView() }
+        }
+    }
+}
+
+struct SettingsView: View {
+    @EnvironmentObject var store: Store
+    @EnvironmentObject var lib: LibStore
+    @Environment(\.dismiss) private var dismiss
+    @State private var confirm = false
+    var body: some View {
+        NavigationStack {
+            List {
+                Section("Knižnica") {
+                    ForEach(lib.libs) { l in
+                        Button { Task { await lib.select(l) } } label: {
+                            HStack { Text(l.name).foregroundColor(.primary); Spacer(minLength: 0); if lib.lib?.id == l.id { Image(systemName: "checkmark") } }
+                        }
+                    }
+                    Button { Task { await lib.reload() } } label: { Label(lib.loading ? "Načítavam…" : "Obnoviť zoznam", systemImage: "arrow.clockwise") }
+                }
+                Section("Cloud") {
+                    Text(store.dav?.server ?? "").font(.footnote).foregroundColor(.secondary)
+                    Button("Odpárovať iPhone", role: .destructive) { confirm = true }
+                }
+                Section {
+                    Text("Pokročilé úpravy sa robia v appke na Macu.").font(.footnote).foregroundColor(.secondary)
+                    Text("Verzia " + (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")).font(.footnote).foregroundColor(.secondary)
+                }
+            }
+            .navigationTitle("Nastavenia")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .navigationBarTrailing) { Button("Hotovo") { dismiss() } } }
+            .confirmationDialog("Odpárovať iPhone od cloudu?", isPresented: $confirm, titleVisibility: .visible) {
+                Button("Odpárovať", role: .destructive) { dismiss(); store.logout() }
+                Button("Zrušiť", role: .cancel) {}
+            }
+        }
+    }
+}

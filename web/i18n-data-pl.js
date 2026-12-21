@@ -2,6 +2,14 @@
 (function (root) {
   'use strict';
   const DICT = {
+ "Diagnostika…": "Diagnostyka…",
+ "Diagnostika": "Diagnostyka",
+ "Spárovať iPhone": "Sparuj iPhone",
+ "Zobraziť QR kód": "Pokaż kod QR",
+ "Na iPhone otvorte Rundown a naskenujte QR kód. Appka sa prihlási do cloudu a zostane prihlásená, nič nemusíte písať.": "Na iPhonie otwórz Rundown i zeskanuj kod QR. Aplikacja zaloguje się do chmury i pozostanie zalogowana, nic nie musisz wpisywać.",
+ "Najprv sa prihláste do cloudu (karta Nextcloud nižšie).": "Najpierw zaloguj się do chmury (karta Nextcloud poniżej).",
+ "QR kód sa nepodarilo vytvoriť.": "Nie udało się utworzyć kodu QR.",
+ "Naskenujte ho v appke Rundown na iPhone. QR sa po minúte skryje (obsahuje prihlásenie).": "Zeskanuj go w aplikacji Rundown na iPhonie. Kod QR po minucie zniknie (zawiera logowanie).",
  "Ukázať v knižnici: logy": "Pokaż w bibliotece: logi",
  "Ukázať v knižnici: všetko": "Pokaż w bibliotece: wszystko",
  "Ukázať v knižnici: prezentácie": "Pokaż w bibliotece: prezentacje",

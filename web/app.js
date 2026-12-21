@@ -7780,6 +7780,25 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
   // preferred storage of the libraries: iCloud or Nextcloud – only that one is used
   let storageNow = '';
   // prepojenie Apple TV ručne (ak QR kód nezaberie): adresa a kód z obrazovky Apple TV → pošle sa prihlásenie do cloudu
+  // Spárovanie iPhonu: QR s prihlásením do cloudu (server, meno, kľúč, knižnica) – iPhone ho naskenuje v appke a ostane prihlásený.
+  function iphoneCard() {
+    const box = h('div', { class: 'share-qr', hidden: true });
+    const msg = h('p', { class: 'note-s' });
+    let timer = null;
+    const hide = () => { box.hidden = true; box.innerHTML = ''; if (timer) { clearTimeout(timer); timer = null; } };
+    const btn = h('button', { class: 'pri', onclick: () => {
+      if (!box.hidden) { hide(); return; }
+      if (!ncAcc.server || !ncAcc.user || !ncAcc.key) { msg.className = 'err note-s'; msg.textContent = 'Najprv sa prihláste do cloudu (karta Nextcloud nižšie).'; return; }
+      const u = 'rundownapp://pair?s=' + encodeURIComponent(ncAcc.server) + '&u=' + encodeURIComponent(ncAcc.user) + '&k=' + encodeURIComponent(ncAcc.key) + '&l=' + encodeURIComponent(actLib());
+      box.innerHTML = '';
+      try { const q = qrcode(0, 'M'); q.addData(unescape(encodeURIComponent(u))); q.make(); box.innerHTML = q.createSvgTag({ cellSize: 6, margin: 3, scalable: true }); } catch (_) { msg.className = 'err note-s'; msg.textContent = 'QR kód sa nepodarilo vytvoriť.'; return; }
+      box.style.maxWidth = '320px'; box.hidden = false; msg.className = 'note-s'; msg.textContent = 'Naskenujte ho v appke Rundown na iPhone. QR sa po minúte skryje (obsahuje prihlásenie).';
+      timer = setTimeout(hide, 60000);
+    } }, ico('link', 'Zobraziť QR kód'));
+    return h('div', { class: 'card' }, h('h3', {}, 'Spárovať iPhone'),
+      h('p', { class: 'note-s' }, 'Na iPhone otvorte Rundown a naskenujte QR kód. Appka sa prihlási do cloudu a zostane prihlásená, nič nemusíte písať.'),
+      msg, box, h('div', { class: 'btns' }, btn));
+  }
   function tvCard() {
     const addr = h('input', { placeholder: 'adresa z Apple TV, napr. 192.168.1.20:51234', style: 'width:100%', autocapitalize: 'off', spellcheck: 'false' });
     const code = h('input', { placeholder: 'kód z Apple TV (6 číslic)', inputmode: 'numeric', style: 'width:100%' });
@@ -8247,7 +8266,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       ['gen', 'Všeobecné', () => [langCard, updCard, looks, modulesCard(), Host.libTree ? startCard : null, about]],
       ['lib', 'Knižnica', () => [libCard()]],
       ['scene', 'Scenár', () => [sdCard, blockColorsCard()]],
-      ['files', 'Súbory a cloud', () => [storageCard(), projDirCard(), ncSyncCard(), ncCard, ...(Host.kind === 'ios' ? [tvCard()] : [])]],
+      ['files', 'Súbory a cloud', () => [storageCard(), projDirCard(), ncSyncCard(), ncCard, ...(Host.kind === 'ios' ? [tvCard()] : [iphoneCard()])]],
       ['arc', 'Archív', () => [h('div', { class: 'card' }, h('h3', {}, 'Archív relácií'), h('label', { class: 'chk', title: 'Pod názvom epizódy ukáže aj názov súboru' }, h('input', { type: 'checkbox', checked: arcFiles, onchange: (e) => { arcFiles = e.target.checked; try { localStorage.setItem('rd.arcFiles', arcFiles ? '1' : ''); } catch (_) {} if (document.body.classList.contains('arc-on')) renderArc(); } }), ' Zobrazovať aj názvy súborov')), seasonsCard()]],
       ['dispo', 'Dispozície', () => [mapCard]],
       ['notif', 'Oznámenia', () => [notifCard()]],
