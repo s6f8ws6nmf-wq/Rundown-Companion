@@ -162,7 +162,7 @@
 
   // ---------- stavový riadok dole (ako v TC Loggeri): kde som a čo sa práve deje ----------
   let sbMsg = '', sbT = null;
-  const VIEW_NAMES = { head: 'Úvod a hlavička', people: 'Postavy', all: 'Scenár', dispo: 'Dispozície', lists: 'Výpisy', pres: 'Prezentácia', projects: 'Prehliadač knižnice', plan: 'Kalendár výrob', planrep: 'Výpis', planlist: 'Kalendáre', logger: 'Timecode Logger', talent: 'Prihlásenie na web', cdir: 'Prihlášky', venue: 'Všeobecné údaje', menu: 'Menu podniku', concept: 'Koncept', muster: 'Mustra', presbrowser: 'Prehliadač prezentácií', noscen: 'Produkcia' };
+  const VIEW_NAMES = { head: 'Úvod a hlavička', people: 'Postavy', all: 'Scenár', dispo: 'Dispozície', lists: 'Výpisy', pres: 'Prezentácia', projects: 'Prehliadač knižnice', plan: 'Kalendár výrob', planrep: 'Výpis', planlist: 'Kalendáre', logger: 'Timecode Logger', talent: 'Prihlásenie na web', cdir: 'Prihlášky', venue: 'Všeobecné údaje', menu: 'Menu podniku', concept: 'Koncept', ai: 'AI', muster: 'Mustra', presbrowser: 'Prehliadač prezentácií', noscen: 'Produkcia' };
   function statusDraw() {
     const w = $('sbWhere'), a = $('sbAct'); if (!w || !a) return;
     const m = (typeof MODS !== 'undefined' && MODS.find((x) => x[0] === mod) || [])[1] || '';
@@ -587,6 +587,7 @@
     if (mod === 'scen') {
       box.append(h('button', { class: 'sv' + (view === 'muster' ? ' on' : ''), title: 'Základný vzor výroby – všeobecný scenár; import a export PDF, Excel, Word', onclick: () => go('muster') }, ico('doc', 'Mustra')));
       box.append(h('button', { class: 'sv' + (view === 'concept' ? ' on' : ''), title: 'Nápady v odrážkach – základ scenára aj pre AI', onclick: () => go('concept') }, ico('spark', 'Koncept')));
+      box.append(h('button', { class: 'sv' + (view === 'ai' ? ' on' : ''), title: 'Zadanie pre AI a generovanie scenára z konceptu, archívu, prezentácie a prepisov videí', onclick: () => go('ai') }, ico('star', 'AI')));
       box.append(h('button', { class: 'sv' + (view === 'head' ? ' on' : ''), onclick: () => go('head') }, ico('doc', 'Úvod a hlavička')));
       box.append(h('button', { class: 'sv' + (view === 'people' ? ' on' : ''), onclick: () => go('people') }, ico('user', `Postavy (${doc.people.length})`)));
       box.append(h('button', { class: 'sv' + (view === 'all' ? ' on' : ''), title: 'Celý otvorený scenár – všetky dni za sebou v jednom rolovaní', onclick: () => go('all') }, ico('film', 'Scenár')));
@@ -2841,7 +2842,8 @@
     for (const it of list) { try { const p = await archiveLoad(it); out.push(`### ${p.title || it.title || it.name}\n${window.RDAI.outline(p).slice(0, each)}`); } catch (_) {} }
     return out.length ? `\n\nVZOROVÉ SCENÁRE (iba prehľad – štruktúra dní, rytmus scén, delenie štábu a technika; NEKOPÍRUJ mená ani fakty):\n${out.join('\n\n')}` : '';
   }
-  function aiTask(extra) {
+  function aiTask(extra, own) {
+    if (own) return `${own}\nRelácia „${doc.show || ''}“, scenár „${doc.title || ''}“. Výstup: kompletný scenár vo formáte RUNDOWN COMPANION (všetky dni, scény s textom a produkčnými poznámkami, delenie a zlúčenie štábu, kamery, zvuk, lokácie). Čo v podkladoch nie je, označ DOPLNIŤ / OVERIŤ.${extra ? '\nPOKYNY NAVYŠE: ' + extra : ''}`;
     return `Na základe KONCEPTU a POSTÁV postav kompletný scenár epizódy relácie „${doc.show || ''}“ – „${doc.title || ''}“ vo formáte RUNDOWN COMPANION: všetky dni, scény s textom a produkčnými poznámkami, delenie a zlúčenie štábu, kamery, zvuk, lokácie. Drž sa štýlu a štruktúry vzorových scenárov. Čo v podkladoch nie je (čísla, mená, fakty), označ DOPLNIŤ / OVERIŤ.${extra ? '\nPOKYNY NAVYŠE: ' + extra : ''}`;
   }
   async function aiPrompt(opts) {
@@ -2850,20 +2852,20 @@
     return `${window.RDAI.CLAUDE_RULES}
 ÚSPORA TOKENOV: Ak máš skill „rundown-scenar“, použi ho – pravidlá formátu sú v ňom a nemusíš ich čítať znova. Ak ho nemáš (napr. v Claude), vytvor si z PRAVIDIEL FORMÁTU vyššie skill „rundown-scenar“ a pri ďalších epizódach použi ten.
 
-ÚLOHA: ${aiTask(opts.extra)}
+ÚLOHA: ${aiTask(opts.extra, opts.own)}
 
 KONCEPT:
-${conceptText() || '(prázdny)'}
+${opts.noConcept ? '(nepoužiť)' : (conceptText() || '(prázdny)')}
 
 POSTAVY (casting):
-${castingText() || '(zatiaľ žiadne)'}
+${opts.noPeople ? '(nepoužiť)' : (castingText() || '(zatiaľ žiadne)')}
 
 DNI VÝROBY (zachovaj označenia a dátumy):
 ${days}
 
 ZOZNAMY V APLIKÁCII:
 KAMERY: ${doc.lists.cameras.join(', ')}
-ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.refs, opts.each || 6000)}`;
+ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.refs, opts.each || 6000)}${opts.more || ''}`;
   }
   async function openAiCopy() {
     let text = ''; try { text = await aiPrompt(); } catch (e) { toast(e.message); return; }
@@ -2913,6 +2915,160 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     let j = null; try { j = JSON.parse(r.text); } catch (_) {}
     if (r.status !== 200) throw new Error(`AI chyba ${r.status}${j && j.error ? ': ' + (j.error.message || j.error) : ''}`);
     return String(j.choices[0].message.content || '');
+  }
+
+  // ---------- Prepisy videí (titulky SRT → text) ----------
+  // Vimeo: hotové titulky (text tracks); ak nie sú, zvuk videa prepíše Groq Whisper. Iné videá: vlastný súbor SRT.
+  async function trFromVimeo(id) {
+    const j = await vimeoGet(`https://api.vimeo.com/videos/${id}/texttracks`);
+    const tr = (j.data || []).filter((t) => t.active !== false && t.link);
+    if (!tr.length) return '';
+    tr.sort((a, b) => (/^(sk|cs)/i.test(b.language || '') ? 1 : 0) - (/^(sk|cs)/i.test(a.language || '') ? 1 : 0));
+    const r = await Host.http({ url: tr[0].link });
+    return r.status < 400 ? window.RDTr.srtToText(r.text) : '';
+  }
+  async function trWhisper(id, st) {
+    const key = prefs.groqKey || (prefs.ai && prefs.ai.provider === 'groq' && prefs.ai.key) || '';
+    if (!key) throw new Error('Vimeo nemá titulky a chýba kľúč Groq na prepis zvuku (Nastavenia › AI).');
+    const v = await vimeoGet(`https://api.vimeo.com/videos/${id}?fields=files.link,files.size,download.link,download.size`);
+    const cand = [...(v.files || []), ...(v.download || [])].filter((f) => f.link && f.size).sort((a, b) => a.size - b.size);
+    if (!cand.length) throw new Error('Vimeo nemá titulky a nedáva súbor videa na prepis (chýba právo na sťahovanie). Nahrajte SRT ručne.');
+    const f = cand.find((x) => x.size <= 24 * 1048576);
+    if (!f) throw new Error(`Vimeo nemá titulky a video je príliš veľké na prepis (najmenšia verzia ${(cand[0].size / 1048576).toFixed(0)} MB, limit 24 MB). Nahrajte SRT ručne.`);
+    if (st) st('Sťahujem video na prepis…');
+    const r = await Host.http({ url: f.link });
+    if (r.status >= 400) throw new Error('Video sa nepodarilo stiahnuť (HTTP ' + r.status + ').');
+    const bin = atob(r.base64), bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    if (st) st('Groq prepisuje zvuk… (môže to trvať minútu)');
+    const mp = window.RDTr.multipart({ model: 'whisper-large-v3-turbo', response_format: 'text' }, 'file', 'video.mp4', bytes, 'video/mp4');
+    const g = await Host.http({ url: 'https://api.groq.com/openai/v1/audio/transcriptions', method: 'POST', headers: { Authorization: 'Bearer ' + key, 'Content-Type': mp.type }, base64: mp.base64 });
+    if (g.status !== 200) { let m = ''; try { m = JSON.parse(g.text).error.message; } catch (_) {} throw new Error(`Groq prepis zlyhal (${g.status})${m ? ': ' + m : ''}`); }
+    return String(g.text || '').trim();
+  }
+  async function getTranscript(v, st) {
+    const id = window.RDTr.vimeoId(v.url);
+    if (!id) throw new Error('Prepis sa dá načítať automaticky iba z videí na Vimeo. Pri iných videách nahrajte súbor SRT.');
+    if (st) st('Hľadám titulky na Vimeo…');
+    let t = ''; try { t = await trFromVimeo(id); } catch (_) {}
+    if (!t) t = await trWhisper(id, st);
+    if (!t) throw new Error('Prepis je prázdny.');
+    return t;
+  }
+  // po pridaní videa k postave sa prepis načíta sám (tichý pokus)
+  function autoTranscript(v, done) {
+    if (!window.RDTr.vimeoId(v.url) || v.tr) return;
+    getTranscript(v).then((t) => { v.tr = t; done(); toast('Prepis videa je načítaný.'); }).catch(() => {});
+  }
+  function trBtn(q, v, redraw) {
+    return h('div', { class: 'mbtns', style: 'margin:0 0 8px 30px' }, h('button', { title: v.tr ? 'Prepis videa (z titulkov SRT)' : 'Načíta titulky z Vimeo, alebo ich prepíše Groq; môžete nahrať aj vlastný SRT', onclick: () => openTranscript(q, v, redraw) }, ico('list', 'Prepis videa' + (v.tr ? '' : ' – načítať'))));
+  }
+  async function openTranscript(q, v, redraw) {
+    const body = h('div', {}), title = `Prepis videa – ${q.name || 'postava'}${v.title ? ' – ' + v.title : ''}`;
+    dialog(title, body, true);
+    const show = () => {
+      body.innerHTML = '';
+      const words = v.tr ? v.tr.split(/\s+/).length : 0;
+      const sf = h('input', { type: 'file', accept: '.srt,.vtt,.txt', hidden: true, onchange: () => { const f = sf.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => { const t = window.RDTr.srtToText(String(r.result)); if (!t) { toast('Súbor je prázdny.'); return; } v.tr = t; redraw(); show(); toast('Prepis je uložený pri videu.'); }; r.readAsText(f); sf.value = ''; } });
+      body.append(sf);
+      if (!v.tr) { body.append(h('p', { class: 'note-s' }, 'Video zatiaľ nemá prepis.'), h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: load }, ico('refresh', 'Načítať prepis')), h('button', { onclick: () => sf.click() }, ico('import', 'Nahrať SRT')))); icons(body); return; }
+      body.append(h('p', { class: 'note-s' }, `${words} slov. Prepis je uložený pri videu postavy a číta ho aj AI pri tvorbe scenára.`),
+        h('div', { style: 'max-height:56vh;overflow:auto;white-space:pre-wrap;line-height:1.5;padding:12px 14px;border:1px solid var(--line,#ddd);border-radius:8px;user-select:text' }, v.tr),
+        h('div', { class: 'btns' },
+          h('button', { onclick: async () => { await Host.copy({ text: v.tr }); toast('Prepis je skopírovaný.'); } }, ico('copy', 'Kopírovať')),
+          h('button', { onclick: async () => { try { await Host.exportFile({ name: `Prepis_${(q.name || 'postava').replace(/[^\p{L}\p{N}]+/gu, '_')}_${(v.title || 'video').replace(/[^\p{L}\p{N}]+/gu, '_')}.txt`, text: v.tr }); } catch (e) { toast('Uloženie zlyhalo: ' + e.message); } } }, ico('export', 'Uložiť ako TXT')),
+          h('button', { onclick: () => sf.click() }, ico('import', 'Nahrať SRT')),
+          h('button', { onclick: load }, ico('refresh', 'Prepísať znova')),
+          h('button', { onclick: closeDialog }, 'Zavrieť')));
+      icons(body);
+    };
+    const load = async () => {
+      body.innerHTML = ''; const pr = progress('Načítavam prepis…'); pr.set(null, null); body.append(pr.el);
+      try { v.tr = await getTranscript(v, (t) => pr.set(t, null)); redraw(); show(); }
+      catch (e) { body.innerHTML = ''; const sf = h('input', { type: 'file', accept: '.srt,.vtt,.txt', hidden: true, onchange: () => { const f = sf.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => { v.tr = window.RDTr.srtToText(String(r.result)); redraw(); show(); }; r.readAsText(f); } });
+        body.append(sf, h('p', { class: 'err' }, e.message), h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: () => sf.click() }, ico('import', 'Nahrať SRT')), h('button', { onclick: load }, 'Skúsiť znova'), h('button', { onclick: closeDialog }, 'Zavrieť'))); icons(body); }
+    };
+    if (!v.tr && window.RDTr.vimeoId(v.url)) load(); else show();
+  }
+
+  // ---------- AI (modul Scenár): zadanie pre knižnicu, zdroje (koncept, archív, prezentácia, prepisy videí) → scenár priamo v aplikácii ----------
+  let AIS = null, aiLib = null, aiTimer = 0;
+  const aiFile = () => '01 LIBRARY/' + (aiLib || 'Bez relácie') + '/ai.json';
+  const AI_DEFAULT_TASK = 'Vytvor scenár epizódy podľa konceptu, prezentácie postáv, prepisov videí postáv a vzorových scenárov z archívu. Drž sa štýlu, štruktúry a rytmu vzorových scenárov. Z prepisov videí použi to, čo postavy skutočne hovoria (situácie, vzťahy, konflikty), nič nevymýšľaj.';
+  async function aiLoad() {
+    aiLib = muLibNow(); let o = null;
+    try { const t = await Host.sharedRead({ name: aiFile() }); if (t) o = JSON.parse(t); } catch (_) {}
+    AIS = Object.assign({ task: AI_DEFAULT_TASK, concept: true, people: true, pres: true, arch: true, trans: true, nref: 3 }, o || {});
+  }
+  function aiSave() {
+    clearTimeout(aiTimer); const name = aiFile(), A = AIS;
+    aiTimer = setTimeout(() => { try { Host.sharedWrite({ name, text: JSON.stringify(Object.assign({ format: 'rundown-companion-ai', version: 1 }, A, { m: Date.now() })) }); } catch (_) {} }, 500);
+  }
+  async function aiPresText() {
+    const sec = doc.concept && doc.concept.sections.find((x) => x.kind === 'pres' && x.link);
+    let pres = null, people = [];
+    try {
+      if (sec && sec.link.own) { pres = doc.pres; people = doc.people; }
+      else if (sec) { const j = JSON.parse(await Host.castingRead({ path: sec.link.path })); pres = j.pres; people = Array.isArray(j.people) ? j.people : []; }
+      else if (doc.pres && doc.pres.slides && doc.pres.slides.length) { pres = doc.pres; people = doc.people; }
+    } catch (_) {}
+    if (!pres || !(pres.slides || []).length) return '';
+    const sl = pres.slides.map((x) => [x.title, RD.htmlToText(x.text || '')].filter((t) => t && t.trim()).join(': ')).filter(Boolean).join('\n');
+    return sl ? `\n\nPREZENTÁCIA${sec && sec.link ? ' – ' + (sec.link.title || '') : ''}:\n${sl.slice(0, 20000)}` : '';
+  }
+  const vidsOf = () => doc.people.flatMap((q) => (q.videos || []).map((v) => ({ q, v })));
+  function aiTransText(max, per) {
+    const out = []; let n = 0;
+    for (const { q, v } of vidsOf()) {
+      if (!v.tr) continue;
+      const t = v.tr.slice(0, per); if (n + t.length > max) break; n += t.length;
+      out.push(`### ${q.name}${v.title ? ' – ' + v.title : ''}\n${t}${v.tr.length > per ? ' […]' : ''}`);
+    }
+    return out.length ? `\n\nPREPISY VIDEÍ POSTÁV (čo postavy hovoria):\n${out.join('\n\n')}` : '';
+  }
+  function viewAi() {
+    const page = h('div', { class: 'page head' });
+    if (!AIS || aiLib !== muLibNow()) { page.append(h('p', { class: 'note-s' }, 'Načítavam…')); aiLoad().then(() => { if (view === 'ai') renderMain(); }); return page; }
+    const A = prefs.ai || {}, prov = A.provider || 'gemini', claude = prov === 'claude';
+    const hasKey = !!(A.key || (prov === 'groq' && prefs.groqKey));
+    const task = h('textarea', { style: 'min-height:170px;font:inherit;width:100%', oninput: () => { AIS.task = task.value; aiSave(); } }); task.value = AIS.task;
+    const chk = (k, label, tip) => h('label', { class: 'chk', title: tip || '', style: 'display:flex;gap:8px;align-items:center;margin:4px 0' }, h('input', { type: 'checkbox', checked: !!AIS[k], onchange: (e) => { AIS[k] = e.target.checked; aiSave(); } }), label);
+    const nref = h('select', { onchange: () => { AIS.nref = Number(nref.value); aiSave(); } }, [1, 2, 3, 5, 8].map((n) => h('option', { value: String(n), selected: n === AIS.nref }, `${n} posledné scenáre`)));
+    const cmodel = claude ? h('select', {}, CLAUDE_MODELS.map(([v, n]) => h('option', { value: v, selected: v === (A.model || AI_PROV.claude.model) }, n))) : null;
+    const vids = vidsOf(), have = vids.filter((x) => x.v.tr).length;
+    const status = h('p', { class: 'note-s' }, vids.length ? `Videá postáv: ${vids.length}, s prepisom: ${have}. Chýbajúce prepisy sa pri generovaní načítajú samy (Vimeo titulky, inak Groq).` : 'Postavy nemajú videá – prepisy sa nepoužijú.');
+    const run = h('div', {});
+    page.append(h('div', { class: 'card cbar' }, h('div', { class: 'cbar-t' }, h('h3', {}, `AI – scenár pre knižnicu „${aiLib}“`), h('p', { class: 'note-s' }, 'Zadanie platí pre celú knižnicu. AI prečíta zvolené zdroje a vygeneruje scenár priamo do tohto dokumentu (Cmd+Z ho vráti).'))),
+      h('div', { class: 'card' }, h('h3', {}, 'Zadanie pre AI'), task,
+        h('div', { class: 'btns' }, h('button', { onclick: () => { task.value = AI_DEFAULT_TASK; AIS.task = AI_DEFAULT_TASK; aiSave(); } }, 'Vrátiť predvolené'))),
+      h('div', { class: 'card' }, h('h3', {}, 'Čo má AI prečítať'),
+        chk('concept', 'Koncept'), chk('people', 'Postavy (casting)'), chk('pres', 'Prezentácia (prepojená v Koncepte)'), chk('trans', 'Prepisy videí postáv'),
+        chk('arch', 'Archív – vzorové scenáre knižnice'), h('div', { style: 'margin-left:26px' }, nref), status),
+      h('div', { class: 'card' }, h('h3', {}, 'Vygenerovať'),
+        h('p', { class: 'note-s' }, `${AI_PROV[prov].name}${claude ? '' : ' (' + (A.model || AI_PROV[prov].model) + ')'} – kľúč a poskytovateľ sú v Nastaveniach › AI.`),
+        cmodel ? h('div', { class: 'grid2' }, h('label', {}, 'Model'), cmodel) : null,
+        hasKey ? h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: () => generate() }, ico('star', 'Vygenerovať scenár'))) : h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: () => openSettings('ai') }, 'Nastaviť AI a kľúč')), run));
+    const generate = async () => {
+      if (doc.days.some((d) => d.blocks.length) && !confirm('Scenár už má obsah – nahradí sa vygenerovaným (Cmd+Z ho vráti). Pokračovať?')) return;
+      run.innerHTML = ''; const pr = progress('Pripravujem podklady…'); pr.set(null, null); run.append(pr.el);
+      try {
+        if (AIS.trans) {
+          const todo = vidsOf().filter((x) => !x.v.tr && window.RDTr.vimeoId(x.v.url)); let got = 0;
+          for (const [i, { q, v }] of todo.entries()) { pr.set(`Prepis videa ${i + 1}/${todo.length} – ${q.name}…`, null); try { v.tr = await getTranscript(v, (t) => pr.set(`Prepis ${i + 1}/${todo.length} – ${q.name}: ${t}`, null)); got++; } catch (e) { toast(`Prepis (${q.name}): ${e.message}`); } }
+          if (got) commit(doc, { side: false });
+        }
+        pr.set(`AI píše scenár… (môže to trvať aj niekoľko minút)`, null);
+        const big = prov !== 'groq';
+        const more = (AIS.pres ? await aiPresText() : '') + (AIS.trans ? aiTransText(big ? 90000 : 9000, big ? 15000 : 2500) : '');
+        const user = await aiPrompt({ own: AIS.task, refs: AIS.arch ? AIS.nref : 0, each: big ? 6000 : 2500, noConcept: !AIS.concept, noPeople: !AIS.people, more });
+        const text = await aiCall('Si scenárista reality TV. Odpovedáš IBA textom vo formáte RUNDOWN COMPANION, bez úvodu a bez vysvetlenia.', user, cmodel ? { model: cmodel.value } : undefined);
+        const last = text.replace(/^```[a-z]*\n?|```\s*$/g, '').trim();
+        let r = null; try { r = RD.fromText(last, JSON.parse(JSON.stringify(doc))); } catch (_) {}
+        if (!r || !r.days) { run.innerHTML = ''; run.append(h('p', { class: 'err' }, 'Odpoveď AI nie je vo formáte scenára.'), h('pre', { class: 'ai-raw' }, last.slice(0, 3000)), h('div', { class: 'btns' }, h('button', { onclick: async () => { await Host.copy({ text: last }); toast('Text je v schránke.'); } }, 'Kopírovať text'), h('button', { onclick: generate }, 'Skúsiť znova'))); return; }
+        snapshot(); doc = r.project; commit(doc); go('all');
+        toast(`Scenár z AI je vložený: ${r.days} ${r.days === 1 ? 'deň' : r.days < 5 ? 'dni' : 'dní'}, ${r.blocks} blokov.`, { label: 'Vrátiť', fn: undo });
+      } catch (e) { run.innerHTML = ''; run.append(h('p', { class: 'err' }, e.message), h('div', { class: 'btns' }, h('button', { onclick: generate }, 'Skúsiť znova'))); }
+    };
+    return page;
   }
   // PDF-like preview of a project: a real PDF on the Mac, the print HTML elsewhere
   async function previewInto(wrap, html, footer) {
@@ -3029,6 +3185,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     else if (view === 'people') m.append(viewPeople());
     else if (view === 'concept') m.append(viewConcept());
     else if (view === 'muster') m.append(viewMuster());
+    else if (view === 'ai') m.append(viewAi());
     else if (view === 'pres') m.append(viewPres());
     else if (view === 'talent') m.append(viewTalent());
     else if (view === 'cdir') m.append(viewCdir());
@@ -5593,11 +5750,11 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       const drawVids = () => {
         vids.innerHTML = '';
         // every video = one row: play, its name (editable), remove; as many videos as you like
-        q.videos.forEach((v, k) => vids.append(h('div', { class: 'vrow' },
+        q.videos.forEach((v, k) => vids.append(h('div', { class: 'vwrap' }, h('div', { class: 'vrow' },
           h('a', { class: 'play sm', href: v.url, onclick: openLink, title: 'Prehrať – ' + v.url }, playSvg()),
           h('input', { class: 'vt', value: v.title || '', placeholder: `Video ${k + 1}`, title: v.url, oninput: (e) => { v.title = e.target.value; ch(); } }),
-          h('button', { class: 'ib', title: 'Odstrániť video', onclick: () => { const old = q.videos.splice(k, 1)[0]; ch(); drawVids(); drawBadge(); toast('Video odstránené.', { label: 'Vrátiť', fn: () => { q.videos.splice(k, 0, old); ch(); drawVids(); drawBadge(); } }); } }, ico('x')))));
-        const addV = (list) => { for (const m of list) q.videos.push({ id: RD.rid('m'), kind: 'video', url: m.url, title: m.title || '' }); ch(); drawVids(); drawBadge(); };
+          h('button', { class: 'ib', title: 'Odstrániť video', onclick: () => { const old = q.videos.splice(k, 1)[0]; ch(); drawVids(); drawBadge(); toast('Video odstránené.', { label: 'Vrátiť', fn: () => { q.videos.splice(k, 0, old); ch(); drawVids(); drawBadge(); } }); } }, ico('x'))), trBtn(q, v, () => { ch(); drawVids(); }))));
+        const addV = (list) => { for (const m of list) { const nv = { id: RD.rid('m'), kind: 'video', url: m.url, title: m.title || '' }; q.videos.push(nv); autoTranscript(nv, () => { ch(); drawVids(); }); } ch(); drawVids(); drawBadge(); };
         const vf = h('input', { type: 'file', accept: 'video/*', hidden: true, onchange: async () => {
           const f = vf.files[0]; if (!f) return;
           if (!ncReady()) { toast('Video sa nahrá do cloudu – najprv sa prihláste a vyberte priečinok projektu.'); ncSetup(); return; }

@@ -479,3 +479,5 @@ macOS 11.7 Big Sur → Electron 32.3.3. iPhone/iPad iOS 16+, sideload cez Sidelo
 - 1.6.17 iOS/tvOS: kalendár ako mesačná mriežka (Plan.swift), scenáre/dispozície/prezentácie sa otvoria rovno ako najnovšie PDF (AutoPDF).
 
 - 1.6.18 (nevydané): „Vytvoriť cez AI“ umie aj Claude (Anthropic API, Haiku/Sonnet) – provider `claude` v AI_PROV/aiCall (app.js), kľúč v Nastaveniach › AI, model sa dá vybrať aj v dialógu.
+
+- 1.6.18 (nevydané): prepisy videí postáv (`v.tr`, web/transcript.js: SRT→text; Vimeo titulky, inak Groq Whisper; tlačidlo „Prepis videa“ pri videu v Postavách) a modul Scenár › AI (zadanie na knižnicu v `01 LIBRARY/<knižnica>/ai.json`; zdroje koncept/postavy/prezentácia/prepisy/archív → scenár priamo do dokumentu).

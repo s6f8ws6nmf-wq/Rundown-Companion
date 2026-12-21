@@ -150,6 +150,7 @@
     if (!x || typeof x !== 'object') return null;
     const kind = x.kind === 'link' || x.kind === 'video' || x.kind === 'file' ? x.kind : 'photo';
     const o = { id: S(x.id) || rid('m'), kind, url: S(x.url, 2000), title: S(x.title, 300) };
+    if (kind === 'video' && typeof x.tr === 'string' && x.tr.trim()) o.tr = S(x.tr, 400000);      // prepis videa (z titulkov SRT)
     if (kind === 'photo' && typeof x.thumb === 'string' && x.thumb.startsWith('data:image/')) o.thumb = x.thumb;
     if (x.w) o.w = Number(x.w) || 0; if (x.h) o.h = Number(x.h) || 0;
     if (typeof x.cap === 'string' && x.cap.trim()) o.cap = S(x.cap, 300);      // popisok fotky v prezentácii (prázdny sa nezobrazí)
