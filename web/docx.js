@@ -223,6 +223,7 @@
     const L = Math.round(W * 0.71), R = W - L;
     for (const d of p.days) {
       if (opts.day && opts.day !== d.id) continue;
+      if (opts.days && !opts.days.includes(d.id)) continue;
       if (!d.blocks.length && !opts.day) continue;
       pageBreak();
       const rows = [];
@@ -329,7 +330,7 @@
       }
       body.push(table([L, R], rows));
     }
-    const pr = opts.day ? [] : RD.propsList(p);
+    const pr = opts.day || opts.days ? [] : RD.propsList(p);
     if (pr.length) {
       body.push(para(run('REKVIZITY', { b: true, color: 'FFFFFF', sz: 20 }), { shd: NAVY, before: 240, after: 80, keepNext: true }));
       const cw = [400, 2900, 700, 2700, 1800, W - 400 - 2900 - 700 - 2700 - 1800];

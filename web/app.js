@@ -11,7 +11,7 @@
     list: 'M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01', link: 'M10 14a4 4 0 005.6 0l3-3a4 4 0 00-5.6-5.6l-1 1M14 10a4 4 0 00-5.6 0l-3 3a4 4 0 005.6 5.6l1-1',
     clear: 'M6 6l12 12M4 20h8M9 4h10M14 4l-4 12', x: 'M6 6l12 12M18 6L6 18', up: 'M12 19V5M6 11l6-6 6 6', down: 'M12 5v14M6 13l6 6 6-6',
     copy: 'M8 8h11v11H8zM5 16V5h11', library: 'M4.5 4v16M8.5 6v14M12.5 6v14M16 6.5l4 13', grip: 'M9 5h.01M15 5h.01M9 12h.01M15 12h.01M9 19h.01M15 19h.01', trash: 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3', plus: 'M12 5v14M5 12h14', photo: 'M4 6h16v12H4zM4 15l4-4 4 4 3-3 5 5M15 9h.01', crop: 'M7 2v15h15M2 7h15v15', play: 'M9 7v10l8-5z', box: 'M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10', route: 'M6 21a2 2 0 100-4 2 2 0 000 4zM18 7a2 2 0 100-4 2 2 0 000 4zM6 17V9a4 4 0 014-4h6M18 7v8a4 4 0 01-4 4H8', pin: 'M12 21s-7-6.2-7-11a7 7 0 0114 0c0 4.8-7 11-7 11zM12 12a2 2 0 100-4 2 2 0 000 4z', eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 15a3 3 0 100-6 3 3 0 000 6z', eyeoff: 'M3 3l18 18M10.6 6.1A10 10 0 0112 6c6 0 10 6 10 6a17 17 0 01-3 3.5M6.6 6.6C3.9 8.3 2 12 2 12s4 7 10 7a9.6 9.6 0 004.4-1M9.9 9.9a3 3 0 004.2 4.2', fill: 'M4 4h16v16H4zM4 14h16M4 9h16',
-    envelope: 'M3 6h18v12H3zM3 7l9 6.5L21 7', cloud: 'M7 18h10a4 4 0 00.5-8 6 6 0 00-11.5 1.5A3.5 3.5 0 007 18z', user: 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21a8 8 0 0116 0', doc: 'M6 3h9l4 4v14H6zM14 3v5h5',
+    lock: 'M7 11V8a5 5 0 0110 0v3M5 11h14v9H5zM12 15v2', envelope: 'M3 6h18v12H3zM3 7l9 6.5L21 7', cloud: 'M7 18h10a4 4 0 00.5-8 6 6 0 00-11.5 1.5A3.5 3.5 0 007 18z', user: 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21a8 8 0 0116 0', doc: 'M6 3h9l4 4v14H6zM14 3v5h5',
     home: 'M3 11l9-7 9 7M5 9.5V20h14V9.5M10 20v-6h4v6', ppl: 'M9 11a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM2 20a7 7 0 0114 0M16 4.5a3.5 3.5 0 010 6.5M18 14.5a7 7 0 013 5.5', arcppl: 'M3 4h18v4H3zM5 8v12h14V8M12 10.2a1.7 1.7 0 110 3.4 1.7 1.7 0 010-3.4zM8.7 18a3.3 3.3 0 016.6 0', arcscen: 'M3 4h18v4H3zM5 8v12h14V8M9 11.5h6M9 14.5h6M9 17.5h4', arcdisp: 'M3 4h18v4H3zM5 8v12h14V8M8.2 17.3a1.2 1.2 0 102.4 0 1.2 1.2 0 10-2.4 0M13.4 11.3a1.2 1.2 0 102.4 0 1.2 1.2 0 10-2.4 0M9.4 16.1v-.6a2 2 0 012-2h1.4a2 2 0 002-2',
     refresh: 'M20 11a8 8 0 10-2.3 5.7M20 4v7h-7', move: 'M4 7h9l2 2h5v10H4zM10 14h6M13 11l3 3-3 3',
     globe: 'M12 21a9 9 0 100-18 9 9 0 000 18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18', tidy: 'M20 4l-7.5 7.5M9.5 11.5l3 3M4 20c.5-4.5 2.5-7.5 5.5-8.5l3 3c-1 3-4 5-8.5 5.5zM7 17.5l-1.5 1.5', left: 'M15 6l-6 6 6 6', right: 'M9 6l6 6-6 6', search: 'M10.5 4a6.5 6.5 0 110 13 6.5 6.5 0 010-13zM20 20l-4.8-4.8', film: 'M4 5h16v14H4zM8 5v14M16 5v14M4 9h4M4 15h4M16 9h4M16 15h4', more: 'M5 12h.01M12 12h.01M19 12h.01', open: 'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6', folder: 'M3 6h6l2 2h10v11H3z', clock: 'M12 21a9 9 0 100-18 9 9 0 000 18zM12 7v5l3 2', edit: 'M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4',
@@ -63,7 +63,51 @@
     prefs.theme = t; document.documentElement.dataset.theme = t;
     try { localStorage.setItem('rd.theme', t); } catch (_) {}
   }
-  function toggleWork() { doc.work = !doc.work; doc.workAt = doc.work ? Date.now() : 0; commit(doc); setTitle(); libRefresh().then(() => renderSide()); toast(doc.work ? 'Označené ako rozpracované (WORK).' : 'WORK zrušené.'); }
+  // ---------- hotovo / uzamknuté / FINAL / nezaradené ----------
+  const igWordsT = (t) => new Set(String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(/[^a-z0-9]+/).filter((w) => w.length >= 4));
+  const igSimT = (a, b) => { const A = igWordsT(a), B = igWordsT(b); if (!A.size || !B.size) return 0; let n = 0; for (const w of A) if (B.has(w)) n++; return n / (A.size + B.size - n); };
+  const workDays = () => doc.days.filter((d) => !d.unassigned);
+  const unasDay = () => doc.days.find((d) => d.unassigned);
+  function checkOpen() {      // nálezy kontroly (bez ignorovaných a bez info), podľa ktorých scenár ešte nie je FINAL
+    return RD.checks(doc).filter((c) => c.level !== 'info' && !(doc.ignored || []).some((x) => igSimT(x.t, c.msg) >= (x.b && x.b === c.block ? 0.4 : 0.6)));
+  }
+  function autoFinal() {      // všetky dni hotové + kontrola prešla → WORK sa vypne a scenár dostane štítok FINAL
+    if (noScen || doc.kind === 'pres' || doc.kind === 'dispo' || doc.kind === 'plan' || doc.kind === 'log' || doc.final) return false;
+    const wd = workDays();
+    if (!wd.length || !wd.every((d) => d.done)) return false;
+    if (checkOpen().length) return false;
+    doc.work = false; doc.workAt = 0; doc.final = true; commit(doc); setTitle(); libRefresh().then(() => renderSide());
+    toast('Všetky dni sú hotové a kontrola prešla – scenár je FINAL (WORK sa vypol).');
+    return true;
+  }
+  function setDone(d, v) {
+    d.done = !!v; if (!v) d.lock = false; d.m = Date.now();
+    if (!v && doc.final) { doc.final = false; setTitle(); }
+    commit(d); if (!autoFinal()) { renderSide(); libRefresh(); }
+  }
+  function setLock(d, v) { d.lock = !!v && !!d.done; d.m = Date.now(); commit(d); renderSide(); toast(d.lock ? `${d.label} je uzamknutý – import ho nezmení.` : `${d.label} je odomknutý.`); }
+  function unasEnsure() {      // „Nezaradené“ je vždy posledný deň scenára
+    let u = unasDay();
+    if (!u) { u = RD.newDay('Nezaradené', { unassigned: true }); doc.days.push(u); }
+    else if (doc.days[doc.days.length - 1] !== u) { doc.days.splice(doc.days.indexOf(u), 1); doc.days.push(u); }
+    return u;
+  }
+  function askUnassigned(skipped) {      // import narazil na uzamknuté dni
+    if (!skipped || !skipped.length) return;
+    const n = skipped.reduce((a, x) => a + x.blocks.length, 0);
+    const names = [...new Set(skipped.map((x) => x.day))].join(', ');
+    dialog('Uzamknuté dni', h('div', {},
+      h('p', {}, `Import obsahuje ${n} ${n === 1 ? 'scénu' : n < 5 ? 'scény' : 'scén'} z uzamknutých dní (${names}). Tie som nezmenil.`),
+      h('p', { class: 'note-s' }, 'Môžem ich pridať na koniec scenára do „Nezaradené“ – budú sivé a vy ich potom presuniete, kam patria, alebo zmažete.'),
+      h('div', { class: 'btns' },
+        h('button', { class: 'pri', onclick: () => {
+          snapshot(); const u = unasEnsure();
+          for (const x of skipped) for (const b of x.blocks) { const c = JSON.parse(JSON.stringify(b)); c.id = RD.rid('b'); c.m = Date.now(); if (!c.title) c.title = x.day; else c.title = c.title; u.blocks.push(c); }
+          u.m = Date.now(); commit(doc); closeDialog(); renderSide(); go(u.id); toast(`Pridané do Nezaradené: ${n}. ⌘Z vráti zmenu.`, { label: 'Vrátiť', fn: undo });
+        } }, ico('plus', 'Pridať ako nezaradené')),
+        h('button', { onclick: closeDialog }, 'Zahodiť'))));
+  }
+  function toggleWork() { if (doc.final) { doc.final = false; doc.work = true; doc.workAt = Date.now(); commit(doc); setTitle(); libRefresh().then(() => renderSide()); toast('Značka FINAL zrušená – scenár je znova rozpracovaný (WORK).'); return; } doc.work = !doc.work; doc.workAt = doc.work ? Date.now() : 0; if (doc.work) doc.final = false; commit(doc); setTitle(); libRefresh().then(() => renderSide()); toast(doc.work ? 'Označené ako rozpracované (WORK).' : 'WORK zrušené.'); }
   // ---------- stavový riadok dole (ako v TC Loggeri): kde som a čo sa práve deje ----------
   let sbMsg = '', sbT = null;
   const VIEW_NAMES = { head: 'Úvod a hlavička', people: 'Postavy', all: 'Scenár', dispo: 'Dispozície', lists: 'Výpisy', pres: 'Prezentácia', projects: 'Prehliadač knižnice', plan: 'Kalendár výrob', planrep: 'Výpis', planlist: 'Kalendáre', logger: 'Timecode Logger', talent: 'Prihlásenie na web', cdir: 'Prihlášky', venue: 'Všeobecné údaje', menu: 'Menu podniku', concept: 'Koncept', presbrowser: 'Prehliadač prezentácií', noscen: 'Produkcia' };
@@ -84,7 +128,7 @@
     document.body.classList.toggle('noscen', noScen); try { statusDraw(); } catch (_) {}
     if (noScen) { $('docShow').textContent = doc.show || ''; $('docEp').textContent = ''; $('docTitle').textContent = 'Žiadny otvorený scenár'; document.title = 'Rundown Companion'; return; }
     $('docShow').textContent = doc.show || '';
-    { const wb = $('docWork'); if (wb) { wb.classList.toggle('on', !!doc.work); wb.style.display = doc.kind === 'plan' ? 'none' : ''; } }
+    { const wb = $('docWork'); if (wb) { wb.classList.toggle('on', !!doc.work); wb.classList.toggle('final', !!doc.final); wb.textContent = doc.final ? 'FINAL' : 'WORK'; wb.style.display = doc.kind === 'plan' ? 'none' : ''; } }
     $('docEp').textContent = doc.kind === 'plan' ? '' : RD.epCode(doc);
     $('docTitle').textContent = doc.title || 'Bez názvu';
     document.title = (doc.title || 'Rundown Companion') + ' — Rundown Companion';
@@ -249,10 +293,23 @@
     fmtEl.focus();
     document.execCommand('styleWithCSS', false, false);
     if (c === 'red') {
-      const v = (document.queryCommandValue('foreColor') || '').toLowerCase();
-      const red = /176,\s*28,\s*28|#b01c1c/.test(v);
-      document.execCommand('foreColor', false, red ? '#15181d' : '#b01c1c');
-      if (!red) document.execCommand('bold', false, null);
+      // červená sa prepína: ak je CELÝ označený text červený, vráti sa pôvodná (čierna) farba aj bez tučného; inak sa zafarbí na červenú (tučne)
+      const selNodes = () => {
+        const sel0 = window.getSelection(), r0 = sel0.rangeCount ? sel0.getRangeAt(0) : null; if (!r0) return [];
+        const root0 = r0.commonAncestorContainer; if (root0.nodeType === 3) return [root0];
+        const tw0 = document.createTreeWalker(root0, NodeFilter.SHOW_TEXT); const ns = []; let n0;
+        while ((n0 = tw0.nextNode())) if (n0.data.trim() && r0.intersectsNode(n0)) ns.push(n0);
+        return ns;
+      };
+      const isRedNode = (n) => { const f = n.parentElement && n.parentElement.closest('font[color]'); return !!f && f.getAttribute('color').toLowerCase() !== '#15181d'; };
+      const ns0 = selNodes();
+      const fmtSel = (() => { const r1 = window.getSelection().rangeCount ? window.getSelection().getRangeAt(0) : null; return r1 && r1.startContainer === ns0[0] && r1.endContainer === ns0[ns0.length - 1] ? [r1.startOffset, r1.endOffset] : null; })();
+      const red = ns0.length > 0 && ns0.every(isRedNode);
+      if (red) {
+        document.execCommand('foreColor', false, '#15181d');
+        for (const f of [...fmtEl.querySelectorAll('font[color="#15181d"]')]) f.replaceWith(...f.childNodes);      // .rt font[color] je vždy červené – čierna sa musí vrátiť odstránením značky
+        try { const rg = document.createRange(), fi = ns0[0], la = ns0[ns0.length - 1]; rg.setStart(fi, fmtSel ? fmtSel[0] : 0); rg.setEnd(la, fmtSel ? Math.min(fmtSel[1], la.length) : la.length); const sl = window.getSelection(); sl.removeAllRanges(); sl.addRange(rg); } catch (_) {}      // výber ostane, aby sa dalo kliknúť znova
+      } else document.execCommand('foreColor', false, '#b01c1c');      // tučné písmo dáva červenej štýl (.rt font[color]), nie značka <b>
     } else if (c === 'link') {
       const sel = window.getSelection(); const range = sel.rangeCount ? sel.getRangeAt(0).cloneRange() : null;
       const el = fmtEl;
@@ -498,7 +555,9 @@
           commit(b); renderMain(); renderSide();
         }));
       }
-      days.append(h('div', { class: 'sday' }, h('div', { class: 'sdayh' }, h('button', { class: 'sv' + (view === d.id ? ' on' : ''), onclick: () => go(d.id) }, d.label || 'DEŇ', h('small', {}, d.title ? d.title : '')), h('button', { class: 'ib smore', title: 'Deň – posunúť, vymazať…', onclick: (e) => dayMenu(e, d) }, ico('more'))), outs));
+      const dchk = d.unassigned ? null : h('input', { type: 'checkbox', class: 'sday-done', checked: !!d.done, title: d.done ? 'Hotovo – kliknutím zrušíte' : 'Označiť deň ako hotový', onclick: (e) => e.stopPropagation(), onchange: (e) => setDone(d, e.target.checked) });
+      const dlock = d.unassigned || !d.done ? null : h('button', { class: 'ib sday-lock' + (d.lock ? ' on' : ''), title: d.lock ? 'Uzamknutý – import ho nezmení (kliknutím odomknete)' : 'Uzamknúť hotový deň – import ho nezmení', onclick: (e) => { e.stopPropagation(); setLock(d, !d.lock); } }, ico('lock'));
+      days.append(h('div', { class: 'sday' + (d.unassigned ? ' unas' : '') + (d.done ? ' done' : '') }, h('div', { class: 'sdayh' }, dchk, h('button', { class: 'sv' + (view === d.id ? ' on' : ''), onclick: () => go(d.id) }, d.label || 'DEŇ', h('small', {}, d.title ? d.title : '')), dlock, h('button', { class: 'ib smore', title: 'Deň – posunúť, vymazať…', onclick: (e) => dayMenu(e, d) }, ico('more'))), outs));
     }
     s.append(days, h('button', { class: 'sadd', onclick: addDay }, ico('plus', 'Pridať deň')));
     s.scrollTop = top; icons(s);
@@ -667,7 +726,7 @@
     const d = RD.newDay(m ? last.label.replace(/\d+/, Number(m[1]) + 1) : 'DEŇ ' + n);
     if (last && last.date) { const t = new Date(last.date + 'T12:00:00'); t.setDate(t.getDate() + 1); d.date = t.toISOString().slice(0, 10); }
     d.blocks.push(applySceneDefaults(RD.newBlock('scene')));
-    doc.days.push(d); commit(d); go(d.id);
+    const u = unasDay(); if (u) doc.days.splice(doc.days.indexOf(u), 0, d); else doc.days.push(d); commit(d); go(d.id);
   }
 
   // ---------- main ----------
@@ -2834,7 +2893,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
   }
 
   function viewDay(d) {
-    const page = h('div', { class: 'page' });
+    const page = h('div', { class: 'page' + (d.unassigned ? ' unas' : '') });
     const head = h('div', { class: 'dayhead' },
       h('input', { class: 'dl', value: d.label, placeholder: 'DEŇ 1', oninput: (e) => { d.label = e.target.value; commit(d); } }),
       h('input', { class: 'dt', value: d.title, placeholder: 'Názov dňa – napr. „NIE SME KOLIBA“', oninput: (e) => { d.title = e.target.value; commit(d); } }),
@@ -5500,6 +5559,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     };
     const local = RD.checks(doc);
     draw(local);
+    autoFinal();      // všetky dni hotové + kontrola bez nálezov → FINAL
     const gbtn = h('button', { class: 'pri', onclick: async () => {
       gbtn.disabled = true; gbtn.textContent = 'AI kontroluje…';
       try { const g = await window.RDAI.groqCheck(doc, prefs.groqKey, prefs.groqModel, { onProgress: (i, n) => { gbtn.textContent = n > 1 ? `AI kontroluje… časť ${i} / ${n}` : 'AI kontroluje…'; }, onWait: (sec) => { gbtn.textContent = `AI: čakám ${sec} s na bezplatný limit…`; } }); draw(g.concat(local)); gbtn.textContent = `Groq: ${g.length} nálezov`; }
@@ -5556,10 +5616,11 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       h('button', { class: 'pri', onclick: () => {
         const r = preview(); if (!r) return;
         snapshot(); const keepC = doc.concept;
-        if (r.json) mergeImported(r.json, 'replace');      // súbor .rundown sa DOTIAHNE do scenára – postavy, fotky, videá aj prezentácia ostanú
+        let skip0 = null;
+        if (r.json) skip0 = mergeImported(r.json, 'replace').skipped;      // súbor .rundown sa DOTIAHNE do scenára – postavy, fotky, videá aj prezentácia ostanú
         else doc = r.project;
         if (keepC) doc.concept = keepC; else delete doc.concept;      // Koncept ostáva váš
-        commit(doc); closeDialog(); render(); toast('Vložené od Clauda. Ak niečo nesedí, ⌘Z vráti zmenu.', { label: 'Vrátiť', fn: undo });
+        commit(doc); closeDialog(); render(); toast('Vložené od Clauda. Ak niečo nesedí, ⌘Z vráti zmenu.', { label: 'Vrátiť', fn: undo }); askUnassigned(skip0);
       } }, 'Použiť')));
   }
 
@@ -5612,12 +5673,13 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       for (const k of ['fields']) if (!(nb[k] || []).length && (ob[k] || []).length && nb.type === ob.type) nb[k] = ob[k];
       return nb;
     };
-    let first = null, nb = 0;
+    let first = null, nb = 0; const skipped = [];
     for (const d of imp.days) {
       if (!d.blocks.length) continue;
-      nb += d.blocks.length;
       d.blocks.forEach(remap);
       const ex = doc.days.find((x) => x.id === d.id) || doc.days.find((x) => f(x.label) === f(d.label));
+      if (ex && ex.lock) { skipped.push({ day: ex.label, blocks: d.blocks }); continue; }      // uzamknutý (hotový) deň sa importom nemení
+      nb += d.blocks.length;
       if (ex && mode === 'replace') {
         const old = ex.blocks.slice(), used = new Set();
         ex.blocks = d.blocks.map((b) => { const o = old.find((x) => !used.has(x) && x.id === b.id) || old.find((x) => !used.has(x) && x.type === b.type && b.title && f(x.title) === f(b.title)); if (o) { used.add(o); b.id = o.id; } return carry(b, o); });
@@ -5627,7 +5689,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       else if (ex) { for (const b of d.blocks) { const o = ex.blocks.findIndex((x) => x.id === b.id); if (o >= 0) ex.blocks[o] = carry(b, ex.blocks[o]); else ex.blocks.push(b); } ex.m = Date.now(); first = first || ex; }
       else { doc.days.push(d); first = first || d; }
     }
-    return { first, nb };
+    return { first, nb, skipped };
   }
   // copy of a day from another scenario: new ids, no logs from the old shoot
   function cloneDay(d) {
@@ -5927,9 +5989,10 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
         }
         snapshot();
         const res = mergeImported(imp, tgt.value);
-        if (!res.nb && !imp.people.length) { toast('V texte som nenašiel scény ani postavy.'); return; }
+        if (!res.nb && !imp.people.length && !(res.skipped || []).length) { toast('V texte som nenašiel scény ani postavy.'); return; }
         commit(doc); closeDialog(); go(res.first ? res.first.id : 'head');
         toast(`Vložené: ${res.nb} blokov${imp.people.length ? ', ' + imp.people.length + ' postáv' : ''}. ⌘Z vráti zmenu.`, { label: 'Vrátiť', fn: undo });
+        askUnassigned(res.skipped);
       };
       const review = (text, from) => {
         box.innerHTML = '';
@@ -6932,7 +6995,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
         it.path && Host.libReveal ? h('button', { class: 'ib pc-arc', title: 'Ukázať súbor na disku – tam ho môžete upraviť alebo zmazať', onclick: (e) => { e.stopPropagation(); Host.libReveal({ path: it.path }); } }, ico('folder')) : '',
         it.current ? h('span', { class: 'arc-log', style: 'background:var(--acc)' }, 'otvorený') : h('button', { class: 'pc-open', onclick: (e) => { e.stopPropagation(); openScenario(it); } }, 'Otvoriť'),
         !arc && Host.scenarioSetShow ? h('button', { class: 'ib pc-arc', title: 'Presunúť do inej knižnice (relácie) – dá sa aj potiahnuť kartu na knižnicu vľavo', onclick: (e) => { e.stopPropagation(); moveDlg(it, l); } }, ico('move')) : '',
-        !arc && it.kind !== 'plan' ? h('button', { class: 'workchip pc-work' + (it.work ? ' on' : ''), title: it.work ? 'Zrušiť značku WORK (rozpracované)' : 'Označiť ako rozpracované (WORK) – bude hore a v zozname Rozpracované', onclick: (e) => { e.stopPropagation(); toggleCardWork(it); } }, 'WORK') : '',
+        !arc && it.kind !== 'plan' ? h('button', { class: 'workchip pc-work' + (it.work ? ' on' : '') + (it.final ? ' final' : ''), title: it.work ? 'Zrušiť značku WORK (rozpracované)' : 'Označiť ako rozpracované (WORK) – bude hore a v zozname Rozpracované', onclick: (e) => { e.stopPropagation(); toggleCardWork(it); } }, it.final ? 'FINAL' : 'WORK') : '',
         Host.versions ? h('button', { class: 'ib pc-arc', title: 'Verzie – aktuálna a staršie', onclick: (e) => { e.stopPropagation(); openVersions(it); } }, ico('clock')) : '',
         Host.archiveMove ? (arc ? h('button', { class: 'ib pc-arc', title: 'Vrátiť z archívu do knižnice relácie', onclick: (e) => { e.stopPropagation(); rowAct(it, l, true); } }, ico('up'))
           : h('button', { class: 'ib pc-arc', title: 'Archivovať – scenár sa presunie do archívu (zmizne z knižnice, ostane v Archíve relácií; dá sa vrátiť)', onclick: (e) => { e.stopPropagation(); rowAct(it, l, false); } }, ico('archive'))) : '',
@@ -7460,7 +7523,11 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       if (what === 'scenar' || what === 'den') {
         let daySel = null;
         if (what === 'den') { const cur = curDay(); daySel = h('select', {}, doc.days.map((d) => h('option', { value: d.id, selected: cur ? cur.id === d.id : false }, `${d.label}${d.title ? ' – ' + d.title : ''}${d.date ? ' (' + RD.fmtDate(d.date) + ')' : ''}`))); body.append(h('div', { class: 'two', style: 'margin-bottom:10px' }, h('span', { class: 'note-s' }, 'Deň'), daySel)); }
-        const o = () => opt(daySel ? { day: daySel.value } : {});
+        const nDone = workDays().filter((d) => d.done).length, nOpen = workDays().length - nDone, nUn = (unasDay() || { blocks: [] }).blocks.length;
+        const scopeSel = what === 'scenar' && nDone ? h('select', {}, h('option', { value: 'all' }, `Všetky dni (${nDone + nOpen})`), h('option', { value: 'done' }, `Iba hotové dni (${nDone})`), nOpen ? h('option', { value: 'open' }, `Iba nehotové dni (${nOpen})`) : null) : null;
+        if (scopeSel) body.append(h('div', { class: 'two', style: 'margin-bottom:10px' }, h('label', {}, 'Čo exportovať'), scopeSel));
+        if (nUn) body.append(h('p', { class: 'note-s err', style: 'margin:0 0 10px' }, `Pozor: scenár obsahuje ${nUn} nezaradených scén (sivé, na konci scenára) – exportujú sa spolu s ostatnými dňami.`));
+        const o = () => opt(daySel ? { day: daySel.value } : (scopeSel && scopeSel.value !== 'all' ? { days: doc.days.filter((d) => !d.unassigned && (scopeSel.value === 'done' ? d.done : !d.done)).map((d) => d.id) } : {}));
         body.append(h('div', { class: 'exp' },
           big('PDF', 'Na čítanie a zdieľanie – odkazy ostanú klikateľné', done(() => exportPdf(o()))),
           big('Word (.docx) / Pages', 'Otvoríte v Pages alebo Worde a upravíte', done(() => exportDocx(o())))),

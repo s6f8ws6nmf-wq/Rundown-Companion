@@ -215,6 +215,7 @@
     // druh dokumentu: '' = starý spoločný scenár (scenár + prezentácia + dispozície v jednom súbore), scen / pres / dispo = samostatné dokumenty
     p.kind = ['scen', 'pres', 'dispo', 'log', 'plan'].includes(x.kind) ? x.kind : '';
     p.work = !!x.work; p.workAt = p.work ? (Number(x.workAt) || 0) : 0;
+    p.final = !!x.final && !p.work;      // FINAL: všetky dni hotové a kontrola prešla – už nesvieti, iba štítok ako LOG
     if (x.link && typeof x.link === 'object' && x.link.id) p.link = { id: S(x.link.id, 64), title: S(x.link.title, 200) };      // dispozícia → scenár, z ktorého vznikla
     // Koncept: sections of bullet points (+ photos) – ideas for the scenario and the base for AI
     if (x.concept && Array.isArray(x.concept.sections)) p.concept = { m: Number(x.concept.m) || 0, presAdded: !!x.concept.presAdded, linksAdded: !!x.concept.linksAdded, sections: x.concept.sections.filter((o) => o && typeof o === 'object').map((sec) => ({
@@ -262,6 +263,7 @@
     const l = x.lists || {};
     p.lists = { cameras: l.cameras ? strs(l.cameras) : DEFAULT_LISTS.cameras.slice(), sound: l.sound ? strs(l.sound) : DEFAULT_LISTS.sound.slice(), locations: strs(l.locations) };
     p.days = arr(x.days).map((d) => d && ({ id: S(d.id, 64) || rid('d'), label: S(d.label, 60), title: S(d.title, 300), date: S(d.date, 10), m: Number(d.m) || 0,
+      done: !!d.done, lock: !!d.done && !!d.lock, unassigned: !!d.unassigned,      // hotovo (tick v bočnom paneli), uzamknuté (import ho nemení), Nezaradené (sivé scény na konci)
       blocks: arr(d.blocks).map(normBlock).filter(Boolean) })).filter(Boolean);
     if (!p.days.length) p.days.push(newDay('DEŇ 0'));
     // rekvizity are written in the scene's note now („REKVIZITY: …“) – move the old list there once
@@ -445,7 +447,7 @@
         return clone(n);
       };
       const old = new Map(); for (const d of dst.days) for (const b of d.blocks) old.set(b.id, b);
-      const days = src.days.map((d) => Object.assign(clone(Object.assign({}, d, { blocks: [] })), { blocks: d.blocks.map((b) => keep(b, old.get(b.id))) }));
+      const days = src.days.filter((d) => !d.unassigned).map((d) => Object.assign(clone(Object.assign({}, d, { blocks: [], done: false, lock: false })), { blocks: d.blocks.map((b) => keep(b, old.get(b.id))) }));
       if (!same(days, dst.days)) { dst.days = days; ch = true; }
     } else if (kd(src) === 'dispo' && kd(dst) === 'scen') {
       const mine = new Map(); for (const d of dst.days) for (const b of d.blocks) mine.set(b.id, b);
@@ -515,8 +517,10 @@
   function checks(p) {
     const out = [];
     const add = (level, msg, day, block) => out.push({ level, msg, day: day ? day.id : '', block: block ? block.id : '', where: [day && day.label, block && block.title].filter(Boolean).join(' › ') });
+    for (const d of p.days) if (d.unassigned && d.blocks.length) add('warn', `Nezaradené scény: ${d.blocks.length} – sú na konci scenára (sivé); presuňte ich do dňa alebo zmažte.`, d);
     let prevDate = '';
     for (const d of p.days) {
+      if (d.unassigned) continue;
       if (d.date && prevDate && d.date < prevDate) add('warn', `Dátum ${d.date} je skôr ako predchádzajúci deň (${prevDate}).`, d);
       if (d.date) prevDate = d.date;
       const map = crewMap(d);
