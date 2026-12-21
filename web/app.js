@@ -585,9 +585,9 @@
       s.scrollTop = top; icons(s); return;
     }
     if (mod === 'scen') {
+      box.append(h('button', { class: 'sv' + (view === 'ai' ? ' on' : ''), title: 'Zadanie pre AI a generovanie scenára z mustry, konceptu, archívu, prezentácie a prepisov videí', onclick: () => go('ai') }, ico('star', 'AI')));
       box.append(h('button', { class: 'sv' + (view === 'muster' ? ' on' : ''), title: 'Základný vzor výroby – všeobecný scenár; import a export PDF, Excel, Word', onclick: () => go('muster') }, ico('doc', 'Mustra')));
       box.append(h('button', { class: 'sv' + (view === 'concept' ? ' on' : ''), title: 'Nápady v odrážkach – základ scenára aj pre AI', onclick: () => go('concept') }, ico('spark', 'Koncept')));
-      box.append(h('button', { class: 'sv' + (view === 'ai' ? ' on' : ''), title: 'Zadanie pre AI a generovanie scenára z konceptu, archívu, prezentácie a prepisov videí', onclick: () => go('ai') }, ico('star', 'AI')));
       box.append(h('button', { class: 'sv' + (view === 'head' ? ' on' : ''), onclick: () => go('head') }, ico('doc', 'Úvod a hlavička')));
       box.append(h('button', { class: 'sv' + (view === 'people' ? ' on' : ''), onclick: () => go('people') }, ico('user', `Postavy (${doc.people.length})`)));
       box.append(h('button', { class: 'sv' + (view === 'all' ? ' on' : ''), title: 'Celý otvorený scenár – všetky dni za sebou v jednom rolovaní', onclick: () => go('all') }, ico('film', 'Scenár')));
@@ -2993,11 +2993,11 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
   // ---------- AI (modul Scenár): zadanie pre knižnicu, zdroje (koncept, archív, prezentácia, prepisy videí) → scenár priamo v aplikácii ----------
   let AIS = null, aiLib = null, aiTimer = 0;
   const aiFile = () => '01 LIBRARY/' + (aiLib || 'Bez relácie') + '/ai.json';
-  const AI_DEFAULT_TASK = 'Vytvor scenár epizódy podľa konceptu, prezentácie postáv, prepisov videí postáv a vzorových scenárov z archívu. Drž sa štýlu, štruktúry a rytmu vzorových scenárov. Z prepisov videí použi to, čo postavy skutočne hovoria (situácie, vzťahy, konflikty), nič nevymýšľaj.';
+  const AI_DEFAULT_TASK = 'Vytvor scenár epizódy podľa mustry, konceptu, prezentácie postáv, prepisov videí postáv a vzorových scenárov z archívu. Drž sa štýlu, štruktúry a rytmu vzorových scenárov. Z prepisov videí použi to, čo postavy skutočne hovoria (situácie, vzťahy, konflikty), nič nevymýšľaj.';
   async function aiLoad() {
     aiLib = muLibNow(); let o = null;
     try { const t = await Host.sharedRead({ name: aiFile() }); if (t) o = JSON.parse(t); } catch (_) {}
-    AIS = Object.assign({ task: AI_DEFAULT_TASK, concept: true, people: true, pres: true, arch: true, trans: true, nref: 3 }, o || {});
+    AIS = Object.assign({ task: AI_DEFAULT_TASK, mustra: true, concept: true, people: true, pres: true, arch: true, trans: true, nref: 3 }, o || {});
   }
   function aiSave() {
     clearTimeout(aiTimer); const name = aiFile(), A = AIS;
@@ -3014,6 +3014,12 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     if (!pres || !(pres.slides || []).length) return '';
     const sl = pres.slides.map((x) => [x.title, RD.htmlToText(x.text || '')].filter((t) => t && t.trim()).join(': ')).filter(Boolean).join('\n');
     return sl ? `\n\nPREZENTÁCIA${sec && sec.link ? ' – ' + (sec.link.title || '') : ''}:\n${sl.slice(0, 20000)}` : '';
+  }
+  async function aiMustraText() {
+    try { if (!MU || muLib !== muLibNow()) await muLoad(); } catch (_) {}
+    const M = MU; if (!M) return '';
+    const t = (M.sections || []).map((x) => { const its = (x.items || []).filter((i) => i.text && i.text.trim()).map((i) => '  '.repeat(i.lvl || 0) + '- ' + RD.htmlToText(i.text).trim()); return its.length ? `## ${x.title || 'Pole'}\n${its.join('\n')}` : ''; }).filter(Boolean).join('\n\n');
+    return t ? `\n\nMUSTRA – základný vzor výroby tejto knižnice (všeobecný scenár; drž sa jeho štruktúry a pravidiel):\n${t.slice(0, 30000)}` : '';
   }
   const vidsOf = () => doc.people.flatMap((q) => (q.videos || []).map((v) => ({ q, v })));
   function aiTransText(max, per) {
@@ -3041,7 +3047,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       h('div', { class: 'card' }, h('h3', {}, 'Zadanie pre AI'), task,
         h('div', { class: 'btns' }, h('button', { onclick: () => { task.value = AI_DEFAULT_TASK; AIS.task = AI_DEFAULT_TASK; aiSave(); } }, 'Vrátiť predvolené'))),
       h('div', { class: 'card' }, h('h3', {}, 'Čo má AI prečítať'),
-        chk('concept', 'Koncept'), chk('people', 'Postavy (casting)'), chk('pres', 'Prezentácia (prepojená v Koncepte)'), chk('trans', 'Prepisy videí postáv'),
+        chk('mustra', 'Mustra – základný vzor výroby knižnice'), chk('concept', 'Koncept'), chk('people', 'Postavy (casting)'), chk('pres', 'Prezentácia (prepojená v Koncepte)'), chk('trans', 'Prepisy videí postáv'),
         chk('arch', 'Archív – vzorové scenáre knižnice'), h('div', { style: 'margin-left:26px' }, nref), status),
       h('div', { class: 'card' }, h('h3', {}, 'Vygenerovať'),
         h('p', { class: 'note-s' }, `${AI_PROV[prov].name}${claude ? '' : ' (' + (A.model || AI_PROV[prov].model) + ')'} – kľúč a poskytovateľ sú v Nastaveniach › AI.`),
@@ -3058,7 +3064,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
         }
         pr.set(`AI píše scenár… (môže to trvať aj niekoľko minút)`, null);
         const big = prov !== 'groq';
-        const more = (AIS.pres ? await aiPresText() : '') + (AIS.trans ? aiTransText(big ? 90000 : 9000, big ? 15000 : 2500) : '');
+        const more = (AIS.mustra ? await aiMustraText() : '') + (AIS.pres ? await aiPresText() : '') + (AIS.trans ? aiTransText(big ? 90000 : 9000, big ? 15000 : 2500) : '');
         const user = await aiPrompt({ own: AIS.task, refs: AIS.arch ? AIS.nref : 0, each: big ? 6000 : 2500, noConcept: !AIS.concept, noPeople: !AIS.people, more });
         const text = await aiCall('Si scenárista reality TV. Odpovedáš IBA textom vo formáte RUNDOWN COMPANION, bez úvodu a bez vysvetlenia.', user, cmodel ? { model: cmodel.value } : undefined);
         const last = text.replace(/^```[a-z]*\n?|```\s*$/g, '').trim();
