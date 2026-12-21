@@ -1,10 +1,10 @@
 {
-  "version": "1.6.19",
-  "notes": "Claude kľúč iba na scenáre (voliteľne), spotreba a odhad ceny v dolnej lište, úprava iba otvoreného scenára, skilly pre AI, automatický prepis a popis videa z Vimea.",
+  "version": "1.6.20",
+  "notes": "Hľadanie v Nastaveniach, zoznam duplicít, Vimeo token na viditeľnom mieste, oprava dolnej lišty; iPhone: nový scenár, koncept, prezentácia a generovanie cez Claude.",
   "ios": {
-    "version": "1.6.19",
-    "build": 237,
+    "version": "1.6.20",
+    "build": 238,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Bez zmien v iPhone appke (nová verzia kvôli Mac a Windows)."
+    "notes": "Nový scenár, koncept, prepojenie prezentácie a generovanie scenára cez Claude."
   }
 }
