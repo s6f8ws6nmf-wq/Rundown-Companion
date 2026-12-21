@@ -6594,10 +6594,14 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       }
       wrap.append(t);
     }
+    wrap.append(h('button', { class: 'pl-add-mo', type: 'button', title: 'Pridať ďalší mesiac', onclick: () => {      // predĺži kalendár o jeden mesiac
+      const last = allMo[allMo.length - 1] || { y: new Date().getFullYear(), m: new Date().getMonth() }, ny = last.y + Math.floor((last.m + 1) / 12), nm = (last.m + 1) % 12;
+      P.to = RDPlan.iso(new Date(ny, nm + 1, 0)); if (planMonths.size) planMonths.add(ny * 12 + nm); planScroll = 1e7; planSave(); planRedraw();
+    } }, ico('plus'), h('span', {}, 'Mesiac')));
     wrap.addEventListener('scroll', () => { planScroll = wrap.scrollLeft; });
     setTimeout(() => {      // kalendár sa otvorí na aktuálnom mesiaci (alebo najbližšom, ak je mimo rozsahu); po prekreslení ostane posun
       if (planScroll != null) { wrap.scrollLeft = planScroll; return; }
-      const now = new Date(), cur = now.getFullYear() * 12 + now.getMonth(), mos = [...wrap.children];
+      const now = new Date(), cur = now.getFullYear() * 12 + now.getMonth(), mos = [...wrap.querySelectorAll('.pl-mo')];
       if (!mos.length) return;
       const ym = mos.map((x) => +x.dataset.ym), tgt = cur < ym[0] ? mos[0] : cur > ym[ym.length - 1] ? mos[mos.length - 1] : mos[ym.indexOf(cur)];
       if (tgt) { wrap.scrollLeft = tgt.offsetLeft - wrap.offsetLeft; planScroll = wrap.scrollLeft; }

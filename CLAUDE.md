@@ -462,3 +462,4 @@ macOS 11.7 Big Sur → Electron 32.3.3. iPhone/iPad iOS 16+, sideload cez Sidelo
 - 1.6.5 Viac ako 3 loga knižníc na výrobe = iba neutrálna červená značka (`MULTI_LOGO`, `planLogosOf`); výroba môže mať až 40 knižníc.
 - 1.6.6 Výrobné dni majú dátum: `slotItems`/`applySlots` v app.js (zmenený dátum → manual + lock false, prázdny dátum nadväzuje na predošlý deň).
 - 1.6.7 Kalendár: obmedzenie na sviatku/prázdninách má text sivý (`.tg-mk`), sviatok červený (`.tg-hol`); Prázdniny › „Natiahnuť z krajiny…“ (`planHolFetch`: OpenHolidays + Nager.Date, `plan.pubHol {cc,name,items}` + `RDPlan.useHolidays/holidayList`, školské prázdniny nahradia `plan.school`). Testované iba s mock Host.http (hosty sú v cloude blokované).
+- 1.6.8 (nevydané) Kalendár: tlačidlo „+ Mesiac“ (`.pl-add-mo`) za posledným mesiacom predĺži `plan.to` o mesiac.

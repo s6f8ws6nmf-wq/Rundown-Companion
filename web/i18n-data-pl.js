@@ -2,6 +2,8 @@
 (function (root) {
   'use strict';
   const DICT = {
+ "Pridať ďalší mesiac": "Dodaj kolejny miesiąc",
+ "Mesiac": "Miesiąc",
  "Zrušiť výber – zruší označenie všetkých označených dní": "Wyczyść zaznaczenie – odznacza wszystkie zaznaczone dni",
  "Ťahaním ľubovoľného dňa výroby ju presuniete na iný dátum. Ak má výroba zapnuté „dni držia k sebe“ (záložka Výroby › Zámok), ide celá výroba spolu, inak sa presunie iba ten deň. Dni môžu byť aj cez víkend alebo sviatok (upozornenie ostane). Klik na deň ho zvýrazní zelenou (môžete označiť viac dní), „Spojiť dni“ ich zviaže, aby sa ťahali vždy spolu, a Delete zmaže označené dni. Klik na prázdny deň vytvorí novú výrobu. Zelený riadok = presun je v poriadku, červený = porušuje obmedzenie alebo tím. Alt + ťahanie presunie iba jeden deň.": "Przeciągnij dowolny dzień produkcji, aby przenieść ją na inną datę. Jeśli produkcja ma włączone „dni trzymają się razem” (zakładka Produkcje › Blokada), przesuwa się cała produkcja, w przeciwnym razie tylko ten dzień. Dni mogą wypadać także w weekend lub święto (ostrzeżenie pozostaje). Kliknięcie dnia zaznacza go na zielono (można zaznaczyć kilka), „Połącz dni” wiąże je, aby zawsze przeciągały się razem, a Delete usuwa zaznaczone dni. Kliknięcie pustego dnia tworzy nową produkcję. Zielony wiersz = przeniesienie jest w porządku, czerwony = narusza ograniczenie lub zespół. Alt + przeciągnięcie przesuwa tylko jeden dzień.",
  "Natiahnuť z krajiny…": "Pobierz z kraju…",

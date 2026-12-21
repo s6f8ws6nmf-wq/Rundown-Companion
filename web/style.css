@@ -1395,6 +1395,7 @@ body.dragcard .ldrop{border-color:var(--acc)}
 .pl-tabs{margin:6px 0 10px}.pl-tools{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}.pl-name input{width:100%;max-width:520px;margin-bottom:8px}
 .pl-warn{background:#FFF4E5;border:1px solid #F5A623;color:#7a4a00;border-radius:8px;padding:8px 12px;margin-bottom:10px;cursor:pointer}
 .pl-cal{display:flex;gap:8px;overflow-x:auto;padding-bottom:10px;align-items:flex-start}.pl-mo{flex:0 0 245px;border:1px solid var(--line,#ccd);border-radius:8px;overflow:hidden;background:var(--surface,#fff)}
+.pl-add-mo{flex:0 0 96px;align-self:stretch;min-height:160px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;border:2px dashed var(--line,#ccd);border-radius:8px;background:transparent;color:var(--mut,#7a8190);font-weight:600;font-size:13px;cursor:pointer}.pl-add-mo i,.pl-add-mo svg{width:34px;height:34px}.pl-add-mo i svg{width:100%;height:100%}.pl-add-mo:hover{border-color:#2F80ED;color:#2F80ED;background:color-mix(in srgb,#2F80ED 8%,transparent)}
 .pl-mo h4{margin:0;padding:5px 8px;background:#2F80ED;color:#fff;font-size:13px;text-align:center}
 .pl-d{display:flex;align-items:center;gap:4px;height:22px;padding:0 4px;border-top:1px solid rgba(0,0,0,.08);font-size:11px;white-space:nowrap;overflow:hidden;position:relative}
 .pl-d .wd{width:18px;color:#667}.pl-d .dt{width:36px;color:#667}.pl-d.sat{background:#e4e6ea}.pl-d.sun{background:#cfd2d8}
