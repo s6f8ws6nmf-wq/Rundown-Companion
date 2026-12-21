@@ -1,10 +1,10 @@
 {
-  "version": "1.6.23",
-  "notes": "Nové názvy tlačidiel obrázkov v scéne.",
+  "version": "1.6.24",
+  "notes": "Prepis videa v odsekoch s časovými značkami a hľadaním, oprava červeného písma, lišta písania pripnutá hore.",
   "ios": {
-    "version": "1.6.23",
-    "build": 241,
+    "version": "1.6.24",
+    "build": 242,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Drobné opravy."
+    "notes": "Prepis videa v odsekoch s časovými značkami a hľadaním, oprava červeného písma, lišta písania pripnutá hore."
   }
 }
