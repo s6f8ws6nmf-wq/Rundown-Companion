@@ -6479,10 +6479,12 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     };
     draw(); return box;
   }
+  // pole „miesto“ v kalendári: našepkávač z máp (po výbere sa vyvolá `input`, aby sa hodnota uložila)
+  const placeSuggest = (inp) => { inp.addEventListener('focus', () => attachSuggest(inp, (it) => { inp.value = it.name && it.addr && !it.addr.startsWith(it.name) ? `${it.name}, ${it.addr}` : (it.addr || it.name || ''); inp.dispatchEvent(new Event('input', { bubbles: true })); inp.dispatchEvent(new Event('change', { bubbles: true })); })); return inp; };
   function planEditItem(id) {       // rýchla úprava výroby z kalendára (dvojklik na položku)
     const P = PL(), q = P.prods.find((x) => x.id === id); if (!q) return;
     const f = (k, ph) => h('input', { value: q[k] || '', placeholder: ph || '', style: 'width:100%' });
-    const name = f('name'), place = f('place', 'miesto natáčania'), code = f('code'), note = f('note');
+    const name = f('name'), place = placeSuggest(f('place', 'miesto natáčania')), code = f('code'), note = f('note');
     const team = h('select', {}, h('option', { value: '' }, '— bez tímu —'), ...P.teams.map((t) => h('option', { value: t.id }, t.name))); team.value = q.team || '';
     const col = h('input', { type: 'color', value: /^#[0-9a-f]{6}$/i.test(q.color) ? q.color : '#999999' });
     let libsSel = q.libs ? q.libs.slice() : []; const libSel = libPicker(q, (l) => { libsSel = l; });
@@ -6493,7 +6495,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
   }
   function planNewAt(date) {        // klik na prázdny deň v kalendári = nová výroba od tohto dňa
     const P = PL(), n = P.prods.length + 1;
-    const name = h('input', { placeholder: 'názov výroby (podnik)', style: 'width:100%' }), code = h('input', { value: 'R' + String(n).padStart(2, '0') }), place = h('input', { placeholder: 'miesto natáčania', style: 'width:100%' });
+    const name = h('input', { placeholder: 'názov výroby (podnik)', style: 'width:100%' }), code = h('input', { value: 'R' + String(n).padStart(2, '0') }), place = placeSuggest(h('input', { placeholder: 'miesto natáčania', style: 'width:100%' }));
     const team = h('select', {}, h('option', { value: '' }, '— bez tímu —'), ...P.teams.map((t) => h('option', { value: t.id }, t.name)));
     let sl = ['D1', 'D2', 'D3'].map((l, i) => ({ l, d: i ? '' : date, o: i ? '' : date })); const slotsEd = slotsEditor(() => sl, (l) => { sl = l; });
     const go2 = () => {
@@ -6668,7 +6670,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       const { entries } = RDPlan.expand(P), mine = entries.filter((e) => e.prod === q.id), last = mine.length ? mine[mine.length - 1].date : '';
       const c = h('div', { class: 'card pl-prod', style: `border-left:6px solid ${q.color}` }, h('h3', {}, (q.code ? q.code + ' · ' : '') + (q.name || 'Nová výroba'), h('small', { style: 'margin-left:10px;font-weight:400' }, mine.length ? `${RDPlan.fmt(mine[0].date)} – ${RDPlan.fmt(last)}` : 'bez dátumu')));
       c.append(grid(
-        h('label', {}, 'Názov'), text(q, 'name', 'napr. HOTEL SEVERKA – Zákopčie'), h('label', {}, 'Miesto / poznámka'), text(q, 'place', 'miesto natáčania'), h('label', {}, 'Kód'), text(q, 'code', 'R03', '110px'),
+        h('label', {}, 'Názov'), text(q, 'name', 'napr. HOTEL SEVERKA – Zákopčie'), h('label', {}, 'Miesto / poznámka'), placeSuggest(text(q, 'place', 'miesto natáčania')), h('label', {}, 'Kód'), text(q, 'code', 'R03', '110px'),
         h('label', {}, 'Tím'), sel(q, 'team', [['', '— bez tímu —'], ...P.teams.map((t) => [t.id, t.name])]), h('label', {}, 'Farba'), color(q, 'color'),
         h('label', {}, 'Knižnice (relácie)'), libPicker(q, (l) => { q.libs = l; q.lib = l[0] || ''; save(); }),
         h('label', {}, 'Začiatok'), date(q, 'start'), h('label', {}, 'Výrobné dni'), slotsEditor(() => slotItems(q), (l) => { applySlots(q, l); save(); redraw(); }),

@@ -469,3 +469,4 @@ macOS 11.7 Big Sur → Electron 32.3.3. iPhone/iPad iOS 16+, sideload cez Sidelo
 - 1.6.11 (nevydané) Zoznam kalendárov (view planlist): ikona koša na karte kalendára → `trashScenario` (do Koša).
 - 1.6.11 (nevydané) Kalendár › Obmedzenia › „Prevziať z kalendára…“ (`planMarksImport`): obmedzenia z iných kalendárov všetkých knižníc, výber, duplicity sa preskočia.
 - 1.6.11 (nevydané) Kalendár: ⌘/Ctrl+C kopíruje označené dni (alebo deň pod myšou), ⌘/Ctrl+X vystrihne, ⌘/Ctrl+V vloží ako novú výrobu od dňa pod myšou (`planClip`, zachová odstupy dní, uloží snímku výroby, takže vystrihnuté sa dá vložiť).
+- 1.6.11 (nevydané) Kalendár: pole „Miesto“ výroby (nová výroba, úprava, záložka Výroby) má našepkávač z máp (`placeSuggest` → `attachSuggest`).
