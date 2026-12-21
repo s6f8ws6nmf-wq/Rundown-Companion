@@ -4962,6 +4962,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
           h('input', { value: it.age || '', placeholder: 'vek', oninput: (e) => { it.age = e.target.value; dirPut('people', it); } }),
           h('input', { type: 'tel', value: it.phone || '', placeholder: 'telefón', oninput: (e) => { it.phone = e.target.value; dirPut('people', it); } }),
           h('input', { type: 'email', value: it.email || '', placeholder: 'e-mail', oninput: (e) => { it.email = e.target.value; dirPut('people', it); } }),
+          h('input', { value: it.limits || '', placeholder: 'obmedzenia', oninput: (e) => { it.limits = e.target.value; dirPut('people', it); } }),
           it.host ? h('label', { class: 'chk keep', title: 'Moderátor sa objaví v každom novom scenári tejto relácie' }, h('input', { type: 'checkbox', checked: it.autoNew !== false, onchange: (e) => {
             it.autoNew = e.target.checked; dirPut('people', it);
           } }), ' v každom novom scenári') : null,
@@ -5523,6 +5524,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
         h('div', { class: 'body' }, ...(q.host ? [
           h('input', { value: q.role, placeholder: 'funkcia – moderátor, hosť…', oninput: (e) => { q.role = e.target.value; ch(); } }),
           h('div', { class: 'cnt2' }, h('input', { type: 'tel', value: q.phone || '', placeholder: 'telefón', oninput: (e) => { q.phone = e.target.value; ch(); } }), h('input', { type: 'email', value: q.email || '', placeholder: 'e-mail', oninput: (e) => { q.email = e.target.value; ch(); } })),
+          h('input', { value: q.limits || '', placeholder: 'Obmedzenia', oninput: (e) => { q.limits = e.target.value; ch(); } }),
           h('input', { value: q.story, placeholder: 'Poznámka', style: 'color:#B01C1C;font-weight:bold', oninput: (e) => { q.story = e.target.value; ch(); } }),
           h('label', { class: 'chk', title: 'Vypnuté = moderátor sa v PDF/Worde neukáže v prehľade postáv (ostáva v scénach)' }, h('input', { type: 'checkbox', checked: !q.hideOv, onchange: (e) => { q.hideOv = !e.target.checked; commit(doc); } }), 'Zobraziť v prehľade postáv')
         ] : [
@@ -5555,6 +5557,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
         h('input', { class: 'n', value: q.name, placeholder: 'NÁZOV / MENO', oninput: (e) => { q.name = e.target.value; commit(doc); pplDirSoon(q); } }),
         h('div', { class: 'cnt2' }, h('input', { type: 'tel', value: q.phone || '', placeholder: 'telefón', oninput: (e) => { q.phone = e.target.value; commit(doc, { side: false }); pplDirSoon(q); } }), h('input', { type: 'email', value: q.email || '', placeholder: 'e-mail', oninput: (e) => { q.email = e.target.value; commit(doc, { side: false }); pplDirSoon(q); } })),
         rt(q.desc, (v) => { q.desc = v; commit(doc, { side: false }); pplDirSoon(q); }, 'popis – kto to je, kedy príde…'),
+        h('input', { value: q.limits || '', placeholder: 'Obmedzenia', oninput: (e) => { q.limits = e.target.value; commit(doc, { side: false }); pplDirSoon(q); } }),
         h('button', { class: 'ib', title: 'Posunúť vyššie', onclick: () => movePerson(q, -1) }, ico('up')), h('button', { class: 'ib', title: 'Posunúť nižšie', onclick: () => movePerson(q, 1) }, ico('down')),
         h('button', { title: 'Presunúť medzi hlavné postavy (s fotkou)', onclick: () => { q.minor = false; commit(doc); renderMain(); toast(`${q.name || 'Postava'} je medzi hlavnými postavami.`); } }, 'Hlavná'),
         h('button', { class: 'ib dng', title: 'Vymazať', onclick: () => { const c = doc.people.splice(i, 1)[0]; (doc.gone = doc.gone || {})[c.id] = Date.now(); commit(doc); renderMain(); toast(`Vymazaná postava ${c.name}`, { label: 'Vrátiť', fn: () => { delete doc.gone[c.id]; doc.people.splice(i, 0, c); commit(doc); renderMain(); } }); } }, ico('trash'))));
