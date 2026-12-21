@@ -2897,6 +2897,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       h('input', { class: 'dl', value: d.label, placeholder: 'DEŇ 1', oninput: (e) => { d.label = e.target.value; commit(d); } }),
       h('input', { class: 'dt', value: d.title, placeholder: 'Názov dňa – napr. „NIE SME KOLIBA“', oninput: (e) => { d.title = e.target.value; commit(d); } }),
       h('input', { class: 'dd', type: 'date', value: d.date, onchange: (e) => { d.date = e.target.value; commit(d); dt.textContent = RD.fmtDate(d.date); } }),
+      h('button', { class: 'ib', title: 'Vybrať dátum z kalendára (harmonogramu)', onclick: () => planPick((v) => { d.date = v; d.m = Date.now(); commit(d); dt.textContent = RD.fmtDate(d.date); head.querySelector('.dd').value = v; }) }, ico('calendar')),
       h('button', { class: 'ib', title: 'Deň – ďalšie možnosti', onclick: (e) => dayMenu(e, d) }, ico('more')));
     const dt = h('div', { class: 'datetxt' }, RD.fmtDate(d.date));
     head.append(dt);
@@ -4073,6 +4074,31 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
   // production days: name + date from a small pop-up calendar; as many days as you like (they are the days of the scenario)
   const isoOf = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   const MONTHS = ['január', 'február', 'marec', 'apríl', 'máj', 'jún', 'júl', 'august', 'september', 'október', 'november', 'december'];
+  // dátumy z harmonogramu (kalendára) knižnice: výroby, ktoré sedia na názov tohto scenára, sú hore
+  async function planPick(onPick) {
+    const L = libMetas[actLib().toLowerCase()], files = ((L && L.files) || []).filter((f) => f.kind === 'plan');
+    const mine = [], other = [];
+    for (const f of files) {
+      try {
+        const p = RD.normalize(await Host.archiveRead({ path: f.path })); if (!p.plan) continue;
+        const P = p.plan, ent = RDPlan.expand(P).entries;
+        for (const e of ent) {
+          const q = P.prods.find((x) => x.id === e.prod) || {};
+          (RDPlan.docsFor(q, 'scen', [{ kind: 'scen', title: doc.title, name: doc.title }]).length ? mine : other).push(e);
+        }
+      } catch (_) {}
+    }
+    if (!mine.length && !other.length) { toast('V knižnici nie je kalendár s výrobami a dátumami.'); return; }
+    const box = h('div', { class: 'card' });
+    const list = (arr, title) => {
+      if (!arr.length) return;
+      box.append(h('h3', {}, title));
+      arr.sort((a, b) => (a.date < b.date ? -1 : 1)).forEach((e) => box.append(h('button', { class: 'plpick', style: 'display:flex;gap:12px;width:100%;text-align:left;margin:2px 0', onclick: () => { closeDialog(); onPick(e.date); } },
+        h('b', {}, RDPlan.fmt(e.date)), h('span', {}, [e.code, e.name].filter(Boolean).join(' · ')))));
+    };
+    list(mine, 'Výroba tohto scenára'); list(other, mine.length ? 'Ostatné výroby' : 'Výroby v kalendári');
+    dialog('Dátum z kalendára', box, false);
+  }
   function miniCal(anchor, value, onPick) {
     document.querySelectorAll('.minical').forEach((m) => m.remove());
     const used = new Map(doc.days.filter((d) => d.date).map((d) => [d.date, d.label]));
@@ -4114,10 +4140,11 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       doc.days.forEach((d, i) => {
         const dateBtn = h('button', { class: 'pdate' + (d.date ? '' : ' nodate'), title: 'Vybrať dátum v kalendári', onclick: (e) => { e.stopPropagation(); miniCal(dateBtn, d.date, (v) => { d.date = v; d.m = Date.now(); changed(); draw(); }); } },
           ico('calendar', d.date ? RD.fmtDate(d.date) : 'vybrať dátum'));
+        const calBtn = h('button', { class: 'ib', title: 'Vybrať dátum z kalendára (harmonogramu)', onclick: () => planPick((v) => { d.date = v; d.m = Date.now(); changed(); draw(); }) }, ico('import'));
         box.append(h('div', { class: 'pday' },
           h('input', { class: 'plab', value: d.label, placeholder: 'DEŇ ' + i, title: 'Označenie dňa', oninput: (e) => { d.label = e.target.value; d.m = Date.now(); commit(doc); renderSideSoon(); } }),
           h('input', { class: 'ptit', value: d.title, placeholder: 'pomenovanie dňa (napr. INŠTALÁCIA, DIAGNÓZA…)', oninput: (e) => { d.title = e.target.value; d.m = Date.now(); commit(doc); renderSideSoon(); } }),
-          dateBtn,
+          dateBtn, calBtn,
           h('button', { class: 'ib', title: 'Vymazať deň' + (d.blocks.length ? ` (aj ${d.blocks.length} blokov – dá sa vrátiť)` : ''), onclick: () => removeDay(d, () => { renderSideSoon(); draw(); if (after) after(); }) }, ico('x'))));
       });
       box.append(h('button', { class: 'addsm', onclick: () => {
