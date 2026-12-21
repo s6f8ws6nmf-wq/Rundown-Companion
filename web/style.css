@@ -1485,3 +1485,10 @@ body:not(.ios) #saveState{display:none}
 .proj-sec-b{display:inline-flex;gap:6px;align-items:center;flex:none}
 .proj-sec .ib.prio{width:30px;height:30px;padding:0;justify-content:center;color:var(--mut)}
 .proj-sec .ib.prio.on{background:var(--acc);border-color:var(--acc);color:#fff}
+
+/* Adresár postáv: 1. riadok fotka, meno, rola, vek, zapamätať; 2. riadok kôš, telefón, e-mail, obmedzenia */
+.drowN.dppl{row-gap:6px}
+.drowN.dppl .p-del{grid-row:2;grid-column:1;justify-self:center}
+.drowN.dppl .p-tel{grid-row:2;grid-column:2}
+.drowN.dppl .p-mail{grid-row:2;grid-column:3}
+.drowN.dppl .p-lim{grid-row:2;grid-column:4/-1}

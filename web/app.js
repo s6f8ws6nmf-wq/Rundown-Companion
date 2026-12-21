@@ -5053,18 +5053,18 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
         const grpT = typ(it); box = boxes[grpT];
         if (grpT === 2 && L.some((x) => x.src && typ(x) === 2) && gk(it) !== grp) { grp = gk(it); box.append(h('div', { class: 'dgrp' }, ico('home'), it.src || 'Bez podniku')); }
         const ph = h('button', { class: 'dph', title: 'Fotka – kliknite pre zmenu', onclick: () => pickPhotos((l) => { it.photo = l[0].thumb; dirPut('people', it); for (const q of doc.people) if (q.id === it.id) { q.photo = it.photo; commit(doc, { side: false }); } draw(); }, 'postava_' + it.name) }, h('img', { src: it.photo || RD.AVATAR }));
-        box.append(h('div', { class: 'drowN dppl', 'data-src': it.src || '', style: 'grid-template-columns:44px 1fr 1fr 60px 1fr 1.2fr ' + (it.host ? 'auto ' : '') + 'auto auto' }, ph,
+        box.append(h('div', { class: 'drowN dppl', 'data-src': it.src || '', style: 'grid-template-columns:44px 1.3fr 1fr 70px ' + (it.host ? 'auto ' : '') + 'auto' }, ph,
           h('input', { value: it.name || '', placeholder: 'meno', oninput: (e) => { it.name = e.target.value; dirPut('people', it); } }),
           h('input', { value: it.role || '', placeholder: it.minor ? 'vedľajšia postava' : 'rola', oninput: (e) => { it.role = e.target.value; dirPut('people', it); } }),
           h('input', { value: it.age || '', placeholder: 'vek', oninput: (e) => { it.age = e.target.value; dirPut('people', it); } }),
-          h('input', { type: 'tel', value: it.phone || '', placeholder: 'telefón', oninput: (e) => { it.phone = e.target.value; dirPut('people', it); } }),
-          h('input', { type: 'email', value: it.email || '', placeholder: 'e-mail', oninput: (e) => { it.email = e.target.value; dirPut('people', it); } }),
-          h('input', { value: it.limits || '', placeholder: 'obmedzenia', oninput: (e) => { it.limits = e.target.value; dirPut('people', it); } }),
+          h('input', { class: 'p-tel', type: 'tel', value: it.phone || '', placeholder: 'telefón', oninput: (e) => { it.phone = e.target.value; dirPut('people', it); } }),
+          h('input', { class: 'p-mail', type: 'email', value: it.email || '', placeholder: 'e-mail', oninput: (e) => { it.email = e.target.value; dirPut('people', it); } }),
+          h('input', { class: 'p-lim', value: it.limits || '', placeholder: 'obmedzenia', oninput: (e) => { it.limits = e.target.value; dirPut('people', it); } }),
           it.host ? h('label', { class: 'chk keep', title: 'Moderátor sa objaví v každom novom scenári tejto relácie' }, h('input', { type: 'checkbox', checked: it.autoNew !== false, onchange: (e) => {
             it.autoNew = e.target.checked; dirPut('people', it);
           } }), ' v každom novom scenári') : null,
           h('label', { class: 'chk keep', title: 'Ponúknuť aj v ďalších knižniciach a projektoch' }, h('input', { type: 'checkbox', checked: it.keep, onchange: (e) => { dirKeep('people', it, e.target.checked); it.keep = e.target.checked; } }), ' zapamätať'),
-          h('button', { class: 'ib', title: 'Odstrániť z adresára (v scenároch ostáva)', onclick: () => { dirDrop('people', it.id); draw(); } }, ico('x'))));
+          h('button', { class: 'ib p-del', title: 'Odstrániť z adresára (v scenároch ostáva)', onclick: () => { dirDrop('people', it.id); draw(); } }, ico('trash'))));
       });
       const EMPTY = ['Zatiaľ žiadny moderátor – pridajte ho tlačidlom vpravo.', 'Zatiaľ žiadne vedľajšie postavy.', 'Zatiaľ žiadni účinkujúci – každá postava s menom sa sem uloží sama.'];
       const MK = [() => ({ id: RD.rid('q'), name: '', role: 'moderátor', age: '', photo: '', videos: [], host: true, autoNew: true }), () => ({ id: RD.rid('q'), name: '', role: '', age: '', photo: '', videos: [], minor: true }), () => ({ id: RD.rid('q'), name: '', role: '', age: '', photo: '', videos: [] })];
