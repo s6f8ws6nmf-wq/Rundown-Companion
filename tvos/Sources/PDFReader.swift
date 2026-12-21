@@ -55,3 +55,59 @@ struct PDFReader: View {
         }
     }
 }
+
+
+/// Dokument sa otvorí rovno ako PDF (najnovší export). Bez PDF sa ukáže náhradné zobrazenie.
+struct AutoPDF<Fallback: View>: View {
+    let dav: Dav
+    let doc: DocInfo
+    let prefer: String            // scen | pres | dispo
+    let extra: [DavItem]
+    @ViewBuilder let fallback: () -> Fallback
+    @State private var file: DavItem?
+    @State private var none = false
+    @State private var err = ""
+
+    var body: some View {
+        Group {
+            if let f = file { PDFReader(dav: dav, file: f) }
+            else if none { fallback() }
+            else if !err.isEmpty { Text(err).foregroundColor(.red) }
+            else { ProgressView("Sťahujem…") }
+        }
+        .task { await start() }
+    }
+
+    private func isPDF(_ i: DavItem) -> Bool { !i.isDir && i.name.lowercased().hasSuffix(".pdf") }
+
+    private func start() async {
+        if file != nil || none { return }
+        do {
+            let items = try await dav.list(doc.folder.path)
+            var all = items.filter { isPDF($0) }
+            if let e = items.first(where: { $0.isDir && $0.name.uppercased() == "EXPORT" }) {
+                all += ((try? await dav.list(e.path)) ?? []).filter { isPDF($0) }
+            }
+            all += extra
+            var c = all
+            if prefer == "dispo" { let d = c.filter { $0.name.lowercased().contains("dispoz") }; if !d.isEmpty { c = d } }
+            else if prefer == "scen" { let d = c.filter { !$0.name.lowercased().contains("dispoz") }; if !d.isEmpty { c = d } }
+            c.sort { a, b in
+                if let x = a.modified, let y = b.modified, x != y { return x > y }
+                return a.name > b.name
+            }
+            if let f = c.first { file = f } else { none = true }
+        } catch { err = error.localizedDescription }
+    }
+}
+
+struct NoPDF: View {
+    let what: String
+    var body: some View {
+        VStack(spacing: 14) {
+            Text("\(what) zatiaľ nemá exportované PDF.").font(.headline)
+            Text("Uložte ho v appke na Macu – PDF sa objaví tu samo.").font(.callout).foregroundColor(.secondary)
+        }
+        .padding(40)
+    }
+}

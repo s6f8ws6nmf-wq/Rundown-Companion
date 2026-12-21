@@ -74,7 +74,7 @@ struct ScenTab: View {
                 let scen = lib.docs("scen")
                 if scen.isEmpty { Empty(text: "V tejto knižnici nie je scenár.") }
                 ForEach(scen) { d in
-                    NavigationLink { ScenarioLoader(dav: lib.dav, doc: d) } label: { Label(d.title, systemImage: d.work ? "pencil.circle.fill" : "film") }
+                    NavigationLink { AutoPDF(dav: lib.dav, doc: d, prefer: "scen", extra: []) { ScenarioLoader(dav: lib.dav, doc: d) } } label: { Label(d.title, systemImage: d.work ? "pencil.circle.fill" : "film") }
                 }
             }
             .refreshable { await lib.reload() }
@@ -88,6 +88,13 @@ struct ScenTab: View {
 struct PresTab: View {
     @EnvironmentObject var lib: LibStore
     @State private var settings = false
+    /// PDF z priečinka CASTING, ktorých názov zodpovedá názvu prezentácie
+    func castingFor(_ d: DocInfo) -> [DavItem] {
+        let fold = { (s: String) in s.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil) }
+        let key = fold(d.title.components(separatedBy: " – ")[0].components(separatedBy: " - ")[0]).trimmingCharacters(in: .whitespaces)
+        if key.isEmpty { return [] }
+        return lib.castingPDFs.filter { fold($0.name).contains(key) }
+    }
     var body: some View {
         NavigationStack {
             List {
@@ -98,7 +105,7 @@ struct PresTab: View {
                     NavigationLink { PDFReader(dav: lib.dav, file: f) } label: { Label(f.name.replacingOccurrences(of: ".pdf", with: ""), systemImage: "doc.richtext") }
                 }
                 ForEach(pres) { d in
-                    NavigationLink { DocPDFs(dav: lib.dav, doc: d) } label: { Label(d.title, systemImage: "photo") }
+                    NavigationLink { AutoPDF(dav: lib.dav, doc: d, prefer: "pres", extra: castingFor(d)) { NoPDF(what: "Prezentácia") } } label: { Label(d.title, systemImage: "photo") }
                 }
             }
             .refreshable { await lib.reload() }
@@ -119,7 +126,7 @@ struct DispoTab: View {
                 let dispo = lib.docs("dispo")
                 if dispo.isEmpty { Empty(text: "V tejto knižnici nie je dispozícia.") }
                 ForEach(dispo) { d in
-                    NavigationLink { DocPDFs(dav: lib.dav, doc: d) } label: { Label(d.title, systemImage: "arrow.triangle.turn.up.right.diamond") }
+                    NavigationLink { AutoPDF(dav: lib.dav, doc: d, prefer: "dispo", extra: []) { NoPDF(what: "Dispozícia") } } label: { Label(d.title, systemImage: "arrow.triangle.turn.up.right.diamond") }
                 }
             }
             .refreshable { await lib.reload() }

@@ -141,7 +141,7 @@ struct PlanBody: View {
     let plan: PlanData
     let title: String
     @State private var mode = 0
-    @State private var month = ""
+    @State private var picked: String? = nil
 
     var months: [String] {
         var set = Set<String>()
@@ -171,25 +171,97 @@ struct PlanBody: View {
         }
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
-        .onAppear { if month.isEmpty { month = currentMonth() } }
     }
 
     var calendar: some View {
-        VStack(spacing: 0) {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 14) {
-                    ForEach(months, id: \.self) { m in
-                        Button { month = m } label: { Text(monthTitle(m)).font(.callout.weight(m == month ? .bold : .regular)) }
-                            .buttonStyle(.bordered)
-                            .tint(m == month ? .blue : .gray)
-                    }
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(spacing: 22) {
+                    ForEach(allMonths, id: \.self) { m in monthGrid(m).id(m) }
                 }
-                .padding(.horizontal, 16).padding(.vertical, 10)
+                .padding(.horizontal, 8).padding(.vertical, 10)
             }
-            List {
-                ForEach(days(of: month), id: \.self) { d in dayRow(d) }
+            .onAppear { let c = currentMonth(); DispatchQueue.main.async { proxy.scrollTo(c, anchor: .top) } }
+        }
+        .sheet(isPresented: Binding(get: { picked != nil }, set: { if !$0 { picked = nil } })) {
+            NavigationStack {
+                List { if let d = picked { dayRow(d) } }
+                    .navigationTitle(picked.map { prettyDate($0) } ?? "")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Hotovo") { picked = nil } } }
+            }
+            .presentationDetents([.medium, .large])
+        }
+    }
+
+    /// Súvislý rad mesiacov od prvého s údajmi po posledný (vrátane aktuálneho).
+    var allMonths: [String] {
+        let (_, f) = utcCal()
+        let now = String(f.string(from: Date()).prefix(7))
+        var ms = months
+        if !ms.contains(now) { ms.append(now); ms.sort() }
+        guard let a = ms.first, let b = ms.last else { return [] }
+        var out: [String] = []
+        var y = Int(a.prefix(4)) ?? 2026, m = Int(a.suffix(2)) ?? 1
+        var guardN = 0
+        while guardN < 240 {
+            let k = String(format: "%04d-%02d", y, m)
+            out.append(k)
+            if k >= b { break }
+            m += 1; if m > 12 { m = 1; y += 1 }
+            guardN += 1
+        }
+        return out
+    }
+
+    func leadBlanks(_ first: String) -> Int {
+        let (cal, f) = utcCal()
+        guard let d = f.date(from: first) else { return 0 }
+        return (cal.component(.weekday, from: d) + 5) % 7      // pondelok = 0
+    }
+
+    func monthGrid(_ ym: String) -> some View {
+        let ds = days(of: ym)
+        let lead = leadBlanks(ds.first ?? "")
+        let cols = Array(repeating: GridItem(.flexible(), spacing: 3), count: 7)
+        let heads = ["po", "ut", "st", "št", "pi", "so", "ne"]
+        return VStack(alignment: .leading, spacing: 6) {
+            Text(monthTitle(ym)).font(.title3.bold())
+            LazyVGrid(columns: cols, spacing: 3) {
+                ForEach(heads, id: \.self) { h in Text(h).font(.caption.weight(.semibold)).foregroundColor(.secondary) }
+                ForEach(0..<lead, id: \.self) { _ in Color.clear.frame(height: 1) }
+                ForEach(ds, id: \.self) { d in Button { picked = d } label: { dayCell(d) }.buttonStyle(.plain) }
             }
         }
+    }
+
+    func dayCell(_ d: String) -> some View {
+        let es = plan.entries.filter { $0.date == d }
+        let label = plan.hd[d] ?? ""
+        let wd = weekdayShort(d)
+        let weekend = wd == "so" || wd == "ne"
+        let red = !label.isEmpty
+        let shown = Array(es.prefix(3))
+        return VStack(spacing: 2) {
+            Text("\(Int(d.suffix(2)) ?? 0)")
+                .font(Font.caption.weight(red ? .bold : .regular))
+                .foregroundColor(red ? Color(hex: "#E03C3C") : (weekend ? .secondary : .primary))
+            ForEach(shown) { e in
+                if let q = prod(e.prod) {
+                    Text("\(q.code.isEmpty ? "" : q.code + "/")\(e.lbl)")
+                        .font(Font.system(size: 9, weight: .bold)).lineLimit(1).minimumScaleFactor(0.5)
+                        .frame(maxWidth: .infinity)
+                        .background(Color(hex: q.color)).foregroundColor(Color.textOn(q.color)).cornerRadius(3)
+                }
+            }
+            if es.count > shown.count { Text("+\(es.count - shown.count)").font(Font.system(size: 9, weight: .bold)).foregroundColor(.secondary) }
+            if red { Text(label).font(Font.system(size: 9, weight: .bold)).foregroundColor(Color(hex: "#E03C3C")).lineLimit(2).minimumScaleFactor(0.6) }
+            Spacer(minLength: 0)
+        }
+        .frame(maxWidth: .infinity, minHeight: 66)
+        .padding(2)
+        .background(red ? Color(hex: "#E03C3C").opacity(0.12) : (weekend ? Color.gray.opacity(0.12) : Color.gray.opacity(0.05)))
+        .cornerRadius(6)
     }
 
     func days(of ym: String) -> [String] {

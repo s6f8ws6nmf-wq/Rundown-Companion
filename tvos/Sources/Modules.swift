@@ -74,6 +74,13 @@ struct PreTab: View {
 
 struct CastTab: View {
     @EnvironmentObject var lib: LibStore
+    /// PDF z priečinka CASTING, ktorých názov zodpovedá názvu prezentácie
+    func castingFor(_ d: DocInfo) -> [DavItem] {
+        let fold = { (s: String) in s.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil) }
+        let key = fold(d.title.components(separatedBy: " – ")[0].components(separatedBy: " - ")[0]).trimmingCharacters(in: .whitespaces)
+        if key.isEmpty { return [] }
+        return lib.castingPDFs.filter { fold($0.name).contains(key) }
+    }
     var body: some View {
         NavigationStack {
             List {
@@ -82,7 +89,7 @@ struct CastTab: View {
                     let pres = lib.docs("pres")
                     if pres.isEmpty && lib.castingPDFs.isEmpty { Empty(text: "V tejto knižnici nie je prezentácia.") }
                     ForEach(lib.castingPDFs) { f in NavigationLink(f.name.replacingOccurrences(of: ".pdf", with: "")) { PDFReader(dav: lib.dav, file: f) } }
-                    ForEach(pres) { d in NavigationLink(d.title) { DocPDFs(dav: lib.dav, doc: d) } }
+                    ForEach(pres) { d in NavigationLink(d.title) { AutoPDF(dav: lib.dav, doc: d, prefer: "pres", extra: castingFor(d)) { NoPDF(what: "Prezentácia") } } }
                 }
                 Section("Postavy") {
                     let scen = lib.docs("scen")
@@ -104,7 +111,7 @@ struct ScenTab: View {
                 Section("Scenáre") {
                     let scen = lib.docs("scen")
                     if scen.isEmpty { Empty(text: "V tejto knižnici nie je scenár.") }
-                    ForEach(scen) { d in NavigationLink(d.title) { ScenarioLoader(dav: lib.dav, doc: d) } }
+                    ForEach(scen) { d in NavigationLink(d.title) { AutoPDF(dav: lib.dav, doc: d, prefer: "scen", extra: []) { ScenarioLoader(dav: lib.dav, doc: d) } } }
                 }
             }
             .navigationTitle("Scenár")
@@ -121,7 +128,7 @@ struct ProdTab: View {
                 Section("Dispozície") {
                     let dispo = lib.docs("dispo")
                     if dispo.isEmpty { Empty(text: "V tejto knižnici nie je dispozícia.") }
-                    ForEach(dispo) { d in NavigationLink(d.title) { DocPDFs(dav: lib.dav, doc: d) } }
+                    ForEach(dispo) { d in NavigationLink(d.title) { AutoPDF(dav: lib.dav, doc: d, prefer: "dispo", extra: []) { NoPDF(what: "Dispozícia") } } }
                 }
                 Section("Výpisy a produkčné poznámky") {
                     let scen = lib.docs("scen")

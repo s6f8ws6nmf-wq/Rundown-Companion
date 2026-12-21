@@ -4,6 +4,7 @@ struct DavItem: Identifiable, Hashable {
     let name: String
     let isDir: Bool
     let path: String          // cesta od koreňa používateľa, bez úvodného lomítka
+    var modified: Date? = nil // čas poslednej zmeny na serveri
     var id: String { path }
 }
 
@@ -52,7 +53,7 @@ final class Dav {
         if let g = range { r.setValue(g, forHTTPHeaderField: "Range") }
         if method == "PROPFIND" {
             r.setValue("application/xml", forHTTPHeaderField: "Content-Type")
-            r.httpBody = Data("<?xml version=\"1.0\"?><d:propfind xmlns:d=\"DAV:\"><d:prop><d:resourcetype/></d:prop></d:propfind>".utf8)
+            r.httpBody = Data("<?xml version=\"1.0\"?><d:propfind xmlns:d=\"DAV:\"><d:prop><d:resourcetype/><d:getlastmodified/></d:prop></d:propfind>".utf8)
         }
         let (data, resp) = try await URLSession.shared.data(for: r)
         if let h = resp as? HTTPURLResponse, h.statusCode >= 400 { throw DavError.http(h.statusCode) }
@@ -77,7 +78,7 @@ final class Dav {
             while rel.hasSuffix("/") { rel.removeLast() }
             let name = rel.split(separator: "/").last.map(String.init) ?? rel
             if name.isEmpty { continue }
-            out.append(DavItem(name: name.precomposedStringWithCanonicalMapping, isDir: e.isDir, path: rel))
+            out.append(DavItem(name: name.precomposedStringWithCanonicalMapping, isDir: e.isDir, path: rel, modified: e.mod))
         }
         return out
     }
@@ -87,7 +88,8 @@ final class Dav {
 }
 
 private final class PropParser: NSObject, XMLParserDelegate {
-    struct Entry { var href = ""; var isDir = false }
+    struct Entry { var href = ""; var isDir = false; var mod: Date? = nil }
+    static let df: DateFormatter = { let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "EEE, dd MMM yyyy HH:mm:ss zzz"; return f }()
     var entries: [Entry] = []
     private var cur: Entry?
     private var text = ""
@@ -99,6 +101,7 @@ private final class PropParser: NSObject, XMLParserDelegate {
     func parser(_ parser: XMLParser, foundCharacters s: String) { text += s }
     func parser(_ parser: XMLParser, didEndElement name: String, namespaceURI: String?, qualifiedName q: String?) {
         if name == "href" { cur?.href = text.trimmingCharacters(in: .whitespacesAndNewlines) }
+        if name == "getlastmodified" { cur?.mod = PropParser.df.date(from: text.trimmingCharacters(in: .whitespacesAndNewlines)) }
         if name == "response", let c = cur { entries.append(c); cur = nil }
     }
 }
