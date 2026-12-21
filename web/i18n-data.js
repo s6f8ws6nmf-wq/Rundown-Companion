@@ -3,6 +3,7 @@
 (function (root) {
   'use strict';
   const DICT = {
+ "Zrušiť výber – zruší označenie všetkých označených dní": "Clear selection – deselects all selected days",
  "Ťahaním ľubovoľného dňa výroby ju presuniete na iný dátum. Ak má výroba zapnuté „dni držia k sebe“ (záložka Výroby › Zámok), ide celá výroba spolu, inak sa presunie iba ten deň. Dni môžu byť aj cez víkend alebo sviatok (upozornenie ostane). Klik na deň ho zvýrazní zelenou (môžete označiť viac dní), „Spojiť dni“ ich zviaže, aby sa ťahali vždy spolu, a Delete zmaže označené dni. Klik na prázdny deň vytvorí novú výrobu. Zelený riadok = presun je v poriadku, červený = porušuje obmedzenie alebo tím. Alt + ťahanie presunie iba jeden deň.": "Drag any day of a production to move it to another date. If the production has „days stay together“ turned on (Productions tab › Lock), the whole production moves together, otherwise only that day moves. Days can also fall on a weekend or holiday (the warning stays). Click a day to highlight it in green (you can select several), „Link days“ ties them so they are always dragged together, and Delete removes the selected days. Click an empty day to create a new production. Green row = the move is fine, red = it violates a restriction or a team. Alt + drag moves only one day.",
  "Natiahnuť z krajiny…": "Fetch from a country…",
  "Štátne sviatky a školské prázdniny z internetu (OpenHolidays, Nager.Date) pre ľubovoľnú krajinu": "Public holidays and school holidays from the internet (OpenHolidays, Nager.Date) for any country",

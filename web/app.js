@@ -6404,6 +6404,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     const btn = (ic, title, fn, cls) => h('button', { class: cls || '', title, onclick: (e) => { e.stopPropagation(); fn(e); } }, ico(ic));
     const bar = h('div', { class: 'pl-hov' },
       btn('check', planSel.has(key) ? 'Zrušiť označenie dňa' : 'Označiť deň (môžete označiť viac dní)', () => { planSel.has(key) ? planSel.delete(key) : planSel.add(key); redo(); }),
+      ...(planSel.size ? [btn('clear', 'Zrušiť výber – zruší označenie všetkých označených dní', () => { planSel = new Set(); redo(); })] : []),
       btn('link', 'Spojiť označené dni (aj tento) – ťahajú sa spolu', () => {
         const sel = new Set([...planSel, key]); if (sel.size < 2) { toast('Najprv označte aspoň jeden ďalší deň.'); return; }
         const hit = (P.links || []).filter((g) => g.some((k) => sel.has(k))); P.links = (P.links || []).filter((g) => !hit.includes(g)); P.links.push([...new Set([...sel, ...hit.flat()])]);

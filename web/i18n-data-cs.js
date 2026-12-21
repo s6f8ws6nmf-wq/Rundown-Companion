@@ -2,6 +2,7 @@
 (function (root) {
   'use strict';
   const DICT = {
+ "Zrušiť výber – zruší označenie všetkých označených dní": "Zrušit výběr – zruší označení všech označených dnů",
  "Ťahaním ľubovoľného dňa výroby ju presuniete na iný dátum. Ak má výroba zapnuté „dni držia k sebe“ (záložka Výroby › Zámok), ide celá výroba spolu, inak sa presunie iba ten deň. Dni môžu byť aj cez víkend alebo sviatok (upozornenie ostane). Klik na deň ho zvýrazní zelenou (môžete označiť viac dní), „Spojiť dni“ ich zviaže, aby sa ťahali vždy spolu, a Delete zmaže označené dni. Klik na prázdny deň vytvorí novú výrobu. Zelený riadok = presun je v poriadku, červený = porušuje obmedzenie alebo tím. Alt + ťahanie presunie iba jeden deň.": "Tažením libovolného dne výroby ji přesunete na jiné datum. Pokud má výroba zapnuto „dny drží k sobě“ (záložka Výroby › Zámek), jde celá výroba společně, jinak se přesune jen ten den. Dny mohou být i přes víkend nebo svátek (upozornění zůstane). Klik na den ho zvýrazní zeleně (můžete označit více dní), „Spojit dny“ je sváže, aby se táhly vždy společně, a Delete smaže označené dny. Klik na prázdný den vytvoří novou výrobu. Zelený řádek = přesun je v pořádku, červený = porušuje omezení nebo tým. Alt + tažení přesune jen jeden den.",
  "Natiahnuť z krajiny…": "Stáhnout ze země…",
  "Štátne sviatky a školské prázdniny z internetu (OpenHolidays, Nager.Date) pre ľubovoľnú krajinu": "Státní svátky a školní prázdniny z internetu (OpenHolidays, Nager.Date) pro libovolnou zemi",

@@ -2,6 +2,7 @@
 (function (root) {
   'use strict';
   const DICT = {
+ "Zrušiť výber – zruší označenie všetkých označených dní": "Kijelölés törlése – megszünteti az összes kijelölt nap kijelölését",
  "Ťahaním ľubovoľného dňa výroby ju presuniete na iný dátum. Ak má výroba zapnuté „dni držia k sebe“ (záložka Výroby › Zámok), ide celá výroba spolu, inak sa presunie iba ten deň. Dni môžu byť aj cez víkend alebo sviatok (upozornenie ostane). Klik na deň ho zvýrazní zelenou (môžete označiť viac dní), „Spojiť dni“ ich zviaže, aby sa ťahali vždy spolu, a Delete zmaže označené dni. Klik na prázdny deň vytvorí novú výrobu. Zelený riadok = presun je v poriadku, červený = porušuje obmedzenie alebo tím. Alt + ťahanie presunie iba jeden deň.": "A gyártás bármely napját elhúzva áthelyezheti másik dátumra. Ha be van kapcsolva a „a napok együtt maradnak” (Gyártások fül › Zár), az egész gyártás együtt mozog, különben csak az a nap. A napok hétvégére vagy ünnepnapra is eshetnek (a figyelmeztetés megmarad). A napra kattintva zölddel kiemelheti (többet is), a „Napok összekapcsolása” összeköti őket, hogy mindig együtt mozogjanak, a Delete pedig törli a kijelölt napokat. Üres napra kattintva új gyártás jön létre. Zöld sor = az áthelyezés rendben van, piros = korlátozást vagy csapatot sért. Alt + húzás csak egy napot mozgat.",
  "Natiahnuť z krajiny…": "Letöltés országból…",
  "Štátne sviatky a školské prázdniny z internetu (OpenHolidays, Nager.Date) pre ľubovoľnú krajinu": "Állami ünnepek és iskolai szünetek az internetről (OpenHolidays, Nager.Date) bármely országra",
