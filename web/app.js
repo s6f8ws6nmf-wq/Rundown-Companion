@@ -400,6 +400,7 @@
     drawMods(); renderSide(); if (view === 'projects') renderMain(); return true;
   }
   // prepínač knižníc (relácií) – vľavo od modulov, oddelený; knižnica určuje, v čom sa pracuje
+  let rowPrio = (() => { try { const v = JSON.parse(localStorage.getItem('rd.rowPrio') || '[]'); return Array.isArray(v) ? v.filter((k) => ['pres', 'scen', 'dispo'].includes(k)) : []; } catch (_) { return []; } })();
   let projView = (() => { try { return localStorage.getItem('rd.projView') || 'all'; } catch (_) { return 'all'; } })();
   const setProjView = (k) => { projView = k; try { localStorage.setItem('rd.projView', k); } catch (_) {} if (view === 'projects') renderMain(); else go('projects'); renderSide(); };
   let libMetas = {};
@@ -7398,7 +7399,9 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
         const P = items.filter(sections[0][2]), S = items.filter(sections[1][2]), D = items.filter(sections[2][2]), G = items.filter((x) => x.kind === 'log');
         const sP = modOn('cast'), sD = modOn('prod'), sG = modOn('log');
         const cell = (list, k, jl, jr, logs) => h('div', { class: 'pr-cell k-' + k + (jl ? ' jl' : '') + (jr ? ' jr' : '') }, list.length ? list.map((it) => cardOf(it, lib, arc, logs)) : h('div', { class: 'pr-none' }, '—'));
-        const hd = (k, t, n, mk) => h('div', { class: 'proj-sec' }, h('h4', {}, kindIc(k), t, h('small', {}, String(n))), !arc && mk ? h('button', { class: 'ib', title: 'Nový', onclick: mk }, ico('plus')) : null);
+        const hd = (k, t, n, mk) => h('div', { class: 'proj-sec' }, h('h4', {}, kindIc(k), t, h('small', {}, String(n))),
+          h('span', { class: 'proj-sec-b' }, h('button', { class: 'ib prio' + (rowPrio.includes(k) ? ' on' : ''), title: rowPrio.includes(k) ? 'Riadky s týmto druhom sú hore (zapnuté) – kliknutím vypnete' : 'Zoradiť riadky: najprv tie, ktoré majú tento druh dokumentu', onclick: () => { rowPrio = rowPrio.includes(k) ? rowPrio.filter((x) => x !== k) : [...rowPrio, k]; try { localStorage.setItem('rd.rowPrio', JSON.stringify(rowPrio)); } catch (_) {} drawFiles(); } }, ico('up')),
+            ...(!arc && mk ? [h('button', { class: 'ib', title: 'Nový', onclick: mk }, ico('plus'))] : [])));
         const colsN = 1 + (sP ? 1 : 0) + (sD ? 1 : 0), rst = `--cols:repeat(${colsN},minmax(0,1fr));width:${colsN > 3 ? colsN * 100 / 3 + '%' : '100%'};min-width:${colsN * 300}px`;
         const head = h('div', { class: 'pr-row pr-head', style: rst }, sP ? hd('pres', 'PREZENTÁCIE', P.length, sections[0][3]) : null, hd('scen', 'SCENÁRE', S.length, sections[1][3]), sD ? hd('dispo', 'DISPOZÍCIE', D.length, sections[2][3]) : null);
         const relink = async (it, sc) => { try { await Host.setLink({ path: it.path, link: sc ? { id: sc.id, title: sc.title || sc.name } : null }); toast(sc ? `„${it.title || it.name}“ je prepojené so scenárom „${sc.title || sc.name}“.` : 'Prepojenie zrušené.'); } catch (e) { toast(e.message); } load(); };
@@ -7410,14 +7413,20 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
           row.addEventListener('drop', (e) => { row.classList.remove('drop-on'); if (!draggable(dragIt) || !Host.setLink) return; e.preventDefault(); e.stopPropagation(); const it = dragIt; dragIt = null; if ((it.link || '') === (sc ? sc.id : '')) return; relink(it, sc); });
           return row;
         };
-        const rows = h('div', { class: 'pr-rows' }, head), used = new Set();
+        const rows = h('div', { class: 'pr-rows' }, head), used = new Set(), defs = [];
         for (const sc of S) {
           const lp = P.filter((x) => x.link === sc.id), ld = D.filter((x) => x.link === sc.id), lg = G.filter((x) => x.link === sc.id);
           [...lp, ...ld, ...lg].forEach((x) => used.add(x));
-          rows.append(dropRow(h('div', { class: 'pr-row' + (lp.length || ld.length || lg.length ? ' linked' : ''), style: rst }, sP ? cell(lp, 'pres', false, lp.length > 0) : null, cell([sc], 'scen', sP && lp.length > 0, sD && ld.length > 0, sG ? lg : null), sD ? cell(ld, 'dispo', ld.length > 0, false) : null), sc));
+          defs.push({ has: { pres: lp.length > 0, scen: true, dispo: ld.length > 0 }, work: !![sc, ...lp, ...ld, ...lg].some((x) => x.work),
+            mk: () => dropRow(h('div', { class: 'pr-row' + (lp.length || ld.length || lg.length ? ' linked' : ''), style: rst }, sP ? cell(lp, 'pres', false, lp.length > 0) : null, cell([sc], 'scen', sP && lp.length > 0, sD && ld.length > 0, sG ? lg : null), sD ? cell(ld, 'dispo', ld.length > 0, false) : null), sc) });
         }
         for (const x of items.filter((y) => !used.has(y) && ((y.kind === 'pres' && sP) || (y.kind === 'dispo' && sD) || (y.kind === 'log' && sG))))
-          rows.append(dropRow(h('div', { class: 'pr-row solo', style: rst }, sP ? cell(x.kind === 'pres' ? [x] : [], 'pres') : null, cell(x.kind === 'log' ? [x] : [], 'scen'), sD ? cell(x.kind === 'dispo' ? [x] : [], 'dispo') : null), null));
+          defs.push({ has: { pres: x.kind === 'pres', scen: x.kind === 'log', dispo: x.kind === 'dispo' }, work: !!x.work,
+            mk: () => dropRow(h('div', { class: 'pr-row solo', style: rst }, sP ? cell(x.kind === 'pres' ? [x] : [], 'pres') : null, cell(x.kind === 'log' ? [x] : [], 'scen'), sD ? cell(x.kind === 'dispo' ? [x] : [], 'dispo') : null), null) });
+        // priorita zobrazenia: riadky, ktoré majú dokument vo vybranom stĺpci, idú hore (v poradí zapnutia); inak najprv WORK
+        const cmp = (x, y) => { for (const k of rowPrio) { const d = (y[0].has[k] ? 1 : 0) - (x[0].has[k] ? 1 : 0); if (d) return d; } return ((y[0].work ? 1 : 0) - (x[0].work ? 1 : 0)) || (x[1] - y[1]); };
+        const order = defs.map((d, i) => [d, i]).sort(cmp).map((x) => x[0]);
+        for (const d of order) rows.append(d.mk());
         if (!arc && Host.setLink) rows.append(dropRow(h('div', { class: 'pr-unlink' }, 'Potiahnite sem prezentáciu, dispozíciu alebo log, aby ste zrušili prepojenie so scenárom'), null));
         return rows;
       };
