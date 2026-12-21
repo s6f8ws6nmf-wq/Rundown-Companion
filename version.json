@@ -1,10 +1,10 @@
 {
-  "version": "1.6.25",
-  "notes": "Playout: nahratie videa na Vimeo alebo do cloudu, malé okno pri predtáčaní a dotáčaní, lišta písania ukazuje zapnuté formáty.",
+  "version": "1.6.26",
+  "notes": "Predtáčanie a dotáčanie: čiarkovaná zátvorka spája hlavné a malé okno, tenký pruh na celú šírku, preklady nových textov.",
   "ios": {
-    "version": "1.6.25",
-    "build": 243,
+    "version": "1.6.26",
+    "build": 244,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Playout: nahratie videa na Vimeo alebo do cloudu, malé okno pri predtáčaní a dotáčaní, lišta písania ukazuje zapnuté formáty."
+    "notes": "Predtáčanie a dotáčanie: čiarkovaná zátvorka spája hlavné a malé okno, tenký pruh na celú šírku, preklady nových textov."
   }
 }

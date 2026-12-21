@@ -3458,7 +3458,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       const ya = ra.top - mr.top + m.scrollTop + Math.min(26, ra.height / 2), yz = rz.top - mr.top + m.scrollTop + rz.height / 2;
       const top = Math.min(ya, yz), hgt = Math.abs(yz - ya); if (hgt < 6) continue;
       const col = getComputedStyle(a).getPropertyValue('--band') || '#2F6BEB';
-      m.append(h('div', { class: 'twin-br', style: `left:${ra.left - mr.left + m.scrollLeft - 20 - (k++ % 3) * 9}px;top:${top}px;height:${hgt}px;border-color:${col}` }));
+      m.append(h('div', { class: 'twin-br', style: `left:${ra.left - mr.left + m.scrollLeft - 40 - (k++ % 3) * 9}px;top:${top}px;height:${hgt}px;--tc:${col}` }, h('i', { class: 'tb-t' }), h('i', { class: 'tb-m' }), h('i', { class: 'tb-b' })));
     }
   }
   addEventListener('resize', () => { try { drawTwins(); } catch (_) {} });
@@ -3747,10 +3747,10 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       const o = RD.twinOf(doc, b), main = o && o.b, bad = main && !RD.twinOk(doc, main, b);
       el.classList.add('twin');
       el.append(h('div', { class: 'twinbar' + (bad ? ' bad' : '') },
-        h('span', { class: 'tw-t' }, (b.color === 'dot' ? 'DOTOČENÉ' : 'PREDTOČENÉ') + (main ? ': ' + (main.title || '…') : ' – hlavné okno sa nenašlo')),
-        main ? h('span', { class: 'tw-w' }, (b.color === 'dot' ? '↑ ' : '↑ ') + (o.d.label || '') + (main.time ? ' · ' + main.time : '')) : null,
+        h('span', { class: 'tw-t' }, b.color === 'dot' ? 'DOTOČENÉ' : 'PREDTOČENÉ'), h('span', { class: 'tw-n' }, main ? (main.title || '<názov>') : '– hlavné okno sa nenašlo'),
+        main ? h('span', { class: 'tw-w' }, (b.color === 'dot' ? '↓ ' : '↑ ') + (o.d.label || '') + (main.time ? ' · ' + main.time : '')) : null,
         bad ? h('span', { class: 'tw-e' }, b.color === 'dot' ? 'musí byť pred hlavným oknom' : 'musí byť za hlavným oknom') : null,
-        ...(main ? [h('button', { onclick: () => go(o.d.id, main.id) }, ico('eye', 'Prejsť na hlavné')), h('button', { onclick: () => twinPlace(main) }, ico('move', 'Zmeniť miesto…'))] : [])));
+        ...(main ? [h('button', { title: 'Prejsť na hlavné okno', onclick: () => go(o.d.id, main.id) }, ico('eye', 'Hlavné')), h('button', { title: 'Zmeniť miesto malého okna', onclick: () => twinPlace(main) }, ico('move', 'Miesto…'))] : [])));
       return el;
     }
     if (b.type === 'split') { el.append(splitEl(d, b)); return el; }
