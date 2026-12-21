@@ -1514,20 +1514,13 @@ body:not(.ios) #saveState{display:none}
 #fmt button.on{background:rgba(255,255,255,.24);box-shadow:inset 0 -2px 0 var(--acc,#6aa7ff)}
 #fmt button.on:hover{background:rgba(255,255,255,.32)}
 
-/* malé okno PREDTÁČANIA / DOTÁČANIA: tenký pruh na celú šírku */
-.blk.band.twin{display:block;padding:0;background:transparent;box-shadow:none;border:0;border-left:0}
-.blk.band.twin .twinbar{display:flex;align-items:center;gap:10px;box-sizing:border-box;width:100%;min-height:30px;padding:3px 14px;background:var(--band);color:#fff;font-weight:800;letter-spacing:.4px;border-radius:3px}
-.blk.band.twin .twinbar .tw-n{font-weight:700}
-.blk.band.twin .twinbar .tw-w{opacity:.8;font-weight:600;letter-spacing:0;font-size:12px}
+/* malé okno PREDTÁČANIA / DOTÁČANIA */
+.blk.band.twin{padding:0;background:transparent;box-shadow:none;border:0}
+.blk.band.twin .twinbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:7px 14px;margin-right:0;background:var(--band);color:#fff;font-weight:800;letter-spacing:.6px;border-radius:6px}
+.blk.band.twin .twinbar .tw-w{opacity:.85;font-weight:600;letter-spacing:0}
 .blk.band.twin .twinbar .tw-e{background:#fff;color:#b01c1c;border-radius:5px;padding:1px 8px;font-size:12px;letter-spacing:0}
-.blk.band.twin .twinbar button{margin-left:0;background:rgba(255,255,255,.18);color:#fff;border:0;border-radius:6px;padding:1px 8px;font-size:12px;font-weight:600}
-.blk.band.twin .twinbar button:first-of-type{margin-left:auto}
-.blk.band.twin .twinbar button{opacity:0;transition:opacity .12s}
-.blk.band.twin:hover .twinbar button,.blk.band.twin.act .twinbar button{opacity:1}
-/* zátvorka: zhora oblúk, čiarkovaná čiara, dole „L“ k pruhu */
+.blk.band.twin .twinbar button{background:rgba(255,255,255,.18);color:#fff;border:0;border-radius:8px;padding:3px 10px;font-weight:600}
+.blk.band.twin .twinbar button + button{margin-left:0}
+
 #main{position:relative}
-.twin-br{position:absolute;width:38px;pointer-events:none;z-index:2;color:var(--tc,#2F6BEB)}
-.twin-br i{position:absolute;left:0;display:block}
-.twin-br .tb-t{top:0;width:36px;height:38px;border:3px solid currentColor;border-right:0;border-bottom:0;border-radius:16px 0 0 0}
-.twin-br .tb-m{top:38px;bottom:30px;width:3px;background:repeating-linear-gradient(to bottom,currentColor 0 44px,transparent 44px 70px)}
-.twin-br .tb-b{bottom:0;width:36px;height:30px;border:3px solid currentColor;border-right:0;border-top:0;border-radius:0 0 0 4px}
+.twin-br{position:absolute;width:12px;border:3px solid;border-right:0;border-radius:10px 0 0 10px;pointer-events:none;opacity:.9;z-index:2}
