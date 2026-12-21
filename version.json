@@ -1,10 +1,10 @@
 {
-  "version": "1.6.7",
-  "notes": "Kalendár: sviatky a školské prázdniny z ľubovoľnej krajiny (Prázdniny › Natiahnuť z krajiny), sivý text obmedzenia na sviatku, označený deň zelenou, Zrušiť výber v hover menu, aktualizovaný popis presúvania.",
+  "version": "1.6.8",
+  "notes": "Kalendár: tlačidlo + Mesiac za posledným mesiacom na pridanie ďalšieho mesiaca.",
   "ios": {
-    "version": "1.6.7",
-    "build": 225,
+    "version": "1.6.8",
+    "build": 226,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Kalendár: sviatky a školské prázdniny z ľubovoľnej krajiny (Prázdniny › Natiahnuť z krajiny), sivý text obmedzenia na sviatku, označený deň zelenou, Zrušiť výber v hover menu, aktualizovaný popis presúvania."
+    "notes": "Kalendár: tlačidlo + Mesiac za posledným mesiacom na pridanie ďalšieho mesiaca."
   }
 }
