@@ -8741,7 +8741,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       if (planCopy(keys, k === 'x')) e.preventDefault();
     } else if (k === 'v') { e.preventDefault(); planPaste(planHovDate); }
   });
-  $('navHome').addEventListener('click', () => go('projects')); $('navBack').addEventListener('click', () => navStep(-1)); $('navFwd').addEventListener('click', () => navStep(1)); navBtns();
+  $('navHome').addEventListener('click', () => { projView = 'all'; try { localStorage.setItem('rd.projView', 'all'); } catch (_) {} if (view === 'projects') { renderMain(); renderSide(); } else go('projects'); }); $('navBack').addEventListener('click', () => navStep(-1)); $('navFwd').addEventListener('click', () => navStep(1)); navBtns();
   { const sa = $('sbAct'); if (sa) sa.addEventListener('click', () => { if (sa.classList.contains('lnk')) openVersions({ id: doc.id, title: doc.title, mtime: doc.m, current: true }); }); }
   { const ss = $('saveState'); if (ss && window.MutationObserver) new MutationObserver(() => { ss.title = ss.textContent; }).observe(ss, { childList: true, characterData: true, subtree: true }); }   // na užšom okne je vidno iba bodku – text v tooltipe
   $('findIn').addEventListener('input', () => { findQ = $('findIn').value; showFind(); });
