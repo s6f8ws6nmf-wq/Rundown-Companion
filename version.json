@@ -1,10 +1,10 @@
 {
-  "version": "1.6.24",
-  "notes": "Prepis videa v odsekoch s časovými značkami a hľadaním, oprava červeného písma, lišta písania pripnutá hore.",
+  "version": "1.6.25",
+  "notes": "Playout: nahratie videa na Vimeo alebo do cloudu, malé okno pri predtáčaní a dotáčaní, lišta písania ukazuje zapnuté formáty.",
   "ios": {
-    "version": "1.6.24",
-    "build": 242,
+    "version": "1.6.25",
+    "build": 243,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Prepis videa v odsekoch s časovými značkami a hľadaním, oprava červeného písma, lišta písania pripnutá hore."
+    "notes": "Playout: nahratie videa na Vimeo alebo do cloudu, malé okno pri predtáčaní a dotáčaní, lišta písania ukazuje zapnuté formáty."
   }
 }
