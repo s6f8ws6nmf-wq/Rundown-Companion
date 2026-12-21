@@ -1,10 +1,10 @@
 {
-  "version": "1.5.100",
-  "notes": "Kompletný preklad do angličtiny, češtiny, nemčiny, maďarčiny a poľštiny: menu, nastavenia, pomoc, kalendár, sviatky, knižnica a chybové hlášky.",
+  "version": "1.5.101",
+  "notes": "Nová natívna iPhone appka: párovanie QR kódom z Macu (Nastavenia › Súbory a cloud › Spárovať iPhone), čítanie scenárov, prezentácií, dispozícií a harmonogramu; Mac: karta Spárovať iPhone, preklad Diagnostika.",
   "ios": {
-    "version": "1.5.100",
-    "build": 214,
+    "version": "1.5.101",
+    "build": 215,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Kompletný preklad do angličtiny, češtiny, nemčiny, maďarčiny a poľštiny: menu, nastavenia, pomoc, kalendár, sviatky, knižnica a chybové hlášky."
+    "notes": "Nová natívna iPhone appka: párovanie QR kódom z Macu (Nastavenia › Súbory a cloud › Spárovať iPhone), čítanie scenárov, prezentácií, dispozícií a harmonogramu; Mac: karta Spárovať iPhone, preklad Diagnostika."
   }
 }
