@@ -2,6 +2,27 @@
 (function (root) {
   'use strict';
   const DICT = {
+ "Dátum z kalendára": "Datum z kalendáře",
+ "Výroba tohto scenára": "Výroba tohoto scénáře",
+ "Ostatné výroby": "Ostatní výroby",
+ "Výroby v kalendári": "Výroby v kalendáři",
+ "V knižnici nie je kalendár s výrobami a dátumami.": "V knihovně není kalendář s výrobami a daty.",
+ "Vybrať dátum z kalendára (harmonogramu)": "Vybrat datum z kalendáře",
+ "Ako sa voláte?": "Jak se jmenujete?",
+ "Pri každej zmene sa v histórii ukáže, kto ju urobil, a v spodnom riadku uvidíte, kto má práve čo otvorené. Stačí meno – žiadne konto netreba.": "U každé změny se v historii ukáže, kdo ji udělal, a ve spodním řádku uvidíte, kdo má právě co otevřené. Stačí jméno – žádný účet není potřeba.",
+ "napr. Jana Nováková": "např. Jana Nováková",
+ "Meno viete neskôr zmeniť v Nastaveniach › Všeobecné.": "Jméno můžete později změnit v Nastavení › Obecné.",
+ "Pokračovať": "Pokračovat",
+ "Vaše meno": "Vaše jméno",
+ "vaše meno": "vaše jméno",
+ "Meno uložené.": "Jméno uloženo.",
+ "Zobrazuje sa v histórii zmien (Autor) a v spodnom riadku pri kolegoch, ktorí majú otvorený dokument.": "Zobrazuje se v historii změn (Autor) a ve spodním řádku u kolegů, kteří mají otevřený dokument.",
+ "Kto na čom pracuje": "Kdo na čem pracuje",
+ "Kto má práve otvorený dokument a čo naposledy upravil. Údaje sa obnovujú každých pár desiatok sekúnd; v histórii dokumentu (Verzie a zmeny) vidíte pri každej verzii Autora.": "Kdo má právě otevřený dokument a co naposledy upravil. Údaje se obnovují každých pár desítek sekund; v historii dokumentu (Verze a změny) vidíte u každé verze Autora.",
+ "Nikto iný nie je práve pripojený.": "Nikdo další není právě připojen.",
+ "bez otvoreného dokumentu": "bez otevřeného dokumentu",
+ "zatiaľ nič neupravil": "zatím nic neupravil",
+ "Kliknutím uvidíte, kto na čom pracuje": "Kliknutím uvidíte, kdo na čem pracuje",
  "Spárovať iPhone": "Spárovat iPhone",
  "Zobraziť QR kód": "Zobrazit QR kód",
  "Na iPhone otvorte Rundown a naskenujte QR kód. Appka sa prihlási do cloudu a zostane prihlásená, nič nemusíte písať.": "Na iPhonu otevřete Rundown a naskenujte QR kód. Aplikace se přihlásí do cloudu a zůstane přihlášená, nemusíte nic psát.",
@@ -2316,6 +2337,13 @@
  "Pondelok": "Pondělí"
 };
   const RULES = [
+
+ ["^Autor: (.*?)$","Autor: $1"],
+ ["^upravuje: (.*?) \\(práve teraz\\)$","upravuje: $1 (právě teď)"],
+ ["^upravuje: (.*?) \\(pred (\\d+) min\\)$","upravuje: $1 (před $2 min)"],
+ ["^upravuje: (.*?) \\(pred (\\d+) h\\)$","upravuje: $1 (před $2 h)"],
+ ["^upravuje: (.*?)$","upravuje: $1"],
+ ["^(.*?) \\(vy\\)$","$1 (vy)"],
  ["^AI z nastavenia vyššie \\((.*)\\)$", "AI z nastavení výše ($1)"],
  ["^iCloud – priečinok v iCloud Drive, cloud je záloha\\. Záloha \\(zrkadlo\\) – druhá kópia v iCloude alebo v lokálnom priečinku\\.$", "iCloud – složka v iCloud Drive, cloud je záloha. Záloha (zrcadlo) – druhá kopie v iCloudu nebo v lokální složce."],
  ["^iCloud – priečinok v iCloud Drive, cloud je záloha\\. Záloha \\(zrkadlo\\) – druhá kópia v priečinku projektov alebo v lokálnom priečinku\\.$", "iCloud – složka v iCloud Drive, cloud je záloha. Záloha (zrcadlo) – druhá kopie ve složce projektů nebo v lokální složce."],

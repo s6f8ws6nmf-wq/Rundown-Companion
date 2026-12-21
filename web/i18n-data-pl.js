@@ -2,6 +2,27 @@
 (function (root) {
   'use strict';
   const DICT = {
+ "Dátum z kalendára": "Data z kalendarza",
+ "Výroba tohto scenára": "Produkcja tego rundownu",
+ "Ostatné výroby": "Pozostałe produkcje",
+ "Výroby v kalendári": "Produkcje w kalendarzu",
+ "V knižnici nie je kalendár s výrobami a dátumami.": "W bibliotece nie ma kalendarza z produkcjami i datami.",
+ "Vybrať dátum z kalendára (harmonogramu)": "Wybierz datę z kalendarza",
+ "Ako sa voláte?": "Jak masz na imię?",
+ "Pri každej zmene sa v histórii ukáže, kto ju urobil, a v spodnom riadku uvidíte, kto má práve čo otvorené. Stačí meno – žiadne konto netreba.": "Przy każdej zmianie historia pokaże, kto jej dokonał, a dolny pasek – kto ma co otwarte. Wystarczy imię – konto nie jest potrzebne.",
+ "napr. Jana Nováková": "np. Jana Nováková",
+ "Meno viete neskôr zmeniť v Nastaveniach › Všeobecné.": "Imię możesz później zmienić w Ustawienia › Ogólne.",
+ "Pokračovať": "Dalej",
+ "Vaše meno": "Twoje imię",
+ "vaše meno": "twoje imię",
+ "Meno uložené.": "Imię zapisane.",
+ "Zobrazuje sa v histórii zmien (Autor) a v spodnom riadku pri kolegoch, ktorí majú otvorený dokument.": "Wyświetla się w historii zmian (Autor) i na dolnym pasku u współpracowników, którzy mają otwarty dokument.",
+ "Kto na čom pracuje": "Kto nad czym pracuje",
+ "Kto má práve otvorený dokument a čo naposledy upravil. Údaje sa obnovujú každých pár desiatok sekúnd; v histórii dokumentu (Verzie a zmeny) vidíte pri každej verzii Autora.": "Kto ma teraz otwarty dokument i co ostatnio edytował. Dane odświeżają się co kilkadziesiąt sekund; w historii dokumentu (Wersje i zmiany) przy każdej wersji widać Autora.",
+ "Nikto iný nie je práve pripojený.": "Nikt inny nie jest teraz połączony.",
+ "bez otvoreného dokumentu": "brak otwartego dokumentu",
+ "zatiaľ nič neupravil": "jeszcze niczego nie edytował",
+ "Kliknutím uvidíte, kto na čom pracuje": "Kliknij, aby zobaczyć, kto nad czym pracuje",
  "Diagnostika…": "Diagnostyka…",
  "Diagnostika": "Diagnostyka",
  "Spárovať iPhone": "Sparuj iPhone",
@@ -2540,6 +2561,13 @@
  "Pondelok": "Poniedziałek"
 };
   const RULES = [
+
+ ["^Autor: (.*?)$","Autor: $1"],
+ ["^upravuje: (.*?) \\(práve teraz\\)$","edytuje: $1 (przed chwilą)"],
+ ["^upravuje: (.*?) \\(pred (\\d+) min\\)$","edytuje: $1 ($2 min temu)"],
+ ["^upravuje: (.*?) \\(pred (\\d+) h\\)$","edytuje: $1 ($2 godz. temu)"],
+ ["^upravuje: (.*?)$","edytuje: $1"],
+ ["^(.*?) \\(vy\\)$","$1 (Ty)"],
  ["^AI z nastavenia vyššie \\((.*)\\)$", "AI z powyższego ustawienia ($1)"],
  ["^iCloud – priečinok v iCloud Drive, cloud je záloha\\. Záloha \\(zrkadlo\\) – druhá kópia v iCloude alebo v lokálnom priečinku\\.$", "iCloud – folder w iCloud Drive, chmura jest kopią zapasową. Kopia zapasowa (lustro) – druga kopia w iCloud lub w folderze lokalnym."],
  ["^iCloud – priečinok v iCloud Drive, cloud je záloha\\. Záloha \\(zrkadlo\\) – druhá kópia v priečinku projektov alebo v lokálnom priečinku\\.$", "iCloud – folder w iCloud Drive, chmura jest kopią zapasową. Kopia zapasowa (lustro) – druga kopia w folderze projektów lub w folderze lokalnym."],

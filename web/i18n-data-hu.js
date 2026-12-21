@@ -2,6 +2,27 @@
 (function (root) {
   'use strict';
   const DICT = {
+ "Dátum z kalendára": "Dátum a naptárból",
+ "Výroba tohto scenára": "E rundown gyártása",
+ "Ostatné výroby": "További gyártások",
+ "Výroby v kalendári": "Gyártások a naptárban",
+ "V knižnici nie je kalendár s výrobami a dátumami.": "A könyvtárban nincs gyártásokat és dátumokat tartalmazó naptár.",
+ "Vybrať dátum z kalendára (harmonogramu)": "Dátum választása a naptárból",
+ "Ako sa voláte?": "Hogy hívják?",
+ "Pri každej zmene sa v histórii ukáže, kto ju urobil, a v spodnom riadku uvidíte, kto má práve čo otvorené. Stačí meno – žiadne konto netreba.": "Minden változtatásnál az előzményekben látszik, ki végezte, az alsó sorban pedig az, hogy kinek mi van megnyitva. Elég a név – fiók nem kell.",
+ "napr. Jana Nováková": "pl. Nováková Jana",
+ "Meno viete neskôr zmeniť v Nastaveniach › Všeobecné.": "A nevet később módosíthatja a Beállítások › Általános menüpontban.",
+ "Pokračovať": "Tovább",
+ "Vaše meno": "Az Ön neve",
+ "vaše meno": "az Ön neve",
+ "Meno uložené.": "Név mentve.",
+ "Zobrazuje sa v histórii zmien (Autor) a v spodnom riadku pri kolegoch, ktorí majú otvorený dokument.": "Megjelenik a változások előzményeiben (Szerző) és az alsó sorban azoknál a kollégáknál, akiknél meg van nyitva egy dokumentum.",
+ "Kto na čom pracuje": "Ki min dolgozik",
+ "Kto má práve otvorený dokument a čo naposledy upravil. Údaje sa obnovujú každých pár desiatok sekúnd; v histórii dokumentu (Verzie a zmeny) vidíte pri každej verzii Autora.": "Kinek van éppen megnyitva dokumentum, és mit szerkesztett utoljára. Az adatok néhány tíz másodpercenként frissülnek; a dokumentum előzményeiben (Verziók és változások) minden verziónál látja a Szerzőt.",
+ "Nikto iný nie je práve pripojený.": "Rajta kívül most senki nincs csatlakozva.",
+ "bez otvoreného dokumentu": "nincs megnyitott dokumentum",
+ "zatiaľ nič neupravil": "még nem szerkesztett semmit",
+ "Kliknutím uvidíte, kto na čom pracuje": "Kattintson, hogy lássa, ki min dolgozik",
  "Diagnostika…": "Diagnosztika…",
  "Diagnostika": "Diagnosztika",
  "Spárovať iPhone": "iPhone párosítása",
@@ -2472,6 +2493,13 @@
  "Pondelok": "Hétfő"
 };
   const RULES = [
+
+ ["^Autor: (.*?)$","Szerző: $1"],
+ ["^upravuje: (.*?) \\(práve teraz\\)$","szerkeszti: $1 (most)"],
+ ["^upravuje: (.*?) \\(pred (\\d+) min\\)$","szerkeszti: $1 ($2 perce)"],
+ ["^upravuje: (.*?) \\(pred (\\d+) h\\)$","szerkeszti: $1 ($2 órája)"],
+ ["^upravuje: (.*?)$","szerkeszti: $1"],
+ ["^(.*?) \\(vy\\)$","$1 (Ön)"],
  ["^AI z nastavenia vyššie \\((.*)\\)$", "MI a fenti beállításból ($1)"],
  ["^iCloud – priečinok v iCloud Drive, cloud je záloha\\. Záloha \\(zrkadlo\\) – druhá kópia v iCloude alebo v lokálnom priečinku\\.$", "iCloud – mappa az iCloud Drive-ban, a felhő a mentés. Mentés (tükör) – második másolat az iCloudban vagy helyi mappában."],
  ["^iCloud – priečinok v iCloud Drive, cloud je záloha\\. Záloha \\(zrkadlo\\) – druhá kópia v priečinku projektov alebo v lokálnom priečinku\\.$", "iCloud – mappa az iCloud Drive-ban, a felhő a mentés. Mentés (tükör) – második másolat a projektmappában vagy helyi mappában."],
