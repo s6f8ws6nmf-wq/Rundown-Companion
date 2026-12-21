@@ -2,6 +2,9 @@
 (function (root) {
   'use strict';
   const DICT = {
+ "Obmedzenia – alergie, nedostupnosť, diéta…": "Einschränkungen – Allergien, Nichtverfügbarkeit, Diät…",
+ "Zatiaľ žiadni účinkujúci – každá postava s menom sa sem uloží sama.": "Noch keine Mitwirkenden – jede Figur mit Namen wird hier automatisch gespeichert.",
+ "Obmedzenia: ": "Einschränkungen: ",
  "Importovať": "Importieren",
  "Načítať harmonogram z PDF alebo Excelu (.xlsx)": "Zeitplan aus PDF oder Excel (.xlsx) laden",
  "Čítam harmonogram z Excelu…": "Zeitplan wird aus Excel gelesen…",

@@ -2,6 +2,9 @@
 (function (root) {
   'use strict';
   const DICT = {
+ "Obmedzenia – alergie, nedostupnosť, diéta…": "Korlátozások – allergia, elérhetetlenség, diéta…",
+ "Zatiaľ žiadni účinkujúci – každá postava s menom sa sem uloží sama.": "Még nincs szereplő – minden névvel rendelkező szereplő automatikusan ide mentődik.",
+ "Obmedzenia: ": "Korlátozások: ",
  "Importovať": "Importálás",
  "Načítať harmonogram z PDF alebo Excelu (.xlsx)": "Ütemterv betöltése PDF-ből vagy Excelből (.xlsx)",
  "Čítam harmonogram z Excelu…": "Ütemterv olvasása Excelből…",

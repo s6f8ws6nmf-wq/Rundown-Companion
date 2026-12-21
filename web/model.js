@@ -254,7 +254,7 @@
     if (x.place) p.place = { title: (S(x.place.title, 120) || '').replace(/^KDE SME$/i, '') || 'DOPLŇUJÚCE INFORMÁCIE', text: S(x.place.text), photos: arr(x.place.photos).map(normMedia).filter(Boolean) };
     p.people = arr(x.people).filter((q) => q && typeof q === 'object').map((q) => ({ id: S(q.id) || rid('p'), name: S(q.name, 80), age: S(String(q.age == null ? '' : q.age), 10),
       role: S(q.role, 120), phone: S(q.phone, 60), email: S(q.email, 160), desc: S(q.desc), story: S(q.story, 400), hear: S(q.hear), photo: typeof q.photo === 'string' ? q.photo : '', absent: !!q.absent,
-      host: !!q.host, hideOv: !!q.hideOv, minor: !!q.minor, map: normMapObj(q.map), videos: arr(q.videos).map(normMedia).filter(Boolean).map((v) => Object.assign(v, { kind: 'video' })) }));
+      limits: S(q.limits, 300), host: !!q.host, hideOv: !!q.hideOv, minor: !!q.minor, map: normMapObj(q.map), videos: arr(q.videos).map(normMedia).filter(Boolean).map((v) => Object.assign(v, { kind: 'video' })) }));
     if (x.dispo) p.dispo = normDispo(x.dispo);
     if (x.plan && typeof x.plan === 'object') p.plan = typeof RDPlan !== 'undefined' && RDPlan.norm ? RDPlan.norm(x.plan) : x.plan;      // harmonogram výroby (kind 'plan')
     p.props = arr(x.props).filter((r) => r && typeof r === 'object').map((r) => ({ id: S(r.id, 64) || rid('k'), name: S(r.name, 300), qty: S(String(r.qty == null ? '' : r.qty), 20),

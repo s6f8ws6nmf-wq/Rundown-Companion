@@ -2735,7 +2735,7 @@
   }).filter(Boolean).join('\n\n') : '');
   // celý koncept ako čistý text: názov poľa a pod ním odrážky (všetky polia, aj Nápady na scény)
   const conceptPlain = () => conceptText().replace(/^## /gm, '').trim();
-  const castingText = () => doc.people.filter((q) => q.name).map((q) => `- ${q.name}${q.age ? ', ' + q.age : ''}${q.role ? ' – ' + q.role : ''}${q.host ? ' (moderátor)' : ''}${q.minor ? ' (vedľajšia)' : ''}${q.absent ? ' – NEÚČINKUJE' : ''}${q.desc ? '\n  ' + RD.htmlToText(q.desc).replace(/\n+/g, ' ') : ''}${q.story ? '\n  Príbeh: ' + RD.htmlToText(q.story).replace(/\n+/g, ' ') : ''}`).join('\n');
+  const castingText = () => doc.people.filter((q) => q.name).map((q) => `- ${q.name}${q.age ? ', ' + q.age : ''}${q.role ? ' – ' + q.role : ''}${q.host ? ' (moderátor)' : ''}${q.minor ? ' (vedľajšia)' : ''}${q.absent ? ' – NEÚČINKUJE' : ''}${q.desc ? '\n  ' + RD.htmlToText(q.desc).replace(/\n+/g, ' ') : ''}${q.limits ? '\n  Obmedzenia: ' + q.limits : ''}${q.story ? '\n  Príbeh: ' + RD.htmlToText(q.story).replace(/\n+/g, ' ') : ''}`).join('\n');
   // older scenarios of the same show as a reference (outline only – keeps the tokens down)
   async function aiRefs(max, each) {
     let list = []; try { list = await archiveList(); } catch (_) { return ''; }
@@ -4376,7 +4376,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     }, 800);
   }
   const dirList = (k) => { const out = [...dir.lib[k]]; for (const x of dir.all[k]) if (!out.some((y) => y.id === x.id)) out.push(x); return out.map((x) => Object.assign({}, x, { keep: dir.all[k].some((y) => y.id === x.id) })); };
-  const dirClean = (k, it) => k === 'people' ? { id: it.id, name: it.name || '', age: it.age || '', role: it.role || '', desc: it.desc || '', story: it.story || '', hear: it.hear || '', phone: it.phone || '', email: it.email || '', src: it.host ? '' : it.src || dirSrcOf(it.id) || doc.title || '', photo: it.photo || '', videos: (it.videos || []).map((v) => ({ id: v.id, kind: 'video', url: v.url, title: v.title || '' })), host: !!it.host, autoNew: it.host ? it.autoNew !== false : undefined, minor: !!it.minor, m: Date.now() } : k === 'crew' ? { id: it.id, role: it.role || '', name: it.name || '', phone: it.phone || '', email: it.email || '', m: Date.now() } : { id: it.id, name: it.name || '', addr: it.addr || '', m: Date.now() };
+  const dirClean = (k, it) => k === 'people' ? { id: it.id, name: it.name || '', age: it.age || '', role: it.role || '', desc: it.desc || '', story: it.story || '', limits: it.limits || '', hear: it.hear || '', phone: it.phone || '', email: it.email || '', src: it.host ? '' : it.src || dirSrcOf(it.id) || doc.title || '', photo: it.photo || '', videos: (it.videos || []).map((v) => ({ id: v.id, kind: 'video', url: v.url, title: v.title || '' })), host: !!it.host, autoNew: it.host ? it.autoNew !== false : undefined, minor: !!it.minor, m: Date.now() } : k === 'crew' ? { id: it.id, role: it.role || '', name: it.name || '', phone: it.phone || '', email: it.email || '', m: Date.now() } : { id: it.id, name: it.name || '', addr: it.addr || '', m: Date.now() };
   // where a character comes from (podnik / epizóda = title of the scenario it was saved from)
   const dirSrcOf = (id) => { for (const L of [dir.lib && dir.lib.people, dir.all && dir.all.people]) { const x = (L || []).find((y) => y.id === id); if (x && x.src) return x.src; } return ''; };
   // store an edited item into the library directory (and into „zapamätať“ when it is there)
@@ -4968,7 +4968,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
           h('label', { class: 'chk keep', title: 'Ponúknuť aj v ďalších knižniciach a projektoch' }, h('input', { type: 'checkbox', checked: it.keep, onchange: (e) => { dirKeep('people', it, e.target.checked); it.keep = e.target.checked; } }), ' zapamätať'),
           h('button', { class: 'ib', title: 'Odstrániť z adresára (v scenároch ostáva)', onclick: () => { dirDrop('people', it.id); draw(); } }, ico('x'))));
       });
-      const EMPTY = ['Zatiaľ žiadny moderátor – pridajte ho tlačidlom vpravo.', 'Zatiaľ žiadne vedľajšie postavy.', 'Zatiaľ žiadni účinkujúci – v časti Postavy zaškrtnite „Zapamätať do adresára postáv“.'];
+      const EMPTY = ['Zatiaľ žiadny moderátor – pridajte ho tlačidlom vpravo.', 'Zatiaľ žiadne vedľajšie postavy.', 'Zatiaľ žiadni účinkujúci – každá postava s menom sa sem uloží sama.'];
       const MK = [() => ({ id: RD.rid('q'), name: '', role: 'moderátor', age: '', photo: '', videos: [], host: true, autoNew: true }), () => ({ id: RD.rid('q'), name: '', role: '', age: '', photo: '', videos: [], minor: true }), () => ({ id: RD.rid('q'), name: '', role: '', age: '', photo: '', videos: [] })];
       const LB = ['Nový moderátor', 'Nová vedľajšia postava', 'Nový účinkujúci'];
       boxes.forEach((bx, t) => { if (!bx.childNodes.length) bx.append(h('p', { class: 'note-s' }, EMPTY[t])); body.append(h('div', { class: 'card', 'data-k': 'people', 'data-t': String(t) }, h('div', { class: 'dbar' }, h('h3', {}, ico(['user', 'list', 'photo'][t]), TYP[t]), addNew('people', MK[t], LB[t])), bx)); });
@@ -5325,7 +5325,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
   const inPplDir = (q) => dirList('people').some((x) => x.id === q.id);
   const pplDirT = {};
   function pplDirSoon(q) {
-    const auto = q.host && q.name && q.name !== 'MODERÁTOR';   // moderátor sa po vyplnení mena do adresára pridá sám
+    const auto = !!(q.name && q.name !== 'MODERÁTOR');   // každá postava s menom sa do adresára pridá sama
     if (!auto && (!dir.show || !inPplDir(q))) return;
     clearTimeout(pplDirT[q.id]);
     pplDirT[q.id] = setTimeout(async () => { await dirLoad(); if (auto || inPplDir(q)) dirPut('people', q); }, 800);
@@ -5529,12 +5529,11 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
           h('input', { value: q.role, placeholder: 'rola – majiteľka, kuchár…', oninput: (e) => { q.role = e.target.value; ch(); } }),
           h('div', { class: 'cnt2' }, h('input', { type: 'tel', value: q.phone || '', placeholder: 'telefón', oninput: (e) => { q.phone = e.target.value; ch(); } }), h('input', { type: 'email', value: q.email || '', placeholder: 'e-mail', oninput: (e) => { q.email = e.target.value; ch(); } })),
           rt(q.desc, (v) => { q.desc = v; ch(); }, 'Kto to je, príbeh, POZOR…'),
+          h('input', { value: q.limits || '', placeholder: 'Obmedzenia – alergie, nedostupnosť, diéta…', oninput: (e) => { q.limits = e.target.value; ch(); } }),
           h('input', { value: q.story, placeholder: 'Poznámka', style: 'color:#B01C1C;font-weight:bold', oninput: (e) => { q.story = e.target.value; ch(); } }),
           h('div', { class: 'hear' }, h('div', { class: 'lab' }, 'Potrebujeme počuť'),
             rt(q.hear || '<ul><li><br></li></ul>', (v) => { q.hear = v; ch(); }, 'otázky – odrážky')),
           vids, mapRow,
-          h('label', { class: 'chk', title: 'Moderátor sa zapamätá aj s fotkou a objaví sa v každom novom scenári tejto relácie' }, h('input', { type: 'checkbox', checked: q.host, onchange: (e) => { q.host = e.target.checked; commit(doc); saveHosts(q.host ? q.id : undefined); renderMain(); toast(q.host ? `${q.name || 'Moderátor'} sa objaví v každom novom scenári relácie ${doc.show}.` : 'Už sa nebude pridávať do nových scenárov.'); } }), 'Automaticky v každom novom scenári'),
-          pplDirChk(q),
           h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: q.absent, onchange: (e) => { q.absent = e.target.checked; commit(doc); renderMain(); } }), 'NEÚČINKUJE')
         ]),
           h('div', { style: 'display:flex;gap:4px' },
@@ -5556,7 +5555,6 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
         h('input', { class: 'n', value: q.name, placeholder: 'NÁZOV / MENO', oninput: (e) => { q.name = e.target.value; commit(doc); pplDirSoon(q); } }),
         h('div', { class: 'cnt2' }, h('input', { type: 'tel', value: q.phone || '', placeholder: 'telefón', oninput: (e) => { q.phone = e.target.value; commit(doc, { side: false }); pplDirSoon(q); } }), h('input', { type: 'email', value: q.email || '', placeholder: 'e-mail', oninput: (e) => { q.email = e.target.value; commit(doc, { side: false }); pplDirSoon(q); } })),
         rt(q.desc, (v) => { q.desc = v; commit(doc, { side: false }); pplDirSoon(q); }, 'popis – kto to je, kedy príde…'),
-        pplDirChk(q, true),
         h('button', { class: 'ib', title: 'Posunúť vyššie', onclick: () => movePerson(q, -1) }, ico('up')), h('button', { class: 'ib', title: 'Posunúť nižšie', onclick: () => movePerson(q, 1) }, ico('down')),
         h('button', { title: 'Presunúť medzi hlavné postavy (s fotkou)', onclick: () => { q.minor = false; commit(doc); renderMain(); toast(`${q.name || 'Postava'} je medzi hlavnými postavami.`); } }, 'Hlavná'),
         h('button', { class: 'ib dng', title: 'Vymazať', onclick: () => { const c = doc.people.splice(i, 1)[0]; (doc.gone = doc.gone || {})[c.id] = Date.now(); commit(doc); renderMain(); toast(`Vymazaná postava ${c.name}`, { label: 'Vrátiť', fn: () => { delete doc.gone[c.id]; doc.people.splice(i, 0, c); commit(doc); renderMain(); } }); } }, ico('trash'))));
