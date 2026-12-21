@@ -2,6 +2,8 @@
 (function (root) {
   'use strict';
   const DICT = {
+ "Uploadnúť obrázok": "Nahrát obrázek",
+ "Pridať obrázok z cloudu": "Přidat obrázek z cloudu",
  "Vlastný cloud odmietol prihlásenie (401). Prihláste sa znova.": "Vlastní cloud odmítl přihlášení (401). Přihlaste se znovu.",
  "Jediné usporiadanie: 01 LIBRARY/<knižnica>/<scenár>/ a archív 01 LIBRARY/<knižnica>/ARCHIVE/<scenár>/. Scenár ostane v knižnici, v ktorej ho vidíte; archivovaný ostane archivovaný. Duplicity sa zlúčia do najnovšej kópie (nič sa nestratí), staré kópie idú do Koša. Zálohy .bak sa presunú do skrytého priečinka 00 SYSTEM/.zalohy, prázdne priečinky sa odstránia. Vlastný cloud a iCloud sa zosynchronizujú samé. Zdieľané knižnice od kolegov sa nemenia.": "Jediné uspořádání: 01 LIBRARY/<knihovna>/<scénář>/ a archiv 01 LIBRARY/<knihovna>/ARCHIVE/<scénář>/. Scénář zůstane v knihovně, ve které ho vidíte; archivovaný zůstane archivovaný. Duplicity se sloučí do nejnovější kopie (nic se neztratí), staré kopie jdou do Koše. Zálohy .bak se přesunou do skryté složky 00 SYSTEM/.zalohy, prázdné složky se odstraní. Vlastní cloud a iCloud se zsynchronizují samy. Sdílené knihovny od kolegů se nemění.",
  "Vlastný cloud odmietol prihlásenie – skontrolujte meno a heslo (pri dvojstupňovom overení použite heslo aplikácie).": "Vlastní cloud odmítl přihlášení – zkontrolujte jméno a heslo (při dvoufázovém ověření použijte heslo aplikace).",

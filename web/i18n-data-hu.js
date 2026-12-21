@@ -2,6 +2,8 @@
 (function (root) {
   'use strict';
   const DICT = {
+ "Uploadnúť obrázok": "Kép feltöltése",
+ "Pridať obrázok z cloudu": "Kép hozzáadása a felhőből",
  "Vlastný cloud odmietol prihlásenie (401). Prihláste sa znova.": "A felhő elutasította a bejelentkezést (401). Jelentkezzen be újra.",
  "Zapnuté – Vlastný cloud je hlavné úložisko (karta Úložisko knižníc hore).": "Bekapcsolva – a felhő a fő tárhely (a fenti „Könyvtárak tárhelye“ kártya).",
  "Hlavné: iCloud Drive (priečinok Rundown Companion). Záloha: Vlastný cloud – appka sama synchronizuje každú minútu a po uložení.": "Fő: iCloud Drive (Rundown Companion mappa). Mentés: felhő – az alkalmazás maga szinkronizál percenként és mentés után.",

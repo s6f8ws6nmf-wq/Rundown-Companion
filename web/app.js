@@ -4007,8 +4007,8 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
   function photoBtns(d, b) {
     const add = (list) => { b.media.push(...list); commit(b); rerender(d, b); };
     return h('span', { class: 'mbtns', style: 'margin:0;display:contents' },
-      h('button', { title: 'Fotku môžete aj pretiahnuť na scénu alebo vložiť ⌘V', onclick: () => pickPhotos(add, `${d.label}_${b.title}`) }, ico('photo', 'Fotka')),
-      h('button', { title: 'Vybrať fotky a odkazy z cloudu', onclick: () => openNextcloud({ name: `${d.label}_${b.title}`, onPhotos: add, onLinks: add }) }, ico('cloud', 'Vlastný cloud')),
+      h('button', { title: 'Fotku môžete aj pretiahnuť na scénu alebo vložiť ⌘V', onclick: () => pickPhotos(add, `${d.label}_${b.title}`) }, ico('photo', 'Uploadnúť obrázok')),
+      h('button', { title: 'Vybrať fotky a odkazy z cloudu', onclick: () => openNextcloud({ name: `${d.label}_${b.title}`, onPhotos: add, onLinks: add }) }, ico('cloud', 'Pridať obrázok z cloudu')),
       h('button', { title: 'Vybrať bod na mape – mapka sa zobrazí v scéne pri kamerách a postavách', onclick: () => mapPicker(b.map, (m) => { if (m) b.map = m; else delete b.map; commit(b); rerender(d, b); }) }, ico('pin', 'Mapa')),
       h('button', { title: 'Pridať fotky a odkazy zo snímky castingovej prezentácie (recenzie, menu, mapa, fotky…)', onclick: () => pickPresMedia(add) }, ico('list', 'Z prezentácie')));
   }

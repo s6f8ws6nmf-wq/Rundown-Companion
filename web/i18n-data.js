@@ -3,6 +3,8 @@
 (function (root) {
   'use strict';
   const DICT = {
+ "Uploadnúť obrázok": "Upload image",
+ "Pridať obrázok z cloudu": "Add image from cloud",
  "Vlastný cloud odmietol prihlásenie (401). Prihláste sa znova.": "The cloud refused the login (401). Log in again.",
  "Zapnuté – Vlastný cloud je hlavné úložisko (karta Úložisko knižníc hore).": "On – Own cloud is the main storage (the Library storage card above).",
  "Hlavné: iCloud Drive (priečinok Rundown Companion). Záloha: Vlastný cloud – appka sama synchronizuje každú minútu a po uložení.": "Main: iCloud Drive (the Rundown Companion folder). Backup: Own cloud – the app synchronizes by itself every minute and after saving.",

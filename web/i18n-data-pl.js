@@ -2,6 +2,8 @@
 (function (root) {
   'use strict';
   const DICT = {
+ "Uploadnúť obrázok": "Prześlij obraz",
+ "Pridať obrázok z cloudu": "Dodaj obraz z chmury",
  "Vlastný cloud odmietol prihlásenie (401). Prihláste sa znova.": "Chmura odrzuciła logowanie (401). Zaloguj się ponownie.",
  "Zapnuté – Vlastný cloud je hlavné úložisko (karta Úložisko knižníc hore).": "Włączone – chmura jest głównym miejscem przechowywania (karta Miejsce przechowywania bibliotek powyżej).",
  "Hlavné: iCloud Drive (priečinok Rundown Companion). Záloha: Vlastný cloud – appka sama synchronizuje každú minútu a po uložení.": "Główne: iCloud Drive (folder Rundown Companion). Kopia zapasowa: chmura – aplikacja synchronizuje sama co minutę i po zapisie.",
