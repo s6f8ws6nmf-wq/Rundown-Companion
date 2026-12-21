@@ -2,7 +2,7 @@
 (function (root) {
   'use strict';
   const DICT = {
- "Uploadnúť obrázok": "Kép feltöltése",
+ "Pridať obrázok": "Kép feltöltése",
  "Nahrať video…": "Videó feltöltése…",
  "Nahrá video na Vimeo alebo do vlastného cloudu a vloží odkaz": "Feltölti a videót a Vimeóra vagy a saját felhőbe, és beszúrja a hivatkozást",
  "Pridať obrázok z cloudu": "Kép hozzáadása a felhőből",

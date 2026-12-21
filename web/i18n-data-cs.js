@@ -2,7 +2,7 @@
 (function (root) {
   'use strict';
   const DICT = {
- "Uploadnúť obrázok": "Nahrát obrázek",
+ "Pridať obrázok": "Nahrát obrázek",
  "Nahrať video…": "Nahrát video…",
  "Nahrá video na Vimeo alebo do vlastného cloudu a vloží odkaz": "Nahraje video na Vimeo nebo do vlastního cloudu a vloží odkaz",
  "Pridať obrázok z cloudu": "Přidat obrázek z cloudu",

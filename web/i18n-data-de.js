@@ -2,7 +2,7 @@
 (function (root) {
   'use strict';
   const DICT = {
- "Uploadnúť obrázok": "Bild hochladen",
+ "Pridať obrázok": "Bild hochladen",
  "Nahrať video…": "Video hochladen…",
  "Nahrá video na Vimeo alebo do vlastného cloudu a vloží odkaz": "Lädt das Video zu Vimeo oder in Ihre eigene Cloud hoch und fügt den Link ein",
  "Pridať obrázok z cloudu": "Bild aus der Cloud hinzufügen",
