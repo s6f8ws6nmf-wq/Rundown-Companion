@@ -2,6 +2,7 @@
 (function (root) {
   'use strict';
   const DICT = {
+ "Dátum dňa (prázdne = nadväzuje na predošlý deň)": "Data dnia (puste = następuje po poprzednim dniu)",
  "Knižnice": "Biblioteki",
  "Knižnice (relácie)": "Biblioteki (programy)",
  "Výrobné dni": "Dni produkcji",

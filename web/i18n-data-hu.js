@@ -2,6 +2,7 @@
 (function (root) {
   'use strict';
   const DICT = {
+ "Dátum dňa (prázdne = nadväzuje na predošlý deň)": "A nap dátuma (üres = az előző napot követi)",
  "Knižnice": "Könyvtárak",
  "Knižnice (relácie)": "Könyvtárak (műsorok)",
  "Výrobné dni": "Gyártási napok",
