@@ -21,8 +21,8 @@ function rdCastingText(p) {
 function rdTransText(p, max, per) {
   var out = [], n = 0;
   p.people.forEach(function (q) { (q.videos || []).forEach(function (v) {
-    if (!v.tr) return; var t = v.tr.slice(0, per); if (n + t.length > max) return; n += t.length;
-    out.push('### ' + q.name + (v.title ? ' – ' + v.title : '') + '\n' + t + (v.tr.length > per ? ' […]' : ''));
+    if (!v.tr) return; var tr0 = String(v.tr).replace(/^\[\d+:\d{2}(?::\d{2})?\]\s*/gm, ''); var t = tr0.slice(0, per); if (n + t.length > max) return; n += t.length;
+    out.push('### ' + q.name + (v.title ? ' – ' + v.title : '') + '\n' + t + (tr0.length > per ? ' […]' : ''));
   }); });
   return out.length ? '\n\nPREPISY VIDEÍ POSTÁV (čo postavy hovoria):\n' + out.join('\n\n') : '';
 }

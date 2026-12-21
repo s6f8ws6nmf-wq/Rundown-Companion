@@ -2994,10 +2994,12 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     if (r.status >= 400) throw new Error('Video sa nepodarilo stiahnuť (HTTP ' + r.status + ').');
     const bin = atob(r.base64), bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
     if (st) st('Groq prepisuje zvuk… (môže to trvať minútu)');
-    const mp = window.RDTr.multipart({ model: 'whisper-large-v3-turbo', response_format: 'text' }, 'file', 'video.mp4', bytes, 'video/mp4');
+    const mp = window.RDTr.multipart({ model: 'whisper-large-v3-turbo', response_format: 'verbose_json' }, 'file', 'video.mp4', bytes, 'video/mp4');
     const g = await Host.http({ url: 'https://api.groq.com/openai/v1/audio/transcriptions', method: 'POST', headers: { Authorization: 'Bearer ' + key, 'Content-Type': mp.type }, base64: mp.base64 });
     if (g.status !== 200) { let m = ''; try { m = JSON.parse(g.text).error.message; } catch (_) {} throw new Error(`Groq prepis zlyhal (${g.status})${m ? ': ' + m : ''}`); }
-    return String(g.text || '').trim();
+    let jj = null; try { jj = JSON.parse(g.text); } catch (_) {}
+    if (jj && Array.isArray(jj.segments) && jj.segments.length) return window.RDTr.segToText(jj.segments);
+    return String((jj && jj.text) || g.text || '').trim();
   }
   async function trDesc(v, id) {
     try { const j = await vimeoGet(`https://api.vimeo.com/videos/${id}?fields=description`); const d = String(j.description || '').trim(); if (d) v.dsc = d.slice(0, 4000); } catch (_) {}
@@ -3036,20 +3038,54 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
   function trBtn(q, v, redraw) {
     return h('div', { class: 'mbtns', style: 'margin:0 0 8px 30px' }, h('button', { title: v.tr ? 'Prepis videa (z titulkov SRT)' : 'Načíta titulky z Vimeo, alebo ich prepíše Groq; môžete nahrať aj vlastný SRT', onclick: () => openTranscript(q, v, redraw) }, ico('list', 'Prepis videa' + (v.tr ? '' : ' – načítať'))));
   }
+  // prepis ako odseky s časovou značkou (kliknutie na značku otvorí video v tom čase) + hľadanie kľúčových slov so zvýraznením a prechodom medzi zhodami
+  function trViewer(v) {
+    const fold = (t) => { let o = ''; for (let k = 0; k < t.length; k++) o += ((t[k].normalize('NFD')[0] || t[k]).toLowerCase()[0]) || t[k]; return o; };
+    const ps = window.RDTr.parts(v.tr), vid = window.RDTr.vimeoId(v.url);
+    const q = h('input', { type: 'search', placeholder: 'Hľadať v prepise…', style: 'flex:1;min-width:140px', 'aria-label': 'Hľadať v prepise' });
+    const cnt = h('span', { class: 'note-s', style: 'min-width:92px;text-align:right' }, '');
+    const only = h('input', { type: 'checkbox' });
+    const list = h('div', { class: 'tr-list' });
+    let marks = [], cur = -1;
+    const go = (d) => { if (!marks.length) return; if (marks[cur]) marks[cur].classList.remove('cur'); cur = (cur + d + marks.length) % marks.length; marks[cur].classList.add('cur'); marks[cur].scrollIntoView({ block: 'center' }); cnt.textContent = `${cur + 1} / ${marks.length}`; };
+    const draw = () => {
+      const w = fold(q.value.trim()); list.innerHTML = ''; marks = []; cur = -1;
+      for (const p of ps) {
+        const ft = w ? fold(p.text) : '', hit = w && ft.includes(w);
+        if (w && only.checked && !hit) continue;
+        const txt = h('span', { class: 'tr-t' });
+        if (hit) { let at = 0, ix; while ((ix = ft.indexOf(w, at)) >= 0) { if (ix > at) txt.append(p.text.slice(at, ix)); const m = h('mark', {}, p.text.slice(ix, ix + w.length)); marks.push(m); txt.append(m); at = ix + w.length; } txt.append(p.text.slice(at)); }
+        else txt.append(p.text);
+        list.append(h('div', { class: 'tr-p' + (hit ? ' hit' : '') },
+          p.tc ? h('a', { class: 'tr-tc', 'data-tc': p.tc, title: vid ? 'Otvoriť video v tomto čase' : '', href: '#', onclick: (e) => { e.preventDefault(); if (vid) Host.openUrl({ url: `https://vimeo.com/${vid}#t=${window.RDTr.tcSec(p.tc)}s` }); } }) : h('span', { class: 'tr-tc' }, ''), txt));
+      }
+      cnt.textContent = !w ? '' : marks.length ? `1 / ${marks.length}` : 'nič sa nenašlo';
+      if (marks.length) go(1);
+    };
+    q.addEventListener('input', draw); only.addEventListener('change', draw);
+    q.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); go(e.shiftKey ? -1 : 1); } });
+    draw();
+    const noTc = !ps.some((p) => p.tc);
+    return [h('div', { style: 'display:flex;gap:8px;align-items:center;margin:0 0 8px;flex-wrap:wrap' }, q, h('button', { class: 'ib', title: 'Predošlá zhoda', onclick: () => go(-1) }, ico('up')), h('button', { class: 'ib', title: 'Ďalšia zhoda (Enter)', onclick: () => go(1) }, ico('down')), cnt, h('label', { class: 'chk' }, only, ' iba odseky so zhodou')),
+      ...(noTc ? [h('p', { class: 'note-s' }, 'Tento prepis je uložený bez časových značiek. Kliknite na „Prepísať znova“ a načíta sa s nimi.')] : []), list];
+  }
   async function openTranscript(q, v, redraw) {
     const body = h('div', {}), title = `Prepis videa – ${q.name || 'postava'}${v.title ? ' – ' + v.title : ''}`;
+    let withTc = false;
+    const trOut = () => (withTc ? v.tr : window.RDTr.stripTc(v.tr));      // značky sú samostatný stĺpec – kopíruje sa čistý text, kým si ich nezapnete
     dialog(title, body, true);
     const show = () => {
       body.innerHTML = '';
-      const words = v.tr ? v.tr.split(/\s+/).length : 0;
+      const words = v.tr ? window.RDTr.stripTc(v.tr).split(/\s+/).length : 0;
       const sf = h('input', { type: 'file', accept: '.srt,.vtt,.txt', hidden: true, onchange: () => { const f = sf.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => { const t = window.RDTr.srtToText(String(r.result)); if (!t) { toast('Súbor je prázdny.'); return; } v.tr = t; redraw(); show(); toast('Prepis je uložený pri videu.'); }; r.readAsText(f); sf.value = ''; } });
       body.append(sf);
       if (!v.tr) { body.append(h('p', { class: 'note-s' }, 'Video zatiaľ nemá prepis.'), h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: load }, ico('refresh', 'Načítať prepis')), h('button', { onclick: () => sf.click() }, ico('import', 'Nahrať SRT')))); icons(body); return; }
       body.append(h('p', { class: 'note-s' }, `${words} slov. Prepis je uložený pri videu postavy a číta ho aj AI pri tvorbe scenára.`), ...(v.dsc ? [h('div', { style: 'white-space:pre-wrap;margin:0 0 10px;padding:10px 12px;background:var(--bg2,#f3f4f6);border-radius:8px;user-select:text' }, h('b', {}, 'Popis videa: '), v.dsc)] : []),
-        h('div', { style: 'max-height:56vh;overflow:auto;white-space:pre-wrap;line-height:1.5;padding:12px 14px;border:1px solid var(--line,#ddd);border-radius:8px;user-select:text' }, v.tr),
+        ...trViewer(v),
         h('div', { class: 'btns' },
-          h('button', { onclick: async () => { await Host.copy({ text: v.tr }); toast('Prepis je skopírovaný.'); } }, ico('copy', 'Kopírovať')),
-          h('button', { onclick: async () => { try { await Host.exportFile({ name: `Prepis_${(q.name || 'postava').replace(/[^\p{L}\p{N}]+/gu, '_')}_${(v.title || 'video').replace(/[^\p{L}\p{N}]+/gu, '_')}.txt`, text: v.tr }); } catch (e) { toast('Uloženie zlyhalo: ' + e.message); } } }, ico('export', 'Uložiť ako TXT')),
+          h('label', { class: 'chk', title: 'Časové značky sa do kopírovaného textu a súboru TXT dostanú iba keď je toto zapnuté' }, h('input', { type: 'checkbox', onchange: (e) => { withTc = e.target.checked; } }), ' s časovými značkami'),
+          h('button', { onclick: async () => { await Host.copy({ text: trOut() }); toast('Prepis je skopírovaný' + (withTc ? ' (s časovými značkami).' : '.')); } }, ico('copy', 'Kopírovať')),
+          h('button', { onclick: async () => { try { await Host.exportFile({ name: `Prepis_${(q.name || 'postava').replace(/[^\p{L}\p{N}]+/gu, '_')}_${(v.title || 'video').replace(/[^\p{L}\p{N}]+/gu, '_')}.txt`, text: trOut() }); } catch (e) { toast('Uloženie zlyhalo: ' + e.message); } } }, ico('export', 'Uložiť ako TXT')),
           h('button', { onclick: () => sf.click() }, ico('import', 'Nahrať SRT')),
           h('button', { onclick: load }, ico('refresh', 'Prepísať znova')),
           h('button', { onclick: closeDialog }, 'Zavrieť')));
@@ -3141,7 +3177,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     const out = []; let n = 0;
     for (const { q, v } of vidsOf()) {
       if (!v.tr) continue;
-      const t = v.tr.slice(0, per); if (n + t.length > max) break; n += t.length;
+      const t = window.RDTr.stripTc(v.tr).slice(0, per); if (n + t.length > max) break; n += t.length;
       out.push(`### ${q.name}${v.title ? ' – ' + v.title : ''}\n${t}${v.tr.length > per ? ' […]' : ''}`);
     }
     return out.length ? `\n\nPREPISY VIDEÍ POSTÁV (čo postavy hovoria):\n${out.join('\n\n')}` : '';

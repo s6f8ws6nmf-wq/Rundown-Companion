@@ -1502,3 +1502,11 @@ body:not(.ios) #saveState{display:none}
 .dup-g{padding:6px 0;border-bottom:1px solid var(--line)}.dup-g:last-child{border-bottom:0}.dup-f{color:#7a8190;margin-left:12px;font-size:12.5px}
 
 #fmt button.is-red .redA{color:#e5e7eb}
+
+.tr-list{max-height:52vh;overflow:auto;border:1px solid var(--line,#ddd);border-radius:8px;padding:6px 4px;user-select:text}
+.tr-p{display:flex;gap:12px;padding:7px 10px;line-height:1.5;border-radius:6px}.tr-p+.tr-p{border-top:1px solid color-mix(in srgb,var(--line,#ddd) 60%,transparent)}
+.tr-p.hit{background:color-mix(in srgb,var(--acc,#3B4D6B) 8%,transparent)}
+.tr-tc{flex:none;min-width:56px;font:600 12px/1.9 ui-monospace,SFMono-Regular,Menlo,monospace;color:#7a8190;text-decoration:none}a.tr-tc:hover{text-decoration:underline;color:var(--acc,#3B4D6B)}
+.tr-t{flex:1}.tr-t mark{background:#fde68a;color:#111;border-radius:3px;padding:0 1px}.tr-t mark.cur{background:#f59e0b;outline:2px solid #f59e0b}
+.tr-tc{user-select:none;-webkit-user-select:none}
+.tr-tc::before{content:attr(data-tc)}
