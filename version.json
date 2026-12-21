@@ -1,9 +1,9 @@
 {
-  "version": "1.6.18",
-  "notes": "AI: scenár priamo v aplikácii cez Claude (Haiku/Sonnet), prepisy videí postáv, modul AI so zadaním pre knižnicu, archív, odhad ceny.",
+  "version": "1.6.19",
+  "notes": "Claude kľúč iba na scenáre (voliteľne), spotreba a odhad ceny v dolnej lište, úprava iba otvoreného scenára, skilly pre AI, automatický prepis a popis videa z Vimea.",
   "ios": {
-    "version": "1.6.16",
-    "build": 236,
+    "version": "1.6.19",
+    "build": 237,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
     "notes": "Bez zmien v iPhone appke (nová verzia kvôli Mac a Windows)."
   }
