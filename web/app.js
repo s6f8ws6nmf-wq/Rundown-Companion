@@ -344,6 +344,14 @@
   function placeFmt() {
     const f = $('fmt'); if (!fmtEl || f.hidden) return;
     const r = fmtEl.getBoundingClientRect(), top0 = $('top').getBoundingClientRect().bottom + 6;
+    const blk = innerWidth > 760 ? fmtEl.closest('.blk') : null;
+    if (blk) {      // lišta písania je pripnutá hore v bloku, vľavo od lišty scény (nie je s ňou spojená); pri dlhom bloku ostáva dole pod hornou lištou
+      const br = blk.getBoundingClientRect(), tl = blk.querySelector('.tools'), tr = tl && tl.offsetParent ? tl.getBoundingClientRect() : null;
+      const right = (tr ? tr.left : br.right - 10) - 8;
+      f.style.top = Math.max(top0, Math.min(br.top - 15, br.bottom - f.offsetHeight - 6)) + 'px';
+      f.style.left = Math.max(6, right - f.offsetWidth) + 'px';
+      return;
+    }
     const y = Math.min(r.bottom - f.offsetHeight / 2, innerHeight - f.offsetHeight - 8);
     f.style.top = Math.max(top0, y) + 'px';
     f.style.left = Math.max(6, Math.min(r.right - f.offsetWidth - 10, innerWidth - f.offsetWidth - 6)) + 'px';
