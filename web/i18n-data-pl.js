@@ -3,6 +3,8 @@
   'use strict';
   const DICT = {
  "Uploadnúť obrázok": "Prześlij obraz",
+ "Nahrať video…": "Prześlij wideo…",
+ "Nahrá video na Vimeo alebo do vlastného cloudu a vloží odkaz": "Przesyła wideo do Vimeo lub własnej chmury i wstawia link",
  "Pridať obrázok z cloudu": "Dodaj obraz z chmury",
  "Vlastný cloud odmietol prihlásenie (401). Prihláste sa znova.": "Chmura odrzuciła logowanie (401). Zaloguj się ponownie.",
  "Zapnuté – Vlastný cloud je hlavné úložisko (karta Úložisko knižníc hore).": "Włączone – chmura jest głównym miejscem przechowywania (karta Miejsce przechowywania bibliotek powyżej).",

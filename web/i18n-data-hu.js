@@ -3,6 +3,8 @@
   'use strict';
   const DICT = {
  "Uploadnúť obrázok": "Kép feltöltése",
+ "Nahrať video…": "Videó feltöltése…",
+ "Nahrá video na Vimeo alebo do vlastného cloudu a vloží odkaz": "Feltölti a videót a Vimeóra vagy a saját felhőbe, és beszúrja a hivatkozást",
  "Pridať obrázok z cloudu": "Kép hozzáadása a felhőből",
  "Vlastný cloud odmietol prihlásenie (401). Prihláste sa znova.": "A felhő elutasította a bejelentkezést (401). Jelentkezzen be újra.",
  "Zapnuté – Vlastný cloud je hlavné úložisko (karta Úložisko knižníc hore).": "Bekapcsolva – a felhő a fő tárhely (a fenti „Könyvtárak tárhelye“ kártya).",

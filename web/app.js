@@ -3774,6 +3774,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
         h('div', { class: 'mbtns' },
           Host.pickFile ? h('button', { onclick: async () => { const f = await Host.pickFile({ title: 'Súbor na playout' }); if (f) setSrc(f); } }, ico('folder', 'Súbor…')) : null,
           h('button', { onclick: () => openNextcloud({ name: `${d.label}_${b.title}`, onLinks: (l) => setSrc(l[0].url), pickOne: true }) }, ico('cloud', 'Vlastný cloud')),
+          h('button', { title: 'Nahrá video na Vimeo alebo do vlastného cloudu a vloží odkaz', onclick: () => openVideoUpload((l) => { if (l && l[0]) setSrc(l[0].url); }, 'playout_' + (b.title || d.label || '')) }, ico('up', 'Nahrať video…')),
           b.tmz.source ? h('button', { onclick: () => Host.openUrl({ url: b.tmz.source }) }, ico('open', 'Otvoriť')) : null)));
       ed.append(h('div', { class: 'row' }, h('div', { class: 'lab' }, 'Dĺžka'), h('input', { value: b.tmz.dur, placeholder: '0:45', style: 'width:90px', oninput: (e) => { b.tmz.dur = e.target.value; commit(b, { side: false }); } })));
     }
