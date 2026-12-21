@@ -1,10 +1,10 @@
 {
-  "version": "1.6.26",
-  "notes": "Predtáčanie a dotáčanie: čiarkovaná zátvorka spája hlavné a malé okno, tenký pruh na celú šírku, preklady nových textov.",
+  "version": "1.6.27",
+  "notes": "Predtáčanie a dotáčanie: malé okno a zátvorka vo vzhľade z návrhu (plná čiara, pruh s tlačidlami).",
   "ios": {
-    "version": "1.6.26",
-    "build": 244,
+    "version": "1.6.27",
+    "build": 245,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Predtáčanie a dotáčanie: čiarkovaná zátvorka spája hlavné a malé okno, tenký pruh na celú šírku, preklady nových textov."
+    "notes": "Predtáčanie a dotáčanie: malé okno a zátvorka vo vzhľade z návrhu (plná čiara, pruh s tlačidlami)."
   }
 }
