@@ -1,10 +1,10 @@
 {
-  "version": "1.6.16",
-  "notes": "Adresár postáv: telefón, e-mail a obmedzenia v druhom riadku, ikona koša namiesto krížika.",
+  "version": "1.6.17",
+  "notes": "iOS a tvOS: kalendár ako na Macu (mesačná mriežka); scenáre, dispozície a prezentácie sa otvoria rovno ako PDF.",
   "ios": {
     "version": "1.6.16",
-    "build": 234,
+    "build": 235,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Adresár postáv: telefón, e-mail a obmedzenia v druhom riadku, ikona koša namiesto krížika."
+    "notes": "iOS a tvOS: kalendár ako na Macu (mesačná mriežka); scenáre, dispozície a prezentácie sa otvoria rovno ako PDF."
   }
 }
