@@ -3112,13 +3112,23 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     const cmodel = claude ? h('select', {}, CLAUDE_MODELS.map(([v, n]) => h('option', { value: v, selected: v === (A.model || AI_PROV.claude.model) }, n))) : null;
     const vids = vidsOf(), have = vids.filter((x) => x.v.tr).length;
     const status = h('p', { class: 'note-s' }, vids.length ? `Videá postáv: ${vids.length}, s prepisom: ${have}. Chýbajúce prepisy sa pri generovaní načítajú samy (Vimeo titulky, inak Groq).` : 'Postavy nemajú videá – prepisy sa nepoužijú.');
-    const run = h('div', {}), est = h('div', {});
+    const run = h('div', {}), est = h('div', {}), editEst = h('p', { class: 'note-s' });
+    // úprava iba tohto scenára: AI číta iba otvorený scenár (nie archív ani podklady), pravidlá formátu a voliteľne Mustru
+    const EK = 'rd.aiEdit.' + doc.id;
+    const editQ = h('textarea', { rows: 4, placeholder: 'Čo má AI v tomto scenári zmeniť? Napr. „Skráť deň 2 a pridaj konfrontáciu v kuchyni“, „Prepíš texty scén v štýle Mustry“, „Oprav kontinuitu postáv“…', style: 'width:100%' }, localStorage.getItem(EK) || '');
+    editQ.addEventListener('input', () => { try { localStorage.setItem(EK, editQ.value); } catch (_) {} });
+    const editMu = h('input', { type: 'checkbox', checked: true });
+    const editEstimate = () => { const n = RD.toText(doc, { logs: true }).length + editQ.value.length + 3000, mid = cmodel ? cmodel.value : (A.model || AI_PROV.claude.model), c0 = claude ? aiCost(mid, Math.round(n / 2.6), Math.round(Math.min(n, 40000) / 2.6)) : null; editEst.textContent = c0 != null ? `Odhad ceny jednej úpravy: ≈ ${money(c0)} (číta sa iba tento scenár).` : 'Číta sa iba tento scenár.'; if (c0 != null) { aiEst = { id: doc.id, usd: c0 }; statusDraw(); } };
     page.append(h('div', { class: 'card cbar' }, h('div', { class: 'cbar-t' }, h('h3', {}, `AI – scenár pre knižnicu „${aiLib}“`), h('p', { class: 'note-s' }, 'Zadanie platí pre celú knižnicu. AI prečíta zvolené zdroje a vygeneruje scenár priamo do tohto dokumentu (Cmd+Z ho vráti).'))),
       h('div', { class: 'card' }, h('h3', {}, 'Zadanie pre AI'), task,
         h('div', { class: 'btns' }, h('button', { onclick: () => { task.value = AI_DEFAULT_TASK; AIS.task = AI_DEFAULT_TASK; aiSave(); } }, 'Vrátiť predvolené'))),
       h('div', { class: 'card' }, h('h3', {}, 'Čo má AI prečítať'),
         chk('mustra', 'Mustra – základný vzor výroby knižnice'), chk('concept', 'Koncept'), chk('people', 'Postavy (casting)'), chk('pres', 'Prezentácia (prepojená v Koncepte)'), chk('trans', 'Prepisy videí postáv'),
         chk('arch', 'Archív scenárov'), h('div', { style: 'margin-left:26px;display:flex;gap:8px;flex-wrap:wrap;align-items:center' }, archFrom, archN, cnt, nref), libsBox, status),
+      h('div', { class: 'card' }, h('h3', {}, 'Úprava tohto scenára'),
+        h('p', { class: 'note-s' }, 'AI prečíta iba tento scenár (bez archívu, konceptu a prepisov), upraví ho podľa vášho zadania a pravidiel formátu a vloží späť (Cmd+Z vráti). Použije model z karty Vygenerovať.'),
+        editQ, h('label', { class: 'chk' }, editMu, ' Pridať Mustru knižnice ako vzor štýlu'), editEst,
+        hasKey ? h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: () => editThis() }, ico('edit', 'Upraviť tento scenár'))) : null),
       h('div', { class: 'card' }, h('h3', {}, 'Vygenerovať'),
         h('p', { class: 'note-s' }, `${AI_PROV[prov].name}${claude ? '' : ' (' + (A.model || AI_PROV[prov].model) + ')'} – kľúč a poskytovateľ sú v Nastaveniach › AI.`),
         cmodel ? h('div', { class: 'grid2' }, h('label', {}, 'Model'), cmodel) : null, est,
@@ -3140,6 +3150,23 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       } catch (e) { est.innerHTML = ''; est.append(h('p', { class: 'err' }, e.message)); }
     };
     if (hasKey && claude) { setTimeout(() => estimate(), 60); cmodel.addEventListener('change', () => estimate()); }
+    const editThis = async () => {
+      const q = editQ.value.trim(); if (!q) { toast('Napíšte, čo má AI upraviť.'); return; }
+      if (!doc.days.some((d) => d.blocks.length)) { toast('Scenár je prázdny – použite Vygenerovať.'); return; }
+      run.innerHTML = ''; const pr = progress('AI upravuje scenár…'); pr.set(null, null); run.append(pr.el);
+      try {
+        const mu = editMu.checked ? await aiMustraText() : '';
+        const user = `${window.RDAI.CLAUDE_RULES}\n\nÚLOHA: Uprav IBA tento scenár podľa zadania. Zachovaj všetko, čo zadanie nemení (dni, bloky, časy, postavy, názvy). Vráť CELÝ upravený scenár vo formáte RUNDOWN COMPANION.\n\nZADANIE NA ÚPRAVU:\n${q}${mu}\n\nAKTUÁLNY SCENÁR:\n${RD.toText(doc, { logs: true })}`;
+        const text = await aiCall('Si scenárista reality TV. Odpovedáš IBA textom vo formáte RUNDOWN COMPANION, bez úvodu a bez vysvetlenia.', user, Object.assign({ scen: true }, cmodel ? { model: cmodel.value } : {}));
+        const last = text.replace(/^```[a-z]*\n?|```\s*$/g, '').trim();
+        let r = null; try { r = RD.fromText(last, JSON.parse(JSON.stringify(doc))); } catch (_) {}
+        if (!r || !r.days) { run.innerHTML = ''; run.append(h('p', { class: 'err' }, 'Odpoveď AI nie je vo formáte scenára.'), h('pre', { class: 'ai-raw' }, last.slice(0, 3000))); return; }
+        snapshot(); doc = r.project; commit(doc); go('all');
+        const u = aiLastUsage, cost = u ? aiCost(u.model, u.inp, u.out) : null;
+        toast(`Scenár je upravený.${cost != null ? ' Cena ≈ ' + money(cost) + '.' : ''}`, { label: 'Vrátiť', fn: undo });
+      } catch (e) { run.innerHTML = ''; run.append(h('p', { class: 'err' }, e.message), h('div', { class: 'btns' }, h('button', { onclick: editThis }, 'Skúsiť znova'))); }
+    };
+    editEstimate(); editQ.addEventListener('input', editEstimate); if (cmodel) cmodel.addEventListener('change', editEstimate);
     const generate = async () => {
       if (doc.days.some((d) => d.blocks.length) && !confirm('Scenár už má obsah – nahradí sa vygenerovaným (Cmd+Z ho vráti). Pokračovať?')) return;
       run.innerHTML = ''; const pr = progress('Pripravujem podklady…'); pr.set(null, null); run.append(pr.el);
