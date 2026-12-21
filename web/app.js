@@ -2876,7 +2876,8 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     icons($('dlgBody'));
   }
   // providers: Gemini (Google), Groq, any OpenAI-compatible API; key and model in Settings › AI
-  const AI_PROV = { gemini: { name: 'Google Gemini', model: 'gemini-flash-latest' }, groq: { name: 'Groq', model: 'llama-3.3-70b-versatile' }, openai: { name: 'OpenAI / iné kompatibilné API', model: 'gpt-4.1-mini', url: 'https://api.openai.com/v1/chat/completions' } };
+  const CLAUDE_MODELS = [['claude-sonnet-5-5', 'Claude Sonnet – kvalitnejší'], ['claude-haiku-5-5', 'Claude Haiku – rýchly a lacný']];
+  const AI_PROV = { claude: { name: 'Claude (Anthropic)', model: 'claude-sonnet-5-5' }, gemini: { name: 'Google Gemini', model: 'gemini-flash-latest' }, groq: { name: 'Groq', model: 'llama-3.3-70b-versatile' }, openai: { name: 'OpenAI / iné kompatibilné API', model: 'gpt-4.1-mini', url: 'https://api.openai.com/v1/chat/completions' } };
   // opt.groq = výslovne Groq (preklady prezentácie a recenzií), nech sa nepoužije Gemini
   // AI na preklady (Nastavenia › AI › Preklady): 'groq' (predvolené) | 'gemini' | 'ai' = AI z nastavení
   const transOpt = () => ({ via: (prefs.trans && prefs.trans.provider) || 'groq' });
@@ -2885,9 +2886,18 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     let A = prefs.ai || {};
     if (opt && opt.via === 'groq') return aiCall(system, user, { groq: true });
     if (opt && opt.via === 'gemini') A = (A.provider === 'gemini' && A.key) ? A : { provider: 'gemini', key: GEMINI_KEY, model: '' };      // preklady výslovne cez Gemini
-    const prov = A.provider || 'gemini', key = A.key || (prov === 'groq' ? prefs.groqKey : ''), model = A.model || AI_PROV[prov].model;
+    const prov = A.provider || 'gemini', key = A.key || (prov === 'groq' ? prefs.groqKey : ''), model = (opt && opt.model) || A.model || AI_PROV[prov].model;
     if (!key) throw new Error('Chýba API kľúč – zadajte ho v Nastaveniach › AI.');
     if (prov === 'groq') return window.RDAI.groqText(key, model, system, user, { max: 8000 });
+    if (prov === 'claude') {
+      const r = await Host.http({ url: 'https://api.anthropic.com/v1/messages', method: 'POST', headers: { 'Content-Type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01' },
+        body: JSON.stringify({ model, max_tokens: 16000, temperature: 0.6, system, messages: [{ role: 'user', content: user }] }) });
+      let j = null; try { j = JSON.parse(r.text); } catch (_) {}
+      if (r.status !== 200) throw new Error(`Claude chyba ${r.status}${j && j.error ? ': ' + j.error.message : ''}${r.status === 401 ? ' (skontrolujte API kľúč v Nastaveniach › AI)' : ''}`);
+      const t = j && (j.content || []).filter((c) => c.type === 'text').map((c) => c.text).join('');
+      if (!t) throw new Error('Claude nevrátil text' + (j && j.stop_reason ? ` (${j.stop_reason})` : '') + '.');
+      return t;
+    }
     if (prov === 'gemini') {
       const r = await Host.http({ url: `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`, method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: [{ role: 'user', parts: [{ text: user }] }], generationConfig: { temperature: 0.6, maxOutputTokens: 60000 } }) });
@@ -2924,16 +2934,18 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     if (!hasKey) { body.append(h('p', {}, 'Najprv vyberte AI a zadajte jej API kľúč v Nastaveniach › AI (napr. Google Gemini).'), h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: () => { closeDialog(); openSettings('ai'); } }, 'Otvoriť nastavenia AI'))); return; }
     const extra = h('textarea', { placeholder: 'Pokyny navyše (nepovinné) – napr. „Deň 2 viac o kampani, menej scén v kuchyni“', style: 'min-height:60px;font:inherit;width:100%' });
     const nref = h('select', {}, [0, 1, 2, 3, 5].map((n) => h('option', { value: String(n), selected: n === (prov === 'groq' ? 1 : 3) }, n ? `${n} posledné scenáre relácie` : 'bez vzorov')));
-    body.append(h('p', { class: 'note-s' }, `${AI_PROV[prov].name} (${A.model || AI_PROV[prov].model}) dostane koncept, postavy, dni a prehľad starých scenárov ako vzor. Výsledok uvidíte ako náhľad – schválite ho, alebo dáte prerobiť.`),
+    body.append(h('p', { class: 'note-s' }, `${AI_PROV[prov].name} (${prov === 'claude' ? 'Haiku alebo Sonnet' : (A.model || AI_PROV[prov].model)}) dostane koncept, postavy, dni a prehľad starých scenárov ako vzor. Výsledok uvidíte ako náhľad – schválite ho, alebo dáte prerobiť.`),
       h('div', { class: 'grid2' }, h('label', {}, 'Vzory'), nref, h('label', {}, 'Pokyny'), extra),
       h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: () => run('') }, ico('spark', 'Vytvoriť'))));
     let last = '';
+    const cmodel = prov === 'claude' ? h('select', {}, CLAUDE_MODELS.map(([v, n]) => h('option', { value: v, selected: v === (A.model || AI_PROV.claude.model) }, n))) : null;
+    if (cmodel) { const g = body.querySelector('.grid2'); g.append(h('label', {}, 'Model'), cmodel); }
     const run = async (feedback) => {
       body.innerHTML = ''; const pr = progress('AI píše scenár… (môže to trvať aj minútu)'); body.append(pr.el);
       let text;
       try {
         const user = await aiPrompt({ extra: extra.value.trim(), refs: Number(nref.value), each: prov === 'groq' ? 2500 : 6000 });
-        text = await aiCall('Si scenárista reality TV. Odpovedáš IBA textom vo formáte RUNDOWN COMPANION.', feedback ? `${user}\n\nPREDOŠLÝ NÁVRH:\n${last}\n\nPRIPOMIENKY K NÁVRHU: ${feedback}\nVráť celý upravený scenár.` : user);
+        text = await aiCall('Si scenárista reality TV. Odpovedáš IBA textom vo formáte RUNDOWN COMPANION.', feedback ? `${user}\n\nPREDOŠLÝ NÁVRH:\n${last}\n\nPRIPOMIENKY K NÁVRHU: ${feedback}\nVráť celý upravený scenár.` : user, cmodel ? { model: cmodel.value } : undefined);
       } catch (e) { body.innerHTML = ''; body.append(h('p', { class: 'err' }, e.message), h('div', { class: 'btns' }, h('button', { onclick: () => run(feedback) }, 'Skúsiť znova'))); return; }
       last = text.replace(/^```[a-z]*\n?|```\s*$/g, '').trim();
       let r; try { r = RD.fromText(last, JSON.parse(JSON.stringify(doc))); } catch (e) { r = null; }
@@ -8646,12 +8658,14 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       const k2 = h('input', { type: 'password', value: A.key, placeholder: 'API kľúč', style: 'width:100%' });
       const md = h('input', { value: A.model, style: 'width:100%' }), url = h('input', { value: A.url, placeholder: AI_PROV.openai.url, style: 'width:100%' });
       const urlRow = [h('label', {}, 'Adresa API'), url];
-      const sync = () => { md.placeholder = AI_PROV[prov.value].model; urlRow.forEach((x) => { x.hidden = prov.value !== 'openai'; }); };
+      const cm = h('select', { style: 'width:100%' }, CLAUDE_MODELS.map(([v, n]) => h('option', { value: v, selected: v === (A.model || AI_PROV.claude.model) }, n)));
+      const mdRow = [h('label', {}, 'Model'), md], cmRow = [h('label', {}, 'Model'), cm];
+      const sync = () => { md.placeholder = AI_PROV[prov.value].model; urlRow.forEach((x) => { x.hidden = prov.value !== 'openai'; }); mdRow.forEach((x) => { x.hidden = prov.value === 'claude'; }); cmRow.forEach((x) => { x.hidden = prov.value !== 'claude'; }); k2.placeholder = prov.value === 'claude' ? 'sk-ant-…' : 'API kľúč'; };
       prov.addEventListener('change', sync); sync();
       return h('div', { class: 'card' }, h('h3', {}, 'AI na tvorbu scenára (Vytvoriť cez AI)'),
-        h('p', { class: 'note-s' }, 'Scenár › Koncept › „Vytvoriť cez AI“ pošle koncept, postavy a prehľad starých scenárov vybranej AI a ukáže náhľad. Google Gemini: kľúč na aistudio.google.com › Get API key. Kľúč ostáva iba v tomto zariadení (šifrovaný).'),
-        h('div', { class: 'grid2' }, h('label', {}, 'AI'), prov, h('label', {}, 'API kľúč'), k2, h('label', {}, 'Model'), md, ...urlRow),
-        h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: async () => { prefs.ai = { provider: prov.value, key: k2.value.trim(), model: md.value.trim(), url: url.value.trim() }; window.RDAI.setBackend(prefs.ai); await Host.prefSet({ key: 'ai', value: prefs.ai }); toast('AI je nastavená.'); } }, 'Uložiť')));
+        h('p', { class: 'note-s' }, 'Scenár › Koncept › „Vytvoriť cez AI“ pošle koncept, postavy a prehľad starých scenárov vybranej AI a ukáže náhľad. Google Gemini: kľúč na aistudio.google.com › Get API key. Claude (Haiku, Sonnet): kľúč na console.anthropic.com › API Keys (platený, účtuje sa podľa použitia). Kľúč ostáva iba v tomto zariadení (šifrovaný).'),
+        h('div', { class: 'grid2' }, h('label', {}, 'AI'), prov, h('label', {}, 'API kľúč'), k2, ...mdRow, ...cmRow, ...urlRow),
+        h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: async () => { prefs.ai = { provider: prov.value, key: k2.value.trim(), model: prov.value === 'claude' ? cm.value : md.value.trim(), url: url.value.trim() }; window.RDAI.setBackend(prefs.ai); await Host.prefSet({ key: 'ai', value: prefs.ai }); toast('AI je nastavená.'); } }, 'Uložiť')));
     })();
     // AI na preklady: čo preloží exporty do iného jazyka (prezentácia, scenár, dispozície) a recenzie
     const transCard = (() => {

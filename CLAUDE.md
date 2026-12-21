@@ -477,3 +477,5 @@ macOS 11.7 Big Sur → Electron 32.3.3. iPhone/iPad iOS 16+, sideload cez Sidelo
 - 1.6.15 Import scenárov (`rd:scenAdd`): podobný názov (`similarScen`) sa hľadá iba medzi dokumentmi rovnakého druhu (`kindFam`: scen/pres/dispo/plan/log) – predtým sa scenár zlúčil do prezentácie s podobným názvom a „zmizol“; dialóg ukáže cestu existujúceho. Tlačidlo knižnice `#navHome` otvorí vždy zobrazenie Všetko. Prehliadač knižnice: šípka priority pri stĺpcoch (`rowPrio`, localStorage `rd.rowPrio`) – riadky s dokumentom v stĺpci idú hore, inak WORK. UI „Cloud“ → „Vlastný cloud“.
 
 - 1.6.17 iOS/tvOS: kalendár ako mesačná mriežka (Plan.swift), scenáre/dispozície/prezentácie sa otvoria rovno ako najnovšie PDF (AutoPDF).
+
+- 1.6.18 (nevydané): „Vytvoriť cez AI“ umie aj Claude (Anthropic API, Haiku/Sonnet) – provider `claude` v AI_PROV/aiCall (app.js), kľúč v Nastaveniach › AI, model sa dá vybrať aj v dialógu.
