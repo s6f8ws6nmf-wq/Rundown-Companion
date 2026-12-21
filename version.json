@@ -1,10 +1,10 @@
 {
-  "version": "1.6.20",
-  "notes": "Hľadanie v Nastaveniach, zoznam duplicít, Vimeo token na viditeľnom mieste, oprava dolnej lišty; iPhone: nový scenár, koncept, prezentácia a generovanie cez Claude.",
+  "version": "1.6.21",
+  "notes": "Oprava textu „null“ v prepise videa.",
   "ios": {
-    "version": "1.6.20",
-    "build": 238,
+    "version": "1.6.21",
+    "build": 239,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Nový scenár, koncept, prepojenie prezentácie a generovanie scenára cez Claude."
+    "notes": "Drobné opravy."
   }
 }
