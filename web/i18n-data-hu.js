@@ -2,6 +2,21 @@
 (function (root) {
   'use strict';
   const DICT = {
+ "Importovať": "Importálás",
+ "Načítať harmonogram z PDF alebo Excelu (.xlsx)": "Ütemterv betöltése PDF-ből vagy Excelből (.xlsx)",
+ "Čítam harmonogram z Excelu…": "Ütemterv olvasása Excelből…",
+ "Starý formát .xls nepoznám – uložte súbor ako .xlsx.": "A régi .xls formátumot nem ismerem – mentse a fájlt .xlsx-ként.",
+ "V Exceli som nenašiel riadky harmonogramu (dátum, tím, výroba, kód).": "Az Excelben nem találtam ütemterv-sorokat (dátum, csapat, gyártás, kód).",
+ "V PDF som nenašiel riadky harmonogramu (dátum, tím, výroba, kód).": "A PDF-ben nem találtam ütemterv-sorokat (dátum, csapat, gyártás, kód).",
+ "Nový súbor sa zhoduje s terajším harmonogramom, nič sa nezmenilo.": "Az új fájl megegyezik a jelenlegi ütemtervvel, nem változott semmi.",
+ "Nový harmonogram – porovnanie": "Új ütemterv – összehasonlítás",
+ "Kalendár (.ics)": "Naptár (.ics)",
+ "Súbor .ics na import do Apple Kalendára alebo Google Kalendára": ".ics fájl az Apple Naptárba vagy Google Naptárba importáláshoz",
+ "Pridať do kalendára aj:": "Adja hozzá a naptárhoz még:",
+ "obmedzenia": "korlátozások",
+ "Export harmonogramu – kalendár (.ics)": "Ütemterv exportálása – naptár (.ics)",
+ "Kalendár (.ics) uložený – otvorte ho v Apple Kalendári alebo ho importujte do Google Kalendára.": "A naptár (.ics) mentve – nyissa meg az Apple Naptárban, vagy importálja a Google Naptárba.",
+ "Export zlyhal: ": "Az exportálás nem sikerült: ",
  "Pridať ďalší mesiac": "Újabb hónap hozzáadása",
  "Mesiac": "Hónap",
  "Zrušiť výber – zruší označenie všetkých označených dní": "Kijelölés törlése – megszünteti az összes kijelölt nap kijelölését",

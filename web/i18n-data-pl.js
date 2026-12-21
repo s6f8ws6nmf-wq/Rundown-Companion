@@ -2,6 +2,21 @@
 (function (root) {
   'use strict';
   const DICT = {
+ "Importovať": "Importuj",
+ "Načítať harmonogram z PDF alebo Excelu (.xlsx)": "Wczytaj harmonogram z PDF lub Excela (.xlsx)",
+ "Čítam harmonogram z Excelu…": "Odczytuję harmonogram z Excela…",
+ "Starý formát .xls nepoznám – uložte súbor ako .xlsx.": "Nie znam starego formatu .xls – zapisz plik jako .xlsx.",
+ "V Exceli som nenašiel riadky harmonogramu (dátum, tím, výroba, kód).": "W pliku Excela nie znalazłem wierszy harmonogramu (data, zespół, produkcja, kod).",
+ "V PDF som nenašiel riadky harmonogramu (dátum, tím, výroba, kód).": "W PDF nie znalazłem wierszy harmonogramu (data, zespół, produkcja, kod).",
+ "Nový súbor sa zhoduje s terajším harmonogramom, nič sa nezmenilo.": "Nowy plik zgadza się z obecnym harmonogramem, nic się nie zmieniło.",
+ "Nový harmonogram – porovnanie": "Nowy harmonogram – porównanie",
+ "Kalendár (.ics)": "Kalendarz (.ics)",
+ "Súbor .ics na import do Apple Kalendára alebo Google Kalendára": "Plik .ics do zaimportowania w Kalendarzu Apple lub Kalendarzu Google",
+ "Pridať do kalendára aj:": "Dodaj do kalendarza także:",
+ "obmedzenia": "ograniczenia",
+ "Export harmonogramu – kalendár (.ics)": "Eksport harmonogramu – kalendarz (.ics)",
+ "Kalendár (.ics) uložený – otvorte ho v Apple Kalendári alebo ho importujte do Google Kalendára.": "Kalendarz (.ics) zapisany – otwórz go w Kalendarzu Apple lub zaimportuj do Kalendarza Google.",
+ "Export zlyhal: ": "Eksport nie powiódł się: ",
  "Pridať ďalší mesiac": "Dodaj kolejny miesiąc",
  "Mesiac": "Miesiąc",
  "Zrušiť výber – zruší označenie všetkých označených dní": "Wyczyść zaznaczenie – odznacza wszystkie zaznaczone dni",

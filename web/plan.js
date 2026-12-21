@@ -283,6 +283,23 @@
     }
     return out;
   }
+  // iCalendar (.ics): celodenné udalosti pre Apple Kalendár / Google Kalendár (import súboru); o = {prods, marks, hol, school, title}
+  function ics(plan, o) {
+    o = Object.assign({ prods: true, marks: true, hol: false, school: false, title: plan.title || 'Harmonogram' }, o || {});
+    const esc2 = (t) => String(t == null ? '' : t).replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
+    const d8 = (s) => String(s).replace(/-/g, ''), fold = (l) => { const out = []; let cur = '', n = 0; for (const ch of l) { const b = ch.charCodeAt(0) < 128 ? 1 : ch.charCodeAt(0) < 2048 ? 2 : 3; if (n + b > 74) { out.push(cur); cur = ' '; n = 1; } cur += ch; n += b; } out.push(cur); return out.join('\r\n'); };
+    const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
+    const L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Rundown Companion//Harmonogram//SK', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-CALNAME:' + esc2(o.title)];
+    const ev = (uid, from, to, summary, extra) => { L.push('BEGIN:VEVENT', 'UID:' + uid + '@rundown-companion', 'DTSTAMP:' + stamp, 'DTSTART;VALUE=DATE:' + d8(from), 'DTEND;VALUE=DATE:' + d8(addDays(to || from, 1)), 'SUMMARY:' + esc2(summary)); for (const x of extra || []) L.push(x); L.push('END:VEVENT'); };
+    const ents = expand(plan).entries, dates = ents.map((e) => e.date).concat(plan.from || [], plan.to || []).filter(Boolean).sort();
+    if (o.prods) for (const e of ents) { const q = plan.prods.find((x) => x.id === e.prod) || {}, t = (plan.teams.find((x) => x.id === e.team) || {}).name || '';
+      ev(`${e.prod}-${e.lbl}`.replace(/[^A-Za-z0-9_-]/g, '_'), e.date, e.date, `${e.code ? '[' + e.code + '] ' : ''}${e.name || ''}`.trim() || e.lbl, [e.place ? 'LOCATION:' + esc2(e.place) : '', 'DESCRIPTION:' + esc2([t && 'Tím: ' + t, (q.libs || []).length ? 'Knižnica: ' + q.libs.join(', ') : '', e.note].filter(Boolean).join('\n'))].filter((x) => x !== 'DESCRIPTION:')); }
+    if (o.marks) for (const m of plan.marks) ev('mark-' + m.id, m.from, m.to, 'Obmedzenie: ' + (m.text || ''), ['TRANSP:TRANSPARENT']);
+    if (o.hol && dates.length) for (let y = Number(dates[0].slice(0, 4)); y <= Number(dates[dates.length - 1].slice(0, 4)); y++) for (const [d, n] of holidayList([y])) ev('hol-' + d, d, d, n, ['TRANSP:TRANSPARENT']);
+    if (o.school) for (const s of plan.school.filter((x) => !x.off)) ev('sch-' + s.id, s.from, s.to, s.name + (s.kraj ? ' (' + s.kraj + ')' : ''), ['TRANSP:TRANSPARENT']);
+    L.push('END:VCALENDAR');
+    return L.map(fold).join('\r\n') + '\r\n';
+  }
   function index(entries) { const m = new Map(); for (const e of entries) { if (!m.has(e.date)) m.set(e.date, []); m.get(e.date).push(e); } return m; }
   function html(plan, o) {
     o = o || {};
@@ -438,6 +455,6 @@ td{border:1px solid #999;padding:0 2px;height:11.5px;white-space:nowrap;overflow
     plan.cache = { e: en.map((e) => [e.date, e.prod, e.lbl]), hd }; return plan;
   }
 
-  root.RDPlan = { bake, moveDays, removeDays, setDayCount, slotsOf, compare, WD, MN, PALETTE, TEAM_COLORS, rid, iso, parse, addDays, addMonths, dow, fmt, publicHolidays, holidayName, holidayList, useHolidays, defaultSchool, norm, blank, expand, warnings, move, labelOf, docsFor, fromDates, reminders, hasDoc, defaultTodo, html, xlsx, fromItems, teamOf, monthsOf, monthDays, index, textOn, tint };
+  root.RDPlan = { bake, moveDays, removeDays, setDayCount, slotsOf, compare, WD, MN, PALETTE, TEAM_COLORS, rid, iso, parse, addDays, addMonths, dow, fmt, publicHolidays, holidayName, holidayList, useHolidays, ics, defaultSchool, norm, blank, expand, warnings, move, labelOf, docsFor, fromDates, reminders, hasDoc, defaultTodo, html, xlsx, fromItems, teamOf, monthsOf, monthDays, index, textOn, tint };
   if (typeof module !== 'undefined' && module.exports) module.exports = root.RDPlan;
 })(typeof window !== 'undefined' ? window : globalThis);

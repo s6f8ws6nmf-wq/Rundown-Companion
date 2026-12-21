@@ -3,6 +3,21 @@
 (function (root) {
   'use strict';
   const DICT = {
+ "Importovať": "Import",
+ "Načítať harmonogram z PDF alebo Excelu (.xlsx)": "Load a calendar from PDF or Excel (.xlsx)",
+ "Čítam harmonogram z Excelu…": "Reading the calendar from Excel…",
+ "Starý formát .xls nepoznám – uložte súbor ako .xlsx.": "I don't know the old .xls format – save the file as .xlsx.",
+ "V Exceli som nenašiel riadky harmonogramu (dátum, tím, výroba, kód).": "I found no calendar rows in the Excel file (date, team, production, code).",
+ "V PDF som nenašiel riadky harmonogramu (dátum, tím, výroba, kód).": "I found no calendar rows in the PDF (date, team, production, code).",
+ "Nový súbor sa zhoduje s terajším harmonogramom, nič sa nezmenilo.": "The new file matches the current calendar, nothing changed.",
+ "Nový harmonogram – porovnanie": "New calendar – comparison",
+ "Kalendár (.ics)": "Calendar (.ics)",
+ "Súbor .ics na import do Apple Kalendára alebo Google Kalendára": ".ics file to import into Apple Calendar or Google Calendar",
+ "Pridať do kalendára aj:": "Also add to the calendar:",
+ "obmedzenia": "restrictions",
+ "Export harmonogramu – kalendár (.ics)": "Schedule export – calendar (.ics)",
+ "Kalendár (.ics) uložený – otvorte ho v Apple Kalendári alebo ho importujte do Google Kalendára.": "Calendar (.ics) saved – open it in Apple Calendar or import it into Google Calendar.",
+ "Export zlyhal: ": "Export failed: ",
  "Pridať ďalší mesiac": "Add another month",
  "Mesiac": "Month",
  "Zrušiť výber – zruší označenie všetkých označených dní": "Clear selection – deselects all selected days",

@@ -558,7 +558,7 @@
       if (!noScen && doc.kind === 'plan') box.append(h('button', { class: 'sv' + (view === 'plan' ? ' on' : ''), onclick: () => go('plan') }, ico('calendar', 'Kalendár výrob')));
       if (!noScen && doc.kind === 'plan') box.append(h('button', { class: 'sv' + (view === 'planrep' ? ' on' : ''), title: 'Výpis: v ktoré dni mesiaca sú výroby – vyberiete, čo bude vo výpise', onclick: () => go('planrep') }, ico('list', 'Výpis')));
       box.append(h('button', { class: 'sv', onclick: () => newPlan(actLib()) }, ico('plus', 'Nový kalendár')));
-      box.append(h('button', { class: 'sv', onclick: async () => { await newPlan(actLib()); planImportFile(); } }, ico('import', 'Importovať PDF')));
+      box.append(h('button', { class: 'sv', onclick: async () => { await newPlan(actLib()); planImportFile(); } }, ico('import', 'Importovať')));
       workSide(box); s.scrollTop = top; icons(s); return;
     }
     if (mod === 'log') {
@@ -6266,22 +6266,33 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     planTab = 'cal'; planSave(); go('plan'); toast(`Nový kalendár v knižnici ${show}.`);
   }
   async function planImportFile() {
-    const inp = h('input', { type: 'file', accept: '.pdf,application/pdf', hidden: true });
+    const inp = h('input', { type: 'file', accept: '.pdf,application/pdf,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', hidden: true });
     document.body.append(inp);
     inp.onchange = async () => {
       const f = inp.files && inp.files[0]; inp.remove(); if (!f) return;
-      toast('Čítam harmonogram z PDF…');
+      const isXls = /\.xls[xm]?$/i.test(f.name);
+      if (/\.xls$/i.test(f.name)) { toast('Starý formát .xls nepoznám – uložte súbor ako .xlsx.'); return; }
+      toast(isXls ? 'Čítam harmonogram z Excelu…' : 'Čítam harmonogram z PDF…');
       try {
-        const lib = await window.RDImport.loadPdfjs(), pdf = await lib.getDocument({ data: new Uint8Array(await f.arrayBuffer()), isEvalSupported: false }).promise, pages = [];
-        for (let i = 1; i <= pdf.numPages; i++) { const tc = await (await pdf.getPage(i)).getTextContent(); pages.push(tc.items.map((t) => ({ str: t.str, x: t.transform[4], y: t.transform[5] }))); }
-        const pl = RDPlan.fromItems(pages, f.name.replace(/\.pdf$/i, '').replace(/_/g, ' '));
-        if (!pl.prods.length) { toast('V PDF som nenašiel riadky harmonogramu (dátum, tím, výroba, kód).'); return; }
+        const pages = [];
+        if (isXls) {      // bunky Excelu → rovnaké položky ako z PDF (stĺpec = x, riadok = y), dátumy na dd.mm.rrrr
+          const dd = (v) => { const m = /^(\d{1,2})\.\s*(\d{1,2})\.\s*(\d{4})$/.exec(String(v).trim()) || /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(String(v).trim()); if (m) return `${m[1].padStart(2, '0')}.${m[2].padStart(2, '0')}.${m[3]}`; const i = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v).trim()); return i ? `${i[3]}.${i[2]}.${i[1]}` : String(v); };
+          for (const sh of await window.RDDispImport.xlsxSheets(await f.arrayBuffer())) {
+            const items = []; sh.rows.forEach((r, ri) => (r || []).forEach((c, ci) => { if (String(c || '').trim()) items.push({ str: dd(c), x: ci * 100, y: -ri * 10 }); }));
+            if (items.length) pages.push(items);
+          }
+        } else {
+          const lib = await window.RDImport.loadPdfjs(), pdf = await lib.getDocument({ data: new Uint8Array(await f.arrayBuffer()), isEvalSupported: false }).promise;
+          for (let i = 1; i <= pdf.numPages; i++) { const tc = await (await pdf.getPage(i)).getTextContent(); pages.push(tc.items.map((t) => ({ str: t.str, x: t.transform[4], y: t.transform[5] }))); }
+        }
+        const pl = RDPlan.fromItems(pages, f.name.replace(/\.(pdf|xlsx?|xlsm)$/i, '').replace(/_/g, ' '));
+        if (!pl.prods.length) { toast(`V ${isXls ? 'Exceli' : 'PDF'} som nenašiel riadky harmonogramu (dátum, tím, výroba, kód).`); return; }
         if (noScen || doc.kind !== 'plan') { await newPlan(actLib()); }
-        const old = PL(), name = f.name.replace(/\.pdf$/i, '').replace(/_/g, ' ');
+        const old = PL(), name = f.name.replace(/\.(pdf|xlsx?|xlsm)$/i, '').replace(/_/g, ' ');
         if (old.prods.length) {       // už tu je harmonogram – ukázať rozdiely a opýtať sa
           const cmp = RDPlan.compare(old, pl);
           const body = h('div', {});
-          if (!cmp.changes.length) body.append(h('p', {}, 'Nový PDF súbor sa zhoduje s terajším harmonogramom, nič sa nezmenilo.'));
+          if (!cmp.changes.length) body.append(h('p', {}, 'Nový súbor sa zhoduje s terajším harmonogramom, nič sa nezmenilo.'));
           else {
             body.append(h('p', {}, `Zmien: ${cmp.changes.length}. Poznámky, to-do, farby, zámky a obmedzenia ostanú zachované.`));
             const ul = h('div', { style: 'max-height:50vh;overflow:auto;margin:8px 0' });
@@ -6297,7 +6308,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
             h('button', { onclick: closeDialog }, ico('x', 'Zrušiť')),
             h('button', { onclick: asNew }, ico('plus', 'Uložiť ako nový')),
             h('button', { class: 'pri', onclick: doIt }, ico('refresh', cmp.changes.length ? 'Aktualizovať' : 'Zavrieť'))));
-          dialog('Nový harmonogram z PDF – porovnanie', body, true); return;
+          dialog('Nový harmonogram – porovnanie', body, true); return;
         }
         pl.title = old.title || ''; pl.marks = old.marks;
         doc.plan = pl; doc.title = name; planSave(); renderMain();
@@ -6501,11 +6512,13 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       return `HARMONOGRAM${codes ? ' ' + codes : ''} ${n} ${day}`;
     };
     const chks = libs.map((l) => { const c = h('input', { type: 'checkbox' }); c.checked = true; return c; });
+    const incs = kind === 'ics' ? [['marks', 'obmedzenia', true], ['hol', 'štátne sviatky', false], ['school', 'školské prázdniny', false]].map(([k, n, on]) => { const c = h('input', { type: 'checkbox' }); c.checked = on; return [k, n, c]; }) : [];
     const pv = h('p', { class: 'note-s' }), sel = () => libs.filter((_, i) => chks[i].checked);
-    const upd = () => { pv.textContent = 'Názov súboru: ' + nameFor(sel(), false) + (kind === 'pdf' ? '.pdf' : '.xlsx'); };
+    const upd = () => { pv.textContent = 'Názov súboru: ' + nameFor(sel(), false) + (kind === 'pdf' ? '.pdf' : kind === 'ics' ? '.ics' : '.xlsx'); };
     chks.forEach((c) => c.addEventListener('change', upd)); upd();
     const box = h('div', { class: 'card' }, h('p', { class: 'note-s' }, 'Vyberte knižnice, z ktorých sa majú výroby exportovať:'),
-      ...libs.map((l, i) => h('label', { class: 'chk', style: 'display:flex;gap:8px;margin:6px 0' }, chks[i], `${l} (${P.prods.filter((q) => planLibsOf(q).includes(l)).length})`)), pv,
+      ...libs.map((l, i) => h('label', { class: 'chk', style: 'display:flex;gap:8px;margin:6px 0' }, chks[i], `${l} (${P.prods.filter((q) => planLibsOf(q).includes(l)).length})`)),
+      ...(incs.length ? [h('p', { class: 'note-s' }, 'Pridať do kalendára aj:'), ...incs.map(([, n, c]) => h('label', { class: 'chk', style: 'display:flex;gap:8px;margin:6px 0' }, c, n))] : []), pv,
       h('div', { class: 'row-r' }, h('button', { class: 'pri', onclick: async () => {
         const ls = sel(); if (!ls.length) { toast('Vyberte aspoň jednu knižnicu.'); return; }
         closeDialog();
@@ -6513,11 +6526,12 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
         F.prods = F.prods.filter((q) => keep.has(q.id)); F.rules = (F.rules || []).filter((r) => keep.has(r.prod)); F.links = (F.links || []).filter((g) => g.every((k) => keep.has(k.split('|')[0])));
         const name = nameFor(ls, true);
         if (kind === 'pdf') { toast('Pripravujem harmonogram (PDF)…'); try { await Host.exportPdf({ html: RDPlan.html(F, { title: doc.title, others: planOthers, logoOf: planLogoOf, logosOf: planLogosOf }), name: name + '.pdf', plan: true, maxMB: 0 }); } catch (e) { toast('PDF zlyhalo: ' + e.message); } }
+        else if (kind === 'ics') { try { const o = { title: doc.title || 'Harmonogram' }; for (const [k, , c] of incs) o[k] = c.checked; await Host.exportFile({ name: name + '.ics', text: RDPlan.ics(F, o), mime: 'text/calendar' }); toast('Kalendár (.ics) uložený – otvorte ho v Apple Kalendári alebo ho importujte do Google Kalendára.'); } catch (e) { toast('Export zlyhal: ' + e.message); } }
         else { try { await Host.exportFile({ name: name + '.xlsx', base64: Host.b64(RDPlan.xlsx(F, { title: doc.title })), mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }); } catch (e) { toast('Excel zlyhal: ' + e.message); } }
       } }, ico('export', 'Exportovať'))));
-    dialog(kind === 'pdf' ? 'Export harmonogramu – PDF' : 'Export harmonogramu – Excel', box);
+    dialog(kind === 'pdf' ? 'Export harmonogramu – PDF' : kind === 'ics' ? 'Export harmonogramu – kalendár (.ics)' : 'Export harmonogramu – Excel', box);
   }
-  const planExportPdf = () => planExportAsk('pdf'), planExportXlsx = () => planExportAsk('xlsx');
+  const planExportPdf = () => planExportAsk('pdf'), planExportXlsx = () => planExportAsk('xlsx'), planExportIcs = () => planExportAsk('ics');
   async function planOverDialog() {
     let tree = []; try { tree = (await Host.libTree()).filter((l) => !l.archive); } catch (_) {}
     const cur = new Set(planOverKeys().map((k) => k.path)), box = h('div', { class: 'card' });
@@ -6535,9 +6549,10 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     box.append(h('div', { class: 'seg pl-tabs' }, ...TABS.map(([k, n]) => h('button', { class: planTab === k ? 'on' : '', onclick: () => { planTab = k; planRedraw(); } }, n))));
     const tools = h('div', { class: 'pl-tools' },
       h('button', { onclick: planOverDialog, title: 'Zobraziť harmonogramy z iných knižníc v tomto kalendári' }, ico('copy', 'Prekryť' + (planOthers.length ? ` (${planOthers.length})` : ''))),
-      h('button', { onclick: planImportFile, title: 'Načítať harmonogram z PDF' }, ico('import', 'Importovať PDF')),
+      h('button', { onclick: planImportFile, title: 'Načítať harmonogram z PDF alebo Excelu (.xlsx)' }, ico('import', 'Importovať')),
       h('button', { onclick: planExportPdf }, ico('export', 'PDF')),
-      h('button', { onclick: planExportXlsx }, ico('doc', 'Excel (.xlsx)')));
+      h('button', { onclick: planExportXlsx }, ico('doc', 'Excel (.xlsx)')),
+      h('button', { title: 'Súbor .ics na import do Apple Kalendára alebo Google Kalendára', onclick: planExportIcs }, ico('calendar', 'Kalendár (.ics)')));
     box.append(tools);
     if (live.length && planTab === 'cal') box.append(h('div', { class: 'pl-warn', onclick: () => { planTab = 'warn'; planRedraw(); } }, ico('eye', `${live.length} upozornení – ${[...new Set(live.map((w) => w.kind))].join(', ')}. Kliknite pre zoznam.`)));
     box.append(planTab === 'cal' ? planCal(P) : planTab === 'prods' ? planProds(P) : planTab === 'marks' ? planMarks(P) : planTab === 'hol' ? planHol(P) : planWarn(P, W));
@@ -6795,7 +6810,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
   function viewPlanList() {
     const page = h('div', { class: 'page' }), lib = actLib(), L = libMetas[lib.toLowerCase()], plans = ((L && L.files) || []).filter((x) => x.kind === 'plan');
     page.append(h('div', { class: 'arc-head' }, h('div', {}, h('h2', {}, 'Kalendáre – ' + (lib || 'vyberte knižnicu')), h('p', { class: 'note-s' }, 'Harmonogramy výroby tejto knižnice. Z iných knižníc ich viete prekryť v kalendári (tlačidlo Prekryť).')),
-      h('div', { class: 'arc-tools' }, h('button', { class: 'pri', onclick: () => newPlan(lib) }, ico('plus', 'Nový kalendár')), h('button', { onclick: async () => { await newPlan(lib); planImportFile(); } }, ico('import', 'Importovať PDF')))));
+      h('div', { class: 'arc-tools' }, h('button', { class: 'pri', onclick: () => newPlan(lib) }, ico('plus', 'Nový kalendár')), h('button', { onclick: async () => { await newPlan(lib); planImportFile(); } }, ico('import', 'Importovať')))));
     const card = h('div', { class: 'card' });
     if (!plans.length) card.append(h('p', {}, 'Zatiaľ žiadny kalendár. Vytvorte nový, alebo načítajte PDF/Excel s harmonogramom.'));
     for (const it of plans) card.append(h('div', { class: 'proj-card kc-plan', onclick: () => openScenario(it) }, h('div', { class: 'pc-t' }, h('b', {}, kindIc('plan'), it.title || it.name), h('small', {}, new Date(it.mtime).toLocaleDateString('sk-SK')))));

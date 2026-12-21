@@ -330,6 +330,7 @@ ipcMain.handle('rd:exportFile', async (e, { name, base64, text }) => {
   const def = path.join(exportDirOf(st), name);
   const r = process.env.RDC_EXPORT_DIR ? { filePath: path.join(process.env.RDC_EXPORT_DIR, name) } : await dialog.showSaveDialog(st.win, { defaultPath: def, title: 'Uložiť' });
   if (r.canceled || !r.filePath) return false;
+  try { fs.mkdirSync(path.dirname(r.filePath), { recursive: true }); } catch (_) {}
   fs.writeFileSync(r.filePath, text != null ? text : Buffer.from(base64, 'base64'));
   if (!process.env.RDC_EXPORT_DIR) shell.showItemInFolder(r.filePath);
   return true;
