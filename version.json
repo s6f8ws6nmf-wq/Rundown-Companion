@@ -1,10 +1,10 @@
 {
-  "version": "1.6.9",
-  "notes": "Kalendár: export do Apple/Google Kalendára (.ics), import z PDF aj Excelu. Postavy: pole Obmedzenia, automatické ukladanie do adresára.",
+  "version": "1.6.10",
+  "notes": "Adresár lokácií: dopĺňanie adries z máp. Kalendár: premenovaný výrobný deň si ponechá dátum.",
   "ios": {
-    "version": "1.6.9",
-    "build": 227,
+    "version": "1.6.10",
+    "build": 228,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Kalendár: export do Apple/Google Kalendára (.ics), import z PDF aj Excelu. Postavy: pole Obmedzenia, automatické ukladanie do adresára."
+    "notes": "Adresár lokácií: dopĺňanie adries z máp. Kalendár: premenovaný výrobný deň si ponechá dátum."
   }
 }
