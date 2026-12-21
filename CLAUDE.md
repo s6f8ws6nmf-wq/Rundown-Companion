@@ -483,3 +483,4 @@ macOS 11.7 Big Sur → Electron 32.3.3. iPhone/iPad iOS 16+, sideload cez Sidelo
 - 1.6.18: prepisy videí postáv (`v.tr`, web/transcript.js: SRT→text; Vimeo titulky, inak Groq Whisper; tlačidlo „Prepis videa“ pri videu v Postavách) a modul Scenár › AI (zadanie na knižnicu v `01 LIBRARY/<knižnica>/ai.json`; zdroje koncept/postavy/prezentácia/prepisy/archív → scenár priamo do dokumentu).
 
 - 1.6.19 (nevydané): prepis videa sa po vložení odkazu na Vimeo skúša opakovane (`autoTranscript`, `trState`, oneskorenia do 1 h; Whisper iba pri 4. a 7. pokuse), popis videa `v.dsc` (Vimeo API, zobrazí sa v prepise). YouTube zatiaľ bez prepisu.
+- 1.6.19 (nevydané): Claude kľúč má voľbu „iba na generovanie scenárov“ (`prefs.ai.only`, predvolene zapnuté; `aiCall` s `opt.scen`, inak ide cez Gemini). Dolná lišta `#sbAi`: spotreba Claude na aktuálny scenár (localStorage `rd.aiUse`), odhad ďalšieho odoslania (`aiEst`) a tlačidlo Kredity (platform.claude.com/settings/billing).

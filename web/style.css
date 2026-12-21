@@ -1492,3 +1492,6 @@ body:not(.ios) #saveState{display:none}
 .drowN.dppl .p-tel{grid-row:2;grid-column:2}
 .drowN.dppl .p-mail{grid-row:2;grid-column:3}
 .drowN.dppl .p-lim{grid-row:2;grid-column:4/-1}
+
+#sbar #sbAi{flex:0 1 auto;min-width:0;display:flex;align-items:center;gap:0;overflow:hidden;white-space:nowrap;margin:0 12px}#sbar #sbAi[hidden]{display:none}#sbar #sbAi b{font-weight:600;color:var(--ink)}#sbar .sbai-b{margin-left:10px;border:1px solid var(--line);background:transparent;color:var(--acc,#3B4D6B);border-radius:6px;padding:0 8px;height:18px;font-size:11px;cursor:pointer}#sbar .sbai-b:hover{background:color-mix(in srgb,var(--ink) 8%,transparent)}
+#sbar .sbai-t+.sbai-t{margin-left:12px}

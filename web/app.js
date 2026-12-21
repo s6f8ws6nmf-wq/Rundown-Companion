@@ -170,6 +170,16 @@
     const parts = [typeof actLib === 'function' ? actLib() : '', m, day ? day.label : (VIEW_NAMES[view] || ''), !noScen && doc && doc.title ? doc.title : ''].filter(Boolean);
     w.textContent = parts.join('  ›  ');
     { const u = $('sbWho'); if (u) { const o = presOthers.map((x) => x.n + (x.doc ? ' – ' + x.doc : x.mod ? ' – ' + x.mod : '')); u.textContent = [AUTHOR, ...o].filter(Boolean).join('  ·  '); u.title = AUTHOR ? 'Kliknutím uvidíte, kto na čom pracuje' : ''; u.classList.toggle('lnk', !!AUTHOR); } }
+    { const ai = $('sbAi'); if (ai) {
+      const on = !noScen && doc && doc.id && prefs.ai && prefs.ai.provider === 'claude' && prefs.ai.key;
+      ai.hidden = !on; ai.innerHTML = '';
+      if (on) {
+        const u = aiUseAll()[doc.id], est = aiEst && aiEst.id === doc.id ? aiEst : null;
+        ai.append(h('span', { class: 'sbai-t', title: 'Claude: spotreba iba na tento scenár (ukladá sa len v tomto zariadení)' }, 'Claude · tento scenár: ', h('b', {}, u ? money(u.usd) : '0 USD')),
+          est ? h('span', { class: 'sbai-t', title: 'Odhad ceny ďalšieho odoslania scenára do Claude' }, 'odhad odoslania ≈ ', h('b', {}, money(est.usd))) : null,
+          h('button', { class: 'sbai-b', title: 'Otvoriť stránku Claude (Anthropic) a dokúpiť kredity', onclick: () => Host.openUrl({ url: 'https://platform.claude.com/settings/billing' }) }, 'Kredity'));
+      }
+    } }
     const ss = $('saveState') ? $('saveState').textContent : '', sy = typeof syncSt !== 'undefined' && syncSt && typeof syncText === 'function' ? syncText(syncSt) : '';
     a.textContent = sbMsg || [ss, sy].filter(Boolean).join('  ·  ') || 'Pripravené';
     a.classList.toggle('busy', !!sbMsg || /Neuložené|…/.test(ss + sy));
@@ -2885,6 +2895,10 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
   const transOpt = () => ({ via: (prefs.trans && prefs.trans.provider) || 'groq' });
   // približná cena (USD za 1 mil. tokenov; Haiku je drahší pri vstupe nad 100 tisíc tokenov) – iba orientačne
   let aiLastUsage = null;
+  // spotreba Claude na jeden scenár (iba lokálne, localStorage) a odhad ceny ďalšieho odoslania – ukazuje ich dolná lišta
+  let aiEst = null;
+  const aiUseAll = () => { try { return JSON.parse(localStorage.getItem('rd.aiUse') || '{}'); } catch (_) { return {}; } };
+  const aiUseAdd = (id, usd) => { if (!id) return; const all = aiUseAll(), u = all[id] || { usd: 0, n: 0 }; u.usd += usd; u.n++; all[id] = u; try { localStorage.setItem('rd.aiUse', JSON.stringify(all)); } catch (_) {} statusDraw(); };
   const AI_PRICE = { 'claude-haiku-5-5': { n: 'Haiku', p: (i) => (i > 100000 ? [0.5, 2.5] : [0.1, 0.5]) }, 'claude-sonnet-5-5': { n: 'Sonnet', p: () => [2, 10] } };
   const aiCost = (model, inp, out) => { const m = AI_PRICE[model]; if (!m) return null; const [a, b] = m.p(inp); return (inp * a + out * b) / 1e6; };
   const money = (usd) => { const d = usd < 0.1 ? 3 : 2, f = (v) => v.toFixed(d).replace('.', ','); return `${f(usd)} USD (≈ ${f(usd * 0.93)} €)`; };
@@ -2893,7 +2907,9 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     let A = prefs.ai || {};
     if (opt && opt.via === 'groq') return aiCall(system, user, { groq: true });
     if (opt && opt.via === 'gemini') A = (A.provider === 'gemini' && A.key) ? A : { provider: 'gemini', key: GEMINI_KEY, model: '' };      // preklady výslovne cez Gemini
-    const prov = A.provider || 'gemini', key = A.key || (prov === 'groq' ? prefs.groqKey : ''), model = (opt && opt.model) || A.model || AI_PROV[prov].model;
+    let claudeOnly = false;
+    if (A.provider === 'claude' && A.only !== false && !(opt && opt.scen)) { A = { provider: 'gemini', key: GEMINI_KEY, model: '' }; claudeOnly = true; }      // kľúč Claude iba na generovanie scenárov
+    const prov = A.provider || 'gemini', key = A.key || (prov === 'groq' ? prefs.groqKey : ''), model = (!claudeOnly && opt && opt.model) || A.model || AI_PROV[prov].model;
     if (!key) throw new Error('Chýba API kľúč – zadajte ho v Nastaveniach › AI.');
     if (prov === 'groq') return window.RDAI.groqText(key, model, system, user, { max: 8000 });
     if (prov === 'claude') {
@@ -2901,7 +2917,9 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
         body: JSON.stringify({ model, max_tokens: 16000, temperature: 0.6, system, messages: [{ role: 'user', content: user }] }) });
       let j = null; try { j = JSON.parse(r.text); } catch (_) {}
       if (r.status !== 200) throw new Error(`Claude chyba ${r.status}${j && j.error ? ': ' + j.error.message : ''}${r.status === 401 ? ' (skontrolujte API kľúč v Nastaveniach › AI)' : ''}`);
+      const useDoc = doc && doc.id;
       aiLastUsage = j && j.usage ? { model, inp: (j.usage.input_tokens || 0) + (j.usage.cache_creation_input_tokens || 0) + (j.usage.cache_read_input_tokens || 0), out: j.usage.output_tokens || 0 } : null;
+      if (aiLastUsage) { const cc = aiCost(aiLastUsage.model, aiLastUsage.inp, aiLastUsage.out); if (cc != null) aiUseAdd(useDoc, cc); }
       const t = j && (j.content || []).filter((c) => c.type === 'text').map((c) => c.text).join('');
       if (!t) throw new Error('Claude nevrátil text' + (j && j.stop_reason ? ` (${j.stop_reason})` : '') + '.');
       return t;
@@ -3114,12 +3132,14 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       est.innerHTML = ''; est.append(h('p', { class: 'note-s' }, 'Počítam…'));
       try {
         const u = await buildUser(); const inp = Math.round(u.length / 2.6), out = 12000;
+        { const mid = cmodel ? cmodel.value : (A.model || AI_PROV.claude.model), c0 = aiCost(mid, inp, out); if (c0 != null) { aiEst = { id: doc.id, usd: c0 }; statusDraw(); } }
         est.innerHTML = '';
         est.append(h('p', { class: 'note-s' }, `Odhadovaná cena jedného vygenerovania scenára (podklady ${(u.length / 1000).toFixed(0)} tis. znakov):`),
           h('ul', { class: 'note-s' }, ...CLAUDE_MODELS.map(([id, n]) => h('li', {}, `${n.split(' – ')[0]}: ≈ ${money(aiCost(id, inp, out))}`))),
           h('p', { class: 'note-s' }, 'Orientačný odhad podľa cenníka Anthropic; prepisy videí, ktoré sa ešte len načítajú, sú v ňom až po načítaní. Presná cena sa ukáže po vygenerovaní.'));
       } catch (e) { est.innerHTML = ''; est.append(h('p', { class: 'err' }, e.message)); }
     };
+    if (hasKey && claude) { setTimeout(() => estimate(), 60); cmodel.addEventListener('change', () => estimate()); }
     const generate = async () => {
       if (doc.days.some((d) => d.blocks.length) && !confirm('Scenár už má obsah – nahradí sa vygenerovaným (Cmd+Z ho vráti). Pokračovať?')) return;
       run.innerHTML = ''; const pr = progress('Pripravujem podklady…'); pr.set(null, null); run.append(pr.el);
@@ -3131,7 +3151,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
         }
         pr.set(`AI píše scenár… (môže to trvať aj niekoľko minút)`, null);
         const user = await buildUser((t) => pr.set(t, null));
-        const text = await aiCall('Si scenárista reality TV. Odpovedáš IBA textom vo formáte RUNDOWN COMPANION, bez úvodu a bez vysvetlenia.', user, cmodel ? { model: cmodel.value } : undefined);
+        const text = await aiCall('Si scenárista reality TV. Odpovedáš IBA textom vo formáte RUNDOWN COMPANION, bez úvodu a bez vysvetlenia.', user, Object.assign({ scen: true }, cmodel ? { model: cmodel.value } : {}));
         const last = text.replace(/^```[a-z]*\n?|```\s*$/g, '').trim();
         let r = null; try { r = RD.fromText(last, JSON.parse(JSON.stringify(doc))); } catch (_) {}
         if (!r || !r.days) { run.innerHTML = ''; run.append(h('p', { class: 'err' }, 'Odpoveď AI nie je vo formáte scenára.'), h('pre', { class: 'ai-raw' }, last.slice(0, 3000)), h('div', { class: 'btns' }, h('button', { onclick: async () => { await Host.copy({ text: last }); toast('Text je v schránke.'); } }, 'Kopírovať text'), h('button', { onclick: generate }, 'Skúsiť znova'))); return; }
@@ -3173,7 +3193,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       let text;
       try {
         const user = await aiPrompt({ extra: extra.value.trim(), refs: Number(nref.value), each: prov === 'groq' ? 2500 : 6000 });
-        text = await aiCall('Si scenárista reality TV. Odpovedáš IBA textom vo formáte RUNDOWN COMPANION.', feedback ? `${user}\n\nPREDOŠLÝ NÁVRH:\n${last}\n\nPRIPOMIENKY K NÁVRHU: ${feedback}\nVráť celý upravený scenár.` : user, cmodel ? { model: cmodel.value } : undefined);
+        text = await aiCall('Si scenárista reality TV. Odpovedáš IBA textom vo formáte RUNDOWN COMPANION.', feedback ? `${user}\n\nPREDOŠLÝ NÁVRH:\n${last}\n\nPRIPOMIENKY K NÁVRHU: ${feedback}\nVráť celý upravený scenár.` : user, Object.assign({ scen: true }, cmodel ? { model: cmodel.value } : {}));
       } catch (e) { body.innerHTML = ''; body.append(h('p', { class: 'err' }, e.message), h('div', { class: 'btns' }, h('button', { onclick: () => run(feedback) }, 'Skúsiť znova'))); return; }
       last = text.replace(/^```[a-z]*\n?|```\s*$/g, '').trim();
       let r; try { r = RD.fromText(last, JSON.parse(JSON.stringify(doc))); } catch (e) { r = null; }
@@ -8891,11 +8911,15 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       const cm = h('select', { style: 'width:100%' }, CLAUDE_MODELS.map(([v, n]) => h('option', { value: v, selected: v === (A.model || AI_PROV.claude.model) }, n)));
       const mdRow = [h('label', {}, 'Model'), md], cmRow = [h('label', {}, 'Model'), cm];
       const sync = () => { md.placeholder = AI_PROV[prov.value].model; urlRow.forEach((x) => { x.hidden = prov.value !== 'openai'; }); mdRow.forEach((x) => { x.hidden = prov.value === 'claude'; }); cmRow.forEach((x) => { x.hidden = prov.value !== 'claude'; }); k2.placeholder = prov.value === 'claude' ? 'sk-ant-…' : 'API kľúč'; };
-      prov.addEventListener('change', sync); sync();
+      const only = h('input', { type: 'checkbox', checked: A.only !== false });
+      const onlyRow = h('label', { class: 'chk' }, only, ' Kľúč Claude použiť iba na generovanie scenárov (Vytvoriť cez AI a modul AI)');
+      const sync0 = sync; const sync2 = () => { sync0(); onlyRow.hidden = prov.value !== 'claude'; };
+      prov.addEventListener('change', sync2); sync2();
       return h('div', { class: 'card' }, h('h3', {}, 'AI na tvorbu scenára (Vytvoriť cez AI)'),
         h('p', { class: 'note-s' }, 'Scenár › Koncept › „Vytvoriť cez AI“ pošle koncept, postavy a prehľad starých scenárov vybranej AI a ukáže náhľad. Google Gemini: kľúč na aistudio.google.com › Get API key. Claude (Haiku, Sonnet): kľúč na console.anthropic.com › API Keys (platený, účtuje sa podľa použitia). Kľúč ostáva iba v tomto zariadení (šifrovaný).'),
         h('div', { class: 'grid2' }, h('label', {}, 'AI'), prov, h('label', {}, 'API kľúč'), k2, ...mdRow, ...cmRow, ...urlRow),
-        h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: async () => { prefs.ai = { provider: prov.value, key: k2.value.trim(), model: prov.value === 'claude' ? cm.value : md.value.trim(), url: url.value.trim() }; window.RDAI.setBackend(prefs.ai); await Host.prefSet({ key: 'ai', value: prefs.ai }); toast('AI je nastavená.'); } }, 'Uložiť')));
+        onlyRow, h('p', { class: 'note-s' }, 'Keď je zapnuté, preklady, Scenár lite, menu z webu a iné funkcie Claude nepoužijú (idú cez Gemini alebo Groq). Keď je vypnuté, používa sa aj na ne.'),
+        h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: async () => { prefs.ai = { provider: prov.value, key: k2.value.trim(), model: prov.value === 'claude' ? cm.value : md.value.trim(), url: url.value.trim(), only: only.checked }; window.RDAI.setBackend(prefs.ai); await Host.prefSet({ key: 'ai', value: prefs.ai }); toast('AI je nastavená.'); } }, 'Uložiť')));
     })();
     // AI na preklady: čo preloží exporty do iného jazyka (prezentácia, scenár, dispozície) a recenzie
     const transCard = (() => {
