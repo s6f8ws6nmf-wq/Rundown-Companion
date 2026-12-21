@@ -1,9 +1,9 @@
 {
-  "version": "1.6.21",
-  "notes": "Oprava textu „null“ v prepise videa.",
+  "version": "1.6.22",
+  "notes": "Zrušená appka pre Apple TV.",
   "ios": {
-    "version": "1.6.21",
-    "build": 239,
+    "version": "1.6.22",
+    "build": 240,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
     "notes": "Drobné opravy."
   }
