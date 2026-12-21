@@ -433,6 +433,7 @@ ipcMain.handle('rd:exportPdf', async (e, { html, name, watermark, footer, maxMB,
     const def = path.join(slides ? castingDirOf(st) : exportDirOf(st), name);
     const r = process.env.RDC_EXPORT_DIR ? { filePath: path.join(process.env.RDC_EXPORT_DIR, name) } : await dialog.showSaveDialog(st.win, { defaultPath: def, title: 'Uložiť PDF', filters: [{ name: 'PDF', extensions: ['pdf'] }] });
     if (r.canceled || !r.filePath) return false;
+    fs.mkdirSync(path.dirname(r.filePath), { recursive: true });
     fs.writeFileSync(r.filePath, pdf);
     if (!process.env.RDC_EXPORT_DIR) shell.openPath(r.filePath);
     return true;

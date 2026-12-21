@@ -472,3 +472,4 @@ macOS 11.7 Big Sur → Electron 32.3.3. iPhone/iPad iOS 16+, sideload cez Sidelo
 - 1.6.11 Kalendár: pole „Miesto“ výroby (nová výroba, úprava, záložka Výroby) má našepkávač z máp (`placeSuggest` → `attachSuggest`).
 - 1.6.12 Kalendár: klik na prázdny deň otvorí hover menu (`planEmptyHover`: nová výroba, vložiť skopírované dni `planPaste`), nevytvára výrobu hneď.
 - 1.6.12 Hover menu dňa v kalendári: Kopírovať a Vystrihnúť (`planCopy`, ikony `cut`/`paste`); menu prázdneho dňa: Pridať novú výrobu, Vložiť.
+- 1.6.13 (nevydané) Scenár › Mustra (view 'muster', `doc.muster {m,title,sections[{id,title,items[{id,text,lvl}]}]}`, `web/muster.js` = `RDMuster`): základný vzor výroby, polia s odrážkami (`conceptSection` s vlastným koreňom), import PDF/Word/Pages/txt/xlsx (`musterImport`, `RDMuster.parse/fromRows`), export PDF/Excel/Word (`musterExport`). `rd:exportPdf` vytvorí cieľový priečinok.

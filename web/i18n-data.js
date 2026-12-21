@@ -3,6 +3,16 @@
 (function (root) {
   'use strict';
   const DICT = {
+ "Mustra": "Template",
+ "Importovať do mustry": "Import into template",
+ "Čítam mustru…": "Reading template…",
+ "Nahradiť mustru": "Replace template",
+ "Pridať na koniec": "Add at the end",
+ "Nové pole mustry": "New template field",
+ "Mustra je uložená (PDF).": "Template saved (PDF).",
+ "Mustra je uložená (Excel).": "Template saved (Excel).",
+ "Mustra je uložená (Word / Pages).": "Template saved (Word / Pages).",
+
  "Prevziať z kalendára…": "Take over from calendar…",
  "Skopírovať obmedzenia z iného kalendára": "Copy restrictions from another calendar",
  "Prevziať obmedzenia z kalendára": "Take over restrictions from a calendar",

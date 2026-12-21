@@ -162,7 +162,7 @@
 
   // ---------- stavový riadok dole (ako v TC Loggeri): kde som a čo sa práve deje ----------
   let sbMsg = '', sbT = null;
-  const VIEW_NAMES = { head: 'Úvod a hlavička', people: 'Postavy', all: 'Scenár', dispo: 'Dispozície', lists: 'Výpisy', pres: 'Prezentácia', projects: 'Prehliadač knižnice', plan: 'Kalendár výrob', planrep: 'Výpis', planlist: 'Kalendáre', logger: 'Timecode Logger', talent: 'Prihlásenie na web', cdir: 'Prihlášky', venue: 'Všeobecné údaje', menu: 'Menu podniku', concept: 'Koncept', presbrowser: 'Prehliadač prezentácií', noscen: 'Produkcia' };
+  const VIEW_NAMES = { head: 'Úvod a hlavička', people: 'Postavy', all: 'Scenár', dispo: 'Dispozície', lists: 'Výpisy', pres: 'Prezentácia', projects: 'Prehliadač knižnice', plan: 'Kalendár výrob', planrep: 'Výpis', planlist: 'Kalendáre', logger: 'Timecode Logger', talent: 'Prihlásenie na web', cdir: 'Prihlášky', venue: 'Všeobecné údaje', menu: 'Menu podniku', concept: 'Koncept', muster: 'Mustra', presbrowser: 'Prehliadač prezentácií', noscen: 'Produkcia' };
   function statusDraw() {
     const w = $('sbWhere'), a = $('sbAct'); if (!w || !a) return;
     const m = (typeof MODS !== 'undefined' && MODS.find((x) => x[0] === mod) || [])[1] || '';
@@ -217,7 +217,7 @@
   // a new scenario is written to disk only once it has some content (before, empty „NÁZOV“ scenarios appeared from logo/colour/default changes)
   let noScen = false, pristine = '';
   const SIG_SKIP = new Set(['by', 'm', 'logo', 'show', 'color', 'dispoColor', 'presColor', 'nextcloud', 'gone']);
-  const docSig = (p, dispo) => JSON.stringify(p, (k, v) => (SIG_SKIP.has(k) || (k === 'dispo' && !dispo) || ((k === 'pres' || k === 'concept' || k === 'venue' || k === 'menu') && v && !v.m) ? undefined : v));
+  const docSig = (p, dispo) => JSON.stringify(p, (k, v) => (SIG_SKIP.has(k) || (k === 'dispo' && !dispo) || ((k === 'pres' || k === 'concept' || k === 'venue' || k === 'menu' || k === 'muster') && v && !v.m) ? undefined : v));
   // without an open scenario the buttons of the top bar stay visible (dimmed) – a click explains why nothing happens
   document.addEventListener('click', (e) => {
     if (!noScen) return; const b = e.target.closest && e.target.closest('#btnCheck, #btnShare, #btnPreview, #btnExport'); if (!b) return;
@@ -584,6 +584,7 @@
       s.scrollTop = top; icons(s); return;
     }
     if (mod === 'scen') {
+      box.append(h('button', { class: 'sv' + (view === 'muster' ? ' on' : ''), title: 'Základný vzor výroby – všeobecný scenár; import a export PDF, Excel, Word', onclick: () => go('muster') }, ico('doc', 'Mustra')));
       box.append(h('button', { class: 'sv' + (view === 'concept' ? ' on' : ''), title: 'Nápady v odrážkach – základ scenára aj pre AI', onclick: () => go('concept') }, ico('spark', 'Koncept')));
       box.append(h('button', { class: 'sv' + (view === 'head' ? ' on' : ''), onclick: () => go('head') }, ico('doc', 'Úvod a hlavička')));
       box.append(h('button', { class: 'sv' + (view === 'people' ? ' on' : ''), onclick: () => go('people') }, ico('user', `Postavy (${doc.people.length})`)));
@@ -815,7 +816,8 @@
     if (!doc.concept.sections.some((x) => x.kind === 'pres') && !doc.concept.presAdded) { doc.concept.presAdded = true; doc.concept.sections.push({ id: RD.rid('k'), title: 'PREZENTÁCIA', kind: 'pres', items: [], photos: [], link: null, file: null }); }      // nové pole sa pridá raz každému konceptu
     return doc.concept;
   }
-  const ccommit = () => { doc.concept.m = Date.now(); commit(doc, { side: false }); };
+  const ccommit0 = () => { doc.concept.m = Date.now(); commit(doc, { side: false }); };
+  const ccommit = ccommit0;
   function viewConcept() {
     const C = conceptOf();
     const page = h('div', { class: 'page concept' });
@@ -844,6 +846,62 @@
     } }, ico('plus', 'Pridať pole')));
     if (!C.sections.some((x) => x.kind === 'pres')) page.append(h('button', { class: 'sadd', onclick: () => { C.sections.push({ id: RD.rid('k'), title: 'PREZENTÁCIA', kind: 'pres', items: [], photos: [], link: null, file: null }); ccommit(); renderMain(); } }, ico('plus', 'Pridať pole Prezentácia')));
     if (!C.sections.some((x) => x.kind === 'links')) page.append(h('button', { class: 'sadd', onclick: () => { C.sections.push({ id: RD.rid('k'), title: 'ODKAZY', kind: 'links', items: [], photos: [], urls: [] }); ccommit(); renderMain(); } }, ico('plus', 'Pridať pole Odkazy')));
+    return page;
+  }
+  // ---------- Mustra (modul Scenár): základný vzor výroby – všeobecný scenár v poliach s odrážkami; import, úpravy, export PDF / Excel / Word ----------
+  function musterOf() {
+    if (!doc.muster) doc.muster = RDMuster.blank();
+    for (const s of doc.muster.sections) { if (!s.photos) s.photos = []; if (!s.items.length) s.items.push(newItem()); }
+    return doc.muster;
+  }
+  const mcommit = () => { doc.muster.m = Date.now(); commit(doc, { side: false }); };
+  const musterName = () => (doc.muster && doc.muster.title) || ('Mustra ' + (doc.show || '')).trim();
+  async function musterImport() {
+    const inp = h('input', { type: 'file', accept: '.pdf,.docx,.pages,.txt,.rtf,.xlsx,.md', hidden: true });
+    document.body.append(inp);
+    inp.onchange = async () => {
+      const f = inp.files && inp.files[0]; inp.remove(); if (!f) return;
+      toast('Čítam mustru…');
+      try {
+        let lines;
+        if (/\.xlsx$/i.test(f.name)) { const sh = await window.RDDispImport.xlsxSheets(await f.arrayBuffer()); lines = RDMuster.fromRows(sh.flatMap((x) => x.rows)); }
+        else if (/\.pdf$/i.test(f.name)) { const b = Host.b64 ? Host.b64(new Uint8Array(await f.arrayBuffer())) : ''; lines = await pdfTextLines(b); }
+        else { const r = await window.RDImport.read(f); lines = String(r.text || '').split(/\r?\n/); }
+        const secs = RDMuster.parse(lines);
+        if (!secs.length || !secs.some((x) => x.items.some((i) => i.text))) { toast('V súbore som nenašiel text.'); return; }
+        const cur = musterOf(), has = cur.sections.some((x) => x.items.some((i) => i.text.trim()));
+        const apply = (replace) => { snapshot(); if (replace) cur.sections = secs; else cur.sections.push(...secs); if (!cur.title) cur.title = f.name.replace(/\.[a-z0-9]+$/i, '').replace(/_/g, ' '); mcommit(); renderMain(); toast(`Mustra načítaná: ${secs.length} polí.`, { label: 'Vrátiť', fn: () => undo() }); };
+        if (!has) { apply(true); return; }
+        dialog('Importovať do mustry', h('div', {}, h('p', {}, `V súbore „${f.name}“ je ${secs.length} polí. Mustra už niečo obsahuje.`),
+          h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: () => { closeDialog(); apply(true); } }, ico('refresh', 'Nahradiť mustru')), h('button', { onclick: () => { closeDialog(); apply(false); } }, ico('plus', 'Pridať na koniec')), h('button', { onclick: closeDialog }, 'Zrušiť'))));
+      } catch (e) { toast('Import zlyhal: ' + e.message); }
+    };
+    inp.click();
+  }
+  async function musterExport(kind) {
+    const M = musterOf(), title = musterName(), name = RD.fileBase ? RD.fileBase({ ...doc, title }) : title.replace(/[^\w\- ]+/g, '').trim();
+    try {
+      if (kind === 'pdf') { await Host.exportPdf({ html: RDMuster.html(M, { title, sub: doc.show || '', color: RD.themeColor ? RD.themeColor(doc) : '#3B4D6B' }), name: name + '.pdf', footer: title }); toast('Mustra je uložená (PDF).'); }
+      else if (kind === 'xlsx') { await Host.exportFile({ name: name + '.xlsx', base64: Host.b64(RDMuster.xlsx(M, { title })), mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }); toast('Mustra je uložená (Excel).'); }
+      else { await Host.exportFile({ name: name + '.docx', base64: Host.b64(RDMuster.docx(M, { title })), mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }); toast('Mustra je uložená (Word / Pages).'); }
+    } catch (e) { toast('Export zlyhal: ' + e.message); }
+  }
+  function viewMuster() {
+    const M = musterOf(), page = h('div', { class: 'page concept muster' });
+    page.append(h('div', { class: 'card cbar' },
+      h('div', { class: 'cbar-t' }, h('h3', {}, 'Mustra'), h('p', { class: 'note-s' }, 'Základný vzor výroby – všeobecný scenár, z ktorého vychádzate pri každej epizóde. Enter = nová odrážka, Tab = odsadiť, ⇧Tab = späť. Vložiť sa dá z PDF, Wordu, textu alebo Excelu; exportovať do PDF, Excelu a Wordu (otvorí aj Pages).')),
+      h('div', { class: 'btns' },
+        h('button', { onclick: musterImport }, ico('import', 'Importovať')),
+        h('button', { title: 'PDF', onclick: () => musterExport('pdf') }, ico('export', 'PDF')),
+        h('button', { title: 'Excel (.xlsx)', onclick: () => musterExport('xlsx') }, ico('doc', 'Excel')),
+        h('button', { title: 'Word (.docx) – otvorí aj Apple Pages', onclick: () => musterExport('docx') }, ico('envelope', 'Word / Pages')))));
+    page.append(h('div', { class: 'card' }, h('input', { class: 'ctitle', value: M.title || '', placeholder: 'Názov mustry (napr. Základná mustra výroby)', style: 'width:100%', oninput: (e) => { M.title = e.target.value; mcommit(); } })));
+    for (const sec of M.sections) page.append(conceptSection(sec, M, mcommit, true));
+    page.append(h('button', { class: 'sadd', onclick: async () => {
+      const r = await ask('Nové pole mustry', [{ label: 'Názov', ph: 'napr. Príprava, Natáčanie, Postprodukcia' }]); if (!r || !r[0].trim()) return;
+      M.sections.push({ id: RD.rid('k'), title: r[0].trim(), items: [newItem()], photos: [] }); mcommit(); renderMain();
+      setTimeout(() => { const l = $('main').querySelectorAll('.csec'); const t = l[l.length - 1] && l[l.length - 1].querySelector('textarea'); if (t) t.focus(); }, 30);
+    } }, ico('plus', 'Pridať pole')));
     return page;
   }
   // ---------- pole ODKAZY v Koncepte: odkazy na Nextcloud / Vimeo / YouTube / Disk … ----------
@@ -947,10 +1005,10 @@
     };
     box.append(head, body, pickFile); draw(); return box;
   }
-  function conceptSection(sec) {
+  function conceptSection(sec, root, cc0, noPhotos) {
     if (sec.kind === 'pres') return presSection(sec);
     if (sec.kind === 'links') return linksSection(sec);
-    const C = doc.concept;
+    const C = root || doc.concept, ccommit = cc0 || ((...a) => ccommit0(...a));
     const list = h('div', { class: 'clist' }), photos = h('div', { class: 'cphotos' });
     const grow = (ta) => { ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 'px'; };
     const focusAt = (i, pos) => { const el = list.querySelectorAll('textarea')[i]; if (!el) return; el.focus(); const p = pos === 'end' ? el.value.length : pos || 0; el.selectionStart = el.selectionEnd = p; };   // synchronously: fast typing must not get lost
@@ -984,7 +1042,7 @@
     const title = h('input', { class: 'ctitle', value: sec.title, placeholder: 'Názov poľa', oninput: (e) => { sec.title = e.target.value; ccommit(); } });
     const box = h('div', { class: 'card csec' },
       h('div', { class: 'csec-h' }, title,
-        h('button', { class: 'ib', title: 'Pridať fotky', onclick: () => pick.click() }, ico('photo')),
+        ...(noPhotos ? [] : [h('button', { class: 'ib', title: 'Pridať fotky', onclick: () => pick.click() }, ico('photo'))]),
         h('button', { class: 'ib', title: 'Posunúť vyššie', onclick: () => { const i = C.sections.indexOf(sec); if (i > 0) { C.sections.splice(i, 1); C.sections.splice(i - 1, 0, sec); ccommit(); renderMain(); } } }, ico('up')),
         h('button', { class: 'ib', title: 'Odstrániť pole', onclick: () => { const i = C.sections.indexOf(sec); snapshot(); C.sections.splice(i, 1); ccommit(); renderMain(); toast(`Pole „${sec.title || 'bez názvu'}“ je odstránené.`, { label: 'Vrátiť', fn: undo }); } }, ico('trash'))),
       list, photos, pick);
@@ -2920,6 +2978,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     if (view === 'head') m.append(viewHead());
     else if (view === 'people') m.append(viewPeople());
     else if (view === 'concept') m.append(viewConcept());
+    else if (view === 'muster') m.append(viewMuster());
     else if (view === 'pres') m.append(viewPres());
     else if (view === 'talent') m.append(viewTalent());
     else if (view === 'cdir') m.append(viewCdir());
@@ -5702,10 +5761,11 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       h('button', { onclick: async () => { try { ta.value = await Host.paste(); preview(); } catch (e) { toast('Schránku sa nepodarilo prečítať – vložte ručne (⌘V).'); } } }, ico('copy', 'Vložiť zo schránky')),
       h('button', { class: 'pri', onclick: () => {
         const r = preview(); if (!r) return;
-        snapshot(); const keepC = doc.concept;
+        snapshot(); const keepC = doc.concept, keepM = doc.muster;
         let skip0 = null;
         if (r.json) skip0 = mergeImported(r.json, 'replace').skipped;      // súbor .rundown sa DOTIAHNE do scenára – postavy, fotky, videá aj prezentácia ostanú
         else doc = r.project;
+        if (keepM) doc.muster = keepM; else delete doc.muster;
         if (keepC) doc.concept = keepC; else delete doc.concept;      // Koncept ostáva váš
         commit(doc); closeDialog(); render(); toast('Vložené od Clauda. Ak niečo nesedí, ⌘Z vráti zmenu.', { label: 'Vrátiť', fn: undo }); askUnassigned(skip0);
       } }, 'Použiť')));

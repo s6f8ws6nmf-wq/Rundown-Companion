@@ -2,6 +2,16 @@
 (function (root) {
   'use strict';
   const DICT = {
+ "Mustra": "Vzor",
+ "Importovať do mustry": "Importovat do vzoru",
+ "Čítam mustru…": "Čtu vzor…",
+ "Nahradiť mustru": "Nahradit vzor",
+ "Pridať na koniec": "Přidat na konec",
+ "Nové pole mustry": "Nové pole vzoru",
+ "Mustra je uložená (PDF).": "Vzor je uložen (PDF).",
+ "Mustra je uložená (Excel).": "Vzor je uložen (Excel).",
+ "Mustra je uložená (Word / Pages).": "Vzor je uložen (Word / Pages).",
+
  "Prevziať z kalendára…": "Převzít z kalendáře…",
  "Skopírovať obmedzenia z iného kalendára": "Zkopírovat omezení z jiného kalendáře",
  "Prevziať obmedzenia z kalendára": "Převzít omezení z kalendáře",

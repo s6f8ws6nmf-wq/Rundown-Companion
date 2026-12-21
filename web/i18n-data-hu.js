@@ -2,6 +2,16 @@
 (function (root) {
   'use strict';
   const DICT = {
+ "Mustra": "Sablon",
+ "Importovať do mustry": "Importálás a sablonba",
+ "Čítam mustru…": "Sablon olvasása…",
+ "Nahradiť mustru": "Sablon cseréje",
+ "Pridať na koniec": "Hozzáadás a végére",
+ "Nové pole mustry": "Új sablonmező",
+ "Mustra je uložená (PDF).": "Sablon mentve (PDF).",
+ "Mustra je uložená (Excel).": "Sablon mentve (Excel).",
+ "Mustra je uložená (Word / Pages).": "Sablon mentve (Word / Pages).",
+
  "Prevziať z kalendára…": "Átvétel naptárból…",
  "Skopírovať obmedzenia z iného kalendára": "Korlátozások másolása másik naptárból",
  "Prevziať obmedzenia z kalendára": "Korlátozások átvétele naptárból",

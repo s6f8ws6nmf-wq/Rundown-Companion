@@ -227,6 +227,8 @@
       link: sec.link && typeof sec.link === 'object' ? { path: S(sec.link.path, 600), show: S(sec.link.show, 120), title: S(sec.link.title, 200), own: !!sec.link.own } : null,
       file: sec.file && typeof sec.file === 'object' && typeof sec.file.data === 'string' ? { name: S(sec.file.name, 200), type: S(sec.file.type, 100), size: Number(sec.file.size) || 0, data: sec.file.data } : null,
       items: arr(sec.items).filter((i) => i && typeof i === 'object').map((i) => ({ id: S(i.id, 64) || rid('i'), text: S(i.text, 4000), lvl: Math.max(0, Math.min(3, Number(i.lvl) || 0)) })) })) };
+    // Mustra: základný vzor výroby (všeobecný scenár) – polia s odrážkami {m, title, sections[{id,title,items[{id,text,lvl}]}]}
+    if (x.muster && Array.isArray(x.muster.sections)) p.muster = { m: Number(x.muster.m) || 0, title: S(x.muster.title, 200), sections: x.muster.sections.filter((o) => o && typeof o === 'object').slice(0, 200).map((sec) => ({ id: S(sec.id, 64) || rid('k'), title: S(sec.title, 200), items: arr(sec.items).filter((i) => i && typeof i === 'object').slice(0, 2000).map((i) => ({ id: S(i.id, 64) || rid('i'), text: S(i.text, 4000), lvl: Math.max(0, Math.min(3, Number(i.lvl) || 0)) })) })) };
     // Castingová prezentácia: slides 16:9 {kind 'title'|'text'|'people'|'photos', title, text (html), photos, link, people (ids, empty = all)}
     if (x.pres && Array.isArray(x.pres.slides)) p.pres = { m: Number(x.pres.m) || 0, sub: S(x.pres.sub, 200), slides: x.pres.slides.filter((o) => o && typeof o === 'object').map((sl) => ({
       id: S(sl.id, 64) || rid('s'), kind: ['title', 'text', 'people', 'photos', 'info', 'image', 'reviews', 'menu', 'videos', 'docs', 'extra', 'map'].includes(sl.kind) ? sl.kind : 'text', title: S(sl.title, 120), text: S(sl.text, 20000),
@@ -385,6 +387,7 @@
     if (other.venue && (!out.venue || (other.venue.m || 0) > (out.venue.m || 0))) out.venue = JSON.parse(JSON.stringify(other.venue));
     if (other.menu && (!out.menu || (other.menu.m || 0) > (out.menu.m || 0))) out.menu = JSON.parse(JSON.stringify(other.menu));
     if (other.pres && (!out.pres || (other.pres.m || 0) > (out.pres.m || 0))) out.pres = JSON.parse(JSON.stringify(other.pres));   // prezentácia: newer wins
+    if (other.muster && (!out.muster || (other.muster.m || 0) > (out.muster.m || 0))) out.muster = JSON.parse(JSON.stringify(other.muster));   // Mustra: newer wins
     if (other.concept && (!out.concept || (other.concept.m || 0) > (out.concept.m || 0))) out.concept = JSON.parse(JSON.stringify(other.concept));   // Koncept: newer wins
     const days = new Map(out.days.map((d) => [d.id, d]));
     for (const od of other.days) {
