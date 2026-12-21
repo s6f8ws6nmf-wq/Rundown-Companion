@@ -8544,7 +8544,6 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
   const ipcErr = (e) => String((e && e.message) || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
   // preferred storage of the libraries: iCloud or Nextcloud – only that one is used
   let storageNow = '';
-  // prepojenie Apple TV ručne (ak QR kód nezaberie): adresa a kód z obrazovky Apple TV → pošle sa prihlásenie do cloudu
   // Spárovanie iPhonu: QR s prihlásením do cloudu (server, meno, kľúč, knižnica) – iPhone ho naskenuje v appke a ostane prihlásený.
   function iphoneCard() {
     const box = h('div', { class: 'share-qr', hidden: true });
@@ -9037,7 +9036,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       ['gen', 'Všeobecné', () => [nameCard(), langCard, updCard, looks, modulesCard(), Host.libTree ? startCard : null, about]],
       ['lib', 'Knižnica', () => [libCard()]],
       ['scene', 'Scenár', () => [sdCard, blockColorsCard()]],
-      ['files', 'Súbory a cloud', () => [storageCard(), projDirCard(), ncSyncCard(), ncCard, ...(Host.kind === 'ios' ? [tvCard()] : [iphoneCard()])]],
+      ['files', 'Súbory a cloud', () => [storageCard(), projDirCard(), ncSyncCard(), ncCard, ...(Host.kind === 'ios' ? [] : [iphoneCard()])]],
       ['arc', 'Archív', () => [h('div', { class: 'card' }, h('h3', {}, 'Archív relácií'), h('label', { class: 'chk', title: 'Pod názvom epizódy ukáže aj názov súboru' }, h('input', { type: 'checkbox', checked: arcFiles, onchange: (e) => { arcFiles = e.target.checked; try { localStorage.setItem('rd.arcFiles', arcFiles ? '1' : ''); } catch (_) {} if (document.body.classList.contains('arc-on')) renderArc(); } }), ' Zobrazovať aj názvy súborov')), seasonsCard()]],
       ['dispo', 'Dispozície', () => [mapCard]],
       ['notif', 'Oznámenia', () => [notifCard()]],
