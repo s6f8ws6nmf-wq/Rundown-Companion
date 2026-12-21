@@ -3,6 +3,24 @@
   'use strict';
   const DICT = {
  "Pridať obrázok": "Kép feltöltése",
+ "Malé okno": "Kis ablak",
+ "Vložiť malé okno…": "Kis ablak beszúrása…",
+ "Zmeniť miesto…": "Hely módosítása…",
+ "Prejsť na malé okno": "Ugrás a kis ablakra",
+ "Zrušiť malé okno": "Kis ablak törlése",
+ "Prejsť na hlavné": "Ugrás a főablakra",
+ "Malé okno DOTÁČANIA – kam patrí": "Az UTÓFORGATÁS kis ablaka – hová tartozik",
+ "Malé okno PREDTÁČANIA – kam patrí": "Az ELŐFORGATÁS kis ablaka – hová tartozik",
+ "Malé okno ukáže, kde v scenári sa dotočené použije – musí byť PRED hlavným oknom (aj v inom dni).": "A kis ablak megmutatja, hol használják a forgatókönyvben az utólag forgatottat – a főablak ELŐTT kell lennie (akár másik napon is).",
+ "Malé okno ukáže, kde v scenári sa predtočené použije – musí byť ZA hlavným oknom (aj v inom dni).": "A kis ablak megmutatja, hol használják a forgatókönyvben az előre forgatottat – a főablak MÖGÖTT kell lennie (akár másik napon is).",
+ "Miesto v dni": "Hely a napon belül",
+ "na začiatku dňa": "a nap elején",
+ "musí byť pred hlavným oknom": "a főablak előtt kell lennie",
+ "musí byť za hlavným oknom": "a főablak mögött kell lennie",
+ "Pred dotáčaním nie je kam malé okno vložiť.": "Az utóforgatás előtt nincs hova beszúrni a kis ablakot.",
+ "Za predtáčaním nie je kam malé okno vložiť.": "Az előforgatás után nincs hova beszúrni a kis ablakot.",
+ "PREDTOČENÉ – hlavné okno sa nenašlo": "ELŐRE FORGATVA – a főablak nem található",
+ "DOTOČENÉ – hlavné okno sa nenašlo": "UTÓLAG FORGATVA – a főablak nem található",
  "Nahrať video…": "Videó feltöltése…",
  "Nahrá video na Vimeo alebo do vlastného cloudu a vloží odkaz": "Feltölti a videót a Vimeóra vagy a saját felhőbe, és beszúrja a hivatkozást",
  "Pridať obrázok z cloudu": "Kép hozzáadása a felhőből",
@@ -2582,6 +2600,11 @@
  "Pondelok": "Hétfő"
 };
   const RULES = [
+ ["^za: (.*?)$","utána: $1"],
+ ["^(PREDTOČENÉ): (.*?)$","ELŐRE FORGATVA: $2"],
+ ["^(DOTOČENÉ): (.*?)$","UTÓLAG FORGATVA: $2"],
+ ["^(.*?) ([↑↓]) vložené: (.*?) · za „(.*?)“$","$1 $2 beszúrva: $3 · „$4“ után"],
+ ["^(.*?) ([↑↓]) vložené: (.*?) · na začiatku$","$1 $2 beszúrva: $3 · az elején"],
 
  ["^Autor: (.*?)$","Szerző: $1"],
  ["^upravuje: (.*?) \\(práve teraz\\)$","szerkeszti: $1 (most)"],

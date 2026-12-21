@@ -3,6 +3,24 @@
   'use strict';
   const DICT = {
  "Pridať obrázok": "Nahrát obrázek",
+ "Malé okno": "Malé okno",
+ "Vložiť malé okno…": "Vložit malé okno…",
+ "Zmeniť miesto…": "Změnit místo…",
+ "Prejsť na malé okno": "Přejít na malé okno",
+ "Zrušiť malé okno": "Zrušit malé okno",
+ "Prejsť na hlavné": "Přejít na hlavní",
+ "Malé okno DOTÁČANIA – kam patrí": "Malé okno DOTÁČENÍ – kam patří",
+ "Malé okno PREDTÁČANIA – kam patrí": "Malé okno PŘEDNATÁČENÍ – kam patří",
+ "Malé okno ukáže, kde v scenári sa dotočené použije – musí byť PRED hlavným oknom (aj v inom dni).": "Malé okno ukáže, kde se v scénáři dotočené použije – musí být PŘED hlavním oknem (i v jiném dni).",
+ "Malé okno ukáže, kde v scenári sa predtočené použije – musí byť ZA hlavným oknom (aj v inom dni).": "Malé okno ukáže, kde se ve scénáři předtočené použije – musí být ZA hlavním oknem (i v jiném dni).",
+ "Miesto v dni": "Místo ve dni",
+ "na začiatku dňa": "na začátku dne",
+ "musí byť pred hlavným oknom": "musí být před hlavním oknem",
+ "musí byť za hlavným oknom": "musí být za hlavním oknem",
+ "Pred dotáčaním nie je kam malé okno vložiť.": "Před dotáčením není kam malé okno vložit.",
+ "Za predtáčaním nie je kam malé okno vložiť.": "Za přednatáčením není kam malé okno vložit.",
+ "PREDTOČENÉ – hlavné okno sa nenašlo": "PŘEDNATOČENO – hlavní okno nenalezeno",
+ "DOTOČENÉ – hlavné okno sa nenašlo": "DOTOČENO – hlavní okno nenalezeno",
  "Nahrať video…": "Nahrát video…",
  "Nahrá video na Vimeo alebo do vlastného cloudu a vloží odkaz": "Nahraje video na Vimeo nebo do vlastního cloudu a vloží odkaz",
  "Pridať obrázok z cloudu": "Přidat obrázek z cloudu",
@@ -2420,6 +2438,11 @@
  "Pondelok": "Pondělí"
 };
   const RULES = [
+ ["^za: (.*?)$","za: $1"],
+ ["^(PREDTOČENÉ): (.*?)$","PŘEDNATOČENO: $2"],
+ ["^(DOTOČENÉ): (.*?)$","DOTOČENO: $2"],
+ ["^(.*?) ([↑↓]) vložené: (.*?) · za „(.*?)“$","$1 $2 vloženo: $3 · za „$4“"],
+ ["^(.*?) ([↑↓]) vložené: (.*?) · na začiatku$","$1 $2 vloženo: $3 · na začátku"],
 
  ["^Autor: (.*?)$","Autor: $1"],
  ["^upravuje: (.*?) \\(práve teraz\\)$","upravuje: $1 (právě teď)"],

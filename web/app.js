@@ -3444,7 +3444,26 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     else if (view === 'all') { if (!doc.days.length) { view = 'head'; m.append(viewHead()); } else for (const d of doc.days) m.append(viewDay(d)); }
     else { const d = curDay(); if (!d) { view = 'head'; m.append(viewHead()); } else m.append(viewDay(d)); }
     icons(m);
+    drawTwins(); setTimeout(drawTwins, 250);
   }
+  // zátvorka vľavo spája hlavné okno PREDTÁČANIA / DOTÁČANIA s jeho malým oknom (ak sú obe na obrazovke)
+  function drawTwins() {
+    const m = $('main'); if (!m) return;
+    m.querySelectorAll('.twin-br').forEach((x) => x.remove());
+    const mr = m.getBoundingClientRect(); let k = 0;
+    for (const d of doc.days) for (const b of d.blocks) {
+      if (b.type !== 'band' || !b.twin) continue;
+      const a = m.querySelector(`.blk[data-id="${b.id}"]`), z = m.querySelector(`.blk[data-id="${b.twin}"]`); if (!a || !z) continue;
+      const ra = a.getBoundingClientRect(), rz = z.getBoundingClientRect();
+      const ya = ra.top - mr.top + m.scrollTop + Math.min(26, ra.height / 2), yz = rz.top - mr.top + m.scrollTop + rz.height / 2;
+      const top = Math.min(ya, yz), hgt = Math.abs(yz - ya); if (hgt < 6) continue;
+      const col = getComputedStyle(a).getPropertyValue('--band') || '#2F6BEB';
+      m.append(h('div', { class: 'twin-br', style: `left:${ra.left - mr.left + m.scrollLeft - 20 - (k++ % 3) * 9}px;top:${top}px;height:${hgt}px;border-color:${col}` }));
+    }
+  }
+  addEventListener('resize', () => { try { drawTwins(); } catch (_) {} });
+  let twinSig = '';
+  setInterval(() => { try { const m = $('main'); if (!m || !m.querySelector('.blk.band')) return; const g = m.scrollHeight + '|' + m.clientWidth + '|' + [...m.querySelectorAll('.blk.band')].map((e) => e.offsetTop + ':' + e.offsetHeight).join(','); if (g !== twinSig) { twinSig = g; drawTwins(); } } catch (_) {} }, 400);
 
   function setActive(id) {
     if (active === id) return;

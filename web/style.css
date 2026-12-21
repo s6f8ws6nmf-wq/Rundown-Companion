@@ -1521,3 +1521,6 @@ body:not(.ios) #saveState{display:none}
 .blk.band.twin .twinbar .tw-e{background:#fff;color:#b01c1c;border-radius:5px;padding:1px 8px;font-size:12px;letter-spacing:0}
 .blk.band.twin .twinbar button{background:rgba(255,255,255,.18);color:#fff;border:0;border-radius:8px;padding:3px 10px;font-weight:600}
 .blk.band.twin .twinbar button + button{margin-left:0}
+
+#main{position:relative}
+.twin-br{position:absolute;width:12px;border:3px solid;border-right:0;border-radius:10px 0 0 10px;pointer-events:none;opacity:.9;z-index:2}

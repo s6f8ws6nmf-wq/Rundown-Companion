@@ -3,6 +3,24 @@
   'use strict';
   const DICT = {
  "Pridať obrázok": "Bild hochladen",
+ "Malé okno": "Kleines Fenster",
+ "Vložiť malé okno…": "Kleines Fenster einfügen…",
+ "Zmeniť miesto…": "Position ändern…",
+ "Prejsť na malé okno": "Zum kleinen Fenster",
+ "Zrušiť malé okno": "Kleines Fenster entfernen",
+ "Prejsť na hlavné": "Zum Hauptfenster",
+ "Malé okno DOTÁČANIA – kam patrí": "Kleines Fenster NACHDREH – wohin es gehört",
+ "Malé okno PREDTÁČANIA – kam patrí": "Kleines Fenster VORDREH – wohin es gehört",
+ "Malé okno ukáže, kde v scenári sa dotočené použije – musí byť PRED hlavným oknom (aj v inom dni).": "Das kleine Fenster zeigt, wo im Drehbuch das Nachgedrehte verwendet wird – es muss VOR dem Hauptfenster liegen (auch an einem anderen Tag).",
+ "Malé okno ukáže, kde v scenári sa predtočené použije – musí byť ZA hlavným oknom (aj v inom dni).": "Das kleine Fenster zeigt, wo im Drehbuch das Vorgedrehte verwendet wird – es muss HINTER dem Hauptfenster liegen (auch an einem anderen Tag).",
+ "Miesto v dni": "Position im Tag",
+ "na začiatku dňa": "am Anfang des Tages",
+ "musí byť pred hlavným oknom": "muss vor dem Hauptfenster liegen",
+ "musí byť za hlavným oknom": "muss hinter dem Hauptfenster liegen",
+ "Pred dotáčaním nie je kam malé okno vložiť.": "Vor dem Nachdreh gibt es keine Stelle für das kleine Fenster.",
+ "Za predtáčaním nie je kam malé okno vložiť.": "Nach dem Vordreh gibt es keine Stelle für das kleine Fenster.",
+ "PREDTOČENÉ – hlavné okno sa nenašlo": "VORGEDREHT – Hauptfenster nicht gefunden",
+ "DOTOČENÉ – hlavné okno sa nenašlo": "NACHGEDREHT – Hauptfenster nicht gefunden",
  "Nahrať video…": "Video hochladen…",
  "Nahrá video na Vimeo alebo do vlastného cloudu a vloží odkaz": "Lädt das Video zu Vimeo oder in Ihre eigene Cloud hoch und fügt den Link ein",
  "Pridať obrázok z cloudu": "Bild aus der Cloud hinzufügen",
@@ -2656,6 +2674,11 @@
  "Pondelok": "Montag"
 };
   const RULES = [
+ ["^za: (.*?)$","nach: $1"],
+ ["^(PREDTOČENÉ): (.*?)$","VORGEDREHT: $2"],
+ ["^(DOTOČENÉ): (.*?)$","NACHGEDREHT: $2"],
+ ["^(.*?) ([↑↓]) vložené: (.*?) · za „(.*?)“$","$1 $2 eingefügt: $3 · nach „$4“"],
+ ["^(.*?) ([↑↓]) vložené: (.*?) · na začiatku$","$1 $2 eingefügt: $3 · am Anfang"],
 
  ["^Autor: (.*?)$","Autor: $1"],
  ["^upravuje: (.*?) \\(práve teraz\\)$","bearbeitet: $1 (gerade eben)"],
