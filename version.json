@@ -1,10 +1,10 @@
 {
-  "version": "1.6.1",
-  "notes": "Harmonogram: nové obmedzenie a prázdniny začínajú dnešným dátumom, takže sa výber dátumu otvorí na aktuálnom mesiaci.",
+  "version": "1.6.2",
+  "notes": "Dátum dňa scenára sa dá vybrať z kalendára (harmonogramu) knižnice; nové obmedzenie a prázdniny v kalendári začínajú dnešným dátumom.",
   "ios": {
-    "version": "1.6.1",
-    "build": 219,
+    "version": "1.6.2",
+    "build": 220,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Harmonogram: nové obmedzenie a prázdniny začínajú dnešným dátumom, takže sa výber dátumu otvorí na aktuálnom mesiaci."
+    "notes": "Dátum dňa scenára sa dá vybrať z kalendára (harmonogramu) knižnice; nové obmedzenie a prázdniny v kalendári začínajú dnešným dátumom."
   }
 }

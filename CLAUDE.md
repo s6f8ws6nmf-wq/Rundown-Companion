@@ -454,3 +454,4 @@ macOS 11.7 Big Sur → Electron 32.3.3. iPhone/iPad iOS 16+, sideload cez Sidelo
 - 1.5.103 Hotovo a zámok dňa sa zapínajú spolu (`setDone`), zámok (`.sday-lock`) a tri bodky (`.smore`) majú rovnakú veľkosť 30 px.
 - 1.6.0 Karty knižnice nepretekajú (`.proj-col{min-width:0}`, `.proj-cols.one` = `minmax(0,1fr)`); iPhone: `LibBanner` (názov otvorenej knižnice), `LibStore.gen` proti zastaraným odpovediam, ikony ako v Mac appke, nastavenia = `slider.horizontal.3`.
 - 1.6.1 Kalendár: nové obmedzenie a prázdniny začínajú dnešným dátumom (nie `P.from`), výber dátumu sa otvorí na aktuálnom mesiaci.
+- 1.6.2 Dátum dňa z kalendára: `planPick(onPick)` v app.js číta kalendár (`kind 'plan'`) knižnice; tlačidlo pri dni scenára (`viewDay`) a v `daysEditor`; výroby s názvom zhodným so scenárom sú hore.
