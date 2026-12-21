@@ -352,29 +352,51 @@
   document.addEventListener('input', (e) => { if (fmtEl && e.target.closest && e.target.closest('.rt') === fmtEl) placeFmt(); });
   window.addEventListener('resize', placeFmt);
   $('fmt').addEventListener('mousedown', (e) => e.preventDefault());
+  // červené písmo: jeden výpočet pre tlačidlo „A“ aj pre jeho kliknutie – A je červené, keď text ešte červený nie je (klik ho zafarbí),
+  // a čierne/biele, keď je označený (alebo pod kurzorom) červený text (klik vráti pôvodnú farbu)
+  const redNormalize = () => {      // po uložení je červená `span.r` – na prepínanie sa zmení na <font color>
+    if (!fmtEl) return;
+    const els = [...fmtEl.querySelectorAll('span.r')]; if (!els.length) return;
+    const sel = window.getSelection(), r0 = sel.rangeCount ? sel.getRangeAt(0) : null;
+    const keep = r0 ? [r0.startContainer, r0.startOffset, r0.endContainer, r0.endOffset] : null;      // presun uzlov by výber zrušil – po úprave sa obnoví
+    for (const el of els) { const f = document.createElement('font'); f.setAttribute('color', '#b01c1c'); f.append(...el.childNodes); el.replaceWith(f); }
+    if (keep && keep[0].isConnected && keep[2].isConnected) { try { const rg = document.createRange(); rg.setStart(keep[0], keep[1]); rg.setEnd(keep[2], keep[3]); sel.removeAllRanges(); sel.addRange(rg); } catch (_) {} }
+  };
+  const redNodeOf = (n) => { const el = n && (n.nodeType === 1 ? n : n.parentElement); const f = el && el.closest('font[color],.r'); return !!f && (f.classList.contains('r') || f.getAttribute('color').toLowerCase() !== '#15181d'); };
+  const selTextNodes = () => {
+    const sel0 = window.getSelection(), r0 = sel0.rangeCount ? sel0.getRangeAt(0) : null; if (!r0) return [];
+    const root0 = r0.commonAncestorContainer; if (root0.nodeType === 3) return [root0];
+    const tw0 = document.createTreeWalker(root0, NodeFilter.SHOW_TEXT); const ns = []; let n0;
+    while ((n0 = tw0.nextNode())) if (n0.data.trim() && r0.intersectsNode(n0)) ns.push(n0);
+    return ns;
+  };
+  const redState = () => {
+    const sel = window.getSelection(); if (!fmtEl || !sel.rangeCount || !fmtEl.contains(sel.anchorNode)) return false;
+    if (sel.isCollapsed) return redNodeOf(sel.anchorNode);
+    const ns = selTextNodes(); return ns.length > 0 && ns.every(redNodeOf);
+  };
+  const redBtnDraw = () => { const b = document.querySelector('#fmt [data-c="red"]'); if (b) b.classList.toggle('is-red', redState()); };
+  document.addEventListener('selectionchange', () => { if (fmtEl && !$('fmt').hidden) redBtnDraw(); });
   $('fmt').addEventListener('click', async (e) => {
     const b = e.target.closest('button'); if (!b || !fmtEl) return;
     const c = b.dataset.c;
     fmtEl.focus();
     document.execCommand('styleWithCSS', false, false);
     if (c === 'red') {
-      // červená sa prepína: ak je CELÝ označený text červený, vráti sa pôvodná (čierna) farba aj bez tučného; inak sa zafarbí na červenú (tučne)
-      const selNodes = () => {
-        const sel0 = window.getSelection(), r0 = sel0.rangeCount ? sel0.getRangeAt(0) : null; if (!r0) return [];
-        const root0 = r0.commonAncestorContainer; if (root0.nodeType === 3) return [root0];
-        const tw0 = document.createTreeWalker(root0, NodeFilter.SHOW_TEXT); const ns = []; let n0;
-        while ((n0 = tw0.nextNode())) if (n0.data.trim() && r0.intersectsNode(n0)) ns.push(n0);
-        return ns;
-      };
-      const isRedNode = (n) => { const f = n.parentElement && n.parentElement.closest('font[color]'); return !!f && f.getAttribute('color').toLowerCase() !== '#15181d'; };
-      const ns0 = selNodes();
-      const fmtSel = (() => { const r1 = window.getSelection().rangeCount ? window.getSelection().getRangeAt(0) : null; return r1 && r1.startContainer === ns0[0] && r1.endContainer === ns0[ns0.length - 1] ? [r1.startOffset, r1.endOffset] : null; })();
-      const red = ns0.length > 0 && ns0.every(isRedNode);
-      if (red) {
+      // červená sa prepína podľa rovnakého stavu ako tlačidlo „A“: červený text → vráti sa čierna, inak sa zafarbí na červenú (tučne)
+      redNormalize();
+      const ns0 = selTextNodes(), sel1 = window.getSelection(), collapsed = sel1.isCollapsed, selTxt = sel1.toString();
+      const fmtSel = (() => { const r1 = sel1.rangeCount ? sel1.getRangeAt(0) : null; return r1 && ns0.length && r1.startContainer === ns0[0] && r1.endContainer === ns0[ns0.length - 1] ? [r1.startOffset, r1.endOffset] : null; })();
+      if (redState()) {
         document.execCommand('foreColor', false, '#15181d');
-        for (const f of [...fmtEl.querySelectorAll('font[color="#15181d"]')]) f.replaceWith(...f.childNodes);      // .rt font[color] je vždy červené – čierna sa musí vrátiť odstránením značky
-        try { const rg = document.createRange(), fi = ns0[0], la = ns0[ns0.length - 1]; rg.setStart(fi, fmtSel ? fmtSel[0] : 0); rg.setEnd(la, fmtSel ? Math.min(fmtSel[1], la.length) : la.length); const sl = window.getSelection(); sl.removeAllRanges(); sl.addRange(rg); } catch (_) {}      // výber ostane, aby sa dalo kliknúť znova
+        if (!collapsed) {
+          for (const f of [...fmtEl.querySelectorAll('font[color="#15181d"]')]) f.replaceWith(...f.childNodes);      // .rt font[color] je vždy červené – čierna sa musí vrátiť odstránením značky
+          let again = false;      // čierny úsek je teraz samostatný textový uzol – označí sa podľa textu (pôvodný uzol sa rozdelil)
+          if (selTxt) { const tw = document.createTreeWalker(fmtEl, NodeFilter.SHOW_TEXT); let nn; while ((nn = tw.nextNode())) { const ix = nn.data.indexOf(selTxt); if (ix >= 0 && !redNodeOf(nn)) { try { const rg = document.createRange(); rg.setStart(nn, ix); rg.setEnd(nn, ix + selTxt.length); const sl = window.getSelection(); sl.removeAllRanges(); sl.addRange(rg); again = true; } catch (_) {} break; } } }
+          if (!again) try { const rg = document.createRange(), fi = ns0[0], la = ns0[ns0.length - 1]; rg.setStart(fi, fmtSel ? fmtSel[0] : 0); rg.setEnd(la, fmtSel ? Math.min(fmtSel[1], la.length) : la.length); const sl = window.getSelection(); sl.removeAllRanges(); sl.addRange(rg); } catch (_) {}      // výber ostane, aby sa dalo kliknúť znova
+        }
       } else document.execCommand('foreColor', false, '#b01c1c');      // tučné písmo dáva červenej štýl (.rt font[color]), nie značka <b>
+      setTimeout(redBtnDraw, 0);
     } else if (c === 'link') {
       const sel = window.getSelection(); const range = sel.rangeCount ? sel.getRangeAt(0).cloneRange() : null;
       const el = fmtEl;
