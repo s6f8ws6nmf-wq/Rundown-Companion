@@ -1,10 +1,10 @@
 {
-  "version": "1.6.8",
-  "notes": "Kalendár: tlačidlo + Mesiac za posledným mesiacom na pridanie ďalšieho mesiaca.",
+  "version": "1.6.9",
+  "notes": "Kalendár: export do Apple/Google Kalendára (.ics), import z PDF aj Excelu. Postavy: pole Obmedzenia, automatické ukladanie do adresára.",
   "ios": {
-    "version": "1.6.8",
-    "build": 226,
+    "version": "1.6.9",
+    "build": 227,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Kalendár: tlačidlo + Mesiac za posledným mesiacom na pridanie ďalšieho mesiaca."
+    "notes": "Kalendár: export do Apple/Google Kalendára (.ics), import z PDF aj Excelu. Postavy: pole Obmedzenia, automatické ukladanie do adresára."
   }
 }
