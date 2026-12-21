@@ -2,6 +2,8 @@
 (function (root) {
   'use strict';
   const DICT = {
+ "Knižnice": "Könyvtárak",
+ "Knižnice (relácie)": "Könyvtárak (műsorok)",
  "Výrobné dni": "Gyártási napok",
  "Pridať výrobný deň": "Gyártási nap hozzáadása",
  "Posunúť vyššie": "Feljebb",

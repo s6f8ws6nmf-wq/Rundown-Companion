@@ -2,6 +2,8 @@
 (function (root) {
   'use strict';
   const DICT = {
+ "Knižnice": "Knihovny",
+ "Knižnice (relácie)": "Knihovny (relace)",
  "Výrobné dni": "Výrobní dny",
  "Pridať výrobný deň": "Přidat výrobní den",
  "Posunúť vyššie": "Posunout výš",

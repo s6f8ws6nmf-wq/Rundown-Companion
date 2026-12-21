@@ -6380,8 +6380,10 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     for (const l of Object.values(libMetas)) { if (!l || l.archive) continue; const files = (l.files || []).filter((f) => f.kind !== 'plan'); if (['', 'scen', 'pres', 'dispo'].some((k) => RDPlan.docsFor(q, k, files.filter((f) => (f.kind || '') === k)).length)) hits.push(l.name); }
     return hits.find((n) => n.toLowerCase() === own) || hits[0] || '';
   };
-  const planLibOf = (q) => q.lib || planAutoLib(q) || doc.show || actLib();
-  const planLogoOf = (id) => { try { const q = PL().prods.find((x) => x.id === id); if (!q) return ''; const n = planLibOf(q), L = libMetas[n.toLowerCase()]; return libLogo(n, L && L.meta) || ''; } catch (_) { return ''; } };
+  const planLibsOf = (q) => (q.libs && q.libs.length ? q.libs : [q.lib || planAutoLib(q) || doc.show || actLib()]).filter(Boolean);      // výroba môže patriť do viacerých knižníc
+  const planLibOf = (q) => planLibsOf(q)[0] || '';
+  const planLogosOf = (id) => { try { const q = PL().prods.find((x) => x.id === id); if (!q) return []; return [...new Set(planLibsOf(q).map((n) => { const L = libMetas[n.toLowerCase()]; return libLogo(n, L && L.meta) || ''; }).filter(Boolean))]; } catch (_) { return []; } };      // loga všetkých knižníc výroby
+  const planLogoOf = (id) => planLogosOf(id)[0] || '';
   // zmazanie dní alebo celých výrob (kľúč 'výroba|*' = celá výroba); s tlačidlom Vrátiť
   function planDelete(keys) {
     const P = PL(), before = JSON.parse(JSON.stringify(P)), all = RDPlan.expand(P).entries, ks = [];
@@ -6417,6 +6419,14 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     bar.style.left = Math.max(6, Math.min(innerWidth - bw - 6, r.left)) + 'px'; bar.style.top = Math.max(6, r.top - bar.offsetHeight - 2) + 'px';
   }
   // výrobné dni výroby: zoznam, ktorý si viete pomenovať (D0, D1, Návrat, Inštalácia…), pridávať, mazať a presúvať; spolu tvoria zviazanú výrobu
+  // výber knižníc výroby (jedna alebo viac); nič nezvolené = automaticky podľa názvu
+  function libPicker(q, set) {
+    const cur = new Set(q.libs && q.libs.length ? q.libs : []), box = h('div', { class: 'pl-libs' });
+    const auto = h('small', { class: 'note-s' });
+    const upd = () => { auto.textContent = cur.size ? '' : 'Automaticky – ' + (planAutoLib(q) || doc.show || actLib() || '—'); set([...cur]); };
+    for (const n of planLibNames()) { const k = h('input', { type: 'checkbox', onchange: (e) => { if (e.target.checked) cur.add(n); else cur.delete(n); upd(); } }); k.checked = cur.has(n); box.append(h('label', { class: 'chk', style: 'display:inline-flex;gap:6px;margin:2px 12px 2px 0' }, k, n)); }
+    box.append(h('div', {}, auto)); upd(); return box;
+  }
   function slotsEditor(get, set) {
     const box = h('div', { class: 'pl-slots' });
     const nextName = (list) => { let n = 1; while (list.includes('D' + n)) n++; return 'D' + n; };
@@ -6440,10 +6450,10 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     const name = f('name'), place = f('place', 'miesto natáčania'), code = f('code'), note = f('note');
     const team = h('select', {}, h('option', { value: '' }, '— bez tímu —'), ...P.teams.map((t) => h('option', { value: t.id }, t.name))); team.value = q.team || '';
     const col = h('input', { type: 'color', value: /^#[0-9a-f]{6}$/i.test(q.color) ? q.color : '#999999' });
-    const libSel = h('select', {}, h('option', { value: '' }, 'Automaticky – ' + (planAutoLib(q) || doc.show || actLib() || '—')), ...planLibNames().map((n) => h('option', { value: n }, n))); libSel.value = q.lib || '';
+    let libsSel = q.libs ? q.libs.slice() : []; const libSel = libPicker(q, (l) => { libsSel = l; });
     let sl = RDPlan.slotsOf(q); const slotsEd = slotsEditor(() => sl, (l) => { sl = l; });
-    const box = h('div', { class: 'card' }, h('div', { class: 'pl-grid' }, h('label', {}, 'Názov'), name, h('label', {}, 'Miesto'), place, h('label', {}, 'Kód'), code, h('label', {}, 'Tím'), team, h('label', {}, 'Farba'), col, h('label', {}, 'Knižnica'), libSel, h('label', {}, 'Výrobné dni'), slotsEd, h('label', {}, 'Poznámka'), note),
-      h('div', { class: 'row-r' }, h('button', { class: 'danger', title: 'Zmaže celú výrobu so všetkými dňami (dá sa vrátiť)', onclick: () => { closeDialog(); planDelete([q.id + '|*']); } }, ico('trash', 'Zmazať výrobu')), h('button', { class: 'pri', onclick: () => { Object.assign(q, { name: name.value, place: place.value, code: code.value, note: note.value, team: team.value, color: col.value, lib: libSel.value }); if (JSON.stringify(sl) !== JSON.stringify(RDPlan.slotsOf(q))) { const keep = Object.fromEntries(Object.entries(q.manual || {}).filter(([k]) => sl.includes(k))); q.slots = sl; q.days = sl.length; q.prep = 0; q.ret = 0; q.manual = keep; } planSave(); closeDialog(); planRedraw(); } }, 'Uložiť')));
+    const box = h('div', { class: 'card' }, h('div', { class: 'pl-grid' }, h('label', {}, 'Názov'), name, h('label', {}, 'Miesto'), place, h('label', {}, 'Kód'), code, h('label', {}, 'Tím'), team, h('label', {}, 'Farba'), col, h('label', {}, 'Knižnice'), libSel, h('label', {}, 'Výrobné dni'), slotsEd, h('label', {}, 'Poznámka'), note),
+      h('div', { class: 'row-r' }, h('button', { class: 'danger', title: 'Zmaže celú výrobu so všetkými dňami (dá sa vrátiť)', onclick: () => { closeDialog(); planDelete([q.id + '|*']); } }, ico('trash', 'Zmazať výrobu')), h('button', { class: 'pri', onclick: () => { Object.assign(q, { name: name.value, place: place.value, code: code.value, note: note.value, team: team.value, color: col.value, libs: libsSel, lib: libsSel[0] || '' }); if (JSON.stringify(sl) !== JSON.stringify(RDPlan.slotsOf(q))) { const keep = Object.fromEntries(Object.entries(q.manual || {}).filter(([k]) => sl.includes(k))); q.slots = sl; q.days = sl.length; q.prep = 0; q.ret = 0; q.manual = keep; } planSave(); closeDialog(); planRedraw(); } }, 'Uložiť')));
     dialog('Úprava výroby', box);
   }
   function planNewAt(date) {        // klik na prázdny deň v kalendári = nová výroba od tohto dňa
@@ -6463,7 +6473,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
   // export: najprv sa opýta, z ktorých knižníc; názov súboru = HARMONOGRAM <2 písmená knižníc> <poradové číslo> <RRRRMMDD>
   const planCode = (n) => { const w = String(n || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(/[^A-Za-z0-9]+/).filter(Boolean); return (w.length > 1 ? w.map((x) => x[0]).join('') : (w[0] || '').slice(0, 2)).toUpperCase(); };      // začiatočné písmená slov: NA NOŽE → NN, HOTEL SK → HS
   function planExportAsk(kind) {
-    const P = PL(), libs = [...new Set(P.prods.map((q) => planLibOf(q)).filter(Boolean))];
+    const P = PL(), libs = [...new Set(P.prods.flatMap((q) => planLibsOf(q)).filter(Boolean))];
     if (!libs.length) libs.push(actLib());
     const d = new Date(), z = (n) => String(n).padStart(2, '0'), day = `${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}`;
     const nameFor = (sel, bump) => {
@@ -6477,14 +6487,14 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     const upd = () => { pv.textContent = 'Názov súboru: ' + nameFor(sel(), false) + (kind === 'pdf' ? '.pdf' : '.xlsx'); };
     chks.forEach((c) => c.addEventListener('change', upd)); upd();
     const box = h('div', { class: 'card' }, h('p', { class: 'note-s' }, 'Vyberte knižnice, z ktorých sa majú výroby exportovať:'),
-      ...libs.map((l, i) => h('label', { class: 'chk', style: 'display:flex;gap:8px;margin:6px 0' }, chks[i], `${l} (${P.prods.filter((q) => planLibOf(q) === l).length})`)), pv,
+      ...libs.map((l, i) => h('label', { class: 'chk', style: 'display:flex;gap:8px;margin:6px 0' }, chks[i], `${l} (${P.prods.filter((q) => planLibsOf(q).includes(l)).length})`)), pv,
       h('div', { class: 'row-r' }, h('button', { class: 'pri', onclick: async () => {
         const ls = sel(); if (!ls.length) { toast('Vyberte aspoň jednu knižnicu.'); return; }
         closeDialog();
-        const F = JSON.parse(JSON.stringify(P)), keep = new Set(F.prods.filter((q) => ls.includes(planLibOf(q))).map((q) => q.id));
+        const F = JSON.parse(JSON.stringify(P)), keep = new Set(F.prods.filter((q) => planLibsOf(q).some((x) => ls.includes(x))).map((q) => q.id));
         F.prods = F.prods.filter((q) => keep.has(q.id)); F.rules = (F.rules || []).filter((r) => keep.has(r.prod)); F.links = (F.links || []).filter((g) => g.every((k) => keep.has(k.split('|')[0])));
         const name = nameFor(ls, true);
-        if (kind === 'pdf') { toast('Pripravujem harmonogram (PDF)…'); try { await Host.exportPdf({ html: RDPlan.html(F, { title: doc.title, others: planOthers, logoOf: planLogoOf }), name: name + '.pdf', plan: true, maxMB: 0 }); } catch (e) { toast('PDF zlyhalo: ' + e.message); } }
+        if (kind === 'pdf') { toast('Pripravujem harmonogram (PDF)…'); try { await Host.exportPdf({ html: RDPlan.html(F, { title: doc.title, others: planOthers, logoOf: planLogoOf, logosOf: planLogosOf }), name: name + '.pdf', plan: true, maxMB: 0 }); } catch (e) { toast('PDF zlyhalo: ' + e.message); } }
         else { try { await Host.exportFile({ name: name + '.xlsx', base64: Host.b64(RDPlan.xlsx(F, { title: doc.title })), mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }); } catch (e) { toast('Excel zlyhal: ' + e.message); } }
       } }, ico('export', 'Exportovať'))));
     dialog(kind === 'pdf' ? 'Export harmonogramu – PDF' : 'Export harmonogramu – Excel', box);
@@ -6540,7 +6550,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
           h('span', { class: 'wd' }, RDPlan.WD[d.wd].slice(0, 2)), h('span', { class: 'dt' }, d.date.slice(8) + '.' + d.date.slice(5, 7) + '.'));
         if (!d.entries.length && (mk || d.holiday || d.school.length)) row.append(h('em', { class: 'tag' }, [mk && mk.text, d.holiday || (d.school[0] && d.school[0].name)].filter(Boolean).join(' · ')));
         for (const x of d.entries) {
-          const chip = h('b', { class: 'ent', draggable: 'true', style: `background:${x.color};color:${RDPlan.textOn(x.color)}`, title: `${x.name}${x.place ? ' – ' + x.place : ''}\nKnižnica: ${planLibOf(P.prods.find((y) => y.id === x.prod) || {})}\nPresun ťahaním; klik = označiť deň (viac dní naraz); dvojklik = úprava${bound.has(x.prod + '|' + x.lbl) ? '\nSpojený deň – ťahá sa spolu s ostatnými spojenými' : ''}` }, ...(P.disp.team ? [h('u', {}, tname(x))] : []), ...(planLogoOf(x.prod) ? [h('img', { class: 'lg', src: planLogoOf(x.prod) })] : []), h('span', { class: 'n' }, RDPlan.labelOf(x, P.disp)), ...(P.disp.code ? [h('s', {}, x.code)] : []));
+          const chip = h('b', { class: 'ent', draggable: 'true', style: `background:${x.color};color:${RDPlan.textOn(x.color)}`, title: `${x.name}${x.place ? ' – ' + x.place : ''}\nKnižnica: ${planLibsOf(P.prods.find((y) => y.id === x.prod) || {}).join(', ')}\nPresun ťahaním; klik = označiť deň (viac dní naraz); dvojklik = úprava${bound.has(x.prod + '|' + x.lbl) ? '\nSpojený deň – ťahá sa spolu s ostatnými spojenými' : ''}` }, ...(P.disp.team ? [h('u', {}, tname(x))] : []), ...planLogosOf(x.prod).map((s) => h('img', { class: 'lg', src: s })), h('span', { class: 'n' }, RDPlan.labelOf(x, P.disp)), ...(P.disp.code ? [h('s', {}, x.code)] : []));
           const dk = x.prod + '|' + x.lbl;
           chip.addEventListener('click', () => { planSel.has(dk) ? planSel.delete(dk) : planSel.add(dk); chip.classList.toggle('sel', planSel.has(dk)); clearTimeout(planSelT); planSelT = setTimeout(planRedraw, 280); });
           if (planSel.has(dk)) chip.classList.add('sel');
@@ -6617,7 +6627,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       c.append(grid(
         h('label', {}, 'Názov'), text(q, 'name', 'napr. HOTEL SEVERKA – Zákopčie'), h('label', {}, 'Miesto / poznámka'), text(q, 'place', 'miesto natáčania'), h('label', {}, 'Kód'), text(q, 'code', 'R03', '110px'),
         h('label', {}, 'Tím'), sel(q, 'team', [['', '— bez tímu —'], ...P.teams.map((t) => [t.id, t.name])]), h('label', {}, 'Farba'), color(q, 'color'),
-        h('label', {}, 'Knižnica (relácia)'), sel(q, 'lib', [['', 'Automaticky – ' + (planAutoLib(q) || doc.show || actLib() || '—')], ...planLibNames().map((n) => [n, n])]),
+        h('label', {}, 'Knižnice (relácie)'), libPicker(q, (l) => { q.libs = l; q.lib = l[0] || ''; save(); }),
         h('label', {}, 'Začiatok'), date(q, 'start'), h('label', {}, 'Výrobné dni'), slotsEditor(() => RDPlan.slotsOf(q), (l) => { const keep = Object.fromEntries(Object.entries(q.manual || {}).filter(([k]) => l.includes(k))); q.slots = l; q.days = l.length; q.prep = 0; q.ret = 0; q.manual = keep; save(); }),
         h('label', {}, 'Preskakovať'), h('div', {}, chk(q, 'wk', 'víkendy'), chk(q, 'hol', 'štátne sviatky')),
         h('label', {}, 'Zámok'), h('div', {}, chk(q, 'lock', 'dni držia k sebe (výroba sa presúva ako celok)'),
@@ -6674,7 +6684,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     const noProd = new Set(O.noProd || []);
     const pick = ent.filter((e) => inMonth(e) && !noProd.has(e.prod));
     const wd = (s) => ['Ne', 'Po', 'Ut', 'St', 'Št', 'Pi', 'So'][RDPlan.dow(s)], dm = (s) => `${+s.slice(8)}. ${+s.slice(5, 7)}.`;
-    const info = (e) => { const q = P.prods.find((x) => x.id === e.prod) || {}; return [on('name') ? (e.name || e.code) : '', on('lbl') ? e.lbl : '', on('code') && e.code ? '[' + (q.code || '') + ']' : '', on('place') ? e.place : '', on('team') ? ((P.teams.find((t) => t.id === e.team) || {}).name || '') : '', on('lib') ? planLibOf(q) : '', on('note') ? e.note : ''].filter(Boolean).join(' · '); };
+    const info = (e) => { const q = P.prods.find((x) => x.id === e.prod) || {}; return [on('name') ? (e.name || e.code) : '', on('lbl') ? e.lbl : '', on('code') && e.code ? '[' + (q.code || '') + ']' : '', on('place') ? e.place : '', on('team') ? ((P.teams.find((t) => t.id === e.team) || {}).name || '') : '', on('lib') ? planLibsOf(q).join(', ') : '', on('note') ? e.note : ''].filter(Boolean).join(' · '); };
     const months = new Map();
     for (const e of pick) { const k = e.date.slice(0, 7); (months.get(k) || months.set(k, []).get(k)).push(e); }
     const out = [];
