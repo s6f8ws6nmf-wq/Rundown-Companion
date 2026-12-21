@@ -2883,6 +2883,11 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
   // opt.groq = výslovne Groq (preklady prezentácie a recenzií), nech sa nepoužije Gemini
   // AI na preklady (Nastavenia › AI › Preklady): 'groq' (predvolené) | 'gemini' | 'ai' = AI z nastavení
   const transOpt = () => ({ via: (prefs.trans && prefs.trans.provider) || 'groq' });
+  // približná cena (USD za 1 mil. tokenov; Haiku je drahší pri vstupe nad 100 tisíc tokenov) – iba orientačne
+  let aiLastUsage = null;
+  const AI_PRICE = { 'claude-haiku-5-5': { n: 'Haiku', p: (i) => (i > 100000 ? [0.5, 2.5] : [0.1, 0.5]) }, 'claude-sonnet-5-5': { n: 'Sonnet', p: () => [2, 10] } };
+  const aiCost = (model, inp, out) => { const m = AI_PRICE[model]; if (!m) return null; const [a, b] = m.p(inp); return (inp * a + out * b) / 1e6; };
+  const money = (usd) => { const d = usd < 0.1 ? 3 : 2, f = (v) => v.toFixed(d).replace('.', ','); return `${f(usd)} USD (≈ ${f(usd * 0.93)} €)`; };
   async function aiCall(system, user, opt) {
     if (opt && opt.groq) { const key = prefs.groqKey || (prefs.ai && prefs.ai.provider === 'groq' && prefs.ai.key) || ''; if (!key) throw new Error('Chýba kľúč Groq – zadajte ho v Nastaveniach › AI.'); return window.RDAI.groqText(key, prefs.groqModel || window.RDAI.DEFAULT_MODEL, system, user, { max: 8000, direct: true }); }
     let A = prefs.ai || {};
@@ -2896,6 +2901,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
         body: JSON.stringify({ model, max_tokens: 16000, temperature: 0.6, system, messages: [{ role: 'user', content: user }] }) });
       let j = null; try { j = JSON.parse(r.text); } catch (_) {}
       if (r.status !== 200) throw new Error(`Claude chyba ${r.status}${j && j.error ? ': ' + j.error.message : ''}${r.status === 401 ? ' (skontrolujte API kľúč v Nastaveniach › AI)' : ''}`);
+      aiLastUsage = j && j.usage ? { model, inp: (j.usage.input_tokens || 0) + (j.usage.cache_creation_input_tokens || 0) + (j.usage.cache_read_input_tokens || 0), out: j.usage.output_tokens || 0 } : null;
       const t = j && (j.content || []).filter((c) => c.type === 'text').map((c) => c.text).join('');
       if (!t) throw new Error('Claude nevrátil text' + (j && j.stop_reason ? ` (${j.stop_reason})` : '') + '.');
       return t;
@@ -3022,17 +3028,23 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     return t ? `\n\nMUSTRA – základný vzor výroby tejto knižnice (všeobecný scenár; drž sa jeho štruktúry a pravidiel):\n${t.slice(0, 30000)}` : '';
   }
   // celý archív knižnice: všetky staršie scenáre (najnovšie prvé) v plnom texte, kým sa zmestia do limitu
-  async function aiArchiveFull(max, st) {
+  async function aiArchiveFull(max, st, full) {
     let list = []; try { list = await archiveList(); } catch (_) { return ''; }
-    const show = libKey(doc.show);
-    list = list.filter((it) => it.id !== doc.id && (!it.show || libKey(it.show) === show)).sort((a, b) => (b.mtime || 0) - (a.mtime || 0));
+    const own = libKey(doc.show), sel = new Set((AIS.archLibs || []).map(libKey)), scope = AIS.archFrom || 'this';
+    list = list.filter((it) => it.id !== doc.id && (scope === 'all' || (scope === 'pick' ? sel.has(libKey(it.show)) : (!it.show || libKey(it.show) === own)))).sort((a, b) => (b.mtime || 0) - (a.mtime || 0));
     const out = []; let n = 0, skipped = 0;
+    const lim = AIS.archN === 'last' ? Math.max(1, Number(AIS.archCount) || 3) : 1e9;
     for (const [i, it] of list.entries()) {
+      if (out.length >= lim) break;
       if (n >= max) { skipped = list.length - i; break; }
       if (st) st(`Čítam archív ${i + 1}/${list.length}…`);
-      try { const p = await archiveLoad(it); if (p.kind && p.kind !== 'scen') continue; const t = RD.toText(p, { logs: true }).slice(0, Math.min(80000, max - n)); n += t.length; out.push(`### ${p.title || it.title || it.name}\n${t}`); } catch (_) {}
+      try {
+        const p = await archiveLoad(it); if (p.kind && p.kind !== 'scen') continue;
+        const t = (full ? RD.toText(p, { logs: true }) : window.RDAI.outline(p)).slice(0, Math.min(full ? 80000 : 4000, max - n)); n += t.length;
+        out.push(`### ${scope !== 'this' && it.show ? it.show + ' › ' : ''}${p.title || it.title || it.name}\n${t}`);
+      } catch (_) {}
     }
-    return list.length ? `\n\nARCHÍV KNIŽNICE – všetky staršie scenáre (${out.length} z ${list.length}${skipped ? `, ${skipped} najstarších sa nezmestilo` : ''}). Prečítaj ich celé: štýl, štruktúra, rytmus, delenie štábu, technika a skúsenosti z výroby; NEKOPÍRUJ mená ani fakty:\n${out.join('\n\n')}` : '';
+    return out.length ? `\n\nARCHÍV – ${full ? 'celé texty' : 'prehľad'} ${out.length} scenárov${skipped ? ` (${skipped} najstarších sa nezmestilo do limitu)` : ''}. Prečítaj ich: štýl, štruktúra, rytmus, delenie štábu, technika a skúsenosti z výroby; NEKOPÍRUJ mená ani fakty:\n${out.join('\n\n')}` : '';
   }
   const vidsOf = () => doc.people.flatMap((q) => (q.videos || []).map((v) => ({ q, v })));
   function aiTransText(max, per) {
@@ -3051,21 +3063,43 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     const hasKey = !!(A.key || (prov === 'groq' && prefs.groqKey));
     const task = h('textarea', { style: 'min-height:170px;font:inherit;width:100%', oninput: () => { AIS.task = task.value; aiSave(); } }); task.value = AIS.task;
     const chk = (k, label, tip) => h('label', { class: 'chk', title: tip || '', style: 'display:flex;gap:8px;align-items:center;margin:4px 0' }, h('input', { type: 'checkbox', checked: !!AIS[k], onchange: (e) => { AIS[k] = e.target.checked; aiSave(); } }), label);
+    const opt = (v, n, cur) => h('option', { value: v, selected: v === cur }, n);
+    const archN = h('select', { onchange: () => { AIS.archN = archN.value; cnt.hidden = archN.value !== 'last'; aiSave(); } }, [opt('all', 'Všetky scenáre', AIS.archN || 'all'), opt('last', 'Posledných…', AIS.archN || 'all')]);
+    const cnt = h('input', { type: 'number', min: '1', max: '200', value: String(AIS.archCount || 3), style: 'width:70px', hidden: (AIS.archN || 'all') !== 'last', oninput: () => { AIS.archCount = Number(cnt.value) || 3; aiSave(); } });
+    const libsBox = h('div', { style: 'margin:4px 0 4px 26px' });
+    const drawLibs = (names) => { libsBox.innerHTML = ''; libsBox.hidden = (AIS.archFrom || 'this') !== 'pick'; for (const n of names) libsBox.append(h('label', { style: 'display:flex;gap:8px;align-items:center;margin:2px 0' }, h('input', { type: 'checkbox', checked: (AIS.archLibs || []).includes(n), onchange: (e) => { const set = new Set(AIS.archLibs || []); e.target.checked ? set.add(n) : set.delete(n); AIS.archLibs = [...set]; aiSave(); } }), n)); };
+    let libNames = []; (Host.libTree ? Host.libTree() : Promise.resolve([])).then((t) => { libNames = t.filter((x) => !x.archive).map((x) => x.name); drawLibs(libNames); }).catch(() => {});
+    const archFrom = h('select', { onchange: () => { AIS.archFrom = archFrom.value; drawLibs(libNames); aiSave(); } }, [opt('this', 'Iba z tejto knižnice', AIS.archFrom || 'this'), opt('all', 'Zo všetkých knižníc', AIS.archFrom || 'this'), opt('pick', 'Z vybraných knižníc…', AIS.archFrom || 'this')]);
     const nref = h('select', { onchange: () => { AIS.archMode = nref.value; aiSave(); } }, [['full', 'Všetky scenáre – celý text'], ['outline', 'Všetky scenáre – len prehľad (rýchlejšie a lacnejšie)']].map(([v, n]) => h('option', { value: v, selected: v === (AIS.archMode || 'full') }, n)));
     const cmodel = claude ? h('select', {}, CLAUDE_MODELS.map(([v, n]) => h('option', { value: v, selected: v === (A.model || AI_PROV.claude.model) }, n))) : null;
     const vids = vidsOf(), have = vids.filter((x) => x.v.tr).length;
     const status = h('p', { class: 'note-s' }, vids.length ? `Videá postáv: ${vids.length}, s prepisom: ${have}. Chýbajúce prepisy sa pri generovaní načítajú samy (Vimeo titulky, inak Groq).` : 'Postavy nemajú videá – prepisy sa nepoužijú.');
-    const run = h('div', {});
+    const run = h('div', {}), est = h('div', {});
     page.append(h('div', { class: 'card cbar' }, h('div', { class: 'cbar-t' }, h('h3', {}, `AI – scenár pre knižnicu „${aiLib}“`), h('p', { class: 'note-s' }, 'Zadanie platí pre celú knižnicu. AI prečíta zvolené zdroje a vygeneruje scenár priamo do tohto dokumentu (Cmd+Z ho vráti).'))),
       h('div', { class: 'card' }, h('h3', {}, 'Zadanie pre AI'), task,
         h('div', { class: 'btns' }, h('button', { onclick: () => { task.value = AI_DEFAULT_TASK; AIS.task = AI_DEFAULT_TASK; aiSave(); } }, 'Vrátiť predvolené'))),
       h('div', { class: 'card' }, h('h3', {}, 'Čo má AI prečítať'),
         chk('mustra', 'Mustra – základný vzor výroby knižnice'), chk('concept', 'Koncept'), chk('people', 'Postavy (casting)'), chk('pres', 'Prezentácia (prepojená v Koncepte)'), chk('trans', 'Prepisy videí postáv'),
-        chk('arch', 'Archív – všetky scenáre knižnice'), h('div', { style: 'margin-left:26px' }, nref), status),
+        chk('arch', 'Archív scenárov'), h('div', { style: 'margin-left:26px;display:flex;gap:8px;flex-wrap:wrap;align-items:center' }, archFrom, archN, cnt, nref), libsBox, status),
       h('div', { class: 'card' }, h('h3', {}, 'Vygenerovať'),
         h('p', { class: 'note-s' }, `${AI_PROV[prov].name}${claude ? '' : ' (' + (A.model || AI_PROV[prov].model) + ')'} – kľúč a poskytovateľ sú v Nastaveniach › AI.`),
-        cmodel ? h('div', { class: 'grid2' }, h('label', {}, 'Model'), cmodel) : null,
-        hasKey ? h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: () => generate() }, ico('star', 'Vygenerovať scenár'))) : h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: () => openSettings('ai') }, 'Nastaviť AI a kľúč')), run));
+        cmodel ? h('div', { class: 'grid2' }, h('label', {}, 'Model'), cmodel) : null, est,
+        hasKey ? h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: () => generate() }, ico('star', 'Vygenerovať scenár')), h('button', { onclick: () => estimate() }, ico('list', 'Odhadnúť cenu'))) : h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: () => openSettings('ai') }, 'Nastaviť AI a kľúč')), run));
+    const buildUser = async (st) => {
+      const big = prov !== 'groq';
+      const more = (AIS.arch ? await aiArchiveFull(big ? 350000 : 12000, st, (AIS.archMode || 'full') === 'full') : '') + (AIS.mustra ? await aiMustraText() : '') + (AIS.pres ? await aiPresText() : '') + (AIS.trans ? aiTransText(big ? 90000 : 9000, big ? 15000 : 2500) : '');
+      return aiPrompt({ own: AIS.task, refs: 0, each: 0, noConcept: !AIS.concept, noPeople: !AIS.people, more });
+    };
+    const estimate = async () => {
+      est.innerHTML = ''; est.append(h('p', { class: 'note-s' }, 'Počítam…'));
+      try {
+        const u = await buildUser(); const inp = Math.round(u.length / 2.6), out = 12000;
+        est.innerHTML = '';
+        est.append(h('p', { class: 'note-s' }, `Odhadovaná cena jedného vygenerovania scenára (podklady ${(u.length / 1000).toFixed(0)} tis. znakov):`),
+          h('ul', { class: 'note-s' }, ...CLAUDE_MODELS.map(([id, n]) => h('li', {}, `${n.split(' – ')[0]}: ≈ ${money(aiCost(id, inp, out))}`))),
+          h('p', { class: 'note-s' }, 'Orientačný odhad podľa cenníka Anthropic; prepisy videí, ktoré sa ešte len načítajú, sú v ňom až po načítaní. Presná cena sa ukáže po vygenerovaní.'));
+      } catch (e) { est.innerHTML = ''; est.append(h('p', { class: 'err' }, e.message)); }
+    };
     const generate = async () => {
       if (doc.days.some((d) => d.blocks.length) && !confirm('Scenár už má obsah – nahradí sa vygenerovaným (Cmd+Z ho vráti). Pokračovať?')) return;
       run.innerHTML = ''; const pr = progress('Pripravujem podklady…'); pr.set(null, null); run.append(pr.el);
@@ -3076,16 +3110,14 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
           if (got) commit(doc, { side: false });
         }
         pr.set(`AI píše scenár… (môže to trvať aj niekoľko minút)`, null);
-        const big = prov !== 'groq';
-        const archFull = AIS.arch && (AIS.archMode || 'full') === 'full';
-        const more = (archFull ? await aiArchiveFull(big ? 350000 : 12000, (t) => pr.set(t, null)) : '') + (AIS.mustra ? await aiMustraText() : '') + (AIS.pres ? await aiPresText() : '') + (AIS.trans ? aiTransText(big ? 90000 : 9000, big ? 15000 : 2500) : '');
-        const user = await aiPrompt({ own: AIS.task, refs: AIS.arch && !archFull ? 500 : 0, each: big ? 4000 : 1500, noConcept: !AIS.concept, noPeople: !AIS.people, more });
+        const user = await buildUser((t) => pr.set(t, null));
         const text = await aiCall('Si scenárista reality TV. Odpovedáš IBA textom vo formáte RUNDOWN COMPANION, bez úvodu a bez vysvetlenia.', user, cmodel ? { model: cmodel.value } : undefined);
         const last = text.replace(/^```[a-z]*\n?|```\s*$/g, '').trim();
         let r = null; try { r = RD.fromText(last, JSON.parse(JSON.stringify(doc))); } catch (_) {}
         if (!r || !r.days) { run.innerHTML = ''; run.append(h('p', { class: 'err' }, 'Odpoveď AI nie je vo formáte scenára.'), h('pre', { class: 'ai-raw' }, last.slice(0, 3000)), h('div', { class: 'btns' }, h('button', { onclick: async () => { await Host.copy({ text: last }); toast('Text je v schránke.'); } }, 'Kopírovať text'), h('button', { onclick: generate }, 'Skúsiť znova'))); return; }
         snapshot(); doc = r.project; commit(doc); go('all');
-        toast(`Scenár z AI je vložený: ${r.days} ${r.days === 1 ? 'deň' : r.days < 5 ? 'dni' : 'dní'}, ${r.blocks} blokov.`, { label: 'Vrátiť', fn: undo });
+        const u = aiLastUsage, cost = u ? aiCost(u.model, u.inp, u.out) : null;
+        toast(`Scenár z AI je vložený: ${r.days} ${r.days === 1 ? 'deň' : r.days < 5 ? 'dni' : 'dní'}, ${r.blocks} blokov.${cost != null ? ' Cena ≈ ' + money(cost) + '.' : ''}`, { label: 'Vrátiť', fn: undo });
       } catch (e) { run.innerHTML = ''; run.append(h('p', { class: 'err' }, e.message), h('div', { class: 'btns' }, h('button', { onclick: generate }, 'Skúsiť znova'))); }
     };
     return page;
