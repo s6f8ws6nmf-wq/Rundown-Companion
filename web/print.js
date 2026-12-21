@@ -66,6 +66,7 @@
   .blk .tech{color:#444}
   .blk .loc{color:#444;text-transform:uppercase;margin-bottom:4px}
   .blk .goal{color:#B01C1C;font-weight:bold;margin-top:6px}
+  .blk .mlegs{font-size:7.5pt;line-height:1.35;margin-top:3px;color:#333}.blk .mlegs .ml{color:#555}.blk .mlegs .mt{font-weight:700;margin-top:2px}
   .blk .bmap{display:block;width:100%;margin-top:6px;border-radius:3px;border:1px solid #ccc}
   .blk .notes{margin-top:6px}
   .blk .lnk{margin-top:6px;word-break:break-all}
@@ -245,7 +246,8 @@
     let pre = '';
     if (b.type === 'band') {
       const ph = b.media.filter((m) => m.kind === 'photo');
-      pre = `<tr class="band"><td colspan="${N}" style="background:${rgb(RD.bandColor(b))}">${esc(RD.bandText(opts.p, b))}</td></tr>`;
+      const twMain = !!(b.twin && RD.sceneLike(b) && RD.BAND_KINDS[b.color]);
+      if (!twMain) pre = `<tr class="band"><td colspan="${N}" style="background:${rgb(RD.bandColor(b))}">${esc(RD.bandText(opts.p, b))}</td></tr>`;
       if (!RD.sceneLike(b)) return pre + (ph.length ? `<tr class="bandpics"><td colspan="${N}">${pics(ph)}</td></tr>` : '');
     }
     if (b.type === 'sync') {
@@ -260,7 +262,8 @@
     if (b.type === 'note' && !RD.sceneLike(b)) return `<tr class="note"><td colspan="${N}">${b.title ? `<b>${esc(b.title)}</b><br>` : ''}${b.text}${pics(b.media.filter((m) => m.kind === 'photo'))}</td></tr>`;
     const crewBg = info && info.inside && b.crew ? RD.CREW_COLORS[b.crew] : '';
     const photos = b.media.filter((m) => m.kind === 'photo'), links = b.media.filter((m) => m.kind === 'link');
-    let L = `<div class="T">${b.type === 'tmz' ? '<span class="tmzb">PLAYOUT</span>' : b.type === 'note' ? '<span class="tmzb noteb">POZNÁMKA</span>' : ''}${b.status === 'cut' ? '<span class="tmzb cutb">ZRUŠENÁ</span>' : ''}${b.time ? `<span class="tm">${esc(b.time)}${b.type === 'band' ? '' : ' – '}</span>` : ''}${b.type === 'band' ? '' : esc(b.title)}${b.crew && info && info.inside ? `<span class="crewt" style="background:#fff">${RD.crewLabel(b.crew)}</span>` : ''}</div>`;
+    let L = `<div class="T">${b.type === 'band' && b.twin && RD.BAND_KINDS[b.color] ? `<span class="tmzb" style="background:${rgb(RD.bandColor(b))}">${esc(RD.bandLabel(b).toUpperCase())}</span>` : ''}${b.type === 'tmz' ? '<span class="tmzb">PLAYOUT</span>' : b.type === 'note' ? '<span class="tmzb noteb">POZNÁMKA</span>' : ''}${b.status === 'cut' ? '<span class="tmzb cutb">ZRUŠENÁ</span>' : ''}${b.time ? `<span class="tm">${esc(b.time)}${b.type === 'band' && !b.twin ? '' : ' – '}</span>` : ''}${b.type === 'band' && !b.twin ? '' : esc(b.title)}${b.crew && info && info.inside ? `<span class="crewt" style="background:#fff">${RD.crewLabel(b.crew)}</span>` : ''}</div>`;
+    if (b.type === 'band' && b.twin) { const tt = RD.bandText(opts.p, b).replace(/^.*?   /, ''); if (tt && tt !== b.title) L += `<div class="sub" style="margin:0 0 3pt">${esc(tt)}</div>`; }
     L += `<div class="tx">${b.text || ''}</div>`;
     if (b.note) L += `<div class="sub"><b>POZNÁMKA</b>${b.note}</div>`;
     if (b.props) L += `<div class="sub"><b>REKVIZITY</b>${b.props}</div>`;
@@ -274,6 +277,7 @@
     if (b.notes) R += `<div class="notes">${b.notes}</div>`;
     if (b.goal) R += `<div class="goal">CIEĽ: ${esc(b.goal)}</div>`;
     if (b.map && b.map.img) R += `<img class="bmap" src="${b.map.img}">`;
+    { const mi = RD.mapInfo(b.map); if (mi) R += `<div class="mlegs">${mi.pts.map((q) => `<div><b>${q.l}</b> ${esc(q.name)}</div>`).join('')}${mi.legs.map((g) => `<div class="ml">${esc(g.txt)}</div>`).join('')}<div class="mt">${esc(mi.total.txt)}${mi.approx ? ' (vzdušnou čiarou)' : ''}</div></div>`; }
     for (const l of links) R += `<div class="lnk"><a href="${esc(l.url)}">${esc(l.title || l.url)}</a></div>`;
     // 3rd column (export with logs from Timecode Logger): NATOČENÉ, Z VÝROBY, timecodes with labels and notes
     let G = '';

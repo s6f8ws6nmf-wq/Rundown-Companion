@@ -286,7 +286,8 @@
           continue;
         }
         if (b.type === 'band') {
-          rows.push(row([cell(W, para(run(RD.bandText(p, b), { b: true, color: 'FFFFFF', sz: 22 }), { align: 'center', after: 0 }), { span: 2, fill: RD.bandColor(b).slice(1) })]));
+          const twMain = !!(b.twin && RD.sceneLike(b) && RD.BAND_KINDS[b.color]);
+          if (!twMain) rows.push(row([cell(W, para(run(RD.bandText(p, b), { b: true, color: 'FFFFFF', sz: 22 }), { align: 'center', after: 0 }), { span: 2, fill: RD.bandColor(b).slice(1) })]));
           const ph = b.media.filter((m) => m.kind === 'photo');
           if (!RD.sceneLike(b)) {
             if (ph.length) rows.push(row([cell(W, (await picRow(ph, W - 200, true)) + para('', { after: 0, line: 20 }), { span: 2 })]));
@@ -307,7 +308,7 @@
         const picsXml = await picRow(photos, noteFull ? W : L, false);
         if (noteFull) { rows.push(row([cell(W, (b.title ? para(run(b.title, { b: true })) : '') + rich(b.text) + picsXml, { span: 2, fill: BT('note', 0.9) })])); continue; }
         const fill = info && info.inside && b.crew ? CREW[b.crew] : b.type === 'tmz' ? BT('tmz', 0.85) : b.type === 'band' ? RD.tint(RD.bandColor(b), 0.9).slice(1) : b.type === 'note' ? BT('note', 0.88) : null;
-        const titleRuns = (b.type === 'tmz' ? run('PLAYOUT  ', { b: true, color: BC('tmz'), sz: 20 }) : b.type === 'note' ? run('POZNÁMKA  ', { b: true, color: BC('note'), sz: 20 }) : '') + (b.time ? run(b.time + (b.type === 'band' ? '' : ' – '), { b: true, color: NAVY, sz: 20 }) : '') + run(b.type === 'band' ? '' : b.type === 'note' ? b.title : b.title.toUpperCase(), { b: true, sz: 20 }) + (info && info.inside && b.crew ? run('   ' + RD.crewLabel(b.crew), { b: true, sz: 15, color: '555555' }) : '');
+        const titleRuns = (b.type === 'tmz' ? run('PLAYOUT  ', { b: true, color: BC('tmz'), sz: 20 }) : b.type === 'note' ? run('POZNÁMKA  ', { b: true, color: BC('note'), sz: 20 }) : b.type === 'band' && b.twin && RD.BAND_KINDS[b.color] ? run(RD.bandLabel(b) + '  ', { b: true, color: RD.bandColor(b).slice(1), sz: 20 }) : '') + (b.time ? run(b.time + (b.type === 'band' && !b.twin ? '' : ' – '), { b: true, color: NAVY, sz: 20 }) : '') + run(b.type === 'band' && !b.twin ? '' : b.type === 'note' ? b.title : b.title.toUpperCase(), { b: true, sz: 20 }) + (info && info.inside && b.crew ? run('   ' + RD.crewLabel(b.crew), { b: true, sz: 15, color: '555555' }) : '');
         let subs = '';
         if (b.note) subs += para(run('POZNÁMKA', { b: true, sz: 14, color: '9CA3AF' }), { before: 80, after: 0, keepNext: true }) + rich(b.note, { sz: 16, color: '6B7280' });
         for (const [k, lab] of [['props', 'REKVIZITY'], ['pp', 'PP']]) if (b[k]) subs += para(run(lab, { b: true, sz: 14, color: '9CA3AF' }), { before: 80, after: 0, keepNext: true }) + rich(b[k], { sz: 16, color: '6B7280' });
@@ -320,6 +321,7 @@
         if (b.notes) right += rich(b.notes, { sz: 18 });
         if (b.goal) right += para(run('CIEĽ: ' + b.goal, { b: true, red: true, sz: 18 }), { before: 60 });
         if (b.map && b.map.img) { const mi = await prepImage(b.map.img, 0); if (mi) right += para(drawing(mi, R - 240, 9999), { before: 60 }); }
+        { const inf = RD.mapInfo(b.map); if (inf) right += inf.pts.map((q) => para(run(q.l + '  ', { b: true, sz: 15 }) + run(q.name, { sz: 15 }), { after: 0 })).join('') + inf.legs.map((g) => para(run(g.txt, { sz: 15, color: '555555' }), { after: 0 })).join('') + para(run(inf.total.txt + (inf.approx ? ' (vzdušnou čiarou)' : ''), { b: true, sz: 15 }), { after: 40 }); }
         for (const l of links) right += para(`<w:hyperlink r:id="${relLink(l.url)}">${run(l.title || l.url, { sz: 16, link: true })}</w:hyperlink>`, { before: 40 });
         if (opts.logs) {
           if (b.status === 'shot') right += para(run('✓ NATOČENÉ', { b: true, color: '2B7A3D', sz: 16 }), { before: 60 });

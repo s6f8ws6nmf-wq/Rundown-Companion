@@ -2674,8 +2674,12 @@
  "Názov kalendára": "Calendar name",
  "Zatiaľ žiadny kalendár. Vytvorte nový, alebo načítajte PDF/Excel s harmonogramom.": "No calendar yet. Create a new one or load a PDF/Excel calendar.",
  "Upratať knižnice": "Tidy up libraries",
+ "Názov bodu (voliteľné) – napr. hotel, lokácia": "Point name (optional) – e.g. hotel, location",
+ " (vzdušnou čiarou)": " (straight line)",
 };
   const RULES = [ 
+ ["^Spolu: (.*?)$","Total: $1"],
+ ["^([A-Z]) → ([A-Z]): (.*?)$","$1 → $2: $3"],
  ["^za: (.*?)$","after: $1"],
  ["^(PREDTOČENÉ): (.*?)$","PRE-SHOT: $2"],
  ["^(DOTOČENÉ): (.*?)$","PICKUP: $2"],

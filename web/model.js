@@ -518,6 +518,17 @@
     if (b.twin && o) return `${b.title}   ${b.color === 'dot' ? '↑' : '↓'} vložené: ${blockWhere(p, o)}`;
     return b.title;
   }
+  // trasa na mape v scéne: body A, B, C… (s názvami) a dĺžky úsekov + celková dĺžka (pod mapou v appke, PDF aj Worde)
+  const fmtKm = (k) => (k >= 100 ? String(Math.round(k)) : (Math.round(k * 10) / 10).toFixed(1).replace('.', ',').replace(/,0$/, '')) + ' km';
+  const fmtMin = (m) => { m = Math.round(m); return m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')} min` : `${m} min`; };
+  function mapInfo(mp) {
+    const r = mp && mp.route; if (!r || !r.way || r.way.length < 2 || !r.legs || r.legs.length !== r.way.length - 1) return null;
+    const L = (i) => String.fromCharCode(65 + (i % 26)), nm = r.names || [];
+    const pts = r.way.map((q, i) => ({ l: L(i), name: String(nm[i] || '').trim() }));
+    const legs = r.legs.map((g, i) => ({ from: L(i), to: L(i + 1), km: g.km, min: g.min, txt: `${L(i)} → ${L(i + 1)}: ${fmtKm(g.km)}${g.min ? ' (' + fmtMin(g.min) + ')' : ''}` }));
+    const km = legs.reduce((a, g) => a + g.km, 0), min = legs.reduce((a, g) => a + (g.min || 0), 0);
+    return { pts, legs, total: { km, min, txt: `Spolu: ${fmtKm(km)}${min ? ' (' + fmtMin(min) + ')' : ''}` }, approx: r.road === false || !!r.approx };
+  }
   const sceneLike = (b) => !!(b && (b.time || b.note || b.props || b.pp || (b.fields || []).some((f) => f.text) || (b.cams || []).length || b.camCount || (b.sound || []).length || (b.people || []).length || b.location || b.notes || b.goal || (b.type === 'band' && b.text && htmlToText(b.text).trim())));
   const tint = (hex, f) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) + (255 - parseInt(hex.slice(i, i + 2), 16)) * f).toString(16).padStart(2, '0')).join('').toUpperCase();
   const peopleNames = (p, b) => (b.people || []).map((id) => (p.people.find((q) => q.id === id) || {}).name).filter(Boolean);
@@ -851,5 +862,5 @@
   }
 
   return { epCode, newCrew, peopleNames, FORMAT, VERSION, BLOCK_TYPES, CREW_COLORS, DEFAULT_LISTS, rid, esc, newBlock, newDay, newProject, normalize, serialize, merge, linkSync, crewMap, crewLabel,
-    techSummary, syncItems, cropOf, cropRect, AUTO_RATIO, themeColor, tint, checks, toText, fromText, cleanHtml, htmlToText, htmlToMd, mdToHtml, fileBase, footerText, fmtDate, headerRows, prodText, BLOCK_COLORS, setBlockColors, blockColor, BAND_KINDS, bandColor, bandLabel, twinOf, twinOk, blockWhere, bandText, sceneLike, newDispo, normDispo, propsList, sceneLists, usesText, noteItems, AVATAR, photoOf };
+    techSummary, syncItems, cropOf, cropRect, AUTO_RATIO, themeColor, tint, checks, toText, fromText, cleanHtml, htmlToText, htmlToMd, mdToHtml, fileBase, footerText, fmtDate, headerRows, prodText, BLOCK_COLORS, setBlockColors, blockColor, BAND_KINDS, bandColor, bandLabel, twinOf, twinOk, blockWhere, bandText, mapInfo, sceneLike, newDispo, normDispo, propsList, sceneLists, usesText, noteItems, AVATAR, photoOf };
 });

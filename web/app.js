@@ -1374,13 +1374,13 @@
           const pnum = String(n).padStart(2, '0');
           const pageBlob = await toBlob((() => { const c = document.createElement('canvas'); c.width = 1280; c.height = Math.round(1280 * cv.height / cv.width); c.getContext('2d').drawImage(cv, 0, 0, c.width, c.height); return c; })(), 0.85);
           await up(pageBlob, `${base}_strana_${pnum}`);
-          const cut = (b, max) => { const c = document.createElement('canvas'), sx = Math.min(1, max / b.w); c.width = Math.round(b.w * sx); c.height = Math.round(b.h * sx); c.getContext('2d').drawImage(cv, b.x, b.y, b.w, b.h, 0, 0, c.width, c.height); return c; };
+          const cut = (b, max) => { const c = document.createElement('canvas'), sx = Math.min(1, max / b.w); c.width = Math.round(b.w * sx); c.height = Math.round(b.h * sx); { const g = c.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; } c.getContext('2d').drawImage(cv, b.x, b.y, b.w, b.h, 0, 0, c.width, c.height); return c; };
           const photos = [];
           for (const [k, i] of S.photos.entries()) {
-            const c = cut(I.imgs[i], 1400), blob = await toBlob(c, 0.88); nPh++;
+            const c = cut(I.imgs[i], 2000), blob = await toBlob(c, 0.9); nPh++;
             const m = { id: RD.rid('m'), kind: 'photo', url: '', title: '', w: c.width, h: c.height };
-            const thumb = document.createElement('canvas'), ts = Math.min(1, 900 / c.width); thumb.width = Math.round(c.width * ts); thumb.height = Math.round(c.height * ts);
-            thumb.getContext('2d').drawImage(c, 0, 0, thumb.width, thumb.height); m.thumb = thumb.toDataURL('image/jpeg', 0.8);
+            const thumb = document.createElement('canvas'), ts = Math.min(1, 1600 / c.width); thumb.width = Math.round(c.width * ts); thumb.height = Math.round(c.height * ts);
+            { const g = thumb.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(c, 0, 0, thumb.width, thumb.height); } m.thumb = thumb.toDataURL('image/jpeg', 0.88);
             m.url = await up(blob, `${base}_strana_${pnum}_foto_${k + 1}`);
             photos.push(m);
           }
@@ -1640,6 +1640,10 @@
   }
   // vykreslí výrez mapy so stredom (lat, lon) do canvasu W×H; pin: nakresliť špendlík (v strede alebo na bode pt)
   // trasa: čiara (po cestách alebo priamo) + body A, B, C… ; route = {way:[[lat,lon]], path:[[lat,lon]]}
+  function mapLegsEl(mp) {
+    const inf = RD.mapInfo(mp); if (!inf) return null;
+    return h('div', { class: 'maplegs ro' }, ...inf.pts.map((q) => h('div', { class: 'ml-pt' }, h('b', {}, q.l), q.name || '')), ...inf.legs.map((g) => h('div', { class: 'ml-leg' }, g.txt)), h('div', { class: 'ml-tot' }, inf.total.txt + (inf.approx ? ' (vzdušnou čiarou)' : '')));
+  }
   function drawRoute(c, x0, y0, z, route) {
     const pts = ((route.path && route.path.length > 1) ? route.path : route.way).map((q) => { const m = mapPx(q[0], q[1], z); return [m.x - x0, m.y - y0]; });
     if (pts.length > 1) {
@@ -1692,11 +1696,24 @@
   function mapPicker(init, onSave) {
     const ir = init && init.route;
     const V = { lat: (init && init.lat) || 48.67, lon: (init && init.lon) || 19.5, z: (init && init.zoom) || ((init && init.lat) ? 16 : 7), pt: init && init.lat ? { lat: init.lat, lon: init.lon } : null, addr: (init && init.addr) || '',
-      mode: ir ? 'route' : 'pin', way: ir ? ir.way.map((q) => q.slice()) : [], path: ir && ir.path && ir.path.length ? ir.path.map((q) => q.slice()) : null, road: ir ? ir.road !== false : true };
+      mode: ir ? 'route' : 'pin', way: ir ? ir.way.map((q) => q.slice()) : [], names: ir && ir.names ? ir.names.slice() : [], legs: ir && ir.legs ? ir.legs.map((g) => Object.assign({}, g)) : null, approx: !!(ir && ir.approx), path: ir && ir.path && ir.path.length ? ir.path.map((q) => q.slice()) : null, road: ir ? ir.road !== false : true };
     const W = 720, H = 440, cv = h('canvas', { width: W, height: H, style: 'width:100%;max-width:720px;border-radius:8px;border:1px solid var(--line,#ccc);cursor:crosshair;touch-action:none;display:block' });
     const c = cv.getContext('2d'); const hint = () => (V.mode === 'route' ? 'Trasa: klikajte body A, B, C… v poradí cesty. Ťahaním posúvate, kolieskom približujete.' : 'Kliknutím na mapu vyberte bod. Ťahaním posúvate, kolieskom približujete.');
     const msg = h('p', { class: 'note-s' }, hint());
     const route = () => (V.way.length ? { way: V.way.map((p) => [p.lat != null ? p.lat : p[0], p.lon != null ? p.lon : p[1]]), path: V.path || [] } : null);
+    const legsBox = h('div', { class: 'maplegs' });
+    const hav = (a, b) => { const R = Math.PI / 180, dl = (b[0] - a[0]) * R, dn = (b[1] - a[1]) * R, x = Math.sin(dl / 2) ** 2 + Math.cos(a[0] * R) * Math.cos(b[0] * R) * Math.sin(dn / 2) ** 2; return 12742 * Math.asin(Math.sqrt(x)); };
+    const ptOf = (p) => [p.lat != null ? p.lat : p[0], p.lon != null ? p.lon : p[1]];
+    const legsDraw = () => {
+      legsBox.innerHTML = '';
+      V.way.forEach((p, i) => {
+        legsBox.append(h('div', { class: 'ml-pt' }, h('b', {}, String.fromCharCode(65 + (i % 26))), h('input', { value: V.names[i] || '', placeholder: 'Názov bodu (voliteľné) – napr. hotel, lokácia', oninput: (e) => { V.names[i] = e.target.value; } })));
+        const g = i < V.way.length - 1 && V.legs && V.legs[i];
+        if (g) legsBox.append(h('div', { class: 'ml-leg' }, `↓ ${String.fromCharCode(65 + (i % 26))} → ${String.fromCharCode(66 + (i % 26))}: ${RD.mapInfo({ route: { way: V.way.map(ptOf), legs: V.legs, road: true } }).legs[i].txt.split(': ')[1]}`));
+      });
+      if (V.legs && V.legs.length && V.way.length > 1) { const inf = RD.mapInfo({ route: { way: V.way.map(ptOf), legs: V.legs, road: !V.approx, approx: V.approx } }); if (inf) legsBox.append(h('div', { class: 'ml-tot' }, inf.total.txt + (inf.approx ? ' (vzdušnou čiarou)' : ''))); }
+    };
+    const legsStraight = () => { V.legs = V.way.slice(1).map((p, i) => ({ km: hav(ptOf(V.way[i]), ptOf(p)), min: 0 })); V.approx = true; };
     let seq = 0;
     const draw = async () => {
       const my = ++seq; msg.className = 'note-s';
@@ -1705,8 +1722,9 @@
     // trasa po cestách (OSRM): cez všetky body v poradí; keď sa nepodarí, ostane priama čiara
     let rseq = 0;
     const calc = async () => {
-      V.path = null; const my = ++rseq;
-      if (!V.road || V.way.length < 2) { draw(); return; }
+      V.path = null; const my = ++rseq; V.names.length = V.way.length;
+      if (V.way.length < 2) { V.legs = null; legsDraw(); draw(); return; }
+      if (!V.road) { legsStraight(); legsDraw(); draw(); return; }
       draw(); msg.textContent = 'Počítam trasu po cestách…';
       try {
         const co = V.way.map((p) => (p.lon != null ? p.lon : p[1]).toFixed(6) + ',' + (p.lat != null ? p.lat : p[0]).toFixed(6)).join(';');
@@ -1714,8 +1732,8 @@
         const j = JSON.parse(r.text || '{}'); if (my !== rseq) return;
         if (j.code !== 'Ok' || !j.routes || !j.routes[0]) throw new Error('trasa sa nenašla');
         let g = j.routes[0].geometry.coordinates.map((q) => [q[1], q[0]]); const step = Math.ceil(g.length / 1400); if (step > 1) g = g.filter((_, i) => i % step === 0 || i === g.length - 1);
-        V.path = g; msg.textContent = `Trasa po cestách: ${Math.round(j.routes[0].distance / 1000)} km, približne ${Math.ceil(j.routes[0].duration / 60)} min.`; msg.className = 'note-s';
-      } catch (e) { if (my !== rseq) return; msg.textContent = 'Trasu po cestách sa nepodarilo vypočítať (' + e.message + '), zobrazí sa priama čiara.'; msg.className = 'err'; }
+        V.path = g; V.legs = (j.routes[0].legs || []).map((l) => ({ km: l.distance / 1000, min: l.duration / 60 })); V.approx = false; legsDraw(); msg.textContent = `Trasa po cestách: ${Math.round(j.routes[0].distance / 1000)} km, približne ${Math.ceil(j.routes[0].duration / 60)} min.`; msg.className = 'note-s';
+      } catch (e) { if (my !== rseq) return; msg.textContent = 'Trasu po cestách sa nepodarilo vypočítať (' + e.message + '), zobrazí sa priama čiara.'; msg.className = 'err'; legsStraight(); legsDraw(); }
       draw();
     };
     const q = h('input', { value: V.addr, placeholder: 'Adresa alebo miesto – Enter vyhľadá', style: 'flex:1', onkeydown: async (e) => {
@@ -1739,17 +1757,17 @@
     });
     const zoom = (d) => { V.z = Math.max(3, Math.min(18, V.z + d)); draw(); };
     cv.addEventListener('wheel', (e) => { e.preventDefault(); zoom(e.deltaY < 0 ? 1 : -1); }, { passive: false });
-    draw();
+    draw(); legsDraw();
     const bPin = h('button', { onclick: () => setMode('pin') }, ico('pin', 'Bod')), bRoute = h('button', { onclick: () => setMode('route') }, ico('route', 'Trasa'));
     const bRoad = h('button', { title: 'Vedie trasu po cestách (inak priama čiara medzi bodmi)', onclick: () => { V.road = !V.road; bRoad.classList.toggle('on', V.road); calc(); } }, ico('globe', 'Po cestách'));
-    const bBack = h('button', { title: 'Zrušiť posledný bod trasy', onclick: () => { V.way.pop(); calc(); } }, ico('left', 'Späť')), bClear = h('button', { title: 'Vymazať celú trasu', onclick: () => { V.way = []; V.path = null; rseq++; draw(); } }, ico('trash', 'Vymazať trasu'));
+    const bBack = h('button', { title: 'Zrušiť posledný bod trasy', onclick: () => { V.way.pop(); V.names.length = V.way.length; calc(); } }, ico('left', 'Späť')), bClear = h('button', { title: 'Vymazať celú trasu', onclick: () => { V.way = []; V.names = []; V.legs = null; V.path = null; rseq++; legsDraw(); draw(); } }, ico('trash', 'Vymazať trasu'));
     const tools = h('span', { style: 'display:flex;gap:6px;flex-wrap:wrap' }, bRoad, bBack, bClear);
     const setMode = (m) => { V.mode = m; bPin.classList.toggle('on', m === 'pin'); bRoute.classList.toggle('on', m === 'route'); tools.style.display = m === 'route' ? 'flex' : 'none'; msg.textContent = hint(); msg.className = 'note-s'; };
     bRoad.classList.toggle('on', V.road); setMode(V.mode);
     dialog('Mapa – bod a trasa', h('div', {},
       h('div', { class: 'row', style: 'display:flex;gap:6px;margin-bottom:8px' }, q, h('button', { title: 'Priblížiť', onclick: () => zoom(1) }, ico('plus')), h('button', { title: 'Oddialiť', onclick: () => zoom(-1) }, '−')),
       h('div', { class: 'mbtns', style: 'margin:0 0 8px' }, bPin, bRoute, tools),
-      cv, msg,
+      cv, msg, legsBox,
       h('div', { class: 'btns' },
         h('button', { class: 'pri', onclick: async () => {
           const rt = V.way.length >= 2 ? route() : null;
@@ -1759,7 +1777,7 @@
             const last = rt ? rt.way[rt.way.length - 1] : null, ctr = V.pt || { lat: last[0], lon: last[1] };
             const img = await mapRenderAt(ctr.lat, ctr.lon, V.z, V.pt || false, rt);
             closeDialog(); const out = { lat: ctr.lat, lon: ctr.lon, zoom: V.z, addr: q.value.trim(), img };
-            if (rt) out.route = { way: rt.way, path: V.path || [], road: V.road };
+            if (rt) out.route = { way: rt.way, path: V.path || [], road: V.road, names: V.names.slice(0, rt.way.length), legs: V.legs || null, approx: V.approx };
             onSave(out);
           } catch (e) { msg.textContent = e.message; msg.className = 'err'; }
         } }, 'Uložiť mapu'),
@@ -3842,7 +3860,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
           b.tmz.source ? h('button', { onclick: () => Host.openUrl({ url: b.tmz.source }) }, ico('open', 'Otvoriť')) : null)));
       ed.append(h('div', { class: 'row' }, h('div', { class: 'lab' }, 'Dĺžka'), h('input', { value: b.tmz.dur, placeholder: '0:45', style: 'width:90px', oninput: (e) => { b.tmz.dur = e.target.value; commit(b, { side: false }); } })));
     }
-    if (b.map && b.map.img) ed.append(h('div', { class: 'row' }, h('div', { class: 'lab' }, 'Mapa'), h('img', { class: 'bmap', style: 'max-width:100%', src: b.map.img, alt: b.map.addr || 'Mapa', title: (b.map.addr ? b.map.addr + ' – ' : '') + 'kliknutím mapu upravíte', onclick: () => mapPicker(b.map, (m) => { if (m) b.map = m; else delete b.map; commit(b); rerender(d, b); }) })));
+    if (b.map && b.map.img) ed.append(h('div', { class: 'row' }, h('div', { class: 'lab' }, 'Mapa'), mapLegsEl(b.map), h('img', { class: 'bmap', style: 'max-width:100%', src: b.map.img, alt: b.map.addr || 'Mapa', title: (b.map.addr ? b.map.addr + ' – ' : '') + 'kliknutím mapu upravíte', onclick: () => mapPicker(b.map, (m) => { if (m) b.map = m; else delete b.map; commit(b); rerender(d, b); }) })));
     ed.append(h('div', { class: 'row' }, h('div', { class: 'lab' }, 'Cieľ'), h('input', { class: 'goal', value: b.goal, placeholder: 'CIEĽ scény (červeno)', oninput: (e) => { b.goal = e.target.value; commit(b, { side: false }); drawSum(); } })));
     R.append(sum, ed, h('div', { class: 'lab', style: 'margin-top:6px' }, 'Produkčná poznámka'),
       rt(b.notes, (v) => { b.notes = v; commit(b, { side: false }); }, 'Produkčná poznámka…'), mediaEl(d, b, false));
@@ -4268,9 +4286,9 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       img.onload = () => {
         const s = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
         const c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * s); c.height = Math.round(img.naturalHeight * s);
-        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        { const g = c.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(img, 0, 0, c.width, c.height); }
         URL.revokeObjectURL(url);
-        resolve({ data: c.toDataURL('image/jpeg', 0.8), w: c.width, hgt: c.height });
+        resolve({ data: c.toDataURL('image/jpeg', 0.86), w: c.width, hgt: c.height });
       };
       img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('neznámy formát obrázka')); };
       img.src = url;

@@ -499,3 +499,4 @@ macOS 11.7 Big Sur → Electron 32.3.3. iPhone/iPad iOS 16+, sideload cez Sidelo
 - 1.6.26: malé okno predtáčania/dotáčania = tenký pruh na celú šírku (`.twinbar`), zátvorka `.twin-br` = oblúk hore, čiarkovaná čiara, „L“ dole k pruhu.
 - 1.6.27: malé okno predtáčania/dotáčania a zátvorka vrátené na plnú čiaru a pruh s tlačidlami (čiarkovaná verzia z 1.6.26 zrušená na želanie).
 - 1.6.28: „+ Predtáčanie / Dotáčanie“ vytvorí hlavné aj malé okno (`insertBlock`); malé sa presúva ťahaním za úchyt (`startDrag` už vie aj iný deň; pri zlom poradí sa vráti späť s hláškou).
+- 1.6.29 (nevydané): mapa v scéne – body A, B, C (s názvami), dĺžky úsekov a celková dĺžka (RD.mapInfo; appka, PDF, Word); fotky z prezentácie v lepšej kvalite (thumb 1600 px q0.88, originál 2000 px, high smoothing); hlavné okno Predtáčanie/Dotáčanie v exporte vyzerá ako PLAYOUT (štítok + názov v tónovanom poli).
