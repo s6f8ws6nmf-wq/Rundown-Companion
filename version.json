@@ -1,10 +1,10 @@
 {
-  "version": "1.6.0",
-  "notes": "Nová natívna iPhone appka (párovanie QR, názov otvorenej knižnice, spoľahlivé prepínanie knižníc, ikony ako v Mac appke); Mac: hotovo + zámok dňa, nezaradené scény, export podľa hotových dní, FINAL, oprava červenej v lište a kariet, ktoré pretekali za okraj.",
+  "version": "1.6.1",
+  "notes": "Harmonogram: nové obmedzenie a prázdniny začínajú dnešným dátumom, takže sa výber dátumu otvorí na aktuálnom mesiaci.",
   "ios": {
-    "version": "1.6.0",
-    "build": 218,
+    "version": "1.6.1",
+    "build": 219,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Nová natívna iPhone appka (párovanie QR, názov otvorenej knižnice, spoľahlivé prepínanie knižníc, ikony ako v Mac appke); Mac: hotovo + zámok dňa, nezaradené scény, export podľa hotových dní, FINAL, oprava červenej v lište a kariet, ktoré pretekali za okraj."
+    "notes": "Harmonogram: nové obmedzenie a prázdniny začínajú dnešným dátumom, takže sa výber dátumu otvorí na aktuálnom mesiaci."
   }
 }
