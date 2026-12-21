@@ -1,10 +1,10 @@
 {
-  "version": "1.6.6",
-  "notes": "Kalendár: ku každému výrobnému dňu dátum s kalendárikom (dni si viete pomenovať, pridávať a mať mimo súvislého bloku).",
+  "version": "1.6.7",
+  "notes": "Kalendár: sviatky a školské prázdniny z ľubovoľnej krajiny (Prázdniny › Natiahnuť z krajiny), sivý text obmedzenia na sviatku, označený deň zelenou, Zrušiť výber v hover menu, aktualizovaný popis presúvania.",
   "ios": {
-    "version": "1.6.6",
-    "build": 224,
+    "version": "1.6.7",
+    "build": 225,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Kalendár: ku každému výrobnému dňu dátum s kalendárikom (dni si viete pomenovať, pridávať a mať mimo súvislého bloku)."
+    "notes": "Kalendár: sviatky a školské prázdniny z ľubovoľnej krajiny (Prázdniny › Natiahnuť z krajiny), sivý text obmedzenia na sviatku, označený deň zelenou, Zrušiť výber v hover menu, aktualizovaný popis presúvania."
   }
 }
