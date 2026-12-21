@@ -27,6 +27,8 @@ final class LibStore: ObservableObject {
     @Published var loading = false
     @Published var err = ""
 
+    private var gen = 0
+
     init(dav: Dav) { self.dav = dav }
 
     func start() async {
@@ -41,20 +43,25 @@ final class LibStore: ObservableObject {
 
     func select(_ l: DavItem) async {
         lib = l
+        docs = []; castingPDFs = []          // nech sa neukazuje obsah predošlej knižnice
         UserDefaults.standard.set(l.name, forKey: "lib")
         await reload()
     }
 
     func reload() async {
         guard let l = lib else { return }
+        gen += 1
+        let my = gen                          // pomalšia odpoveď starej knižnice nesmie prepísať novú
         loading = true; err = ""
-        defer { loading = false }
+        defer { if my == gen { loading = false } }
         do {
             let items = try await dav.list(l.path)
+            if my != gen { return }
             let folders = items.filter { $0.isDir && !["ARCHIVE", "CASTING", "EXPORT"].contains($0.name.uppercased()) && !$0.name.hasPrefix(".") }
+            var pdfs: [DavItem] = []
             if let c = items.first(where: { $0.isDir && $0.name.uppercased() == "CASTING" }) {
-                castingPDFs = (try? await dav.list(c.path).filter { $0.name.lowercased().hasSuffix(".pdf") }) ?? []
-            } else { castingPDFs = [] }
+                pdfs = (try? await dav.list(c.path).filter { $0.name.lowercased().hasSuffix(".pdf") }) ?? []
+            }
             var out: [DocInfo] = []
             let dav = self.dav
             await withTaskGroup(of: DocInfo?.self) { g in
@@ -67,6 +74,8 @@ final class LibStore: ObservableObject {
                 for _ in 0..<4 { add() }
                 while let r = await g.next() { if let r = r { out.append(r) }; add() }
             }
+            if my != gen { return }
+            castingPDFs = pdfs
             docs = out.sorted { $0.title.localizedCompare($1.title) == .orderedAscending }
         } catch { err = error.localizedDescription }
     }

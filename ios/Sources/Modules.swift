@@ -7,8 +7,8 @@ struct RootView: View {
     var body: some View {
         TabView {
             ScenTab().tabItem { Label("Scenáre", systemImage: "film") }
-            PresTab().tabItem { Label("Prezentácie", systemImage: "rectangle.on.rectangle") }
-            DispoTab().tabItem { Label("Dispozície", systemImage: "road.lanes") }
+            PresTab().tabItem { Label("Prezentácie", systemImage: "photo") }
+            DispoTab().tabItem { Label("Dispozície", systemImage: "arrow.triangle.turn.up.right.diamond") }
             PlanTab().tabItem { Label("Harmonogram", systemImage: "calendar") }
         }
         .environmentObject(lib)
@@ -16,22 +16,38 @@ struct RootView: View {
     }
 }
 
-/// Lišta hore: výber knižnice a nastavenia.
+/// Lišta hore: nastavenia (výber knižnice je v záhlaví zoznamu, aby bolo vždy vidno, ktorá je otvorená).
 struct LibToolbar: ToolbarContent {
     @ObservedObject var lib: LibStore
     @Binding var settings: Bool
     var body: some ToolbarContent {
-        ToolbarItem(placement: .navigationBarLeading) {
-            Menu {
-                ForEach(lib.libs) { l in
-                    Button { Task { await lib.select(l) } } label: {
-                        if lib.lib?.id == l.id { Label(l.name, systemImage: "checkmark") } else { Text(l.name) }
-                    }
-                }
-            } label: { Label(lib.lib?.name ?? "Knižnica", systemImage: "books.vertical") }
-        }
         ToolbarItem(placement: .navigationBarTrailing) {
-            Button { settings = true } label: { Image(systemName: "gearshape") }
+            Button { settings = true } label: { Image(systemName: "slider.horizontal.3") }
+        }
+    }
+}
+
+/// Otvorená knižnica – veľký názov, ťuknutím sa prepne.
+struct LibBanner: View {
+    @ObservedObject var lib: LibStore
+    var body: some View {
+        Menu {
+            ForEach(lib.libs) { l in
+                Button { Task { await lib.select(l) } } label: {
+                    if lib.lib?.id == l.id { Label(l.name, systemImage: "checkmark") } else { Text(l.name) }
+                }
+            }
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "books.vertical").font(.title3).foregroundColor(.accentColor)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Otvorená knižnica").font(.caption).foregroundColor(.secondary)
+                    Text(lib.lib?.name ?? (lib.err.isEmpty ? "Načítavam…" : "—")).font(.headline).foregroundColor(.primary)
+                }
+                Spacer(minLength: 0)
+                if lib.loading { ProgressView() } else { Image(systemName: "chevron.up.chevron.down").font(.footnote).foregroundColor(.secondary) }
+            }
+            .padding(.vertical, 4)
         }
     }
 }
@@ -54,6 +70,7 @@ struct ScenTab: View {
     var body: some View {
         NavigationStack {
             List {
+                Section { LibBanner(lib: lib) }
                 let scen = lib.docs("scen")
                 if scen.isEmpty { Empty(text: "V tejto knižnici nie je scenár.") }
                 ForEach(scen) { d in
@@ -74,13 +91,14 @@ struct PresTab: View {
     var body: some View {
         NavigationStack {
             List {
+                Section { LibBanner(lib: lib) }
                 let pres = lib.docs("pres")
                 if pres.isEmpty && lib.castingPDFs.isEmpty { Empty(text: "V tejto knižnici nie je prezentácia.") }
                 ForEach(lib.castingPDFs) { f in
                     NavigationLink { PDFReader(dav: lib.dav, file: f) } label: { Label(f.name.replacingOccurrences(of: ".pdf", with: ""), systemImage: "doc.richtext") }
                 }
                 ForEach(pres) { d in
-                    NavigationLink { DocPDFs(dav: lib.dav, doc: d) } label: { Label(d.title, systemImage: "rectangle.on.rectangle") }
+                    NavigationLink { DocPDFs(dav: lib.dav, doc: d) } label: { Label(d.title, systemImage: "photo") }
                 }
             }
             .refreshable { await lib.reload() }
@@ -97,10 +115,11 @@ struct DispoTab: View {
     var body: some View {
         NavigationStack {
             List {
+                Section { LibBanner(lib: lib) }
                 let dispo = lib.docs("dispo")
                 if dispo.isEmpty { Empty(text: "V tejto knižnici nie je dispozícia.") }
                 ForEach(dispo) { d in
-                    NavigationLink { DocPDFs(dav: lib.dav, doc: d) } label: { Label(d.title, systemImage: "road.lanes") }
+                    NavigationLink { DocPDFs(dav: lib.dav, doc: d) } label: { Label(d.title, systemImage: "arrow.triangle.turn.up.right.diamond") }
                 }
             }
             .refreshable { await lib.reload() }
@@ -117,6 +136,7 @@ struct PlanTab: View {
     var body: some View {
         NavigationStack {
             List {
+                Section { LibBanner(lib: lib) }
                 let plans = lib.docs("plan")
                 if plans.isEmpty { Empty(text: "V tejto knižnici nie je harmonogram.") }
                 ForEach(plans) { d in
