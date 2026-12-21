@@ -6448,10 +6448,10 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     box.append(h('div', {}, auto)); upd(); return box;
   }
   // položky editora dní: {l: názov, d: dátum, o: pôvodný dátum (podľa neho sa pozná, že ste dátum zmenili)}
-  const slotItems = (q) => { const ent = RDPlan.expand(PL()).entries.filter((e) => e.prod === q.id); return RDPlan.slotsOf(q).map((l) => { const e = ent.find((x) => x.lbl === l); return { l, d: e ? e.date : '', o: e ? e.date : '' }; }); };
+  const slotItems = (q) => { const ent = RDPlan.expand(PL()).entries.filter((e) => e.prod === q.id); return RDPlan.slotsOf(q).map((l) => { const e = ent.find((x) => x.lbl === l); return { l, ol: l, d: e ? e.date : '', o: e ? e.date : '' }; }); };
   // uloží dni do výroby: zmenené dátumy → dni sa pripnú na presné dátumy (výroba prestane byť „držia k sebe“), inak sa menia iba názvy / počet dní
   function applySlots(q, items) {
-    const keep = Object.fromEntries(Object.entries(q.manual || {}).filter(([k]) => items.some((x) => x.l === k)));
+    const keep = {}; for (const x of items) { const m = (q.manual || {})[x.ol || x.l]; if (m) keep[x.l] = m; }      // pripnutý dátum dňa sa pri premenovaní prenesie pod nový názov
     q.slots = items.map((x) => x.l); q.days = q.slots.length; q.prep = 0; q.ret = 0;
     if (!items.some((x) => x.d && x.d !== x.o)) { q.manual = keep; if (items[0] && items[0].d && !q.start) q.start = items[0].d; return; }
     let prev = '', man = {};
