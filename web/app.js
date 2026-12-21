@@ -6141,7 +6141,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
   const arcLibs = new Set(), safeLib = (s) => String(s || '').trim() || 'Bez relácie';
   function trashScenario(it) {
     const open = !!(it.current || it.cur || (it.id && it.id === doc.id));
-    dialog('Vymazať scenár?', h('div', {},
+    dialog(it.kind === 'plan' ? 'Vymazať kalendár?' : 'Vymazať scenár?', h('div', {},
       open ? h('p', { class: 'err' }, 'POZOR: tento scenár je práve otvorený. Ak ho vymažete, okno sa prepne na zoznam knižníc a neuložené zmeny sa stratia.') : null,
       h('p', {}, `„${it.title || it.name}“ sa presunie do Koša${WIN ? '' : ' na Macu'}. Odtiaľ ho môžete vrátiť; s cloud synchronizáciou sa zmaže aj tam (do koša cloudu).`),
       h('div', { class: 'btns' }, h('button', { class: 'pri danger', onclick: async () => {
@@ -6149,10 +6149,10 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
         try {
           if (open) { clearTimeout(saveT); dirty = false; }
           await Host.trashScenario({ path: it.path, force: true });
-          toast('Scenár je v Koši.'); arcItems = null;
+          toast(it.kind === 'plan' ? 'Kalendár je v Koši.' : 'Scenár je v Koši.'); arcItems = null;
           if (open) { start({ text: '', isNew: true, browse: true }); return; }
           if (document.body.classList.contains('arc-on')) renderArc();
-          if (view === 'projects') renderMain();
+          if (view === 'projects' || view === 'planlist') renderMain();
         } catch (e) { toast(e.message); }
       } }, ico('trash', 'Vymazať')),
         h('button', { onclick: closeDialog }, 'Zrušiť'))));
@@ -6819,7 +6819,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       h('div', { class: 'arc-tools' }, h('button', { class: 'pri', onclick: () => newPlan(lib) }, ico('plus', 'Nový kalendár')), h('button', { onclick: async () => { await newPlan(lib); planImportFile(); } }, ico('import', 'Importovať')))));
     const card = h('div', { class: 'card' });
     if (!plans.length) card.append(h('p', {}, 'Zatiaľ žiadny kalendár. Vytvorte nový, alebo načítajte PDF/Excel s harmonogramom.'));
-    for (const it of plans) card.append(h('div', { class: 'proj-card kc-plan', onclick: () => openScenario(it) }, h('div', { class: 'pc-t' }, h('b', {}, kindIc('plan'), it.title || it.name), h('small', {}, new Date(it.mtime).toLocaleDateString('sk-SK')))));
+    for (const it of plans) card.append(h('div', { class: 'proj-card kc-plan', onclick: () => openScenario(it) }, h('div', { class: 'pc-t' }, h('b', {}, kindIc('plan'), it.title || it.name), h('small', {}, new Date(it.mtime).toLocaleDateString('sk-SK')), ...(Host.trashScenario && it.path ? [h('button', { class: 'ib pc-del', title: 'Vymazať kalendár (presunie sa do Koša)', onclick: (e) => { e.stopPropagation(); trashScenario(it); } }, ico('trash'))] : []))));
     page.append(card); icons(page); return page;
   }
   function viewLogger() {

@@ -466,3 +466,4 @@ macOS 11.7 Big Sur → Electron 32.3.3. iPhone/iPad iOS 16+, sideload cez Sidelo
 - 1.6.9 Kalendár: Export › „Kalendár (.ics)“ (`RDPlan.ics`, ručný export celodenných udalostí: výroby, obmedzenia, voliteľne sviatky a školské prázdniny; bez automatického odberu). Tlačidlo „Importovať“ (predtým „Importovať PDF“) berie PDF aj Excel .xlsx (`planImportFile`: bunky → položky {str,x,y} → `RDPlan.fromItems`, dátumy d. m. rrrr sa prevedú na dd.mm.rrrr); .xls nie.
 - 1.6.10 Adresár lokácií: pole adresy má našepkávač z máp (`attachSuggest`), vyplní aj prázdny názov.
 - 1.6.10 Premenovanie výrobného dňa zachová jeho pripnutý dátum (`slotItems` nesie `ol` = pôvodný názov, `applySlots` prenesie `manual` pod nový názov).
+- 1.6.11 (nevydané) Zoznam kalendárov (view planlist): ikona koša na karte kalendára → `trashScenario` (do Koša).
