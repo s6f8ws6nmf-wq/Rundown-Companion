@@ -280,10 +280,10 @@ private struct MonthLeft: PreferenceKey {
 }
 
 /// Strany ako plochy na iPhone: ide presne za prstom a po pustení dosadne na celú stranu (iOS 17+; na 16 voľné posúvanie).
-private struct PageTargets: ViewModifier {
+private struct MonthTargets: ViewModifier {
     func body(content: Content) -> some View { if #available(iOS 17, *) { content.scrollTargetLayout() } else { content } }
 }
-private struct Paging: ViewModifier {
+private struct MonthPaging: ViewModifier {
     func body(content: Content) -> some View { if #available(iOS 17, *) { content.scrollTargetBehavior(.paging) } else { content } }
 }
 
@@ -311,9 +311,9 @@ private struct MonthPager<H: View, W: View>: View {
                                 .id(i)
                         }
                     }
-                    .modifier(PageTargets())
+                    .modifier(MonthTargets())
                 }
-                .modifier(Paging())
+                .modifier(MonthPaging())
                 .coordinateSpace(name: "rdmonths")
                 .onPreferenceChange(MonthLeft.self) { t in
                     guard ready, let i = t.filter({ $0.value <= g.size.width / 2 }).max(by: { $0.value < $1.value })?.key, i != shown else { return }
