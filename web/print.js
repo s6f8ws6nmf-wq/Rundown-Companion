@@ -4,6 +4,33 @@
 (function (root) {
   const RD = root.RD;
   const esc = RD.esc;
+  // výpisy po dňoch – používa ich aj PDF dispozícií
+  const LCSS = `
+  .chips{display:flex;flex-wrap:wrap;gap:2px;margin:2px 0}
+  .chip{display:inline-flex;align-items:center;gap:3px;border:1px solid #b9c0cc;border-radius:9px;padding:0 5px;font-size:7pt;font-weight:bold;background:#fff;color:#1f2937;line-height:1.25;white-space:nowrap}
+  .chip img{width:13px;height:13px;border-radius:50%;object-fit:cover;margin-left:-4px;display:block}
+  .chip.pp{padding-left:5px}
+  .lists{margin-top:9px;padding:0 1px}
+  .ld{margin-bottom:9px}
+  .ldh{background:#E4E8EF;border-left:4px solid #3B4D6B;color:#3B4D6B;font-size:10pt;font-weight:bold;padding:2px 7px;break-after:avoid;display:flex;justify-content:space-between;align-items:baseline}
+  .ldh span{font-size:8pt}
+  .ln{background:#FFF7D6;border-left:2px solid #E8C200;font-size:7.6pt;line-height:1.25;padding:1px 5px;margin:2px 0;white-space:pre-line;color:#333}
+  .lt{display:flex;gap:10px;align-items:baseline;font-size:7.6pt;margin:4px 0 0;break-inside:avoid}
+  .lt>b,.lh{color:#3B4D6B;font-size:7.4pt;letter-spacing:.06em;font-weight:bold}
+  .lt>b{flex:0 0 54px}
+  .lt .chips{margin:0} .lt .chip small{font-weight:normal;color:#6b7280;font-size:6.4pt}
+  .lh{margin:5px 0 2px;break-after:avoid}
+  .lgrid{column-count:3;column-gap:7px}
+  .lc{break-inside:avoid;border:1px solid #cfd3da;border-radius:4px;padding:3px 6px;margin-bottom:5px;font-size:7.7pt;line-height:1.28}
+  .lc .nm{display:flex;align-items:center;gap:5px;font-weight:bold;font-size:8.2pt;border-bottom:1px solid #e3e6eb;padding-bottom:2px;margin-bottom:2px}
+  .lc .nm img{width:17px;height:17px;border-radius:50%;object-fit:cover;flex:none}
+  .lc .nm small{margin-left:auto;font-weight:normal;color:#8a919d;font-size:6.8pt;white-space:nowrap}
+  .lu{display:flex;gap:6px} .lu span{min-width:0;overflow-wrap:anywhere} .lu i{font-style:normal;font-weight:bold;color:#3B4D6B;flex:0 0 32px;white-space:nowrap}
+  .lu.nt i{display:none}
+  .l2{display:flex;gap:8px;align-items:flex-start}.l2>div{flex:1 1 0;min-width:0}
+  .l2 td{border:1px solid #cfd3da;padding:1.5px 6px;font-size:7.6pt;line-height:1.25}
+  .l2 td.n{width:38%;font-weight:bold;background:#F1F2F4}
+  `;
   const CSS = `
 .rdm{display:inline-block;width:2px;height:8px;overflow:hidden;color:transparent;text-decoration:none}
   *{box-sizing:border-box}
@@ -109,10 +136,6 @@
   .sub>b:first-child{font-size:6.6pt;letter-spacing:.05em;color:#8a919d;margin-right:5px}
   .sub>b:first-child+div{display:inline}
   .ppl-s{margin-top:4px}
-  .chips{display:flex;flex-wrap:wrap;gap:2px;margin:2px 0}
-  .chip{display:inline-flex;align-items:center;gap:3px;border:1px solid #b9c0cc;border-radius:9px;padding:0 5px;font-size:7pt;font-weight:bold;background:#fff;color:#1f2937;line-height:1.25;white-space:nowrap}
-  .chip img{width:13px;height:13px;border-radius:50%;object-fit:cover;margin-left:-4px;display:block}
-  .chip.pp{padding-left:5px}
   .ppl-s b{color:#3B4D6B}
   .crews td{background:#fafafa;font-size:8pt;padding:0 !important}
   .crews table td{border:0;border-right:1px solid #cfd3da;padding:3px 6px;vertical-align:top}
@@ -140,12 +163,9 @@
   .G table.lg tr:first-child td{border-top:0}
   .G td.tc{font-family:Menlo,"DejaVu Sans Mono",monospace;font-size:7.3pt;white-space:nowrap;color:#3B4D6B;width:1%;padding-right:5px}
   .G .nolog{color:#bbb}
-  .lists{margin-top:9px;padding:0 1px}
-  .lst{margin-bottom:6px}
-  .lst td{border:1px solid #cfd3da;padding:1.5px 6px;font-size:7.6pt;line-height:1.22}
-  .lst td.n{width:15%;font-weight:bold;background:#F1F2F4}
-  .lst .u{margin-right:12px} .lst .u b{color:#3B4D6B}
-  .lst2{display:flex;gap:8px;align-items:flex-start} .lst2>div{flex:1 1 0;min-width:0} .lst2 .lst td.n{width:32%}
+  .cliff{margin-top:4px;background:#F57C00;color:#fff;border-radius:3px;padding:3px 7px;font-size:8.4pt;font-weight:bold;line-height:1.25;break-inside:avoid}
+  .cliff>b{display:inline-block;background:#fff;color:#D35400;border-radius:2px;font-size:7pt;letter-spacing:.06em;padding:0 5px;margin-right:6px}
+  .cliff>b+div{display:inline}
   .colh td{background:#E4E8EF;font-size:7.5pt;font-weight:bold;letter-spacing:.08em;padding:2px 7px}
   `;
 
@@ -155,7 +175,7 @@
   }
   // pevné texty exportu; pri exporte do iného jazyka ich preklad dodá appka v p.tl
   const LABELS = ['prezentácia', 'DOPLŇUJÚCE INFORMÁCIE', 'POSTAVY', 'VEDĽAJŠIE POSTAVY', 'NEÚČINKUJE', 'NEBUDE ÚČINKOVAŤ', 'POZNÁMKA', 'POTREBUJEME POČUŤ', 'DELENIE ŠTÁBU', 'ZLÚČENIE ŠTÁBU', 'SYNCHRÓNY', 'KLAPKA', 'ZRUŠENÁ', 'REKVIZITY', 'PP', 'CIEĽ',
-    'Súbor', 'Dĺžka', 'SCÉNA', 'PRODUKCIA', 'LOG Z VÝROBY', 'NATOČENÉ', 'Z VÝROBY', 'PREDTÁČANIE', 'DOTÁČANIE', 'PREDTOČENÉ', 'DOTOČENÉ', 'vložené', 'na začiatku', 'Spolu', 'vzdušnou čiarou', 'ŠTÁB', 'DEŇ', 'VÝROBA', 'VÝPIS POSTÁV', 'VÝPIS PP', 'VÝPIS REKVIZÍT', '(scéna bez názvu)', '(bez mena)', 'STRANA', 'z',
+    'Súbor', 'Dĺžka', 'SCÉNA', 'PRODUKCIA', 'LOG Z VÝROBY', 'NATOČENÉ', 'Z VÝROBY', 'PREDTÁČANIE', 'DOTÁČANIE', 'PREDTOČENÉ', 'DOTOČENÉ', 'vložené', 'na začiatku', 'Spolu', 'vzdušnou čiarou', 'ŠTÁB', 'DEŇ', 'VÝROBA', 'VÝPISY PO DŇOCH', 'KAMERY', 'ZVUK', 'CLIFFHANGER', '(scéna bez názvu)', '(bez mena)', 'STRANA', 'z',
     'nedeľa', 'pondelok', 'utorok', 'streda', 'štvrtok', 'piatok', 'sobota'];
   let curTL = {}; const T = (k) => curTL[k] || k;
   // texty zložené v modeli (dátum, ŠTÁB A, vložené: …) – preloží sa iba známe slovo
@@ -246,7 +266,7 @@
     return (t.length ? `<div class="chips">${t.join('')}</div>` : '') + (pp.length ? `<div class="chips">${pp.join('')}</div>` : '');
   }
   // scéna vyššia asi ako štvrtina strany → riadok sa smie rozdeliť medzi strany
-  const long = (b, photos, opts) => photos.length > 4 || (opts.logs && (b.log || []).length > 14) || Math.max(['text', 'note', 'props', 'pp'].reduce((a, k) => a + RD.htmlToText(b[k] || '').split('\n').reduce((n, l) => n + Math.max(1, Math.ceil(l.length / 105)), 0), photos.length ? 10 : 0),
+  const long = (b, photos, opts) => photos.length > 4 || (opts.logs && (b.log || []).length > 14) || Math.max(['text', 'note', 'props', 'pp', 'cliff'].reduce((a, k) => a + RD.htmlToText(b[k] || '').split('\n').reduce((n, l) => n + Math.max(1, Math.ceil(l.length / 105)), 0), photos.length ? 10 : 0),
     RD.htmlToText(b.notes || '').split('\n').reduce((n, l) => n + Math.max(1, Math.ceil(l.length / 44)), 0) + (b.map && b.map.img ? 10 : 0)) > 16;
   function block(b, info, opts) {
     const N = opts.logs ? 3 : 2;
@@ -285,12 +305,14 @@
     if (b.type === 'note' && !RD.sceneLike(b)) return `<tr class="note"><td colspan="${N}">${b.title ? `<b>${esc(b.title)}</b><br>` : ''}${b.text}${pics(b.media.filter((m) => m.kind === 'photo'))}</td></tr>`;
     const crewBg = info && info.inside && b.crew ? RD.CREW_COLORS[b.crew] : '';
     const photos = b.media.filter((m) => m.kind === 'photo'), links = b.media.filter((m) => m.kind === 'link');
-    let L = `<div class="T">${b.type === 'band' && b.twin && RD.BAND_KINDS[b.color] ? `<span class="tmzb" style="background:${rgb(RD.bandColor(b))}">${esc(T(RD.bandLabel(b).toUpperCase()))}</span>` : ''}${b.type === 'tmz' ? '<span class="tmzb">PLAYOUT</span>' : b.type === 'note' ? `<span class="tmzb noteb">${esc(T('POZNÁMKA'))}</span>` : ''}${b.status === 'cut' ? `<span class="tmzb cutb">${esc(T('ZRUŠENÁ'))}</span>` : ''}${b.time ? `<span class="tm">${esc(b.time)}${b.type === 'band' && !b.twin ? '' : ' – '}</span>` : ''}${b.type === 'band' && !b.twin ? '' : esc(b.title)}${b.crew && info && info.inside ? `<span class="crewt" style="background:#fff">${esc(crewL(b.crew))}</span>` : ''}</div>`;
+    const des = opts.design || design; if (des === 'classic' && (b.type === 'scene' || b.type === 'tmz')) opts.no = (opts.no || 0) + 1;
+    let L = `<div class="T">${des === 'classic' && (b.type === 'scene' || b.type === 'tmz') ? `<span class="no">${opts.no}.</span>` : ''}${b.type === 'band' && b.twin && RD.BAND_KINDS[b.color] ? `<span class="tmzb" style="background:${rgb(RD.bandColor(b))}">${esc(T(RD.bandLabel(b).toUpperCase()))}</span>` : ''}${b.type === 'tmz' ? '<span class="tmzb">PLAYOUT</span>' : b.type === 'note' ? `<span class="tmzb noteb">${esc(T('POZNÁMKA'))}</span>` : ''}${b.status === 'cut' ? `<span class="tmzb cutb">${esc(T('ZRUŠENÁ'))}</span>` : ''}${b.time ? `<span class="tm">${esc(b.time)}${b.type === 'band' && !b.twin ? '' : '<span class="da"> – </span>'}</span>` : ''}${b.type === 'band' && !b.twin ? '' : esc(b.title)}${b.crew && info && info.inside ? `<span class="crewt" style="background:#fff">${esc(crewL(b.crew))}</span>` : ''}</div>`;
     if (b.type === 'band' && b.twin) { const tt = bandT(opts.p, b).replace(/^.*?   /, ''); if (tt && tt !== b.title) L += `<div class="sub" style="margin:0 0 3pt">${esc(tt)}</div>`; }
     L += `<div class="tx">${b.text || ''}</div>`;
     if (b.note) L += `<div class="sub"><b>${esc(T('POZNÁMKA'))}</b>${b.note}</div>`;
     if (b.props) L += `<div class="sub"><b>${esc(T('REKVIZITY'))}</b>${b.props}</div>`;
     if (b.pp) L += `<div class="sub"><b>${esc(T('PP'))}</b>${b.pp}</div>`;
+    if (RD.htmlToText(b.cliff || '').trim()) L += `<div class="cliff"><b>${esc(T('CLIFFHANGER'))}</b><div>${b.cliff}</div></div>`;
     for (const f of b.fields || []) if (f.text || f.label) L += `<div class="sub"><b>${esc((f.label || T('POZNÁMKA')).toUpperCase())}</b>${f.text}</div>`;
     L += pics(photos);
     let R = '';
@@ -322,13 +344,34 @@
     return h + '</table></div>';
   }
 
-  // výpisy na konci každého scenára: postavy (scény po dňoch), PP a rekvizity
+  // výpisy na konci každého scenára, po dňoch: technika (kamery, zvuk), postavy so scénami pod sebou, PP, rekvizity, poznámky
+  function dayLists(p, only) {
+    const show = Object.assign({ people: true, tech: true, pp: true, props: true }, only || {});
+    const note = (t) => (t ? `<div class="ln">${esc(t)}</div>` : '');
+    const scenes = (it) => it.uses.map((u) => `<div class="lu${it.uses.some((x) => x.time) ? '' : ' nt'}"><i>${esc(u.time)}</i><span>${esc(T(u.title))}</span></div>`).join('');
+    const tab = (t, a) => (a.length ? `<div><div class="lh">${esc(T(t))}</div><table>${a.map((it) => `<tr><td class="n">${esc(it.name)}</td><td>${scenes(it)}</td></tr>`).join('')}</table></div>` : '');
+    const tech = (t, a, x) => (a.length || x ? `<div class="lt"><b>${esc(T(t))}</b><div class="chips">${x || ''}${a.map((c) => `<span class="chip">${esc(c.name)}${c.n > 1 ? ` <small>${c.n}×</small>` : ''}</span>`).join('')}</div></div>` : '');
+    let h = '';
+    for (const d of RD.dayLists(p)) {
+      let g = '';
+      if (show.tech) g += tech('KAMERY', d.cams, d.camCount ? `<span class="chip">${d.camCount}× CAM</span>` : '') + tech('ZVUK', d.sound) + note(d.techNote);
+      if (show.people && d.people.length) g += `<div class="lh">${esc(T('POSTAVY'))}</div><div class="lgrid">${d.people.map((it) => { const q = p.people.find((x) => (x.name || '(bez mena)') === it.name) || {}; return `<div class="lc"><div class="nm">${q.photo ? `<img src="${RD.photoOf(q)}">` : ''}${esc(T(it.name).toUpperCase())}<small>${it.uses.length}×</small></div>${scenes(it)}${note(it.note)}</div>`; }).join('')}</div>`;
+      const a = show.pp ? tab('PP', d.pp) : '', b = show.props ? tab('REKVIZITY', d.props) : '';
+      if (a || b) g += `<div class="l2">${a}${b}</div>`;
+      if (g || d.note) h += `<div class="ld"><div class="ldh"><div>${esc(d.label)}${d.title ? ' – ' + esc(d.title) : ''}</div>${d.date ? `<span>${esc(dateL(d.date))}</span>` : ''}</div>${note(d.note)}${g}</div>`;
+    }
+    return h;
+  }
   function lists(p, opts) {
-    const r = RD.sceneLists(Object.assign({}, p, { days: p.days.filter((d) => (!opts.day || opts.day === d.id) && (!opts.days || opts.days.includes(d.id))) }));
-    const uses = (it) => { const ds = []; for (const u of it.uses) { let d = ds.find((x) => x.id === u.dayId); if (!d) ds.push(d = { id: u.dayId, l: u.day, a: [] }); d.a.push(`${u.time ? u.time + ' ' : ''}${T(u.title)}`); } return ds.map((d) => `<span class="u"><b>${esc(d.l)}:</b> ${esc(d.a.join(' · '))}</span>`).join(''); };
-    const tab = (t, a, up) => (a.length ? `<div class="lst"><h2 class="bar">${esc(T(t))}</h2><table>${a.map((it) => `<tr><td class="n">${esc(up ? T(it.name).toUpperCase() : it.name)}</td><td>${uses(it)}</td></tr>`).join('')}</table></div>` : '');
-    const a = tab('VÝPIS POSTÁV', r.people, true), b = tab('VÝPIS PP', r.pp), c = tab('VÝPIS REKVIZÍT', r.props);
-    return a || b || c ? `<div class="lists">${a}${b && c ? `<div class="lst2"><div>${b}</div><div>${c}</div></div>` : b + c}</div>` : '';
+    const h = dayLists(Object.assign({}, p, { days: p.days.filter((d) => (!opts.day || opts.day === d.id) && (!opts.days || opts.days.includes(d.id))) }));
+    return h ? `<div class="lists"><h2 class="bar">${esc(T('VÝPISY PO DŇOCH'))}</h2>${h}</div>` : '';
+  }
+  const listsPart = (p, only) => { const old = curTL; curTL = p.tl || {}; try { return dayLists(p, only); } finally { curTL = old; } };
+  // samostatný výpis (Výpisy › PDF) bez scenára
+  function listsHtml(p, only) {
+    curTL = p.tl || {};
+    const c = RD.themeColor(p), t = `<div class="lists" style="margin:0"><h2 class="bar">${esc([p.show, p.title].filter(Boolean).join(' – '))} · ${esc(T('VÝPISY PO DŇOCH'))}</h2>${dayLists(p, only)}</div>`;
+    return `<!DOCTYPE html><html lang="sk"><head><meta charset="utf-8"><meta name="rd-print" content="${esc(JSON.stringify({ page: [T('STRANA'), T('z')] }))}"><style>@page{size:A4}${CSS}${LCSS}</style></head><body>${t}</body></html>`.replace(/#3B4D6B/gi, c);
   }
 
   // colours of PLAYOUT / PÁS / POZNÁMKA from Nastavenia (RD.blockColor); written in rgb() so the theme colour swap (#3B4D6B) does not touch them
@@ -344,6 +387,53 @@
     const y = 0.3 * r + 0.59 * g + 0.11 * b, k = Math.max(r, g, b) - Math.min(r, g, b);
     return [r, g, b].map((v) => { v = y + (v - y) * 0.42; return Math.round(k > 14 && y < 170 ? v + (255 - v) * 0.2 : v); });
   }
+  // dizajn PDF scenára (Nastavenia › Scenár): modern = farebná tabuľka, standard = čistý biely rozvrh s časom vľavo, classic = klasický filmový scenár
+  const DESIGNS = ['classic', 'standard', 'modern'];
+  let design = 'modern'; const setDesign = (d) => { design = DESIGNS.includes(d) ? d : 'modern'; };
+  const DCSS = { modern: '',
+    standard: `
+  body{color:#1b1f27}
+  .hdr td,.gal,.gal td,.ppl td,.pdesc,.pminor,.pnote,.intro{border-color:#dfe2e7}
+  .hdr .ttl{background:none;color:#111;text-align:left;padding:4px 10px} .hdr .show{color:#3B4D6B;font-size:10pt} .hdr .logo{background:none}
+  .hdr td{border-width:0 0 1px} .hdr .lab{background:none;color:#6b7280;font-size:7.6pt;text-align:left} .hdr .val{text-align:left}
+  .intro,.pdesc{background:none}
+  h2.bar{background:none;color:#3B4D6B;border-bottom:1.5px solid #3B4D6B;padding:1px 0}
+  .ppl .nm{background:none;color:#111} .ppl .nm small{color:#6b7280}
+  .day td{border-width:0 0 1px;border-color:#d5d9e0}
+  .dh td{background:none;color:#111;border-bottom:2px solid #3B4D6B !important;padding:2px 0 3px} .dh .l{font-size:14pt} .dh .d{color:#6b7280}
+  .blk .L{padding:4px 8px 5px 54px;position:relative} .blk .R{background:none;border-left:1px solid #e3e6eb;padding:4px 0 5px 8px;width:27%}
+  .blk .T .tm{position:absolute;left:0;top:4px;width:48px;font-size:9.2pt} .blk .T .tm .da{display:none}
+  .blk .T{text-transform:none;font-size:9.8pt} body.nt .blk .L{padding-left:2px} .hdr .tag{text-align:left;padding-left:7px}
+  .chip{border-radius:3px;border-color:#d5d9e0;font-weight:normal} .chip.pp{border:0;padding:0 4px 0 0;font-weight:bold} .chip.pp img{margin-left:0}
+  .bar td{background:#EEF0F3;color:#333;letter-spacing:.05em;font-size:8pt}
+  .crews .ch{background:none !important;padding-left:0;border-bottom:2px solid #9aa3b2}
+  .sync h2{background:none;color:#3B4D6B;border-bottom:1px solid #3B4D6B;padding:2px 0} .sync .it{background:none;border-left:2px solid #d5d9e0}
+  .ldh{background:none;border-left:0;border-bottom:1px solid #3B4D6B;padding-left:0} .l2 td.n{background:none} .l2 td{border-width:0 0 1px}`,
+    classic: `
+  body{font-family:"Courier New",Courier,"Liberation Mono",monospace;font-size:10pt;line-height:1.2;color:#000;padding:0 9mm 0 14mm}
+  .hdr,.hdr tbody,.hdr tr,.hdr td,.day table,.day tbody,.day tr,.day td{display:block;width:auto !important;border:0 !important;background:none !important;color:#000 !important;padding:0;text-align:left}
+  .hdr .logo,.hdr .qr{display:none} .hdr .ttl{text-align:center;margin:10mm 0 6mm} .hdr .show{color:#000;font-size:12pt;font-weight:normal} .hdr .name{font-size:16pt;text-decoration:underline;text-transform:uppercase;margin-top:2mm} .hdr .tag{text-align:center;font-size:10pt;margin-bottom:4mm}
+  .hdr tr{display:flex;gap:8px} .hdr tr:first-child{display:block} .hdr .lab{flex:0 0 40mm;font-size:9pt;text-align:left} .hdr .val{flex:1;font-size:9pt}
+  .intro,.pdesc,.pminor,.pnote{background:none;border:0;padding:0;margin-top:4mm;font-size:9.5pt;line-height:1.2} .pdesc{column-count:1} .pdesc .p{margin-bottom:3mm} .pdesc .hear b,.pminor>b{color:#000}
+  h2.bar,h2.sec{background:none;color:#000;border:0;font-size:10.5pt;text-align:center;text-decoration:underline;margin:5mm 0 3mm;padding:0}
+  .ppl:has(+.pdesc){display:none} .ppl tr{display:block} .ppl td{display:block;border:0;text-align:left} .ppl td:empty,.ppl .ph{display:none} .ppl .nm{background:none;color:#000;font-size:10pt} .ppl .nm small{display:inline;color:#000;font-size:9.5pt} .ppl .nm small:not(:empty):before{content:" – "}
+  .r,.blk .goal,a,a.vlink{color:#000}
+  .dh{text-align:center;margin-bottom:5mm} .dh td{text-align:center !important} .dh .l{font-size:13pt;text-decoration:underline;text-transform:uppercase} .dh .d{color:#000;font-weight:normal;font-size:9.5pt}
+  .day tr.blk{margin-bottom:5mm;break-inside:auto} .blk .L,.blk .R,.blk .G{font-size:10pt;line-height:1.2;orphans:2;widows:2}
+  .blk .T{font-size:10.5pt;margin-bottom:2mm;color:#000;text-decoration:underline;text-underline-offset:2px} .blk .T .tm{color:#000} .blk .T .no{display:inline-block;margin-left:-11mm;width:11mm;text-decoration:none}
+  .tmzb,.tmzb.noteb,.tmzb.slateb,.tmzb.cutb{background:none !important;color:#000;padding:0;font-size:10pt} .tmzb:after{content:":"} .crewt{border:0;background:none !important;font-size:9pt} .crewt:before{content:"("} .crewt:after{content:")"}
+  .blk .tx{margin:0 0 2mm} .sub{margin:0 0 1.5mm 12mm;color:#000;font-size:9.5pt} .sub>b:first-child{color:#000;font-size:9pt} .sub>b:first-child:after{content:":"}
+  .blk .R{margin-left:12mm;color:#000;font-size:9.5pt} .blk .R:empty{display:none} .blk .loc{color:#000;font-weight:bold}
+  .chips{display:block;margin:0 0 1mm} .chip,.chip.pp{display:inline;border:0;padding:0;background:none;font-size:9.5pt;font-weight:normal;color:#000;white-space:normal} .chip img{display:none} .chip:not(:last-child):after{content:", "}
+  .cliff{background:#fff;color:#C75300;border:2px solid #F57C00;margin:0 0 2mm} .cliff>b{background:#F57C00;color:#fff}
+  .bar td{text-align:center !important;font-size:10pt;margin:2mm 0} .bar td:before,.bar td:after{content:" — "}
+  .crews table tr{display:block} .crews table td{margin:0 0 2mm 12mm;font-size:9.5pt} .crews .ch{background:none !important;padding:0;margin:0}
+  .band td{text-align:center !important;font-size:10pt;margin:3mm 0;text-transform:uppercase} .band td:before,.band td:after{content:" *** "}
+  .day tr.note,.day tr.slate{margin-bottom:4mm} .note td,.slate td{font-size:9.5pt;font-style:italic}
+  .sync h2{background:none;color:#000;text-align:center;text-decoration:underline} .sync .g{column-count:1} .sync .it{background:none;margin:0 18mm 4mm;padding:0;font-size:10pt} .sync .it .h{color:#000;text-align:center;font-size:10pt}
+  .pics{margin:0 0 2mm} .bandpics td{padding:0}
+  .G td.tc,.G .prod b,.colh td{color:#000} .colh{display:none !important} .blk .G{margin:1mm 0 0 12mm;font-size:9pt} .G table.lg tr{display:flex;gap:6px}
+  .lists{break-before:page} .ldh{background:none;border:0;border-bottom:1px solid #000;color:#000;padding:0} .lgrid{column-count:2} .lc{border:0;padding:0} .lc .nm{font-size:9pt;border-color:#999} .lc .nm img{display:none} .lu,.lu i,.lh,.lt>b,.l2 td{color:#000;font-size:8.4pt} .lu i{flex-basis:38px} .l2 td{border-color:#999} .l2 td.n{background:none} .lt>b{flex-basis:62px} .ln{background:none;border-color:#000;font-size:8.4pt}` };
   const muteCss = (t) => t.replace(/#([0-9a-f]{6})\b/gi, (m, x) => '#' + dull(...[0, 2, 4].map((i) => parseInt(x.slice(i, i + 2), 16))).map((v) => v.toString(16).padStart(2, '0')).join('')).replace(/rgb\((\d+), ?(\d+), ?(\d+)\)/g, (m, a, b, c) => `rgb(${dull(+a, +b, +c).join(',')})`);
   const mute = (t) => t.replace(/<style>[\s\S]*?<\/style>|style="[^"]*"|fill="#[0-9a-f]{6}"/gi, muteCss);
   function html(p, opts) {
@@ -351,11 +441,11 @@
     let body = opts.only ? '' : `<div class="front">${header(p)}${people(p)}</div>`;
     for (const d of p.days) if ((!opts.day || opts.day === d.id) && (!opts.days || opts.days.includes(d.id)) && (d.blocks.length || opts.day)) body += day(d, opts);
     if (!opts.only) body += lists(p, opts);
-    const out = `<!DOCTYPE html><html lang="sk"><head><meta charset="utf-8"><title>${esc(RD.fileBase(p))}</title><meta name="rd-print" content="${esc(JSON.stringify({ fit: 1, lite: opts.lite ? 'LITE' : '', page: [T('STRANA'), T('z')] }))}"><style>@page{size:A4}${CSS}${blockCss()}</style></head><body>${body}</body></html>`;
+    const out = `<!DOCTYPE html><html lang="sk"><head><meta charset="utf-8"><title>${esc(RD.fileBase(p))}</title><meta name="rd-print" content="${esc(JSON.stringify({ fit: 1, lite: opts.lite ? 'LITE' : '', page: [T('STRANA'), T('z')] }))}"><style>@page{size:A4}${CSS}${LCSS}${blockCss()}${DCSS[opts.design || design] || ''}</style></head><body${p.days.some((d) => d.blocks.some((b) => b.time)) ? '' : ' class="nt"'}>${body}</body></html>`;
     const c = RD.themeColor(p);       // chosen header colour replaces the navy (and its light tint)
     const done = c.toUpperCase() === '#3B4D6B' ? out : out.replace(/#3B4D6B/gi, c).replace(/#C9D3E3/gi, RD.tint(c, 0.72));
     return opts.lite ? mute(done) : done;
   }
 
-  root.RDPrint = { html, CSS, LABELS };
+  root.RDPrint = { html, listsHtml, listsPart, setDesign, DESIGNS, CSS, LCSS, LABELS };
 })(typeof self !== 'undefined' ? self : this);

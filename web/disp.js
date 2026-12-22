@@ -12,7 +12,7 @@
   // fixed words of the callsheet; when exporting in another language the app fills p.tl (translated copy of these phrases)
   let curTL = {};
   const TL = (k) => curTL[k] || k;
-  const LABELS = ['DISPOZÍCIE', 'VÝPISY', 'Relácia:', 'Termín', 'Miesto:', 'Odchod z:', 'ŠTÁB', 'AUTÁ', 'UBYTOVANIE', 'miest', 'vodič', 'Kedy', 'dátum', 'čas', 'Výkon', 'Zodpovedný', 'Kedy – deň, čas, scéna', 'ZRAZ', 'PRESUN', 'Príchod', 'Koniec výroby', 'miesto natáčania', 'DEŇ', 'deň', 'iba', 'DELENIE ŠTÁBU', 'ZLÚČENIE ŠTÁBU', 'SYNCHRÓNY', '(scéna bez názvu)', 'POZOR', 'bez ubytovania', 'o {0} neskôr, ako treba', 'trasa ešte nie je vypočítaná', 'DOPLNIŤ odkiaľ sa vyráža', 'DOPLNIŤ adresu', 'DOPLNIŤ kam', 'VÝPIS POSTÁV', 'VÝPIS PP (PRODUCT PLACEMENT)', 'VÝPIS REKVIZÍT', 'Postava', 'PP', 'Rekvizita', 'nedeľa', 'pondelok', 'utorok', 'streda', 'štvrtok', 'piatok', 'sobota'];
+  const LABELS = ['DISPOZÍCIE', 'VÝPISY', 'Relácia:', 'Termín', 'Miesto:', 'Odchod z:', 'ŠTÁB', 'AUTÁ', 'UBYTOVANIE', 'miest', 'vodič', 'Kedy', 'dátum', 'čas', 'Výkon', 'Zodpovedný', 'Kedy – deň, čas, scéna', 'ZRAZ', 'PRESUN', 'Príchod', 'Koniec výroby', 'miesto natáčania', 'DEŇ', 'deň', 'iba', 'DELENIE ŠTÁBU', 'ZLÚČENIE ŠTÁBU', 'SYNCHRÓNY', '(scéna bez názvu)', 'POZOR', 'bez ubytovania', 'o {0} neskôr, ako treba', 'trasa ešte nie je vypočítaná', 'DOPLNIŤ odkiaľ sa vyráža', 'DOPLNIŤ adresu', 'DOPLNIŤ kam', 'Nástup štábu', 'Začiatok natáčania', 'Lokácia', 'Adresa', 'Parkovanie a poznámky', 'Najbližšia nemocnica', 'Program', 'Čas', 'Scéna', 'Názov a popis', 'Účinkujúci', 'č.', 'Meno', 'Rola', 'Nástup na plac', 'Scény', 'Požiadavky zložiek', 'sc.', 'Doprava', 'Zraz', 'Odkiaľ – kam', 'Auto', 'Osoby', 'Príchod', 'Funkcia', 'Telefón', 'Nástup', 'Štáb', 'Ubytovanie', 'Predbežný plán na ďalší deň', 'VÝPISY PO DŇOCH', 'KAMERY', 'ZVUK', 'POSTAVY', 'PP', 'REKVIZITY', 'Poznámka', 'nedeľa', 'pondelok', 'utorok', 'streda', 'štvrtok', 'piatok', 'sobota'];
   const fd = (iso) => { const t = RD.fmtDate(iso), i = t.indexOf(' '); return i < 0 ? t : TL(t.slice(0, i)) + t.slice(i); };
   const dur = (min) => { min = Math.max(5, Math.ceil(min / 5) * 5); const h = Math.floor(min / 60), m = min % 60; return h ? `${h} h${m ? ` ${m} min` : ''}` : `${m} min`; };
   const travel = (r) => (r ? `${r.km} km, ${dur(r.min)}` : '');
@@ -173,13 +173,11 @@
     if (D.terms.trim()) return D.terms.trim();
     return plan(p).filter((d) => d.date).map((d) => `${fd(d.date)} – ${d.label}${d.title ? ' (' + d.title.replace(/^[„"]|[“"]$/g, '') + ')' : ''}`).join('\n');
   }
-  // výpisy at the end: postavy, PP, rekvizity – in which days, scenes and times they are needed
+  // výpisy at the end, po dňoch (RD.dayLists): technika, postavy, PP, rekvizity; which ones = zaškrtnuté v D.lists
   function listsOf(p, all) {
-    const D = p.dispo, l = all ? {} : D.lists || {}, S = RD.sceneLists(p), out = [];
-    if (l.people !== false && S.people.length) out.push({ key: 'people', title: TL('VÝPIS POSTÁV'), col: TL('Postava'), items: S.people });
-    if (l.pp !== false && S.pp.length) out.push({ key: 'pp', title: TL('VÝPIS PP (PRODUCT PLACEMENT)'), col: TL('PP'), items: S.pp });
-    if (l.props !== false && S.props.length) out.push({ key: 'props', title: TL('VÝPIS REKVIZÍT'), col: TL('Rekvizita'), items: S.props });
-    return out;
+    const l = all ? {} : p.dispo.lists || {}, only = {};
+    for (const k of ['people', 'tech', 'pp', 'props']) only[k] = l[k] !== false;
+    return only;
   }
   function title(p) {
     const s = Number(p.season), e = Number(p.episode);
@@ -367,7 +365,76 @@
   const themed = (p, out) => { const c = dcol(p); return !c || c.toUpperCase() === '#3B4D6B' ? out : out.replace(/#3B4D6B/gi, c).replace(/#C9D3E3/gi, RD.tint(c, 0.72)); };
   // o.lists: 'with' (default) = program + výpisy, 'without' = bez výpisov, 'only' = iba výpisy
   function html(p, o) { curTL = (p && p.tl) || {}; try { return html0(p, o); } finally { curTL = {}; } }
+  // dizajn PDF dispozícií: modern (doterajší), standard = medzinárodný call sheet (jeden deň = jedna strana)
+  let design = 'modern';
+  const setDesign = (v) => { design = v === 'standard' ? 'standard' : 'modern'; };
+  const SCSS = `
+  .cs{break-before:page;page-break-before:always;font-size:7.6pt}.cs:first-of-type{break-before:auto;page-break-before:auto}
+  .cs table{margin:0 0 5px}.cs td,.cs th{border:1px solid #222;padding:2.5px 5px;vertical-align:top;line-height:1.28;text-align:left}
+  .cs th{background:#E6E6E6;font-size:6.6pt;letter-spacing:.04em;text-transform:uppercase;white-space:nowrap}
+  .cs .bar{background:#111;color:#fff;font-weight:bold;font-size:7.4pt;letter-spacing:.08em;text-transform:uppercase}
+  .cs .top td{border-width:1.5px;padding:6px 8px}.cs .top .m{text-align:center;width:38%}.cs .top .l,.cs .top .r{width:31%}
+  .cs .show{font-size:8.5pt;letter-spacing:.06em}.cs .name{font-size:14pt;font-weight:bold;line-height:1.15;margin:1px 0 5px}
+  .cs .gc{border-top:1.5px solid #111;padding-top:4px;font-size:7pt;letter-spacing:.1em;text-transform:uppercase}.cs .gc b{display:block;font-size:21pt;letter-spacing:0;line-height:1.05}
+  .cs .top img{max-width:88px;max-height:40px;display:block;margin-bottom:4px;filter:grayscale(1)}
+  .cs .dn{font-size:12pt;font-weight:bold}.cs .kv{display:flex;justify-content:space-between;gap:8px}.cs .kv b{white-space:nowrap}
+  .cs .nt{border:1.5px solid #111;text-align:center;font-weight:bold;padding:4px 10px;margin:0 0 5px;white-space:pre-line}
+  .cs .c{text-align:center;white-space:nowrap}.cs .tm{font-weight:bold;white-space:nowrap;text-align:center;width:44px}
+  .cs tr.gr td{background:#EFEFEF;font-style:italic}.cs .sub{color:#444;font-size:6.9pt}
+  .cs .two{display:grid;grid-template-columns:1fr 1fr;gap:0 6px;align-items:start}.cs .cl{overflow-wrap:anywhere}`;
+  function sheetHtml(p, mode) {
+    const D = p.dispo, T = title(p), days = plan(p), on = mode === 'without' ? {} : listsOf(p), DL = RD.dayLists(p);
+    const cast = p.people.filter((q) => q.name && !q.absent), num = new Map(cast.map((q, i) => [q.id, i + 1]));
+    const no = new Map(); for (const sd of p.days) for (const b of sd.blocks) if (b.type === 'scene') no.set(b.id, no.size + 1);
+    const contacts = D.contacts.filter((c) => c.name || c.phone);
+    const bar = (t, n) => `<tr><td class="bar" colspan="${n}">${esc(TL(t))}</td></tr>`, th = (...a) => `<tr>${a.map((t) => `<th>${esc(TL(t))}</th>`).join('')}</tr>`;
+    let h = '';
+    days.forEach((d, i) => {
+      const rows = d.rows.filter((r) => !r.hidden), first = d.departs.map((g) => g.arrive).filter((v) => v != null).sort((a, b) => a - b)[0];      // nástup = kedy má byť štáb na place; kto ide autom, má svoj zraz
+      const call = first != null ? first : d.start, wrap = rows.find((r) => r.kind === 'end');
+      const here = D.crew.filter((c) => c.name && (!(c.days || []).filter((id) => D.days.some((x) => x.id === id)).length || c.days.includes(d.x.id)));
+      const L = (d.sd && DL.find((x) => x.id === d.sd.id)) || null;
+      h += `<div class="cs"><table class="top"><tr><td class="l">${p.logo ? `<img src="${esc(p.logo)}">` : ''}<b>${esc(D.client || p.show || '')}</b>${contacts.map((c) => `<div class="kv"><span>${esc([c.role, c.name].filter(Boolean).join(': '))}</span><b>${esc(c.phone)}</b></div>`).join('')}</td>
+        <td class="m"><div class="show">${esc(T.a)}</div><div class="name">${esc(T.b)}</div><div class="gc">${esc(TL('Nástup štábu'))}<b>${call != null ? fmt(call) : '–'}</b></div></td>
+        <td class="r"><div class="dn">${esc(d.label)}${days.length > 1 ? ` <span class="sub">(${i + 1}/${days.length})</span>` : ''}</div>${d.title ? `<b>${esc(d.title)}</b>` : ''}<div>${d.date ? esc(fd(d.date)) : ''}</div>
+        <div class="kv" style="margin-top:4px"><span>${esc(TL('Začiatok natáčania'))}</span><b>${d.start != null ? fmt(d.start) : '–'}</b></div>${wrap ? `<div class="kv"><span>${esc(TL('Koniec výroby'))}</span><b>${esc(wrap.time)}</b></div>` : ''}</td></tr></table>`;
+      const nt = [D.notice.trim(), L && L.note].filter(Boolean).join('\n'); if (nt) h += `<div class="nt">${esc(nt)}</div>`;
+      h += `<table>${th('Lokácia', 'Adresa', 'Parkovanie a poznámky', 'Najbližšia nemocnica')}<tr><td><b>${esc(D.placeName)}</b></td><td>${esc(D.placeAddr)}</td><td>${nl(D.placeNote)}</td><td>${nl(D.hospital)}</td></tr></table>`;
+      const prog = rows.filter((r) => ['scene', 'own'].includes(r.kind));
+      h += `<table>${bar('Program', 6)}${th('Čas', 'Scéna', 'Názov a popis', 'Účinkujúci', 'Lokácia', 'Zodpovedný')}`;
+      for (const r of prog) {
+        const b = r.block;
+        if (!b || b.type !== 'scene') { h += `<tr class="gr"><td class="tm">${esc(r.time || '')}</td><td></td><td colspan="3">${nl(r.text)}${r.sub ? `<div class="sub">${nl(r.sub)}</div>` : ''}</td><td>${nl(r.who || '')}</td></tr>`; continue; }
+        const ids = (b.people || []).map((id) => num.get(id)).filter(Boolean).sort((x, y) => x - y);
+        h += `<tr><td class="tm">${esc(r.time || '')}</td><td class="c">${no.get(b.id) || ''}</td><td><b>${nl(r.text)}</b></td><td>${ids.join(', ')}</td><td>${esc(b.location || '')}</td><td>${nl(r.who || '')}</td></tr>`;
+      }
+      if (!prog.length) h += '<tr><td colspan="6">&nbsp;</td></tr>';
+      h += '</table>';
+      const sc = prog.filter((r) => r.block), act = cast.map((q) => ({ q, s: sc.filter((r) => (r.block.people || []).includes(q.id)) })).filter((x) => x.s.length);
+      if (act.length && on.people !== false) h += `<table>${bar('Účinkujúci', 6)}${th('č.', 'Meno', 'Rola', 'Nástup na plac', 'Scény', 'Poznámka')}${act.map(({ q, s }) => { const it = L && L.people.find((x) => x.name === q.name); return `<tr><td class="c">${num.get(q.id)}</td><td><b>${esc(q.name)}</b></td><td>${esc(q.role || '')}</td><td class="tm">${esc((s.find((r) => r.time) || {}).time || '')}</td><td>${s.map((r) => no.get(r.block.id)).filter(Boolean).join(', ')}</td><td>${nl((it && it.note) || '')}</td></tr>`; }).join('')}</table>`;
+      if (L) {
+        const X = [];
+        if (on.tech) { if (L.cams.length || L.camCount) X.push(['KAMERY', [L.camCount ? L.camCount + '× CAM' : '', ...L.cams.map((c) => c.name)].filter(Boolean).join(', ')]); if (L.sound.length) X.push(['ZVUK', L.sound.map((c) => c.name).join(', ')]); if (L.techNote) X.push(['Poznámka', L.techNote]); }
+        const it = (a) => a.map((x) => { const n = x.uses.map((u) => no.get(u.id)).filter(Boolean); return x.name + (n.length ? ` (${TL('sc.')} ${n.join(', ')})` : ''); }).join('; ');
+        if (on.props && L.props.length) X.push(['REKVIZITY', it(L.props)]); if (on.pp && L.pp.length) X.push(['PP', it(L.pp)]);
+        if (X.length) h += `<table>${bar('Požiadavky zložiek', 2)}${X.map(([k, v]) => `<tr><td style="width:20%"><b>${esc(TL(k))}</b></td><td>${nl(v)}</td></tr>`).join('')}</table>`;
+      }
+      const dep = d.departs.filter((g) => g.from || g.who || g.zraz != null);
+      if (dep.length) h += `<table>${bar('Doprava', 5)}${th('Zraz', 'Odkiaľ – kam', 'Auto', 'Osoby', 'Príchod')}${dep.map((g) => `<tr><td class="tm">${g.zraz != null ? fmt(g.zraz) : ''}</td><td>${esc(g.fromName || g.from || '')}${g.same ? '' : ' – ' + esc(g.toName || g.to || '')}${g.route ? ' ' + travel(g.route) : ''}</td><td>${esc([g.carTxt, g.g.vehicle].filter(Boolean).join(', '))}</td><td>${esc(g.who)}${g.mixedTxt ? `<div class="sub">${esc(g.mixedTxt)}</div>` : ''}</td><td class="tm">${g.arrive != null ? fmt(g.arrive) : ''}</td></tr>`).join('')}</table>`;
+      if (here.length) {
+        const cr = here.map((c) => { const g = d.departs.find((x) => x.g.crew.includes(c.id) && x.zraz != null); return `<tr><td>${esc(c.role)}</td><td class="cl"><b>${esc(c.name)}</b>${c.note ? `<div class="sub">${nl(c.note)}</div>` : ''}</td><td class="c">${esc(c.phone)}</td><td class="tm">${g ? fmt(g.zraz) : call != null ? fmt(call) : ''}</td></tr>`; });
+        const half = here.length > 6 ? Math.ceil(cr.length / 2) : cr.length, tb = (a) => `<table>${th('Funkcia', 'Meno', 'Telefón', 'Nástup')}${a.join('')}</table>`;
+        h += `<table style="margin:0">${bar('Štáb', 1)}</table>` + (half < cr.length ? `<div class="two">${tb(cr.slice(0, half))}${tb(cr.slice(half))}</div>` : tb(cr));
+      }
+      if (d.lodging.length) h += `<table>${bar('Ubytovanie', 3)}${d.lodging.map((l) => `<tr><td><b>${esc(l.name)}</b></td><td>${esc(l.addr)}</td><td>${nl(l.who)}</td></tr>`).join('')}</table>`;
+      const nx = days[i + 1];
+      if (nx) { const s = nx.rows.filter((r) => !r.hidden && r.block && r.block.type === 'scene'); h += `<table>${bar('Predbežný plán na ďalší deň', 5)}<tr><td colspan="5"><b>${esc(nx.label)}${nx.title ? ' – ' + esc(nx.title) : ''}</b>${nx.date ? ' · ' + esc(fd(nx.date)) : ''}</td></tr>${s.map((r) => `<tr><td class="tm">${esc(r.time || '')}</td><td class="c" style="width:44px">${no.get(r.block.id) || ''}</td><td>${nl(r.text)}</td><td>${(r.block.people || []).map((id) => num.get(id)).filter(Boolean).sort((x, y) => x - y).join(', ')}</td><td>${esc(r.block.location || '')}</td></tr>`).join('')}</table>`; }
+      h += '</div>';
+    });
+    return `<!DOCTYPE html><html lang="sk"><head><meta charset="utf-8"><style>${CSS}${SCSS}</style></head><body>${h}</body></html>`;
+  }
   function html0(p, o) {
+    if (((o && o.design) || design) === 'standard' && (!o || o.lists !== 'only') && p.dispo.days.length) return sheetHtml(p, (o && o.lists) || 'with');
     const D = p.dispo, T = title(p), days = plan(p), mode = (o && o.lists) || 'with';
     let h = `<!DOCTYPE html><html lang="sk"><head><meta charset="utf-8"><style>${CSS}${noteCss()}</style></head><body>`;
     h += `<table class="hdr"><tr>${p.logo ? `<td class="logo"><img src="${esc(p.logo)}"></td>` : ''}<td class="ttl"><div class="show">${esc(mode === 'only' ? T.a.replace(/^[^„]*(?=„)/, TL('VÝPISY') + ' ') : T.a)}</div><div class="name">${esc(T.b)}</div></td></tr></table>`;
@@ -404,7 +471,7 @@
       h += `</tbody></table></div>`;
     }
     }
-    if (mode !== 'without') for (const L of listsOf(p, mode === 'only')) h += `<div class="day"><table class="dh"><tr><td class="l">${esc(L.title)}</td></tr></table><table class="t lsx"><thead><tr><th>${esc(L.col)}</th><th>${esc(TL('Kedy – deň, čas, scéna'))}</th></tr></thead><tbody>${L.items.map((it) => `<tr><td class="v"><b>${esc(it.name)}</b></td><td class="v">${nl(RD.usesText(it.uses))}</td></tr>`).join('')}</tbody></table></div>`;
+    if (mode !== 'without') { const L = root.RDPrint.listsPart(p, listsOf(p, mode === 'only')); if (L) h += `<div class="day"><table class="dh"><tr><td class="l">${esc(TL('VÝPISY PO DŇOCH'))}</td></tr></table><style>${root.RDPrint.LCSS}</style><div class="lists" style="margin-top:4px">${L}</div></div>`; }
     return themed(p, h + '</body></html>');
   }
 
@@ -445,10 +512,15 @@
       });
       for (const l of d.lodging) put(() => cell('A', '', 10) + cell('B', l.who, 10) + cell('C', l.name + (l.addr ? '\n' + l.addr : ''), 12) + cell('D', '', 10), 32);
     }
-    if (mode !== 'without') for (const L of listsOf(p, mode === 'only')) {
-      put(() => ''); full(L.title, 11, 18);
-      put(() => cell('A', L.col, 5) + cell('B', '', 5) + cell('C', TL('Kedy – deň, čas, scéna'), 5) + cell('D', '', 5)); merges.push(`A${r}:B${r}`, `C${r}:D${r}`);
-      for (const it of L.items) { const w = RD.usesText(it.uses); put(() => cell('A', it.name, 9) + cell('B', '', 8) + cell('C', w, 8) + cell('D', '', 8), 15 * lines(w) + 3); merges.push(`A${r}:B${r}`, `C${r}:D${r}`); }
+    if (mode !== 'without') {
+      const on = listsOf(p, mode === 'only'), two = (a, c, sa) => { put(() => cell('A', a, sa || 9) + cell('B', '', 8) + cell('C', c, 8) + cell('D', '', 8), 15 * Math.max(1, lines(c)) + 3); merges.push(`A${r}:B${r}`, `C${r}:D${r}`); };
+      const uses = (it) => it.uses.map((u) => (u.time ? u.time + ' ' : '') + u.title).concat(it.note ? [TL('Poznámka') + ': ' + it.note] : []).join('\n');
+      for (const x of RD.dayLists(p)) {
+        put(() => ''); full(TL('VÝPISY') + ' – ' + x.label + (x.title ? ' – ' + x.title : '') + (x.date ? ' · ' + fd(x.date) : ''), 11, 18);
+        if (x.note) two(TL('Poznámka'), x.note);
+        if (on.tech) { if (x.cams.length || x.camCount) two(TL('KAMERY'), [x.camCount ? x.camCount + '× CAM' : '', ...x.cams.map((c) => c.name)].filter(Boolean).join(', ')); if (x.sound.length) two(TL('ZVUK'), x.sound.map((c) => c.name).join(', ')); if (x.techNote) two(TL('Poznámka'), x.techNote); }
+        for (const [k, t] of [['people', 'POSTAVY'], ['pp', 'PP'], ['props', 'REKVIZITY']]) if (on[k] && x[k].length) { put(() => cell('A', TL(t), 5) + cell('B', '', 5) + cell('C', '', 5) + cell('D', '', 5)); merges.push(`A${r}:D${r}`); for (const it of x[k]) two(it.name, uses(it)); }
+      }
     }
     const sheet = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0" showGridLines="0"/></sheetViews><sheetFormatPr defaultRowHeight="15"/><cols><col min="1" max="1" width="21" customWidth="1"/><col min="2" max="2" width="10" customWidth="1"/><col min="3" max="3" width="52" customWidth="1"/><col min="4" max="4" width="34" customWidth="1"/></cols><sheetData>${rows.join('')}</sheetData>${merges.length ? `<mergeCells count="${merges.length}">${merges.map((m) => `<mergeCell ref="${m}"/>`).join('')}</mergeCells>` : ''}<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="portrait" fitToWidth="1" fitToHeight="0"/></worksheet>`;
     const B = '<border>' + ['left', 'right', 'top', 'bottom'].map((k) => `<${k} style="thin"><color rgb="FFB8BEC8"/></${k}>`).join('') + '<diagonal/></border>';
@@ -481,5 +553,5 @@
       { name: 'xl/_rels/workbook.xml.rels', data: wbRels }, { name: 'xl/styles.xml', data: styles }, { name: 'xl/worksheets/sheet1.xml', data: sheet }]);
   }
 
-  root.RDDisp = { LABELS, suggest, listsOf, setMapyKey: (k) => { mapyKey = String(k || '').trim(); }, usesMapy: () => !!mapyKey, mapsUrl, lodgingOf, crewName, ensure, sync, plan, terms, title, fileBase, html, xlsx, geocode, locate, route, updateRoutes, routeKey, toMin, fmt, dur, travel };
+  root.RDDisp = { LABELS, setDesign, suggest, listsOf, setMapyKey: (k) => { mapyKey = String(k || '').trim(); }, usesMapy: () => !!mapyKey, mapsUrl, lodgingOf, crewName, ensure, sync, plan, terms, title, fileBase, html, xlsx, geocode, locate, route, updateRoutes, routeKey, toMin, fmt, dur, travel };
 })(typeof window !== 'undefined' ? window : globalThis);

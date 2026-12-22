@@ -1525,3 +1525,28 @@ body:not(.ios) #saveState{display:none}
 
 #main{position:relative}
 .twin-br{position:absolute;width:12px;border:3px solid;border-right:0;border-radius:10px 0 0 10px;pointer-events:none;opacity:.9;z-index:2}
+
+/* 1.6.31: cliffhanger, výpisy po dňoch, tímy, dizajn PDF */
+/* prázdny Cliffhanger = sivý ako ostatné polia; žltý štítok a oranžové pole až keď sa doň píše / je vyplnený */
+.sub-cliff:focus-within{border-left-color:#F5C400}
+.sub-cliff:not(.emptysub) .sublab,.sub-cliff:focus-within .sublab{color:#1a1a1a;background:#F5C400;display:inline-block;padding:1px 7px;border-radius:4px}
+.sub-cliff:not(.emptysub){border-left:0;padding:7px 10px;background:#F57C00;border-radius:9px;color:#fff;font-weight:700}
+.sub-cliff:not(.emptysub) .rt,.blk.act .sub-cliff:not(.emptysub) .rt{color:#fff!important;font-size:14px;background:transparent!important;border-color:rgba(255,255,255,.55)!important}
+.lday .ldt{font-size:16px;border-bottom:2px solid var(--acc);padding-bottom:5px;margin-bottom:6px}
+.lists .lsh{margin:12px 0 5px}
+.lists .ltech{display:flex;gap:10px;align-items:baseline;margin-top:8px}.lists .ltech .lab{flex:0 0 60px}
+.chip.still{cursor:default}
+.lpg{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;align-items:start}
+.lpc{border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-width:0}
+.lpn{display:flex;align-items:center;gap:7px;border-bottom:1px solid var(--line);padding-bottom:5px;margin-bottom:4px}.lpn img{width:24px;height:24px;border-radius:50%;object-fit:cover}.lpn small{margin-left:auto;color:var(--mut)}
+.lists a.lsu{display:flex;gap:7px;color:inherit;text-decoration:none;font-size:13px;line-height:1.3;padding:1.5px 0}.lists a.lsu:hover{color:var(--acc)}.lists a.lsu b{flex:0 0 38px;color:var(--mut);font-weight:600}.lists a.lsu b:empty{display:none}
+.lists textarea.lnote{display:block;width:100%;resize:none;overflow:hidden;font:inherit;font-size:12.5px;line-height:1.35;padding:4px 8px;margin-top:6px;min-height:26px;border:1px solid transparent;border-left:3px solid #E8C200;border-radius:6px;background:rgba(245,196,0,.14);color:inherit;box-sizing:border-box}
+.lists textarea.lnote::placeholder{text-align:left;color:var(--mut);opacity:.75}.lists textarea.lnote{text-align:left}
+.lists textarea.lnote.empty{background:transparent;border-left-color:var(--line)}.lists textarea.lnote:focus{border-color:#E8C200;outline:0}
+.teamrow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;flex-basis:100%;border-left:3px solid var(--tc);padding-left:7px}
+.chip.team{font-weight:800;border-color:var(--tc);color:inherit}.chip.team small{margin-left:5px;opacity:.7;font-weight:600}.chip.team.on{background:var(--tc);border-color:var(--tc);color:#fff}.chip.team.part{background:color-mix(in srgb,var(--tc) 22%,transparent)}
+.teams{display:flex;flex-direction:column;gap:6px;margin:8px 0}.teamed{display:flex;gap:8px;align-items:center}.teamed input[type=color]{width:34px;height:30px;padding:2px;flex:none}.teamed input:not([type=color]){flex:0 1 280px;min-width:0}
+select.teamsel{border-left:5px solid var(--tc)}
+.pdfd{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.pdfd button{display:flex;flex-direction:column;align-items:center;gap:4px;height:auto;padding:10px;white-space:normal;text-align:center;font-weight:400}.pdfd button.on{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}.pdfd small{color:var(--mut);line-height:1.3}
+.pdfd-i{width:90px;background:var(--surface);border:1px solid var(--line);border-radius:4px}.pdfd-i svg{display:block;width:100%}
+.pdfd.two{grid-template-columns:repeat(2,minmax(0,1fr))}

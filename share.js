@@ -63,7 +63,7 @@ function createShare({ webDir, dataFile, resourcesPath, devVendorDir, RD, writeA
     if (sh.scope === 'all') return p;
     if (sh.scope === 'dispo') {                       // production sheet: only what the dispozície show (no scene texts, photos)
       const keep = (b) => ({ id: b.id, type: b.type, m: b.m, time: b.time, title: b.title, location: b.location, crew: b.crew, crews: (b.crews || []).map((c) => ({ id: c.id, name: c.name, who: c.who })), items: (b.items || []).map((it) => ({ id: it.id, name: it.name, person: it.person })) });
-      return Object.assign({}, p, { intro: '', place: { text: '', photos: [] }, days: p.days.map((d) => Object.assign({}, d, { blocks: d.blocks.map(keep) })),
+      return Object.assign({}, p, { lnotes: undefined, intro: '', place: { text: '', photos: [] }, days: p.days.map((d) => Object.assign({}, d, { blocks: d.blocks.map(keep) })),
         people: p.people.map((q) => ({ id: q.id, name: q.name, absent: q.absent, hear: q.hear ? ' ' : '' })) });
     }
     const out = Object.assign({}, p, { intro: '', header: [], place: { text: '', photos: [] } });

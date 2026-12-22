@@ -1768,8 +1768,8 @@ function migrateKinds(dry) {
         place(n.title + ' – prezentácia', n);
       }
       if (dD) {
-        const keep = (b) => ({ id: b.id, type: b.type, m: b.m, time: b.time, title: b.title, location: b.location, crew: b.crew, color: b.color, props: b.props, pp: b.pp, people: b.people,
-          crews: (b.crews || []).map((c) => ({ id: c.id, name: c.name, who: c.who, people: c.people })), items: (b.items || []).map((x) => ({ id: x.id, name: x.name, person: x.person })) });
+        const keep = (b) => ({ id: b.id, type: b.type, m: b.m, time: b.time, title: b.title, location: b.location, crew: b.crew, color: b.color, props: b.props, pp: b.pp, people: b.people, cams: b.cams, sound: b.sound, camCount: b.camCount,
+          crews: (b.crews || []).map((c) => ({ id: c.id, name: c.name, who: c.who, people: c.people, cams: c.cams, sound: c.sound })), items: (b.items || []).map((x) => ({ id: x.id, name: x.name, person: x.person })) });
         const n = Object.assign({}, base, { id: RD.newProject().id, intro: '', logo: '', themes: [], header: [], place: { text: '', photos: [] }, pres: undefined, venue: undefined, menu: undefined, concept: undefined,
           days: base.days.map((d) => Object.assign({}, d, { blocks: (d.blocks || []).map(keep) })), people: base.people.map((q) => ({ id: q.id, name: q.name, role: q.role, minor: q.minor, host: q.host })) });
         n.dispo = Object.assign({}, base.dispo, { online: null, imported: null });

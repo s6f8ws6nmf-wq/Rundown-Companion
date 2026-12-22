@@ -316,6 +316,7 @@
         let subs = '';
         if (b.note) subs += para(run(T('POZNÁMKA'), { b: true, sz: 14, color: '9CA3AF' }), { before: 20, after: 0, keepNext: true }) + rich(b.note, { sz: 16, color: '6B7280' });
         for (const [k, lab] of [['props', 'REKVIZITY'], ['pp', 'PP']]) if (b[k]) subs += para(run(T(lab), { b: true, sz: 14, color: '9CA3AF' }), { before: 20, after: 0, keepNext: true }) + rich(b[k], { sz: 16, color: '6B7280' });
+        if (RD.htmlToText(b.cliff || '').trim()) subs += RD.htmlToText(b.cliff).trim().split('\n').map((l, i) => para((i ? '' : run(T('CLIFFHANGER') + ':  ', { b: true, sz: 15, color: 'FFFFFF' })) + run(l, { b: true, sz: 18, color: 'FFFFFF' }), { shd: 'F57C00', before: i ? 0 : 40, after: 0 })).join('') + para('', { after: 0, line: 60 });
         for (const f of b.fields || []) if (f.text || f.label) subs += para(run((f.label || T('POZNÁMKA')).toUpperCase(), { b: true, sz: 14, color: '9CA3AF' }), { before: 20, after: 0, keepNext: true }) + rich(f.text, { sz: 16, color: '6B7280' });
         const left = para(titleRuns, { after: 10, keepNext: true }) + rich(b.text) + subs + picsXml;
         let right = '';
@@ -336,14 +337,21 @@
       }
       body.push(table([L, R], rows));
     }
-    // výpisy na konci scenára: postavy (scény po dňoch), PP, rekvizity – rovnaké ako v PDF
-    const ls = RD.sceneLists(Object.assign({}, p, { days: p.days.filter((d) => (!opts.day || opts.day === d.id) && (!opts.days || opts.days.includes(d.id))) }));
-    for (const [t, a, up] of [['VÝPIS POSTÁV', ls.people, true], ['VÝPIS PP', ls.pp], ['VÝPIS REKVIZÍT', ls.props]]) if (a.length) {
-      body.push(para(run(T(t), { b: true, color: 'FFFFFF', sz: 19 }), { shd: NAVY, before: 120, after: 20, keepNext: true }));
-      body.push(table([2500, W - 2500], a.map((it) => {
-        const ds = []; for (const u of it.uses) { let d = ds.find((x) => x.id === u.dayId); if (!d) ds.push(d = { id: u.dayId, l: u.day, a: [] }); d.a.push((u.time ? u.time + ' ' : '') + T(u.title)); }
-        return row([cell(2500, para(run(up ? it.name.toUpperCase() : it.name, { b: true, sz: 15 }), { after: 0 }), { fill: GREY }), cell(W - 2500, para(ds.map((d) => run(d.l + ': ', { b: true, color: NAVY, sz: 15 }) + run(d.a.join(' · ') + '    ', { sz: 15 })).join(''), { after: 0 }))]);
-      })));
+    // výpisy na konci scenára po dňoch – rovnaké ako v PDF: technika, postavy so scénami pod sebou, PP, rekvizity, poznámky
+    const DL = RD.dayLists(Object.assign({}, p, { days: p.days.filter((d) => (!opts.day || opts.day === d.id) && (!opts.days || opts.days.includes(d.id))) }));
+    if (DL.length) {
+      body.push(para(run(T('VÝPISY PO DŇOCH'), { b: true, color: 'FFFFFF', sz: 20 }), { shd: NAVY, before: 160, after: 40, keepNext: true }));
+      const lab = (t) => para(run(T(t), { b: true, color: NAVY, sz: 15 }), { before: 60, after: 20, keepNext: true });
+      const note = (t) => (t ? t.split('\n').map((l) => para(run(l, { sz: 15 }), { shd: 'FFF7D6', after: 0 })).join('') : '');
+      const scenes = (it) => it.uses.map((u) => para((u.time ? run(u.time + '  ', { b: true, color: NAVY, sz: 15 }) : '') + run(T(u.title), { sz: 15 }), { after: 0 })).join('');
+      const grid = (list, n, fn) => { const cw = Math.floor(W / n), rs = []; for (let i = 0; i < list.length; i += n) rs.push(row(Array.from({ length: n }, (_, k) => cell(cw, list[i + k] ? fn(list[i + k]) : para(''))))); body.push(table(Array(n).fill(cw), rs)); };
+      for (const d of DL) {
+        body.push(para(run(d.label + (d.title ? ' – ' + d.title : ''), { b: true, color: NAVY, sz: 20 }) + (d.date ? run('   ' + TW(RD.fmtDate(d.date), ...DN), { sz: 15, color: NAVY }) : ''), { shd: 'E4E8EF', before: 120, after: 20, keepNext: true }) + note(d.note));
+        const tech = (t, a, x) => (a.length || x ? para(run(T(t) + ':  ', { b: true, color: NAVY, sz: 15 }) + run([x, ...a.map((c) => c.name)].filter(Boolean).join(',  '), { sz: 16 }), { after: 10 }) : '');
+        const te = tech('KAMERY', d.cams, d.camCount ? d.camCount + '× CAM' : '') + tech('ZVUK', d.sound) + note(d.techNote); if (te) body.push(te);
+        if (d.people.length) { body.push(lab('POSTAVY')); grid(d.people, 3, (it) => para(run(T(it.name).toUpperCase(), { b: true, sz: 17 }), { after: 10, keepNext: true }) + scenes(it) + note(it.note)); }
+        for (const [k, t] of [['pp', 'PP'], ['props', 'REKVIZITY']]) if (d[k].length) { body.push(lab(t)); body.push(table([3200, W - 3200], d[k].map((it) => row([cell(3200, para(run(it.name, { b: true, sz: 15 }), { after: 0 }), { fill: GREY }), cell(W - 3200, scenes(it))])))); }
+      }
     }
 
     const NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"';
