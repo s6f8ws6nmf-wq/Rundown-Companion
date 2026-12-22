@@ -67,6 +67,7 @@ struct Empty: View {
 struct PlanTab: View {
     @EnvironmentObject var lib: LibStore
     @State private var settings = false
+    @State private var export = false
     @AppStorage("plan.pick") private var pick = ""
     var body: some View {
         let plans = lib.docs("plan")
@@ -92,9 +93,11 @@ struct PlanTab: View {
                         }
                     } label: { Image(systemName: "books.vertical") }
                 }
+                if cur != nil { ToolbarItem(placement: .navigationBarTrailing) { Button { export = true } label: { Image(systemName: "square.and.arrow.up") }.accessibilityLabel("Export kalendára") } }
                 ToolbarItem(placement: .navigationBarTrailing) { Button { settings = true } label: { Image(systemName: "slider.horizontal.3") } }
             }
             .sheet(isPresented: $settings) { SettingsView() }
+            .sheet(isPresented: $export) { if let d = cur { PlanExportView(dav: lib.dav, doc: d) } }
         }
     }
 }

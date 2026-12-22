@@ -552,7 +552,7 @@
     if (!wk.length) return;
     wk.sort((a, b) => (b[1].mtime || 0) - (a[1].mtime || 0));
     box.append(h('div', { class: 'ssep' }), h('div', { class: 'smodh' }, 'Rozpracované'),
-      h('div', { class: 'souts' }, wk.map(([l, it]) => h('div', { class: 'so', title: `${l.name}: ${it.title || it.name}`, onclick: () => { try { localStorage.setItem('rd.lib', l.name); localStorage.setItem('rd.show', l.name); } catch (_) {} openScenario(it); } }, kindIc(it.kind || 'scen'), h('span', {}, ' ' + (listTitle(it) || it.title || it.name)), h('span', { class: 'wl' }, workTag(it)), h('span', { class: 'wl' }, l.name)))));
+      h('div', { class: 'souts' }, wk.map(([l, it]) => h('div', { class: 'so so2', title: `${l.name}: ${it.title || it.name}`, onclick: () => { try { localStorage.setItem('rd.lib', l.name); localStorage.setItem('rd.show', l.name); } catch (_) {} openScenario(it); } }, kindIc(it.kind || 'scen'), h('span', { class: 'so-t' }, h('b', {}, listTitle(it) || it.title || it.name), h('small', {}, workTag(it)), h('small', {}, l.name))))));
   }
   function renderSide() {
     const s = $('side'); const top = s.scrollTop; const dbox = $('docBox'); s.innerHTML = '';
@@ -7515,11 +7515,12 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
         const one = async (kind) => {
         if (kind === 'pdf') { toast('Pripravujem harmonogram (PDF)…'); try { await xPdf('plan', { html: RDPlan.html(F, { title: doc.title, others: planOthers, logoOf: planLogoOf, logosOf: planLogosOf }), name: name + '.pdf', plan: true, maxMB: 0 }); } catch (e) { toast('PDF zlyhalo: ' + e.message); } }
         else if (kind === 'ics') { try { const o = { title: doc.title || 'Harmonogram' }; for (const [k, , c] of incs) o[k] = c.checked; await xFile('plan', 'ics', { name: name + '.ics', text: RDPlan.ics(F, o), mime: 'text/calendar' }); toast('Kalendár (.ics) uložený – otvorte ho v Apple Kalendári alebo ho importujte do Google Kalendára.'); } catch (e) { toast('Export zlyhal: ' + e.message); } }
+        else if (kind === 'numbers') { toast('Pripravujem súbor pre Numbers…'); try { const r = await expSave('toNumbers', 'plan', 'numbers', { name: name + '.numbers', base64: Host.b64(RDPlan.xlsx(F, { title: doc.title })) }); if (r && /\.xlsx$/i.test(r)) toast('Numbers súbor nevytvoril – uložil sa Excel (.xlsx), ktorý Numbers otvorí.'); } catch (e) { toast('Export zlyhal: ' + e.message); } }
         else { try { await xFile('plan', 'xlsx', { name: name + '.xlsx', base64: Host.b64(RDPlan.xlsx(F, { title: doc.title })), mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }); } catch (e) { toast('Excel zlyhal: ' + e.message); } }
         };
-        if (kinds.length > 1) await expAll('plan', { pdf: () => one('pdf'), xlsx: () => one('xlsx'), ics: () => one('ics') }); else await one(kind);
+        if (kinds.length > 1) await expAll('plan', { pdf: () => one('pdf'), xlsx: () => one('xlsx'), numbers: () => one('numbers'), ics: () => one('ics') }); else await one(kind);
       } }, ico('export', 'Exportovať'))));
-    dialog(kind === 'multi' ? 'Export kalendára' : kind === 'pdf' ? 'Export harmonogramu – PDF' : kind === 'ics' ? 'Export harmonogramu – kalendár (.ics)' : 'Export harmonogramu – Excel', box);
+    dialog(kind === 'multi' ? 'Export kalendára' : kind === 'pdf' ? 'Export kalendára – PDF' : kind === 'numbers' ? 'Export kalendára – Numbers' : kind === 'ics' ? 'Export kalendára – kalendár (.ics)' : 'Export kalendára – Excel', box);
   }
   const planExportPdf = () => planExportAsk('pdf'), planExportXlsx = () => planExportAsk('xlsx'), planExportIcs = () => planExportAsk('ics');
   async function planOverDialog() {
@@ -7540,8 +7541,9 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
     const tools = h('div', { class: 'pl-tools' },
       h('button', { onclick: planOverDialog, title: 'Zobraziť harmonogramy z iných knižníc v tomto kalendári' }, ico('copy', 'Prekryť' + (planOthers.length ? ` (${planOthers.length})` : ''))),
       h('button', { onclick: planImportFile, title: 'Načítať harmonogram z PDF alebo Excelu (.xlsx)' }, ico('import', 'Importovať')),
-      h('button', { onclick: planExportPdf }, ico('export', 'PDF')),
+      h('button', { title: 'A4 na šírku, celý rok na jednej strane', onclick: planExportPdf }, ico('export', 'PDF')),
       h('button', { onclick: planExportXlsx }, ico('doc', 'Excel (.xlsx)')),
+      Host.toNumbers ? h('button', { title: 'Súbor pre Apple Numbers', onclick: () => planExportAsk('numbers') }, ico('list', 'Numbers')) : null,
       h('button', { title: 'Súbor .ics na import do Apple Kalendára alebo Google Kalendára', onclick: planExportIcs }, ico('calendar', 'Kalendár (.ics)')),
       expOn('plan').length > 1 ? h('button', { title: 'Predvolené formáty z Nastavenia › Export', onclick: () => planExportAsk(expOn('plan')) }, ico('down', `Exportovať: ${expNames('plan')}`)) : null);
     box.append(tools);
@@ -8661,7 +8663,7 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
     ['pres', 'Prezentácia', 'photo', [['pdf', 'PDF'], ['pptx', 'PowerPoint (.pptx)']]],
     ['scen', 'Scenár', 'film', [['pdf', 'PDF'], ['docx', 'Word (.docx)'], ['rundown', 'Súbor .rundown'], ['txt', 'Text (.txt)']]],
     ['dispo', 'Dispozície', 'route', [['pdf', 'PDF'], ['xlsx', 'Excel (.xlsx)']]],
-    ['plan', 'Kalendár', 'calendar', [['pdf', 'PDF'], ['xlsx', 'Excel (.xlsx)'], ['ics', 'Kalendár (.ics)']]],
+    ['plan', 'Kalendár', 'calendar', [['pdf', 'PDF'], ['xlsx', 'Excel (.xlsx)'], ...(Host.toNumbers ? [['numbers', 'Numbers (.numbers)']] : []), ['ics', 'Kalendár (.ics)']]],
     ['log', 'Log z výroby', 'link', [['pdf', 'PDF'], ['avid', 'Avid (.txt)'], ['premiere', 'Premiere Pro (.xml)'], ['resolve', 'DaVinci Resolve (.edl)'], ['txt', 'Text (.txt)']]],
     ['muster', 'Mustra', 'list', [['pdf', 'PDF'], ['xlsx', 'Excel (.xlsx)'], ['docx', 'Word (.docx)']]],
   ];

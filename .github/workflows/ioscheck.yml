@@ -3,7 +3,7 @@ name: iOS kontrola
 on:
   workflow_dispatch:
   push:
-    branches-ignore: [main]
+    branches-ignore: [main, ios-release]
     paths: ['ios/**', 'web/**', '.github/workflows/ioscheck.yml']
 
 jobs:

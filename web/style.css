@@ -1601,3 +1601,4 @@ body.wxb #wrap{bottom:58px}
 .set-box .set-main{padding:16px 6px 0 20px}.set-box .set-h{margin:0 44px 12px 0;font-size:18px}
 .set-box .set-pages{padding-bottom:16px}
 @media (max-width:620px){#dlgBody .set-box{display:flex;flex-direction:column}.set-box .set-side{border-right:0;border-bottom:1px solid var(--line);padding:12px 50px 8px 12px;margin:0;flex:none}.set-box .set-main{padding:12px 6px 0 14px;flex:1}.set-box .set-h{margin-right:0}}
+.so.so2{align-items:flex-start}.so2 .so-t{display:flex;flex-direction:column;min-width:0;gap:1px}.so2 .so-t b{font-weight:inherit;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.so2 .so-t small{font-size:11px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

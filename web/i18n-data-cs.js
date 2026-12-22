@@ -2,6 +2,14 @@
 (function (root) {
   'use strict';
   const DICT = {
+    "Export kalendára – PDF": "Export kalendáře – PDF",
+    "Export kalendára – Excel": "Export kalendáře – Excel",
+    "Export kalendára – Numbers": "Export kalendáře – Numbers",
+    "Export kalendára – kalendár (.ics)": "Export kalendáře – kalendář (.ics)",
+    "A4 na šírku, celý rok na jednej strane": "A4 na šířku, celý rok na jedné straně",
+    "Súbor pre Apple Numbers": "Soubor pro Apple Numbers",
+    "Pripravujem súbor pre Numbers…": "Připravuji soubor pro Numbers…",
+    "Numbers súbor nevytvoril – uložil sa Excel (.xlsx), ktorý Numbers otvorí.": "Numbers soubor nevytvořil – uložil se Excel (.xlsx), který Numbers otevře.",
     "Úspora papiera": "Úspora papíru",
     "Vysoká úspora": "Vysoká úspora",
     "Bez úspory": "Bez úspory",

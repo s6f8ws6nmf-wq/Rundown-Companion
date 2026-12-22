@@ -301,36 +301,46 @@
     return L.map(fold).join('\r\n') + '\r\n';
   }
   function index(entries) { const m = new Map(); for (const e of entries) { if (!m.has(e.date)) m.set(e.date, []); m.get(e.date).push(e); } return m; }
-  function html(plan, o) {
+  // spoločné rozloženie roka pre PDF (Mac aj iPhone): strany po 12 mesiacov, mesiac = {title, days[{wd, date, bg, red, mark, tag, mk, ents[{prod, team, name, code, color, fg}], ov}]}
+  function grid(plan, o) {
     o = o || {};
     const { entries } = expand(plan), by = index(entries), oth = new Map();
     for (const x of o.others || []) for (const e of expand(x.plan).entries) { if (!oth.has(e.date)) oth.set(e.date, []); oth.get(e.date).push({ ...e, lib: x.name, tname: (x.plan.teams.find((t) => t.id === e.team) || {}).name || e.team }); }
-    const months = monthsOf(plan, [...oth.keys()]), per = o.perRow || 6, bands = [];
-    for (let i = 0; i < months.length; i += per) bands.push(months.slice(i, i + per));
-    const tname = (e) => (plan.teams.find((t) => t.id === e.team) || {}).name || e.team || '';
-    const cellRow = (d) => {
-      const e = d.entries[0], mk = d.marks[0], sc = d.school.length;
-      const base = mk ? tint(mk.color, 0.45) : d.wd === 0 ? '#BFBFBF' : d.wd === 6 ? '#D9D9D9' : '', hs = !mk && (d.holiday || sc), rd = (d.holiday || sc) ? 'color:#D32F2F;font-weight:700;' : '';
-      const bg = e ? e.color : base, fg = bg ? textOn(bg) : '#111', st = base ? `background:${base}` : '';
-      const tag = d.holiday ? d.holiday : sc ? d.school[0].name : '';
-      const left = `<td class="wd" style="${mk ? `background:${mk.color};color:${textOn(mk.color)};font-weight:700` : st + ';' + rd}">${WD[d.wd]}</td>`;
-      const dt = `<td class="dt" style="${st};${rd}">${fmt(d.date)}</td>`;
-      const extra = d.other.length ? ` <i class="ov">${esc(d.other.map((x) => (x.tname ? x.tname + ' · ' : '') + (x.lib ? x.lib + ': ' : '') + (x.name || x.code)).join(' | '))}</i>` : '';
-      const body = e ? `<td class="tm" style="background:${e.color};color:${fg}">${plan.disp.team ? esc(tname(e)) : ''}</td><td class="nm" style="background:${e.color};color:${fg}">${(o.logosOf ? o.logosOf(e.prod) : [o.logoOf ? o.logoOf(e.prod) : o.logo].filter(Boolean)).map((s) => `<img class="lg" src="${s}">`).join('')}${esc(labelOf(e, plan.disp))}${extra}</td><td class="cd" style="background:${e.color};color:${fg}">${plan.disp.code ? esc(e.code) : ''}</td>`
-        : `<td class="tm" style="${st}"></td><td class="nm" style="${st}">${mk ? `<span style="color:${tag ? '#7a808c' : mk.color};font-weight:700">${esc(mk.text)}</span> ` : ''}${tag ? `<span style="font-style:italic;${rd}">${esc(tag)}</span>` : ''}${extra}</td><td class="cd" style="${st}"></td>`;
-      return `<tr${hs ? ` style="background-image:linear-gradient(90deg,rgba(214,48,49,${d.holiday ? '.22' : '.12'}),rgba(214,48,49,0) 85%)"` : ''}>${left}${dt}${body}</tr>`;
+    const tname = (e) => (plan.teams.find((t) => t.id === e.team) || {}).name || '';
+    const months = monthsOf(plan, [...oth.keys()]).map((mo) => ({ title: `${MN[mo.m]} ${mo.y}`, days: monthDays(plan, mo.y, mo.m, by, oth).map((d) => {
+      const mk = d.marks[0];
+      return { wd: WD[d.wd].slice(0, 2), date: d.date.slice(8) + '.' + d.date.slice(5, 7) + '.', bg: mk ? tint(mk.color, 0.45) : d.wd === 0 ? '#CDD0D6' : d.wd === 6 ? '#E3E5E9' : d.holiday ? '#F9D5D5' : d.school.length ? '#FCEAEA' : '', red: !!(d.holiday || d.school.length), mark: mk ? mk.color : '', mk: mk ? mk.text : '', tag: d.holiday || (d.school[0] ? d.school[0].name : ''),
+        ents: d.entries.map((e) => ({ prod: e.prod, team: plan.disp.team ? tname(e) : '', name: labelOf(e, plan.disp) || e.name, code: plan.disp.code ? e.code : e.lbl, color: e.color, fg: textOn(e.color) })),
+        ov: d.other.map((x) => (x.tname ? x.tname + ' · ' : '') + (x.lib ? x.lib + ': ' : '') + (x.name || x.code)).join(' | ') };
+    }) }));
+    const pages = []; for (let i = 0; i < months.length; i += 12) pages.push(months.slice(i, i + 12));
+    const legend = [['#F9D5D5', 'Štátne sviatky'], ['#FCEAEA', 'Školské prázdniny'], ...plan.marks.filter((m, i, a) => a.findIndex((x) => x.text === m.text && x.color === m.color) === i).map((m) => [m.color, m.text]).filter((x) => x[1]).slice(0, 10)];
+    return { title: o.title || plan.title || 'Harmonogram výroby', pages, legend };
+  }
+  // PDF: A4 na šírku, celý rok (12 mesiacov) VŽDY na jednej strane – výška riadku sa vypočíta z počtu mesiacov
+  function html(plan, o) {
+    o = o || {}; const G = grid(plan, o);
+    const page = (ms) => {
+      const per = ms.length > 6 ? Math.ceil(ms.length / 2) : Math.max(ms.length, 1), bands = ms.length > 6 ? 2 : 1, rh = Math.min(5.6, (187 - (bands - 1) * 2.5) / bands / 32.4), fs = Math.min(8.5, rh * 2.05);
+      // dlhší názov = menšie písmo (najviac o tretinu), až potom „…“
+      const em = fs * 0.3528, wide = 287 / per - 1.2 - 1.5 - em * 4.6;
+      const nameFs = (d, e) => { const im = (o.logosOf ? o.logosOf(e.prod).length : (o.logoOf ? !!o.logoOf(e.prod) : !!o.logo) ? 1 : 0), av = wide / d.ents.length - 2.4 - im * 4.6 - em * 0.56 * ((e.code || '').length + (e.team || '').length); return Math.max(0.66, Math.min(1, av / (em * 0.6 * Math.max(e.name.length, 1)))).toFixed(2); };
+      const row = (d) => `<div class="d" style="${d.bg ? `background:${d.bg};` : ''}${d.mark ? `box-shadow:inset .8mm 0 0 ${d.mark}` : ''}"><span class="w${d.red ? ' r' : ''}">${d.wd}</span><span class="t${d.red ? ' r' : ''}">${d.date}</span>`
+        + d.ents.map((e) => `<span class="e" style="background:${e.color};color:${e.fg}">${e.team ? `<u>${esc(e.team)}</u>` : ''}${(o.logosOf ? o.logosOf(e.prod) : [o.logoOf ? o.logoOf(e.prod) : o.logo].filter(Boolean)).map((s) => `<img src="${s}">`).join('')}<b style="font-size:${nameFs(d, e)}em">${esc(e.name)}</b><s>${esc(e.code)}</s></span>`).join('')
+        + (d.ents.length ? '' : `<i>${d.mk ? `<span>${esc(d.mk)}</span>` : ''}${d.mk && d.tag ? ' · ' : ''}${d.tag ? `<span class="r">${esc(d.tag)}</span>` : ''}</i>`) + (d.ov ? `<em>${esc(d.ov)}</em>` : '') + '</div>';
+      return `<section style="--rh:${rh.toFixed(3)}mm;--fs:${fs.toFixed(2)}pt"><h1>${esc(G.title)}</h1><div class="g" style="grid-template-columns:repeat(${per},minmax(0,1fr))">${ms.map((m) => `<div class="m"><h2>${esc(m.title)}</h2>${m.days.map(row).join('')}</div>`).join('')}</div><div class="leg">${G.legend.map((l) => `<span><b style="background:${l[0]}"></b>${esc(l[1])}</span>`).join('')}</div></section>`;
     };
-    const tbl = (mo) => `<table class="mo"><thead><tr><th colspan="5">${MN[mo.m]} ${mo.y}</th></tr></thead><tbody>${monthDays(plan, mo.y, mo.m, by, oth).map(cellRow).join('')}</tbody></table>`;
-    const legend = [['#D9D9D9', 'Soboty'], ['#BFBFBF', 'Nedele'], ['#FBE1E1', 'Školské prázdniny (červené písmo)'], ['#F5C2C2', 'Štátne sviatky (červené písmo)'], ...plan.marks.filter((m, i, a) => a.findIndex((x) => x.text === m.text && x.color === m.color) === i).map((m) => [m.color, m.text]),
-      ...plan.teams.map((t) => [t.color, 'Tím ' + t.name])].map((l) => `<span class="lg"><b style="background:${l[0]}"></b>${esc(l[1])}</span>`).join('');
     return `<!doctype html><html><head><meta charset="utf-8"><style>
-@page{size:A3 landscape;margin:8mm}*{box-sizing:border-box}body{font:7pt Arial,Helvetica,sans-serif;color:#111;margin:0}
-h1{font-size:13pt;text-align:center;margin:0 0 4px}.band{display:grid;grid-template-columns:repeat(${per},1fr);gap:3px;margin-bottom:8px;break-inside:avoid}
-table.mo{border-collapse:collapse;width:100%;table-layout:fixed}th{background:#fff;border:1px solid #000;font-size:9pt;padding:2px}
-td{border:1px solid #999;padding:0 2px;height:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:6.4pt}
-.wd{width:15%}.dt{width:19%}.tm{width:11%;font-weight:700}.nm{width:41%}.cd{width:14%;text-align:right;font-weight:700}img.lg{height:8px;vertical-align:middle;margin-right:3px;max-width:30px;object-fit:contain}i.ov{font-style:normal;background:#fff;color:#000;border:1px dashed #666;padding:0 2px;margin-left:3px}
-.leg{display:flex;flex-wrap:wrap;gap:12px;margin-top:6px}.lg{display:flex;align-items:center;gap:4px;font-size:7pt}.lg b{display:inline-block;width:22px;height:9px;border:1px solid #666}
-</style></head><body><h1>${esc(o.title || plan.title || 'Harmonogram výroby')}</h1>${bands.map((b) => `<div class="band">${b.map(tbl).join('')}</div>`).join('')}<div class="leg">${legend}</div></body></html>`;
+@page{size:A4 landscape;margin:0}*{box-sizing:border-box}body{font-family:Arial,Helvetica,sans-serif;color:#111;margin:0;-webkit-print-color-adjust:exact}
+section{width:297mm;height:209.5mm;padding:4mm 5mm 3mm;overflow:hidden;break-after:page;display:flex;flex-direction:column}section:last-child{break-after:auto}
+h1{font-size:11pt;line-height:6mm;height:6mm;text-align:center;margin:0 0 1mm}.g{display:grid;gap:2.5mm 1.2mm;align-items:start}
+.m{border:.25mm solid #9aa1ad;border-radius:1mm;overflow:hidden}h2{margin:0;background:#2F80ED;color:#fff;text-align:center;font-size:calc(var(--fs) + 1pt);line-height:calc(var(--rh)*1.3);height:calc(var(--rh)*1.3)}
+.d{display:flex;align-items:center;gap:.5mm;height:var(--rh);padding:0 .4mm 0 1.1mm;border-top:.1mm solid #c9cdd5;font-size:var(--fs);line-height:1;white-space:nowrap;overflow:hidden}
+.w{flex:none;width:1.5em;color:#444}.t{flex:none;width:2.9em;color:#444}.r{color:#D32F2F;font-weight:700}
+.e{flex:1;min-width:0;height:calc(var(--rh) - .45mm);display:flex;align-items:center;gap:.6mm;padding:0 .7mm;border-radius:.6mm;overflow:hidden}.e u{text-decoration:none;flex:none}.e b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;line-height:1.25}.e s{text-decoration:none;font-weight:700;flex:none}.e img{height:calc(var(--rh) - 1mm);max-width:6mm;object-fit:contain;flex:none;background:#fff;border-radius:.3mm}
+.d i{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;line-height:1.25}.d em{font-style:normal;flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;border:.1mm dashed #666;padding:0 .5mm;background:#fff}
+.leg{margin-top:auto;display:flex;gap:4mm;font-size:6.5pt;height:3.5mm;align-items:center;overflow:hidden;white-space:nowrap}.leg b{display:inline-block;width:5mm;height:2mm;border:.1mm solid #777;margin-right:1mm}
+</style></head><body>${G.pages.map(page).join('')}</body></html>`;
   }
 
   // ---------- Excel ----------
@@ -341,28 +351,28 @@ td{border:1px solid #999;padding:0 2px;height:11.5px;white-space:nowrap;overflow
     const xfs = [], xfId = (fill, bold, align, white, red) => { const k = [fill, bold ? 1 : 0, align || 'l', white ? 1 : 0, red ? 1 : 0].join('|'); let i = xfs.findIndex((q) => q.k === k); if (i < 0) { xfs.push({ k, fill, bold, align: align || 'left', white, red }); i = xfs.length - 1; } return i; };
     xfId(0, false); const rows = {}, put = (r, c, v, st) => { (rows[r] = rows[r] || {})[c] = { v, st }; };
     const col = (n) => { let s = ''; n++; while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; };
-    const W = 5; let maxRow = 1;
+    const W = 5, PER = months.length > 6 ? 6 : Math.max(months.length, 1), R0 = (i) => 3 + Math.floor(i / PER) * 33 + Math.floor(i / 12);      // stĺpcov vedľa seba; riadok hlavičky mesiaca
     put(1, 0, o.title || plan.title || 'Harmonogram výroby', xfId(0, true, 'left'));
     months.forEach((mo, i) => {
-      const c0 = i * (W + 1);
-      put(3, c0, `${MN[mo.m]} ${mo.y}`, xfId(0, true, 'center'));
-      for (let k = 1; k < W; k++) put(3, c0 + k, '', xfId(0, true, 'center'));
+      const c0 = (i % PER) * (W + 1), hr = R0(i);
+      put(hr, c0, `${MN[mo.m]} ${mo.y}`, xfId(0, true, 'center'));
+      for (let k = 1; k < W; k++) put(hr, c0 + k, '', xfId(0, true, 'center'));
       monthDays(plan, mo.y, mo.m, by).forEach((d, j) => {
-        const r = 4 + j, e = d.entries[0], base = d.marks[0] ? tint(d.marks[0].color, 0.45).slice(1).toUpperCase() : d.holiday ? 'F5C2C2' : d.school.length ? 'FBE1E1' : d.wd === 0 ? 'BFBFBF' : d.wd === 6 ? 'D9D9D9' : '', f = fillId(e ? e.color : base), fb = fillId(base);
+        const r = hr + 1 + j, e = d.entries[0], base = d.marks[0] ? tint(d.marks[0].color, 0.45).slice(1).toUpperCase() : d.holiday ? 'F5C2C2' : d.school.length ? 'FBE1E1' : d.wd === 0 ? 'BFBFBF' : d.wd === 6 ? 'D9D9D9' : '', f = fillId(e ? e.color : base), fb = fillId(base);
         const fgWhite = e ? textOn(e.color) === '#fff' : false;
         const rd = !!(d.holiday || d.school.length);
-        put(r, c0, WD[d.wd], xfId(d.marks[0] ? fillId(d.marks[0].color) : fb, rd, 'left', false, rd));
+        put(r, c0, WD[d.wd].slice(0, 2), xfId(d.marks[0] ? fillId(d.marks[0].color) : fb, rd, 'left', false, rd));
         put(r, c0 + 1, fmt(d.date), xfId(fb, rd, 'left', false, rd));
         put(r, c0 + 2, e && plan.disp.team ? ((plan.teams.find((t) => t.id === e.team) || {}).name || e.team || '') : '', xfId(f, true, 'left', fgWhite));
-        put(r, c0 + 3, e ? labelOf(e, plan.disp) : [d.marks[0] && d.marks[0].text, d.holiday || (d.school[0] && d.school[0].name)].filter(Boolean).join(' · '), xfId(f, false, 'left', fgWhite));
+        put(r, c0 + 3, e ? d.entries.map((z, zi) => labelOf(z, plan.disp) + (zi ? ' ' + z.code : '')).join(' / ') : [d.marks[0] && d.marks[0].text, d.holiday || (d.school[0] && d.school[0].name)].filter(Boolean).join(' · '), xfId(f, false, 'left', fgWhite));
         put(r, c0 + 4, e && plan.disp.code ? e.code : '', xfId(f, true, 'right', fgWhite));
-        if (r > maxRow) maxRow = r;
       });
     });
-    const sheetRows = Object.keys(rows).map(Number).sort((a, b) => a - b).map((r) => `<row r="${r}">${Object.keys(rows[r]).map(Number).sort((a, b) => a - b).map((c) => { const q = rows[r][c]; return `<c r="${col(c)}${r}" s="${q.st}" t="inlineStr"><is><t xml:space="preserve">${x(q.v)}</t></is></c>`; }).join('')}</row>`).join('');
-    const merges = months.map((m, i) => `<mergeCell ref="${col(i * (W + 1))}3:${col(i * (W + 1) + W - 1)}3"/>`).join('');
-    const cols = months.map((m, i) => { const c = i * (W + 1) + 1; return `<col min="${c}" max="${c}" width="10" customWidth="1"/><col min="${c + 1}" max="${c + 1}" width="11" customWidth="1"/><col min="${c + 2}" max="${c + 2}" width="7" customWidth="1"/><col min="${c + 3}" max="${c + 3}" width="30" customWidth="1"/><col min="${c + 4}" max="${c + 4}" width="9" customWidth="1"/><col min="${c + 5}" max="${c + 5}" width="2" customWidth="1"/>`; }).join('');
-    const sheet = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0" showGridLines="0"/></sheetViews><sheetFormatPr defaultRowHeight="12"/><cols>${cols}</cols><sheetData>${sheetRows}</sheetData><mergeCells count="${months.length}">${merges}</mergeCells><pageMargins left="0.2" right="0.2" top="0.3" bottom="0.3" header="0.1" footer="0.1"/><pageSetup paperSize="8" orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>`;
+    const sheetRows = Object.keys(rows).map(Number).sort((a, b) => a - b).map((r) => `<row r="${r}" ht="${r === 1 ? 22 : 17}" customHeight="1">${Object.keys(rows[r]).map(Number).sort((a, b) => a - b).map((c) => { const q = rows[r][c]; return `<c r="${col(c)}${r}" s="${q.st}" t="inlineStr"><is><t xml:space="preserve">${x(q.v)}</t></is></c>`; }).join('')}</row>`).join('');
+    const merges = months.map((m, i) => `<mergeCell ref="${col((i % PER) * (W + 1))}${R0(i)}:${col((i % PER) * (W + 1) + W - 1)}${R0(i)}"/>`).join('');
+    const cols = Array.from({ length: PER }, (_, i) => [4, 11, 8, 26, 10, 1.5].map((w, z) => `<col min="${i * (W + 1) + z + 1}" max="${i * (W + 1) + z + 1}" width="${w}" customWidth="1"/>`).join('')).join('');
+    const pagesN = Math.max(1, Math.ceil(months.length / 12)), brks = Array.from({ length: pagesN - 1 }, (_, i) => R0((i + 1) * 12) - 1);
+    const sheet = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0" showGridLines="0"/></sheetViews><sheetFormatPr defaultRowHeight="12"/><cols>${cols}</cols><sheetData>${sheetRows}</sheetData><mergeCells count="${months.length}">${merges}</mergeCells><pageMargins left="0.2" right="0.2" top="0.3" bottom="0.3" header="0.1" footer="0.1"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="${pagesN}"/>${brks.length ? `<rowBreaks count="${brks.length}" manualBreakCount="${brks.length}">${brks.map((b) => `<brk id="${b}" max="16383" man="1"/>`).join('')}</rowBreaks>` : ''}</worksheet>`;
     const B = '<border>' + ['left', 'right', 'top', 'bottom'].map((k) => `<${k} style="thin"><color rgb="FF9A9A9A"/></${k}>`).join('') + '<diagonal/></border>';
     const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="6"><font><sz val="8"/><name val="Arial"/></font><font><b/><sz val="8"/><name val="Arial"/></font><font><sz val="8"/><color rgb="FFFFFFFF"/><name val="Arial"/></font><font><b/><sz val="8"/><color rgb="FFFFFFFF"/><name val="Arial"/></font><font><sz val="8"/><color rgb="FFD32F2F"/><name val="Arial"/></font><font><b/><sz val="8"/><color rgb="FFD32F2F"/><name val="Arial"/></font></fonts>`
       + `<fills count="${fills.length}">${fills.map((f, i) => i === 0 ? '<fill><patternFill patternType="none"/></fill>' : i === 1 ? '<fill><patternFill patternType="gray125"/></fill>' : `<fill><patternFill patternType="solid"><fgColor rgb="FF${f}"/><bgColor indexed="64"/></patternFill></fill>`).join('')}</fills><borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border>${B}</borders>`
@@ -377,18 +387,27 @@ td{border:1px solid #999;padding:0 2px;height:11.5px;white-space:nowrap;overflow
   // ---------- import z textu PDF: riadky „dátum [tím] názov kód“ ----------
   // items = [{ str, x, y }] (jedna strana); stĺpce sa určia podľa polohy dátumov dd.mm.rrrr
   function fromItems(pages, title) {
-    const dates = [];
+    const dates = [], own = [];
+    // „ne 01.11. Sviatok“ v jednej položke → deň, dátum, zvyšok
+    pages = pages.map((items) => items.flatMap((it) => { const m = /^(\p{L}{2})\s+(\d{2}\.\d{2}\.)(?:\s+(.+))?$/u.exec(String(it.str).trim()); return m ? [{ str: m[1], x: it.x, y: it.y }, { str: m[2], x: it.x + 11, y: it.y }].concat(m[3] ? [{ str: m[3], x: it.x + 34, y: it.y }] : []) : [it]; }));
     pages.forEach((items, pi) => {
+      // náš PDF kalendár má v riadku iba dd.mm. – rok je v hlavičke mesiaca nad ním
+      const heads = items.map((it) => { const h = /^(\S+)\s+(\d{4})$/.exec(String(it.str).trim()), mi = h ? MN.findIndex((n) => n.toLowerCase() === h[1].toLowerCase()) : -1; return mi < 0 ? null : { x: it.x, y: it.y, m: mi + 1, y4: h[2] }; }).filter(Boolean);
+      for (const it of items) { const m = /^(\d{2})\.(\d{2})\.$/.exec(String(it.str).trim()); if (!m) continue; const hd = heads.filter((q) => q.m === Number(m[2])).sort((a, b) => Math.abs(a.x - it.x) - Math.abs(b.x - it.x))[0]; if (hd) dates.push({ own: true, page: pi, x: it.x, y: it.y, date: `${hd.y4}-${m[2]}-${m[1]}` }); }
       for (const it of items) { const m = /^(\d{2})\.(\d{2})\.(\d{4})$/.exec(String(it.str).trim()); if (m) dates.push({ page: pi, x: it.x, y: it.y, date: `${m[3]}-${m[2]}-${m[1]}` }); }
     });
     const rows = [];
     for (const d of dates) {
-      const items = pages[d.page].filter((t) => Math.abs(t.y - d.y) < 2.5 && t.x > d.x + 20 && String(t.str).trim());
+      const items = pages[d.page].filter((t) => Math.abs(t.y - d.y) < 2.5 && t.x > d.x + (d.own ? 12 : 20) && String(t.str).trim());
       const next = dates.filter((e) => e.page === d.page && Math.abs(e.y - d.y) < 2.5 && e.x > d.x + 20).map((e) => e.x).sort((a, b) => a - b)[0];
       // názov dňa pred dátumom patrí k dátumu; do konca stĺpca berieme text vpravo od dátumu po začiatok ďalšieho dátumu
       const lim = next ? next - 21 : Infinity;
       const row = items.filter((t) => t.x < lim).sort((a, b) => a.x - b.x).map((t) => String(t.str).trim());
-      if (row.length) rows.push({ date: d.date, parts: row });
+      if (!d.own) { if (row.length) rows.push({ date: d.date, parts: row }); continue; }
+      // náš PDF: každý pás výroby končí kódom dňa (R03/D1); čo ho nemá, je obmedzenie alebo sviatok
+      let part = [];
+      for (const s of row) { const t = s.replace(/^·\s*|\s*·$/g, ''); part.push(t); if (/(^|\/)\+?(D\d+|Návrat\d*)$/i.test(t)) { rows.push({ date: d.date, parts: part, own: true }); part = []; } }
+      const txt = part[0], sk = (holidayName(d.date) || ''); if (part.length === row.length && txt && txt !== sk && !(sk && sk.startsWith(txt.replace(/…$/, ''))) && !/pr[áa]zdnin/i.test(txt)) own.push({ date: d.date, text: txt });
     }
     const blockN = {}, prodMap = new Map(), teams = new Map(), out = norm({ m: Date.now(), title, school: defaultSchool() });
     const CODE = /^([RH]\d{1,3})\/(D\d+|Návrat\d*)$/i;
@@ -397,14 +416,15 @@ td{border:1px solid #999;padding:0 2px;height:11.5px;white-space:nowrap;overflow
       const last = parts[parts.length - 1], m = CODE.exec(last || '');
       if (m) { code = m[1]; lbl = m[2]; parts.pop(); }
       else { const m2 = /^([RH]\d{1,3})\/D\d*$/i.exec(last || ''); if (m2) { code = m2[1]; lbl = last.split('/')[1]; parts.pop(); } }
+      if (r.own && !code) { const m3 = /^(?:(.*)\/)?(\+?D\d+|Návrat\d*)$/i.exec(last || ''); if (m3) { code = m3[1] || ''; lbl = m3[2]; parts.pop(); } }
       if (!code && !parts.length) continue;
       if (parts.length > 1 && /^[A-ZÁČĎÉÍĽŇÓŠŤÚÝŽ][a-záäčďéíĺľňóôŕšťúýž]{2,12}$/.test(parts[0])) team = parts.shift();
       const name = parts.join(' ').replace(/\s+/g, ' ').trim();
       if (!name && !code) continue;
-      let key = (code + '|' + name).toLowerCase();
+      let key = (r.own && code ? code : code + '|' + name).toLowerCase();      // vlastný PDF: názov môže byť v každom riadku inak skrátený
       { const gp = prodMap.get(key + '#' + (blockN[key] || 0)); if (gp && (parse(r.date) - parse(gp.dates[gp.dates.length - 1])) / 86400000 > 7) blockN[key] = (blockN[key] || 0) + 1; key += '#' + (blockN[key] || 0); }
       if (!prodMap.has(key)) prodMap.set(key, { name, code, team, dates: [], lbls: [] });
-      const q = prodMap.get(key); if (name && !q.name) q.name = name; if (team && !q.team) q.team = team;
+      const q = prodMap.get(key); if (name && (!q.name || (r.own && name.length > q.name.length))) q.name = name; if (team && !q.team) q.team = team;
       q.dates.push(r.date); q.lbls.push(lbl || '');
     }
     for (const q of prodMap.values()) {
@@ -413,6 +433,7 @@ td{border:1px solid #999;padding:0 2px;height:11.5px;white-space:nowrap;overflow
       out.prods.push({ id: rid('v'), name: q.name, place: '', code: q.code, team: q.team ? teams.get(q.team.toLowerCase()).id : '', color: PALETTE[out.prods.length % PALETTE.length], start: q.dates[0],
         prep, days: lbls.length ? days : q.dates.length, ret, wk: true, hol: false, note: '', manual: {} });
     }
+    for (const w of own.sort((a, b) => (a.date < b.date ? -1 : 1))) { const l = out.marks.find((m) => m.text === w.text && addDays(m.to, 1) === w.date); if (l) l.to = w.date; else out.marks.push({ id: rid('m'), from: w.date, to: w.date, text: w.text, color: '#E9E07A' }); }
     if (out.prods.length) { out.from = out.prods.reduce((a, q) => (q.start < a ? q.start : a), out.prods[0].start).slice(0, 8) + '01'; }
     return norm(out);
   }
@@ -455,6 +476,6 @@ td{border:1px solid #999;padding:0 2px;height:11.5px;white-space:nowrap;overflow
     plan.cache = { e: en.map((e) => [e.date, e.prod, e.lbl]), hd }; return plan;
   }
 
-  root.RDPlan = { bake, moveDays, removeDays, setDayCount, slotsOf, compare, WD, MN, PALETTE, TEAM_COLORS, rid, iso, parse, addDays, addMonths, dow, fmt, publicHolidays, holidayName, holidayList, useHolidays, ics, defaultSchool, norm, blank, expand, warnings, move, labelOf, docsFor, fromDates, reminders, hasDoc, defaultTodo, html, xlsx, fromItems, teamOf, monthsOf, monthDays, index, textOn, tint };
+  root.RDPlan = { grid, bake, moveDays, removeDays, setDayCount, slotsOf, compare, WD, MN, PALETTE, TEAM_COLORS, rid, iso, parse, addDays, addMonths, dow, fmt, publicHolidays, holidayName, holidayList, useHolidays, ics, defaultSchool, norm, blank, expand, warnings, move, labelOf, docsFor, fromDates, reminders, hasDoc, defaultTodo, html, xlsx, fromItems, teamOf, monthsOf, monthDays, index, textOn, tint };
   if (typeof module !== 'undefined' && module.exports) module.exports = root.RDPlan;
 })(typeof window !== 'undefined' ? window : globalThis);

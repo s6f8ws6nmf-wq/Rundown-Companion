@@ -348,6 +348,23 @@ ipcMain.handle('rd:exportFile', async (e, { name, base64, text, to }) => {
   if (!process.env.RDC_EXPORT_DIR && !(to && to.auto)) shell.showItemInFolder(r.filePath);
   return r.filePath;
 });
+// Apple Numbers: .numbers vie zapísať iba aplikácia Numbers → otvorí v nej Excel a uloží ho. Bez Numbers (alebo pri chybe) ostane .xlsx, ktorý Numbers otvorí.
+ipcMain.handle('rd:toNumbers', async (e, { name, base64, to }) => {
+  const st = stOf(e), r = await exportTarget(st, name, exportDirOf(st), to);
+  if (r.canceled || !r.filePath) return false;
+  fs.mkdirSync(path.dirname(r.filePath), { recursive: true });
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-num-')), tmp = path.join(dir, path.basename(r.filePath).replace(/\.numbers$/i, '') + '.xlsx');
+  fs.writeFileSync(tmp, Buffer.from(base64, 'base64'));
+  let out = r.filePath;
+  try {
+    const script = 'on run argv\n set src to POSIX file (item 1 of argv)\n set dst to POSIX file (item 2 of argv)\n tell application "Numbers"\n set d to open src\n delay 1\n save d in dst\n close d saving no\n end tell\nend run';
+    await new Promise((ok, no) => require('child_process').execFile('osascript', ['-e', script, tmp, r.filePath], { timeout: 90000 }, (er, so, se) => (er ? no(new Error(String(se || er.message).slice(0, 300))) : ok())));
+    if (!fs.existsSync(r.filePath)) throw new Error('súbor nevznikol');
+  } catch (er) { log.warn('numbers', er.message); out = r.filePath.replace(/\.numbers$/i, '') + '.xlsx'; fs.copyFileSync(tmp, out); }
+  try { fs.rmSync(dir, { recursive: true, force: true }); } catch (_) {}
+  if (!process.env.RDC_EXPORT_DIR && !(to && to.auto)) shell.showItemInFolder(out);
+  return out;
+});
 // A4 PDF from print HTML (header text red on top, footer text + STRANA x z y at the bottom)
 // PDFs stay under the limit (15 MB; casting presentation: no limit): when bigger, the photos are re-sampled smaller and the PDF is made again
 async function makePdf(html, watermark, footer, maxMB, slides, plan) {
@@ -370,7 +387,7 @@ async function makePdfOnce(html, watermark, footer, shrink, slides, plan) {
         c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); im.src = c.toDataURL('image/jpeg', q); await new Promise((r) => { if (im.complete) r(); else im.onload = r; }); } catch (_) {} } })()`);
     const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;');
     // presentation slides 16:9 (casting): page size from CSS, no header/footer
-    if (plan) return await pw.webContents.printToPDF({ printBackground: true, preferCSSPageSize: true, landscape: true, margins: { top: 0, bottom: 0, left: 0, right: 0 } });      // harmonogram: strana z CSS (@page A3 na šírku)
+    if (plan) return await pw.webContents.printToPDF({ printBackground: true, preferCSSPageSize: true, landscape: true, margins: { top: 0, bottom: 0, left: 0, right: 0 } });      // harmonogram: strana z CSS (@page A4 na šírku)
     if (slides) return await pw.webContents.printToPDF({ printBackground: true, preferCSSPageSize: true, pageSize: { width: 13.333, height: 7.5 }, margins: { top: 0, bottom: 0, left: 0, right: 0 } });
     // scenár (print.js) si nesie nastavenia tlače v <meta name="rd-print">: menšie okraje, LITE na každej strane, slová STRANA/z, a fit = ušetriť stranu miernym zmenšením
     let P = null; try { P = JSON.parse(await pw.webContents.executeJavaScript(`(document.querySelector('meta[name="rd-print"]') || {}).content || 'null'`)); } catch (_) {}

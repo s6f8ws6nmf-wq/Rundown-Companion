@@ -12,7 +12,7 @@ final class RDJS {
         ctx = JSContext()!
         ctx.exceptionHandler = { c, e in c?.exception = e }
         ctx.evaluateScript("var self = this;")
-        for n in ["model", "ai", "rdbridge"] {
+        for n in ["model", "ai", "docx", "plan", "rdbridge"] {
             if let u = Bundle.main.url(forResource: n, withExtension: "js"), let s = try? String(contentsOf: u, encoding: .utf8) {
                 ctx.evaluateScript(s)
                 if ctx.exception == nil { loaded += 1 } else { lastError = ctx.exception.toString() ?? ""; ctx.exception = nil }
@@ -20,7 +20,7 @@ final class RDJS {
         }
     }
 
-    var ready: Bool { loaded == 3 }
+    var ready: Bool { loaded == 5 }
 
     /// Zavolá funkciu z rdbridge.js (argumenty aj výsledok sú reťazce).
     func call(_ fn: String, _ args: [String]) -> String? {

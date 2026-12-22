@@ -14,4 +14,7 @@ const P = [['a', 'Penzión Vzor', '#5B5BD6', 0], ['b', 'Reštaurácia Príklad',
 for (const [id, , , s] of P) for (let i = 0; i < 4; i++) e.push([iso(s - 8 + i), id, i ? 'D' + i : 'D0']);
 const f = path.join(L, 'Kalendár'); fs.mkdirSync(f, { recursive: true });
 fs.writeFileSync(path.join(f, 'Kalendár.rundown'), JSON.stringify({ format: 'rundown-companion', version: 1, id: 'k1', kind: 'plan', title: 'Kalendár', show: 'UKÁŽKA',
-  plan: { teams: [], prods: P.map(([id, name, color]) => ({ id, name, code: name[0], color, start: iso(0), days: 4 })), marks: [], cache: { e, hd: { [iso(3)]: 'Sviatok' } } } }));
+  plan: { teams: [{ id: 't', name: 'Tím A' }], disp: { team: true, name: true, code: true }, prods: P.map(([id, name, color], i) => ({ id, name, code: 'R0' + (i + 1), color, team: i ? '' : 't', start: iso(0), days: 4 })), marks: [{ id: 'm', from: iso(16), to: iso(18), text: 'Obmedzenie', color: '#C9D24A' }], cache: { e, hd: { [iso(3)]: 'Sviatok' } } } }));
+
+const lg = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABwAAAAOCAIAAACzcetTAAAAI0lEQVR4nGN48eIN1RHDqKFwpKSkQTYaNXSoGzp00umgNhQAtuAajqIc8EEAAAAASUVORK5CYII=', 'base64');
+fs.writeFileSync(path.join(L, 'logo.png'), lg);

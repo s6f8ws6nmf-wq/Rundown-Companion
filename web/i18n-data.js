@@ -3,6 +3,14 @@
 (function (root) {
   'use strict';
   const DICT = {
+    "Export kalendára – PDF": "Calendar export – PDF",
+    "Export kalendára – Excel": "Calendar export – Excel",
+    "Export kalendára – Numbers": "Calendar export – Numbers",
+    "Export kalendára – kalendár (.ics)": "Calendar export – calendar (.ics)",
+    "A4 na šírku, celý rok na jednej strane": "A4 landscape, the whole year on one page",
+    "Súbor pre Apple Numbers": "File for Apple Numbers",
+    "Pripravujem súbor pre Numbers…": "Preparing the Numbers file…",
+    "Numbers súbor nevytvoril – uložil sa Excel (.xlsx), ktorý Numbers otvorí.": "Numbers did not create the file – an Excel file (.xlsx) was saved, which Numbers can open.",
     "Úspora papiera": "Paper saving",
     "Vysoká úspora": "High saving",
     "Bez úspory": "No saving",

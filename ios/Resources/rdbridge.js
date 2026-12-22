@@ -65,3 +65,12 @@ function rdApply(answer, projText) {
   } catch (e) { return JSON.stringify({ error: String(e && e.message || e) }); }
 }
 function rdPresText(j) { try { var o = JSON.parse(j); var sl = (o.pres && o.pres.slides) || []; return sl.map(function (x) { return [x.title, RD.htmlToText(x.text || '')].filter(function (t) { return t && t.trim(); }).join(': '); }).filter(Boolean).join('\n'); } catch (e) { return ''; } }
+// ---- export kalendára (rovnaké rozloženie ako na Macu) ----
+if (typeof TextEncoder === 'undefined') { this.TextEncoder = function () {}; this.TextEncoder.prototype.encode = function (s) { var b = unescape(encodeURIComponent(s)), u = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; }; }
+function rdPlanOf(text) { var o = JSON.parse(text); return { p: RDPlan.norm(o.plan), t: o.title || 'Kalendár' }; }
+function rdPlanGrid(text) { var x = rdPlanOf(text); return JSON.stringify(RDPlan.grid(x.p, { title: x.t })); }
+function rdPlanXlsx(text) {
+  var x = rdPlanOf(text), u = RDPlan.xlsx(x.p, { title: x.t }), A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/', r = [];
+  for (var i = 0; i < u.length; i += 3) { var n = (u[i] << 16) | ((u[i + 1] || 0) << 8) | (u[i + 2] || 0); r.push(A[n >> 18] + A[(n >> 12) & 63] + (i + 1 < u.length ? A[(n >> 6) & 63] : '=') + (i + 2 < u.length ? A[n & 63] : '=')); }
+  return r.join('');
+}
