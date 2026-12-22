@@ -242,7 +242,7 @@ struct BrowserTab: View {
     @State private var query = ""
     @State private var path: [Route] = []
     @State private var linkDoc: DocInfo?
-    @AppStorage("lib.view") private var view = "all"
+    @State private var view = "all"            // po spustení vždy „Všetko“ (želanie používateľa)
 
     private func fold(_ s: String) -> String { s.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil) }
     private func hit(_ d: DocInfo) -> Bool { query.isEmpty || fold(d.title + " " + d.ep + " " + d.folder.name).contains(fold(query)) }
