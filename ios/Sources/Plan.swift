@@ -437,10 +437,6 @@ struct PlanBody: View {
                     Spacer(minLength: 4)
                     Button { picking.toggle(); picked = [] } label: { Image(systemName: picking ? "checkmark.circle.fill" : "checkmark.circle").frame(width: 34, height: 32).contentShape(Rectangle()) }.accessibilityLabel("Vybrať viac")
                     Button { panel = .over } label: { Image(systemName: "square.stack.3d.up" + (plan.prods.count > own.prods.count ? ".fill" : "")).frame(width: 34, height: 32).contentShape(Rectangle()) }.accessibilityLabel("Prekryť kalendáre")
-                    Image(systemName: "plus").font(.headline.weight(.bold)).foregroundColor(.white).frame(width: 44, height: 30).background(Capsule().fill(blue)).contentShape(Rectangle())      // ťuknutie = nová výroba, podržanie a presun = nová výroba na daný deň
-                        .onTapGesture { panel = .form(nil, mode == 4 ? anchor : Cal.today) }
-                        .draggable("rdplan-new") { Text("Nová výroba").font(.footnote.bold()).padding(8).background(blue).foregroundColor(.white) }
-                        .accessibilityLabel("Nová výroba").accessibilityAddTraits(.isButton)
                     Button("Dnes") { anchor = Cal.today; jump += 1 }.font(.subheadline.weight(.semibold))
                 }
                 .tint(blue)
@@ -465,13 +461,20 @@ struct PlanBody: View {
         }
         .task(id: plan.stamp) { await loadLogos() }
         .task(id: "\(own.stamp)|\(link.on)|\(link.marks)") { await link.sync(own, id: id, name: lib.isEmpty || lib == name ? name : lib + " – " + name) }
+        .overlay(alignment: .bottomTrailing) {      // veľké (+): ťuknutie = nová výroba, podržanie a presun = nová výroba na daný deň
+            bigPlus
+                .onTapGesture { panel = .form(nil, mode == 4 ? anchor : Cal.today) }
+                .draggable("rdplan-new") { Text("Nová výroba").font(.footnote.bold()).padding(8).background(blue).foregroundColor(.white) }
+                .accessibilityLabel("Nová výroba").accessibilityAddTraits(.isButton)
+                .padding(.trailing, 18).padding(.bottom, 16)
+        }
         .overlay(alignment: .bottom) {
             if !store.toast.isEmpty {
                 HStack(spacing: 12) {
                     Text(store.toast).font(.footnote.weight(.semibold)).multilineTextAlignment(.leading)
                     if store.canUndo { Button("Vrátiť") { store.undo() }.font(.footnote.bold()).tint(blue) }
                 }
-                .padding(.horizontal, 16).padding(.vertical, 11).glass(Capsule()).padding(.horizontal, 20).padding(.bottom, 12)
+                .padding(.horizontal, 16).padding(.vertical, 11).glass(Capsule()).padding(.horizontal, 20).padding(.bottom, 88)
             }
         }
         .alert("Presun porušuje podmienky", isPresented: Binding(get: { ask != nil }, set: { if !$0 { ask = nil } })) {
@@ -559,6 +562,11 @@ struct PlanBody: View {
             .dropDestination(for: String.self) { items, _ in drop(items.first ?? "", n) } isTargeted: { t in
                 if t { hover = n } else if hover == n { hover = nil }
             }
+    }
+
+    private var bigPlus: some View {
+        Image(systemName: "plus").font(.system(size: 30, weight: .bold)).foregroundColor(.white)
+            .frame(width: 64, height: 64).background(Circle().fill(blue)).shadow(color: .black.opacity(0.35), radius: 6, y: 3).contentShape(Circle())
     }
 
     private func newProd(_ n: Int) -> some View {
@@ -819,8 +827,8 @@ struct PlanBody: View {
                     .contextMenu { prodMenu(q, Cal.parse(d) ?? Cal.today) }
                 }
             }
-            Button { panel = .form(nil, Cal.parse(d) ?? Cal.today) } label: { Label("Nová výroba od tohto dňa", systemImage: "plus").font(.headline).frame(maxWidth: .infinity).padding(.vertical, 4) }
-                .buttonStyle(.borderedProminent).controlSize(.large).tint(blue).padding(.top, 4)
+            Button { panel = .form(nil, Cal.parse(d) ?? Cal.today) } label: { bigPlus }
+                .buttonStyle(.borderless).frame(maxWidth: .infinity).padding(.top, 6).accessibilityLabel("Nová výroba od tohto dňa")
             if es.contains(where: movable) { Text("Ťuknutím výrobu upravíte. V kalendári ju podržte a preneste na iný deň.").font(.caption).foregroundColor(.secondary) }
             let my = link.mine[d] ?? []
             if !my.isEmpty {
