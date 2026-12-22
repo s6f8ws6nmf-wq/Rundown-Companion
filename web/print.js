@@ -174,7 +174,7 @@
     try { const q = qrcode(0, 'M'); q.addData(unescape(encodeURIComponent(text))); q.make(); return q.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); } catch (_) { return ''; }
   }
   // pevné texty exportu; pri exporte do iného jazyka ich preklad dodá appka v p.tl
-  const LABELS = ['prezentácia', 'DOPLŇUJÚCE INFORMÁCIE', 'POSTAVY', 'VEDĽAJŠIE POSTAVY', 'NEÚČINKUJE', 'NEBUDE ÚČINKOVAŤ', 'POZNÁMKA', 'POTREBUJEME POČUŤ', 'DELENIE ŠTÁBU', 'ZLÚČENIE ŠTÁBU', 'SYNCHRÓNY', 'KLAPKA', 'ZRUŠENÁ', 'REKVIZITY', 'PP', 'CIEĽ',
+  const LABELS = [...(root.RDWeather ? root.RDWeather.LABELS : []), 'prezentácia', 'DOPLŇUJÚCE INFORMÁCIE', 'POSTAVY', 'VEDĽAJŠIE POSTAVY', 'NEÚČINKUJE', 'NEBUDE ÚČINKOVAŤ', 'POZNÁMKA', 'POTREBUJEME POČUŤ', 'DELENIE ŠTÁBU', 'ZLÚČENIE ŠTÁBU', 'SYNCHRÓNY', 'KLAPKA', 'ZRUŠENÁ', 'REKVIZITY', 'PP', 'CIEĽ',
     'Súbor', 'Dĺžka', 'SCÉNA', 'PRODUKCIA', 'LOG Z VÝROBY', 'NATOČENÉ', 'Z VÝROBY', 'PREDTÁČANIE', 'DOTÁČANIE', 'PREDTOČENÉ', 'DOTOČENÉ', 'vložené', 'na začiatku', 'Spolu', 'vzdušnou čiarou', 'ŠTÁB', 'DEŇ', 'VÝROBA', 'VÝPISY PO DŇOCH', 'KAMERY', 'ZVUK', 'CLIFFHANGER', '(scéna bez názvu)', '(bez mena)', 'STRANA', 'z',
     'nedeľa', 'pondelok', 'utorok', 'streda', 'štvrtok', 'piatok', 'sobota'];
   let curTL = {}; const T = (k) => curTL[k] || k;
@@ -339,6 +339,7 @@
     const N = opts.logs ? 3 : 2;
     const map = RD.crewMap(d);
     let h = `<div class="day"><table${opts.logs ? ' class="t3"><colgroup><col style="width:43%"><col style="width:25%"><col style="width:32%"></colgroup' : ''}><tr class="dh"><td colspan="${N}"><div class="l"><a class="rdm" href="https://rd.day/?l=${encodeURIComponent(d.label + (d.title ? ' ' + d.title : ''))}">&#8203;</a>${esc(d.label)}${d.title ? ' – ' + esc(d.title) : ''}</div>${d.date ? `<div class="d">${esc(dateL(d.date))}</div>` : ''}</td></tr>`;
+    for (const w of weatherOf(opts.p, d)) h += `<tr><td colspan="${N}" style="padding:3px 6px;font-size:7.8pt;text-align:left;break-after:avoid">${root.RDWeather.line(w, T)}</td></tr>`;
     if (opts.logs) h += `<tr class="colh"><td>${esc(T('SCÉNA'))}</td><td>${esc(T('PRODUKCIA'))}</td><td>${esc(T('LOG Z VÝROBY'))}</td></tr>`;
     for (const b of d.blocks) h += block(b, map.get(b.id), opts);
     return h + '</table></div>';
@@ -355,7 +356,7 @@
     for (const d of RD.dayLists(p)) {
       let g = '';
       if (show.tech) g += tech('KAMERY', d.cams, d.camCount ? `<span class="chip">${d.camCount}× CAM</span>` : '') + tech('ZVUK', d.sound) + note(d.techNote);
-      if (show.people && d.people.length) g += `<div class="lh">${esc(T('POSTAVY'))}</div><div class="lgrid">${d.people.map((it) => { const q = p.people.find((x) => (x.name || '(bez mena)') === it.name) || {}; return `<div class="lc"><div class="nm">${q.photo ? `<img src="${RD.photoOf(q)}">` : ''}${esc(T(it.name).toUpperCase())}<small>${it.uses.length}×</small></div>${scenes(it)}${note(it.note)}</div>`; }).join('')}</div>`;
+      if (show.people && d.people.length) g += `<div class="lh">${esc(T('POSTAVY'))}</div><div class="lgrid">${d.people.map((it) => { const q = p.people.find((x) => (x.name || '(bez mena)') === it.name) || {}; return `<div class="lc"${it.team ? ` style="border:1px solid ${it.team.color};border-left:4px solid ${it.team.color};padding-left:5px"` : ''}>${it.team ? `<div style="font-size:6.6pt;font-weight:bold;letter-spacing:.4px">${esc(T(it.team.name || 'TÍM'))}</div>` : ''}<div class="nm">${q.photo ? `<img src="${RD.photoOf(q)}">` : ''}${esc(T(it.name).toUpperCase())}<small>${it.uses.length}×</small></div>${scenes(it)}${note(it.note)}</div>`; }).join('')}</div>`;
       const a = show.pp ? tab('PP', d.pp) : '', b = show.props ? tab('REKVIZITY', d.props) : '';
       if (a || b) g += `<div class="l2">${a}${b}</div>`;
       if (g || d.note) h += `<div class="ld"><div class="ldh"><div>${esc(d.label)}${d.title ? ' – ' + esc(d.title) : ''}</div>${d.date ? `<span>${esc(dateL(d.date))}</span>` : ''}</div>${note(d.note)}${g}</div>`;
@@ -389,6 +390,8 @@
   }
   // dizajn PDF scenára (Nastavenia › Scenár): modern = farebná tabuľka, standard = čistý biely rozvrh s časom vľavo, classic = klasický filmový scenár
   const DESIGNS = ['classic', 'standard', 'modern'];
+  let weather = () => []; const setWeather = (fn) => { weather = fn; };      // (scenár, deň) → predpoveď pod nadpis dňa
+  const weatherOf = (p, d) => { try { return weather(p, d) || []; } catch (_) { return []; } };
   let design = 'modern'; const setDesign = (d) => { design = DESIGNS.includes(d) ? d : 'modern'; };
   const DCSS = { modern: '',
     standard: `
@@ -447,5 +450,5 @@
     return opts.lite ? mute(done) : done;
   }
 
-  root.RDPrint = { html, listsHtml, listsPart, setDesign, DESIGNS, CSS, LCSS, LABELS };
+  root.RDPrint = { html, listsHtml, listsPart, setDesign, setWeather, weatherOf, DESIGNS, CSS, LCSS, LABELS };
 })(typeof self !== 'undefined' ? self : this);

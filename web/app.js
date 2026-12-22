@@ -599,7 +599,7 @@
         box.append(h('div', { class: 'sv-row' }, h('button', { class: 'sv dispo-nav' + (view === 'dispo' ? ' on' : ''), title: 'Dispozície – kedy a kde je zraz, presuny, program dňa, ubytovanie', onclick: () => go('dispo') }, ico('route', 'Dispozície')),
           dd.length ? h('button', { class: 'ib sv-fold' + (open ? '' : ' folded'), title: open ? 'Skryť dni dispozícií' : 'Ukázať dni dispozícií', onclick: () => { sfold.dispoDays = open; try { localStorage.setItem('rd.sideFold', JSON.stringify(sfold)); } catch (_) {} renderSide(); } }, h('span', { class: 'chev' }, '▾')) : null));
         if (dd.length && open) box.append(h('div', { class: 'souts sdispo' }, dd.map((x) => { const sd = x.dayId && doc.days.find((y) => y.id === x.dayId); const lab = (x.label || (sd && sd.label) || 'DEŇ') + (sd && sd.title ? ' – ' + sd.title : '');
-          return h('div', { class: 'so', title: lab, onclick: () => { go('dispo'); setTimeout(() => { const y = x.id ? x : (doc.dispo && doc.dispo.days.find((z) => z.dayId === x.dayId)) || {}; const el = document.getElementById('dd-' + y.id); if (el) { el.scrollIntoView({ block: 'start' }); el.classList.add('flash'); } }, 60); } }, h('span', { class: 'dot' + (x.dayId ? '' : ' own') }), lab); })));
+          return h('div', { class: 'so', title: lab, onclick: () => { go('dispo'); setTimeout(() => { const y = x.id ? x : (doc.dispo && doc.dispo.days.find((z) => z.dayId === x.dayId)) || {}; const el = document.getElementById('dd-' + y.id); if (el) { el.scrollIntoView({ block: 'start' }); el.classList.add('flash'); } }, 60); } }, h('span', { class: 'dot' + (x.dayId ? '' : ' own') }), lab, x.id || x.dayId ? wxMark(doc.kind === 'dispo' ? x.id : x.dayId || x.id) : null); })));
       }
       box.append(h('button', { class: 'sv', title: 'Archív dispozícií – dispozície archivovaných scenárov (zobraziť, PDF, prevziať štáb a autá)', onclick: () => openDispoArc() }, ico('arcdisp', 'Archív dispozícií')));
       box.append(h('button', { class: 'sv', title: 'Postavy relácie s fotkou, popisom a videami – ponúkajú sa v ďalších scenároch; moderátori s voľbou „v každom novom scenári“', onclick: () => openDir('people') }, ico('ppl', 'Adresár postáv')));
@@ -669,7 +669,7 @@
         }));
       }
       const dchk = d.unassigned ? null : h('input', { type: 'checkbox', class: 'sday-done', checked: !!d.done, title: d.done ? 'Hotovo a uzamknuté – import ho nezmení (kliknutím zrušíte)' : 'Označiť deň ako hotový a uzamknúť – import ho potom nezmení', onclick: (e) => e.stopPropagation(), onchange: (e) => setDone(d, e.target.checked) });
-      days.append(h('div', { class: 'sday' + (d.unassigned ? ' unas' : '') + (d.done ? ' done' : '') }, h('div', { class: 'sdayh' }, dchk, h('button', { class: 'sv' + (view === d.id ? ' on' : ''), onclick: () => go(d.id) }, d.label || 'DEŇ', h('small', {}, d.title ? d.title : '')), d.unassigned || !d.done ? null : h('button', { class: 'ib sday-lock' + (d.lock ? ' on' : ''), title: d.lock ? 'Uzamknuté – import deň nezmení (kliknutím odomknete)' : 'Odomknuté – kliknutím uzamknete', onclick: (e) => { e.stopPropagation(); setLock(d, !d.lock); } }, ico(d.lock ? 'lock' : 'lock')), h('button', { class: 'ib smore', title: 'Deň – posunúť, vymazať…', onclick: (e) => dayMenu(e, d) }, ico('more'))), outs));
+      days.append(h('div', { class: 'sday' + (d.unassigned ? ' unas' : '') + (d.done ? ' done' : '') }, h('div', { class: 'sdayh' }, dchk, h('button', { class: 'sv' + (view === d.id ? ' on' : ''), onclick: () => go(d.id) }, h('span', { class: 'sday-l' }, d.label || 'DEŇ', wxMark(d.id)), h('small', {}, d.title ? d.title : '')), d.unassigned || !d.done ? null : h('button', { class: 'ib sday-lock' + (d.lock ? ' on' : ''), title: d.lock ? 'Uzamknuté – import deň nezmení (kliknutím odomknete)' : 'Odomknuté – kliknutím uzamknete', onclick: (e) => { e.stopPropagation(); setLock(d, !d.lock); } }, ico(d.lock ? 'lock' : 'lock')), h('button', { class: 'ib smore', title: 'Deň – posunúť, vymazať…', onclick: (e) => dayMenu(e, d) }, ico('more'))), outs));
     }
     s.append(days, h('button', { class: 'sadd', onclick: addDay }, ico('plus', 'Pridať blok/deň')));
     s.scrollTop = top; icons(s);
@@ -3586,8 +3586,8 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
       h('button', { class: 'ib', title: 'Vybrať dátum z kalendára (harmonogramu)', onclick: () => planPick((v) => { d.date = v; d.m = Date.now(); commit(d); dt.textContent = RD.fmtDate(d.date); head.querySelector('.dd').value = v; }) }, ico('calendar')),
       h('button', { class: 'ib', title: 'Deň – ďalšie možnosti', onclick: (e) => dayMenu(e, d) }, ico('more')));
     const dt = h('div', { class: 'datetxt' }, RD.fmtDate(d.date));
-    head.append(dt);
-    page.append(head);
+    head.append(dt, wxMark(d.id));
+    page.append(...[head, wxDayBox(d)].filter(Boolean));
     const box = h('div', { class: 'blocks' });
     const map = RD.crewMap(d);
     d.blocks.forEach((b, i) => {
@@ -5311,7 +5311,7 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
       const x = d.x;
       const card = h('div', { class: 'card dday', id: 'dd-' + x.id });
       const dayTitle = x.dayId
-        ? h('h3', {}, d.label + (d.title ? ' – ' + d.title : ''), h('small', {}, d.date ? '  ' + RD.fmtDate(d.date) : '  (dátum dňa doplňte v scenári)'))
+        ? h('h3', {}, d.label + (d.title ? ' – ' + d.title : ''), wxMark(doc.kind === 'dispo' ? x.id : x.dayId), h('small', {}, d.date ? '  ' + RD.fmtDate(d.date) : '  (dátum dňa doplňte v scenári)'))
         : h('div', { class: 'two' }, fld(x, 'label', di + 'lab', 'NÁZOV DŇA'), fld(x, 'date', di + 'date', '', { attrs: { type: 'date' } }),
           h('button', { class: 'ib', title: 'Odstrániť deň', onclick: () => { D.days.splice(D.days.indexOf(x), 1); dcommit(); dispoRedraw(); } }, ico('trash')));
       card.append(dayTitle);
@@ -5531,7 +5531,7 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
       }
       if (on('people') && d.people.length) card.append(h('div', { class: 'lab lsh' }, 'Postavy'), h('div', { class: 'lpg' }, d.people.map((it) => {
         const q = doc.people.find((x) => x.name === it.name);
-        return h('div', { class: 'lpc' }, h('div', { class: 'lpn' }, ...(q ? [h('img', { src: RD.photoOf(q) })] : []), h('b', {}, it.name), h('small', {}, it.uses.length + '×')), scenes(it), note(RD.lnoteKey(d.id, 'people', it.name), 'Poznámka…'));
+        return h('div', { class: 'lpc' + (it.team ? ' tm' : ''), style: it.team ? `--tc:${it.team.color}` : null }, it.team ? h('small', { class: 'tmn' }, it.team.name || 'TÍM') : null, h('div', { class: 'lpn' }, ...(q ? [h('img', { src: RD.photoOf(q) })] : []), h('b', {}, it.name), h('small', {}, it.uses.length + '×')), scenes(it), note(RD.lnoteKey(d.id, 'people', it.name), 'Poznámka…'));
       })));
       for (const [k, t] of [['pp', 'PP'], ['props', 'Rekvizity']]) if (on(k) && d[k].length) card.append(h('div', { class: 'lab lsh' }, t), h('div', { class: 'lsx' }, d[k].map((it) => h('div', { class: 'lsxr' }, h('b', {}, it.name), h('div', {}, scenes(it))))));
       page.append(card);
@@ -6226,6 +6226,7 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
       h('div', { class: 'mbtns' }, h('button', { onclick: () => { add(); save(true); } }, ico('plus', 'Pridať tím'))));
     return card;
   }
+  const teamOf = (q) => teamsOn().find((t) => t.id === q.team);
   const teamSel = (q) => (teamsOn().length ? [h('select', { class: 'teamsel', title: 'Tím', style: `--tc:${(teamsOn().find((t) => t.id === q.team) || {}).color || 'transparent'}`, onchange: (e) => { q.team = e.target.value; commit(doc); renderMain(); } },
     h('option', { value: '', selected: !q.team }, 'bez tímu'), teamsOn().map((t) => h('option', { value: t.id, selected: q.team === t.id }, t.name || 'TÍM')))] : []);
   function viewPeople() {
@@ -6286,7 +6287,7 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
       const openMap = () => mapPicker(q.map, (m) => { if (m) q.map = m; else delete q.map; ch(); drawMapRow(); });
       drawMapRow();
       drawVids(); drawBadge();
-      (q.host ? hostGrid : grid).append(h('div', { class: 'person' + (q.absent ? ' abs' : '') + (q.host ? ' host' : ''), 'data-id': q.id }, ph,
+      (q.host ? hostGrid : grid).append(h('div', { class: 'person' + (q.absent ? ' abs' : '') + (q.host ? ' host' : '') + (teamOf(q) ? ' tm' : ''), style: teamOf(q) ? `--tc:${teamOf(q).color}` : null, 'data-id': q.id }, ph,
         h('div', { class: 'nm' }, h('input', { class: 'n', value: q.name, placeholder: 'MENO', oninput: (e) => { q.name = e.target.value; commit(doc); if (q.host) saveHostsSoon(); pplDirSoon(q); } }),
           h('input', { class: 'a', value: q.age, placeholder: 'vek', oninput: (e) => { q.age = e.target.value; ch(); } })),
         h('div', { class: 'body' }, ...(q.host ? [
@@ -6368,7 +6369,7 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
     return out;
   }
   // počasie k AI kontrole – keď zlyhá sieť, kontrola pokračuje bez neho
-  const weatherCheck = async (dispo) => { try { return await window.RDWeather.check(doc, dispo); } catch (e) { return { issues: [{ level: 'info', msg: e.message, where: 'Počasie', src: 'Open-Meteo', day: '', block: '', dispo }], ctx: '' }; } };
+  const weatherCheck = async (dispo) => { try { return await window.RDWeather.check(doc, dispo); } catch (e) { return { issues: [{ level: 'info', msg: e.message, where: 'Počasie', src: window.RDWeather.srcName(), day: '', block: '', dispo }], ctx: '' }; } };
   // počasie pri dňoch dispozícií: načíta predpoveď a uloží ju ku dňu (x.wx)
   const wxBusy = new Set();
   async function wxLoad(xs) {
@@ -6382,7 +6383,7 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
         const live = x.wx && x.wx.on; if (!live) continue;
         // výpadok siete nesmie zmazať predpoveď, ktorá pre tento dátum už je
         const keep = (r.state === 'past' || (r.state === 'ok' && !r.items.length)) && x.wx.date === date ? x.wx.items : r.items;
-        x.wx = { on: true, at: Date.now(), date, msg, items: keep }; ch = true;
+        x.wx = { on: true, at: Date.now(), date, msg, items: keep.map(({ all, win, src, ...i }) => i) }; ch = true;
       } catch (e) { toast(e.message); } finally { wxBusy.delete(x.id); }
     }
     if (ch && doc === p) { dcommit(); if (view === 'dispo') dispoRedraw(); }
@@ -6393,6 +6394,108 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
     const pl = RDDisp.plan(doc), xs = pl.filter((d) => d.x.wx && d.x.wx.on && (d.x.wx.date !== (d.date || '') || Date.now() - d.x.wx.at > 3 * 3600000) && window.RDWeather.state(d.date) !== 'past').map((d) => d.x);
     if (xs.length) wxLoad(xs);
   }
+  // ---- stále sledovanie počasia otvoreného scenára / dispozícií: výkričník pri dni + pás nad stavovým riadkom ----
+  const wxw = { sig: '', at: 0, busy: false, doc: '', al: [], days: [] };      // al = [{L, w, key, prev}] iba výrazné zmeny k horšiemu; days = predpoveď všetkých dní
+  const wxStore = () => { try { return JSON.parse(localStorage.getItem('rd.wxw') || '{}'); } catch (_) { return {}; } };
+  const wxKeep = (o) => { try { const ks = Object.keys(o); if (ks.length > 60) ks.sort((a, b) => (o[a]._at || 0) - (o[b]._at || 0)).slice(0, ks.length - 60).forEach((k) => delete o[k]); localStorage.setItem('rd.wxw', JSON.stringify(o)); } catch (_) {} };
+  const wxSlim = (w) => ({ kind: w.kind, tmin: w.tmin, tmax: w.tmax, rain: w.rain, snow: w.snow, prob: w.prob, gust: w.gust, hours: w.hours });
+  const wxWatch = () => !(prefs.wx && prefs.wx.watch === false), wxUnder = () => !!(prefs.wx && prefs.wx.days);
+  const wxOn = () => (wxWatch() || wxUnder()) && !!window.RDWeather && !noScen && !!doc && ['', 'scen', 'dispo'].includes(doc.kind || '') && Host.kind !== 'remote';
+  const wxMark = (id) => h('span', { class: 'wxm' + (wxw.doc === doc.id && wxw.al.some((a) => a.L.id === id) ? ' on' : ''), 'data-wxd': id, title: 'Počasie sa výrazne zmenilo – kliknite pre predpoveď po hodinách', onclick: (e) => { const a = wxw.al.find((x) => x.L.id === id); if (a) { e.stopPropagation(); wxOpen(a); } } }, '!');
+  // počasie pod nadpisom Bloku/Dňa v scenári (Nastavenia › Počasie) – aj v PDF a Worde
+  const wxItemsOf = (d) => { if (!wxUnder() || !wxOn() || wxw.doc !== doc.id) return []; const L = wxw.days.find((x) => x.sd && x.sd.id === d.id && x.date === d.date); return L ? L.r.items : []; };
+  function wxDayFill(el) {
+    const d = doc.days.find((x) => x.id === el.dataset.wxday), W = window.RDWeather; el.innerHTML = ''; if (!d || !wxUnder()) return;
+    const L = wxw.days.find((x) => x.sd && x.sd.id === d.id && x.date === d.date), its = wxItemsOf(d);
+    el.append(...its.map((i) => h('div', { class: 'wxl' + (W.risks(i).length ? ' bad' : ''), title: 'Predpoveď po hodinách', onclick: () => wxHours(L, i.place), html: W.html(i, I18N.t, { px: 24, place: i.place, bad: 'var(--wxbad)' }) })));
+    if (L && !its.length) el.append(h('p', { class: 'note-s' }, L.r.state === 'none' ? 'Počasie: doplňte dátum dňa.' : L.r.state === 'noplace' ? 'Počasie: doplňte miesto natáčania alebo mapu pri scéne.' : L.r.state === 'far' ? `Predpoveď ešte nie je – bude dostupná od ${W.short(W.addDays(d.date, 1 - W.DAYS))}.` : L.r.state === 'past' ? '' : L.r.errors.join(' ')));
+  }
+  const wxDayBox = (d) => { if (d.unassigned) return null; const el = h('div', { class: 'wxday', 'data-wxday': d.id }); wxDayFill(el); return el; };
+  window.RDPrint.setWeather((p, d) => (doc && p.id === doc.id ? wxItemsOf(d) : []));
+  function wxDraw() {
+    const on = wxOn() && wxw.doc === doc.id, al = on && wxWatch() ? wxw.al : [], W = window.RDWeather;
+    document.querySelectorAll('.wxday').forEach((e) => wxDayFill(e));
+    document.querySelectorAll('.wxm').forEach((e) => e.classList.toggle('on', al.some((a) => a.L.id === e.dataset.wxd)));
+    const band = $('wxBand'), show = al; if (!band) return;
+    band.hidden = !show.length; document.body.classList.toggle('wxb', !!show.length); band.innerHTML = ''; if (!show.length) return;
+    const a = show[0], pic = h('span', { class: 'wxi', html: W.icon(a.w.kind, 20) });
+    band.append(pic, h('button', { class: 'wxb-t', title: 'Predpoveď po hodinách a scéna, ktorej sa to týka', onclick: () => wxOpen(a) },
+      h('em', {}, 'Zmena počasia'), h('b', {}, `${a.L.label} · ${W.short(a.L.date)}`), h('span', {}, `${W.risks(a.w, I18N.t).join('; ')} – ${a.w.place}`)),
+      show.length > 1 ? h('span', { class: 'wxb-n', title: show.slice(0, 12).map((x) => `${x.L.label} ${W.short(x.L.date)}, ${x.w.place}: ${W.risks(x.w, I18N.t).join('; ')}`).join('\n') }, `+${show.length - 1}`) : null,
+      h('button', { class: 'ib', title: 'Skryť – ukáže sa znova, až keď sa predpoveď zhorší (úplne sa vypína v Nastavenia › Počasie)', onclick: () => { const st = wxStore(), m = st[doc.id] || {}; for (const x of show) if (m[x.key]) m[x.key] = { w: wxSlim(x.w) }; wxw.al = []; wxKeep(st); wxDraw(); } }, ico('x')));
+  }
+  // každých 20 s: zmenil sa dátum, miesto alebo čas? inak nová predpoveď každých 30 min
+  async function wxTick() {
+    if (!wxOn()) { if (!$('wxBand').hidden) wxDraw(); return; }
+    if (wxw.busy) return;
+    const W = window.RDWeather, p = doc, disp = p.kind === 'dispo'; let sig = ''; try { sig = W.sigOf(p, disp); } catch (_) { return; }
+    if (wxw.doc !== p.id) { wxw.doc = p.id; wxw.al = []; wxw.days = []; wxDraw(); }
+    if (sig === wxw.sig && Date.now() - wxw.at < 1800000) return;
+    wxw.busy = true;
+    try {
+      const days = await W.scan(p, disp); if (doc.id !== p.id) return;
+      const st = wxStore(), old = st[p.id] || {}, now = { _at: Date.now() }, al = [];
+      for (const L of days) {
+        // výpadok siete nezmaže upozornenia, ktoré už sú známe
+        if (L.r.errors.length) for (const k of Object.keys(old)) if (k.startsWith(L.id + '|' + L.date + '|')) now[k] = old[k];
+        if (L.r.errors.length && !L.r.items.length) al.push(...wxw.al.filter((a) => a.L.id === L.id && a.L.date === L.date));
+        for (const w of L.r.items) {
+          const key = [L.id, L.date, w.place].join('|'), o = old[key], s = wxSlim(w), bad = W.risks(w).length > 0, r = { w: s };
+          if (o) { if (W.worse(s, o.w)) r.prev = o.w; else if (o.prev && W.worse(s, o.prev)) r.prev = o.prev; }
+          // porovnáva sa s najlepším stavom, ktorý používateľ videl – pomalé zhoršovanie sa nestratí
+          if (o && !r.prev && bad && !W.worse(o.w, s)) r.w = o.w;
+          now[key] = r;
+          if (bad && r.prev) al.push({ L, w, key, prev: r.prev });
+        }
+      }
+      st[p.id] = now; wxKeep(st); wxw.sig = sig; wxw.at = days.some((L) => L.r.errors.length) ? Date.now() - 1500000 : Date.now(); wxw.days = days.map((L) => { const p0 = wxw.days.find((x) => x.id === L.id && x.date === L.date); return L.r.errors.length && !L.r.items.length && p0 ? p0 : L; }); wxw.al = al.sort((a, b) => a.L.date.localeCompare(b.L.date)); wxDraw();
+    } catch (e) { wxw.sig = sig; wxw.at = Date.now() - 1500000; if (Host.log) try { Host.log({ msg: 'počasie: ' + e.message }); } catch (_) {} } finally { wxw.busy = false; }
+  }
+  // klik na pás / výkričník: scéna, ktorej sa to týka + predpoveď po hodinách
+  function wxOpen(a) {
+    const hit = a.L.sd ? window.RDWeather.hitsOf(a.L.sd, a.w)[0] || a.L.sd.blocks.find((b) => b.type === 'scene') : null;
+    if (doc.kind === 'dispo') { go('dispo'); setTimeout(() => { const el = $('dd-' + a.L.id); if (el) el.scrollIntoView({ block: 'start' }); }, 60); }
+    else if (a.L.sd) go(a.L.sd.id, hit && hit.id);
+    wxHours(a.L, a.w.place, a.prev);
+  }
+  async function wxHours(L, place, prev) {
+    const W = window.RDWeather, body = h('div', { class: 'wxh' }, h('p', { class: 'note-s' }, 'Načítavam počasie…'));
+    dialog(`Počasie – ${L.label}, ${W.short(L.date || '')}`, body, true);
+    const r = await W.day(doc, L.sd, L.x ? L : L.pd, L.date).catch((e) => ({ items: [], errors: [e.message] }));
+    let sel = Math.max(0, r.items.findIndex((w) => w.place === place)), full = false;
+    const draw = () => {
+      body.innerHTML = ''; const w = r.items[sel];
+      if (!w) { body.append(h('p', {}, r.errors.join(' ') || 'Predpoveď počasia pre tento deň ešte nie je k dispozícii.')); return; }
+      if (r.items.length > 1) body.append(h('div', { class: 'seg wxh-p' }, r.items.map((x, i) => h('button', { class: i === sel ? 'on' : '', onclick: () => { sel = i; draw(); } }, x.place))));
+      body.append(h('div', { class: 'wxl' + (W.risks(w).length ? ' bad' : ''), html: W.html(w, I18N.t, { px: 34, place: w.place, bad: 'var(--wxbad)' }) }));
+      if (prev && w.place === place) body.append(h('p', { class: 'wxh-c' }, h('b', {}, 'Predtým:'), ' ' + W.text(prev, I18N.t)));
+      const sc = ((L.sd && L.sd.blocks) || []).filter((b) => b.type === 'scene' && RDDisp.toMin(b.time) != null);
+      const at = (i) => sc.filter((b) => Math.floor(RDDisp.toMin(b.time) / 60) === i);
+      body.append(h('table', { class: 'wxh-t' }, h('thead', {}, h('tr', {}, ['Čas', '', 'Teplota', 'Zrážky', 'Vietor', 'Scéna'].map((t) => h('th', {}, t)))),
+        h('tbody', {}, w.all.filter((x) => full || (x.h >= w.win[0] - 1 && x.h <= w.win[1])).map((x) => { const on = x.h >= w.win[0] && x.h < w.win[1], bad = w.hours.includes(x.h) || x.g >= 60 || (x.t != null && x.t <= 0);
+          return h('tr', { class: (on ? '' : 'out') + (on && bad ? ' bad' : '') }, h('td', {}, `${x.h}:00`), h('td', { class: 'wxi', title: I18N.t(W.NAME[x.k]), html: W.icon(x.k, 22) }), h('td', { class: 'tp' }, x.t == null ? '–' : `${W.deg(x.t)} ${W.U()}`),
+            h('td', {}, [x.s ? `${I18N.t('sneh')} ${String(x.s).replace('.', ',')} cm` : x.r ? `${String(x.r).replace('.', ',')} mm` : '', x.p ? `${x.p} %` : ''].filter(Boolean).join(' · ') || '–'), h('td', {}, x.g ? `${Math.round(x.g)} km/h` : '–'),
+            h('td', {}, at(x.h).map((b) => h('button', { class: 'wxh-s', title: 'Otvoriť scénu', onclick: () => { closeDialog(); if (doc.kind === 'dispo') go('dispo'); else go(L.sd.id, b.id); } }, `${b.time} ${b.title || 'Scéna'}`)))); }))),
+        h('div', { class: 'wxh-f' }, h('small', { class: 'note-s' }, `Open-Meteo · ${I18N.t(w.src)}`), h('button', { onclick: () => { full = !full; draw(); } }, full ? 'Iba čas výroby' : 'Celý deň')));
+    };
+    draw();
+  }
+  function wxCard() {
+    const W = window.RDWeather, cur = Object.assign({ src: '', unit: 'C', watch: true, days: false }, prefs.wx), card = h('div', { class: 'card' });
+    const save = () => { prefs.wx = cur; Host.prefSet({ key: 'wx', value: cur }); W.setOpts(cur); wxw.sig = ''; draw(); wxDraw(); wxTick(); if (view === 'dispo') { if (doc.dispo) for (const x of doc.dispo.days) if (x.wx && x.wx.on) x.wx.at = 1; dispoRedraw(true); } };
+    const draw = () => {
+      card.innerHTML = '';
+      card.append(h('h3', {}, 'Počasie'), h('p', { class: 'note-s' }, 'Predpoveď pre výrobné dni podľa dátumu a miesta – v kontrole cez AI, v dispozíciách a v upozorneniach.'),
+        h('label', { class: 'fl' }, 'Meteorologická služba'), h('select', { 'data-wx': 'src', style: 'width:100%', onchange: (e) => { cur.src = e.target.value; save(); } }, W.SOURCES.map(([v, n, t]) => h('option', { value: v, selected: cur.src === v }, `${I18N.t(n)} – ${I18N.t(t)}`))),
+        h('p', { class: 'note-s' }, 'Údaje všetkých služieb poskytuje Open-Meteo. Keď zvolená služba pre daný deň ešte nemá predpoveď, použije sa automatický výber.'),
+        h('label', { class: 'fl' }, 'Teplota'), h('div', { class: 'seg' }, [['C', '°C'], ['F', '°F']].map(([v, n]) => h('button', { type: 'button', 'data-wxu': v, class: cur.unit === v ? 'on' : '', onclick: () => { cur.unit = v; save(); } }, n))),
+        h('label', { class: 'chk', style: 'margin-top:14px' }, h('input', { type: 'checkbox', checked: cur.watch !== false, onchange: (e) => { cur.watch = e.target.checked; save(); } }), ' Sledovať počasie otvoreného scenára'),
+        h('p', { class: 'note-s' }, 'Každých 30 minút porovná predpoveď s doterajšou. Keď sa počasie na výrobný deň výrazne zhorší (dážď, búrka, sneh, mráz, vietor), ukáže červený výkričník pri dni a pás nad dolnou lištou.'),
+        h('label', { class: 'chk', style: 'margin-top:14px' }, h('input', { type: 'checkbox', 'data-wx': 'days', checked: !!cur.days, onchange: (e) => { cur.days = e.target.checked; save(); } }), ' Počasie pod nadpisom každého Bloku/Dňa v scenári'),
+        h('p', { class: 'note-s' }, 'Ukáže sa aj v PDF a Worde scenára. V dispozíciách sa počasie pridáva tlačidlom pri dni.'));
+    };
+    draw(); return card;
+  }
   function wxRow(d) {
     const x = d.x, w = x.wx, W = window.RDWeather;
     if (!w || !w.on) return h('div', { class: 'wxbox' }, h('button', { class: 'addsm', title: 'Predpoveď pre miesta tohto dňa – ukáže sa aj v PDF a Exceli', onclick: () => { x.wx = { on: true, at: 0, date: '', msg: '', items: [] }; dcommit(); dispoRedraw(); wxLoad([x]); } }, ico('weather', 'Pridať počasie')));
@@ -6400,7 +6503,7 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
     return h('div', { class: 'wxbox on' },
       h('div', { class: 'dsec dsec-bar' }, 'Počasie', t ? h('small', { class: 'note-s' }, `načítané ${t.getDate()}. ${t.getMonth() + 1}. ${t.getHours()}:${String(t.getMinutes()).padStart(2, '0')}`) : null,
         h('span', { style: 'flex:1' }), h('button', { class: 'ib', title: 'Načítať počasie znova', onclick: () => wxLoad([x]) }, ico('refresh')), h('button', { class: 'ib', title: 'Odstrániť počasie z tohto dňa', onclick: () => { delete x.wx; dcommit(); dispoRedraw(); } }, ico('x'))),
-      w.items.map((i) => { const k = W.risks(i), pic = h('span', { class: 'wxi' }); pic.innerHTML = W.icon(i.kind, 24); return h('div', { class: 'wxl' + (k.length ? ' bad' : '') }, pic, h('div', {}, h('b', {}, i.place), h('div', { class: 'tx' }, W.text(i, I18N.t)), k.length ? h('div', { class: 'wxk' }, 'Pozor: ' + k.join('; ')) : null)); }),
+      w.items.map((i) => h('div', { class: 'wxl' + (W.risks(i).length ? ' bad' : ''), title: 'Predpoveď po hodinách', onclick: () => wxHours(d, i.place), html: W.html(i, I18N.t, { px: 28, place: i.place, bad: 'var(--wxbad)' }) })),
       w.msg ? h('p', { class: 'note-s' }, w.msg) : !w.at ? h('p', { class: 'note-s' }, 'Načítavam počasie…') : null);
   }
   function openCheck() {
@@ -9449,6 +9552,7 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
       ['gen', 'Všeobecné', () => [nameCard(), langCard, updCard, looks, modulesCard(), Host.libTree ? startCard : null, about]],
       ['lib', 'Knižnica', () => [libCard()]],
       ['scene', 'Scenár', () => [designCard(), sdCard, blockColorsCard()]],
+      ['wx', 'Počasie', () => [wxCard()]],
       ['files', 'Súbory a cloud', () => [storageCard(), projDirCard(), ncSyncCard(), ncCard, ...(Host.kind === 'ios' ? [] : [iphoneCard()])]],
       ['arc', 'Archív', () => [h('div', { class: 'card' }, h('h3', {}, 'Archív relácií'), h('label', { class: 'chk', title: 'Pod názvom epizódy ukáže aj názov súboru' }, h('input', { type: 'checkbox', checked: arcFiles, onchange: (e) => { arcFiles = e.target.checked; try { localStorage.setItem('rd.arcFiles', arcFiles ? '1' : ''); } catch (_) {} if (document.body.classList.contains('arc-on')) renderArc(); } }), ' Zobrazovať aj názvy súborov')), seasonsCard()]],
       ['dispo', 'Dispozície', () => [dispDesignCard(), mapCard]],
@@ -9647,6 +9751,8 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
     try { const t = await Host.prefGet({ key: 'start' }); if (t) prefs.start = t; } catch (_) {}
     try { const t = await Host.prefGet({ key: 'startMod' }); if (t && t !== 'arc' && MODS.some((m) => m[0] === t)) { prefs.startMod = t; mod = t; keepMod(); } } catch (_) {}
     try { const c = await Host.prefGet({ key: 'pdfDesign' }); if (c) { prefs.pdfDesign = c; RDPrint.setDesign(c); } const e = await Host.prefGet({ key: 'dispDesign' }); if (e) { prefs.dispDesign = e; RDDisp.setDesign(e); } } catch (_) {}
+    try { const w = await Host.prefGet({ key: 'wx' }); if (w) { prefs.wx = w; window.RDWeather.setOpts(w); } } catch (_) {}
+    setInterval(wxTick, 20000); setTimeout(wxTick, 4000);
     try { const c = await Host.prefGet({ key: 'blockColors' }); if (c) { prefs.blockColors = c; applyBlockColors(c); } } catch (_) {}
     try { const n = await Host.prefGet({ key: 'nc' }); if (n && n.server) ncAcc = { server: n.server, user: n.user || '', key: n.key || '', type: n.type || 'nextcloud' }; } catch (_) {}
     let data = null;

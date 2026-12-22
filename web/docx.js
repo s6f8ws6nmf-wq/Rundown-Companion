@@ -232,6 +232,7 @@
       pageBreak();
       const rows = [];
       rows.push(row([cell(W, para(run(d.label + (d.title ? ' – ' + d.title : ''), { b: true, color: 'FFFFFF', sz: 21 }), { after: 0, keepNext: true }) + (d.date ? para(run(TW(RD.fmtDate(d.date), ...DN), { b: true, color: LIGHT, sz: 18 }), { after: 0 }) : ''), { span: 2, fill: NAVY })]));
+      for (const w of root.RDPrint && root.RDPrint.weatherOf ? root.RDPrint.weatherOf(p, d) : []) { const X = root.RDWeather, k = X.risks(w, T); rows.push(row([cell(W, para(run(X.temp(w, T) + '  ', { b: true, sz: 15 }) + run(w.place + ' · ' + X.desc(w, T), { sz: 15, color: '555555' }) + (k.length ? run('  !', { b: true, color: 'B01C1C', sz: 15 }) : ''), { after: 0, keepNext: true }), { span: 2 })])); }
       const map = RD.crewMap(d);
       for (const b of d.blocks) {
         const info = map.get(b.id);
@@ -349,7 +350,7 @@
         body.push(para(run(d.label + (d.title ? ' – ' + d.title : ''), { b: true, color: NAVY, sz: 20 }) + (d.date ? run('   ' + TW(RD.fmtDate(d.date), ...DN), { sz: 15, color: NAVY }) : ''), { shd: 'E4E8EF', before: 120, after: 20, keepNext: true }) + note(d.note));
         const tech = (t, a, x) => (a.length || x ? para(run(T(t) + ':  ', { b: true, color: NAVY, sz: 15 }) + run([x, ...a.map((c) => c.name)].filter(Boolean).join(',  '), { sz: 16 }), { after: 10 }) : '');
         const te = tech('KAMERY', d.cams, d.camCount ? d.camCount + '× CAM' : '') + tech('ZVUK', d.sound) + note(d.techNote); if (te) body.push(te);
-        if (d.people.length) { body.push(lab('POSTAVY')); grid(d.people, 3, (it) => para(run(T(it.name).toUpperCase(), { b: true, sz: 17 }), { after: 10, keepNext: true }) + scenes(it) + note(it.note)); }
+        if (d.people.length) { body.push(lab('POSTAVY')); grid(d.people, 3, (it) => para((it.team ? run('■ ', { b: true, sz: 17, color: it.team.color.replace('#', '').toUpperCase() }) : '') + run(T(it.name).toUpperCase(), { b: true, sz: 17 }) + (it.team ? run('  ' + T(it.team.name || 'TÍM'), { sz: 13 }) : ''), { after: 10, keepNext: true }) + scenes(it) + note(it.note)); }
         for (const [k, t] of [['pp', 'PP'], ['props', 'REKVIZITY']]) if (d[k].length) { body.push(lab(t)); body.push(table([3200, W - 3200], d[k].map((it) => row([cell(3200, para(run(it.name, { b: true, sz: 15 }), { after: 0 }), { fill: GREY }), cell(W - 3200, scenes(it))])))); }
       }
     }

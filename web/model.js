@@ -380,6 +380,8 @@
   // výpisy po dňoch: deň → postavy (scény pod sebou), technika (kamery, zvuk), PP a rekvizity + vlastné poznámky (p.lnotes)
   const lnoteOf = (p, k) => (((p.lnotes || {})[k] || {}).t || '');
   const lnoteKey = (dayId, kind, name) => (kind ? `${dayId}|${kind}|${String(name).toLowerCase()}` : dayId);
+  // tím postavy podľa mena ({id, name, color}); vypnuté tímy = žiadny
+  const teamByName = (p, name) => { if (!p.teams || !p.teams.on) return null; const q = p.people.find((x) => (x.name || '(bez mena)') === name); return (q && p.teams.list.find((t) => t.id === q.team)) || null; };
   function dayLists(p) {
     const out = [];
     for (const d of p.days) {
@@ -393,6 +395,9 @@
       const ord = (m, l) => [...m].map(([name, n]) => ({ name, n })).sort((a, b) => { const i = l.indexOf(a.name), j = l.indexOf(b.name); return (i < 0 ? 999 : i) - (j < 0 ? 999 : j); });
       const L = p.lists || {}, day = { id: d.id, label: d.label, title: d.title, date: d.date, note: lnoteOf(p, d.id), cams: ord(cams, L.cameras || []), sound: ord(sound, L.sound || []), camCount: most > cams.size ? most : 0, techNote: lnoteOf(p, lnoteKey(d.id, 'tech', '')) };
       for (const k of ['people', 'pp', 'props']) day[k] = r[k].map((it) => Object.assign(it, { note: lnoteOf(p, lnoteKey(d.id, k, it.name)) }));
+      // so zapnutými tímami idú postavy po tímoch (v poradí tímov), bez tímu na koniec
+      for (const it of day.people) it.team = teamByName(p, it.name);
+      if (p.teams && p.teams.on) { const n = (it) => (it.team ? p.teams.list.indexOf(it.team) : 999); day.people = day.people.map((it, i) => [it, i]).sort((a, b) => n(a[0]) - n(b[0]) || a[1] - b[1]).map((x) => x[0]); }
       if (day.note || day.techNote || day.cams.length || day.sound.length || day.camCount || day.people.length || day.pp.length || day.props.length) out.push(day);
     }
     return out;
@@ -473,6 +478,8 @@
     const srcNewer = (src.m || 0) >= (dst.m || 0);
     if (srcNewer) for (const k of ['title', 'season', 'episode']) if (src[k] !== dst[k]) { dst[k] = src[k]; ch = true; }
     if (dst.link && dst.link.id === src.id && dst.link.title !== src.title && srcNewer) { dst.link.title = src.title; ch = true; }
+    // tímy postáv (novšie vyhrajú)
+    if (src.teams && (!dst.teams || (src.teams.m || 0) > (dst.teams.m || 0))) { dst.teams = clone(src.teams); ch = true; }
     // postavy
     if (kd(src) !== 'dispo') {
       const red = kd(dst) === 'dispo';

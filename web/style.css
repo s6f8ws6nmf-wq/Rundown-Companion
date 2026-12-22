@@ -1554,3 +1554,20 @@ select.teamsel{border-left:5px solid var(--tc)}
 /* počasie pri dni dispozícií */
 .wxbox{margin:10px 0}.wxl{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border:1px solid var(--line);border-radius:10px;margin-top:6px}.wxl .wxi{color:#2F80ED;line-height:0;padding-top:2px}
 .wxl.bad{border-color:#F5A623;background:color-mix(in srgb,#F5A623 9%,transparent)}.wxl.bad .wxi{color:#D9822B}.wxk{font-weight:700;color:#C2410C;margin-top:2px}:root[data-theme=dark] .wxk{color:#FDBA74}
+
+/* sledovanie počasia: výkričník pri dni, pás nad stavovým riadkom, predpoveď po hodinách */
+:root{--wxbad:#C2410C}:root[data-theme=dark]{--wxbad:#FDBA74}
+.wxl{cursor:pointer;display:block}.wxh .wxl{cursor:default;margin-top:10px}
+.wxm{display:none}.wxm.on{display:inline-flex;align-items:center;justify-content:center;width:17px;height:17px;border-radius:50%;background:#E5322D;color:#fff;font:800 12px/1 inherit;font-weight:800;margin-left:6px;flex:none;cursor:pointer;vertical-align:middle}
+#wxBand{position:fixed;left:0;right:0;bottom:24px;height:34px;display:flex;align-items:center;gap:10px;padding:0 10px 0 14px;background:#C62828;color:#fff;font-size:13px;z-index:20}#wxBand[hidden]{display:none}
+#wxBand .wxi{line-height:0;flex:none}#wxBand .wxb-t{all:unset;flex:1;min-width:0;display:flex;gap:10px;align-items:center;cursor:pointer;white-space:nowrap;overflow:hidden}#wxBand .wxb-t:focus-visible{outline:2px solid #fff;outline-offset:-2px}#wxBand .wxb-t span{overflow:hidden;text-overflow:ellipsis}#wxBand .wxb-t:hover span{text-decoration:underline}
+#wxBand em{font-style:normal;font-weight:700;font-size:11px;background:#fff;color:#C62828;border-radius:5px;padding:2px 7px;flex:none}#wxBand b{flex:none}#wxBand .wxb-n{flex:none;font-weight:700;background:rgba(255,255,255,.22);border-radius:999px;padding:2px 8px;font-size:12px}
+#wxBand .ib{color:#fff;background:none;border:0;box-shadow:none;min-height:0;height:26px;width:26px;flex:none}#wxBand .ib:hover{background:rgba(255,255,255,.2)}
+body.wxb #wrap{bottom:58px}
+@media (max-width:760px){#wxBand{bottom:calc(58px + var(--safe-b,0px))}body.wxb #wrap{bottom:34px}}
+.wxh-c{margin:8px 0 0;font-size:13px}.wxh-t{width:100%;border-collapse:collapse;margin-top:12px;font-size:13.5px}.wxh-f{display:flex;justify-content:space-between;align-items:center;margin-top:10px}.wxh-t th{text-align:left;font-size:11px;color:#7a8190;padding:5px 8px;border-bottom:1px solid var(--line)}.wxh-t td{padding:4px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+.wxh-t td.wxi{line-height:0;color:#2F80ED;width:30px}.wxh-t .tp{font-size:17px;font-weight:800;white-space:nowrap}.wxh-t tr.out{opacity:.45}.wxh-t tr.bad{background:color-mix(in srgb,#F5A623 13%,transparent)}.wxh-t tr.bad .wxi{color:#D9822B}
+.wxh-s{border:0;background:none;color:var(--acc);font-weight:600;padding:2px 0;min-height:0;height:auto;text-align:left;display:block;cursor:pointer}.wxh-s:hover{text-decoration:underline}
+.sday-l{display:flex;align-items:center}
+.card>label.fl{display:block;font-weight:600;font-size:13px;margin:14px 0 5px}
+.person.tm{border-color:var(--tc);box-shadow:inset 0 4px 0 var(--tc)}.lpc.tm{border-color:var(--tc);border-left:4px solid var(--tc)}.tmn{display:block;font-weight:700;font-size:10.5px;letter-spacing:.3px}
