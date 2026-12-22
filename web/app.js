@@ -1696,7 +1696,7 @@
   function mapPicker(init, onSave) {
     const ir = init && init.route;
     const V = { lat: (init && init.lat) || 48.67, lon: (init && init.lon) || 19.5, z: (init && init.zoom) || ((init && init.lat) ? 16 : 7), pt: init && init.lat ? { lat: init.lat, lon: init.lon } : null, addr: (init && init.addr) || '',
-      mode: ir ? 'route' : 'pin', way: ir ? ir.way.map((q) => q.slice()) : [], names: ir && ir.names ? ir.names.slice() : [], legs: ir && ir.legs ? ir.legs.map((g) => Object.assign({}, g)) : null, approx: !!(ir && ir.approx), path: ir && ir.path && ir.path.length ? ir.path.map((q) => q.slice()) : null, road: ir ? ir.road !== false : true };
+      mode: ir ? 'route' : 'pin', slots: ir ? ir.way.map((q, i) => ({ p: { lat: q[0], lon: q[1] }, name: (ir.names && ir.names[i]) || '' })) : [], way: [], names: [], legs: ir && ir.legs ? ir.legs.map((g) => Object.assign({}, g)) : null, approx: !!(ir && ir.approx), path: ir && ir.path && ir.path.length ? ir.path.map((q) => q.slice()) : null, road: ir ? ir.road !== false : true };
     const W = 720, H = 440, cv = h('canvas', { width: W, height: H, style: 'width:100%;max-width:720px;border-radius:8px;border:1px solid var(--line,#ccc);cursor:crosshair;touch-action:none;display:block' });
     const c = cv.getContext('2d'); const hint = () => (V.mode === 'route' ? 'Trasa: klikajte body A, B, C… v poradí cesty. Ťahaním posúvate, kolieskom približujete.' : 'Kliknutím na mapu vyberte bod. Ťahaním posúvate, kolieskom približujete.');
     const msg = h('p', { class: 'note-s' }, hint());
@@ -1704,13 +1704,29 @@
     const legsBox = h('div', { class: 'maplegs' });
     const hav = (a, b) => { const R = Math.PI / 180, dl = (b[0] - a[0]) * R, dn = (b[1] - a[1]) * R, x = Math.sin(dl / 2) ** 2 + Math.cos(a[0] * R) * Math.cos(b[0] * R) * Math.sin(dn / 2) ** 2; return 12742 * Math.asin(Math.sqrt(x)); };
     const ptOf = (p) => [p.lat != null ? p.lat : p[0], p.lon != null ? p.lon : p[1]];
+    const syncSlots = () => { const f = V.slots.filter((x) => x.p); V.way = f.map((x) => ({ lat: x.p.lat, lon: x.p.lon })); V.names = f.map((x) => x.name || ''); };
+    const padSlots = () => { while (V.slots.length < 2) V.slots.push({ p: null, name: '' }); };
+    const LT = (i) => String.fromCharCode(65 + (i % 26));
     const legsDraw = () => {
       legsBox.innerHTML = '';
-      V.way.forEach((p, i) => {
-        legsBox.append(h('div', { class: 'ml-pt' }, h('b', {}, String.fromCharCode(65 + (i % 26))), h('input', { value: V.names[i] || '', placeholder: 'Názov bodu (voliteľné) – napr. hotel, lokácia', oninput: (e) => { V.names[i] = e.target.value; } })));
-        const g = i < V.way.length - 1 && V.legs && V.legs[i];
-        if (g) legsBox.append(h('div', { class: 'ml-leg' }, `↓ ${String.fromCharCode(65 + (i % 26))} → ${String.fromCharCode(66 + (i % 26))}: ${RD.mapInfo({ route: { way: V.way.map(ptOf), legs: V.legs, road: true } }).legs[i].txt.split(': ')[1]}`));
+      if (V.mode !== 'route') return;
+      let fi = -1;
+      V.slots.forEach((sl, i) => {
+        if (sl.p) fi++;
+        const my = fi, inp = h('input', { value: sl.name || '', placeholder: sl.p ? 'Názov bodu – napr. hotel, lokácia' : 'Začnite písať miesto alebo adresu – alebo kliknite na mapu', oninput: (e) => { sl.name = e.target.value; syncSlots(); } });
+        inp.addEventListener('focus', () => attachSuggest(inp, async (it) => {
+          let la = it.lat, lo = it.lon;
+          if (la == null) { try { const g = await RDDisp.locate(it.addr || it.name); if (g) { la = g.lat; lo = g.lon; } } catch (_) {} }
+          sl.name = it.name || (it.label || it.addr || '').split(' – ')[0]; inp.value = sl.name;
+          if (la == null) { msg.textContent = 'Miesto sa nepodarilo nájsť na mape.'; msg.className = 'err'; return; }
+          sl.p = { lat: la, lon: lo }; V.lat = la; V.lon = lo; V.z = Math.max(V.z, 12); syncSlots(); calc();
+        }));
+        legsBox.append(h('div', { class: 'ml-pt' }, h('b', { class: sl.p ? '' : 'emp' }, sl.p ? LT(my) : '?'), inp,
+          V.slots.length > 2 ? h('button', { class: 'ib', title: 'Odstrániť bod', onclick: () => { V.slots.splice(i, 1); syncSlots(); calc(); } }, ico('x')) : null));
+        const nx = V.slots.slice(i + 1).find((x) => x.p), g = sl.p && nx && V.legs && V.legs[my];
+        if (g) legsBox.append(h('div', { class: 'ml-leg' }, `↓ ${LT(my)} → ${LT(my + 1)}: ${RD.mapInfo({ route: { way: V.way.map(ptOf), legs: V.legs, road: true } }).legs[my].txt.split(': ')[1]}`));
       });
+      legsBox.append(h('button', { onclick: () => { if (V.slots.length < 25) { V.slots.push({ p: null, name: '' }); legsDraw(); } } }, ico('plus', 'Pridať bod')));
       if (V.legs && V.legs.length && V.way.length > 1) { const inf = RD.mapInfo({ route: { way: V.way.map(ptOf), legs: V.legs, road: !V.approx, approx: V.approx } }); if (inf) legsBox.append(h('div', { class: 'ml-tot' }, inf.total.txt + (inf.approx ? ' (vzdušnou čiarou)' : ''))); }
     };
     const legsStraight = () => { V.legs = V.way.slice(1).map((p, i) => ({ km: hav(ptOf(V.way[i]), ptOf(p)), min: 0 })); V.approx = true; };
@@ -1722,7 +1738,7 @@
     // trasa po cestách (OSRM): cez všetky body v poradí; keď sa nepodarí, ostane priama čiara
     let rseq = 0;
     const calc = async () => {
-      V.path = null; const my = ++rseq; V.names.length = V.way.length;
+      syncSlots(); V.path = null; const my = ++rseq;
       if (V.way.length < 2) { V.legs = null; legsDraw(); draw(); return; }
       if (!V.road) { legsStraight(); legsDraw(); draw(); return; }
       draw(); msg.textContent = 'Počítam trasu po cestách…';
@@ -1740,6 +1756,12 @@
       if (e.key !== 'Enter') return; e.preventDefault();
       try { const g = await RDDisp.locate(q.value); if (!g) { msg.textContent = 'Adresu sa nepodarilo nájsť.'; msg.className = 'err'; return; } V.lat = g.lat; V.lon = g.lon; V.z = 16; if (V.mode === 'pin') V.pt = { lat: g.lat, lon: g.lon }; V.addr = q.value; draw(); } catch (er) { msg.textContent = er.message; msg.className = 'err'; }
     } });
+    q.addEventListener('focus', () => attachSuggest(q, async (it) => {
+      q.value = it.name && it.addr && !it.addr.startsWith(it.name) ? `${it.name}, ${it.addr}` : (it.addr || it.name || '');
+      let la = it.lat, lo = it.lon; if (la == null) { try { const g = await RDDisp.locate(q.value); if (g) { la = g.lat; lo = g.lon; } } catch (_) {} }
+      if (la == null) { msg.textContent = 'Adresu sa nepodarilo nájsť.'; msg.className = 'err'; return; }
+      V.lat = la; V.lon = lo; V.z = 16; V.addr = q.value; if (V.mode === 'pin') V.pt = { lat: la, lon: lo }; draw();
+    }));
     let drag = null;
     cv.addEventListener('pointerdown', (e) => { cv.setPointerCapture(e.pointerId); drag = { x: e.clientX, y: e.clientY, moved: false, lat: V.lat, lon: V.lon }; });
     cv.addEventListener('pointermove', (e) => {
@@ -1750,19 +1772,19 @@
     cv.addEventListener('pointerup', (e) => {
       if (drag && !drag.moved) {
         const r = cv.getBoundingClientRect(), k = W / r.width, p = mapPx(V.lat, V.lon, V.z), ll = mapLL(p.x + ((e.clientX - r.left) * k - W / 2), p.y + ((e.clientY - r.top) * k - H / 2), V.z);
-        if (V.mode === 'route') { if (V.way.length < 25) { V.way.push({ lat: ll.lat, lon: ll.lon }); calc(); } else { msg.textContent = 'Trasa môže mať najviac 25 bodov.'; msg.className = 'err'; } }
+        if (V.mode === 'route') { const em = V.slots.find((x) => !x.p); if (em) { em.p = { lat: ll.lat, lon: ll.lon }; calc(); } else if (V.slots.length < 25) { V.slots.push({ p: { lat: ll.lat, lon: ll.lon }, name: '' }); calc(); } else { msg.textContent = 'Trasa môže mať najviac 25 bodov.'; msg.className = 'err'; } }
         else { V.pt = { lat: ll.lat, lon: ll.lon }; draw(); }
       }
       drag = null;
     });
     const zoom = (d) => { V.z = Math.max(3, Math.min(18, V.z + d)); draw(); };
     cv.addEventListener('wheel', (e) => { e.preventDefault(); zoom(e.deltaY < 0 ? 1 : -1); }, { passive: false });
-    draw(); legsDraw();
+    syncSlots(); draw();
     const bPin = h('button', { onclick: () => setMode('pin') }, ico('pin', 'Bod')), bRoute = h('button', { onclick: () => setMode('route') }, ico('route', 'Trasa'));
     const bRoad = h('button', { title: 'Vedie trasu po cestách (inak priama čiara medzi bodmi)', onclick: () => { V.road = !V.road; bRoad.classList.toggle('on', V.road); calc(); } }, ico('globe', 'Po cestách'));
-    const bBack = h('button', { title: 'Zrušiť posledný bod trasy', onclick: () => { V.way.pop(); V.names.length = V.way.length; calc(); } }, ico('left', 'Späť')), bClear = h('button', { title: 'Vymazať celú trasu', onclick: () => { V.way = []; V.names = []; V.legs = null; V.path = null; rseq++; legsDraw(); draw(); } }, ico('trash', 'Vymazať trasu'));
+    const bBack = h('button', { title: 'Zrušiť posledný bod trasy', onclick: () => { if (V.slots.length > 2) V.slots.pop(); else { const l = [...V.slots].reverse().find((x) => x.p); if (l) { l.p = null; } } calc(); } }, ico('left', 'Späť')), bClear = h('button', { title: 'Vymazať celú trasu', onclick: () => { V.slots = []; padSlots(); syncSlots(); V.legs = null; V.path = null; rseq++; legsDraw(); draw(); } }, ico('trash', 'Vymazať trasu'));
     const tools = h('span', { style: 'display:flex;gap:6px;flex-wrap:wrap' }, bRoad, bBack, bClear);
-    const setMode = (m) => { V.mode = m; bPin.classList.toggle('on', m === 'pin'); bRoute.classList.toggle('on', m === 'route'); tools.style.display = m === 'route' ? 'flex' : 'none'; msg.textContent = hint(); msg.className = 'note-s'; };
+    const setMode = (m) => { V.mode = m; bPin.classList.toggle('on', m === 'pin'); bRoute.classList.toggle('on', m === 'route'); tools.style.display = m === 'route' ? 'flex' : 'none'; if (m === 'route') padSlots(); legsDraw(); msg.textContent = hint(); msg.className = 'note-s'; };
     bRoad.classList.toggle('on', V.road); setMode(V.mode);
     dialog('Mapa – bod a trasa', h('div', {},
       h('div', { class: 'row', style: 'display:flex;gap:6px;margin-bottom:8px' }, q, h('button', { title: 'Priblížiť', onclick: () => zoom(1) }, ico('plus')), h('button', { title: 'Oddialiť', onclick: () => zoom(-1) }, '−')),
@@ -3814,9 +3836,10 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     const ed = h('div', { class: 'ed' });
     const locId = 'loc-' + b.id;
     ed.append(h('div', { class: 'row' }, h('div', { class: 'lab' }, 'Lokácia'),
-      h('input', { class: 'loc', list: locId, value: b.location, placeholder: 'Vyberte alebo napíšte…', oninput: (e) => { b.location = e.target.value; commit(b, { side: false }); drawSum(); },
+      h('input', { class: 'loc', onfocus: (e) => attachSuggest(e.target, (it) => { const v = it.known ? it.name : (it.name && it.addr && !it.addr.startsWith(it.name) ? `${it.name}, ${it.addr}` : (it.addr || it.name || '')); e.target.value = b.location = v; if (!doc.lists.locations.includes(v)) { doc.lists.locations.push(v); } commit(b, { side: false }); drawSum(); },
+          (qq) => { const t = qq.trim().toLowerCase(); return doc.lists.locations.filter((l) => !t || l.toLowerCase().includes(t)).slice(0, 6).map((l) => ({ known: true, name: l, addr: 'zo zoznamu', label: l })); }), value: b.location, placeholder: 'Vyberte alebo napíšte…', oninput: (e) => { b.location = e.target.value; commit(b, { side: false }); drawSum(); },
         onchange: (e) => { const v = e.target.value.trim(); if (v && !doc.lists.locations.includes(v)) { doc.lists.locations.push(v); commit(null, { side: false }); } } }),
-      h('datalist', { id: locId }, doc.lists.locations.map((l) => h('option', { value: l })))));
+      ));
     ed.append(h('div', { class: 'row' }, h('div', { class: 'lab' }, 'Kamery'), chipEditor(b, 'cams', 'cameras', { label: 'kamery', onChange: () => { if (b.cams.length) b.camCount = 0; drawSum(); } })));
     ed.append(h('div', { class: 'row' }, h('div', { class: 'lab' }, 'Zvuk'), chipEditor(b, 'sound', 'sound', { label: 'zvuk', onChange: drawSum })));
     ed.append(h('div', { class: 'row' }, h('div', { class: 'lab' }, 'Postavy v scéne'), peopleEditor(b, 'people', () => { commit(b, { side: false }); drawSum(); })));
@@ -5062,7 +5085,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     dispoAutoT = setTimeout(() => { if (view === 'dispo' && !dispoRouting && RDDisp.plan(doc).some((d) => d.needsRet || d.departs.some((g) => g.needsRoute))) dispoRoutes(false); }, 1500);
   }
   // dropdown under an address field: Mapy.com suggestions while typing (debounced)
-  function attachSuggest(inp, onPick) {
+  function attachSuggest(inp, onPick, known) {
     if (inp._sg) return; inp._sg = true;
     let t = null, box = null, items = [], cur = -1, seq = 0;
     const close = () => { if (box) box.remove(); box = null; };
@@ -5074,7 +5097,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
         h('div', { class: 'sfoot' }, RDDisp.usesMapy() ? 'Mapy.com' : '© OpenStreetMap (Photon)'));
       document.body.append(box);
     };
-    inp.addEventListener('input', () => { clearTimeout(t); const q = inp.value; const my = ++seq; t = setTimeout(async () => { try { const l = await RDDisp.suggest(q); if (my === seq) { items = l; cur = -1; show(); } } catch (_) {} }, 350); });
+    inp.addEventListener('input', () => { clearTimeout(t); const q = inp.value; const my = ++seq; t = setTimeout(async () => { try { const kn = known ? known(q) : []; const l = kn.concat(await RDDisp.suggest(q)); if (my === seq) { items = l; cur = -1; show(); } } catch (_) {} }, 350); });
     inp.addEventListener('keydown', (e) => {
       if (!box) return;
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); cur = (cur + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length; show(); }
@@ -5362,7 +5385,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
           grid);
       }
       const lod = h('div', { class: 'dlist' });
-      x.lodging.forEach((l, li) => lod.append(h('div', { class: 'drow3' }, fld(l, 'who', di + 'l' + li + 'w', 'kto (napr. štáb BA)'), fld(l, 'name', di + 'l' + li + 'n', 'ubytovanie (názov)'), fld(l, 'addr', di + 'l' + li + 'a', 'adresa'),
+      x.lodging.forEach((l, li) => lod.append(h('div', { class: 'drow3' }, fld(l, 'who', di + 'l' + li + 'w', 'kto (napr. štáb BA)'), fld(l, 'name', di + 'l' + li + 'n', 'ubytovanie (názov)'), (() => { const el = fld(l, 'addr', di + 'l' + li + 'a', 'adresa'); const inp = el && (el.tagName === 'INPUT' ? el : el.querySelector && el.querySelector('input')); if (inp) inp.addEventListener('focus', () => attachSuggest(inp, (it) => { if (it.name && !l.name) l.name = it.name; l.addr = it.addr || it.name || ''; dcommit(); dispoRedraw(); })); return el; })(),
         h('button', { class: 'ib', title: 'Odstrániť', onclick: () => { x.lodging.splice(li, 1); dcommit(); dispoRedraw(); dispoAuto(); } }, ico('x')))));
       lod.append(h('button', { class: 'addsm', onclick: () => { x.lodging.push({ who: '', name: '', addr: '' }); dcommit(); dispoRedraw(); } }, ico('plus', 'Ubytovanie na noc')));
       card.append(h('div', { class: 'dsec' }, D.hotels.length ? 'Iné ubytovanie (mimo zoznamu)' : 'Ubytovanie'), lod);

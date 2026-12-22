@@ -250,7 +250,7 @@
       const name = isPlace ? '' : o.name && o.name !== street ? o.name : '';
       const tz = town ? (o.postcode ? o.postcode + ' ' : '') + town : '';
       const addr = [street, tz].filter(Boolean).join(', ') || [o.name, o.county || o.state].filter(Boolean).join(', ');
-      const res = { name, addr, label: (o.name || street || town) + ([o.name ? town : '', o.county || o.state, o.country !== 'Slovensko' && o.country !== 'Slovakia' ? o.country : ''].filter(Boolean).length ? ' – ' + [o.name ? town : '', o.county || o.state, o.country !== 'Slovensko' && o.country !== 'Slovakia' ? o.country : ''].filter(Boolean).join(', ') : ''), kind: o.osm_value || '' };
+      const res = { lat: c.length === 2 ? c[1] : null, lon: c.length === 2 ? c[0] : null, name, addr, label: (o.name || street || town) + ([o.name ? town : '', o.county || o.state, o.country !== 'Slovensko' && o.country !== 'Slovakia' ? o.country : ''].filter(Boolean).length ? ' – ' + [o.name ? town : '', o.county || o.state, o.country !== 'Slovensko' && o.country !== 'Slovakia' ? o.country : ''].filter(Boolean).join(', ') : ''), kind: o.osm_value || '' };
       if (c.length === 2) cache[norm(addr)] = { lat: c[1], lon: c[0], name: res.label, approx: false };
       return res;
     }).filter((x) => x.addr);
@@ -274,7 +274,7 @@
       const tz = town ? (it.zip ? it.zip + ' ' : '') + town : '';
       let addr = [first, tz && first !== town ? tz : ''].filter(Boolean).join(', ');
       if (!addr) addr = [it.name, it.location].filter(Boolean).join(', ');
-      const o = { name: poi ? it.name : '', addr, label: it.name + (it.location ? ' – ' + it.location : ''), kind: it.label || '' };
+      const o = { lat: it.position ? it.position.lat : null, lon: it.position ? it.position.lon : null, name: poi ? it.name : '', addr, label: it.name + (it.location ? ' – ' + it.location : ''), kind: it.label || '' };
       if (it.position) cache['m|' + norm(addr)] = { lat: it.position.lat, lon: it.position.lon, name: o.label, approx: false };
       return o;
     });
