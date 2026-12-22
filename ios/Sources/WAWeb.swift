@@ -110,7 +110,7 @@ private extension WAWebScreen {
         web.list { list in
             let seen = WAWeb.seen(doc), from = since ?? .distantPast
             var chat = WAChat(messages: [])
-            var ids: [String] = []
+            let ids = list.compactMap { $0["id"] }.filter { !seen.contains($0) }      // aj preskočené, nech sa nabudúce nepridajú
             for m in list {
                 let id = m["id"] ?? "", p = WAWebModel.parse(m["pre"] ?? "")
                 if seen.contains(id) || (!group.isEmpty && (p.date ?? .distantFuture) < from) { continue }
@@ -118,7 +118,7 @@ private extension WAWebScreen {
                 if let img = m["img"], let c = img.firstIndex(of: ","), let d = Data(base64Encoded: String(img[img.index(after: c)...])) {
                     let name = "web_\(x.id).jpg"; chat.files[name] = d; x.media = [name]
                 }
-                chat.messages.append(x); ids.append(id)
+                chat.messages.append(x)
             }
             WAWeb.remember(doc, ids)
             done(chat.messages.isEmpty ? nil : chat)
