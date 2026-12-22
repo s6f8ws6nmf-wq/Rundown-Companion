@@ -2,6 +2,8 @@
 (function (root) {
   'use strict';
   const DICT = {
+    "Zobrazenie kalendára": "Zobrazení kalendáře",
+    "Predvolené zobrazenie – čo sa ukáže po otvorení kalendára": "Výchozí zobrazení – co se ukáže po otevření kalendáře",
     "Pridať ďalší rok": "Přidat další rok",
     "Dizajn exportu kalendára": "Vzhled exportu kalendáře",
     "Dizajn exportu kalendára:": "Vzhled exportu kalendáře:",

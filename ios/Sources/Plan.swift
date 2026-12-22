@@ -271,10 +271,11 @@ struct PlanBody: View {
     var dav: Dav? = nil
     var lib = ""                                // knižnica kalendára (výroby bez vlastnej knižnice)
     @State private var logos: [String: UIImage] = [:]
-    @State private var mode = 0                 // 0 mesiac, 1 týždeň, 2 rok, 3 výroby
+    @State private var mode = UserDefaults.standard.integer(forKey: "planView")      // predvolené z Nastavení; 0 mesiac, 1 týždeň, 2 rok, 3 výroby
     @State private var anchor = Cal.today       // deň, ktorý určuje zobrazený mesiac / týždeň / rok
     @State private var picked: String? = nil
     @AppStorage("weekStart") private var weekStart = "mon"      // prekreslí kalendár po zmene nastavenia
+    @AppStorage("planView") private var planView = 0
     private let red = Color(hex: "#E03C3C")
     private let blue = Color(hex: "#2F80ED")
 
@@ -306,7 +307,7 @@ struct PlanBody: View {
             Picker("", selection: $mode) {
                 Text("Mesiac").tag(0); Text("Týždeň").tag(1); Text("Rok").tag(2); Text("Výroby").tag(3)
             }
-            .pickerStyle(.segmented)
+            .pickerStyle(.segmented).onChange(of: planView) { mode = $0 }
             .padding(.horizontal, 14).padding(.top, 8)
             if mode == 3 { prods } else {
                 HStack(spacing: 6) {

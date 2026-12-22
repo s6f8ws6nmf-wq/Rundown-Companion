@@ -111,6 +111,7 @@ struct SettingsView: View {
     @AppStorage("planDesign") private var planDesign = "modern"
     @AppStorage("planYear") private var planYear = 0
     @AppStorage("weekStart") private var weekStart = "mon"
+    @AppStorage("planView") private var planView = 0
     var body: some View {
         NavigationStack {
             GlassList {
@@ -123,6 +124,7 @@ struct SettingsView: View {
                     Button { Task { await lib.reload() } } label: { Label(lib.loading ? "Načítavam…" : "Obnoviť zoznam", systemImage: "arrow.clockwise") }
                 }
                 Section(header: Text("Kalendár"), footer: Text("Dizajn a rozpätie roka platia pre export – A4 na šírku, celý rok na jednej strane.")) {
+                    Picker("Predvolené zobrazenie", selection: $planView) { Text("Mesiac").tag(0); Text("Týždeň").tag(1); Text("Rok").tag(2); Text("Výroby").tag(3) }
                     Picker("Dizajn exportu", selection: $planDesign) { Text("Štandard").tag("standard"); Text("Moderný").tag("modern") }
                     Picker("Rozpätie roka", selection: $planYear) {
                         Text("Podľa kalendára").tag(0)

@@ -3,6 +3,8 @@
 (function (root) {
   'use strict';
   const DICT = {
+    "Zobrazenie kalendára": "Calendar view",
+    "Predvolené zobrazenie – čo sa ukáže po otvorení kalendára": "Default view – what is shown when a calendar is opened",
     "Pridať ďalší rok": "Add another year",
     "Dizajn exportu kalendára": "Calendar export design",
     "Dizajn exportu kalendára:": "Calendar export design:",

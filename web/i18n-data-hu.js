@@ -2,6 +2,8 @@
 (function (root) {
   'use strict';
   const DICT = {
+    "Zobrazenie kalendára": "Naptár nézete",
+    "Predvolené zobrazenie – čo sa ukáže po otvorení kalendára": "Alapértelmezett nézet – ami a naptár megnyitásakor látszik",
     "Pridať ďalší rok": "További év hozzáadása",
     "Dizajn exportu kalendára": "Naptárexport kinézete",
     "Dizajn exportu kalendára:": "Naptárexport kinézete:",

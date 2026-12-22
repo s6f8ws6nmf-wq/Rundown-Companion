@@ -7184,7 +7184,7 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
     document.body.append(inp); inp.click();
   }
   // ---------- Preprodukcia: harmonogram výroby (kind 'plan', RDPlan v plan.js) ----------
-  let planHovDate = '', planSelT = 0, planScroll = null, planScrollDoc = '', planMonths = new Set(), planSel = new Set(), planOffered = '', planTab = 'cal', planOthers = [], planBox = null, planSelProd = '';
+  let planHovDate = '', planSelT = 0, planScroll = null, planScrollDoc = '', planMonths = new Set(), planSel = new Set(), planOffered = '', planTab = 'cal', planTabDoc = '', planOthers = [], planBox = null, planSelProd = '';
   const PL = () => { const P = doc.plan || (doc.plan = RDPlan.blank(doc.title)); RDPlan.useHolidays(P.pubHol); return P; };
   const planSave = () => { const P = PL(); P.m = Date.now(); try { RDPlan.bake(P); } catch (_) {} commit(doc, { side: false }); };
   const planOverKeys = () => { try { return JSON.parse(localStorage.getItem('rd.planOver') || '[]'); } catch (_) { return []; } };
@@ -7543,6 +7543,7 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
   function planRedraw() { if (!planBox) return; const sc = planBox.querySelector('.pl-cal'), x = sc ? sc.scrollLeft : 0, y = window.scrollY; const n = planDraw(); planBox.replaceWith(n); planBox = n; const c2 = n.querySelector('.pl-cal'); if (c2) c2.scrollLeft = x; icons(n); }
   function planDraw() {
     const P = PL(), W = RDPlan.warnings(P, planOthers), live = W.filter((w) => !w.off), box = h('div', { class: 'pl' });
+    if (planTabDoc !== doc.id) { planTabDoc = doc.id; planTab = prefs.planView || 'cal'; }      // Nastavenia › Kalendár › predvolené zobrazenie
     const TABS = [['cal', 'Kalendár'], ['prods', 'Výroby'], ['marks', 'Obmedzenia'], ['hol', 'Prázdniny'], ['warn', 'Upozornenia' + (live.length ? ` (${live.length})` : '')]];
     box.append(h('div', { class: 'seg pl-tabs' }, ...TABS.map(([k, n]) => h('button', { class: planTab === k ? 'on' : '', onclick: () => { planTab = k; planRedraw(); } }, n))));
     const tools = h('div', { class: 'pl-tools' },
@@ -9113,7 +9114,9 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
       h('option', { value: '0', selected: !cur }, 'Podľa kalendára (jeho od – do)'), Array.from({ length: 12 }, (_, i) => h('option', { value: String(i + 1), selected: cur === i + 1 }, i ? `${low(i)} – ${low(i - 1)}` : 'január – december')));
     const wk = h('div', { class: 'seg' }), draw = () => { wk.innerHTML = ''; for (const [k, n] of [['mon', 'Pondelok'], ['sun', 'Nedeľa']]) wk.append(h('button', { type: 'button', class: (prefs.weekStart || 'mon') === k ? 'on' : '', onclick: () => { prefs.weekStart = k; Host.prefSet({ key: 'weekStart', value: k }); draw(); } }, n)); };
     draw();
-    return h('div', { class: 'card' }, h('h3', {}, 'Rok a týždeň'), h('p', { class: 'note-s' }, 'Rozpätie roka'), yr, h('p', { class: 'note-s' }, 'Kalendár aj export ukážu vždy celý rok v tomto rozpätí. Dlhší kalendár pokračuje na ďalšej strane.'), h('p', { class: 'note-s', style: 'margin-top:14px' }, 'Začiatok týždňa'), wk);
+    const vw = h('div', { class: 'seg' }), drawV = () => { vw.innerHTML = ''; for (const [k, n] of [['cal', 'Kalendár'], ['prods', 'Výroby'], ['marks', 'Obmedzenia'], ['hol', 'Prázdniny'], ['warn', 'Upozornenia']]) vw.append(h('button', { type: 'button', 'data-pv': k, class: (prefs.planView || 'cal') === k ? 'on' : '', onclick: () => { prefs.planView = k; planTabDoc = ''; Host.prefSet({ key: 'planView', value: k }); drawV(); if (view === 'plan') planRedraw(); } }, n)); };
+    drawV();
+    return h('div', { class: 'card' }, h('h3', {}, 'Zobrazenie kalendára'), h('p', { class: 'note-s' }, 'Predvolené zobrazenie – čo sa ukáže po otvorení kalendára'), vw, h('p', { class: 'note-s', style: 'margin-top:14px' }, 'Rozpätie roka'), yr, h('p', { class: 'note-s' }, 'Kalendár aj export ukážu vždy celý rok v tomto rozpätí. Dlhší kalendár pokračuje na ďalšej strane.'), h('p', { class: 'note-s', style: 'margin-top:14px' }, 'Začiatok týždňa'), wk);
   }
   function dispDesignCard() {
     const card = h('div', { class: 'card' });
@@ -9886,7 +9889,7 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
     try { const a = await Host.prefGet({ key: 'author' }); if (a && a.name) AUTHOR = cleanAuthor(a.name); } catch (_) {}
     try { const t = await Host.prefGet({ key: 'start' }); if (t) prefs.start = t; } catch (_) {}
     try { const t = await Host.prefGet({ key: 'startMod' }); if (t && t !== 'arc' && MODS.some((m) => m[0] === t)) { prefs.startMod = t; mod = t; keepMod(); } } catch (_) {}
-    try { prefs.planDesign = (await Host.prefGet({ key: 'planDesign' })) || 'modern'; prefs.weekStart = (await Host.prefGet({ key: 'weekStart' })) || 'mon'; prefs.planYear = Number(await Host.prefGet({ key: 'planYear' })) || 0; RDPlan.setYear(prefs.planYear); } catch (_) {}
+    try { prefs.planDesign = (await Host.prefGet({ key: 'planDesign' })) || 'modern'; prefs.weekStart = (await Host.prefGet({ key: 'weekStart' })) || 'mon'; prefs.planView = (await Host.prefGet({ key: 'planView' })) || 'cal'; prefs.planYear = Number(await Host.prefGet({ key: 'planYear' })) || 0; RDPlan.setYear(prefs.planYear); } catch (_) {}
     try { const c = await Host.prefGet({ key: 'pdfDesign' }); if (c) { prefs.pdfDesign = c; RDPrint.setDesign(c); } const e = await Host.prefGet({ key: 'dispDesign' }); if (e) { prefs.dispDesign = e; RDDisp.setDesign(e); } } catch (_) {}
     try { prefs.dur = !!(await Host.prefGet({ key: 'dur' })); RDPrint.setDur(prefs.dur); } catch (_) {}
     try { const x = await Host.prefGet({ key: 'exp' }); if (x) prefs.exp = x; const c = await Host.prefGet({ key: 'paper' }); if (c) setPaper(c); } catch (_) {}
