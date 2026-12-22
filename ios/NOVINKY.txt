@@ -1,3 +1,10 @@
+Verzia 1.7.2 (build 252)
+• Scenár a dispozície: ťuknite do textu a prepíšte ho priamo v zobrazení; ceruzka otvorí celý editor ako na Macu
+• Scenár, dispozície a prezentácie sa čítajú priamo zo súborov, nie z exportov
+• Kalendár: presúvanie výrob prstom, nová výroba, prekrytie kalendárov, prepojenie s kalendárom v iPhone
+• Kalendár: Mesiac, Mesiac kompaktný, Týždeň, Deň, Rok; predvolené zobrazenie v Nastaveniach
+• Sklo iOS 26, pokojný podklad; knižnica sa otvára na „Všetko“
+
 Verzia 1.7.1 (build 251)
 • Nový vzhľad – matné sklo
 • Kalendár › Týždeň vyzerá ako na Macu
