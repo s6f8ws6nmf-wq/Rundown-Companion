@@ -279,7 +279,15 @@ private struct MonthLeft: PreferenceKey {
     static func reduce(value: inout [Int: CGFloat], nextValue: () -> [Int: CGFloat]) { value.merge(nextValue()) { _, b in b } }
 }
 
-/// Mesiace vedľa seba ako jedna široká stránka: ide presne za prstom, so zotrvačnosťou, bez preskakovania po stranách.
+/// Strany ako plochy na iPhone: ide presne za prstom a po pustení dosadne na celú stranu (iOS 17+; na 16 voľné posúvanie).
+private struct PageTargets: ViewModifier {
+    func body(content: Content) -> some View { if #available(iOS 17, *) { content.scrollTargetLayout() } else { content } }
+}
+private struct Paging: ViewModifier {
+    func body(content: Content) -> some View { if #available(iOS 17, *) { content.scrollTargetBehavior(.paging) } else { content } }
+}
+
+/// Mesiace vedľa seba.
 /// Každý mesiac je súvislý stĺpec dní s modrou hlavičkou. `index` = mesiac, ktorý zaberá väčšinu obrazovky.
 private struct MonthPager<H: View, W: View>: View {
     let range: ClosedRange<Int>
@@ -296,15 +304,16 @@ private struct MonthPager<H: View, W: View>: View {
         GeometryReader { g in
             ScrollViewReader { p in
                 ScrollView(.horizontal, showsIndicators: false) {
-                    LazyHStack(alignment: .top, spacing: 8) {
+                    LazyHStack(alignment: .top, spacing: 0) {
                         ForEach(Array(range), id: \.self) { i in
-                            column(i).frame(width: max(g.size.width - 16, 0), height: g.size.height)
+                            column(i).padding(.horizontal, 8).frame(width: g.size.width, height: g.size.height)      // strana = celá šírka
                                 .background(GeometryReader { q in Color.clear.preference(key: MonthLeft.self, value: [i: q.frame(in: .named("rdmonths")).minX]) })
                                 .id(i)
                         }
                     }
-                    .padding(.horizontal, 8)
+                    .modifier(PageTargets())
                 }
+                .modifier(Paging())
                 .coordinateSpace(name: "rdmonths")
                 .onPreferenceChange(MonthLeft.self) { t in
                     guard ready, let i = t.filter({ $0.value <= g.size.width / 2 }).max(by: { $0.value < $1.value })?.key, i != shown else { return }
