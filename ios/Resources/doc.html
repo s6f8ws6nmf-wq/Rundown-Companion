@@ -7,7 +7,7 @@
 const PHONE = {
   scen: 'html,body{background:#fff}body{padding:10px 10px 90px!important;-webkit-text-size-adjust:100%}.day{break-before:auto!important;page-break-before:auto!important;margin-bottom:18px}'
     + '@media (max-width:700px){.day table,.day tbody,.day tr,.day td{display:block;width:auto!important}.day td.R{border-top:0}.crews td{display:block}}',
-  dispo: 'html,body{background:#fff}td,th{overflow-wrap:anywhere}body{padding:10px 10px 90px!important;-webkit-text-size-adjust:100%}.day,.sheet{break-before:auto!important;page-break-before:auto!important}',
+  dispo: 'html,body{background:#fff}body{padding:10px 10px 90px!important;-webkit-text-size-adjust:100%}.day,.sheet{break-before:auto!important;page-break-before:auto!important}',
   pres: 'html,body{background:transparent!important}body{padding:0 0 260px!important;-webkit-text-size-adjust:100%}'
 };
 function rdShow(text, kind, design) {
@@ -18,7 +18,7 @@ function rdShow(text, kind, design) {
   else if (k === 'pres') { html = RDPres.html(p); }
   else { RDPrint.setDesign(design || 'modern'); html = RDPrint.html(p, { logs: kind === 'log' }); }
   const d = new DOMParser().parseFromString(html, 'text/html'), y = window.scrollY, had = document.documentElement.dataset.k;
-  const w = k === 'pres' ? 'width=1280' : 'width=device-width, initial-scale=1';
+  const w = k === 'pres' ? 'width=1280' : k === 'dispo' && design === 'standard' && screen.width < 440 ? 'width=440' : 'width=device-width, initial-scale=1';
   document.head.innerHTML = '<meta charset="utf-8"><meta name="viewport" content="' + w + '">' + [...d.querySelectorAll('style')].map((s) => s.outerHTML).join('') + '<style>' + PHONE[k] + '</style>';
   document.body.className = d.body.className; document.body.innerHTML = d.body.innerHTML;
   document.documentElement.dataset.k = k;
