@@ -409,9 +409,11 @@
       h += `<table>${bar('Program', 6)}${th('Čas', 'Scéna', 'Názov a popis', 'Účinkujúci', 'Lokácia', 'Zodpovedný')}`;
       for (const r of prog) {
         const b = r.block;
-        if (!b || b.type !== 'scene') { h += `<tr class="gr"><td class="tm">${esc(r.time || '')}</td><td></td><td colspan="3">${nl(r.text)}${r.sub ? `<div class="sub">${nl(r.sub)}</div>` : ''}</td><td>${nl(r.who || '')}</td></tr>`; continue; }
+        if (!b || b.type !== 'scene') { const o = r.kind === 'own' ? `r:${r.id}` : '';
+          h += `<tr class="gr"><td class="tm">${o && r.time ? Es(`${o}:time`, esc(r.time)) : esc(r.time || '')}</td><td></td><td colspan="3">${o ? Es(`${o}:text`, nl(r.text)) : nl(r.text)}${r.sub ? `<div class="sub">${nl(r.sub)}</div>` : ''}</td><td>${o ? Es(`${o}:who`, nl(r.who || '')) : nl(r.who || '')}</td></tr>`; continue; }
         const ids = (b.people || []).map((id) => num.get(id)).filter(Boolean).sort((x, y) => x - y);
-        h += `<tr><td class="tm">${esc(r.time || '')}</td><td class="c">${no.get(b.id) || ''}</td><td><b>${nl(r.text)}</b></td><td>${ids.join(', ')}</td><td>${esc(b.location || '')}</td><td>${nl(r.who || '')}</td></tr>`;
+        const name = edit && b.title && r.text.endsWith(b.title) ? nl(r.text.slice(0, -b.title.length)) + Es(`b:${b.id}:title`, nl(b.title)) : nl(r.text);
+        h += `<tr><td class="tm">${r.time ? Es(`b:${b.id}:time`, esc(r.time)) : ''}</td><td class="c">${no.get(b.id) || ''}</td><td><b>${name}</b></td><td>${ids.join(', ')}</td><td>${Es(`b:${b.id}:location`, esc(b.location || ''))}</td><td>${Es(`w:${d.x.dayId}:${b.id}`, nl(r.who || ''))}</td></tr>`;
       }
       if (!prog.length) h += '<tr><td colspan="6">&nbsp;</td></tr>';
       h += '</table>';
@@ -441,7 +443,11 @@
   // počasie dňa (iba keď platí pre aktuálny dátum dňa – pri zmene dátumu sa načíta znova)
   const wxItems = (d) => (d.x.wx && d.x.wx.on && d.x.wx.date === d.date && root.RDWeather ? d.x.wx.items : []);
   const wxHtml = (w) => root.RDWeather.line(w, TL);
+  // iPhone (DocView): o.edit → texty dostanú data-e="kam patrí" a dajú sa prepísať; bez o.edit je výstup rovnaký
+  let edit = false;
+  const Es = (path, html) => (edit && path ? `<span data-e="${path}">${html}</span>` : html);
   function html0(p, o) {
+    edit = !!(o && o.edit);
     if (((o && o.design) || design) === 'standard' && (!o || o.lists !== 'only') && p.dispo.days.length) return sheetHtml(p, (o && o.lists) || 'with');
     const D = p.dispo, T = title(p), days = plan(p), mode = (o && o.lists) || 'with';
     let h = `<!DOCTYPE html><html lang="sk"><head><meta charset="utf-8"><style>${CSS}${noteCss()}</style></head><body>`;
@@ -454,7 +460,7 @@
     if (D.baseName || D.base) h += `<tr><td class="l">${esc(TL('Odchod z:'))}</td><td colspan="3">${esc([D.baseName, D.base].filter(Boolean).join(', '))}</td></tr>`;
     let lastRole = null;
     for (const c of D.contacts.filter((c) => c.name || c.phone || c.email)) {
-      h += `<tr><td class="l">${c.role && c.role !== lastRole ? esc(c.role) + ':' : ''}</td><td class="c">${esc(c.name)}</td><td class="c">${esc(c.phone)}</td><td>${c.email ? `<a href="mailto:${esc(c.email)}">${esc(c.email)}</a>` : ''}</td></tr>`;
+      h += `<tr><td class="l">${c.role && c.role !== lastRole ? esc(c.role) + ':' : ''}</td><td class="c">${Es(`c:${D.contacts.indexOf(c)}:name`, esc(c.name))}</td><td class="c">${Es(`c:${D.contacts.indexOf(c)}:phone`, esc(c.phone))}</td><td>${c.email ? `<a href="mailto:${esc(c.email)}">${esc(c.email)}</a>` : ''}</td></tr>`;
       lastRole = c.role;
     }
     h += `</table>`;
@@ -464,7 +470,7 @@
     if (cars.length) h += `<table class="info lst"><tr><th colspan="4">${esc(TL('AUTÁ'))}</th></tr>${cars.map((c) => `<tr><td class="c"><b>${esc(c.name)}</b></td><td class="c">${esc(c.plate)}</td><td class="c">${c.seats ? esc(c.seats) + ' ' + TL('miest') : ''}</td><td class="c">${c.driver ? TL('vodič') + ': ' + esc(crewName(D, c.driver)) : ''}</td></tr>`).join('')}</table>`;
     const hotels = D.hotels.filter((x) => x.name || x.addr);
     if (hotels.length) h += `<table class="info lst"><tr><th colspan="3">${esc(TL('UBYTOVANIE'))}</th></tr>${hotels.map((x) => `<tr><td class="c"><b>${esc(x.name)}</b></td><td class="c">${esc(x.addr)}</td><td class="c">${esc(x.note)}</td></tr>`).join('')}</table>`;
-    if (D.notice.trim()) h += `<div class="notice">${esc(D.notice.trim())}</div>`;
+    if (D.notice.trim()) h += `<div class="notice">${Es('D::notice', esc(D.notice.trim()))}</div>`;
     for (const d of days) {
       h += `<div class="day"><table class="dh"><tr><td class="l">${esc(d.label)}${d.title ? ' – ' + esc(d.title) : ''}</td><td class="d">${d.date ? esc(fd(d.date)) : ''}</td></tr></table><table class="t"><thead><tr><th colspan="2">${esc(TL('Kedy'))}<small>${esc(TL('dátum'))}&nbsp;&nbsp;&nbsp;&nbsp;${esc(TL('čas'))}</small></th><th>${esc(TL('Výkon'))}</th><th>${esc(TL('Zodpovedný'))}</th></tr></thead><tbody>`;
       const rows = d.rows.filter((r) => !r.hidden);
@@ -472,8 +478,13 @@
       const dateCell = d.date ? `${dl.slice(1).join(' ').replace(/ /g, '&nbsp;')}<br><br>${esc(dl[0])}` : '';
       rows.forEach((r, i) => {
         const cls = [r.kind, r.shade ? 'shade' : '', r.note ? 'dnote' : '', r.kind === 'end' ? 'end' : ''].filter(Boolean).join(' ');
-        const txt = `${r.crew ? `<span class="crew${esc(r.crew)}">` : ''}${nl(r.text)}${r.crew ? '</span>' : ''}${r.sub ? `<div class="sub">${nl(r.sub)}</div>` : ''}`;
-        h += `<tr class="${cls}"><td class="d">${i === 0 ? dateCell : ''}</td><td class="tm">${esc(r.time || '')}</td><td class="v">${txt}</td><td class="w">${nl(r.who || '')}</td></tr>`;
+        const k = r.kind === 'own' ? `r:${r.id}` : r.kind === 'scene' && r.block && r.block.type === 'scene' ? `b:${r.id}` : '';
+        // pri scéne sa prepisuje iba jej názov (nie „ŠTÁB A –“ pred ním)
+        let t1 = nl(r.text);
+        if (edit && k) t1 = r.kind === 'own' ? Es(`${k}:text`, t1) : r.block.title && r.text.endsWith(r.block.title) ? nl(r.text.slice(0, -r.block.title.length)) + Es(`${k}:title`, nl(r.block.title)) : t1;
+        const txt = `${r.crew ? `<span class="crew${esc(r.crew)}">` : ''}${t1}${r.crew ? '</span>' : ''}${r.sub ? `<div class="sub">${nl(r.sub)}</div>` : ''}`;
+        const who = !edit || !k ? nl(r.who || '') : Es(r.kind === 'own' ? `${k}:who` : `w:${d.x.dayId}:${r.id}`, nl(r.who || ''));
+        h += `<tr class="${cls}"><td class="d">${i === 0 ? dateCell : ''}</td><td class="tm">${k && r.time ? Es(`${k}:time`, esc(r.time)) : esc(r.time || '')}</td><td class="v">${txt}</td><td class="w">${who}</td></tr>`;
       });
       for (const l of d.lodging) h += `<tr class="lod"><td class="d"></td><td class="tm">${nl(l.who)}</td><td class="v"><b>${esc(l.name)}</b>${l.addr ? `<div class="addr">${esc(l.addr)}</div>` : ''}</td><td class="w"></td></tr>`;
       { const wx = wxItems(d); if (wx.length) h += `<tr class="wx"><td class="d"></td><td class="tm" style="vertical-align:middle">${esc(TL('Počasie'))}</td><td class="v" colspan="2">${wx.map(wxHtml).join('')}</td></tr>`; }

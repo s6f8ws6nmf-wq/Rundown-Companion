@@ -187,13 +187,17 @@
   const linkify = (s) => esc(s).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1">$1</a>');
   const cellVal = (v) => (/<[a-z]/i.test(v) ? v : RD.mdToHtml(v).replace(/^<div>|<\/div>$/g, '').replace(/<\/div><div>/g, '<br>'));
 
+  // iPhone (DocView): opts.edit → texty dostanú data-e="kam patrí", dajú sa prepísať priamo v zobrazení. Bez opts.edit je výstup rovnaký.
+  let ed = false;
+  const E = (path, rich) => (ed ? ` data-e="${path}"${rich ? ' data-r="1"' : ''}` : '');
+  const Es = (path, html) => (ed ? `<span data-e="${path}">${html}</span>` : html);
   function header(p) {
     const rows = RD.headerRows(p).filter((r) => r.value || r.label);
     const qrUrl = p.qr || ((p.header.find((r) => /PREZENT/i.test(r.label)) || {}).value || '').trim();
     const qr = /^https?:/.test(qrUrl) ? qrSvg(qrUrl) : '';
     let h = '<table class="hdr">';
-    h += `<tr><td class="logo">${p.logo ? `<img src="${p.logo}">` : ''}</td><td class="ttl" colspan="2"><div class="show">${esc(p.show)}<span style="font-size:10pt;margin-left:10px;opacity:.85">${esc(RD.epCode(p))}</span></div><div class="name">${esc(p.title)}</div></td></tr>`;
-    if (p.tagline) h += `<tr><td class="tag" colspan="3">${esc(p.tagline)}</td></tr>`;
+    h += `<tr><td class="logo">${p.logo ? `<img src="${p.logo}">` : ''}</td><td class="ttl" colspan="2"><div class="show">${esc(p.show)}<span style="font-size:10pt;margin-left:10px;opacity:.85">${esc(RD.epCode(p))}</span></div><div class="name">${Es('p::title', esc(p.title))}</div></td></tr>`;
+    if (p.tagline) h += `<tr><td class="tag" colspan="3">${Es('p::tagline', esc(p.tagline))}</td></tr>`;
     const main = rows.filter((r) => !/360/.test(r.label)), wide = rows.filter((r) => /360/.test(r.label));
     main.forEach((r, i) => {
       h += `<tr><td class="lab">${esc(T(r.label))}</td><td class="val"${qr ? '' : ' colspan="2"'}>${cellVal(TW(r.value, ...DN))}</td>`;
@@ -202,7 +206,7 @@
     });
     for (const r of wide) h += `<tr><td class="lab">${esc(r.label)}</td><td class="val" colspan="2">${cellVal(r.value)}</td></tr>`;
     h += '</table>';
-    if (p.intro) h += `<div class="intro">${p.intro}</div>`;
+    if (p.intro) h += `<div class="intro"${E('p::intro', 1)}>${p.intro}</div>`;
     const ph = (p.place && p.place.photos) || [];
     if (ph.length || (p.place && p.place.text)) {
       h += `<h2 class="sec">${esc(T((p.place && p.place.title) || 'DOPLŇUJÚCE INFORMÁCIE'))}</h2>`;
@@ -235,7 +239,7 @@
       const withDesc = p.people.filter((q) => q.desc || q.story || q.absent || q.hear);
       if (withDesc.length) {
         h += '<div class="pdesc">';
-        for (const q of withDesc) h += `<div class="p ${q.absent ? 'abs' : ''}"><b class="n">${esc(q.name.toUpperCase())}${q.age ? ` (${esc(q.age)})` : ''}${q.role ? ' – ' + esc(q.role) : ''}</b>${(q.videos || []).map((v, i) => ` <a class="vlink" href="${esc(v.url)}">▶ ${esc(v.title || 'VIDEO' + (q.videos.length > 1 ? ' ' + (i + 1) : ''))}</a>`).join('')}<div class="d">${q.desc}</div>${q.story ? `<div class="r">${esc(T('POZNÁMKA'))}: ${esc(q.story)}</div>` : ''}${q.hear && RD.htmlToText(q.hear).trim() ? `<div class="hear"><b>${esc(T('POTREBUJEME POČUŤ'))}:</b>${q.hear}</div>` : ''}${q.absent ? `<div class="r">${esc(T('NEBUDE ÚČINKOVAŤ'))}</div>` : ''}</div>`;
+        for (const q of withDesc) h += `<div class="p ${q.absent ? 'abs' : ''}"><b class="n">${esc(q.name.toUpperCase())}${q.age ? ` (${esc(q.age)})` : ''}${q.role ? ' – ' + esc(q.role) : ''}</b>${(q.videos || []).map((v, i) => ` <a class="vlink" href="${esc(v.url)}">▶ ${esc(v.title || 'VIDEO' + (q.videos.length > 1 ? ' ' + (i + 1) : ''))}</a>`).join('')}<div class="d"${E(`q:${q.id}:desc`, 1)}>${q.desc}</div>${q.story ? `<div class="r">${esc(T('POZNÁMKA'))}: ${esc(q.story)}</div>` : ''}${q.hear && RD.htmlToText(q.hear).trim() ? `<div class="hear"><b>${esc(T('POTREBUJEME POČUŤ'))}:</b>${q.hear}</div>` : ''}${q.absent ? `<div class="r">${esc(T('NEBUDE ÚČINKOVAŤ'))}</div>` : ''}</div>`;
         h += '</div>';
       }
     }
@@ -307,22 +311,22 @@
     const crewBg = info && info.inside && b.crew ? RD.CREW_COLORS[b.crew] : '';
     const photos = b.media.filter((m) => m.kind === 'photo'), links = b.media.filter((m) => m.kind === 'link');
     const des = opts.design || design; if (des === 'classic' && (b.type === 'scene' || b.type === 'tmz')) opts.no = (opts.no || 0) + 1;
-    let L = `<div class="T">${des === 'classic' && (b.type === 'scene' || b.type === 'tmz') ? `<span class="no">${opts.no}.</span>` : ''}${b.type === 'band' && b.twin && RD.BAND_KINDS[b.color] ? `<span class="tmzb" style="background:${rgb(RD.bandColor(b))}">${esc(T(RD.bandLabel(b).toUpperCase()))}</span>` : ''}${b.type === 'tmz' ? '<span class="tmzb">PLAYOUT</span>' : b.type === 'note' ? `<span class="tmzb noteb">${esc(T('POZNÁMKA'))}</span>` : ''}${b.status === 'cut' ? `<span class="tmzb cutb">${esc(T('ZRUŠENÁ'))}</span>` : ''}${b.time ? `<span class="tm">${esc(b.time)}${b.type === 'band' && !b.twin ? '' : '<span class="da"> – </span>'}</span>` : ''}${b.type === 'band' && !b.twin ? '' : esc(b.title)}${b.crew && info && info.inside ? `<span class="crewt" style="background:#fff">${esc(crewL(b.crew))}</span>` : ''}</div>`;
+    let L = `<div class="T">${des === 'classic' && (b.type === 'scene' || b.type === 'tmz') ? `<span class="no">${opts.no}.</span>` : ''}${b.type === 'band' && b.twin && RD.BAND_KINDS[b.color] ? `<span class="tmzb" style="background:${rgb(RD.bandColor(b))}">${esc(T(RD.bandLabel(b).toUpperCase()))}</span>` : ''}${b.type === 'tmz' ? '<span class="tmzb">PLAYOUT</span>' : b.type === 'note' ? `<span class="tmzb noteb">${esc(T('POZNÁMKA'))}</span>` : ''}${b.status === 'cut' ? `<span class="tmzb cutb">${esc(T('ZRUŠENÁ'))}</span>` : ''}${b.time ? `<span class="tm">${Es(`b:${b.id}:time`, esc(b.time))}${b.type === 'band' && !b.twin ? '' : '<span class="da"> – </span>'}</span>` : ''}${b.type === 'band' && !b.twin ? '' : Es(`b:${b.id}:title`, esc(b.title))}${b.crew && info && info.inside ? `<span class="crewt" style="background:#fff">${esc(crewL(b.crew))}</span>` : ''}</div>`;
     if (b.type === 'band' && b.twin) { const tt = bandT(opts.p, b).replace(/^.*?   /, ''); if (tt && tt !== b.title) L += `<div class="sub" style="margin:0 0 3pt">${esc(tt)}</div>`; }
-    L += `<div class="tx">${b.text || ''}</div>`;
-    if (b.note) L += `<div class="sub"><b>${esc(T('POZNÁMKA'))}</b>${b.note}</div>`;
-    if (b.props) L += `<div class="sub"><b>${esc(T('REKVIZITY'))}</b>${b.props}</div>`;
-    if (b.pp) L += `<div class="sub"><b>${esc(T('PP'))}</b>${b.pp}</div>`;
-    if (RD.htmlToText(b.cliff || '').trim()) L += `<div class="cliff"><b>${esc(T('CLIFFHANGER'))}</b><div>${b.cliff}</div></div>`;
-    for (const f of b.fields || []) if (f.text || f.label) L += `<div class="sub"><b>${esc((f.label || T('POZNÁMKA')).toUpperCase())}</b>${f.text}</div>`;
+    L += `<div class="tx"${E(`b:${b.id}:text`, 1)}>${b.text || ''}</div>`;
+    if (b.note) L += `<div class="sub"><b>${esc(T('POZNÁMKA'))}</b>${ed ? `<div${E(`b:${b.id}:note`, 1)}>${b.note}</div>` : b.note}</div>`;
+    if (b.props) L += `<div class="sub"><b>${esc(T('REKVIZITY'))}</b>${ed ? `<div${E(`b:${b.id}:props`, 1)}>${b.props}</div>` : b.props}</div>`;
+    if (b.pp) L += `<div class="sub"><b>${esc(T('PP'))}</b>${ed ? `<div${E(`b:${b.id}:pp`, 1)}>${b.pp}</div>` : b.pp}</div>`;
+    if (RD.htmlToText(b.cliff || '').trim()) L += `<div class="cliff"><b>${esc(T('CLIFFHANGER'))}</b><div${E(`b:${b.id}:cliff`, 1)}>${b.cliff}</div></div>`;
+    for (const [fi, f] of (b.fields || []).entries()) if (f.text || f.label) L += `<div class="sub"><b>${esc((f.label || T('POZNÁMKA')).toUpperCase())}</b>${ed ? `<div${E(`f:${b.id}:${fi}`, 1)}>${f.text}</div>` : f.text}</div>`;
     L += pics(photos);
     { const du = dur && RD.durOf(opts.p.days.find((x) => x.blocks.includes(b)), b); if (du) L += `<div class="dur">${esc(T('Trvanie'))}: <b>${esc(du)}</b></div>`; }
     let R = '';
-    if (b.location) R += `<div class="loc">${esc(b.location)}</div>`;
+    if (b.location) R += `<div class="loc"${E(`b:${b.id}:location`)}>${esc(b.location)}</div>`;
     R += chips(opts.p, b);
     if (b.type === 'tmz' && b.tmz) { if (b.tmz.source) R += `<div class="lnk">${esc(T('Súbor'))}: ${/^https?:/i.test(b.tmz.source) ? `<a href="${esc(b.tmz.source)}">${esc(b.tmz.source)}</a>` : esc(b.tmz.source)}</div>`; if (b.tmz.dur) R += `<div>${esc(T('Dĺžka'))}: ${esc(b.tmz.dur)}</div>`; }
-    if (b.notes) R += `<div class="notes">${b.notes}</div>`;
-    if (b.goal) R += `<div class="goal">${esc(T('CIEĽ'))}: ${esc(b.goal)}</div>`;
+    if (b.notes) R += `<div class="notes"${E(`b:${b.id}:notes`, 1)}>${b.notes}</div>`;
+    if (b.goal) R += `<div class="goal">${esc(T('CIEĽ'))}: ${Es(`b:${b.id}:goal`, esc(b.goal))}</div>`;
     if (b.map && b.map.img) R += `<img class="bmap" src="${b.map.img}">`;
     { const mi = RD.mapInfo(b.map); if (mi) R += `<div class="mlegs">${mi.pts.map((q) => `<div><b>${q.l}</b> ${esc(q.name)}</div>`).join('')}${mi.legs.map((g) => `<div class="ml">${esc(g.txt)}</div>`).join('')}<div class="mt">${esc(TW(mi.total.txt, 'Spolu'))}${mi.approx ? ` (${esc(T('vzdušnou čiarou'))})` : ''}</div></div>`; }
     for (const l of links) R += `<div class="lnk"><a href="${esc(l.url)}">${esc(l.title || l.url)}</a></div>`;
@@ -450,7 +454,7 @@
   const muteCss = (t) => t.replace(/#([0-9a-f]{6})\b/gi, (m, x) => '#' + dull(...[0, 2, 4].map((i) => parseInt(x.slice(i, i + 2), 16))).map((v) => v.toString(16).padStart(2, '0')).join('')).replace(/rgb\((\d+), ?(\d+), ?(\d+)\)/g, (m, a, b, c) => `rgb(${dull(+a, +b, +c).join(',')})`);
   const mute = (t) => t.replace(/<style>[\s\S]*?<\/style>|style="[^"]*"|fill="#[0-9a-f]{6}"/gi, muteCss);
   function html(p, opts) {
-    opts = Object.assign({}, opts || {}, { p }); curTL = p.tl || {};
+    opts = Object.assign({}, opts || {}, { p }); curTL = p.tl || {}; ed = !!opts.edit;
     let body = opts.only ? '' : `<div class="front">${header(p)}${people(p)}</div>`;
     for (const d of p.days) if ((!opts.day || opts.day === d.id) && (!opts.days || opts.days.includes(d.id)) && (d.blocks.length || opts.day)) body += day(d, opts);
     if (!opts.only) body += lists(p, opts);

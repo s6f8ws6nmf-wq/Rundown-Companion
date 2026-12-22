@@ -9,28 +9,38 @@ struct DocView: View {
     let title: String
     let kind: String                // scen | dispo | pres | log
     var tools: AnyView? = nil
+    var edit = false                // ťuknutím do textu sa dá prepísať a uloží sa to do súboru
     @AppStorage("docDesign.scen") private var scen = "modern"
     @AppStorage("docDesign.dispo") private var dispo = "modern"
-    @State private var text: String?
-    @State private var err = ""
+    @StateObject private var store = EditStore()
     @State private var drawn = false
+    @State private var err = ""
 
     var body: some View {
         Group {
             if path.isEmpty { Text("Dokument nemá súbor .rundown.").foregroundColor(.secondary).padding() }
-            else if let t = text, err.isEmpty { RundownWeb(text: t, kind: kind, design: kind == "dispo" ? dispo : scen, failed: { err = $0 }, done: { drawn = true }).ignoresSafeArea(edges: .bottom)
-                .overlay { if !drawn { ProgressView("Načítavam…") } } }
-            else if !err.isEmpty { Text(err).foregroundColor(.red).multilineTextAlignment(.center).padding() }
+            else if let t = store.text, err.isEmpty {
+                RundownWeb(text: t, kind: kind, design: kind == "dispo" ? dispo : scen, store: edit ? store : nil, failed: { err = $0 }, done: { drawn = true })
+                    .ignoresSafeArea(.container, edges: .bottom)
+                    .overlay { if !drawn { ProgressView("Načítavam…") } }
+            }
+            else if !err.isEmpty || !store.err.isEmpty { Text(err.isEmpty ? store.err : err).foregroundColor(.red).multilineTextAlignment(.center).padding() }
             else { ProgressView("Načítavam…") }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .overlay(alignment: .bottom) {
+            if !store.note.isEmpty { Text(store.note).font(.footnote.weight(.semibold)).multilineTextAlignment(.center).padding(.horizontal, 16).padding(.vertical, 10).glass(Capsule()).padding(20) }
+        }
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .navigationBarTrailing) { if kind != "pres" { designs } }
+            ToolbarItem(placement: .navigationBarTrailing) {
+                if edit { NavigationLink { DocEditorScreen(dav: dav, path: path, title: title) } label: { Image(systemName: "square.and.pencil") }.accessibilityLabel("Celý editor") }
+            }
             ToolbarItem(placement: .navigationBarTrailing) { if let t = tools { t } }
         }
-        .task(id: path) { await load() }
+        .task(id: path) { await store.load(dav, path) }
     }
 
     private var designs: some View {
@@ -42,14 +52,73 @@ struct DocView: View {
             }
         } label: { Image(systemName: "paintbrush") }.accessibilityLabel("Dizajn")
     }
+}
 
-    private func load() async {
-        guard !path.isEmpty else { return }
-        if text == nil, let d = dav.cached(path) { text = String(data: d, encoding: .utf8) }
+/// Obsah dokumentu a jeho úpravy. Úprava sa zapíše do ČERSTVO načítaného súboru, takže zmeny z Macu ostanú.
+/// Keď nie je internet, úpravy počkajú v telefóne a zapíšu sa pri ďalšom otvorení.
+@MainActor
+final class EditStore: ObservableObject {
+    @Published var text: String?
+    @Published var note = ""
+    @Published var err = ""
+    private var dav: Dav?
+    private var path = ""
+    private var queue: Task<Void, Never>?
+    private var noteNo = 0
+
+    private var key: String { "edits:" + (dav?.server ?? "") + "/" + path }
+    private var waiting: [[String: String]] {
+        get { UserDefaults.standard.array(forKey: key) as? [[String: String]] ?? [] }
+        set { if newValue.isEmpty { UserDefaults.standard.removeObject(forKey: key) } else { UserDefaults.standard.set(newValue, forKey: key) } }
+    }
+
+    func load(_ d: Dav, _ p: String) async {
+        dav = d; path = p
+        guard !p.isEmpty else { return }
+        await queue?.value
+        if text == nil, let c = d.cached(p) { text = String(data: c, encoding: .utf8) }
         do {
-            guard let s = String(data: try await dav.get(path), encoding: .utf8) else { throw DavError.parse }
-            if s != text { text = s }
+            guard let s = String(data: try await d.get(p), encoding: .utf8) else { throw DavError.parse }
+            if waiting.isEmpty { if s != text { text = s } } else { flush(with: nil) }
         } catch { if text == nil && !Task.isCancelled { err = error.localizedDescription } }
+    }
+
+    /// Zápisy idú po jednom za sebou.
+    func flush(with web: WKWebView?) {
+        let before = queue
+        let task = UIApplication.shared.beginBackgroundTask(expirationHandler: nil)
+        queue = Task { @MainActor in
+            await before?.value
+            await write(web)
+            UIApplication.shared.endBackgroundTask(task)
+        }
+    }
+
+    func add(_ op: [String: String], _ web: WKWebView?) {
+        waiting = waiting + [op]
+        engine = web ?? engine
+        flush(with: web)
+    }
+
+    private var engine: WKWebView?
+
+    private func write(_ web: WKWebView?) async {
+        let ops = waiting
+        guard let d = dav, let w = web ?? engine, !ops.isEmpty else { return }
+        do {
+            guard let cur = String(data: try await d.get(path), encoding: .utf8),
+                  let out = try await w.callAsyncJavaScript("return rdApply(text, ops)", arguments: ["text": cur, "ops": ops], in: nil, contentWorld: .page) as? String else { throw DavError.parse }
+            try await d.put(path, Data(out.utf8))
+            waiting = Array(waiting.dropFirst(ops.count))
+            if waiting.isEmpty { text = out }
+            say("Uložené")
+        } catch { say("Neuložené – zapíše sa, keď bude internet.") }
+    }
+
+    private func say(_ s: String) {
+        note = s; noteNo += 1
+        let n = noteNo
+        Task { try? await Task.sleep(nanoseconds: s == "Uložené" ? 1_500_000_000 : 5_000_000_000); if n == noteNo { note = "" } }
     }
 }
 
@@ -57,13 +126,18 @@ struct RundownWeb: UIViewRepresentable {
     let text: String
     let kind: String
     let design: String
+    let store: EditStore?
     let failed: (String) -> Void
     let done: () -> Void
 
     func makeCoordinator() -> Box { Box() }
 
     func makeUIView(context: Context) -> WKWebView {
-        let v = WKWebView(frame: .zero)
+        let cfg = WKWebViewConfiguration()
+        cfg.userContentController.add(context.coordinator, name: "edit")
+        let v = WKWebView(frame: .zero, configuration: cfg)
+        context.coordinator.store = store
+        context.coordinator.web = v
         v.isOpaque = false; v.backgroundColor = .clear; v.scrollView.backgroundColor = .clear
         v.navigationDelegate = context.coordinator
         context.coordinator.next = self
@@ -77,15 +151,28 @@ struct RundownWeb: UIViewRepresentable {
         context.coordinator.draw(v)
     }
 
-    final class Box: NSObject, WKNavigationDelegate {
+    /// Odchod z obrazovky: rozpísaný text sa ešte uloží.
+    static func dismantleUIView(_ v: WKWebView, coordinator: Box) {
+        v.evaluateJavaScript("if (document.activeElement) document.activeElement.blur()") { _, _ in
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { v.configuration.userContentController.removeScriptMessageHandler(forName: "edit") }
+        }
+    }
+
+    final class Box: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
         var next: RundownWeb?
+        var store: EditStore?
+        weak var web: WKWebView?
+        func userContentController(_ u: WKUserContentController, didReceive m: WKScriptMessage) {
+            guard let o = m.body as? [String: String], let w = m.webView else { return }
+            Task { @MainActor in store?.add(o, w) }
+        }
         private var ready = false
         private var done = ("", "", "")
 
         func draw(_ v: WKWebView) {
             guard ready, let n = next, done != (n.text, n.kind, n.design) else { return }
             done = (n.text, n.kind, n.design)
-            v.callAsyncJavaScript("return rdShow(text, kind, design)", arguments: ["text": n.text, "kind": n.kind, "design": n.design], in: nil, in: .page) { r in
+            v.callAsyncJavaScript("return rdShow(text, kind, design, edit)", arguments: ["text": n.text, "kind": n.kind, "design": n.design, "edit": n.store != nil], in: nil, in: .page) { r in
                 if case .success = r { n.done() }
                 if case .failure(let e) = r {
                     let m = (e as NSError).userInfo["WKJavaScriptExceptionMessage"] as? String ?? e.localizedDescription

@@ -6,22 +6,68 @@
 'use strict';
 const PHONE = {
   scen: 'html,body{background:#fff}body{padding:10px 10px 90px!important;-webkit-text-size-adjust:100%}.day{break-before:auto!important;page-break-before:auto!important;margin-bottom:18px}'
-    + '@media (max-width:700px){.day table,.day tbody,.day tr,.day td{display:block;width:auto!important}.day td.R{border-top:0}.crews td{display:block}}',
+    // pravý sivý stĺpec (technika, postavy, produkčné poznámky) ostáva vpravo ako na Macu – na telefóne iba o niečo širší
+    + '.blk .R{width:37%!important;overflow-wrap:anywhere}.blk .R .chip{white-space:normal}.blk .L{overflow-wrap:break-word}.crews table td{padding:3px 4px!important}',
   dispo: 'html,body{background:#fff}body{padding:10px 10px 90px!important;-webkit-text-size-adjust:100%}.day,.sheet{break-before:auto!important;page-break-before:auto!important}',
   pres: 'html,body{background:transparent!important}body{padding:0 0 260px!important;-webkit-text-size-adjust:100%}'
 };
-function rdShow(text, kind, design) {
+const post = (m) => { try { window.webkit.messageHandlers.edit.postMessage(m); } catch (_) {} };
+let pending = null;      // prekreslenie počká, kým sa dopíše
+// text z upravovaného poľa (bez vplyvu text-transform)
+const plain = (el) => { const c = el.cloneNode(true); c.querySelectorAll('br').forEach((b) => b.replaceWith('\n')); c.querySelectorAll('div,p').forEach((b) => b.prepend('\n')); return c.textContent.replace(/\u00a0/g, ' ').replace(/^\n+|\s+$/g, ''); };
+const valueOf = (el) => (el.dataset.r ? el.innerHTML : plain(el));
+function wire() {
+  for (const el of document.querySelectorAll('[data-e]')) {
+    el.contentEditable = el.dataset.r ? 'true' : 'plaintext-only';
+    let was = null;
+    el.addEventListener('focus', () => { was = valueOf(el); });
+    el.addEventListener('blur', () => {
+      const v = valueOf(el);
+      if (was != null && v !== was) post({ path: el.dataset.e, value: v });
+      was = null;
+      setTimeout(() => { if (pending && !(document.activeElement && document.activeElement.dataset.e)) { const a = pending; pending = null; rdShow(...a); } }, 50);
+    });
+    if (el.dataset.r) el.addEventListener('paste', (e) => { e.preventDefault(); document.execCommand('insertText', false, e.clipboardData.getData('text/plain')); });
+    else el.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !/:who$|^w:|notice/.test(el.dataset.e)) { e.preventDefault(); el.blur(); } });
+  }
+}
+// zapíše úpravy priamo do obsahu súboru (ostatné ostáva, ako je)
+function rdApply(text, ops) {
+  const o = JSON.parse(text), now = Date.now();
+  const blocks = () => (o.days || []).flatMap((d) => d.blocks || []);
+  const dispo = () => { if (!o.dispo || !(o.dispo.days || []).length) { const p = RD.normalize(text); RDDisp.ensure(p); o.dispo = p.dispo; } return o.dispo; };
+  for (const { path, value } of ops) {
+    const [k, id, f] = path.split(':');
+    if (k === 'p') o[f] = value;
+    else if (k === 'b') { const b = blocks().find((x) => x.id === id); if (!b) continue; b[f] = value; b.m = now; }
+    else if (k === 'f') { const b = blocks().find((x) => x.id === id); if (!b || !b.fields || !b.fields[+f]) continue; b.fields[+f].text = value; b.m = now; }
+    else if (k === 'q') { const q = (o.people || []).find((x) => x.id === id); if (!q) continue; q[f] = value; q.m = now; }
+    else {
+      const D = dispo();
+      if (k === 'D') D[f] = value;
+      else if (k === 'c') { if (!D.contacts[+id]) continue; D.contacts[+id][f] = value; }
+      else if (k === 'r') { const r = D.days.flatMap((d) => d.rows || []).find((x) => x.id === id); if (!r) continue; r[f] = value; }
+      else if (k === 'w') { const d = D.days.find((x) => x.dayId === id); if (!d) continue; d.who = d.who || {}; d.who[f] = value; d.m = now; }
+      D.m = now;
+    }
+  }
+  o.m = now;
+  return JSON.stringify(o, null, 1);
+}
+function rdShow(text, kind, design, edit) {
+  if (document.activeElement && document.activeElement.dataset && document.activeElement.dataset.e) { pending = [text, kind, design, edit]; return 1; }
   const o = JSON.parse(text); if (/presentation/.test(o.format || '')) { o.format = 'rundown-companion'; o.kind = 'pres'; o.days = o.days || []; }      // CASTING/*.presentation.json
   const p = RD.normalize(JSON.stringify(o)), k = kind === 'pres' || kind === 'dispo' ? kind : 'scen';
   let html;
-  if (k === 'dispo') { RDDisp.setDesign(design === 'standard' ? 'standard' : 'modern'); RDDisp.ensure(p); html = RDDisp.html(p); }
+  if (k === 'dispo') { RDDisp.setDesign(design === 'standard' ? 'standard' : 'modern'); RDDisp.ensure(p); html = RDDisp.html(p, { edit }); }
   else if (k === 'pres') { html = RDPres.html(p); }
-  else { RDPrint.setDesign(design || 'modern'); html = RDPrint.html(p, { logs: kind === 'log' }); }
+  else { RDPrint.setDesign(design || 'modern'); html = RDPrint.html(p, { logs: kind === 'log', edit }); }
   const d = new DOMParser().parseFromString(html, 'text/html'), y = window.scrollY, had = document.documentElement.dataset.k;
   const w = k === 'pres' ? 'width=1280' : k === 'dispo' && design === 'standard' && screen.width < 440 ? 'width=440' : 'width=device-width, initial-scale=1';
   document.head.innerHTML = '<meta charset="utf-8"><meta name="viewport" content="' + w + '">' + [...d.querySelectorAll('style')].map((s) => s.outerHTML).join('') + '<style>' + PHONE[k] + '</style>';
   document.body.className = d.body.className; document.body.innerHTML = d.body.innerHTML;
   document.documentElement.dataset.k = k;
+  if (edit && k !== 'pres') { document.head.insertAdjacentHTML('beforeend', '<style>[data-e]{outline:none;-webkit-user-select:text}[data-e]:focus{background:#FFF6C2!important;color:#111!important;box-shadow:0 0 0 2px #F0B400;border-radius:2px}</style>'); wire(); }
   if (had) window.scrollTo(0, y);
   return (document.body.innerText || '').trim().length;
 }

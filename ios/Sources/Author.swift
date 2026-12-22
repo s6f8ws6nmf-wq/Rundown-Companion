@@ -26,7 +26,7 @@ struct ScenarioHub: View {
     var body: some View {
         GlassList {
             Section("Scenár") {
-                NavigationLink { DocEditorScreen(dav: dav, path: doc.file?.path ?? "", title: doc.title) } label: { Label("Otvoriť scenár", systemImage: "film") }
+                NavigationLink { DocView(dav: dav, path: doc.file?.path ?? "", title: doc.title, kind: "scen", edit: true) } label: { Label("Otvoriť scenár", systemImage: "film") }
             }
             Section("Písanie") {
                 NavigationLink { ConceptEditor(dav: dav, doc: doc) } label: { Label("Koncept", systemImage: "lightbulb") }
