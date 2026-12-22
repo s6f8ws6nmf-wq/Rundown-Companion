@@ -29,7 +29,7 @@ final class LibStore: ObservableObject {
     @Published var libs: [DavItem] = []
     @Published var lib: DavItem?
     @Published var docs: [DocInfo] = []
-    @Published var castingPDFs: [DavItem] = []
+    @Published var casting: [DavItem] = []
     @Published var loading = false
     @Published var err = ""
     @Published var offline = false            // ukazuje sa uložený stav, cloud neodpovedá
@@ -60,7 +60,7 @@ final class LibStore: ObservableObject {
     }
 
     private func fail(_ e: Error) {
-        if docs.isEmpty && castingPDFs.isEmpty { err = e.localizedDescription } else { offline = true }
+        if docs.isEmpty && casting.isEmpty { err = e.localizedDescription } else { offline = true }
     }
 
     /// Uložený stav knižnice (bez internetu).
@@ -68,11 +68,11 @@ final class LibStore: ObservableObject {
         lib = l
         let s = dav.cache.json("lib:" + l.path, LibSnap.self)
         docs = s?.docs ?? []
-        castingPDFs = s?.casting ?? []
+        casting = s?.casting ?? []
     }
 
     private func keep() {
-        if let l = lib { dav.cache.putJSON("lib:" + l.path, LibSnap(docs: docs, casting: castingPDFs)) }
+        if let l = lib { dav.cache.putJSON("lib:" + l.path, LibSnap(docs: docs, casting: casting)) }
     }
 
     func select(_ l: DavItem) async {
@@ -99,9 +99,9 @@ final class LibStore: ObservableObject {
             let items = try await dav.list(l.path)
             if my != gen { return }
             let folders = items.filter { $0.isDir && !["ARCHIVE", "CASTING", "EXPORT"].contains($0.name.uppercased()) && !$0.name.hasPrefix(".") }
-            var pdfs = castingPDFs
+            var pdfs = casting
             if let c = items.first(where: { $0.isDir && $0.name.uppercased() == "CASTING" }) {
-                if let p = try? await dav.list(c.path) { pdfs = p.filter { !$0.isDir && $0.name.lowercased().hasSuffix(".pdf") } }
+                if let p = try? await dav.list(c.path) { pdfs = p.filter { !$0.isDir && $0.name.lowercased().hasSuffix(".presentation.json") } }
             } else { pdfs = [] }
             let old = Dictionary(docs.map { ($0.folder.path, $0) }, uniquingKeysWith: { a, _ in a })
             var out: [DocInfo] = [], todo: [DavItem] = []
@@ -128,7 +128,7 @@ final class LibStore: ObservableObject {
                 }
             }
             if my != gen { return }
-            castingPDFs = pdfs
+            casting = pdfs
             docs = sorted(out)
             offline = false
             last = Date()

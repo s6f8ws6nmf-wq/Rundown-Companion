@@ -11,7 +11,9 @@ targets:
       - Sources
       - Resources
       - path: ../web
-        includes: ["model.js", "ai.js", "docx.js", "plan.js"]
+        includes: ["model.js", "ai.js", "docx.js", "plan.js", "weather.js", "print.js", "disp.js", "pres.js"]
+        buildPhase: resources
+      - path: ../web/vendor/qrcode.js
         buildPhase: resources
     settings:
       base:

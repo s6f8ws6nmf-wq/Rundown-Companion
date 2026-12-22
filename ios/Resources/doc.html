@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="sk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head><body>
+<script src="qrcode.js"></script><script src="model.js"></script><script src="weather.js"></script><script src="print.js"></script><script src="disp.js"></script><script src="pres.js"></script>
+<script>
+// Zobrazenie .rundown v iPhone: rovnaké vykresľovanie ako PDF na Macu (print.js / disp.js / pres.js), rozložené na šírku telefónu.
+'use strict';
+const PHONE = {
+  scen: 'html,body{background:#fff}body{padding:10px 10px 90px!important;-webkit-text-size-adjust:100%}.day{break-before:auto!important;page-break-before:auto!important;margin-bottom:18px}'
+    + '@media (max-width:700px){.day table,.day tbody,.day tr,.day td{display:block;width:auto!important}.day td.R{border-top:0}.crews td{display:block}}',
+  dispo: 'html,body{background:#fff}td,th{overflow-wrap:anywhere}body{padding:10px 10px 90px!important;-webkit-text-size-adjust:100%}.day,.sheet{break-before:auto!important;page-break-before:auto!important}',
+  pres: 'html,body{background:transparent!important}body{padding:0 0 260px!important;-webkit-text-size-adjust:100%}'
+};
+function rdShow(text, kind, design) {
+  const o = JSON.parse(text); if (/presentation/.test(o.format || '')) { o.format = 'rundown-companion'; o.kind = 'pres'; o.days = o.days || []; }      // CASTING/*.presentation.json
+  const p = RD.normalize(JSON.stringify(o)), k = kind === 'pres' || kind === 'dispo' ? kind : 'scen';
+  let html;
+  if (k === 'dispo') { RDDisp.setDesign(design === 'standard' ? 'standard' : 'modern'); RDDisp.ensure(p); html = RDDisp.html(p); }
+  else if (k === 'pres') { html = RDPres.html(p); }
+  else { RDPrint.setDesign(design || 'modern'); html = RDPrint.html(p, { logs: kind === 'log' }); }
+  const d = new DOMParser().parseFromString(html, 'text/html'), y = window.scrollY, had = document.documentElement.dataset.k;
+  const w = k === 'pres' ? 'width=1280' : 'width=device-width, initial-scale=1';
+  document.head.innerHTML = '<meta charset="utf-8"><meta name="viewport" content="' + w + '">' + [...d.querySelectorAll('style')].map((s) => s.outerHTML).join('') + '<style>' + PHONE[k] + '</style>';
+  document.body.className = d.body.className; document.body.innerHTML = d.body.innerHTML;
+  document.documentElement.dataset.k = k;
+  if (had) window.scrollTo(0, y);
+  return (document.body.innerText || '').trim().length;
+}
+</script></body></html>

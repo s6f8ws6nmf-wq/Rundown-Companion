@@ -31,6 +31,10 @@ final class Shots: XCTestCase {
         XCUIDevice.shared.appearance = .dark
         shot("3-kniznica-tmava")
         if tap(app.staticTexts["Reštaurácia Príklad"].firstMatch) { sleep(3); shot("4-scenar"); app.navigationBars.buttons.element(boundBy: 0).tap(); sleep(1) }
+        for (chip, n) in [("Dispozície", "4b-dispozicie"), ("Prezentácie", "4c-prezentacia")] {
+            if tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", chip)).firstMatch) { sleep(1); if tap(app.staticTexts["Penzión Vzor"].firstMatch) { sleep(3); shot(n); app.navigationBars.buttons.element(boundBy: 0).tap(); sleep(1) } }
+        }
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Všetko")).firstMatch.tap()
         tap(app.tabBars.buttons["Kalendár"]); sleep(3); shot("5-kalendar-tmavy")
         XCUIDevice.shared.appearance = .light
         shot("6-kalendar-svetly")

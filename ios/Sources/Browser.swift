@@ -84,7 +84,7 @@ struct PuzzleShape: Shape {
 }
 
 enum Route: Hashable {
-    case doc(DocInfo), pdf(DavItem), edit(DocInfo)
+    case doc(DocInfo), cast(DavItem), edit(DocInfo)
 }
 
 /// Karta dokumentu – ikona a názov, počet dní a scén, WORK / FINAL, prepojenie.
@@ -246,11 +246,12 @@ struct BrowserTab: View {
 
     private func fold(_ s: String) -> String { s.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil) }
     private func hit(_ d: DocInfo) -> Bool { query.isEmpty || fold(d.title + " " + d.ep + " " + d.folder.name).contains(fold(query)) }
-    /// PDF z priečinka CASTING, ktorých názov zodpovedá názvu prezentácie
-    private func castingFor(_ d: DocInfo) -> [DavItem] {
-        let key = fold(d.title.components(separatedBy: " – ")[0].components(separatedBy: " - ")[0]).trimmingCharacters(in: .whitespaces)
-        return key.isEmpty ? [] : lib.castingPDFs.filter { fold($0.name).contains(key) }
+    /// Prezentácie, ktoré sú iba v priečinku CASTING (bez vlastného dokumentu v knižnici)
+    private var castOnly: [DavItem] {
+        let have = Set(lib.docs("pres").flatMap { [fold($0.title), fold($0.folder.name)] })
+        return lib.casting.filter { !have.contains(fold(castName($0))) }
     }
+    private func castName(_ f: DavItem) -> String { f.name.replacingOccurrences(of: ".presentation.json", with: "") }
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -333,27 +334,27 @@ struct BrowserTab: View {
     @ViewBuilder private func content(_ wide: Bool) -> some View {
         if view == "all" {
             let rows = DocRow.build(lib.docs).filter { r in (r.all + r.logs).contains { hit($0) } }
-            if rows.isEmpty && lib.castingPDFs.isEmpty { Empty(text: query.isEmpty ? "Knižnica je prázdna – založte nový scenár." : "Nič sa nenašlo.") }
+            if rows.isEmpty && castOnly.isEmpty { Empty(text: query.isEmpty ? "Knižnica je prázdna – založte nový scenár." : "Nič sa nenašlo.") }
             ForEach(rows) { r in RowView(row: r, wide: wide, open: { path.append($0) }, link: { linkDoc = $0 }) }
             if lib.docs.contains(where: { !$0.link.isEmpty }) { unlink }
         } else {
             let list = lib.docs(view).filter { hit($0) }.sorted { $0.work != $1.work ? $0.work : ($0.modified ?? .distantPast) > ($1.modified ?? .distantPast) }
-            if list.isEmpty && !(view == "pres" && !lib.castingPDFs.isEmpty) { Empty(text: query.isEmpty ? "V tejto knižnici nič nie je." : "Nič sa nenašlo.") }
+            if list.isEmpty && !(view == "pres" && !castOnly.isEmpty) { Empty(text: query.isEmpty ? "V tejto knižnici nič nie je." : "Nič sa nenašlo.") }
             ForEach(list) { d in DocCard(doc: d, open: { path.append($0) }, link: { linkDoc = $0 }) }
         }
         if view == "all" || view == "pres" { casting }
     }
 
-    /// Hotové PDF prezentácií z priečinka CASTING.
+    /// Prezentácie z priečinka CASTING.
     @ViewBuilder private var casting: some View {
-        let pdfs = lib.castingPDFs.filter { query.isEmpty || fold($0.name).contains(fold(query)) }
-        if !pdfs.isEmpty {
-            Text("PDF PREZENTÁCIÍ (CASTING)").font(.caption2.weight(.heavy)).kerning(0.8).foregroundColor(.rdMut).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 8)
-            ForEach(pdfs) { f in
-                Button { path.append(.pdf(f)) } label: {
+        let items = castOnly.filter { query.isEmpty || fold($0.name).contains(fold(query)) }
+        if !items.isEmpty {
+            Text("CASTING").font(.caption2.weight(.heavy)).kerning(0.8).foregroundColor(.rdMut).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 8)
+            ForEach(items) { f in
+                Button { path.append(.cast(f)) } label: {
                     HStack(spacing: 8) {
-                        Image(systemName: "doc.richtext").foregroundColor(Kind.color("pres"))
-                        Text(f.name.replacingOccurrences(of: ".pdf", with: "")).font(.subheadline).foregroundColor(.rdInk).lineLimit(1)
+                        KindIcon(kind: "pres", size: 16)
+                        Text(castName(f)).font(.subheadline).foregroundColor(.rdInk).lineLimit(1)
                         Spacer(minLength: 0)
                     }
                     .padding(.horizontal, 14).padding(.vertical, 11)
@@ -378,14 +379,10 @@ struct BrowserTab: View {
 
     @ViewBuilder private func dest(_ r: Route) -> some View {
         switch r {
-        case .pdf(let f): PDFReader(dav: lib.dav, file: f)
+        case .cast(let f): DocView(dav: lib.dav, path: f.path, title: castName(f), kind: "pres")
         case .edit(let d): ScenarioHub(dav: lib.dav, doc: d)
         case .doc(let d):
-            if d.kind == "pres" { AutoPDF(dav: lib.dav, doc: d, prefer: "pres", extra: castingFor(d)) { NoPDF(what: "Prezentácia") } }
-            else if d.kind == "dispo" { AutoPDF(dav: lib.dav, doc: d, prefer: "dispo", extra: []) { NoPDF(what: "Dispozícia") } }
-            else {
-                AutoPDF(dav: lib.dav, doc: d, prefer: "scen", extra: [], tools: d.kind == "scen" ? AnyView(tools(d)) : nil) { ScenarioLoader(dav: lib.dav, doc: d) }
-            }
+            DocView(dav: lib.dav, path: d.file?.path ?? "", title: d.title, kind: d.kind, tools: d.kind == "scen" ? AnyView(tools(d)) : nil)
         }
     }
 
