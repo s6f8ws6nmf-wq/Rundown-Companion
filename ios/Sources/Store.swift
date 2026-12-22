@@ -32,12 +32,14 @@ final class Store: ObservableObject {
     func logout() {
         Keychain.delete(account: "login")
         UserDefaults.standard.removeObject(forKey: "rd.nc")
+        DiskCache.clearAll()
         dav = nil
     }
 }
 
-/// Načíta dáta a ukáže ich; kým sa načítavajú, ukáže ukazovateľ.
+/// Ukáže hneď to, čo je v pamäti telefónu, a na pozadí načíta aktuálny stav.
 struct Loading<T, Content: View>: View {
+    var cached: (() -> T?)? = nil
     let load: () async throws -> T
     @ViewBuilder let content: (T) -> Content
     @State private var value: T?
@@ -49,7 +51,8 @@ struct Loading<T, Content: View>: View {
             else { ProgressView("Načítavam…") }
         }
         .task {
-            do { value = try await load() } catch { err = error.localizedDescription }
+            if value == nil, let c = cached { value = c() }
+            do { value = try await load() } catch { if value == nil { err = error.localizedDescription } }
         }
     }
 }

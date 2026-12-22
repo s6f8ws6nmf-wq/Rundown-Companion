@@ -1,10 +1,11 @@
 import Foundation
 
-struct DavItem: Identifiable, Hashable {
+struct DavItem: Identifiable, Hashable, Codable {
     let name: String
     let isDir: Bool
     let path: String          // cesta od koreňa používateľa, bez úvodného lomítka
     var modified: Date? = nil // čas poslednej zmeny na serveri
+    var etag = ""             // značka verzie na serveri (pri priečinku sa zmení aj pri zmene obsahu)
     var id: String { path }
 }
 
@@ -19,12 +20,13 @@ enum DavError: LocalizedError {
     }
 }
 
-/// Čítanie z Nextcloudu cez WebDAV (iba GET a PROPFIND).
+/// Cloud cez WebDAV. Všetko stiahnuté ostáva v pamäti telefónu (`cache`); `get` stiahne súbor iba vtedy, keď sa na serveri zmenil.
 final class Dav {
     let server: String
     let user: String
     let auth: String
     let root = "RUNDOWN APPS"
+    let cache: DiskCache
 
     init(server: String, user: String, password: String) {
         var s = server.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -32,6 +34,7 @@ final class Dav {
         while s.hasSuffix("/") { s.removeLast() }
         self.server = s
         self.user = user
+        self.cache = DiskCache(scope: s + "|" + user)
         self.auth = "Basic " + Data("\(user):\(password)".utf8).base64EncodedString()
     }
 
@@ -43,26 +46,35 @@ final class Dav {
         return URL(string: s)
     }
 
-    private func request(_ path: String, method: String, depth: String? = nil, range: String? = nil, body: Data? = nil) async throws -> Data {
+    private func request(_ path: String, method: String, depth: String? = nil, ifNot: String = "", body: Data? = nil) async throws -> (Data, HTTPURLResponse?) {
         guard let u = url(path) else { throw DavError.badURL }
         var r = URLRequest(url: u)
         r.httpMethod = method
         r.timeoutInterval = 60
+        r.cachePolicy = .reloadIgnoringLocalCacheData
         r.setValue(auth, forHTTPHeaderField: "Authorization")
         if let d = depth { r.setValue(d, forHTTPHeaderField: "Depth") }
-        if let g = range { r.setValue(g, forHTTPHeaderField: "Range") }
+        if !ifNot.isEmpty { r.setValue(ifNot, forHTTPHeaderField: "If-None-Match") }
         if method == "PROPFIND" {
             r.setValue("application/xml", forHTTPHeaderField: "Content-Type")
-            r.httpBody = Data("<?xml version=\"1.0\"?><d:propfind xmlns:d=\"DAV:\"><d:prop><d:resourcetype/><d:getlastmodified/></d:prop></d:propfind>".utf8)
+            r.httpBody = Data("<?xml version=\"1.0\"?><d:propfind xmlns:d=\"DAV:\"><d:prop><d:resourcetype/><d:getlastmodified/><d:getetag/></d:prop></d:propfind>".utf8)
         }
         if let b = body { r.httpBody = b; r.setValue("application/json", forHTTPHeaderField: "Content-Type"); r.timeoutInterval = 120 }
         let (data, resp) = try await URLSession.shared.data(for: r)
         if let h = resp as? HTTPURLResponse, h.statusCode >= 400 { throw DavError.http(h.statusCode) }
-        return data
+        return (data, resp as? HTTPURLResponse)
     }
 
     func list(_ path: String) async throws -> [DavItem] {
-        let data = try await request(path, method: "PROPFIND", depth: "1")
+        let data = try await request(path, method: "PROPFIND", depth: "1").0
+        let out = try parse(data)
+        cache.putJSON("list:" + path, out)
+        return out
+    }
+    /// Naposledy načítaný obsah priečinka (bez internetu).
+    func listCached(_ path: String) -> [DavItem]? { cache.json("list:" + path, [DavItem].self) }
+
+    private func parse(_ data: Data) throws -> [DavItem] {
         let p = PropParser()
         let x = XMLParser(data: data)
         x.shouldProcessNamespaces = true
@@ -79,23 +91,51 @@ final class Dav {
             while rel.hasSuffix("/") { rel.removeLast() }
             let name = rel.split(separator: "/").last.map(String.init) ?? rel
             if name.isEmpty { continue }
-            out.append(DavItem(name: name.precomposedStringWithCanonicalMapping, isDir: e.isDir, path: rel, modified: e.mod))
+            out.append(DavItem(name: name.precomposedStringWithCanonicalMapping, isDir: e.isDir, path: rel, modified: e.mod, etag: Dav.tag(e.etag)))
         }
         return out
     }
 
-    func get(_ path: String) async throws -> Data { try await request(path, method: "GET") }
+    /// Porovnateľná značka verzie (bez úvodzoviek a prípon, ktoré pridáva server).
+    static func tag(_ s: String) -> String {
+        s.replacingOccurrences(of: "W/", with: "").replacingOccurrences(of: "\"", with: "").replacingOccurrences(of: "-gzip", with: "").trimmingCharacters(in: .whitespaces)
+    }
+
+    /// Súbor z pamäte telefónu, ak tam je.
+    func cached(_ path: String) -> Data? { cache.data("file:" + path) }
+    func hasCurrent(_ f: DavItem) -> Bool { !f.etag.isEmpty && Dav.tag(cache.etag("file:" + f.path)) == f.etag }
+
+    /// Aktuálny obsah súboru – ak sa na serveri nezmenil, vráti sa uložený bez sťahovania.
+    func get(_ path: String) async throws -> Data {
+        let k = "file:" + path, old = cache.etag(k)
+        let (d, h) = try await request(path, method: "GET", ifNot: old)
+        if h?.statusCode == 304 {
+            if let c = cache.data(k) { return c }
+            let (n, m) = try await request(path, method: "GET")
+            cache.put(k, n, etag: m?.value(forHTTPHeaderField: "ETag") ?? "")
+            return n
+        }
+        cache.put(k, d, etag: h?.value(forHTTPHeaderField: "ETag") ?? "")
+        return d
+    }
+    /// Súbor zo zoznamu priečinka: ak je uložená rovnaká verzia, server sa už nepýta.
+    func get(_ f: DavItem) async throws -> Data {
+        if hasCurrent(f), let c = cached(f.path) { return c }
+        return try await get(f.path)
+    }
     /// Zápis súboru (WebDAV PUT) – prepíše existujúci.
-    func put(_ path: String, _ data: Data) async throws { _ = try await request(path, method: "PUT", body: data) }
+    func put(_ path: String, _ data: Data) async throws {
+        let (_, h) = try await request(path, method: "PUT", body: data)
+        cache.put("file:" + path, data, etag: h?.value(forHTTPHeaderField: "ETag") ?? h?.value(forHTTPHeaderField: "OC-ETag") ?? "")
+    }
     /// Vytvorenie priečinka; ak už existuje (405), nič sa nestane.
     func mkcol(_ path: String) async throws {
         do { _ = try await request(path, method: "MKCOL") } catch DavError.http(let c) where c == 405 { }
     }
-    func head(_ path: String, bytes: Int = 65536) async throws -> Data { try await request(path, method: "GET", range: "bytes=0-\(bytes - 1)") }
 }
 
 private final class PropParser: NSObject, XMLParserDelegate {
-    struct Entry { var href = ""; var isDir = false; var mod: Date? = nil }
+    struct Entry { var href = ""; var isDir = false; var mod: Date? = nil; var etag = "" }
     static let df: DateFormatter = { let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "EEE, dd MMM yyyy HH:mm:ss zzz"; return f }()
     var entries: [Entry] = []
     private var cur: Entry?
@@ -109,6 +149,7 @@ private final class PropParser: NSObject, XMLParserDelegate {
     func parser(_ parser: XMLParser, didEndElement name: String, namespaceURI: String?, qualifiedName q: String?) {
         if name == "href" { cur?.href = text.trimmingCharacters(in: .whitespacesAndNewlines) }
         if name == "getlastmodified" { cur?.mod = PropParser.df.date(from: text.trimmingCharacters(in: .whitespacesAndNewlines)) }
+        if name == "getetag" { cur?.etag = text }
         if name == "response", let c = cur { entries.append(c); cur = nil }
     }
 }

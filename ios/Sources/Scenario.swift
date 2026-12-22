@@ -103,7 +103,7 @@ struct ScenarioLoader: View {
     let dav: Dav
     let doc: DocInfo
     var body: some View {
-        Loading(load: { () async throws -> Scenario in
+        Loading(cached: { doc.file.flatMap { dav.cached($0.path) }.flatMap { parseScenario($0) } }, load: { () async throws -> Scenario in
             guard let f = doc.file, let sc = parseScenario(try await dav.get(f.path)) else { throw DavError.parse }
             return sc
         }) { sc in ScenarioHome(sc: sc, title: doc.title) }

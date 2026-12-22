@@ -7,10 +7,13 @@ enum DocIO {
         guard let o = try JSONSerialization.jsonObject(with: d) as? [String: Any] else { throw DavError.parse }
         return o
     }
-    static func save(_ dav: Dav, _ path: String, _ o: [String: Any]) async throws {
+    @discardableResult
+    static func save(_ dav: Dav, _ path: String, _ o: [String: Any]) async throws -> Data {
         var x = o
         x["m"] = Int64(Date().timeIntervalSince1970 * 1000)
-        try await dav.put(path, try JSONSerialization.data(withJSONObject: x))
+        let d = try JSONSerialization.data(withJSONObject: x)
+        try await dav.put(path, d)
+        return d
     }
 }
 
@@ -27,8 +30,11 @@ struct ScenarioHub: View {
             }
             Section("Písanie") {
                 NavigationLink { ConceptEditor(dav: dav, doc: doc) } label: { Label("Koncept", systemImage: "lightbulb") }
-                NavigationLink { PresLinkView(dav: dav, doc: doc) } label: { Label("Prezentácia", systemImage: "photo") }
+                NavigationLink { LinkView(doc: doc) } label: { Label("Prepojené dokumenty", systemImage: "link") }
                 NavigationLink { AIGenView(dav: dav, doc: doc) } label: { Label("Vytvoriť scenár cez Claude", systemImage: "sparkles") }
+            }
+            if TCLog.installed {
+                Section("Výroba") { TCLogButton(doc: doc) }
             }
         }
         .navigationTitle(doc.title)
@@ -145,77 +151,6 @@ struct ConceptEditor: View {
             o["concept"] = c
             try await DocIO.save(dav, f.path, o)
             msg = "Koncept je uložený."
-        } catch { msg = error.localizedDescription }
-    }
-}
-
-// MARK: - Prepojená prezentácia
-
-struct PresLinkView: View {
-    let dav: Dav
-    let doc: DocInfo
-    @EnvironmentObject var lib: LibStore
-    @State private var scenId = ""
-    @State private var scenTitle = ""
-    @State private var linked: [String: String] = [:]
-    @State private var loaded = false
-    @State private var busy = false
-    @State private var msg = ""
-
-    var body: some View {
-        List {
-            Section(footer: Text("Prezentácia a scenár spolu zdieľajú názov a postavy. Prepojenie sa prejaví aj v appke na Macu.")) {
-                let pres = lib.docs("pres")
-                if pres.isEmpty { Text("V tejto knižnici nie je prezentácia.").foregroundColor(.secondary) }
-                ForEach(pres) { p in
-                    Button { Task { await toggle(p) } } label: {
-                        HStack {
-                            Label(p.title, systemImage: "photo").foregroundColor(.primary)
-                            Spacer(minLength: 0)
-                            if !scenId.isEmpty && linked[p.id] == scenId { Image(systemName: "checkmark.circle.fill").foregroundColor(.accentColor) }
-                            else if let l = linked[p.id], !l.isEmpty { Text("iný scenár").font(.footnote).foregroundColor(.secondary) }
-                        }
-                    }
-                    .disabled(busy || !loaded)
-                }
-            }
-            if !msg.isEmpty { Section { Text(msg).font(.footnote).foregroundColor(.secondary) } }
-        }
-        .navigationTitle("Prezentácia")
-        .navigationBarTitleDisplayMode(.inline)
-        .task { await load() }
-    }
-
-    private func load() async {
-        if let f = doc.file, let o = try? await DocIO.dict(dav, f.path) {
-            scenId = o["id"] as? String ?? ""
-            scenTitle = o["title"] as? String ?? doc.title
-        }
-        for p in lib.docs("pres") {
-            guard let f = p.file else { continue }
-            let o = try? await DocIO.dict(dav, f.path)
-            linked[p.id] = ((o?["link"] as? [String: Any])?["id"] as? String) ?? ""
-        }
-        loaded = true
-    }
-
-    private func toggle(_ p: DocInfo) async {
-        guard let f = p.file, !scenId.isEmpty else { return }
-        busy = true
-        defer { busy = false }
-        do {
-            var o = try await DocIO.dict(dav, f.path)
-            if linked[p.id] == scenId {
-                o.removeValue(forKey: "link")
-                try await DocIO.save(dav, f.path, o)
-                linked[p.id] = ""
-                msg = "Prepojenie zrušené."
-            } else {
-                o["link"] = ["id": scenId, "title": scenTitle]
-                try await DocIO.save(dav, f.path, o)
-                linked[p.id] = scenId
-                msg = "Prezentácia je prepojená so scenárom."
-            }
         } catch { msg = error.localizedDescription }
     }
 }

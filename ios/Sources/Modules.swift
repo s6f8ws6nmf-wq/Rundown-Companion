@@ -1,29 +1,20 @@
 import SwiftUI
 
-/// Hlavná obrazovka: štyri záložky – Scenáre, Prezentácie, Dispozície, Harmonogram.
+/// Hlavná obrazovka: prehliadač knižnice (ako v appke na Macu) a kalendár.
+@MainActor
 struct RootView: View {
     @StateObject private var lib: LibStore
+    @Environment(\.scenePhase) private var phase
     init(dav: Dav) { _lib = StateObject(wrappedValue: LibStore(dav: dav)) }
     var body: some View {
         TabView {
-            ScenTab().tabItem { Label("Scenáre", systemImage: "film") }
-            PresTab().tabItem { Label("Prezentácie", systemImage: "photo") }
-            DispoTab().tabItem { Label("Dispozície", systemImage: "arrow.triangle.turn.up.right.diamond") }
-            PlanTab().tabItem { Label("Harmonogram", systemImage: "calendar") }
+            BrowserTab().tabItem { Label("Knižnica", systemImage: "books.vertical") }
+            PlanTab().tabItem { Label("Kalendár", systemImage: "calendar") }
         }
+        .tint(.rdAcc)
         .environmentObject(lib)
         .task { await lib.start() }
-    }
-}
-
-/// Lišta hore: nastavenia (výber knižnice je v záhlaví zoznamu, aby bolo vždy vidno, ktorá je otvorená).
-struct LibToolbar: ToolbarContent {
-    @ObservedObject var lib: LibStore
-    @Binding var settings: Bool
-    var body: some ToolbarContent {
-        ToolbarItem(placement: .navigationBarTrailing) {
-            Button { settings = true } label: { Image(systemName: "slider.horizontal.3") }
-        }
+        .onChange(of: phase) { p in if p == .active { Task { await lib.wake() } } }
     }
 }
 
@@ -32,22 +23,31 @@ struct LibBanner: View {
     @ObservedObject var lib: LibStore
     var body: some View {
         Menu {
-            ForEach(lib.libs) { l in
-                Button { Task { await lib.select(l) } } label: {
-                    if lib.lib?.id == l.id { Label(l.name, systemImage: "checkmark") } else { Text(l.name) }
-                }
-            }
+            LibMenuItems(lib: lib)
         } label: {
             HStack(spacing: 12) {
                 Image(systemName: "books.vertical").font(.title3).foregroundColor(.accentColor)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text("Otvorená knižnica").font(.caption).foregroundColor(.secondary)
+                    Text(lib.offline ? "Bez pripojenia – uložený stav" : "Otvorená knižnica").font(.caption).foregroundColor(lib.offline ? .orange : .secondary)
                     Text(lib.lib?.name ?? (lib.err.isEmpty ? "Načítavam…" : "—")).font(.headline).foregroundColor(.primary)
                 }
                 Spacer(minLength: 0)
                 if lib.loading { ProgressView() } else { Image(systemName: "chevron.up.chevron.down").font(.footnote).foregroundColor(.secondary) }
             }
-            .padding(.vertical, 4)
+            .padding(.horizontal, 14).padding(.vertical, 10)
+            .background(RoundedRectangle(cornerRadius: 12).fill(Color.rdSurface))
+            .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.rdLine))
+        }
+    }
+}
+
+struct LibMenuItems: View {
+    @ObservedObject var lib: LibStore
+    var body: some View {
+        ForEach(lib.libs) { l in
+            Button { Task { await lib.select(l) } } label: {
+                if lib.lib?.id == l.id { Label(l.name, systemImage: "checkmark") } else { Text(l.name) }
+            }
         }
     }
 }
@@ -64,122 +64,36 @@ struct Empty: View {
     }
 }
 
-struct ScenTab: View {
-    @EnvironmentObject var lib: LibStore
-    @State private var settings = false
-    @State private var newOpen = false
-    @State private var newName = ""
-    var body: some View {
-        NavigationStack {
-            List {
-                Section { LibBanner(lib: lib) }
-                let scen = lib.docs("scen")
-                if scen.isEmpty { Empty(text: "V tejto knižnici nie je scenár.") }
-                ForEach(scen) { d in
-                    NavigationLink { AutoPDF(dav: lib.dav, doc: d, prefer: "scen", extra: [], tools: AnyView(NavigationLink { ScenarioHub(dav: lib.dav, doc: d) } label: { Image(systemName: "square.and.pencil") })) { ScenarioLoader(dav: lib.dav, doc: d) } } label: { Label(d.title, systemImage: d.work ? "pencil.circle.fill" : "film") }
-                }
-            }
-            .refreshable { await lib.reload() }
-            .navigationTitle("Scenáre")
-            .toolbar {
-                LibToolbar(lib: lib, settings: $settings)
-                ToolbarItem(placement: .navigationBarLeading) { Button { newOpen = true } label: { Image(systemName: "plus") } }
-            }
-            .sheet(isPresented: $settings) { SettingsView() }
-            .alert("Nový scenár", isPresented: $newOpen) {
-                TextField("Názov scenára", text: $newName)
-                Button("Vytvoriť") { create() }
-                Button("Zrušiť", role: .cancel) { newName = "" }
-            } message: { Text("Scenár vznikne v otvorenej knižnici. Koncept, prezentáciu a generovanie cez Claude nájdete po otvorení pod ikonou úprav.") }
-        }
-    }
-
-    private func create() {
-        let name = newName.trimmingCharacters(in: .whitespacesAndNewlines)
-        newName = ""
-        guard !name.isEmpty, let l = lib.lib else { return }
-        let safe = name.replacingOccurrences(of: "/", with: "-")
-        if lib.docs.contains(where: { $0.title.lowercased() == safe.lowercased() }) { lib.err = "Scenár s týmto názvom už existuje."; return }
-        Task {
-            do {
-                guard let text = RDJS.shared.call("rdNewScenario", [l.name, name]) else { throw rdError("Nový scenár sa nepodarilo vytvoriť. \(RDJS.shared.lastError)") }
-                let folder = l.path + "/" + safe
-                try await lib.dav.mkcol(folder)
-                try await lib.dav.put(folder + "/" + safe + ".rundown", Data(text.utf8))
-                await lib.reload()
-            } catch { lib.err = error.localizedDescription }
-        }
-    }
-}
-
-struct PresTab: View {
-    @EnvironmentObject var lib: LibStore
-    @State private var settings = false
-    /// PDF z priečinka CASTING, ktorých názov zodpovedá názvu prezentácie
-    func castingFor(_ d: DocInfo) -> [DavItem] {
-        let fold = { (s: String) in s.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil) }
-        let key = fold(d.title.components(separatedBy: " – ")[0].components(separatedBy: " - ")[0]).trimmingCharacters(in: .whitespaces)
-        if key.isEmpty { return [] }
-        return lib.castingPDFs.filter { fold($0.name).contains(key) }
-    }
-    var body: some View {
-        NavigationStack {
-            List {
-                Section { LibBanner(lib: lib) }
-                let pres = lib.docs("pres")
-                if pres.isEmpty && lib.castingPDFs.isEmpty { Empty(text: "V tejto knižnici nie je prezentácia.") }
-                ForEach(lib.castingPDFs) { f in
-                    NavigationLink { PDFReader(dav: lib.dav, file: f) } label: { Label(f.name.replacingOccurrences(of: ".pdf", with: ""), systemImage: "doc.richtext") }
-                }
-                ForEach(pres) { d in
-                    NavigationLink { AutoPDF(dav: lib.dav, doc: d, prefer: "pres", extra: castingFor(d)) { NoPDF(what: "Prezentácia") } } label: { Label(d.title, systemImage: "photo") }
-                }
-            }
-            .refreshable { await lib.reload() }
-            .navigationTitle("Prezentácie")
-            .toolbar { LibToolbar(lib: lib, settings: $settings) }
-            .sheet(isPresented: $settings) { SettingsView() }
-        }
-    }
-}
-
-struct DispoTab: View {
-    @EnvironmentObject var lib: LibStore
-    @State private var settings = false
-    var body: some View {
-        NavigationStack {
-            List {
-                Section { LibBanner(lib: lib) }
-                let dispo = lib.docs("dispo")
-                if dispo.isEmpty { Empty(text: "V tejto knižnici nie je dispozícia.") }
-                ForEach(dispo) { d in
-                    NavigationLink { AutoPDF(dav: lib.dav, doc: d, prefer: "dispo", extra: []) { NoPDF(what: "Dispozícia") } } label: { Label(d.title, systemImage: "arrow.triangle.turn.up.right.diamond") }
-                }
-            }
-            .refreshable { await lib.reload() }
-            .navigationTitle("Dispozície")
-            .toolbar { LibToolbar(lib: lib, settings: $settings) }
-            .sheet(isPresented: $settings) { SettingsView() }
-        }
-    }
-}
-
+/// Kalendár výrob knižnice – otvorí sa rovno, pri viacerých kalendároch je výber v lište.
 struct PlanTab: View {
     @EnvironmentObject var lib: LibStore
     @State private var settings = false
+    @AppStorage("plan.pick") private var pick = ""
     var body: some View {
+        let plans = lib.docs("plan")
+        let cur = plans.first { $0.id == pick } ?? plans.max { ($0.modified ?? .distantPast) < ($1.modified ?? .distantPast) }
         NavigationStack {
-            List {
-                Section { LibBanner(lib: lib) }
-                let plans = lib.docs("plan")
-                if plans.isEmpty { Empty(text: "V tejto knižnici nie je harmonogram.") }
-                ForEach(plans) { d in
-                    NavigationLink { PlanView(dav: lib.dav, doc: d) } label: { Label(d.title, systemImage: "calendar") }
-                }
+            Group {
+                if let d = cur { PlanView(dav: lib.dav, doc: d).id(d.id + (d.file?.etag ?? "")) }
+                else { ScrollView { VStack(spacing: 14) { LibBanner(lib: lib); Empty(text: "V tejto knižnici nie je kalendár.") }.padding(14) }.refreshable { await lib.reload() } }
             }
-            .refreshable { await lib.reload() }
-            .navigationTitle("Harmonogram")
-            .toolbar { LibToolbar(lib: lib, settings: $settings) }
+            .navigationTitle(cur?.title ?? "Kalendár")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .navigationBarLeading) {
+                    Menu {
+                        Section("Knižnica") { LibMenuItems(lib: lib) }
+                        if plans.count > 1 {
+                            Section("Kalendár") {
+                                ForEach(plans) { p in
+                                    Button { pick = p.id } label: { if p.id == cur?.id { Label(p.title, systemImage: "checkmark") } else { Text(p.title) } }
+                                }
+                            }
+                        }
+                    } label: { Image(systemName: "books.vertical") }
+                }
+                ToolbarItem(placement: .navigationBarTrailing) { Button { settings = true } label: { Image(systemName: "slider.horizontal.3") } }
+            }
             .sheet(isPresented: $settings) { SettingsView() }
         }
     }
@@ -190,6 +104,7 @@ struct SettingsView: View {
     @EnvironmentObject var lib: LibStore
     @Environment(\.dismiss) private var dismiss
     @State private var confirm = false
+    @State private var size = 0
     var body: some View {
         NavigationStack {
             List {
@@ -201,6 +116,10 @@ struct SettingsView: View {
                     }
                     Button { Task { await lib.reload() } } label: { Label(lib.loading ? "Načítavam…" : "Obnoviť zoznam", systemImage: "arrow.clockwise") }
                 }
+                Section(header: Text("Pamäť telefónu"), footer: Text("Knižnice, dokumenty a PDF, ktoré ste otvorili, ostávajú v telefóne – ukážu sa hneď a fungujú aj bez internetu. Zmeny sa sťahujú na pozadí.")) {
+                    HStack { Text("Stiahnuté"); Spacer(minLength: 0); Text(ByteCountFormatter.string(fromByteCount: Int64(size), countStyle: .file)).foregroundColor(.secondary) }
+                    Button("Vymazať stiahnuté súbory", role: .destructive) { DiskCache.clearAll(); size = DiskCache.size() }
+                }
                 Section("Cloud") {
                     Text(store.dav?.server ?? "").font(.footnote).foregroundColor(.secondary)
                     Button("Odpárovať iPhone", role: .destructive) { confirm = true }
@@ -210,6 +129,7 @@ struct SettingsView: View {
                     Text("Verzia " + (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")).font(.footnote).foregroundColor(.secondary)
                 }
             }
+            .task { size = DiskCache.size() }
             .navigationTitle("Nastavenia")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .navigationBarTrailing) { Button("Hotovo") { dismiss() } } }

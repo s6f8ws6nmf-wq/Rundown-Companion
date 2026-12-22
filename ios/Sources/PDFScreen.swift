@@ -16,7 +16,8 @@ struct PDFReader: View {
         .navigationTitle(file.name.replacingOccurrences(of: ".pdf", with: ""))
         .navigationBarTitleDisplayMode(.inline)
         .task {
-            do { data = try await dav.get(file.path) } catch { err = error.localizedDescription }
+            if data == nil { data = dav.cached(file.path) }
+            do { data = try await dav.get(file) } catch { if data == nil { err = error.localizedDescription } }
         }
     }
 }
@@ -29,36 +30,21 @@ struct PDFKitView: UIViewRepresentable {
         v.displayMode = .singlePageContinuous
         v.displayDirection = .vertical
         v.document = PDFDocument(data: data)
+        context.coordinator.data = data
         return v
     }
-    func updateUIView(_ v: PDFView, context: Context) {}
-}
-
-/// PDF súbory dokumentu (priečinok EXPORT alebo priamo v priečinku dokumentu).
-struct DocPDFs: View {
-    let dav: Dav
-    let doc: DocInfo
-    var body: some View {
-        Loading(load: { () async throws -> [DavItem] in
-            let items = try await dav.list(doc.folder.path)
-            var pdfs = items.filter { !$0.isDir && $0.name.lowercased().hasSuffix(".pdf") }
-            if let e = items.first(where: { $0.isDir && $0.name.uppercased() == "EXPORT" }) {
-                pdfs += (try? await dav.list(e.path).filter { !$0.isDir && $0.name.lowercased().hasSuffix(".pdf") }) ?? []
-            }
-            return pdfs
-        }) { pdfs in
-            List {
-                if pdfs.isEmpty { Text("Dokument zatiaľ nemá exportované PDF. Uložte ho v appke na Macu.").foregroundColor(.secondary) }
-                ForEach(pdfs) { f in
-                    NavigationLink { PDFReader(dav: dav, file: f) } label: { Label(f.name.replacingOccurrences(of: ".pdf", with: ""), systemImage: "doc.richtext") }
-                }
-            }
-        }
-        .navigationTitle(doc.title)
-        .navigationBarTitleDisplayMode(.inline)
+    /// Novšia verzia z cloudu sa vymení na mieste (ostane rovnaká strana).
+    func updateUIView(_ v: PDFView, context: Context) {
+        if context.coordinator.data == data { return }
+        context.coordinator.data = data
+        let n = v.currentPage.flatMap { v.document?.index(for: $0) } ?? 0
+        guard let doc = PDFDocument(data: data) else { return }
+        v.document = doc
+        if n > 0, let p = doc.page(at: min(n, doc.pageCount - 1)) { v.go(to: p) }
     }
+    func makeCoordinator() -> Box { Box() }
+    final class Box { var data = Data() }
 }
-
 
 /// Dokument sa otvorí rovno ako PDF (najnovší export). Ak je PDF viac, v lište je výber. Bez PDF sa ukáže náhradné zobrazenie.
 struct AutoPDF<Fallback: View>: View {
@@ -72,6 +58,7 @@ struct AutoPDF<Fallback: View>: View {
     @State private var sel: DavItem?
     @State private var data: Data?
     @State private var none = false
+    @State private var checked = false
     @State private var err = ""
 
     var body: some View {
@@ -113,24 +100,39 @@ struct AutoPDF<Fallback: View>: View {
         }
     }
 
+    /// PDF dokumentu: priečinok dokumentu a jeho EXPORT. Bez `list` = naposledy uložený zoznam.
+    private func local() -> [DavItem] {
+        guard let items = dav.listCached(doc.folder.path) else { return [] }
+        var all = items.filter { isPDF($0) }
+        if let e = items.first(where: { $0.isDir && $0.name.uppercased() == "EXPORT" }) { all += (dav.listCached(e.path) ?? []).filter { isPDF($0) } }
+        return pick(all + extra)
+    }
+
     private func start() async {
-        if data != nil || none { return }
+        if checked { return }
+        if data == nil {                                  // hneď ukáž, čo je v telefóne
+            pdfs = local()
+            if let f = pdfs.first(where: { dav.cached($0.path) != nil }) { sel = f; data = dav.cached(f.path) }
+        }
         do {
             let items = try await dav.list(doc.folder.path)
             var all = items.filter { isPDF($0) }
             if let e = items.first(where: { $0.isDir && $0.name.uppercased() == "EXPORT" }) {
-                let inner = (try? await dav.list(e.path)) ?? []
-                all += inner.filter { isPDF($0) }
+                all += try await dav.list(e.path).filter { isPDF($0) }
             }
-            all += extra
-            pdfs = pick(all)
-            if let f = pdfs.first { await open(f) } else { none = true }
-        } catch { err = error.localizedDescription }
+            pdfs = pick(all + extra)
+            checked = true
+            if let f = pdfs.first { await open(f) } else { data = nil; none = true }
+        } catch { if data == nil { err = error.localizedDescription } }
     }
 
     private func open(_ f: DavItem) async {
-        sel = f; data = nil; err = ""
-        do { data = try await dav.get(f.path) } catch { err = error.localizedDescription }
+        if sel?.id != f.id || data == nil { data = dav.cached(f.path) }
+        sel = f; err = ""
+        do {
+            let d = try await dav.get(f)
+            if sel?.id == f.id { data = d }
+        } catch { if sel?.id == f.id, data == nil { err = error.localizedDescription } }
     }
 }
 

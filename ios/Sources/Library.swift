@@ -1,23 +1,29 @@
 import SwiftUI
 
 /// Dokument knižnice (priečinok so súborom .rundown). Druh: scen | pres | dispo | plan | log
-struct DocInfo: Identifiable, Hashable {
+struct DocInfo: Identifiable, Hashable, Codable {
     let folder: DavItem
     let file: DavItem?
-    let kind: String
-    let work: Bool
+    var kind: String
+    var work: Bool
+    var name = ""            // názov z dokumentu
+    var docId = ""
+    var link = ""            // id scenára, s ktorým je prepojený
+    var days = 0
+    var scenes = 0
+    var final = false
+    var workAt = 0.0
+    var ep = ""              // S03E05
     var id: String { folder.path }
-    var title: String { folder.name }
+    var title: String { name.isEmpty ? folder.name : name }
+    var modified: Date? { file?.modified ?? folder.modified }
 }
 
-func regexFirst(_ pattern: String, in text: String) -> String? {
-    guard let re = try? NSRegularExpression(pattern: pattern),
-          let m = re.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)),
-          m.numberOfRanges > 1, let r = Range(m.range(at: 1), in: text) else { return nil }
-    return String(text[r])
-}
+/// Uložený stav jednej knižnice – ukáže sa hneď po otvorení appky.
+private struct LibSnap: Codable { var docs: [DocInfo]; var casting: [DavItem] }
 
-/// Zoznam dokumentov vybranej knižnice, rozdelený podľa druhu. Druh sa číta zo začiatku súboru (Range), inak z celého.
+/// Dokumenty vybranej knižnice. Najprv sa ukáže uložený stav z telefónu, potom sa na pozadí načítajú iba zmenené priečinky (ETag).
+@MainActor
 final class LibStore: ObservableObject {
     let dav: Dav
     @Published var libs: [DavItem] = []
@@ -26,29 +32,64 @@ final class LibStore: ObservableObject {
     @Published var castingPDFs: [DavItem] = []
     @Published var loading = false
     @Published var err = ""
+    @Published var offline = false            // ukazuje sa uložený stav, cloud neodpovedá
+    @Published var note = ""                  // krátke hlásenie dole
 
     private var gen = 0
+    private var last = Date.distantPast
 
     init(dav: Dav) { self.dav = dav }
 
     func start() async {
+        if !libs.isEmpty { return }
+        DiskCache.prune()
+        libs = dav.cache.json("libs", [DavItem].self) ?? []
+        let saved = UserDefaults.standard.string(forKey: "lib") ?? ""
+        if let p = libs.first(where: { $0.name == saved }) ?? libs.first { show(p) }
+        await loadLibs()
+        if lib == nil, let p = libs.first(where: { $0.name == saved }) ?? libs.first { show(p) }
+        await reload(force: false)
+    }
+
+    private func loadLibs() async {
         do {
-            let l = try await dav.list(dav.root + "/01 LIBRARY").filter { $0.isDir && !$0.name.hasPrefix(".") }.sorted { $0.name < $1.name }
-            libs = l
-            let saved = UserDefaults.standard.string(forKey: "lib") ?? ""
-            let pick = l.first { $0.name == saved } ?? l.first
-            if let p = pick { await select(p) }
-        } catch { err = error.localizedDescription }
+            libs = try await dav.list(dav.root + "/01 LIBRARY").filter { $0.isDir && !$0.name.hasPrefix(".") }.sorted { $0.name < $1.name }
+            dav.cache.putJSON("libs", libs)
+            offline = false; err = ""
+        } catch { fail(error) }
+    }
+
+    private func fail(_ e: Error) {
+        if docs.isEmpty && castingPDFs.isEmpty { err = e.localizedDescription } else { offline = true }
+    }
+
+    /// Uložený stav knižnice (bez internetu).
+    private func show(_ l: DavItem) {
+        lib = l
+        let s = dav.cache.json("lib:" + l.path, LibSnap.self)
+        docs = s?.docs ?? []
+        castingPDFs = s?.casting ?? []
+    }
+
+    private func keep() {
+        if let l = lib { dav.cache.putJSON("lib:" + l.path, LibSnap(docs: docs, casting: castingPDFs)) }
     }
 
     func select(_ l: DavItem) async {
-        lib = l
-        docs = []; castingPDFs = []          // nech sa neukazuje obsah predošlej knižnice
+        err = ""
+        show(l)
         UserDefaults.standard.set(l.name, forKey: "lib")
-        await reload()
+        await reload(force: false)
     }
 
-    func reload() async {
+    /// Návrat do appky: obnoví na pozadí, najviac raz za minútu.
+    func wake() async {
+        if lib == nil || loading || Date().timeIntervalSince(last) < 60 { return }
+        await reload(force: false)
+    }
+
+    func reload(force: Bool = true) async {
+        if lib == nil { await loadLibs(); if let p = libs.first { show(p) } }
         guard let l = lib else { return }
         gen += 1
         let my = gen                          // pomalšia odpoveď starej knižnice nesmie prepísať novú
@@ -58,43 +99,119 @@ final class LibStore: ObservableObject {
             let items = try await dav.list(l.path)
             if my != gen { return }
             let folders = items.filter { $0.isDir && !["ARCHIVE", "CASTING", "EXPORT"].contains($0.name.uppercased()) && !$0.name.hasPrefix(".") }
-            var pdfs: [DavItem] = []
+            var pdfs = castingPDFs
             if let c = items.first(where: { $0.isDir && $0.name.uppercased() == "CASTING" }) {
-                pdfs = (try? await dav.list(c.path).filter { $0.name.lowercased().hasSuffix(".pdf") }) ?? []
+                if let p = try? await dav.list(c.path) { pdfs = p.filter { !$0.isDir && $0.name.lowercased().hasSuffix(".pdf") } }
+            } else { pdfs = [] }
+            let old = Dictionary(docs.map { ($0.folder.path, $0) }, uniquingKeysWith: { a, _ in a })
+            var out: [DocInfo] = [], todo: [DavItem] = []
+            for f in folders {
+                if !force, let o = old[f.path], !f.etag.isEmpty, o.folder.etag == f.etag { out.append(o) } else { todo.append(f) }
             }
-            var out: [DocInfo] = []
+            let first = docs.isEmpty
             let dav = self.dav
             await withTaskGroup(of: DocInfo?.self) { g in
                 var next = 0
                 func add() {
-                    guard next < folders.count else { return }
-                    let f = folders[next]; next += 1
-                    g.addTask { await LibStore.info(dav, f) }
+                    guard next < todo.count else { return }
+                    let f = todo[next]; next += 1
+                    let o = old[f.path]
+                    g.addTask { await LibStore.info(dav, f, o) }
                 }
                 for _ in 0..<4 { add() }
-                while let r = await g.next() { if let r = r { out.append(r) }; add() }
+                while let r = await g.next() {
+                    if let r = r {
+                        out.append(r)
+                        if first && my == gen { docs = sorted(out) }          // prvé načítanie: dokumenty pribúdajú postupne
+                    }
+                    add()
+                }
             }
             if my != gen { return }
             castingPDFs = pdfs
-            docs = out.sorted { $0.title.localizedCompare($1.title) == .orderedAscending }
-        } catch { err = error.localizedDescription }
+            docs = sorted(out)
+            offline = false
+            last = Date()
+            keep()
+        } catch { if my == gen { fail(error) } }
     }
 
-    static func info(_ dav: Dav, _ f: DavItem) async -> DocInfo? {
-        guard let items = try? await dav.list(f.path),
-              let file = items.first(where: { !$0.isDir && $0.name.lowercased().hasSuffix(".rundown") }) else { return nil }
-        var kind = "scen", work = false
-        if let d = try? await dav.head(file.path) {
-            var text = String(decoding: d, as: UTF8.self)
-            if regexFirst("\"kind\"\\s*:\\s*\"(\\w*)\"", in: text) == nil, let full = try? await dav.get(file.path) { text = String(decoding: full, as: UTF8.self) }
-            let k = regexFirst("\"kind\"\\s*:\\s*\"(\\w*)\"", in: text) ?? ""
-            kind = k.isEmpty ? "scen" : k
-            work = text.range(of: "\"work\"\\s*:\\s*true", options: .regularExpression) != nil
+    private func sorted(_ a: [DocInfo]) -> [DocInfo] { a.sorted { $0.title.localizedCompare($1.title) == .orderedAscending } }
+
+    /// Údaje dokumentu. Celý súbor ostane v pamäti telefónu, takže sa potom otvorí hneď. Pri výpadku siete ostane starý záznam.
+    nonisolated static func info(_ dav: Dav, _ f: DavItem, _ old: DocInfo?) async -> DocInfo? {
+        guard let items = try? await dav.list(f.path) else { return old }
+        guard let file = items.first(where: { !$0.isDir && $0.name.lowercased().hasSuffix(".rundown") }) else { return nil }
+        if let o = old, let of = o.file, of.path == file.path, !file.etag.isEmpty, of.etag == file.etag {
+            var same = DocInfo(folder: f, file: file, kind: o.kind, work: o.work)
+            same.name = o.name; same.docId = o.docId; same.link = o.link; same.days = o.days; same.scenes = o.scenes
+            same.final = o.final; same.workAt = o.workAt; same.ep = o.ep
+            return same
         }
-        return DocInfo(folder: f, file: file, kind: kind, work: work)
+        guard let d = try? await dav.get(file) else { return old ?? DocInfo(folder: f, file: file, kind: "scen", work: false) }
+        return read(folder: f, file: file, data: d)
+    }
+
+    nonisolated static func read(folder: DavItem, file: DavItem, data: Data) -> DocInfo {
+        let o = ((try? JSONSerialization.jsonObject(with: data)) as? [String: Any]) ?? [:]
+        let k = o["kind"] as? String ?? ""
+        var r = DocInfo(folder: folder, file: file, kind: k.isEmpty ? "scen" : k, work: o["work"] as? Bool ?? false)
+        r.name = (o["title"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        r.docId = o["id"] as? String ?? ""
+        r.link = (o["link"] as? [String: Any])?["id"] as? String ?? ""
+        r.final = o["final"] as? Bool ?? false
+        r.workAt = (o["workAt"] as? NSNumber)?.doubleValue ?? 0
+        let days = (o["days"] as? [[String: Any]]) ?? []
+        r.days = days.count
+        for d in days { r.scenes += ((d["blocks"] as? [[String: Any]]) ?? []).filter { ["scene", "tmz"].contains($0["type"] as? String ?? "") }.count }
+        let num = { (v: Any?) -> Int in Int("\(v ?? "")".trimmingCharacters(in: .whitespaces)) ?? 0 }
+        let s = num(o["season"]), e = num(o["episode"])
+        if s > 0 || e > 0 { r.ep = (s > 0 ? String(format: "S%02d", s) : "Sxx") + (e > 0 ? String(format: "E%02d", e) : "Exx") }
+        return r
     }
 
     func docs(_ kind: String) -> [DocInfo] { docs.filter { $0.kind == kind } }
+
+    // MARK: úpravy z prehliadača
+
+    private func patch(_ d: DocInfo, _ change: @escaping (inout [String: Any]) -> Void) async -> Bool {
+        guard let f = d.file else { return false }
+        do {
+            var o = try await DocIO.dict(dav, f.path)
+            change(&o)
+            let data = try await DocIO.save(dav, f.path, o)
+            if let i = docs.firstIndex(where: { $0.id == d.id }) {
+                var file = f; file.modified = Date(); file.etag = ""
+                var folder = d.folder; folder.etag = ""                      // pri ďalšom obnovení sa údaje overia
+                docs[i] = LibStore.read(folder: folder, file: file, data: data)
+                keep()
+            }
+            return true
+        } catch { say(error.localizedDescription); return false }
+    }
+
+    func say(_ s: String) {
+        note = s
+        Task { try? await Task.sleep(nanoseconds: 3_500_000_000); if note == s { note = "" } }
+    }
+
+    func setLink(_ d: DocInfo, to scen: DocInfo?) async {
+        if (scen?.docId ?? "") == d.link { return }
+        if let s = scen, s.docId.isEmpty { return }
+        let ok = await patch(d) { o in
+            if let s = scen { o["link"] = ["id": s.docId, "title": s.title] } else { o.removeValue(forKey: "link") }
+        }
+        if ok { say(scen.map { "„\(d.title)“ je prepojené so scenárom „\($0.title)“." } ?? "Prepojenie zrušené.") }
+    }
+
+    func toggleWork(_ d: DocInfo) async {
+        let on = !d.work
+        _ = await patch(d) { o in
+            o["work"] = on
+            o["workAt"] = on ? Int64(Date().timeIntervalSince1970 * 1000) : 0
+            if on { o["final"] = false }
+        }
+    }
 }
 
 extension Color {
