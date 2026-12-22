@@ -2,9 +2,10 @@
 (function (root) {
   'use strict';
   const DICT = {
+    "predpokladané počasie": "várható időjárás",
     "Počasie sa výrazne zmenilo – kliknite pre predpoveď po hodinách": "Az időjárás jelentősen megváltozott – kattintson az óránkénti előrejelzésért",
-    "Každých 30 minút porovná predpoveď s doterajšou. Keď sa počasie na výrobný deň výrazne zhorší (dážď, búrka, sneh, mráz, vietor), ukáže červený výkričník pri dni a pás nad dolnou lištou.": "30 percenként összeveti az előrejelzést az eddigivel. Ha egy forgatási nap időjárása jelentősen romlik (eső, zivatar, hó, fagy, szél), piros felkiáltójel jelenik meg a napnál és egy sáv az alsó sor felett.",
-    "Počasie pod nadpisom každého Bloku/Dňa v scenári": "Időjárás minden Blokk/Nap címe alatt a forgatókönyvben",
+    "Každých 15 minút porovná predpoveď s doterajšou. Keď sa počasie na výrobný deň výrazne zhorší (dážď, búrka, sneh, mráz, vietor), ukáže červený výkričník pri dni a pás nad dolnou lištou.": "15 percenként összeveti az előrejelzést az eddigivel. Ha egy forgatási nap időjárása jelentősen romlik (eső, zivatar, hó, fagy, szél), piros felkiáltójel jelenik meg a napnál és egy sáv az alsó sor felett.",
+    "Počasie v nadpise každého Bloku/Dňa v scenári": "Időjárás minden Blokk/Nap címében a forgatókönyvben",
     "Ukáže sa aj v PDF a Worde scenára. V dispozíciách sa počasie pridáva tlačidlom pri dni.": "A forgatókönyv PDF-jében és Wordjében is megjelenik. A diszpókban az időjárás a napnál lévő gombbal adható hozzá.",
     "Počasie: doplňte dátum dňa.": "Időjárás: adja meg a nap dátumát.",
     "Počasie: doplňte miesto nakrúcania alebo mapu pri scéne.": "Időjárás: adja meg a helyszínt vagy egy térképet a jelenethez.",

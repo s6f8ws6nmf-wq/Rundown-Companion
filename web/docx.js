@@ -231,8 +231,10 @@
       if (!d.blocks.length && !opts.day) continue;
       pageBreak();
       const rows = [];
-      rows.push(row([cell(W, para(run(d.label + (d.title ? ' – ' + d.title : ''), { b: true, color: 'FFFFFF', sz: 21 }), { after: 0, keepNext: true }) + (d.date ? para(run(TW(RD.fmtDate(d.date), ...DN), { b: true, color: LIGHT, sz: 18 }), { after: 0 }) : ''), { span: 2, fill: NAVY })]));
-      for (const w of root.RDPrint && root.RDPrint.weatherOf ? root.RDPrint.weatherOf(p, d) : []) { const X = root.RDWeather, k = X.risks(w, T); rows.push(row([cell(W, para(run(X.temp(w, T) + '  ', { b: true, sz: 15 }) + run(w.place + ' · ' + X.desc(w, T), { sz: 15, color: '555555' }) + (k.length ? run('  !', { b: true, color: 'B01C1C', sz: 15 }) : ''), { after: 0, keepNext: true }), { span: 2 })])); }
+      const X = root.RDWeather, wx = X && root.RDPrint && root.RDPrint.weatherOf ? X.sum(root.RDPrint.weatherOf(p, d)) : null;      // počasie v nadpise vpravo: ikona + teplota
+      const wi = wx && await prepImage('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(X.icon(wx.kind, 96).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ').replace('currentColor', '#ffffff')), 0, true);
+      const dh = para(run(d.label + (d.title ? ' – ' + d.title : ''), { b: true, color: 'FFFFFF', sz: 21 }), { after: 0, keepNext: true }) + (d.date ? para(run(TW(RD.fmtDate(d.date), ...DN), { b: true, color: LIGHT, sz: 18 }), { after: 0 }) : '');
+      rows.push(row(wx ? [cell(L, dh, { fill: NAVY }), cell(R, para((wi ? drawing(wi, 300, 300) + run(' ') : '') + run(X.temp(wx, T), { b: true, color: 'FFFFFF', sz: 21 }), { align: 'right', after: 0 }) + para(run(T('predpokladané počasie'), { color: LIGHT, sz: 13 }), { align: 'right', after: 0 }), { fill: NAVY, vAlign: 'center' })] : [cell(W, dh, { span: 2, fill: NAVY })]));
       const map = RD.crewMap(d);
       for (const b of d.blocks) {
         const info = map.get(b.id);

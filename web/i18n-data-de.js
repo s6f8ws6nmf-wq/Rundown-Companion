@@ -2,9 +2,10 @@
 (function (root) {
   'use strict';
   const DICT = {
+    "predpokladané počasie": "voraussichtliches Wetter",
     "Počasie sa výrazne zmenilo – kliknite pre predpoveď po hodinách": "Das Wetter hat sich deutlich geändert – für die stündliche Vorhersage klicken",
-    "Každých 30 minút porovná predpoveď s doterajšou. Keď sa počasie na výrobný deň výrazne zhorší (dážď, búrka, sneh, mráz, vietor), ukáže červený výkričník pri dni a pás nad dolnou lištou.": "Vergleicht die Vorhersage alle 30 Minuten mit der bisherigen. Wird das Wetter an einem Produktionstag deutlich schlechter (Regen, Gewitter, Schnee, Frost, Wind), erscheinen ein rotes Ausrufezeichen am Tag und ein Band über der unteren Leiste.",
-    "Počasie pod nadpisom každého Bloku/Dňa v scenári": "Wetter unter der Überschrift jedes Blocks/Tages im Drehbuch",
+    "Každých 15 minút porovná predpoveď s doterajšou. Keď sa počasie na výrobný deň výrazne zhorší (dážď, búrka, sneh, mráz, vietor), ukáže červený výkričník pri dni a pás nad dolnou lištou.": "Vergleicht die Vorhersage alle 15 Minuten mit der bisherigen. Wird das Wetter an einem Produktionstag deutlich schlechter (Regen, Gewitter, Schnee, Frost, Wind), erscheinen ein rotes Ausrufezeichen am Tag und ein Band über der unteren Leiste.",
+    "Počasie v nadpise každého Bloku/Dňa v scenári": "Wetter in der Überschrift jedes Blocks/Tages im Drehbuch",
     "Ukáže sa aj v PDF a Worde scenára. V dispozíciách sa počasie pridáva tlačidlom pri dni.": "Erscheint auch in PDF und Word des Drehbuchs. In Dispos wird das Wetter mit der Taste am Tag hinzugefügt.",
     "Počasie: doplňte dátum dňa.": "Wetter: Datum des Tages ergänzen.",
     "Počasie: doplňte miesto nakrúcania alebo mapu pri scéne.": "Wetter: Drehort oder Karte bei der Szene ergänzen.",

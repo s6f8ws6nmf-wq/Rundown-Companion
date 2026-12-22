@@ -2,9 +2,10 @@
 (function (root) {
   'use strict';
   const DICT = {
+    "predpokladané počasie": "przewidywana pogoda",
     "Počasie sa výrazne zmenilo – kliknite pre predpoveď po hodinách": "Pogoda znacznie się zmieniła – kliknij, aby zobaczyć prognozę godzinową",
-    "Každých 30 minút porovná predpoveď s doterajšou. Keď sa počasie na výrobný deň výrazne zhorší (dážď, búrka, sneh, mráz, vietor), ukáže červený výkričník pri dni a pás nad dolnou lištou.": "Co 30 minut porównuje prognozę z dotychczasową. Gdy pogoda w dniu produkcji znacznie się pogorszy (deszcz, burza, śnieg, mróz, wiatr), pojawi się czerwony wykrzyknik przy dniu i pasek nad dolnym paskiem.",
-    "Počasie pod nadpisom každého Bloku/Dňa v scenári": "Pogoda pod nagłówkiem każdego Bloku/Dnia w scenariuszu",
+    "Každých 15 minút porovná predpoveď s doterajšou. Keď sa počasie na výrobný deň výrazne zhorší (dážď, búrka, sneh, mráz, vietor), ukáže červený výkričník pri dni a pás nad dolnou lištou.": "Co 15 minut porównuje prognozę z dotychczasową. Gdy pogoda w dniu produkcji znacznie się pogorszy (deszcz, burza, śnieg, mróz, wiatr), pojawi się czerwony wykrzyknik przy dniu i pasek nad dolnym paskiem.",
+    "Počasie v nadpise každého Bloku/Dňa v scenári": "Pogoda w nagłówku każdego Bloku/Dnia w scenariuszu",
     "Ukáže sa aj v PDF a Worde scenára. V dispozíciách sa počasie pridáva tlačidlom pri dni.": "Pojawi się też w PDF i Wordzie scenariusza. W dyspozycjach pogodę dodaje się przyciskiem przy dniu.",
     "Počasie: doplňte dátum dňa.": "Pogoda: uzupełnij datę dnia.",
     "Počasie: doplňte miesto nakrúcania alebo mapu pri scéne.": "Pogoda: uzupełnij miejsce zdjęć lub mapę przy scenie.",

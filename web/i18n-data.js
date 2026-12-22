@@ -3,9 +3,10 @@
 (function (root) {
   'use strict';
   const DICT = {
+    "predpokladané počasie": "weather forecast",
     "Počasie sa výrazne zmenilo – kliknite pre predpoveď po hodinách": "The weather has changed significantly – click for the hourly forecast",
-    "Každých 30 minút porovná predpoveď s doterajšou. Keď sa počasie na výrobný deň výrazne zhorší (dážď, búrka, sneh, mráz, vietor), ukáže červený výkričník pri dni a pás nad dolnou lištou.": "Compares the forecast with the previous one every 30 minutes. When the weather for a production day gets significantly worse (rain, storm, snow, frost, wind), a red exclamation mark appears at the day and a band above the bottom bar.",
-    "Počasie pod nadpisom každého Bloku/Dňa v scenári": "Weather under the heading of every Block/Day in the rundown",
+    "Každých 15 minút porovná predpoveď s doterajšou. Keď sa počasie na výrobný deň výrazne zhorší (dážď, búrka, sneh, mráz, vietor), ukáže červený výkričník pri dni a pás nad dolnou lištou.": "Compares the forecast with the previous one every 15 minutes. When the weather for a production day gets significantly worse (rain, storm, snow, frost, wind), a red exclamation mark appears at the day and a band above the bottom bar.",
+    "Počasie v nadpise každého Bloku/Dňa v scenári": "Weather in the heading of every Block/Day in the rundown",
     "Ukáže sa aj v PDF a Worde scenára. V dispozíciách sa počasie pridáva tlačidlom pri dni.": "Also shown in the rundown's PDF and Word. In call sheets the weather is added with the button at the day.",
     "Počasie: doplňte dátum dňa.": "Weather: add the date of the day.",
     "Počasie: doplňte miesto nakrúcania alebo mapu pri scéne.": "Weather: add the filming location or a map to a scene.",

@@ -85,7 +85,7 @@
   .dh,.colh,.bar,.band{break-after:avoid}
   .day td{border:1px solid #cfd3da}
   .dh td{background:#3B4D6B;color:#fff;padding:3px 6px}
-  .dh .l{font-size:11pt;font-weight:bold}
+  .dh .l{font-size:11pt;font-weight:bold} .dh td{position:relative} .dh .wxd{position:absolute;right:6px;top:1px;font-size:11pt} .dh.wx .l{padding-right:42mm}
   .dh .d{font-size:8.4pt;color:#C9D3E3;font-weight:bold}
   tr{break-inside:avoid}
   tr.brk{break-inside:auto}      /* dlhá scéna sa smie rozdeliť, inak by pod predošlou ostalo prázdne miesto */
@@ -337,9 +337,8 @@
 
   function day(d, opts) {
     const N = opts.logs ? 3 : 2;
-    const map = RD.crewMap(d);
-    let h = `<div class="day"><table${opts.logs ? ' class="t3"><colgroup><col style="width:43%"><col style="width:25%"><col style="width:32%"></colgroup' : ''}><tr class="dh"><td colspan="${N}"><div class="l"><a class="rdm" href="https://rd.day/?l=${encodeURIComponent(d.label + (d.title ? ' ' + d.title : ''))}">&#8203;</a>${esc(d.label)}${d.title ? ' – ' + esc(d.title) : ''}</div>${d.date ? `<div class="d">${esc(dateL(d.date))}</div>` : ''}</td></tr>`;
-    for (const w of weatherOf(opts.p, d)) h += `<tr><td colspan="${N}" style="padding:3px 6px;font-size:7.8pt;text-align:left;break-after:avoid">${root.RDWeather.line(w, T)}</td></tr>`;
+    const map = RD.crewMap(d), wxs = weatherOf(opts.p, d);
+    let h = `<div class="day"><table${opts.logs ? ' class="t3"><colgroup><col style="width:43%"><col style="width:25%"><col style="width:32%"></colgroup' : ''}><tr class="dh${wxs.length ? ' wx' : ''}"><td colspan="${N}">${wxs.length ? `<div class="wxd">${root.RDWeather.badge(wxs, T, 17)}</div>` : ''}<div class="l"><a class="rdm" href="https://rd.day/?l=${encodeURIComponent(d.label + (d.title ? ' ' + d.title : ''))}">&#8203;</a>${esc(d.label)}${d.title ? ' – ' + esc(d.title) : ''}</div>${d.date ? `<div class="d">${esc(dateL(d.date))}</div>` : ''}</td></tr>`;
     if (opts.logs) h += `<tr class="colh"><td>${esc(T('SCÉNA'))}</td><td>${esc(T('PRODUKCIA'))}</td><td>${esc(T('LOG Z VÝROBY'))}</td></tr>`;
     for (const b of d.blocks) h += block(b, map.get(b.id), opts);
     return h + '</table></div>';
@@ -390,7 +389,7 @@
   }
   // dizajn PDF scenára (Nastavenia › Scenár): modern = farebná tabuľka, standard = čistý biely rozvrh s časom vľavo, classic = klasický filmový scenár
   const DESIGNS = ['classic', 'standard', 'modern'];
-  let weather = () => []; const setWeather = (fn) => { weather = fn; };      // (scenár, deň) → predpoveď pod nadpis dňa
+  let weather = () => []; const setWeather = (fn) => { weather = fn; };      // (scenár, deň) → predpoveď do nadpisu dňa
   const weatherOf = (p, d) => { try { return weather(p, d) || []; } catch (_) { return []; } };
   let design = 'modern'; const setDesign = (d) => { design = DESIGNS.includes(d) ? d : 'modern'; };
   const DCSS = { modern: '',
@@ -421,7 +420,7 @@
   h2.bar,h2.sec{background:none;color:#000;border:0;font-size:10.5pt;text-align:center;text-decoration:underline;margin:5mm 0 3mm;padding:0}
   .ppl:has(+.pdesc){display:none} .ppl tr{display:block} .ppl td{display:block;border:0;text-align:left} .ppl td:empty,.ppl .ph{display:none} .ppl .nm{background:none;color:#000;font-size:10pt} .ppl .nm small{display:inline;color:#000;font-size:9.5pt} .ppl .nm small:not(:empty):before{content:" – "}
   .r,.blk .goal,a,a.vlink{color:#000}
-  .dh{text-align:center;margin-bottom:5mm} .dh td{text-align:center !important} .dh .l{font-size:13pt;text-decoration:underline;text-transform:uppercase} .dh .d{color:#000;font-weight:normal;font-size:9.5pt}
+  .dh{text-align:center;margin-bottom:5mm} .dh td{text-align:center !important} .dh .l{font-size:13pt;text-decoration:underline;text-transform:uppercase} .dh .d{color:#000;font-weight:normal;font-size:9.5pt} .dh.wx .l{padding:0 42mm}
   .day tr.blk{margin-bottom:5mm;break-inside:auto} .blk .L,.blk .R,.blk .G{font-size:10pt;line-height:1.2;orphans:2;widows:2}
   .blk .T{font-size:10.5pt;margin-bottom:2mm;color:#000;text-decoration:underline;text-underline-offset:2px} .blk .T .tm{color:#000} .blk .T .no{display:inline-block;margin-left:-11mm;width:11mm;text-decoration:none}
   .tmzb,.tmzb.noteb,.tmzb.slateb,.tmzb.cutb{background:none !important;color:#000;padding:0;font-size:10pt} .tmzb:after{content:":"} .crewt{border:0;background:none !important;font-size:9pt} .crewt:before{content:"("} .crewt:after{content:")"}

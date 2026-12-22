@@ -16,7 +16,7 @@
   const opts = { src: '', unit: 'C' };
   const setOpts = (o) => { opts.src = SOURCES.some((s) => s[0] === (o || {}).src) ? o.src : ''; opts.unit = o && o.unit === 'F' ? 'F' : 'C'; };
   const srcName = () => 'Open-Meteo' + (opts.src ? ' · ' + SOURCES.find((s) => s[0] === opts.src)[1] : '');
-  const LABELS = ['až', 'Počasie', 'zrážky', 'sneh', 'nárazy vetra', 'východ slnka', 'západ slnka', 'mráz', 'pravdepodobnosť', 'možný dážď', 'horúčava', ...Object.values(NAME)];
+  const LABELS = ['predpokladané počasie', 'až', 'Počasie', 'zrážky', 'sneh', 'nárazy vetra', 'východ slnka', 'západ slnka', 'mráz', 'pravdepodobnosť', 'možný dážď', 'horúčava', ...Object.values(NAME)];
   const min = (t) => { const m = /^(\d{1,2})[:.](\d{2})$/.exec(String(t || '').trim()); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
 
   // miesta dňa: mapy pri scénach, ciele odchodov v dispozíciách, miesto nakrúcania; bez nich pole MIESTO v hlavičke
@@ -55,7 +55,7 @@
     lat = Math.round(lat * 100) / 100; lon = Math.round(lon * 100) / 100;
     const load = async (model) => {
       const ck = [lat, lon, date, model].join('|'); let c = cache.get(ck);
-      if (!c || Date.now() - c.at > 1500000) {
+      if (!c || Date.now() - c.at > 840000) {
         const r = await root.Host.http({ url: `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&hourly=temperature_2m,precipitation,precipitation_probability,snowfall,weather_code,wind_gusts_10m&daily=sunrise,sunset&timezone=auto&start_date=${date}&end_date=${date}${model ? '&models=' + model : ''}`, headers: { Accept: 'application/json' } });
         let o = null; try { o = JSON.parse(r.text); } catch (_) {}
         if (r.status !== 200 || !o || !o.hourly || !Array.isArray(o.hourly.time)) throw new Error('Predpoveď počasia sa nepodarilo načítať' + (r.status ? ` (${r.status})` : '') + '.');
@@ -169,5 +169,8 @@
   const html = (w, T, o) => { o = o || {}; const k = risks(w, T), px = o.px || 20; return `<div style="display:flex;align-items:center;gap:${Math.round(px * .5)}px"><span style="flex:none;line-height:0;color:${k.length ? '#D9822B' : '#2F80ED'}">${icon(w.kind, Math.round(px * 1.6))}</span><span style="flex:none;font-size:${px}px;font-weight:800;line-height:1.1;white-space:nowrap">${esc(temp(w, T))}</span><span style="min-width:0">${o.place ? `<b>${esc(o.place)}</b><br>` : ''}${esc(desc(w, T))}${k.length ? `<br><b style="color:${o.bad || '#B01C1C'}">! ${esc(k.join('; '))}</b>` : ''}</span></div>`; };
   // PDF: stredná veľkosť – farebná ikona, teplota o stupeň väčšia než text; pri nepriazni je stav červený (veľké bralo fokus, malé zaniklo)
   const line = (w, T) => { const p = desc(w, T).split(' · '), bad = risks(w).length > 0; return `<div style="display:flex;align-items:center;gap:7px;line-height:1.3;color:#111;padding:1px 0"><span style="flex:none;line-height:0;color:${bad ? '#D9822B' : '#2F80ED'}">${icon(w.kind, 19)}</span><b style="flex:none;font-size:1.35em;white-space:nowrap">${esc(temp(w, T))}</b><span style="min-width:0">${w.place ? `<b>${esc(w.place)}</b> · ` : ''}<b${bad ? ' style="color:#B01C1C"' : ''}>${bad ? '! ' : ''}${esc(p[0])}</b>${p.length > 1 ? ' · ' + esc(p.slice(1).join(' · ')) : ''}</span></div>`; };
-  root.RDWeather = { line, SOURCES, opts, setOpts, srcName, deg, U, temp, desc, html, riskList, worse, hitsOf, sigOf, scan, LABELS, short, DAYS, state, addDays, day, check, text, risks, icon, placesOf, windowOf, NAME };
+  // nadpis Bloku/Dňa v scenári: iba ikona + teplota; viac miest = rozsah všetkých, ikona najhoršieho
+  const sum = (its) => { if (!its.length) return null; const w = its.find((i) => risks(i).length) || its[0]; return Object.assign({}, w, { tmin: Math.min(...its.map((i) => i.tmin)), tmax: Math.max(...its.map((i) => i.tmax)) }); };
+  const badge = (its, T, px) => { const w = sum(its); return w ? `<span style="display:inline-block;text-align:right;white-space:nowrap;line-height:1.1"><span style="display:inline-flex;align-items:center;gap:.35em">${icon(w.kind, px)}<b>${esc(temp(w, T))}</b></span><span style="display:block;font-size:.58em;font-weight:normal;opacity:.75;margin-top:1px">${esc(T ? T('predpokladané počasie') : 'predpokladané počasie')}</span></span>` : ''; };
+  root.RDWeather = { sum, badge, fresh: () => cache.clear(), line, SOURCES, opts, setOpts, srcName, deg, U, temp, desc, html, riskList, worse, hitsOf, sigOf, scan, LABELS, short, DAYS, state, addDays, day, check, text, risks, icon, placesOf, windowOf, NAME };
 })(typeof self !== 'undefined' ? self : this);

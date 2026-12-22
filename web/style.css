@@ -1572,3 +1572,6 @@ body.wxb #wrap{bottom:58px}
 .card>label.fl{display:block;font-weight:600;font-size:13px;margin:14px 0 5px}
 .person.tm{border-color:var(--tc);box-shadow:inset 0 4px 0 var(--tc)}.lpc.tm{border-color:var(--tc);border-left:4px solid var(--tc)}.tmn{display:block;font-weight:700;font-size:10.5px;letter-spacing:.3px}
 .proj-card.conf{border-color:#E0A030!important;background:color-mix(in srgb,#E0A030 12%,var(--surface))!important}
+.wxday:empty{display:none}.dayhead .wxbt{display:inline-flex;align-items:center;gap:6px;font-size:17px;padding:4px 10px;color:#2F80ED;white-space:nowrap}.dayhead .wxbt b{color:var(--ink)}.dayhead .wxbt.bad{color:#D9822B}.dayhead .wxbt.off{color:var(--mut);opacity:.6;font-size:13px}
+@media (max-width:760px){.dayhead .wxday{order:3}}
+.dayhead .wxbt span span:last-child{color:var(--mut)}.dayhead .wxbt span span:first-child{color:inherit}
