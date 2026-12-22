@@ -11,7 +11,7 @@ private struct GData: Decodable { let title: String; let pages: [[GMonth]]; let 
 enum PlanExport {
     /// PDF; `logos` = výroba → logá jej knižníc
     static func pdf(_ text: String, standard: Bool, logos: (String) -> [UIImage]) -> Data? {
-        guard let j = RDJS.shared.call("rdPlanGrid", [text, UserDefaults.standard.integer(forKey: "planYear")]), let g = try? JSONDecoder().decode(GData.self, from: Data(j.utf8)), !g.pages.isEmpty else { return nil }
+        guard let j = RDJS.shared.call("rdPlanGrid", [text, String(UserDefaults.standard.integer(forKey: "planYear"))]), let g = try? JSONDecoder().decode(GData.self, from: Data(j.utf8)), !g.pages.isEmpty else { return nil }
         let page = CGRect(x: 0, y: 0, width: 841.89, height: 595.28)
         return UIGraphicsPDFRenderer(bounds: page).pdfData { c in
             for ms in g.pages {
@@ -143,7 +143,7 @@ enum PlanExport {
         }
     }
 
-    static func xlsx(_ text: String, standard: Bool) -> Data? { RDJS.shared.call("rdPlanXlsx", [text, standard ? "standard" : "modern", UserDefaults.standard.integer(forKey: "planYear")]).flatMap { Data(base64Encoded: $0) } }
+    static func xlsx(_ text: String, standard: Bool) -> Data? { RDJS.shared.call("rdPlanXlsx", [text, standard ? "standard" : "modern", String(UserDefaults.standard.integer(forKey: "planYear"))]).flatMap { Data(base64Encoded: $0) } }
 
     /// Dočasný súbor na zdieľanie (HARMONOGRAM <názov> <RRRRMMDD>).
     static func file(_ d: Data, _ title: String, _ ext: String) -> URL? {
