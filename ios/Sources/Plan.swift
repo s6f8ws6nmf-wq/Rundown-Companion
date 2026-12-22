@@ -274,26 +274,58 @@ private struct WeekScroll<W: View>: View {
     withAnimation(.linear(duration: 0.25)) { p.scrollTo("d\(n + 4)"); p.scrollTo("d\(n - 2)") }
 }
 
-/// Mesiace vedľa seba (potiahnutie doľava / doprava), každý ako jeden súvislý stĺpec dní s modrou hlavičkou. Obsah majú iba susedné strany.
+private struct MonthLeft: PreferenceKey {
+    static var defaultValue: [Int: CGFloat] = [:]
+    static func reduce(value: inout [Int: CGFloat], nextValue: () -> [Int: CGFloat]) { value.merge(nextValue()) { _, b in b } }
+}
+
+/// Mesiace vedľa seba ako jedna široká stránka: ide presne za prstom, so zotrvačnosťou, bez preskakovania po stranách.
+/// Každý mesiac je súvislý stĺpec dní s modrou hlavičkou. `index` = mesiac, ktorý zaberá väčšinu obrazovky.
 private struct MonthPager<H: View, W: View>: View {
     let range: ClosedRange<Int>
     @Binding var index: Int
-    let anchor: Int                                 // zvolený deň – jeho týždeň sa posunie na vrch
+    let anchor: Int                                 // zvolený deň – jeho týždeň je po otvorení hore
+    let jump: Int                                   // „Dnes“: posunúť aj zvislo
     let hover: Int?
     @ViewBuilder let head: (Int) -> H               // mesiac – hlavička ostáva hore aj pri posúvaní
     @ViewBuilder let days: (Int) -> W               // mesiac
+    @State private var shown: Int?
+    @State private var ready = false
 
     var body: some View {
-        TabView(selection: $index) {
-            ForEach(Array(range), id: \.self) { i in
-                Group { if abs(i - index) <= 1 { page(i) } else { Color.clear } }.tag(i)
+        GeometryReader { g in
+            ScrollViewReader { p in
+                ScrollView(.horizontal, showsIndicators: false) {
+                    LazyHStack(alignment: .top, spacing: 8) {
+                        ForEach(Array(range), id: \.self) { i in
+                            column(i).frame(width: max(g.size.width - 16, 0), height: g.size.height)
+                                .background(GeometryReader { q in Color.clear.preference(key: MonthLeft.self, value: [i: q.frame(in: .named("rdmonths")).minX]) })
+                                .id(i)
+                        }
+                    }
+                    .padding(.horizontal, 8)
+                }
+                .coordinateSpace(name: "rdmonths")
+                .onPreferenceChange(MonthLeft.self) { t in
+                    guard ready, let i = t.filter({ $0.value <= g.size.width / 2 }).max(by: { $0.value < $1.value })?.key, i != shown else { return }
+                    shown = i
+                    if index != i { index = i }
+                }
+                .onAppear {
+                    shown = index
+                    DispatchQueue.main.async {
+                        p.scrollTo(index, anchor: .center)
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { p.scrollTo(index, anchor: .center); ready = true }
+                    }
+                }
+                .onChange(of: index) { i in if i != shown { shown = i; withAnimation { p.scrollTo(i, anchor: .center) } } }
+                .onChange(of: jump) { _ in shown = index; withAnimation { p.scrollTo(index, anchor: .center) } }
             }
         }
-        .tabViewStyle(.page(indexDisplayMode: .never))
         .ignoresSafeArea(edges: .bottom)
     }
 
-    private func page(_ i: Int) -> some View {
+    private func column(_ i: Int) -> some View {
         VStack(spacing: 0) {
             head(i)
             ScrollViewReader { p in
@@ -303,12 +335,12 @@ private struct MonthPager<H: View, W: View>: View {
                         .clipShape(BottomRound())
                         .padding(.bottom, 110)      // miesto pre plávajúcu dolnú lištu
                 }
-                .onAppear { if i == index { DispatchQueue.main.async { go(p, i, false) } } }
-                .onChange(of: anchor) { _ in if i == index { go(p, i, true) } }
+                .onAppear { DispatchQueue.main.async { go(p, i, false) } }
+                .onChange(of: jump) { _ in go(p, i, true) }
                 .onChange(of: hover) { n in if i == index { edge(p, n) } }
             }
         }
-        .padding(.horizontal, 8).padding(.top, 8)
+        .padding(.top, 8)
     }
 
     private func go(_ p: ScrollViewProxy, _ i: Int, _ smooth: Bool) {
@@ -337,6 +369,7 @@ struct PlanBody: View {
     @State private var logos: [String: UIImage] = [:]
     @State private var mode = UserDefaults.standard.integer(forKey: "planView")      // predvolené z Nastavení; 0 mesiac, 1 týždeň, 2 rok, 3 výroby, 4 deň
     @State private var anchor = Cal.today       // deň, ktorý určuje zobrazený mesiac / týždeň / rok
+    @State private var jump = 0              // ťuknutia na „Dnes“
     @State private var panel: Panel? = nil
     @State private var hover: Int? = nil        // deň, nad ktorým sa drží presúvaná výroba
     @State private var turn: Task<Void, Never>? = nil
@@ -375,7 +408,7 @@ struct PlanBody: View {
     private var cards: Bool { mode == 0 && planMonth != "grid" }
     private func step(_ d: Int) {
         let i = min(max(idx(anchor, mode) + d, range(mode).lowerBound), range(mode).upperBound)
-        if cards { withAnimation { index(mode).wrappedValue = i } } else { index(mode).wrappedValue = i }
+        index(mode).wrappedValue = i
     }
 
     var body: some View {
@@ -396,7 +429,7 @@ struct PlanBody: View {
                         .onTapGesture { panel = .form(nil, mode == 4 ? anchor : Cal.today) }
                         .draggable("rdplan-new") { Text("Nová výroba").font(.footnote.bold()).padding(8).background(blue).foregroundColor(.white) }
                         .accessibilityLabel("Nová výroba").accessibilityAddTraits(.isButton)
-                    Button("Dnes") { anchor = Cal.today }.font(.subheadline.weight(.semibold))
+                    Button("Dnes") { anchor = Cal.today; jump += 1 }.font(.subheadline.weight(.semibold))
                 }
                 .tint(blue)
                 .padding(.horizontal, 10).padding(.vertical, 4)
@@ -407,7 +440,7 @@ struct PlanBody: View {
                 case 2: PagedScroll(range: range(2), index: index(2)) { i, h in year(i, h) }
                 default:
                     if cards {
-                        MonthPager(range: range(0), index: index(0), anchor: anchor, hover: hover, head: monthHead, days: monthDays)
+                        MonthPager(range: range(0), index: index(0), anchor: anchor, jump: jump, hover: hover, head: monthHead, days: monthDays)
                     } else {
                         PagedScroll(range: range(0), index: index(0)) { i, h in month(i / 12, i % 12 + 1, h) }
                             .simultaneousGesture(DragGesture(minimumDistance: 30).onEnded { g in      // aj v mriežke: do strán = iný mesiac
