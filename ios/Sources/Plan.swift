@@ -267,7 +267,7 @@ struct PlanBody: View {
         }
         .sheet(isPresented: Binding(get: { picked != nil }, set: { if !$0 { picked = nil } })) {
             NavigationStack {
-                List { if let d = picked { dayRow(d) } }
+                GlassList { if let d = picked { dayRow(d) } }
                     .navigationTitle(picked.map { prettyDate($0) } ?? "")
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Hotovo") { picked = nil } } }
@@ -327,7 +327,8 @@ struct PlanBody: View {
                 Spacer(minLength: 0)
             }
             .padding(2).frame(maxWidth: .infinity).frame(height: h)
-            .background(!hol.isEmpty ? red.opacity(0.12) : Color.gray.opacity(weekend ? 0.14 : 0.05)).cornerRadius(6)
+            .background(!hol.isEmpty ? red.opacity(0.14) : (weekend ? GlassLook.paneLow : GlassLook.pane)).cornerRadius(8)
+            .overlay(RoundedRectangle(cornerRadius: 8).stroke(now ? LinearGradient(colors: [blue, blue], startPoint: .top, endPoint: .bottom) : GlassLook.edge, lineWidth: now ? 1.5 : 0.5))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -356,8 +357,8 @@ struct PlanBody: View {
                         Spacer(minLength: 0)
                     }
                     .padding(4).frame(maxWidth: .infinity, alignment: .topLeading).frame(height: rh, alignment: .topLeading)
-                    .background(!hol.isEmpty ? red.opacity(0.1) : Color.gray.opacity(i > 4 ? 0.14 : 0.05)).cornerRadius(8)
-                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(now ? blue : .clear, lineWidth: 1.5))
+                    .background(!hol.isEmpty ? red.opacity(0.12) : (i > 4 ? GlassLook.paneLow : GlassLook.pane)).cornerRadius(12)
+                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(now ? LinearGradient(colors: [blue, blue], startPoint: .top, endPoint: .bottom) : GlassLook.edge, lineWidth: now ? 1.5 : 0.5))
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -389,7 +390,7 @@ struct PlanBody: View {
     }
 
     private func mini(_ y: Int, _ m: Int, _ h: CGFloat) -> some View {
-        let start = Cal.num(y, m, 1), lead = Cal.wd(start), n = Cal.daysIn(y, m), ch = max(8, (h - 22) / 6 - 1)
+        let start = Cal.num(y, m, 1), lead = Cal.wd(start), n = Cal.daysIn(y, m), ch = max(7, (h - 34) / 6 - 1)
         return Button { anchor = start; mode = 0 } label: {
             VStack(alignment: .leading, spacing: 1) {
                 Text(monthNames[m - 1]).font(.caption.bold()).lineLimit(1).frame(height: 16)
@@ -402,6 +403,7 @@ struct PlanBody: View {
                     }
                 }
             }
+            .padding(6).background(RoundedRectangle(cornerRadius: 12).fill(GlassLook.pane)).overlay(RoundedRectangle(cornerRadius: 12).stroke(GlassLook.edge, lineWidth: 0.5))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -446,7 +448,7 @@ struct PlanBody: View {
     }
 
     var prods: some View {
-        List {
+        GlassList {
             ForEach(plan.prods) { q in
                 let mine = plan.entries.filter { $0.prod == q.id }.map { $0.date }.sorted()
                 VStack(alignment: .leading, spacing: 8) {

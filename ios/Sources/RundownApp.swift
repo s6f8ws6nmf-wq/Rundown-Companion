@@ -3,6 +3,7 @@ import SwiftUI
 @main
 struct RundownApp: App {
     @StateObject private var store = Store()
+    init() { GlassLook.bars() }
     var body: some Scene {
         WindowGroup {
             Group {

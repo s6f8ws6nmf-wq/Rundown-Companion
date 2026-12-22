@@ -24,7 +24,7 @@ struct ScenarioHub: View {
     let dav: Dav
     let doc: DocInfo
     var body: some View {
-        List {
+        GlassList {
             Section("Scenár") {
                 NavigationLink { ScenarioLoader(dav: dav, doc: doc) } label: { Label("Čítať scenár", systemImage: "film") }
             }
@@ -66,7 +66,7 @@ struct ConceptEditor: View {
             if !err.isEmpty { Text(err).foregroundColor(.red).padding() }
             else if !loaded { ProgressView("Načítavam…") }
             else {
-                List {
+                GlassList {
                     ForEach($secs) { $s in
                         Section {
                             if s.kind.isEmpty {
@@ -174,7 +174,7 @@ struct AIGenView: View {
     private struct Prep { let prompt: String; let proj: String; let file: String }
 
     var body: some View {
-        List {
+        GlassList {
             Section(header: Text("Claude"), footer: Text("Kľúč je uložený iba v Kľúčenke tohto iPhonu a odosiela sa len do Anthropic.")) {
                 if hasKey {
                     Picker("Model", selection: $model) { ForEach(ClaudeAI.models) { m in Text(m.name).tag(m.id) } }

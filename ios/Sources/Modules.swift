@@ -35,8 +35,7 @@ struct LibBanner: View {
                 if lib.loading { ProgressView() } else { Image(systemName: "chevron.up.chevron.down").font(.footnote).foregroundColor(.secondary) }
             }
             .padding(.horizontal, 14).padding(.vertical, 10)
-            .background(RoundedRectangle(cornerRadius: 12).fill(Color.rdSurface))
-            .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.rdLine))
+            .glass(16)
         }
     }
 }
@@ -77,6 +76,7 @@ struct PlanTab: View {
                 if let d = cur { PlanView(dav: lib.dav, doc: d).id(d.id + (d.file?.etag ?? "")) }
                 else { ScrollView { VStack(spacing: 14) { LibBanner(lib: lib); Empty(text: "V tejto knižnici nie je kalendár.") }.padding(14) }.refreshable { await lib.reload() } }
             }
+            .glassScreen()
             .navigationTitle(cur?.title ?? "Kalendár")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -107,7 +107,7 @@ struct SettingsView: View {
     @State private var size = 0
     var body: some View {
         NavigationStack {
-            List {
+            GlassList {
                 Section("Knižnica") {
                     ForEach(lib.libs) { l in
                         Button { Task { await lib.select(l) } } label: {

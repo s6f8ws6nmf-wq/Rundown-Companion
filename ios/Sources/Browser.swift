@@ -9,8 +9,6 @@ extension Color {
             return UIColor(red: CGFloat((v >> 16) & 255) / 255, green: CGFloat((v >> 8) & 255) / 255, blue: CGFloat(v & 255) / 255, alpha: 1)
         })
     }
-    static let rdBg = rd(0xF5F6F8, 0x0B0D12)
-    static let rdSurface = rd(0xFFFFFF, 0x151821)
     static let rdLine = rd(0xE5E7EB, 0x262B36)
     static let rdInk = rd(0x0F172A, 0xF1F5F9)
     static let rdMut = rd(0x64748B, 0x94A3B8)
@@ -141,10 +139,10 @@ struct DocCard: View {
         .padding(.leading, !shape.vertical && shape.start == .joint ? 12 : 0)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(ZStack {
-            shape.fill(Color.rdSurface)
+            shape.fill(.regularMaterial)
             if doc.work { shape.fill(LinearGradient(colors: [kc.opacity(0.18), kc.opacity(0.03)], startPoint: .topLeading, endPoint: .bottomTrailing)) }
         })
-        .overlay(shape.stroke(doc.work ? kc : Color.rdLine, lineWidth: 1))
+        .overlay(shape.stroke(doc.work ? LinearGradient(colors: [kc, kc.opacity(0.55)], startPoint: .top, endPoint: .bottom) : GlassLook.edge, lineWidth: 1))
         .contentShape(shape)
         .onTapGesture { open(.doc(doc)) }
         .accessibilityElement(children: .contain)
@@ -160,7 +158,7 @@ struct DocCard: View {
     }
     private func icon(_ n: String, _ c: Color) -> some View {
         Image(systemName: n).font(.system(size: 14, weight: .semibold)).foregroundColor(c).frame(width: 34, height: 28)
-            .background(RoundedRectangle(cornerRadius: 7).stroke(Color.rdLine)).contentShape(Rectangle())
+            .background(RoundedRectangle(cornerRadius: 8).fill(GlassLook.pane)).overlay(RoundedRectangle(cornerRadius: 8).stroke(GlassLook.edge)).contentShape(Rectangle())
     }
 }
 
@@ -271,7 +269,7 @@ struct BrowserTab: View {
                     }
                     .padding(.horizontal, 12).padding(.vertical, 10)
                 }
-                .background(Color.rdBg)
+                .background(GlassBackdrop())
                 .refreshable { await lib.reload() }
             }
             .navigationTitle("Knižnica")
@@ -281,7 +279,7 @@ struct BrowserTab: View {
                 ToolbarItem(placement: .navigationBarLeading) { Button { newOpen = true } label: { Image(systemName: "plus") } }
                 ToolbarItem(placement: .navigationBarTrailing) { Button { settings = true } label: { Image(systemName: "slider.horizontal.3") } }
             }
-            .navigationDestination(for: Route.self) { r in dest(r) }
+            .navigationDestination(for: Route.self) { r in dest(r).glassScreen() }
             .sheet(isPresented: $settings) { SettingsView() }
             .sheet(item: $linkDoc) { d in
                 NavigationStack { LinkView(doc: d).toolbar { ToolbarItem(placement: .confirmationAction) { Button("Hotovo") { linkDoc = nil } } } }
@@ -294,8 +292,8 @@ struct BrowserTab: View {
         }
         .overlay(alignment: .bottom) {
             if !lib.note.isEmpty {
-                Text(lib.note).font(.footnote.weight(.semibold)).foregroundColor(.white).multilineTextAlignment(.center)
-                    .padding(.horizontal, 16).padding(.vertical, 10).background(Capsule().fill(Color.black.opacity(0.82))).padding(.horizontal, 20).padding(.bottom, 14)
+                Text(lib.note).font(.footnote.weight(.semibold)).foregroundColor(.rdInk).multilineTextAlignment(.center)
+                    .padding(.horizontal, 16).padding(.vertical, 10).glass(Capsule()).padding(.horizontal, 20).padding(.bottom, 14)
             }
         }
     }
@@ -313,8 +311,7 @@ struct BrowserTab: View {
                             Text("\(n)").font(.caption2.weight(.bold)).foregroundColor(.rdMut)
                         }
                         .padding(.horizontal, 12).frame(height: 34)
-                        .background(RoundedRectangle(cornerRadius: 10).fill(on ? (k == "all" ? Color.rdAcc : Kind.color(k)).opacity(0.14) : Color.rdSurface))
-                        .overlay(RoundedRectangle(cornerRadius: 10).stroke(on ? (k == "all" ? Color.rdAcc : Kind.color(k)) : Color.rdLine))
+                        .glass(Capsule(), tint: on ? (k == "all" ? Color.rdAcc : Kind.color(k)).opacity(0.18) : .clear, line: on ? (k == "all" ? Color.rdAcc : Kind.color(k)) : nil)
                     }
                     .buttonStyle(.plain)
                 }
@@ -364,8 +361,7 @@ struct BrowserTab: View {
                         Spacer(minLength: 0)
                     }
                     .padding(.horizontal, 14).padding(.vertical, 11)
-                    .background(RoundedRectangle(cornerRadius: 12).fill(Color.rdSurface))
-                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.rdLine))
+                    .glass(14)
                 }
                 .buttonStyle(.plain)
             }
@@ -431,7 +427,7 @@ struct LinkView: View {
     private var now: DocInfo { lib.docs.first { $0.id == doc.id } ?? doc }
 
     var body: some View {
-        List {
+        GlassList {
             if doc.kind == "scen" {
                 section("Prezentácie", "pres")
                 section("Dispozície", "dispo")

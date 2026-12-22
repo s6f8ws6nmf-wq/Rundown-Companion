@@ -44,8 +44,9 @@ struct PairView: View {
                         }.padding(.top, 8)
                     }
                 }
-                .padding(24)
+                .padding(24).glass(24).padding(16)
             }
+            .background(GlassBackdrop())
             .navigationTitle("Spárovanie")
             .navigationBarTitleDisplayMode(.inline)
         }

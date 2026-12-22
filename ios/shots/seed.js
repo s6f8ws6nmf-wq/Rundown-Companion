@@ -1,0 +1,17 @@
+// Skúšobná knižnica pre snímky obrazovky v simulátore (vymyslené údaje): node seed.js <priečinok>
+const fs = require('fs'), path = require('path'), RD = require('../../web/model.js');
+const L = path.join(process.argv[2], 'RUNDOWN APPS', '01 LIBRARY', 'UKÁŽKA');
+const iso = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
+const put = (n, o) => { const s = RD.normalize(Object.assign({ show: 'UKÁŽKA' }, o)); fs.mkdirSync(path.join(L, n), { recursive: true }); fs.writeFileSync(path.join(L, n, n + '.rundown'), RD.serialize(s)); };
+const sc = (id, time, title, text) => ({ id, type: 'scene', time, title, text, note: 'Produkčná poznámka k scéne.' });
+const days = [{ id: 'd1', label: 'DEŇ 1', title: 'DIAGNÓZA', date: iso(2), blocks: [sc('b1', '8:00', 'PRÍCHOD', 'Moderátor prichádza do podniku.'), sc('b2', '10:00', 'OCHUTNÁVKA', 'Kuchár prinesie tri jedlá.')] },
+  { id: 'd2', label: 'DEŇ 2', title: 'ZMENA', date: iso(3), blocks: [sc('b3', '9:00', 'PORADA', 'Rozhovor s majiteľom.')] }];
+put('Penzión Vzor', { id: 's1', kind: 'scen', title: 'Penzión Vzor', work: true, workAt: Date.now(), days });
+put('Penzión Vzor – prezentácia', { id: 'p1', kind: 'pres', title: 'Penzión Vzor', link: { id: 's1', title: 'Penzión Vzor' } });
+put('Penzión Vzor – dispozícia', { id: 'x1', kind: 'dispo', title: 'Penzión Vzor', link: { id: 's1', title: 'Penzión Vzor' }, days });
+put('Reštaurácia Príklad', { id: 's2', kind: 'scen', title: 'Reštaurácia Príklad', days });
+const P = [['a', 'Penzión Vzor', '#5B5BD6', 0], ['b', 'Reštaurácia Príklad', '#E0793F', 6], ['c', 'Hotel Skúška', '#12A9A0', 12]], e = [];
+for (const [id, , , s] of P) for (let i = 0; i < 4; i++) e.push([iso(s - 8 + i), id, i ? 'D' + i : 'D0']);
+const f = path.join(L, 'Kalendár'); fs.mkdirSync(f, { recursive: true });
+fs.writeFileSync(path.join(f, 'Kalendár.rundown'), JSON.stringify({ format: 'rundown-companion', version: 1, id: 'k1', kind: 'plan', title: 'Kalendár', show: 'UKÁŽKA',
+  plan: { teams: [], prods: P.map(([id, name, color]) => ({ id, name, code: name[0], color, start: iso(0), days: 4 })), marks: [], cache: { e, hd: { [iso(3)]: 'Sviatok' } } } }));

@@ -27,6 +27,7 @@ struct PDFKitView: UIViewRepresentable {
     func makeUIView(context: Context) -> PDFView {
         let v = PDFView()
         v.autoScales = true
+        v.backgroundColor = .clear          // okolo strán presvitá sklenený podklad
         v.displayMode = .singlePageContinuous
         v.displayDirection = .vertical
         v.document = PDFDocument(data: data)

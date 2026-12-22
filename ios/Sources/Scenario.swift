@@ -115,7 +115,7 @@ struct ScenarioHome: View {
     let sc: Scenario
     let title: String
     var body: some View {
-        List {
+        GlassList {
             if !sc.header.isEmpty {
                 NavigationLink { IntroView(rows: sc.header) } label: { Label("Úvod", systemImage: "doc.text") }
             }
@@ -140,7 +140,7 @@ struct ScenarioHome: View {
 struct IntroView: View {
     let rows: [(String, String)]
     var body: some View {
-        List {
+        GlassList {
             ForEach(Array(rows.enumerated()), id: \.offset) { _, r in
                 VStack(alignment: .leading, spacing: 3) {
                     Text(r.0).font(.footnote).foregroundColor(.secondary)
@@ -176,7 +176,7 @@ struct ListsView: View {
     }
     var body: some View {
         let props = entries { $0.props }, pp = entries { $0.pp }, notes = entries { $0.note }
-        List {
+        GlassList {
             if props.isEmpty && pp.isEmpty && notes.isEmpty { Text("Scenár nemá rekvizity, PP ani poznámky.").foregroundColor(.secondary) }
             if !props.isEmpty { Section("Rekvizity") { ForEach(props) { e in item(e) } } }
             if !pp.isEmpty { Section("Product placement (PP)") { ForEach(pp) { e in item(e) } } }
@@ -210,11 +210,12 @@ struct DayView: View {
                     }
                     .padding(14)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Color.gray.opacity(0.12)).cornerRadius(14)
+                    .glass(16)
                 }
             }
             .padding(16)
         }
+        .background(GlassBackdrop())
         .navigationTitle(day.title)
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -223,7 +224,7 @@ struct DayView: View {
 struct PeopleView: View {
     let people: [Person]
     var body: some View {
-        List {
+        GlassList {
             ForEach(people) { p in
                 HStack(alignment: .top, spacing: 14) {
                     Group {
