@@ -68,6 +68,7 @@ struct PlanTab: View {
     @EnvironmentObject var lib: LibStore
     @State private var settings = false
     @State private var export = false
+    @State private var linking = false
     @AppStorage("plan.pick") private var pick = ""
     var body: some View {
         let plans = lib.docs("plan")
@@ -93,10 +94,12 @@ struct PlanTab: View {
                         }
                     } label: { Image(systemName: "books.vertical") }
                 }
+                if cur != nil { ToolbarItem(placement: .navigationBarTrailing) { Button { linking = true } label: { Image(systemName: "calendar.badge.plus") }.accessibilityLabel("Kalendár v iPhone") } }
                 if cur != nil { ToolbarItem(placement: .navigationBarTrailing) { Button { export = true } label: { Image(systemName: "square.and.arrow.up") }.accessibilityLabel("Export kalendára") } }
                 ToolbarItem(placement: .navigationBarTrailing) { Button { settings = true } label: { Image(systemName: "slider.horizontal.3") } }
             }
             .sheet(isPresented: $settings) { SettingsView() }
+            .sheet(isPresented: $linking) { NavigationStack { CalLinkView().toolbar { ToolbarItem(placement: .confirmationAction) { Button("Hotovo") { linking = false } } } } }
             .sheet(isPresented: $export) { if let d = cur { PlanExportView(dav: lib.dav, doc: d) } }
         }
     }
@@ -124,7 +127,8 @@ struct SettingsView: View {
                     Button { Task { await lib.reload() } } label: { Label(lib.loading ? "Načítavam…" : "Obnoviť zoznam", systemImage: "arrow.clockwise") }
                 }
                 Section(header: Text("Kalendár"), footer: Text("Dizajn a rozpätie roka platia pre export – A4 na šírku, celý rok na jednej strane.")) {
-                    Picker("Predvolené zobrazenie", selection: $planView) { Text("Mesiac").tag(0); Text("Týždeň").tag(1); Text("Rok").tag(2); Text("Výroby").tag(3) }
+                    NavigationLink("Kalendár v iPhone") { CalLinkView() }
+                    Picker("Predvolené zobrazenie", selection: $planView) { Text("Mesiac").tag(0); Text("Týždeň").tag(1); Text("Deň").tag(4); Text("Rok").tag(2); Text("Výroby").tag(3) }
                     Picker("Dizajn exportu", selection: $planDesign) { Text("Štandard").tag("standard"); Text("Moderný").tag("modern") }
                     Picker("Rozpätie roka", selection: $planYear) {
                         Text("Podľa kalendára").tag(0)

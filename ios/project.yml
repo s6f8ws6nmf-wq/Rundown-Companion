@@ -38,6 +38,8 @@ targets:
           - CFBundleURLName: sk.creativision.rundownapp
             CFBundleURLSchemes: [rundownapp]
         LSApplicationQueriesSchemes: [tclogger]
+        NSCalendarsFullAccessUsageDescription: "Appka zapíše dni výrob do vlastného kalendára v iPhone a ukáže vaše udalosti pri dňoch harmonogramu."
+        NSCalendarsUsageDescription: "Appka zapíše dni výrob do vlastného kalendára v iPhone a ukáže vaše udalosti pri dňoch harmonogramu."
         NSCameraUsageDescription: "Kamera sa používa na naskenovanie QR kódu párovania z appky na Macu."
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true

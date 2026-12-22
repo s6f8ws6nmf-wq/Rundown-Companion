@@ -43,6 +43,8 @@ struct PlanData {
     var baked = false
     var show: [String: Bool] = [:]             // čo sa ukazuje v položke (Kalendár › V položke zobraziť)
     var extraW: [[Int: Int]] = [[:], [:]]      // [týždeň od pondelka, od nedele]: poradie týždňa → riadky navyše (dni s viacerými výrobami)
+    var docId = ""                             // id dokumentu (nemení sa premenovaním priečinka)
+    var stamp = 0                              // odtlačok obsahu – zmena = zosúladiť kalendár v iPhone
     var byDate: [String: [PlanEntry]] = [:]    // rýchly prístup podľa dňa
     var byId: [String: PlanProd] = [:]
 }
@@ -57,6 +59,8 @@ private func intOf(_ v: Any?) -> Int {
 func parsePlan(_ data: Data) -> PlanData? {
     guard let o = try? JSONSerialization.jsonObject(with: data) as? [String: Any], let p = o["plan"] as? [String: Any] else { return nil }
     var out = PlanData()
+    out.docId = o["id"] as? String ?? ""
+    out.stamp = String(decoding: data, as: UTF8.self).hashValue
     for t in (p["teams"] as? [[String: Any]]) ?? [] { out.teams[t["id"] as? String ?? ""] = t["name"] as? String ?? "" }
     for q in (p["prods"] as? [[String: Any]]) ?? [] {
         var man: [String: String] = [:]
@@ -164,7 +168,7 @@ struct PlanView: View {
         Loading(cached: { doc.file.flatMap { dav.cached($0.path) }.flatMap { parsePlan($0) } }, load: { () async throws -> PlanData in
             guard let f = doc.file, let p = parsePlan(try await dav.get(f.path)) else { throw DavError.parse }
             return p
-        }) { p in PlanBody(plan: p, dav: dav, lib: doc.folder.path.split(separator: "/").dropLast().last.map(String.init) ?? "") }
+        }) { p in PlanBody(plan: p, dav: dav, lib: doc.folder.path.split(separator: "/").dropLast().last.map(String.init) ?? "", id: p.docId.isEmpty ? doc.id : p.docId, name: doc.title) }
     }
 }
 
@@ -270,8 +274,11 @@ struct PlanBody: View {
     let plan: PlanData
     var dav: Dav? = nil
     var lib = ""                                // knižnica kalendára (výroby bez vlastnej knižnice)
+    var id = ""
+    var name = ""
+    @ObservedObject private var link = CalLink.shared
     @State private var logos: [String: UIImage] = [:]
-    @State private var mode = UserDefaults.standard.integer(forKey: "planView")      // predvolené z Nastavení; 0 mesiac, 1 týždeň, 2 rok, 3 výroby
+    @State private var mode = UserDefaults.standard.integer(forKey: "planView")      // predvolené z Nastavení; 0 mesiac, 1 týždeň, 2 rok, 3 výroby, 4 deň
     @State private var anchor = Cal.today       // deň, ktorý určuje zobrazený mesiac / týždeň / rok
     @State private var picked: String? = nil
     @AppStorage("weekStart") private var weekStart = "mon"      // prekreslí kalendár po zmene nastavenia
@@ -281,11 +288,13 @@ struct PlanBody: View {
 
     // poradové číslo strany: mesiac = rok × 12 + mesiac, týždeň = číslo pondelka / 7, rok
     private func idx(_ n: Int, _ m: Int) -> Int {
+        if m == 4 { return n }
         let c = Cal.ymd(n)
         if m == 1 { return Cal.week(n, Cal.sun) }
         return m == 2 ? c.y : c.y * 12 + c.m - 1
     }
     private func first(_ i: Int, _ m: Int) -> Int {
+        if m == 4 { return i }
         if m == 1 { return i * 7 - 3 - Cal.sun }
         return m == 2 ? Cal.num(i, 1, 1) : Cal.num(i / 12, i % 12 + 1, 1)
     }
@@ -305,7 +314,7 @@ struct PlanBody: View {
     var body: some View {
         VStack(spacing: 0) {
             Picker("", selection: $mode) {
-                Text("Mesiac").tag(0); Text("Týždeň").tag(1); Text("Rok").tag(2); Text("Výroby").tag(3)
+                Text("Mesiac").tag(0); Text("Týždeň").tag(1); Text("Deň").tag(4); Text("Rok").tag(2); Text("Výroby").tag(3)
             }
             .pickerStyle(.segmented).onChange(of: planView) { mode = $0 }
             .padding(.horizontal, 14).padding(.top, 8)
@@ -322,12 +331,14 @@ struct PlanBody: View {
                 Divider()
                 switch mode {
                 case 1: WeekScroll(range: range(1), index: index(1), height: weekH) { i in week(i) }
+                case 4: PagedScroll(range: range(4), index: index(4)) { i, _ in day(i) }
                 case 2: PagedScroll(range: range(2), index: index(2)) { i, h in year(i, h) }
                 default: PagedScroll(range: range(0), index: index(0)) { i, h in month(i / 12, i % 12 + 1, h) }
                 }
             }
         }
         .task { await loadLogos() }
+        .task(id: "\(plan.stamp)|\(link.on)|\(link.marks)") { await link.sync(plan, id: id, name: lib.isEmpty || lib == name ? name : lib + " – " + name) }
         .sheet(isPresented: Binding(get: { picked != nil }, set: { if !$0 { picked = nil } })) {
             NavigationStack {
                 GlassList { if let d = picked { dayRow(d) } }
@@ -342,6 +353,7 @@ struct PlanBody: View {
     private var title: String {
         let c = Cal.ymd(anchor)
         if mode == 2 { return "\(c.y)" }
+        if mode == 4 { return "\(wdLong[Cal.wd(anchor)]) \(c.d). \(c.m). \(c.y)" }
         if mode == 0 { return "\(monthNames[c.m - 1]) \(c.y)" }
         let a = Cal.ymd(anchor - Cal.pos(anchor) + 3)
         return "\(monthNames[a.m - 1]) \(a.y)"
@@ -371,6 +383,7 @@ struct PlanBody: View {
 
     private func cell(_ n: Int, _ d: Int, _ weekend: Bool, _ h: CGFloat) -> some View {
         let iso = Cal.iso(n), es = plan.byDate[iso] ?? [], hol = plan.hd[iso] ?? "", now = n == Cal.today
+        let my = link.mine[iso] ?? []
         let room = max(1, Int((h - 24 - (hol.isEmpty ? 0 : 13)) / 15))
         let shown = Array(es.prefix(es.count > room ? max(room - 1, 1) : room))
         return Button { picked = iso } label: {
@@ -387,6 +400,9 @@ struct PlanBody: View {
                 }
                 if es.count > shown.count { Text("+\(es.count - shown.count)").font(Font.system(size: 9, weight: .bold)).foregroundColor(.secondary) }
                 if !hol.isEmpty { Text(hol).font(Font.system(size: 9, weight: .bold)).foregroundColor(red).lineLimit(1).minimumScaleFactor(0.6) }
+                ForEach(Array(my.prefix(max(0, room - shown.count)))) { m in      // moje udalosti z iPhonu: iba farebná linka a text
+                    HStack(spacing: 2) { Capsule().fill(m.color).frame(width: 2.5); Text(m.title).font(Font.system(size: 9)).lineLimit(1); Spacer(minLength: 0) }.frame(height: 12)
+                }
                 Spacer(minLength: 0)
             }
             .padding(2).frame(maxWidth: .infinity).frame(height: h)
@@ -414,7 +430,7 @@ struct PlanBody: View {
     }
 
     private func weekRow(_ n: Int, _ k: Int) -> some View {
-        let iso = Cal.iso(n), es = plan.byDate[iso] ?? [], now = n == Cal.today, c = Cal.ymd(n)
+        let iso = Cal.iso(n), es = plan.byDate[iso] ?? [], now = n == Cal.today, c = Cal.ymd(n), my = link.mine[iso] ?? []
         let mk = plan.marks.first { $0.from <= iso && iso <= $0.to && !$0.from.isEmpty }
         var hol = plan.hd[iso] ?? ""
         if let t = mk?.text, !t.isEmpty { if hol == t { hol = "" } else if hol.hasPrefix(t + " · ") { hol = String(hol.dropFirst(t.count + 3)) } }
@@ -424,12 +440,17 @@ struct PlanBody: View {
             HStack(spacing: 6) {
                 Text(wdNames[k]).font(.system(size: 13, weight: weight)).foregroundColor(tint).frame(width: 20, alignment: .leading)
                 Text(verbatim: String(format: "%02d.%02d.", c.d, c.m)).font(.system(size: 13, weight: weight).monospacedDigit()).foregroundColor(tint).frame(width: 48, alignment: .leading)
+                    .overlay(alignment: .trailing) { if !my.isEmpty && !es.isEmpty { Circle().fill(my[0].color).frame(width: 5, height: 5).offset(x: 4) } }
                 if es.isEmpty {
                     HStack(spacing: 4) {
                         if let t = mk?.text, !t.isEmpty { Text(t).foregroundColor(isHol ? .secondary : .primary) }
                         if isHol { Text(hol).foregroundColor(red).fontWeight(.bold) }
                     }
                     .font(.system(size: 12).italic()).lineLimit(1)
+                    if let m = my.first {
+                        Capsule().fill(m.color).frame(width: 3, height: 16)
+                        Text(m.title + (my.count > 1 ? "  +\(my.count - 1)" : "")).font(.system(size: 12)).foregroundColor(.primary).lineLimit(1)
+                    }
                     Spacer(minLength: 0)
                 } else {
                     VStack(spacing: 3) { ForEach(es) { e in if let q = plan.byId[e.prod] { bar(e, q).frame(height: Self.rowH - 7) } } }
@@ -518,6 +539,19 @@ struct PlanBody: View {
             .overlay(RoundedRectangle(cornerRadius: 2).stroke(now ? blue : .clear, lineWidth: 1.5))
     }
 
+    // MARK: deň – jedna strana = jeden deň
+    private func day(_ n: Int) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                Text("\(Cal.ymd(n).d)").font(.system(size: 44, weight: .bold)).foregroundColor(n == Cal.today ? blue : (plan.hd[Cal.iso(n)] == nil ? .primary : red))
+                Text("\(monthNames[Cal.ymd(n).m - 1]) \(String(Cal.ymd(n).y))").font(.title3.weight(.semibold)).foregroundColor(.secondary)
+                Spacer(minLength: 0)
+            }
+            dayRow(Cal.iso(n)).frame(maxWidth: .infinity, alignment: .leading).padding(16).glass(20)
+        }
+        .padding(.horizontal, 14).padding(.top, 12)
+    }
+
     // MARK: detail dňa
     private func dayRow(_ d: String) -> some View {
         let es = plan.byDate[d] ?? [], hol = plan.hd[d] ?? ""
@@ -541,6 +575,13 @@ struct PlanBody: View {
                     }
                     .padding(.horizontal, 12).padding(.vertical, 8)
                     .background(Color(hex: q.color)).foregroundColor(Color.textOn(q.color)).cornerRadius(8)
+                }
+            }
+            let my = link.mine[d] ?? []
+            if !my.isEmpty {
+                Text("Moje udalosti").font(.footnote.weight(.semibold)).foregroundColor(.secondary).padding(.top, 4)
+                ForEach(my) { m in
+                    HStack(spacing: 8) { Capsule().fill(m.color).frame(width: 4, height: 22); Text(m.title).font(.callout); Spacer(minLength: 8); Text(m.time).font(.footnote).foregroundColor(.secondary) }
                 }
             }
         }

@@ -34,8 +34,20 @@ final class Shots: XCTestCase {
         tap(app.tabBars.buttons["Kalendár"]); sleep(3); shot("5-kalendar-tmavy")
         XCUIDevice.shared.appearance = .light
         shot("6-kalendar-svetly")
-        tap(app.buttons["Týždeň"]); sleep(1); shot("7-tyzden")
+        tap(app.buttons["Týždeň"]); sleep(1); shot("7-tyzden"); tap(app.buttons["Deň"]); sleep(1); shot("7a-den"); tap(app.buttons["Mesiac"])
         if tap(app.buttons["Export kalendára"]) { sleep(6); shot("7b-export"); tap(app.buttons["Štandard"]); sleep(4); shot("7c-export-standard"); tap(app.buttons["Hotovo"]) }
+        if tap(app.buttons["Kalendár v iPhone"].firstMatch) {
+            sleep(1)
+            let sys = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+            func flip(_ n: String) { let s = app.switches[n].firstMatch; if s.waitForExistence(timeout: 5) { s.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap() } else { print("SHOTS chýba prepínač \(n)") } }
+            flip("Výroby v Kalendári iPhonu")
+            for b in ["Allow Full Access", "Allow", "OK"] where sys.buttons[b].waitForExistence(timeout: 4) { sys.buttons[b].tap(); break }
+            sleep(3); flip("Moje udalosti v appke"); sleep(2)
+            shot("7d-kalendar-v-iphone")
+            print("SHOTS zápis: \(app.staticTexts.allElementsBoundByIndex.map { $0.label }.filter { $0.contains("Kalendári iPhonu") || $0.contains("zlyhal") })")
+            tap(app.buttons["Hotovo"].firstMatch); sleep(1)
+            let c = XCUIApplication(bundleIdentifier: "com.apple.mobilecal"); c.launch(); sleep(4); shot("7e-apple-kalendar"); app.activate(); sleep(2)
+        }
         tap(app.tabBars.buttons["Knižnica"]); sleep(1)
         let b = app.navigationBars.buttons; b.element(boundBy: b.count - 1).tap(); sleep(2); shot("8-nastavenia")
         XCUIDevice.shared.appearance = .dark
