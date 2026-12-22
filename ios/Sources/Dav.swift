@@ -46,13 +46,14 @@ final class Dav {
         return URL(string: s)
     }
 
-    private func request(_ path: String, method: String, depth: String? = nil, ifNot: String = "", range: String = "", body: Data? = nil) async throws -> (Data, HTTPURLResponse?) {
+    private func request(_ path: String, method: String, depth: String? = nil, ifNot: String = "", range: String = "", body: Data? = nil, headers: [String: String] = [:]) async throws -> (Data, HTTPURLResponse?) {
         guard let u = url(path) else { throw DavError.badURL }
         var r = URLRequest(url: u)
         r.httpMethod = method
         r.timeoutInterval = 60
         r.cachePolicy = .reloadIgnoringLocalCacheData
         r.setValue(auth, forHTTPHeaderField: "Authorization")
+        for (k, v) in headers { r.setValue(v, forHTTPHeaderField: k) }
         if let d = depth { r.setValue(d, forHTTPHeaderField: "Depth") }
         if !ifNot.isEmpty { r.setValue(ifNot, forHTTPHeaderField: "If-None-Match") }
         if !range.isEmpty { r.setValue(range, forHTTPHeaderField: "Range") }
@@ -143,6 +144,13 @@ final class Dav {
         let cut = path.lastIndex(of: "/") ?? path.startIndex
         let enc = { (t: String) in t.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? t }
         return server + "/apps/files/?dir=" + enc("/" + path[..<cut]) + "&scrollto=" + enc(String(path[cut...].dropFirst()))
+    }
+    /// Zmazanie súboru alebo priečinka (Nextcloud ho dá do svojho koša).
+    func delete(_ path: String) async throws { _ = try await request(path, method: "DELETE") }
+    /// Presun priečinka; nikdy neprepíše existujúci cieľ.
+    func move(_ path: String, to: String) async throws {
+        guard let u = url(to) else { throw DavError.badURL }
+        _ = try await request(path, method: "MOVE", headers: ["Destination": u.absoluteString, "Overwrite": "F"])
     }
     /// Vytvorenie priečinka; ak už existuje (405), nič sa nestane.
     func mkcol(_ path: String) async throws {

@@ -204,6 +204,30 @@ final class LibStore: ObservableObject {
         if ok { say(scen.map { "„\(d.title)“ je prepojené so scenárom „\($0.title)“." } ?? "Prepojenie zrušené.") }
     }
 
+    /// Archivovať (presun do <knižnica>/ARCHIVE ako na Macu) alebo zmazať dokument.
+    /// Ak je v priečinku viac dokumentov, ide preč iba tento súbor.
+    func remove(_ d: DocInfo, archive: Bool) async {
+        guard let l = lib, let f = d.file else { return }
+        do {
+            let items = try await dav.list(d.folder.path)
+            let single = items.filter { !$0.isDir && $0.name.lowercased().hasSuffix(".rundown") }.count <= 1
+            if archive {
+                let arc = l.path + "/ARCHIVE"
+                try await dav.mkcol(arc)
+                let have = Set(try await dav.list(arc).map { $0.name.lowercased() })
+                var name = d.folder.name, n = 2
+                while have.contains(name.lowercased()) { name = d.folder.name + " \(n)"; n += 1 }
+                if single { try await dav.move(d.folder.path, to: arc + "/" + name) }
+                else { try await dav.mkcol(arc + "/" + name); try await dav.move(f.path, to: arc + "/" + name + "/" + f.name) }
+            } else {
+                try await dav.delete(single ? d.folder.path : f.path)
+            }
+            docs.removeAll { $0.id == d.id }
+            say("„\(d.title)“ je \(archive ? "v archíve" : "zmazané").")
+            await reload(force: false)
+        } catch { say(error.localizedDescription) }
+    }
+
     func toggleWork(_ d: DocInfo) async {
         let on = !d.work
         _ = await patch(d) { o in

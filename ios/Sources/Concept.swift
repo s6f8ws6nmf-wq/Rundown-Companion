@@ -31,6 +31,7 @@ struct KonceptTab: View {
     @State private var picking: WAChat?          // export chatu čaká na výber správ
     @State private var chosen: WAChat?           // vybraté správy čakajú na koncept
     @State private var busy = false
+    @State private var removing: DocInfo?
 
     private var drafts: [DocInfo] { scen.filter { $0.scenes == 0 } }
     private var done: [DocInfo] { scen.filter { $0.scenes > 0 } }
@@ -92,6 +93,8 @@ struct KonceptTab: View {
                 Image(systemName: "chevron.right").font(.footnote).foregroundColor(.secondary)
             }
         }
+        .swipeActions { Button { removing = d } label: { Label("Zmazať", systemImage: "trash") }.tint(.red) }
+        .removeDialog(d, Binding(get: { removing?.id == d.id }, set: { if !$0 { removing = nil } }), lib)
     }
 
     private func open(_ d: DocInfo) {

@@ -95,6 +95,7 @@ struct DocCard: View {
     var shape = PuzzleShape()
     let open: (Route) -> Void
     let link: (DocInfo) -> Void
+    @State private var removing = false
 
     private static let day: DateFormatter = { let f = DateFormatter(); f.locale = Locale(identifier: "sk_SK"); f.dateFormat = "d. M. yyyy"; return f }()
     private static let tag: DateFormatter = { let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyyMMdd_HHmm"; return f }()
@@ -130,6 +131,7 @@ struct DocCard: View {
                 Button { link(doc) } label: { icon("link", doc.link.isEmpty ? .rdMut : kc) }
                 if doc.kind == "scen" { Button { open(.edit(doc)) } label: { icon("square.and.pencil", .rdMut) } }
                 Spacer(minLength: 0)
+                Button { removing = true } label: { icon("trash", .red) }.accessibilityLabel("Zmazať alebo archivovať")
                 if doc.kind == "scen" && TCLog.installed { Button { Task { await TCLog.send(doc, lib) } } label: { icon("timer", Kind.color("log")) } }
             }
             .buttonStyle(.plain)
@@ -143,6 +145,7 @@ struct DocCard: View {
         .onTapGesture { open(.doc(doc)) }
         .accessibilityElement(children: .contain)
         .draggable(doc.id)
+        .removeDialog(doc, $removing, lib)
     }
 
     private func chip(_ t: String, _ c: Color, filled: Bool) -> some View {
@@ -463,5 +466,16 @@ struct LinkView: View {
                 if on { Image(systemName: "checkmark").foregroundColor(.rdAcc) }
             }
         }
+    }
+}
+
+extension View {
+    /// Otázka pred odstránením dokumentu.
+    func removeDialog(_ d: DocInfo, _ on: Binding<Bool>, _ lib: LibStore) -> some View {
+        confirmationDialog("„\(d.title)“", isPresented: on, titleVisibility: .visible) {
+            Button("Archivovať") { Task { await lib.remove(d, archive: true) } }
+            Button("Zmazať", role: .destructive) { Task { await lib.remove(d, archive: false) } }
+            Button("Zrušiť", role: .cancel) {}
+        } message: { Text("Archivovaný dokument ostane v knižnici v priečinku ARCHIVE. Zmazaný zmizne aj z Macu; obnoviť sa dá iba z koša v cloude.") }
     }
 }

@@ -1,3 +1,6 @@
+Verzia 1.8.2 (build 257)
+• Mazanie a archivovanie scenárov (ikona koša na karte)
+
 Verzia 1.8.1 (build 256)
 • Kalendár: podržaním dňa alebo výroby pridáte novú výrobu
 • Veľké sklenené (+) na novú výrobu v kalendári vpravo dole, v okne dňa v strede dole; okno dňa je nepriehľadné
