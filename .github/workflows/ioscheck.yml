@@ -40,8 +40,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ios: ['26', '18']
-    runs-on: macos-15-intel      # ARM bežce často nemajú kapacitu
+        include: [{ios: '26', runner: macos-15}, {ios: '18', runner: macos-15-intel}]      # iOS 26 na Intel bežci bez GPU trvá aj hodinu
+    runs-on: ${{ matrix.runner }}      # ARM bežce často nemajú kapacitu
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer      # iOS 26 SDK = systémové sklo
     steps:
@@ -54,6 +54,7 @@ jobs:
           node ios/shots/seed.js "$RUNNER_TEMP/dav"
           nohup node ios/shots/dav.js "$RUNNER_TEMP/dav" > /tmp/dav.log 2>&1 &
       - name: Simulator
+        timeout-minutes: 25      # potom sa vypíšu snímky, ktoré stihol urobiť
         run: |
           cd ios
           ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print([x['udid'] for k in sorted(d) if 'iOS-${{ matrix.ios }}' in k for x in d[k] if 'iPhone' in x['name'] and 'SE' not in x['name']][-1])")

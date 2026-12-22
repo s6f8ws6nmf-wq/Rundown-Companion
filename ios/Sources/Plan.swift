@@ -356,7 +356,7 @@ struct PlanBody: View {
     }
     private func range(_ m: Int) -> ClosedRange<Int> { idx(Cal.num(years.lowerBound, 1, 1), m)...idx(Cal.num(years.upperBound, 12, 31), m) }
     private func index(_ m: Int) -> Binding<Int> {
-        Binding(get: { idx(anchor, m) }, set: { i in if idx(anchor, m) != i { anchor = first(i, m) } })
+        Binding(get: { idx(anchor, m) }, set: { i in if idx(anchor, m) != i { anchor = idx(Cal.today, m) == i ? Cal.today : first(i, m) } })
     }
     private var cards: Bool { mode == 0 && planMonth != "grid" }
     private func step(_ d: Int) {

@@ -13,11 +13,13 @@ struct DocView: View {
     @AppStorage("docDesign.dispo") private var dispo = "modern"
     @State private var text: String?
     @State private var err = ""
+    @State private var drawn = false
 
     var body: some View {
         Group {
             if path.isEmpty { Text("Dokument nemá súbor .rundown.").foregroundColor(.secondary).padding() }
-            else if let t = text, err.isEmpty { RundownWeb(text: t, kind: kind, design: kind == "dispo" ? dispo : scen, failed: { err = $0 }).ignoresSafeArea(edges: .bottom) }
+            else if let t = text, err.isEmpty { RundownWeb(text: t, kind: kind, design: kind == "dispo" ? dispo : scen, failed: { err = $0 }, done: { drawn = true }).ignoresSafeArea(edges: .bottom)
+                .overlay { if !drawn { ProgressView("Načítavam…") } } }
             else if !err.isEmpty { Text(err).foregroundColor(.red).multilineTextAlignment(.center).padding() }
             else { ProgressView("Načítavam…") }
         }
@@ -56,6 +58,7 @@ struct RundownWeb: UIViewRepresentable {
     let kind: String
     let design: String
     let failed: (String) -> Void
+    let done: () -> Void
 
     func makeCoordinator() -> Box { Box() }
 
@@ -83,6 +86,7 @@ struct RundownWeb: UIViewRepresentable {
             guard ready, let n = next, done != (n.text, n.kind, n.design) else { return }
             done = (n.text, n.kind, n.design)
             v.callAsyncJavaScript("return rdShow(text, kind, design)", arguments: ["text": n.text, "kind": n.kind, "design": n.design], in: nil, in: .page) { r in
+                if case .success = r { n.done() }
                 if case .failure(let e) = r {
                     let m = (e as NSError).userInfo["WKJavaScriptExceptionMessage"] as? String ?? e.localizedDescription
                     n.failed("Dokument sa nepodarilo zobraziť: \(m)")

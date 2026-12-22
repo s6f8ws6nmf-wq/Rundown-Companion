@@ -30,7 +30,7 @@ final class Shots: XCTestCase {
         shot("2-kniznica-svetla")
         XCUIDevice.shared.appearance = .dark
         shot("3-kniznica-tmava")
-        if tap(app.staticTexts["Reštaurácia Príklad"].firstMatch) { sleep(3); shot("4-scenar"); app.navigationBars.buttons.element(boundBy: 0).tap(); sleep(1) }
+        if tap(app.staticTexts["Reštaurácia Príklad"].firstMatch) { sleep(9); shot("4-scenar"); app.navigationBars.buttons.element(boundBy: 0).tap(); sleep(1) }
         for (chip, n) in [("Dispozície", "4b-dispozicie"), ("Prezentácie", "4c-prezentacia")] {
             if tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", chip)).firstMatch) { sleep(1); if tap(app.staticTexts["Penzión Vzor"].firstMatch) { sleep(3); shot(n); app.navigationBars.buttons.element(boundBy: 0).tap(); sleep(1) } }
         }
@@ -51,7 +51,7 @@ final class Shots: XCTestCase {
         }
         let from = any("R02/D3"), to = any(day(2))
         if from.waitForExistence(timeout: 5), to.waitForExistence(timeout: 5) {
-            from.press(forDuration: 1.2, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.8); sleep(1); shot("7h-po-presune")
+            from.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 1.2, thenDragTo: to.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)), withVelocity: .slow, thenHoldForDuration: 0.8); sleep(1); shot("7h-po-presune")
             print("SHOTS presun: \(app.staticTexts.allElementsBoundByIndex.map { $0.label }.filter { $0.contains(" je ") })")
         } else { print("SHOTS presun sa nedá skúsiť") }
         if tap(any("Nová výroba")) { sleep(1); type(app.textFields["Názov výroby"].firstMatch, "Skúšobná výroba"); sleep(1); shot("7i-nova-vyroba"); tap(app.buttons["Vytvoriť"].firstMatch); sleep(2); shot("7j-po-pridani") }
