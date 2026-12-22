@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   ios:
-    runs-on: macos-15-intel
+    runs-on: macos-15        # ARM; Intel bežce GitHub 22. 12. nepridelil
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer      # iOS 26 SDK = systémové sklo
     steps:
