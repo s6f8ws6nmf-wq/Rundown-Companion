@@ -565,8 +565,8 @@ struct PlanBody: View {
     }
 
     private var bigPlus: some View {
-        Image(systemName: "plus").font(.system(size: 30, weight: .bold)).foregroundColor(.white)
-            .frame(width: 64, height: 64).background(Circle().fill(blue)).shadow(color: .black.opacity(0.35), radius: 6, y: 3).contentShape(Circle())
+        Image(systemName: "plus").font(.system(size: 30, weight: .semibold)).foregroundColor(.primary)
+            .frame(width: 64, height: 64).glass(Circle()).shadow(color: .black.opacity(0.25), radius: 8, y: 3).contentShape(Circle())
     }
 
     private func newProd(_ n: Int) -> some View {
