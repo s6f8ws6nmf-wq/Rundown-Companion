@@ -9669,7 +9669,7 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
       ['wx', 'Počasie', () => [wxCard()]],
       ['help', 'Pomoc', () => [helpCard(), diagCard()]],
     ];
-    const TIC = { gen: ['gear', '#7A8090'], lib: ['library', '#5B5BD6'], files: ['cloud', '#2F80ED'], ai: ['spark', '#A24BD8'], notif: ['clock', '#E8423D'], cast: ['user', '#E0793F'], scene: ['film', '#4A5FD0'], dispo: ['route', '#D8453F'], exp: ['export', '#1F9D6B'], arc: ['archive', '#8A6D4B'], wx: ['weather', '#2B9FD9'], help: ['list', '#12A9A0'] };
+    const TIC = { gen: 'gear', lib: 'library', files: 'cloud', ai: 'spark', notif: 'clock', cast: 'user', scene: 'film', dispo: 'route', exp: 'export', arc: 'archive', wx: 'weather', help: 'list' };
     const tabs = h('div', { class: 'set-tabs' }), pages = h('div', { class: 'set-pages' }), head = h('h2', { class: 'set-h' });
     const show = (k) => {
       setTab = k; pages.innerHTML = ''; if (typeof find !== 'undefined' && find.value) find.value = '';
@@ -9678,7 +9678,7 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
       for (const c of t[2]()) if (c) pages.append(c);
       icons(pages); pages.scrollTop = 0;
     };
-    for (const [k, n] of TABS) tabs.append(h('button', { 'data-tab': k, onclick: () => show(k) }, h('i', { class: 'set-ic', style: `background:${TIC[k][1]}`, html: svg(TIC[k][0]) }), h('span', {}, n)));
+    for (const [k, n] of TABS) tabs.append(h('button', { 'data-tab': k, onclick: () => show(k) }, h('i', { class: 'set-ic', html: svg(TIC[k]) }), h('span', {}, n)));
     // hľadanie iba v nastaveniach: prejde karty všetkých záložiek (text, popisy, polia)
     const fold = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
     let allCards = null;

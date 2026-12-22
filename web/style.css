@@ -1578,7 +1578,7 @@ body.wxb #wrap{bottom:58px}
 #dlgBody .set-tabs button{display:flex;align-items:center;justify-content:flex-start;gap:9px;width:100%;min-height:32px;padding:4px 8px;border:0;border-radius:8px;background:transparent;color:var(--ink);font-size:13.5px;font-weight:500;text-align:left;flex:none}
 #dlgBody .set-tabs button:hover{background:var(--soft)}
 #dlgBody .set-tabs button.on{background:var(--acc);color:#fff}
-.set-ic{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:6px;color:#fff;flex:none}.set-ic svg{width:14px;height:14px}
+.set-ic{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;color:var(--mut);flex:none}.set-ic svg{width:16px;height:16px}#dlgBody .set-tabs button.on .set-ic{color:inherit}
 .set-main{display:flex;flex-direction:column;min-width:0;min-height:0;padding-left:16px}.set-h{margin:0 0 10px;font-size:17px;letter-spacing:-.2px}
 .set-pages{overflow:auto;flex:1;min-height:0;padding-right:4px}
 @media (max-width:620px){.set-box{display:flex;flex-direction:column;height:calc(100vh - 124px)}.set-side{border:0;border-bottom:1px solid var(--line);padding:0 0 8px;margin-bottom:10px;flex:none}.set-tabs{flex-direction:row}#dlgBody .set-tabs button{width:auto}.set-main{padding:0;flex:1}}
