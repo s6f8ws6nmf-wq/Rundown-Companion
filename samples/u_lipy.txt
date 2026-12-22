@@ -91,7 +91,7 @@ text:
 Maťo ide s Lenkou v aute … bavia sa o tom, ako sa reštaurácii darí
 - ***Koľko ste napríklad včera zarobili?*** – prišli 3 stoly …
 - ***Koľko?*** – to je u nás bežné…
-!!NATOČIŤ Z AUTA VŠETKY TIE KOLIBY!!!!!
+!!NAKRÚTIŤ Z AUTA VŠETKY TIE KOLIBY!!!!!
 
 ## ZLÚČENIE ŠTÁBU
 
@@ -104,4 +104,4 @@ zvuk: ZVUK B
 text:
 Tomáš a Zuzana Maťa s Lenkou nadšene vítajú, ukazujú mu reštauráciu.
 poznámky:
-natočiť priestor, ihrisko, zoo
+nakrútiť priestor, ihrisko, zoo

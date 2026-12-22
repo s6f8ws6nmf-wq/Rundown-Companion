@@ -1,4 +1,4 @@
-// Počasie na natáčacie dni (Open-Meteo, bez kľúča): miesta dňa → predpoveď na čas výroby → upozornenia a riadok do dispozícií.
+// Počasie na nakrúcacie dni (Open-Meteo, bez kľúča): miesta dňa → predpoveď na čas výroby → upozornenia a riadok do dispozícií.
 (function (root) {
   'use strict';
   const RD = root.RD, DAYS = 16;      // Open-Meteo: dnes + 15 dní
@@ -19,7 +19,7 @@
   const LABELS = ['až', 'Počasie', 'zrážky', 'sneh', 'nárazy vetra', 'východ slnka', 'západ slnka', 'mráz', 'pravdepodobnosť', 'možný dážď', 'horúčava', ...Object.values(NAME)];
   const min = (t) => { const m = /^(\d{1,2})[:.](\d{2})$/.exec(String(t || '').trim()); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
 
-  // miesta dňa: mapy pri scénach, ciele odchodov v dispozíciách, miesto natáčania; bez nich pole MIESTO v hlavičke
+  // miesta dňa: mapy pri scénach, ciele odchodov v dispozíciách, miesto nakrúcania; bez nich pole MIESTO v hlavičke
   function placesOf(p, sd, pd) {
     const out = [], seen = new Set();
     const add = (q) => { const k = q.lat != null ? q.lat.toFixed(2) + ',' + q.lon.toFixed(2) : String(q.addr).toLowerCase().trim(); if (!seen.has(k) && out.length < 5) { seen.add(k); out.push(q); } };
@@ -156,7 +156,7 @@
     }
     const info = (msg) => issues.push({ level: 'info', msg, where: 'Počasie', src: srcName(), day: '', block: '', dispo: !!isDispo });
     if (far.length) info(`Predpoveď počasia je dostupná najviac ${DAYS} dní dopredu – pre ${far.map((L) => L.label).join(', ')} bude najskôr ${short(addDays(far.map((L) => L.date).sort()[0], 1 - DAYS))}.`);
-    if (noplace) info('Počasie sa nedá skontrolovať – doplňte miesto natáčania (pole MIESTO v hlavičke, miesto v dispozíciách alebo mapu pri scéne).');
+    if (noplace) info('Počasie sa nedá skontrolovať – doplňte miesto nakrúcania (pole MIESTO v hlavičke, miesto v dispozíciách alebo mapu pri scéne).');
     for (const e of errs) info(e);
     return { issues, ctx: ctx.join('\n').slice(0, 1800) };
   }

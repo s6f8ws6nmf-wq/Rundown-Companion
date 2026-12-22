@@ -1,7 +1,7 @@
 # Rundown Companion
 
 Písanie scenárov pre reality TV (NA NOŽE, HOTEL SK, …) – Mac (aj Big Sur), iPhone a iPad.
-Scenár sa natiahne do **Timecode Loggera**, kde sa počas natáčania loguje po scénach; späť z neho príde
+Scenár sa natiahne do **Timecode Loggera**, kde sa počas nakrúcania loguje po scénach; späť z neho príde
 scenár s logmi z výroby (PDF s tretím stĺpcom LOG).
 
 - Scény, TMZ, delenie a zlúčenie štábu (A–D), pásy (STOPTRIK), poznámky; lokácie, kamery a zvuk na zaklikávanie.

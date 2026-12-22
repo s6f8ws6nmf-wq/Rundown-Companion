@@ -330,7 +330,7 @@
         { const inf = RD.mapInfo(b.map); if (inf) right += inf.pts.map((q) => para(run(q.l + '  ', { b: true, sz: 15 }) + run(q.name, { sz: 15 }), { after: 0 })).join('') + inf.legs.map((g) => para(run(g.txt, { sz: 15, color: '555555' }), { after: 0 })).join('') + para(run(TW(inf.total.txt, 'Spolu') + (inf.approx ? ` (${T('vzdušnou čiarou')})` : ''), { b: true, sz: 15 }), { after: 40 }); }
         for (const l of links) right += para(`<w:hyperlink r:id="${relLink(l.url)}">${run(l.title || l.url, { sz: 16, link: true })}</w:hyperlink>`, { before: 40 });
         if (opts.logs) {
-          if (b.status === 'shot') right += para(run('✓ ' + T('NATOČENÉ'), { b: true, color: '2B7A3D', sz: 16 }), { before: 60 });
+          if (b.status === 'shot') right += para(run('✓ ' + T('NAKRÚTENÉ'), { b: true, color: '2B7A3D', sz: 16 }), { before: 60 });
           if (b.prod) right += para(run(T('Z VÝROBY'), { b: true, color: NAVY, sz: 16 }), { before: 80 }) + rich(b.prod, { sz: 16 });
           if (b.log && b.log.length) right += para(run('LOG', { b: true, color: NAVY, sz: 16 }), { before: 80 }) + b.log.map((e) => para(run(e.tc + '  ', { sz: 15, color: '333333' }) + (e.label ? run(e.label + ' ', { b: true, sz: 15 }) : '') + run(e.note || '', { sz: 15 }), { after: 10 })).join('');
         }

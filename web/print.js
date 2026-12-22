@@ -175,7 +175,7 @@
   }
   // pevné texty exportu; pri exporte do iného jazyka ich preklad dodá appka v p.tl
   const LABELS = [...(root.RDWeather ? root.RDWeather.LABELS : []), 'prezentácia', 'DOPLŇUJÚCE INFORMÁCIE', 'POSTAVY', 'VEDĽAJŠIE POSTAVY', 'NEÚČINKUJE', 'NEBUDE ÚČINKOVAŤ', 'POZNÁMKA', 'POTREBUJEME POČUŤ', 'DELENIE ŠTÁBU', 'ZLÚČENIE ŠTÁBU', 'SYNCHRÓNY', 'KLAPKA', 'ZRUŠENÁ', 'REKVIZITY', 'PP', 'CIEĽ',
-    'Súbor', 'Dĺžka', 'SCÉNA', 'PRODUKCIA', 'LOG Z VÝROBY', 'NATOČENÉ', 'Z VÝROBY', 'PREDTÁČANIE', 'DOTÁČANIE', 'PREDTOČENÉ', 'DOTOČENÉ', 'vložené', 'na začiatku', 'Spolu', 'vzdušnou čiarou', 'ŠTÁB', 'DEŇ', 'VÝROBA', 'VÝPISY PO DŇOCH', 'KAMERY', 'ZVUK', 'CLIFFHANGER', '(scéna bez názvu)', '(bez mena)', 'STRANA', 'z',
+    'Súbor', 'Dĺžka', 'SCÉNA', 'PRODUKCIA', 'LOG Z VÝROBY', 'NAKRÚTENÉ', 'Z VÝROBY', 'PREDTÁČANIE', 'DOTÁČANIE', 'PREDTOČENÉ', 'DOTOČENÉ', 'vložené', 'na začiatku', 'Spolu', 'vzdušnou čiarou', 'ŠTÁB', 'DEŇ', 'VÝROBA', 'VÝPISY PO DŇOCH', 'KAMERY', 'ZVUK', 'CLIFFHANGER', '(scéna bez názvu)', '(bez mena)', 'STRANA', 'z',
     'nedeľa', 'pondelok', 'utorok', 'streda', 'štvrtok', 'piatok', 'sobota'];
   let curTL = {}; const T = (k) => curTL[k] || k;
   // texty zložené v modeli (dátum, ŠTÁB A, vložené: …) – preloží sa iba známe slovo
@@ -324,10 +324,10 @@
     if (b.map && b.map.img) R += `<img class="bmap" src="${b.map.img}">`;
     { const mi = RD.mapInfo(b.map); if (mi) R += `<div class="mlegs">${mi.pts.map((q) => `<div><b>${q.l}</b> ${esc(q.name)}</div>`).join('')}${mi.legs.map((g) => `<div class="ml">${esc(g.txt)}</div>`).join('')}<div class="mt">${esc(TW(mi.total.txt, 'Spolu'))}${mi.approx ? ` (${esc(T('vzdušnou čiarou'))})` : ''}</div></div>`; }
     for (const l of links) R += `<div class="lnk"><a href="${esc(l.url)}">${esc(l.title || l.url)}</a></div>`;
-    // 3rd column (export with logs from Timecode Logger): NATOČENÉ, Z VÝROBY, timecodes with labels and notes
+    // 3rd column (export with logs from Timecode Logger): NAKRÚTENÉ, Z VÝROBY, timecodes with labels and notes
     let G = '';
     if (opts.logs) {
-      if (b.status === 'shot') G += `<div class="shot">✓ ${esc(T('NATOČENÉ'))}</div>`;
+      if (b.status === 'shot') G += `<div class="shot">✓ ${esc(T('NAKRÚTENÉ'))}</div>`;
       if (b.prod) G += `<div class="prod"><b>${esc(T('Z VÝROBY'))}</b><div>${b.prod}</div></div>`;
       if (b.log && b.log.length) G += `<table class="lg">${b.log.map((e) => `<tr><td class="tc">${esc(e.tc)}</td><td>${e.label ? `<b>${esc(e.label)}</b> ` : ''}${esc(e.note)}</td></tr>`).join('')}</table>`;
       if (!G) G = '<div class="nolog">—</div>';

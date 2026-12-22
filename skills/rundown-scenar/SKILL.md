@@ -1,19 +1,19 @@
 ---
 name: rundown-scenar
-description: Písanie a úprava scenárov reality TV (NA NOŽE, HOTEL SK a iné) priamo vo formáte aplikácie Rundown Companion (.rundown) – scény, TMZ, delenie a zlúčenie štábu, kamery, zvuk, lokácie, produkčné poznámky. Použiť vždy, keď používateľ chce scenár, deň natáčania alebo scény „do Rundown Companion“, „do appky“, „.rundown“, alebo keď pošle .rundown súbor či text začínajúci „=== RUNDOWN COMPANION ===“ / „# DEŇ“.
+description: Písanie a úprava scenárov reality TV (NA NOŽE, HOTEL SK a iné) priamo vo formáte aplikácie Rundown Companion (.rundown) – scény, TMZ, delenie a zlúčenie štábu, kamery, zvuk, lokácie, produkčné poznámky. Použiť vždy, keď používateľ chce scenár, deň nakrúcania alebo scény „do Rundown Companion“, „do appky“, „.rundown“, alebo keď pošle .rundown súbor či text začínajúci „=== RUNDOWN COMPANION ===“ / „# DEŇ“.
 ---
 
 # Scenár vo formáte Rundown Companion
 
 Používateľ (producent reality TV, slovenčina) píše scenáre v aplikácii **Rundown Companion** (Mac, iPhone, iPad).
-Scenár natiahne do **Timecode Loggera**, kde sa počas natáčania loguje po scénach. Ty píšeš scenár
+Scenár natiahne do **Timecode Loggera**, kde sa počas nakrúcania loguje po scénach. Ty píšeš scenár
 **priamo v jej formáte** – výstup je súbor `.rundown`, ktorý sa otvorí v appke (alebo text, ktorý sa vloží cez
 tlačidlo Claude › Vložiť od Clauda). Claude sa s appkou nespája cez API – vždy odovzdávaš súbor alebo text.
 
 ## Postup
 1. Prečítaj všetky podklady (PDF prezentácia, menu, starý scenár, .rundown). Ak používateľ pošle `.rundown`,
    preveď ho na text: `node scripts/rundown.js text scenar.rundown --logs > scenar.txt` – logy „z výroby“ z TC Loggera
-   sú cenné skúsenosti (čo sa reálne natočilo).
+   sú cenné skúsenosti (čo sa reálne nakrútilo).
 2. Napíš scenár v **textovom formáte** (nižšie) do súboru `.txt`. Pri úprave existujúceho scenára zachovaj
    `{id}` za nadpismi blokov – podľa nich ostanú fotky, logy a väzby na TC Logger.
 3. Vyrob súbor: `node scripts/rundown.js build scenar.txt` (pri úprave `--base povodny.rundown`, aby ostali fotky a logy).
@@ -124,6 +124,7 @@ appka z nich robí výpis rekvizít a výpis PP v dispozíciách (deň, čas, sc
 - Deň v texte nahradí v appke celý deň s rovnakým názvom – pri úprave posielaj deň celý.
 
 ## Pravidlá obsahu
+- Vždy „nakrúcať / nakrúcanie / nakrútiť“, nikdy „natáčať / natáčanie / natočiť“.
 - Kamery a zvuk iba zo zoznamov `KAMERY` / `ZVUK` (nové pridaj do zoznamu). Lokácie opakuj presne rovnako.
 - Každá scéna so štábom A/B leží medzi `DELENIE ŠTÁBU` a `ZLÚČENIE ŠTÁBU`. Ten istý človek, kamera ani zvuk nemôžu byť
   naraz v dvoch štáboch. Scény oboch štábov idú paralelne – zoraď ich podľa času.

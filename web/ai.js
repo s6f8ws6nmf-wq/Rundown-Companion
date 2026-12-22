@@ -5,7 +5,9 @@
 (function (root) {
   const RD = root.RD;
 
-  const CLAUDE_RULES = `Si scenárista reality TV (slovenčina). Pracuješ vo formáte RUNDOWN COMPANION – odpovedz IBA textom v tomto formáte (bez úvodu a záveru), aby sa dal vložiť späť do aplikácie.
+  // používateľ trvá na správnej slovenčine – platí pre všetky texty od AI
+  const WORDS = 'V televíznej produkcii píš vždy „nakrúcať / nakrúcanie / nakrútiť“, NIKDY „natáčať / natáčanie / natočiť“.';
+  const CLAUDE_RULES = `Si scenárista reality TV (slovenčina). ${WORDS} Pracuješ vo formáte RUNDOWN COMPANION – odpovedz IBA textom v tomto formáte (bez úvodu a záveru), aby sa dal vložiť späť do aplikácie.
 
 PRAVIDLÁ FORMÁTU
 - "# DEŇ X – NÁZOV DŇA | RRRR-MM-DD" začína deň. Deň, ktorý pošleš, nahradí v aplikácii celý ten deň (posielaj ho celý).
@@ -52,7 +54,7 @@ PRAVIDLÁ FORMÁTU
   // ---------- Groq ----------
   const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
   const DEFAULT_MODEL = 'llama-3.3-70b-versatile';
-  const SYS = `Si skúsený produkčný a dramaturg reality TV. Kontroluješ scenár (slovenčina) a hľadáš:
+  const SYS = `Si skúsený produkčný a dramaturg reality TV. ${WORDS} Kontroluješ scenár (slovenčina) a hľadáš:
 - nezmysly, logické chyby, veci, ktoré sa bijú (ten istý človek na dvoch miestach naraz, postava, ktorá neúčinkuje, ale vystupuje; scéna po tom, čo sa už niečo uzavrelo; časová postupnosť),
 - delenie štábu: kto je v ktorom štábe, či sa štáby spoja, či štáb A a B nepoužívajú tú istú kameru/zvuk alebo človeka,
 - chýbajúcu techniku, lokáciu, nejasné ciele, rozpory medzi témou/riešením a scénami, opakovanie,
@@ -92,8 +94,8 @@ Odpovedz IBA JSON objektom: {"issues":[{"id":"id scény z {…} alebo prázdne",
   }
 
   // ---------- Groq: kontrola dispozícií ----------
-  const DSYS = `Si skúsený výrobný manažér reality TV. Kontroluješ DISPOZÍCIE (denný plán natáčania, slovenčina) a hľadáš:
-- nereálne časy (príchod pred odchodom, jazda dlhšia/kratšia než sa zdá, zraz neskoro voči začiatku natáčania, prekrývajúce sa odchody),
+  const DSYS = `Si skúsený výrobný manažér reality TV. ${WORDS} Kontroluješ DISPOZÍCIE (denný plán nakrúcania, slovenčina) a hľadáš:
+- nereálne časy (príchod pred odchodom, jazda dlhšia/kratšia než sa zdá, zraz neskoro voči začiatku nakrúcania, prekrývajúce sa odchody),
 - ľudí alebo autá na dvoch miestach naraz, preplnené auto, auto bez vodiča, štáb mimo dňa, kde má byť,
 - chýbajúce jedlo/prestávku v dlhom dni, príliš dlhý deň, chýbajúci návrat alebo ubytovanie po neskorom konci,
 - rozpory medzi programom a odchodmi, nejasné miesta/ciele, chýbajúce kontakty alebo časy,
@@ -226,7 +228,7 @@ Dostaneš časť dokumentu (scenár, podklady alebo poznámky). Prepíš ju do f
   async function groqAnnotate(p, key, model, opts) {
     const all = RD.toText(p, { logs: true });
     const txt = all.length <= 12000 ? all : (outline(p) + '\n\n' + all).slice(0, 12000);
-    const sys = 'Si skúsený producent reality TV. Dostaneš scenár jednej epizódy (podnik, postavy, scény po dňoch, rekvizity, PP, logy z výroby). '
+    const sys = 'Si skúsený producent reality TV. ' + WORDS + ' Dostaneš scenár jednej epizódy (podnik, postavy, scény po dňoch, rekvizity, PP, logy z výroby). '
       + 'Odpovedz IBA JSON objektom po slovensky: {"zhrnutie":"1–2 vety o čom epizóda je","problem":"hlavné problémy podniku / postáv – stručne","riesenie":"ako sme ich v relácii riešili – kľúčové kroky, scény, kampaň","polozky":["rekvizity, PP, aktivity a témy – max 25 krátkych kľúčových slov, napr. futbal, kotlík, ochutnávka"]}. Nič si nevymýšľaj, ak niečo nevieš, nechaj prázdne.';
     let out;
     try { out = jsonOf(await groqText(key, model, sys, txt, { max: 1200, onWait: opts && opts.onWait })); }

@@ -69,6 +69,7 @@ macOS 11.7 Big Sur → Electron 32.3.3. iPhone/iPad iOS 16+, sideload cez Sidelo
   po pushi skontrolovať Actions (`** BUILD SUCCEEDED **`).
 
 ## Úskalia / želania
+- SLOVNÍK (prísne želanie): po slovensky vždy „nakrúcať / nakrúcanie / nakrútiť / nakrútené“, NIKDY „natáčať / natáčanie / natočiť“ – v UI, exportoch, preklade kľúčov, promptoch AI (`WORDS` v ai.js) aj v odpovediach používateľovi. (České preklady „natáčení“ sú správne po česky.)
 - Po zatvorení okna nepristupovať k `win.webContents` (pád „Object has been destroyed“) – id si uložiť vopred, watchFile odhlásiť (`unwatch`).
 - App vyzerá moderne (nie ako scenár); ako scenár vyzerajú iba exporty. Svetlý/tmavý/auto.
 - Claude nie cez API (iba kopírovať/vložiť a skill `skills/rundown-scenar`); Groq áno (kľúč šifrovaný lokálne, bez kľúčenky).
@@ -509,7 +510,7 @@ macOS 11.7 Big Sur → Electron 32.3.3. iPhone/iPad iOS 16+, sideload cez Sidelo
 - 1.6.31: výpisy po dňoch (`RD.dayLists`, view 'lists' aj v module Scenár): technika (kamery, zvuk), postavy so scénami pod sebou, PP, rekvizity; vlastné poznámky `doc.lnotes {key:{t,m}}` (`RD.lnoteKey`: deň / `deň|tech|` / `deň|people|meno`) – v appke, PDF (`RDPrint.listsPart/listsHtml`, `LCSS`), Worde aj dispozíciách (PDF, Excel).
 - 1.6.31: `b.cliff` = Cliffhanger (pole pod scénou): prázdne = sivé ako ostatné polia, pri písaní/vyplnené = žltý štítok a oranžové pole; v PDF/Worde oranžové upozornenie; text formát `cliffhanger:`.
 - 1.6.31: tímy postáv `doc.teams {on, m, list[{id,name,color}]}` + `q.team`; karta Tímy v Postavách (`teamsCard`), v scéne `peopleEditor` čip tímu zapne/vypne všetkých. Vypnuté = tímy sa nikde neberú do úvahy.
-- 1.6.31: UI „deň“ scenára = „Blok/Deň“ (Pridať blok/deň, Bloky/Dni natáčania…); označenie dňa v dokumente ostáva, čo napíše používateľ.
+- 1.6.31: UI „deň“ scenára = „Blok/Deň“ (Pridať blok/deň, Bloky/Dni nakrúcania…); označenie dňa v dokumente ostáva, čo napíše používateľ.
 - 1.6.31: dizajn PDF scenára (Nastavenia › Scenár, pref `pdfDesign`): classic | standard | modern (`RDPrint.setDesign`, `DCSS`); dizajn PDF dispozícií (Nastavenia › Dispozície, pref `dispDesign`): standard = medzinárodný call sheet (`sheetHtml` v disp.js: každý deň na novej strane, nástup štábu = príchod na plac, čísla scén a účinkujúcich, doprava, štáb s nástupmi, plán na ďalší deň, pole `D.hospital`) | modern. Word, Excel a zdieľané odkazy (viewer.js) ostávajú v modernom vzhľade.
 - 1.6.31 iPhone: pamäť telefónu `Cache.swift` (`DiskCache` v Application Support, `Dav.get` s ETag/If-None-Match, `listCached`, `cached`); knižnica sa ukáže hneď z uloženého stavu (`LibSnap`), na pozadí sa čítajú iba priečinky so zmeneným ETagom.
   Prehliadač `Browser.swift` = ako na Macu (riadky prezentácia | scenár | dispozícia, `PuzzleShape`, na úzkom displeji pod sebou, ťahanie = prepojiť, `LinkView`, WORK). Kalendár `Plan.swift`: Mesiac/Týždeň/Rok/Výroby, `PagedScroll` (strana = celý mesiac).

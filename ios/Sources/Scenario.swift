@@ -119,7 +119,7 @@ struct ScenarioHome: View {
             if !sc.header.isEmpty {
                 NavigationLink { IntroView(rows: sc.header) } label: { Label("Úvod", systemImage: "doc.text") }
             }
-            Section("Dni natáčania") {
+            Section("Dni nakrúcania") {
                 if sc.days.isEmpty { Text("Scenár nemá dni.").foregroundColor(.secondary) }
                 ForEach(Array(sc.days.enumerated()), id: \.offset) { _, d in
                     NavigationLink { DayView(day: d) } label: { Label(d.title, systemImage: "film") }

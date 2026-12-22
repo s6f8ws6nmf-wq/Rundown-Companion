@@ -721,7 +721,7 @@ details.own{margin-top:8px}details.own summary{cursor:pointer}
 .dispo .dimpput select{max-width:320px}
 /* production days (header + dispozície): name + date from a pop-up calendar */
 .pdays{display:flex;flex-direction:column;gap:6px}
-.pday{display:grid;grid-template-columns:90px 1fr auto auto;gap:6px;align-items:center}
+.pday{display:grid;grid-template-columns:90px 1fr auto auto auto;gap:6px;align-items:center}
 .pday .plab{font-weight:700;text-transform:uppercase}
 .pday .pdate{white-space:nowrap;width:15.5em;justify-content:flex-start}
 .pday .pdate.nodate{color:var(--mut)}
@@ -730,7 +730,7 @@ details.own{margin-top:8px}details.own summary{cursor:pointer}
 .minical .cd{min-height:32px}
 .minical .cd.used{background:var(--chip, rgba(120,120,140,.12))}
 .minical .lnk{margin-top:6px}
-@media (max-width:620px){.pday{grid-template-columns:70px 1fr auto}.pday .pdate{grid-column:1/3;width:auto}}
+@media (max-width:620px){.pday{grid-template-columns:70px 1fr auto auto}.pday .ptit{grid-column:2/-1}.pday .pdate{grid-column:1/3;width:auto}}
 /* videos of a person: one row each */
 .vrow{display:grid;grid-template-columns:auto 1fr auto;gap:6px;align-items:center;margin:4px 0}
 a.play.sm{width:28px;height:28px;box-shadow:none}
