@@ -8700,7 +8700,9 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
     const html = dispo ? RDDisp.html(doc) : window.RDPrint.html(doc, {});
     const base = dispo ? RDDisp.fileBase(doc) : RD.fileBase(doc);
     const wrap = h('div', { class: 'pv-wrap' }, h('p', { class: 'hint' }, 'Pripravujem náhľad…'));
-    const bar = h('div', { class: 'pv-bar' }, h('button', { onclick: () => { closeDialog(); openExport(dispo ? 'dispo' : undefined); } }, ico('export', 'Exportovať…')));
+    const dk = dispo ? 'dispDesign' : 'pdfDesign', seg = h('div', { class: 'seg', title: dispo ? 'Dizajn PDF dispozícií' : 'Dizajn PDF scenára' });      // rovnaká voľba ako v Nastaveniach
+    for (const [k, n] of dispo ? [['standard', 'Štandard'], ['modern', 'Moderný']] : [['classic', 'Klasický'], ['standard', 'Štandard'], ['modern', 'Moderný']]) seg.append(h('button', { class: (prefs[dk] || 'modern') === k ? 'on' : '', onclick: () => { if ((prefs[dk] || 'modern') === k) return; setPdfDesign(dk, k); openPreview(); } }, n));
+    const bar = h('div', { class: 'pv-bar' }, seg, h('button', { onclick: () => { closeDialog(); openExport(dispo ? 'dispo' : undefined); } }, ico('export', 'Exportovať…')));
     dialog(dispo ? 'Náhľad dispozícií' : 'Náhľad scenára', h('div', {}, bar, wrap), true); icons($('dlgBody'));
     const asHtml = () => { wrap.innerHTML = ''; const fr = h('iframe', { class: 'pv-frame' }); fr.srcdoc = html; wrap.append(fr); };
     if (Host.renderPdf && Host.kind === 'mac') {
@@ -8871,6 +8873,7 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
   }
   // dizajn PDF scenára: klasický (filmový scenár), štandard (čistý rozvrh s časom vľavo), moderný (farebná tabuľka)
   // dispozície: štandard = medzinárodný call sheet, moderný = doterajší
+  const setPdfDesign = (key, k) => { prefs[key] = k; (key === 'dispDesign' ? RDDisp : RDPrint).setDesign(k); Host.prefSet({ key, value: k }); };
   function dispDesignCard() {
     const card = h('div', { class: 'card' });
     const mini = { standard: '<path d="M8 8h74v18H8zM33 8v18M57 8v18M8 32h74v8H8zM8 46h74v16H8zM8 54h74M18 46v16M58 46v16M8 68h74v16H8zM8 76h74M20 68v16M50 68v16"/><path d="M39 14h12M41 20h8" stroke-width="2.6"/><path d="M8 47h74M8 69h74" stroke-width="3"/>',
@@ -8878,7 +8881,7 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
     const draw = () => {
       card.innerHTML = '';
       card.append(h('h3', {}, 'Dizajn PDF dispozícií'), h('p', { class: 'note-s' }, 'Ako budú vyzerať dispozície v náhľade, v exporte PDF, v e-maile štábu a v online verzii. Platí na tomto zariadení; Excel ostáva v doterajšom vzhľade.'),
-        h('div', { class: 'pdfd two' }, [['standard', 'Štandard', 'medzinárodný call sheet – každý deň jedna strana, nástupy, čísla scén a účinkujúcich'], ['modern', 'Moderný', 'váš doterajší vzhľad']].map(([k, n, t]) => h('button', { type: 'button', 'data-dd': k, class: (prefs.dispDesign || 'modern') === k ? 'on' : '', onclick: () => { prefs.dispDesign = k; RDDisp.setDesign(k); Host.prefSet({ key: 'dispDesign', value: k }); draw(); toast(`Dizajn PDF: ${n}.`); } },
+        h('div', { class: 'pdfd two' }, [['standard', 'Štandard', 'medzinárodný call sheet – každý deň jedna strana, nástupy, čísla scén a účinkujúcich'], ['modern', 'Moderný', 'váš doterajší vzhľad']].map(([k, n, t]) => h('button', { type: 'button', 'data-dd': k, class: (prefs.dispDesign || 'modern') === k ? 'on' : '', onclick: () => { setPdfDesign('dispDesign', k); draw(); toast(`Dizajn PDF: ${n}.`); } },
           (() => { const x = h('span', { class: 'pdfd-i' }); x.innerHTML = `<svg viewBox="0 0 90 92" fill="none" stroke="currentColor" stroke-width="1.2">${mini[k]}</svg>`; return x; })(), h('b', {}, n), h('small', {}, t)))));
     };
     draw(); return card;
@@ -8891,7 +8894,7 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
     const draw = () => {
       card.innerHTML = '';
       card.append(h('h3', {}, 'Dizajn PDF scenára'), h('p', { class: 'note-s' }, 'Ako bude vyzerať scenár v náhľade a v exporte PDF. Obsah je vždy rovnaký. Platí na tomto zariadení; Word ostáva v modernom dizajne.'),
-        h('div', { class: 'pdfd' }, [['classic', 'Klasický', 'štandardný filmový scenár – písací stroj, čísla scén, bez farieb'], ['standard', 'Štandard', 'čistý biely rozvrh – čas vľavo, scéna, technika vpravo'], ['modern', 'Moderný', 'farebná tabuľka – doterajší vzhľad']].map(([k, n, t]) => h('button', { type: 'button', 'data-d': k, class: (prefs.pdfDesign || 'modern') === k ? 'on' : '', onclick: () => { prefs.pdfDesign = k; RDPrint.setDesign(k); Host.prefSet({ key: 'pdfDesign', value: k }); draw(); toast(`Dizajn PDF: ${n}.`); } },
+        h('div', { class: 'pdfd' }, [['classic', 'Klasický', 'štandardný filmový scenár – písací stroj, čísla scén, bez farieb'], ['standard', 'Štandard', 'čistý biely rozvrh – čas vľavo, scéna, technika vpravo'], ['modern', 'Moderný', 'farebná tabuľka – doterajší vzhľad']].map(([k, n, t]) => h('button', { type: 'button', 'data-d': k, class: (prefs.pdfDesign || 'modern') === k ? 'on' : '', onclick: () => { setPdfDesign('pdfDesign', k); draw(); toast(`Dizajn PDF: ${n}.`); } },
           (() => { const x = h('span', { class: 'pdfd-i' }); x.innerHTML = `<svg viewBox="0 0 90 92" fill="none" stroke="currentColor" stroke-width="1.2">${mini[k]}</svg>`; return x; })(), h('b', {}, n), h('small', {}, t)))));
     };
     draw(); return card;

@@ -490,6 +490,7 @@
     } else if (kd(src) === 'dispo' && kd(dst) === 'scen') {
       const mine = new Map(); for (const d of dst.days) for (const b of d.blocks) mine.set(b.id, b);
       for (const d of src.days) for (const b of d.blocks) { const o = mine.get(b.id); if (o && (b.m || 0) > (o.m || 0) && b.time !== o.time) { o.time = b.time; o.m = b.m; ch = true; } }
+      if (src.lnotes && mergeNotes(dst, src)) ch = true;      // poznámky napísané vo výpisoch dispozícií sa vrátia do scenára
     }
     if (ch) dst.m = Math.max(dst.m || 0, src.m || 0);
     return ch;
