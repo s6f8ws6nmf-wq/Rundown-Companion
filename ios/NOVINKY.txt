@@ -1,3 +1,8 @@
+Verzia 1.7.4 (build 254)
+• Kalendár: výber viacerých dní výrob a spoločný presun (ikona fajky)
+• Prekrytie kalendárov nájde kalendáre aj v iných knižniciach
+• Predvolené pozadie iOS; Nastavenia › Vzhľad: Automaticky / Svetlý / Tmavý
+
 Verzia 1.7.3 (build 253)
 • Kalendár › Mesiac: jeden súvislý stĺpec celého mesiaca, listovanie ako na plochách iPhonu
 • Farebný podklad pod sklom je späť

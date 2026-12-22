@@ -299,7 +299,18 @@ struct PlanOverView: View {
         busy = false
     }
 
-    /// Kalendáre knižnice. Druh dokumentu je na začiatku súboru, preto sa z každého stiahnu iba prvé 4 kB.
+    /// Je to kalendár? Stačí začiatok súboru; ak je pred údajom o druhu veľké logo, prečíta sa celý (ostane v pamäti telefónu).
+    nonisolated static func isPlan(_ dav: Dav, _ f: DavItem) async -> Bool {
+        if dav.hasCurrent(f), let c = dav.cached(f.path) { return LibStore.read(folder: f, file: f, data: c).kind == "plan" }
+        if let h = try? await dav.head(f.path) {
+            if h.range(of: "\"kind\"\\s*:\\s*\"plan\"", options: .regularExpression) != nil { return true }
+            if h.range(of: "\"kind\"\\s*:\\s*\"(scen|pres|dispo|log)\"", options: .regularExpression) != nil { return false }
+        }
+        guard let d = try? await dav.get(f) else { return false }
+        return LibStore.read(folder: f, file: f, data: d).kind == "plan"
+    }
+
+    /// Kalendáre knižnice.
     nonisolated static func plans(_ dav: Dav, _ l: DavItem) async throws -> [OverRef] {
         let dirs = try await dav.list(l.path).filter { $0.isDir && !["ARCHIVE", "CASTING", "EXPORT"].contains($0.name.uppercased()) && !$0.name.hasPrefix(".") }
         return await withTaskGroup(of: OverRef?.self) { g in
@@ -308,8 +319,8 @@ struct PlanOverView: View {
                 guard next < dirs.count else { return }
                 let d = dirs[next]; next += 1
                 g.addTask {
-                    guard let f = try? await dav.list(d.path).first(where: { !$0.isDir && $0.name.lowercased().hasSuffix(".rundown") }), let h = try? await dav.head(f.path) else { return nil }
-                    return h.range(of: "\"kind\"\\s*:\\s*\"plan\"", options: .regularExpression) == nil ? nil : OverRef(path: f.path, title: d.name, lib: l.name)
+                    guard let f = try? await dav.list(d.path).first(where: { !$0.isDir && $0.name.lowercased().hasSuffix(".rundown") }) else { return nil }
+                    return await isPlan(dav, f) ? OverRef(path: f.path, title: d.name, lib: l.name) : nil
                 }
             }
             for _ in 0..<5 { add() }

@@ -88,7 +88,7 @@ function rdPlanEdit(text, opText, year, others) {
     var mv = function (pl, keys, key, date) { var r = RDPlan.moveDays(pl, keys, key, date, oth); if (!r.plan) throw new Error(r.problems[0]); if (!r.ok && !op.force) return r; soft = r.soft || []; return { plan: r.plan }; };
     var of = function (id) { return next.prods.filter(function (x) { return x.id === id; })[0]; };
     var set = function (q) { ['name', 'place', 'code', 'team', 'color', 'note'].forEach(function (k) { if (typeof op[k] === 'string' && (k !== 'color' || op[k])) q[k] = op[k]; }); };
-    if (op.op === 'move') { var r = mv(P, [], op.prod + '|' + op.lbl, op.date); if (r.problems) return JSON.stringify({ problems: r.problems }); next = r.plan; }
+    if (op.op === 'move') { var r = mv(P, op.keys || [], op.prod + '|' + op.lbl, op.date); if (r.problems) return JSON.stringify({ problems: r.problems }); next = r.plan; }
     else if (op.op === 'add') {
       if (of(op.id)) return JSON.stringify({ text: text, soft: [] });
       var sl = []; for (var i = 1; i <= Math.max(1, op.days || 1); i++) sl.push('D' + i);

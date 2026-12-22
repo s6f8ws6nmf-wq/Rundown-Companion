@@ -379,6 +379,8 @@ struct PlanBody: View {
     @State private var mode = UserDefaults.standard.integer(forKey: "planView")      // predvolené z Nastavení; 0 mesiac, 1 týždeň, 2 rok, 3 výroby, 4 deň
     @State private var anchor = Cal.today       // deň, ktorý určuje zobrazený mesiac / týždeň / rok
     @State private var jump = 0              // ťuknutia na „Dnes“
+    @State private var picking = false       // výber viacerých dní výrob na spoločný presun
+    @State private var picked: Set<String> = []          // „výroba|štítok“
     @State private var panel: Panel? = nil
     @State private var hover: Int? = nil        // deň, nad ktorým sa drží presúvaná výroba
     @State private var turn: Task<Void, Never>? = nil
@@ -433,6 +435,7 @@ struct PlanBody: View {
                     turner(1, cards ? "chevron.right" : "chevron.down")
                     Text(title).font(.headline).lineLimit(1).minimumScaleFactor(0.7)
                     Spacer(minLength: 4)
+                    Button { picking.toggle(); picked = [] } label: { Image(systemName: picking ? "checkmark.circle.fill" : "checkmark.circle").frame(width: 34, height: 32).contentShape(Rectangle()) }.accessibilityLabel("Vybrať viac")
                     Button { panel = .over } label: { Image(systemName: "square.stack.3d.up" + (plan.prods.count > own.prods.count ? ".fill" : "")).frame(width: 34, height: 32).contentShape(Rectangle()) }.accessibilityLabel("Prekryť kalendáre")
                     Image(systemName: "plus.circle.fill").font(.title3).foregroundColor(blue).frame(width: 36, height: 32).contentShape(Rectangle())      // ťuknutie = nová výroba, podržanie a presun = nová výroba na daný deň
                         .onTapGesture { panel = .form(nil, mode == 4 ? anchor : Cal.today) }
@@ -442,6 +445,7 @@ struct PlanBody: View {
                 }
                 .tint(blue)
                 .padding(.horizontal, 10).padding(.vertical, 4)
+                if picking { pickBar }
                 Divider()
                 switch mode {
                 case 1: WeekScroll(range: range(1), index: index(1), height: weekH, hover: hover) { i in week(i) }
@@ -504,10 +508,41 @@ struct PlanBody: View {
 
     @ViewBuilder private func grab<V: View>(_ e: PlanEntry, _ q: PlanProd, _ v: V) -> some View {
         if movable(e) {
-            v.draggable("rdplan|\(e.prod)|\(e.lbl)") {
-                Text(q.name + "  " + label(e, q)).font(.footnote.bold()).lineLimit(1).padding(.horizontal, 12).padding(.vertical, 8).background(Color(hex: q.color)).foregroundColor(Color.textOn(q.color))
-            }
+            let k = e.prod + "|" + e.lbl, sel = picking && picked.contains(k)
+            v.overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.primary, lineWidth: sel ? 2.5 : 0).allowsHitTesting(false))
+                .overlay(alignment: .topLeading) { if sel { Image(systemName: "checkmark.circle.fill").font(.system(size: 13)).foregroundStyle(.white, blue).offset(x: -4, y: -4) } }
+                .overlay { if picking { Color.clear.contentShape(Rectangle()).onTapGesture { if picked.remove(k) == nil { picked.insert(k) } }.accessibilityAddTraits(.isButton) } }
+                .draggable("rdplan|\(e.prod)|\(e.lbl)") {
+                    Text(sel && picked.count > 1 ? "Vybrané dni: \(picked.count)" : q.name + "  " + label(e, q)).font(.footnote.bold()).lineLimit(1).padding(.horizontal, 12).padding(.vertical, 8).background(Color(hex: q.color)).foregroundColor(Color.textOn(q.color))
+                }
         } else { v }
+    }
+
+    /// Lišta výberu: ťuknutím na výrobu sa deň označí; označené sa presunú spolu (ťahaním alebo šípkami).
+    private var pickBar: some View {
+        HStack(spacing: 14) {
+            Text(picked.isEmpty ? "Ťuknite na výroby, ktoré chcete presunúť" : "Vybrané dni: \(picked.count)").font(.footnote.weight(.semibold)).lineLimit(2)
+            Spacer(minLength: 0)
+            if !picked.isEmpty {
+                Button("Celé výroby") { let ids = Set(picked.map { String($0.prefix { $0 != "|" }) }); picked = Set(own.entries.filter { ids.contains($0.prod) && !$0.lbl.hasPrefix("+") }.map { $0.prod + "|" + $0.lbl }) }.font(.footnote.weight(.semibold))
+                Button { shift(-1) } label: { Image(systemName: "arrow.left.circle").font(.title3) }.accessibilityLabel("O deň skôr")
+                Button { shift(1) } label: { Image(systemName: "arrow.right.circle").font(.title3) }.accessibilityLabel("O deň neskôr")
+                Button { store.run(["op": "del", "keys": Array(picked)], done: "Vybrané dni sú zmazané."); picked = [] } label: { Image(systemName: "trash") }.tint(red).accessibilityLabel("Zmazať vybrané")
+            }
+        }
+        .padding(.horizontal, 14).padding(.bottom, 6)
+    }
+
+    private func shift(_ d: Int) {
+        guard let e = own.entries.first(where: { picked.contains($0.prod + "|" + $0.lbl) }), let n = Cal.parse(e.date) else { return }
+        move(e.prod, e.lbl, n + d, keys: Array(picked))
+    }
+
+    private func move(_ prod: String, _ lbl: String, _ n: Int, keys: [String]) {
+        let iso = Cal.iso(n), op: [String: Any] = ["op": "move", "prod": prod, "lbl": lbl, "date": iso, "keys": keys]
+        let done = keys.count > 1 ? "Vybrané dni sú presunuté." : "\(own.byId[prod]?.name ?? "") – \(lbl) je \(prettyDate(iso))."
+        let bad = store.run(op, done: done)
+        if !bad.isEmpty { ask = Ask(op: op, problems: bad, done: done) }
     }
 
     private func spot<V: View>(_ n: Int, _ v: V) -> some View {
@@ -524,10 +559,9 @@ struct PlanBody: View {
         hover = nil
         if s == "rdplan-new" { panel = .form(nil, n); return true }
         let p = s.split(separator: "|", maxSplits: 2).map(String.init), iso = Cal.iso(n)
-        guard p.count == 3, p[0] == "rdplan", let q = own.byId[p[1]], let e = own.entries.first(where: { $0.prod == p[1] && $0.lbl == p[2] }), e.date != iso else { return false }
-        let op: [String: Any] = ["op": "move", "prod": q.id, "lbl": e.lbl, "date": iso], done = "\(q.name) – \(e.lbl) je \(prettyDate(iso))."
-        let bad = store.run(op, done: done)
-        if !bad.isEmpty { ask = Ask(op: op, problems: bad, done: done) }
+        guard p.count == 3, p[0] == "rdplan", own.byId[p[1]] != nil, let e = own.entries.first(where: { $0.prod == p[1] && $0.lbl == p[2] }), e.date != iso else { return false }
+        let k = p[1] + "|" + p[2]
+        move(p[1], e.lbl, n, keys: picking && picked.contains(k) ? Array(picked) : [])      // presúvaný je vo výbere = idú všetky označené
         return true
     }
 

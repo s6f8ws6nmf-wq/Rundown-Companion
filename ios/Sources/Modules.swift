@@ -116,6 +116,7 @@ struct SettingsView: View {
     @AppStorage("weekStart") private var weekStart = "mon"
     @AppStorage("planView") private var planView = 0
     @AppStorage("planMonth") private var planMonth = "cards"
+    @AppStorage("theme") private var theme = "auto"
     var body: some View {
         NavigationStack {
             GlassList {
@@ -126,6 +127,9 @@ struct SettingsView: View {
                         }
                     }
                     Button { Task { await lib.reload() } } label: { Label(lib.loading ? "Načítavam…" : "Obnoviť zoznam", systemImage: "arrow.clockwise") }
+                }
+                Section("Vzhľad") {
+                    Picker("Vzhľad", selection: $theme) { Text("Automaticky (podľa systému)").tag("auto"); Text("Svetlý").tag("light"); Text("Tmavý").tag("dark") }
                 }
                 Section(header: Text("Kalendár"), footer: Text("Dizajn a rozpätie roka platia pre export – A4 na šírku, celý rok na jednej strane.")) {
                     NavigationLink("Kalendár v iPhone") { CalLinkView() }
