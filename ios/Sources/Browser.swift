@@ -138,11 +138,7 @@ struct DocCard: View {
         .padding(.top, shape.vertical && shape.start == .joint ? 10 : 0)
         .padding(.leading, !shape.vertical && shape.start == .joint ? 12 : 0)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(ZStack {
-            shape.fill(.regularMaterial)
-            if doc.work { shape.fill(LinearGradient(colors: [kc.opacity(0.18), kc.opacity(0.03)], startPoint: .topLeading, endPoint: .bottomTrailing)) }
-        })
-        .overlay(shape.stroke(doc.work ? LinearGradient(colors: [kc, kc.opacity(0.55)], startPoint: .top, endPoint: .bottom) : GlassLook.edge, lineWidth: 1))
+        .glass(shape, tint: doc.work ? kc.opacity(0.2) : .clear, line: doc.work ? kc : nil)
         .contentShape(shape)
         .onTapGesture { open(.doc(doc)) }
         .accessibilityElement(children: .contain)

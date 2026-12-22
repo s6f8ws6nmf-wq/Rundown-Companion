@@ -122,6 +122,8 @@ jobs:
   ios:
     needs: [draft]
     runs-on: macos-15-intel
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer      # iOS 26 SDK = systémové sklo
     steps:
       - uses: actions/checkout@v4
       - run: xcodebuild -version
