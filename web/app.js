@@ -7524,7 +7524,12 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
       } }, ico('export', 'Exportovať'))));
     dialog(kind === 'multi' ? 'Export kalendára' : kind === 'pdf' ? 'Export kalendára – PDF' : kind === 'numbers' ? 'Export kalendára – Numbers' : kind === 'ics' ? 'Export kalendára – kalendár (.ics)' : 'Export kalendára – Excel', box);
   }
-  const planExportPdf = () => planExportAsk('pdf'), planExportXlsx = () => planExportAsk('xlsx'), planExportIcs = () => planExportAsk('ics');
+  // horné tlačidlo Export v kalendári: výber formátu, potom dizajn a knižnice
+  function planExportPick() {
+    const one = 'A4 na šírku, celý rok na jednej strane', F = [['pdf', 'PDF', one], ['xlsx', 'Excel (.xlsx)', one], ...(Host.toNumbers ? [['numbers', 'Numbers (.numbers)', 'Súbor pre Apple Numbers']] : []), ['ics', 'Kalendár (.ics)', 'Súbor .ics na import do Apple Kalendára alebo Google Kalendára']];
+    dialog('Export kalendára', h('div', { class: 'exp' }, ...F.map(([k, n, t]) => h('button', { type: 'button', 'data-fmt': k, onclick: () => { closeDialog(); planExportAsk(k); } }, h('b', {}, n), h('small', {}, t))),
+      ...(expOn('plan').length > 1 ? [h('button', { type: 'button', 'data-fmt': 'multi', onclick: () => { closeDialog(); planExportAsk(expOn('plan')); } }, h('b', {}, `Exportovať: ${expNames('plan')}`), h('small', {}, 'Predvolené formáty z Nastavenia › Export'))] : [])));
+  }
   async function planOverDialog() {
     let tree = []; try { tree = (await Host.libTree()).filter((l) => !l.archive); } catch (_) {}
     const cur = new Set(planOverKeys().map((k) => k.path)), box = h('div', { class: 'card' });
@@ -7542,12 +7547,7 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
     box.append(h('div', { class: 'seg pl-tabs' }, ...TABS.map(([k, n]) => h('button', { class: planTab === k ? 'on' : '', onclick: () => { planTab = k; planRedraw(); } }, n))));
     const tools = h('div', { class: 'pl-tools' },
       h('button', { onclick: planOverDialog, title: 'Zobraziť harmonogramy z iných knižníc v tomto kalendári' }, ico('copy', 'Prekryť' + (planOthers.length ? ` (${planOthers.length})` : ''))),
-      h('button', { onclick: planImportFile, title: 'Načítať harmonogram z PDF alebo Excelu (.xlsx)' }, ico('import', 'Importovať')),
-      h('button', { title: 'A4 na šírku, celý rok na jednej strane', onclick: planExportPdf }, ico('export', 'PDF')),
-      h('button', { onclick: planExportXlsx }, ico('doc', 'Excel (.xlsx)')),
-      Host.toNumbers ? h('button', { title: 'Súbor pre Apple Numbers', onclick: () => planExportAsk('numbers') }, ico('list', 'Numbers')) : null,
-      h('button', { title: 'Súbor .ics na import do Apple Kalendára alebo Google Kalendára', onclick: planExportIcs }, ico('calendar', 'Kalendár (.ics)')),
-      expOn('plan').length > 1 ? h('button', { title: 'Predvolené formáty z Nastavenia › Export', onclick: () => planExportAsk(expOn('plan')) }, ico('down', `Exportovať: ${expNames('plan')}`)) : null);
+      h('button', { onclick: planImportFile, title: 'Načítať harmonogram z PDF alebo Excelu (.xlsx)' }, ico('import', 'Importovať')));
     box.append(tools);
     if (live.length && planTab === 'cal') box.append(h('div', { class: 'pl-warn', onclick: () => { planTab = 'warn'; planRedraw(); } }, ico('eye', `${live.length} upozornení – ${[...new Set(live.map((w) => w.kind))].join(', ')}. Kliknite pre zoznam.`)));
     box.append(planTab === 'cal' ? planCal(P) : planTab === 'prods' ? planProds(P) : planTab === 'marks' ? planMarks(P) : planTab === 'hol' ? planHol(P) : planWarn(P, W));
@@ -9773,7 +9773,7 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
   $('findX').addEventListener('click', () => { findQ = ''; $('findIn').value = ''; showFind(); if (innerWidth <= 760) closeFind(); else $('findIn').focus(); });
   document.addEventListener('pointerdown', (e) => { if (!e.target.closest('#findWrap')) closeFind(); });
   $('btnClaude').addEventListener('click', () => openClaude(curDay() ? curDay().id : ''));
-  $('btnExport').addEventListener('click', openExport);
+  $('btnExport').addEventListener('click', () => (doc.kind === 'plan' ? planExportPick() : openExport()));      // v kalendári sa exportuje kalendár
   $('btnImport').addEventListener('click', () => askImport());
   $('btnPreview').addEventListener('click', openPreview);
   // drop a document anywhere on the window
