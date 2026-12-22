@@ -186,6 +186,7 @@
     b.media = arr(x.media).map(normMedia).filter(Boolean);
     { const mp = x.map; b.map = mp && typeof mp.img === 'string' && /^data:image\//.test(mp.img) && mp.img.length < 900000 ? { lat: Number(mp.lat) || 0, lon: Number(mp.lon) || 0, zoom: Math.max(3, Math.min(18, Number(mp.zoom) || 16)), addr: S(mp.addr, 300), img: mp.img } : undefined; if (!b.map) delete b.map;
       else if (mp.route && Array.isArray(mp.route.way)) { const pts = (v, n) => arr(v).filter((q) => Array.isArray(q) && isFinite(q[0]) && isFinite(q[1])).slice(0, n).map((q) => [Math.round(q[0] * 1e5) / 1e5, Math.round(q[1] * 1e5) / 1e5]); const way = pts(mp.route.way, 25); if (way.length) b.map.route = { way, path: pts(mp.route.path, 1500), road: !!mp.route.road }; } }
+    if (x.geo && typeof x.geo === 'object' && !b.map && isFinite(Number(x.geo.lat)) && isFinite(Number(x.geo.lon))) b.geo = { lat: Number(x.geo.lat), lon: Number(x.geo.lon), addr: S(x.geo.addr, 300) };
     if (type === 'split') b.crews = arr(x.crews).filter((c) => c && c.id).map((c) => ({ id: S(c.id, 4).toUpperCase(), who: S(c.who, 400), name: S(c.name, 60) }));
     if (type === 'split' && !b.crews.length) b.crews = [{ id: 'A', who: '' }, { id: 'B', who: '' }];
     if (type === 'tmz') b.tmz = { source: S((x.tmz || {}).source, 2000), dur: S((x.tmz || {}).dur, 20) };
@@ -294,6 +295,13 @@
   // ---------- dispozície (call sheet): per day departures (zraz, presun), program from the scenario, own rows, return, lodging ----------
   const NOTICE = 'ZDÔRAZNIŤ ÚČINKUJÚCIM SYSTÉM PORTOVANIA:\nKEĎ PRÍDU DO PRÁCE – PRÍDU NAJPRV NA URČENÉ MIESTO, KDE DOSTANÚ PORT. TEN MAJÚ NA SEBE AŽ DO MOMENTU, KÝM NEODÍDU. AK BUDÚ CHCIEŤ ODÍSŤ, VŠETKO SI ZBALIA A PRÍDU NA URČENÉ MIESTO, KDE ICH ODPORTUJEME! V REŠTAURÁCII SA MÔŽU POHYBOVAŤ IBA S PORTOM!!! NIKTO SA NEPÝTA, KEDY IM UŽ DÁME PORT DOLE.';
   function newDispo() { return { client: '', terms: '', placeName: '', placeAddr: '', placeNote: '', hospital: '', contacts: [{ role: 'Plac', name: '', phone: '', email: '' }, { role: 'Produkcia', name: '', phone: '', email: '' }], crew: [], cars: [], hotels: [], lists: { people: true, tech: true, pp: true, props: true }, notice: NOTICE, baseName: '', base: '', reserve: 15, days: [], m: 0 }; }
+  // počasie pri dni dispozícií (web/weather.js): zapnuté, kedy načítané, pre ktorý dátum, miesta
+  function normWx(w) {
+    if (!w || typeof w !== 'object' || !w.on) return undefined;
+    const n = (v) => (isFinite(Number(v)) ? Number(v) : 0);
+    return { on: true, at: n(w.at), date: S(w.date, 10), msg: S(w.msg, 400), items: arr(w.items).filter((i) => i && typeof i === 'object').slice(0, 5).map((i) => ({ place: S(i.place, 200), kind: S(i.kind, 12), tmin: n(i.tmin), tmax: n(i.tmax), rain: n(i.rain), snow: n(i.snow), prob: n(i.prob), gust: n(i.gust),
+      hours: arr(i.hours).map(n).filter((h) => h >= 0 && h < 24).slice(0, 24), rise: S(i.rise, 5), set: S(i.set, 5) })) };
+  }
   function normDispo(x) {
     if (!x || typeof x !== 'object') return null;
     const T = (v) => { const m = /^(\d{1,2})[:.](\d{2})$/.exec(S(v).trim()); return m ? `${Number(m[1])}:${m[2]}` : ''; };
@@ -318,7 +326,7 @@
         rows: arr(d.rows).filter((r) => r && typeof r === 'object').map((r) => ({ id: S(r.id, 64) || rid('r'), after: S(r.after, 64), time: T(r.time), text: S(r.text, 1500), who: S(r.who, 600), shade: !!r.shade, kind: ['meal', 'break', 'note'].includes(r.kind) ? r.kind : '' })),
         stay: strMap(d.stay), who: strMap(d.who), hide: arr(d.hide).filter((v) => typeof v === 'string').map((v) => S(v, 64)),
         lodging: arr(d.lodging).filter((l) => l && typeof l === 'object').map((l) => ({ who: S(l.who, 300), name: S(l.name, 200), addr: S(l.addr, 300) })),
-        m: Number(d.m) || 0,
+        wx: normWx(d.wx), m: Number(d.m) || 0,
       })),
       imported: x.imported && typeof x.imported === 'object' ? { name: S(x.imported.name, 200), at: Number(x.imported.at) || 0,
         days: arr(x.imported.days).filter((d) => d && typeof d === 'object').map((d) => ({ id: S(d.id, 64) || rid('i'), label: S(d.label, 160), date: S(d.date, 10),
@@ -450,6 +458,8 @@
   // ---------- prepojené dokumenty (scenár ↔ prezentácia / dispozícia) ----------
   // linkSync(src, dst): zmeny uloženého dokumentu `src` sa preniesu do prepojeného `dst` (mení iba dst, vráti true ak sa niečo zmenilo).
   // Zdieľané: názov, séria/epizóda, postavy (podľa id, novší m), pri dispozícii aj program (dni a bloky zo scenára; čas bloku späť do scenára, ak je v dispozícii novší).
+  // poloha scény z mapy (bez obrázka) – dispozícia podľa nej zistí počasie
+  const geoOf = (b) => { const m = b.map; if (!m || (!m.lat && !m.lon)) return b.geo; const w = m.route && m.route.way && m.route.way.length ? m.route.way[m.route.way.length - 1] : [m.lat, m.lon]; return { lat: w[0], lon: w[1], addr: m.addr || '' }; };
   function linkSync(src, dst) {
     if (!src || !dst || src.id === dst.id) return false;
     const rel = (src.link && src.link.id === dst.id) || (dst.link && dst.link.id === src.id);
@@ -478,7 +488,7 @@
     // program: scenár → dispozícia (dni a bloky), čas bloku z dispozície → scenár
     if (kd(src) === 'scen' && kd(dst) === 'dispo') {
       const keep = (b, old) => {
-        const n = { id: b.id, type: b.type, m: b.m, time: b.time, title: b.title, location: b.location, crew: b.crew, color: b.color, props: b.props, pp: b.pp, people: b.people, cams: b.cams, sound: b.sound, camCount: b.camCount,
+        const n = { id: b.id, type: b.type, m: b.m, time: b.time, title: b.title, location: b.location, crew: b.crew, color: b.color, props: b.props, pp: b.pp, people: b.people, cams: b.cams, sound: b.sound, camCount: b.camCount, geo: geoOf(b),
           crews: (b.crews || []).map((c) => ({ id: c.id, name: c.name, who: c.who, people: c.people, cams: c.cams, sound: c.sound })), items: (b.items || []).map((x) => ({ id: x.id, name: x.name, person: x.person })) };
         if (old && (old.m || 0) > (b.m || 0)) { n.time = old.time; n.m = old.m; }       // novší čas z dispozície ostáva (a pri jej uložení ide do scenára)
         return clone(n);

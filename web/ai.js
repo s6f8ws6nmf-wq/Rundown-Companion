@@ -75,7 +75,7 @@ Odpovedz IBA JSON objektom: {"issues":[{"id":"id scény z {…} alebo prázdne",
     const issues = [];
     for (let i = 0; i < parts.length; i++) {
       if (opts.onProgress) opts.onProgress(i + 1, parts.length);
-      const user = `HLAVIČKA SCENÁRA (postavy, zoznamy):\n${head}\n\nAutomatická kontrola už našla (neopakuj):\n${local || '(nič)'}\n\n${parts.length > 1 ? `ČASŤ ${i + 1} Z ${parts.length} – kontroluj iba túto časť:\n` : 'SCENÁR:\n'}${parts[i]}`;
+      const user = `HLAVIČKA SCENÁRA (postavy, zoznamy):\n${head}\n\nAutomatická kontrola už našla (neopakuj):\n${local || '(nič)'}\n\n${opts.weather ? `PREDPOVEĎ POČASIA (dážď, sneh, mráz a vietor už sú nahlásené – pridaj iba konkrétnu scénu v exteriéri, ktorú počasie ohrozí, a čo s ňou):\n${opts.weather}\n\n` : ''}${parts.length > 1 ? `ČASŤ ${i + 1} Z ${parts.length} – kontroluj iba túto časť:\n` : 'SCENÁR:\n'}${parts[i]}`;
       let out;
       try { out = jsonOf(await groqText(key, model, SYS, user, { max: 1500, onWait: opts.onWait })); }
       catch (e) {
@@ -117,7 +117,7 @@ Odpovedz IBA JSON objektom: {"issues":[{"where":"názov dňa/odchodu","level":"e
     const issues = [];
     for (let i = 0; i < t.days.length; i++) {
       if (opts.onProgress) opts.onProgress(i + 1, t.days.length);
-      const user = `${t.head.slice(0, 2500)}\n\nAutomatická kontrola už našla (neopakuj):\n${(opts.local || '(nič)').slice(0, 1500)}\n\n${t.days[i].slice(0, 9000)}`;
+      const user = `${t.head.slice(0, 2500)}\n\nAutomatická kontrola už našla (neopakuj):\n${(opts.local || '(nič)').slice(0, 1500)}\n\n${opts.weather ? `PREDPOVEĎ POČASIA (už nahlásená, neopakuj ju – zohľadni ju pri časoch jázd a programe v exteriéri):\n${opts.weather}\n\n` : ''}${t.days[i].slice(0, 9000)}`;
       const out = jsonOf(await groqText(key, model, DSYS, user, { max: 1500, onWait: opts.onWait }));
       for (const x of out.issues || []) if (x && x.msg) issues.push(x);
     }

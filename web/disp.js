@@ -12,7 +12,7 @@
   // fixed words of the callsheet; when exporting in another language the app fills p.tl (translated copy of these phrases)
   let curTL = {};
   const TL = (k) => curTL[k] || k;
-  const LABELS = ['DISPOZÍCIE', 'VÝPISY', 'Relácia:', 'Termín', 'Miesto:', 'Odchod z:', 'ŠTÁB', 'AUTÁ', 'UBYTOVANIE', 'miest', 'vodič', 'Kedy', 'dátum', 'čas', 'Výkon', 'Zodpovedný', 'Kedy – deň, čas, scéna', 'ZRAZ', 'PRESUN', 'Príchod', 'Koniec výroby', 'miesto natáčania', 'DEŇ', 'deň', 'iba', 'DELENIE ŠTÁBU', 'ZLÚČENIE ŠTÁBU', 'SYNCHRÓNY', '(scéna bez názvu)', 'POZOR', 'bez ubytovania', 'o {0} neskôr, ako treba', 'trasa ešte nie je vypočítaná', 'DOPLNIŤ odkiaľ sa vyráža', 'DOPLNIŤ adresu', 'DOPLNIŤ kam', 'Nástup štábu', 'Začiatok natáčania', 'Lokácia', 'Adresa', 'Parkovanie a poznámky', 'Najbližšia nemocnica', 'Program', 'Čas', 'Scéna', 'Názov a popis', 'Účinkujúci', 'č.', 'Meno', 'Rola', 'Nástup na plac', 'Scény', 'Požiadavky zložiek', 'sc.', 'Doprava', 'Zraz', 'Odkiaľ – kam', 'Auto', 'Osoby', 'Príchod', 'Funkcia', 'Telefón', 'Nástup', 'Štáb', 'Ubytovanie', 'Predbežný plán na ďalší deň', 'VÝPISY PO DŇOCH', 'KAMERY', 'ZVUK', 'POSTAVY', 'PP', 'REKVIZITY', 'Poznámka', 'nedeľa', 'pondelok', 'utorok', 'streda', 'štvrtok', 'piatok', 'sobota'];
+  const LABELS = [...(root.RDWeather ? root.RDWeather.LABELS : []), 'DISPOZÍCIE', 'VÝPISY', 'Relácia:', 'Termín', 'Miesto:', 'Odchod z:', 'ŠTÁB', 'AUTÁ', 'UBYTOVANIE', 'miest', 'vodič', 'Kedy', 'dátum', 'čas', 'Výkon', 'Zodpovedný', 'Kedy – deň, čas, scéna', 'ZRAZ', 'PRESUN', 'Príchod', 'Koniec výroby', 'miesto natáčania', 'DEŇ', 'deň', 'iba', 'DELENIE ŠTÁBU', 'ZLÚČENIE ŠTÁBU', 'SYNCHRÓNY', '(scéna bez názvu)', 'POZOR', 'bez ubytovania', 'o {0} neskôr, ako treba', 'trasa ešte nie je vypočítaná', 'DOPLNIŤ odkiaľ sa vyráža', 'DOPLNIŤ adresu', 'DOPLNIŤ kam', 'Nástup štábu', 'Začiatok natáčania', 'Lokácia', 'Adresa', 'Parkovanie a poznámky', 'Najbližšia nemocnica', 'Program', 'Čas', 'Scéna', 'Názov a popis', 'Účinkujúci', 'č.', 'Meno', 'Rola', 'Nástup na plac', 'Scény', 'Požiadavky zložiek', 'sc.', 'Doprava', 'Zraz', 'Odkiaľ – kam', 'Auto', 'Osoby', 'Príchod', 'Funkcia', 'Telefón', 'Nástup', 'Štáb', 'Ubytovanie', 'Predbežný plán na ďalší deň', 'VÝPISY PO DŇOCH', 'KAMERY', 'ZVUK', 'POSTAVY', 'PP', 'REKVIZITY', 'Poznámka', 'nedeľa', 'pondelok', 'utorok', 'streda', 'štvrtok', 'piatok', 'sobota'];
   const fd = (iso) => { const t = RD.fmtDate(iso), i = t.indexOf(' '); return i < 0 ? t : TL(t.slice(0, i)) + t.slice(i); };
   const dur = (min) => { min = Math.max(5, Math.ceil(min / 5) * 5); const h = Math.floor(min / 60), m = min % 60; return h ? `${h} h${m ? ` ${m} min` : ''}` : `${m} min`; };
   const travel = (r) => (r ? `${r.km} km, ${dur(r.min)}` : '');
@@ -400,6 +400,7 @@
         <div class="kv" style="margin-top:4px"><span>${esc(TL('Začiatok natáčania'))}</span><b>${d.start != null ? fmt(d.start) : '–'}</b></div>${wrap ? `<div class="kv"><span>${esc(TL('Koniec výroby'))}</span><b>${esc(wrap.time)}</b></div>` : ''}</td></tr></table>`;
       const nt = [D.notice.trim(), L && L.note].filter(Boolean).join('\n'); if (nt) h += `<div class="nt">${esc(nt)}</div>`;
       h += `<table>${th('Lokácia', 'Adresa', 'Parkovanie a poznámky', 'Najbližšia nemocnica')}<tr><td><b>${esc(D.placeName)}</b></td><td>${esc(D.placeAddr)}</td><td>${nl(D.placeNote)}</td><td>${nl(D.hospital)}</td></tr></table>`;
+      const wx = wxItems(d); if (wx.length) h += `<table>${bar('Počasie', 2)}${wx.map((w) => `<tr><td style="width:30%"><b>${esc(w.place)}</b></td><td>${wxHtml(w)}</td></tr>`).join('')}</table>`;
       const prog = rows.filter((r) => ['scene', 'own'].includes(r.kind));
       h += `<table>${bar('Program', 6)}${th('Čas', 'Scéna', 'Názov a popis', 'Účinkujúci', 'Lokácia', 'Zodpovedný')}`;
       for (const r of prog) {
@@ -433,6 +434,9 @@
     });
     return `<!DOCTYPE html><html lang="sk"><head><meta charset="utf-8"><style>${CSS}${SCSS}</style></head><body>${h}</body></html>`;
   }
+  // počasie dňa (iba keď platí pre aktuálny dátum dňa – pri zmene dátumu sa načíta znova)
+  const wxItems = (d) => (d.x.wx && d.x.wx.on && d.x.wx.date === d.date && root.RDWeather ? d.x.wx.items : []);
+  const wxHtml = (w) => `${root.RDWeather.icon(w.kind, 14)} ${esc(root.RDWeather.text(w, TL))}${root.RDWeather.risks(w).length ? ' <b style="color:#B01C1C">!</b>' : ''}`;
   function html0(p, o) {
     if (((o && o.design) || design) === 'standard' && (!o || o.lists !== 'only') && p.dispo.days.length) return sheetHtml(p, (o && o.lists) || 'with');
     const D = p.dispo, T = title(p), days = plan(p), mode = (o && o.lists) || 'with';
@@ -468,6 +472,7 @@
         h += `<tr class="${cls}"><td class="d">${i === 0 ? dateCell : ''}</td><td class="tm">${esc(r.time || '')}</td><td class="v">${txt}</td><td class="w">${nl(r.who || '')}</td></tr>`;
       });
       for (const l of d.lodging) h += `<tr class="lod"><td class="d"></td><td class="tm">${nl(l.who)}</td><td class="v"><b>${esc(l.name)}</b>${l.addr ? `<div class="addr">${esc(l.addr)}</div>` : ''}</td><td class="w"></td></tr>`;
+      wxItems(d).forEach((w, i) => { h += `<tr class="wx"><td class="d"></td><td class="tm">${i ? '' : esc(TL('Počasie'))}</td><td class="v" colspan="2"><b>${esc(w.place)}</b><div>${wxHtml(w)}</div></td></tr>`; });
       h += `</tbody></table></div>`;
     }
     }
@@ -511,6 +516,7 @@
         put(() => cell('A', i === 0 && d.date ? fd(d.date) : '', shade ? 10 : 6) + cell('B', q.time || '', shade ? 10 : 7) + cell('C', v, shade ? 10 : q.kind === 'zraz' ? 9 : 8) + cell('D', q.who || '', shade ? 10 : 8), 15 * Math.max(lines(v), lines(q.who)) + 3);
       });
       for (const l of d.lodging) put(() => cell('A', '', 10) + cell('B', l.who, 10) + cell('C', l.name + (l.addr ? '\n' + l.addr : ''), 12) + cell('D', '', 10), 32);
+      wxItems(d).forEach((w, i) => put(() => cell('A', '', 8) + cell('B', i ? '' : TL('Počasie'), 7) + cell('C', w.place + '\n' + root.RDWeather.text(w, TL), 8) + cell('D', '', 8), 45));
     }
     if (mode !== 'without') {
       const on = listsOf(p, mode === 'only'), two = (a, c, sa) => { put(() => cell('A', a, sa || 9) + cell('B', '', 8) + cell('C', c, 8) + cell('D', '', 8), 15 * Math.max(1, lines(c)) + 3); merges.push(`A${r}:B${r}`, `C${r}:D${r}`); };

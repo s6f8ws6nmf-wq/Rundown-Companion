@@ -515,3 +515,6 @@ macOS 11.7 Big Sur → Electron 32.3.3. iPhone/iPad iOS 16+, sideload cez Sidelo
   Prehliadač `Browser.swift` = ako na Macu (riadky prezentácia | scenár | dispozícia, `PuzzleShape`, na úzkom displeji pod sebou, ťahanie = prepojiť, `LinkView`, WORK). Kalendár `Plan.swift`: Mesiac/Týždeň/Rok/Výroby, `PagedScroll` (strana = celý mesiac).
   „Poslať do TC Loggera“ (`TCLog.swift`): `tclogger://scenario?n=&d=base64url(zlib(JSON))`, iba dni a názvy scén, druh `log`; viditeľné iba keď je TC Logger s touto schémou nainštalovaný. Zápisy z TC Loggera sa do Rundownu späť neposielajú.
 - 1.6.31: v okne Náhľad je prepínač dizajnu PDF (scenár aj dispozície, rovnaká voľba ako v Nastaveniach, `setPdfDesign`); poznámky z Výpisov v dispozíciách sa cez `linkSync` vrátia do scenára.
+- 1.6.31: počasie `web/weather.js` (`RDWeather`, Open-Meteo bez kľúča, dnes + 15 dní, 1 h kroky v čase výroby): miesta dňa = mapy scén (`b.map`, v prepojenej dispozícii `b.geo` z `linkSync`), ciele odchodov, `D.placeAddr`, inak hlavička MIESTO.
+  „Skontrolovať cez AI“ (scenár aj dispozície) pridá upozornenia (dážď, sneh, mráz, búrka, vietor, horúčava + zasiahnuté scény) a predpoveď dostane aj AI (`opts.weather`). Dispozície: „Pridať počasie“ pri dni (`x.wx`, obnoví sa samo po 3 h pri otvorení) → PDF (oba dizajny) aj Excel.
+- 1.6.31: Adresár štábu má ikonu `camera`.
