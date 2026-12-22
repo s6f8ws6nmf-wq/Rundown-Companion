@@ -392,7 +392,7 @@
   let weather = () => []; const setWeather = (fn) => { weather = fn; };      // (scenár, deň) → predpoveď do nadpisu dňa
   const weatherOf = (p, d) => { try { return weather(p, d) || []; } catch (_) { return []; } };
   let design = 'modern'; const setDesign = (d) => { design = DESIGNS.includes(d) ? d : 'modern'; };
-  const DCSS = { modern: '',
+  const DCSS = { modern: '.dh .wxd{top:4px} .dh .wxd>span>span:last-child{margin-top:-5px !important}',
     standard: `
   body{color:#1b1f27}
   .hdr td,.gal,.gal td,.ppl td,.pdesc,.pminor,.pnote,.intro{border-color:#dfe2e7}
