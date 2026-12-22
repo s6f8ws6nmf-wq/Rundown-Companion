@@ -515,7 +515,8 @@ struct PlanBody: View {
                 .draggable("rdplan|\(e.prod)|\(e.lbl)") {
                     Text(sel && picked.count > 1 ? "Vybrané dni: \(picked.count)" : q.name + "  " + label(e, q)).font(.footnote.bold()).lineLimit(1).padding(.horizontal, 12).padding(.vertical, 8).background(Color(hex: q.color)).foregroundColor(Color.textOn(q.color))
                 }
-        } else { v }
+                .contextMenu { prodMenu(q, Cal.parse(e.date) ?? Cal.today) }
+        } else { v.contextMenu { prodMenu(q, Cal.parse(e.date) ?? Cal.today) } }
     }
 
     /// Lišta výberu: ťuknutím na výrobu sa deň označí; označené sa presunú spolu (ťahaním alebo šípkami).
@@ -549,10 +550,24 @@ struct PlanBody: View {
         v.overlay(RoundedRectangle(cornerRadius: 7).stroke(blue, lineWidth: hover == n ? 3 : 0).allowsHitTesting(false))
             .contentShape(Rectangle())
             .onTapGesture { panel = .day(Cal.iso(n)) }
+            .contextMenu {           // podržanie dňa
+                newProd(n)
+                Button { panel = .day(Cal.iso(n)) } label: { Label("Otvoriť deň", systemImage: "calendar") }
+            }
             .accessibilityAddTraits(.isButton)
             .dropDestination(for: String.self) { items, _ in drop(items.first ?? "", n) } isTargeted: { t in
                 if t { hover = n } else if hover == n { hover = nil }
             }
+    }
+
+    private func newProd(_ n: Int) -> some View {
+        Button { panel = .form(nil, n) } label: { Label("Nová výroba od \(prettyDate(Cal.iso(n)))", systemImage: "plus") }
+    }
+
+    /// Ponuka po podržaní výroby.
+    @ViewBuilder private func prodMenu(_ q: PlanProd, _ n: Int) -> some View {
+        newProd(n)
+        if let o = own.byId[q.id] { Button { panel = .form(o, n) } label: { Label("Upraviť výrobu", systemImage: "pencil") } }
     }
 
     private func drop(_ s: String, _ n: Int) -> Bool {
@@ -771,6 +786,7 @@ struct PlanBody: View {
                 Spacer(minLength: 0)
             }
             dayRow(Cal.iso(n)).frame(maxWidth: .infinity, alignment: .leading).padding(16).glass(20)
+                .contentShape(Rectangle()).contextMenu { newProd(n) }
         }
         .padding(.horizontal, 14).padding(.top, 12)
     }
@@ -799,6 +815,7 @@ struct PlanBody: View {
                     .padding(.horizontal, 12).padding(.vertical, 8)
                     .background(Color(hex: q.color)).foregroundColor(Color.textOn(q.color)).cornerRadius(8).opacity(q.over.isEmpty ? 1 : 0.6)
                     .onTapGesture { if let o = own.byId[q.id] { panel = .form(o, Cal.parse(d) ?? Cal.today) } }      // úprava výroby
+                    .contextMenu { prodMenu(q, Cal.parse(d) ?? Cal.today) }
                 }
             }
             Button { panel = .form(nil, Cal.parse(d) ?? Cal.today) } label: { Label("Nová výroba od tohto dňa", systemImage: "plus") }.buttonStyle(.borderless).padding(.top, 2)
@@ -830,6 +847,7 @@ struct PlanBody: View {
                 }
                 .padding(.vertical, 6).frame(maxWidth: .infinity, alignment: .leading).opacity(q.over.isEmpty ? 1 : 0.6)
                 .contentShape(Rectangle()).onTapGesture { if let o = own.byId[q.id] { panel = .form(o, Cal.today) } }
+                .contextMenu { prodMenu(q, Cal.today) }
             }
             if !plan.marks.isEmpty {
                 Section("Obmedzenia") {
