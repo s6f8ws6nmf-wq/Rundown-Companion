@@ -364,7 +364,11 @@
   const dcol = (p) => (p && /^#[0-9a-f]{6}$/i.test(p.dispoColor || '') ? p.dispoColor : RD.themeColor ? RD.themeColor(p) : '#3B4D6B');
   const themed = (p, out) => { const c = dcol(p); return !c || c.toUpperCase() === '#3B4D6B' ? out : out.replace(/#3B4D6B/gi, c).replace(/#C9D3E3/gi, RD.tint(c, 0.72)); };
   // o.lists: 'with' (default) = program + výpisy, 'without' = bez výpisov, 'only' = iba výpisy
-  function html(p, o) { curTL = (p && p.tl) || {}; try { return html0(p, o); } finally { curTL = {}; } }
+  function html(p, o) { curTL = (p && p.tl) || {}; try { return papered(html0(p, o)); } finally { curTL = {}; } }
+  // úspora papiera (Nastavenia › Export), rovnako ako v print.js; save = doterajší vzhľad
+  let paper = 'save'; const setPaper = (v) => { paper = ['max', 'save', 'none'].includes(v) ? v : 'save'; };
+  const papered = (t) => (paper === 'save' ? t : t.replace('</style>', () => (paper === 'max' ? '.day.first,.cs{break-before:auto !important;page-break-before:auto !important}.cs+.cs{margin-top:14px}' : '.day{break-before:page;page-break-before:always}') + '</style>')
+    .replace('<style>', () => (paper === 'max' ? `<meta name="rd-print" content='{"fit":2}'>` : '') + '<style>'));
   // dizajn PDF dispozícií: modern (doterajší), standard = medzinárodný call sheet (jeden deň = jedna strana)
   let design = 'modern';
   const setDesign = (v) => { design = v === 'standard' ? 'standard' : 'modern'; };
@@ -559,5 +563,5 @@
       { name: 'xl/_rels/workbook.xml.rels', data: wbRels }, { name: 'xl/styles.xml', data: styles }, { name: 'xl/worksheets/sheet1.xml', data: sheet }]);
   }
 
-  root.RDDisp = { LABELS, setDesign, suggest, listsOf, setMapyKey: (k) => { mapyKey = String(k || '').trim(); }, usesMapy: () => !!mapyKey, mapsUrl, lodgingOf, crewName, ensure, sync, plan, terms, title, fileBase, html, xlsx, geocode, locate, route, updateRoutes, routeKey, toMin, fmt, dur, travel };
+  root.RDDisp = { LABELS, setDesign, setPaper, suggest, listsOf, setMapyKey: (k) => { mapyKey = String(k || '').trim(); }, usesMapy: () => !!mapyKey, mapsUrl, lodgingOf, crewName, ensure, sync, plan, terms, title, fileBase, html, xlsx, geocode, locate, route, updateRoutes, routeKey, toMin, fmt, dur, travel };
 })(typeof window !== 'undefined' ? window : globalThis);

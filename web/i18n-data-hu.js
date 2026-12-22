@@ -2,6 +2,30 @@
 (function (root) {
   'use strict';
   const DICT = {
+    "Úspora papiera": "Papírtakarékosság",
+    "Vysoká úspora": "Nagy megtakarítás",
+    "Bez úspory": "Megtakarítás nélkül",
+    "nový blok/deň nezačína na novej strane – všetko ide za sebou, na čo najmenej strán": "az új blokk/nap nem kezdődik új oldalon – minden folyamatos, a lehető legkevesebb oldalon",
+    "každý blok/deň na novej strane; text sa jemne zmenší, iba keď tým ušetrí stranu": "minden blokk/nap új oldalon; a szöveg csak akkor kisebb, ha ezzel oldalt takarít meg",
+    "každý blok/deň na novej strane, nič sa nezmenšuje": "minden blokk/nap új oldalon, semmi sem kicsinyül",
+    "Platí pre PDF scenára a dispozícií (aj v Náhľade). Vo Worde určuje, či blok/deň začína na novej strane.": "A forgatókönyv és a diszpozíciók PDF-jére érvényes (az Előnézetben is). Wordben azt határozza meg, hogy a blokk/nap új oldalon kezdődik-e.",
+    "Predvolené exporty": "Alapértelmezett exportok",
+    "Zaškrtnite formáty, ktoré sa majú vytvoriť naraz tlačidlom „Exportovať“. Ku každému formátu môžete vybrať priečinok – export sa tam uloží hneď, bez otázky. Bez vlastného priečinka ide viac formátov naraz do priečinka dokumentu (EXPORT, prezentácie do CASTING), pri jednom formáte sa appka opýta, kam ho uložiť.": "Jelölje be azokat a formátumokat, amelyek az „Exportálás” gombbal egyszerre készülnek el. Minden formátumhoz választhat mappát – az export kérdés nélkül oda kerül. Saját mappa nélkül több formátum a dokumentum mappájába kerül (EXPORT, a prezentációk a CASTING mappába), egyetlen formátumnál az app megkérdezi, hová mentse.",
+    "Pri dokumente": "A dokumentumnál",
+    "Priečinok dokumentu (EXPORT) – kliknutím vyberiete vlastný": "A dokumentum mappája (EXPORT) – kattintson saját mappa választásához",
+    "Vrátiť na priečinok dokumentu": "Vissza a dokumentum mappájához",
+    "Predvolené formáty – zmeníte ich v Nastavenia › Export": "Alapértelmezett formátumok – a Beállítások › Exportálás alatt módosíthatók",
+    "Predvolené formáty z Nastavenia › Export": "Alapértelmezett formátumok a Beállítások › Exportálás alól",
+    "Uložené, ale predvolený priečinok sa nenašiel – súbory sú v priečinku dokumentu.": "Mentve, de az alapértelmezett mappa nem található – a fájlok a dokumentum mappájában vannak.",
+    "V Nastavenia › Export nie je pre tento modul zakliknutý žiadny formát.": "A Beállítások › Exportálás alatt ehhez a modulhoz nincs formátum bejelölve.",
+    "Export ešte prebieha…": "Az exportálás még tart…",
+    "Export kalendára": "Naptár exportálása",
+    "Výsledky hľadania": "Keresési eredmények",
+    "Trvanie": "Időtartam",
+    "Trvanie scén": "Jelenetek időtartama",
+    "Zobrazovať trvanie (duration) na spodku bloku scény": "Időtartam (duration) megjelenítése a jelenetblokk alján",
+    "Od času tejto scény po čas nasledujúcej": "Ennek a jelenetnek az idejétől a következőéig",
+    "Počíta sa z času scény a času nasledujúcej scény, napr. 9:00 a 10:30 = 1 h 30 min. Posledná scéna dňa trvanie nemá. Zobrazí sa aj v PDF a Worde scenára.": "A jelenet és a következő jelenet idejéből számolja, pl. 9:00 és 10:30 = 1 h 30 min. A nap utolsó jelenetének nincs időtartama. A forgatókönyv PDF-jében és Word-fájljában is megjelenik.",
     "predpokladané počasie": "várható időjárás",
     "Počasie sa výrazne zmenilo – kliknite pre predpoveď po hodinách": "Az időjárás jelentősen megváltozott – kattintson az óránkénti előrejelzésért",
     "Každých 15 minút porovná predpoveď s doterajšou. Keď sa počasie na výrobný deň výrazne zhorší (dážď, búrka, sneh, mráz, vietor), ukáže červený výkričník pri dni a pás nad dolnou lištou.": "15 percenként összeveti az előrejelzést az eddigivel. Ha egy forgatási nap időjárása jelentősen romlik (eső, zivatar, hó, fagy, szél), piros felkiáltójel jelenik meg a napnál és egy sáv az alsó sor felett.",
@@ -3278,6 +3302,9 @@
  "Pondelok": "Hétfő"
 };
   const RULES = [
+    ["^Exportovať: (.+)$","Exportálás: $1"],
+    ["^Export hotový – uložené súbory: (\\d+)\\.$","Az exportálás kész – mentett fájlok: $1."],
+    ["^Uložené súbory: (\\d+) z (\\d+) – ostatné sa nepodarilo vytvoriť\\.$","Mentett fájlok: $1 / $2 – a többit nem sikerült létrehozni."],
     ["^Počasie – (.+)$","Időjárás – $1"],
     ["^Predpoveď ešte nie je – bude dostupná od (.+)\\.$","Még nincs előrejelzés – elérhető ekkortól: $1."],
     ["^načítané (\\d+\\. \\d+\\. \\d+:\\d+)$","betöltve: $1"],

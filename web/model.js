@@ -578,6 +578,15 @@
     const km = legs.reduce((a, g) => a + g.km, 0), min = legs.reduce((a, g) => a + (g.min || 0), 0);
     return { pts, legs, total: { km, min, txt: `Spolu: ${fmtKm(km)}${min ? ' (' + fmtMin(min) + ')' : ''}` }, approx: r.road === false || !!r.approx };
   }
+  // trvanie scény = od jej času po čas nasledujúcej (pri delení štábu nasledujúcej toho istého štábu); '' = nedá sa určiť (chýba čas, posledná scéna)
+  const durMin = (t) => { const x = /^(\d{1,2})[:.](\d\d)$/.exec(String(t || '').trim()); return x && x[1] < 24 && x[2] < 60 ? x[1] * 60 + Number(x[2]) : null; };
+  function durOf(d, b) {
+    if (!d || !b || !['scene', 'tmz'].includes(b.type) || b.status === 'cut') return '';
+    const a = durMin(b.time), n = a == null ? null : d.blocks.slice(d.blocks.indexOf(b) + 1).find((x) => x.type !== 'slate' && x.status !== 'cut' && durMin(x.time) != null && (!b.crew || !x.crew || x.crew === b.crew));
+    if (!n) return '';
+    let v = durMin(n.time) - a; if (v < 0 && a >= 720) v += 1440;      // cez polnoc
+    return v <= 0 || v > 960 ? '' : [v >= 60 ? Math.floor(v / 60) + ' h' : '', v % 60 ? (v % 60) + ' min' : ''].filter(Boolean).join(' ');
+  }
   const sceneLike = (b) => !!(b && (b.time || b.note || b.props || b.pp || b.cliff || (b.fields || []).some((f) => f.text) || (b.cams || []).length || b.camCount || (b.sound || []).length || (b.people || []).length || b.location || b.notes || b.goal || (b.type === 'band' && b.text && htmlToText(b.text).trim())));
   const tint = (hex, f) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) + (255 - parseInt(hex.slice(i, i + 2), 16)) * f).toString(16).padStart(2, '0')).join('').toUpperCase();
   const peopleNames = (p, b) => (b.people || []).map((id) => (p.people.find((q) => q.id === id) || {}).name).filter(Boolean);
@@ -912,5 +921,5 @@
   }
 
   return { epCode, newCrew, peopleNames, FORMAT, VERSION, BLOCK_TYPES, CREW_COLORS, DEFAULT_LISTS, rid, esc, newBlock, newDay, newProject, normalize, serialize, merge, linkSync, crewMap, crewLabel,
-    techSummary, syncItems, cropOf, cropRect, AUTO_RATIO, themeColor, tint, checks, toText, fromText, cleanHtml, htmlToText, htmlToMd, mdToHtml, fileBase, footerText, fmtDate, headerRows, prodText, BLOCK_COLORS, setBlockColors, blockColor, BAND_KINDS, bandColor, bandLabel, twinOf, twinOk, blockWhere, bandText, mapInfo, sceneLike, newDispo, normDispo, propsList, sceneLists, dayLists, lnoteKey, usesText, noteItems, AVATAR, photoOf };
+    techSummary, syncItems, cropOf, cropRect, AUTO_RATIO, themeColor, tint, checks, toText, fromText, cleanHtml, htmlToText, htmlToMd, mdToHtml, fileBase, footerText, fmtDate, headerRows, prodText, BLOCK_COLORS, setBlockColors, blockColor, BAND_KINDS, bandColor, bandLabel, twinOf, twinOk, blockWhere, bandText, mapInfo, durOf, sceneLike, newDispo, normDispo, propsList, sceneLists, dayLists, lnoteKey, usesText, noteItems, AVATAR, photoOf };
 });

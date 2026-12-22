@@ -130,14 +130,16 @@
     return bl.filter((b, i) => { const a = min(b.time), z = bl[i + 1] ? Math.max(min(bl[i + 1].time), a + 15) : a + 60; return w.hours.some((h) => h * 60 < z && (h + 1) * 60 > a); });
   }
   const listOf = (p, isDispo) => {
+    // kalendár: dni výrob v najbližších dňoch, miesto = pole Miesto výroby
+    if (p.kind === 'plan') return root.RDPlan.expand(p.plan).entries.filter((e) => String(e.place || '').trim() && state(e.date) === 'ok').map((e) => ({ id: e.prod + '|' + e.lbl, sd: null, pd: null, date: e.date, label: `${e.name} ${e.lbl}`.trim(), p0: { header: [], dispo: { placeName: e.place, placeAddr: e.place } } }));
     const plan = p.dispo && p.dispo.days.length ? root.RDDisp.plan(p) : [];
     return isDispo ? plan.map((d) => ({ id: d.x.id, sd: d.sd, pd: d, date: d.date, label: d.label })) : p.days.filter((d) => !d.unassigned).map((sd) => ({ id: sd.id, sd, pd: plan.find((d) => d.sd === sd) || null, date: sd.date, label: sd.label }));
   };
   // podpis vstupov – keď sa zmení dátum, miesto alebo čas, sledovanie sa pustí hneď
-  const sigOf = (p, isDispo) => [opts.src, p.id, ...listOf(p, isDispo).map((L) => [L.id, L.date, windowOf(L.sd, L.pd).join('-'), ...placesOf(p, L.sd, L.pd).map((q) => (q.lat != null ? q.lat.toFixed(2) + ',' + q.lon.toFixed(2) : q.addr))].join('~'))].join('|');
+  const sigOf = (p, isDispo) => [opts.src, p.id, ...listOf(p, isDispo).map((L) => [L.id, L.date, windowOf(L.sd, L.pd).join('-'), ...placesOf(L.p0 || p, L.sd, L.pd).map((q) => (q.lat != null ? q.lat.toFixed(2) + ',' + q.lon.toFixed(2) : q.addr))].join('~'))].join('|');
   async function scan(p, isDispo) {
     const out = [];
-    for (const L of listOf(p, isDispo)) out.push(Object.assign({}, L, { r: await day(p, L.sd, L.pd, L.date) }));
+    for (const L of listOf(p, isDispo)) out.push(Object.assign({}, L, { r: await day(L.p0 || p, L.sd, L.pd, L.date) }));
     return out;
   }
   // nálezy pre kontrolu scenára / dispozícií + text pre AI

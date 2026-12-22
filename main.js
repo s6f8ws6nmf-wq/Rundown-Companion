@@ -325,15 +325,28 @@ function castingDirOf(st) {
   if (st && st.file) { const sh = showOf(st.file); if (sh) { const d = path.join(libDirOf(sh), 'CASTING'); try { fs.mkdirSync(d, { recursive: true }); return d; } catch (_) {} } }
   return exportDirOf(st);
 }
-ipcMain.handle('rd:exportFile', async (e, { name, base64, text }) => {
+// kam uložiť export: `to.dir` = predvolený priečinok formátu (Nastavenia › Export) → uloží sa bez otázky; `to.auto` = hromadný export → priečinok dokumentu; inak dialóg
+async function exportTarget(st, name, def, to, opt) {
+  const free = (dir) => { const x = path.extname(name), b = name.slice(0, name.length - x.length); let f = path.join(dir, name); for (let i = 2; fs.existsSync(f); i++) f = path.join(dir, `${b} ${i}${x}`); return { filePath: f }; };
+  let lost = false;
+  if (to && to.dir) { try { if (fs.statSync(to.dir).isDirectory()) return free(to.dir); } catch (_) {} lost = true; log.warn('export', 'predvolený priečinok sa nenašiel: ' + to.dir); }
+  if (process.env.RDC_EXPORT_DIR) return { filePath: path.join(process.env.RDC_EXPORT_DIR, name) };
+  if (to && to.auto) { fs.mkdirSync(def, { recursive: true }); return free(def); }
+  return dialog.showSaveDialog(st.win, Object.assign({ defaultPath: path.join(def, name), title: 'Uložiť' }, opt || {}, lost ? { title: 'Predvolený priečinok sa nenašiel – vyberte, kam uložiť', message: 'Predvolený priečinok sa nenašiel – vyberte, kam uložiť' } : {}));
+}
+ipcMain.handle('rd:expDirPick', async (e, { dir }) => {
+  const r = process.env.RDC_PICK_DIR ? { filePaths: [process.env.RDC_PICK_DIR] } : await dialog.showOpenDialog(BrowserWindow.fromWebContents(e.sender), { title: 'Priečinok pre export', buttonLabel: 'Vybrať', defaultPath: dir || app.getPath('documents'), properties: ['openDirectory', 'createDirectory'] });
+  return r.canceled || !r.filePaths[0] ? '' : r.filePaths[0];
+});
+ipcMain.handle('rd:exportShow', (e, { file }) => { if (!process.env.RDC_EXPORT_DIR && file && fs.existsSync(file)) shell.showItemInFolder(file); return true; });
+ipcMain.handle('rd:exportFile', async (e, { name, base64, text, to }) => {
   const st = stOf(e);
-  const def = path.join(exportDirOf(st), name);
-  const r = process.env.RDC_EXPORT_DIR ? { filePath: path.join(process.env.RDC_EXPORT_DIR, name) } : await dialog.showSaveDialog(st.win, { defaultPath: def, title: 'Uložiť' });
+  const r = await exportTarget(st, name, exportDirOf(st), to);
   if (r.canceled || !r.filePath) return false;
   try { fs.mkdirSync(path.dirname(r.filePath), { recursive: true }); } catch (_) {}
   fs.writeFileSync(r.filePath, text != null ? text : Buffer.from(base64, 'base64'));
-  if (!process.env.RDC_EXPORT_DIR) shell.showItemInFolder(r.filePath);
-  return true;
+  if (!process.env.RDC_EXPORT_DIR && !(to && to.auto)) shell.showItemInFolder(r.filePath);
+  return r.filePath;
 });
 // A4 PDF from print HTML (header text red on top, footer text + STRANA x z y at the bottom)
 // PDFs stay under the limit (15 MB; casting presentation: no limit): when bigger, the photos are re-sampled smaller and the PDF is made again
@@ -364,13 +377,18 @@ async function makePdfOnce(html, watermark, footer, shrink, slides, plan) {
     const W = (P && P.page) || ['STRANA', 'z'], lite = P && P.lite ? `<span style="float:right;margin-right:10mm;border:1px solid #8a919d;border-radius:3px;padding:0 5px;color:#6B7280;letter-spacing:1px">${esc(P.lite)}</span>` : '';
     const one = () => pw.webContents.printToPDF({
       pageSize: 'A4', printBackground: true, displayHeaderFooter: true, preferCSSPageSize: false,
-      margins: P ? { top: 0.42, bottom: 0.42, left: 0.36, right: 0.36 } : { top: 0.55, bottom: 0.55, left: 0.39, right: 0.39 },
+      margins: P && !P.wide ? { top: 0.42, bottom: 0.42, left: 0.36, right: 0.36 } : { top: 0.55, bottom: 0.55, left: 0.39, right: 0.39 },
       headerTemplate: `<div style="width:100%;font-family:Arial,Helvetica;font-size:8px;font-weight:bold;color:${P && P.lite ? '#8a5a5a' : '#B01C1C'};padding-left:10mm">${esc(watermark)}${lite}</div>`,
       footerTemplate: `<div style="width:100%;font-family:Arial,Helvetica;font-size:8px;color:#888;padding:0 10mm;display:flex;justify-content:space-between;gap:10mm"><span>${esc(footer)}</span><span style="white-space:nowrap">${esc(W[0])} <span class="pageNumber"></span> ${esc(W[1])} <span class="totalPages"></span></span></div>`,
     });
     let pdf = await one();
     // každý deň začína na novej strane → keď časť (úvod, deň) pretečie o kúsok, zmenší sa iba tá časť, aby ušetrila stranu
-    if (P && P.fit) try {
+    if (P && P.fit === 2) try {      // vysoká úspora: dni idú za sebou → celý dokument sa zmenší iba vtedy, keď tým ušetrí stranu
+      const { PDFDocument } = require('pdf-lib'), count = async (b) => (await PDFDocument.load(b)).getPageCount();
+      const set = (k) => pw.webContents.executeJavaScript(`(() => { const k = ${k}; document.body.style.zoom = k === 1 ? '' : Math.abs(k); document.querySelectorAll('.front,.day').forEach((e) => e.classList.toggle('tight', k < 0)); })()`);
+      let n = await count(pdf); if (n > 1) for (const k of [0.96, 0.92, -0.92, -0.88]) { await set(k); const b = await one(), c = await count(b); if (c < n) { n = c; pdf = b; } }
+    } catch (e) { log.warn('pdf', 'zmenšenie dokumentu zlyhalo: ' + e.message); }
+    if (P && P.fit === 1) try {
       const zoom = (z) => pw.webContents.executeJavaScript(`(() => { const z = ${JSON.stringify(z)}, set = (e, v) => { e.style.zoom = v === 1 ? '' : Math.abs(v); e.classList.toggle('tight', v < 0); }; let i = 0; const f = document.querySelector('.front'); if (f) set(f, z[i]); i++;
         const ds = [...document.querySelectorAll('.day')]; ds.forEach((d) => set(d, z[i++])); document.querySelectorAll('.lists').forEach((l) => set(l, z[z.length - 1])); })()`);
       const base = await sectionPages(pdf), z = base.map(() => 1), best = base.slice();
@@ -450,17 +468,16 @@ ipcMain.handle('rd:heicConvert', async (e, { base64, max }) => {
   } finally { try { fs.rmSync(dir, { recursive: true, force: true }); } catch (_) {} }
 });
 ipcMain.handle('rd:renderPdf', async (e, { html, watermark, footer, maxMB, slides, plan }) => Buffer.from(await makePdf(html, watermark, footer, maxMB, slides, plan)).toString('base64'));
-ipcMain.handle('rd:exportPdf', async (e, { html, name, watermark, footer, maxMB, slides, plan }) => {
+ipcMain.handle('rd:exportPdf', async (e, { html, name, watermark, footer, maxMB, slides, plan, to }) => {
   const st = stOf(e);
   {
     const pdf = await makePdf(html, watermark, footer, maxMB, slides, plan);
-    const def = path.join(slides ? castingDirOf(st) : exportDirOf(st), name);
-    const r = process.env.RDC_EXPORT_DIR ? { filePath: path.join(process.env.RDC_EXPORT_DIR, name) } : await dialog.showSaveDialog(st.win, { defaultPath: def, title: 'Uložiť PDF', filters: [{ name: 'PDF', extensions: ['pdf'] }] });
+    const r = await exportTarget(st, name, slides ? castingDirOf(st) : exportDirOf(st), to, { title: 'Uložiť PDF', filters: [{ name: 'PDF', extensions: ['pdf'] }] });
     if (r.canceled || !r.filePath) return false;
     fs.mkdirSync(path.dirname(r.filePath), { recursive: true });
     fs.writeFileSync(r.filePath, pdf);
-    if (!process.env.RDC_EXPORT_DIR) shell.openPath(r.filePath);
-    return true;
+    if (!process.env.RDC_EXPORT_DIR && !(to && to.auto)) shell.openPath(r.filePath);
+    return r.filePath;
   }
 });
 ipcMain.handle('rd:http', async (e, { url, method, headers, body, base64, redirect, partition }) => {

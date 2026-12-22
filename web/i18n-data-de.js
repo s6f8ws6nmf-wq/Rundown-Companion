@@ -2,6 +2,30 @@
 (function (root) {
   'use strict';
   const DICT = {
+    "Úspora papiera": "Papier sparen",
+    "Vysoká úspora": "Hohe Einsparung",
+    "Bez úspory": "Ohne Einsparung",
+    "nový blok/deň nezačína na novej strane – všetko ide za sebou, na čo najmenej strán": "ein neuer Block/Tag beginnt nicht auf einer neuen Seite – alles läuft durch, auf möglichst wenigen Seiten",
+    "každý blok/deň na novej strane; text sa jemne zmenší, iba keď tým ušetrí stranu": "jeder Block/Tag auf einer neuen Seite; der Text wird nur leicht verkleinert, wenn das eine Seite spart",
+    "každý blok/deň na novej strane, nič sa nezmenšuje": "jeder Block/Tag auf einer neuen Seite, nichts wird verkleinert",
+    "Platí pre PDF scenára a dispozícií (aj v Náhľade). Vo Worde určuje, či blok/deň začína na novej strane.": "Gilt für PDFs von Drehbuch und Dispositionen (auch in der Vorschau). In Word bestimmt es, ob ein Block/Tag auf einer neuen Seite beginnt.",
+    "Predvolené exporty": "Standardexporte",
+    "Zaškrtnite formáty, ktoré sa majú vytvoriť naraz tlačidlom „Exportovať“. Ku každému formátu môžete vybrať priečinok – export sa tam uloží hneď, bez otázky. Bez vlastného priečinka ide viac formátov naraz do priečinka dokumentu (EXPORT, prezentácie do CASTING), pri jednom formáte sa appka opýta, kam ho uložiť.": "Kreuzen Sie die Formate an, die mit „Exportieren“ auf einmal erstellt werden sollen. Für jedes Format können Sie einen Ordner wählen – der Export wird dort sofort ohne Rückfrage gespeichert. Ohne eigenen Ordner gehen mehrere Formate in den Dokumentordner (EXPORT, Präsentationen nach CASTING); bei einem einzelnen Format fragt die App nach dem Speicherort.",
+    "Pri dokumente": "Beim Dokument",
+    "Priečinok dokumentu (EXPORT) – kliknutím vyberiete vlastný": "Dokumentordner (EXPORT) – klicken, um einen eigenen zu wählen",
+    "Vrátiť na priečinok dokumentu": "Zurück zum Dokumentordner",
+    "Predvolené formáty – zmeníte ich v Nastavenia › Export": "Standardformate – änderbar unter Einstellungen › Export",
+    "Predvolené formáty z Nastavenia › Export": "Standardformate aus Einstellungen › Export",
+    "Uložené, ale predvolený priečinok sa nenašiel – súbory sú v priečinku dokumentu.": "Gespeichert, aber der Standardordner wurde nicht gefunden – die Dateien liegen im Dokumentordner.",
+    "V Nastavenia › Export nie je pre tento modul zakliknutý žiadny formát.": "Unter Einstellungen › Export ist für dieses Modul kein Format angekreuzt.",
+    "Export ešte prebieha…": "Export läuft noch…",
+    "Export kalendára": "Kalenderexport",
+    "Výsledky hľadania": "Suchergebnisse",
+    "Trvanie": "Dauer",
+    "Trvanie scén": "Szenendauer",
+    "Zobrazovať trvanie (duration) na spodku bloku scény": "Dauer (Duration) unten im Szenenblock anzeigen",
+    "Od času tejto scény po čas nasledujúcej": "Von der Zeit dieser Szene bis zur Zeit der nächsten",
+    "Počíta sa z času scény a času nasledujúcej scény, napr. 9:00 a 10:30 = 1 h 30 min. Posledná scéna dňa trvanie nemá. Zobrazí sa aj v PDF a Worde scenára.": "Berechnet aus der Zeit der Szene und der nächsten Szene, z. B. 9:00 und 10:30 = 1 h 30 min. Die letzte Szene des Tages hat keine Dauer. Wird auch in PDF und Word angezeigt.",
     "predpokladané počasie": "voraussichtliches Wetter",
     "Počasie sa výrazne zmenilo – kliknite pre predpoveď po hodinách": "Das Wetter hat sich deutlich geändert – für die stündliche Vorhersage klicken",
     "Každých 15 minút porovná predpoveď s doterajšou. Keď sa počasie na výrobný deň výrazne zhorší (dážď, búrka, sneh, mráz, vietor), ukáže červený výkričník pri dni a pás nad dolnou lištou.": "Vergleicht die Vorhersage alle 15 Minuten mit der bisherigen. Wird das Wetter an einem Produktionstag deutlich schlechter (Regen, Gewitter, Schnee, Frost, Wind), erscheinen ein rotes Ausrufezeichen am Tag und ein Band über der unteren Leiste.",
@@ -3291,6 +3315,9 @@
  "Pondelok": "Montag"
 };
   const RULES = [
+    ["^Exportovať: (.+)$","Exportieren: $1"],
+    ["^Export hotový – uložené súbory: (\\d+)\\.$","Export fertig – gespeicherte Dateien: $1."],
+    ["^Uložené súbory: (\\d+) z (\\d+) – ostatné sa nepodarilo vytvoriť\\.$","Gespeicherte Dateien: $1 von $2 – die übrigen konnten nicht erstellt werden."],
     ["^Počasie – (.+)$","Wetter – $1"],
     ["^Predpoveď ešte nie je – bude dostupná od (.+)\\.$","Noch keine Vorhersage – verfügbar ab $1."],
     ["^načítané (\\d+\\. \\d+\\. \\d+:\\d+)$","geladen $1"],

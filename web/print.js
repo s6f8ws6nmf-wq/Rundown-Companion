@@ -163,6 +163,7 @@
   .G table.lg tr:first-child td{border-top:0}
   .G td.tc{font-family:Menlo,"DejaVu Sans Mono",monospace;font-size:7.3pt;white-space:nowrap;color:#3B4D6B;width:1%;padding-right:5px}
   .G .nolog{color:#bbb}
+  .dur{margin-top:3px;font-size:7.8pt;color:#5b6270}
   .cliff{margin-top:4px;background:#F57C00;color:#fff;border-radius:3px;padding:3px 7px;font-size:8.4pt;font-weight:bold;line-height:1.25;break-inside:avoid}
   .cliff>b{display:inline-block;background:#fff;color:#D35400;border-radius:2px;font-size:7pt;letter-spacing:.06em;padding:0 5px;margin-right:6px}
   .cliff>b+div{display:inline}
@@ -174,7 +175,7 @@
     try { const q = qrcode(0, 'M'); q.addData(unescape(encodeURIComponent(text))); q.make(); return q.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); } catch (_) { return ''; }
   }
   // pevné texty exportu; pri exporte do iného jazyka ich preklad dodá appka v p.tl
-  const LABELS = [...(root.RDWeather ? root.RDWeather.LABELS : []), 'prezentácia', 'DOPLŇUJÚCE INFORMÁCIE', 'POSTAVY', 'VEDĽAJŠIE POSTAVY', 'NEÚČINKUJE', 'NEBUDE ÚČINKOVAŤ', 'POZNÁMKA', 'POTREBUJEME POČUŤ', 'DELENIE ŠTÁBU', 'ZLÚČENIE ŠTÁBU', 'SYNCHRÓNY', 'KLAPKA', 'ZRUŠENÁ', 'REKVIZITY', 'PP', 'CIEĽ',
+  const LABELS = ['Trvanie', ...(root.RDWeather ? root.RDWeather.LABELS : []), 'prezentácia', 'DOPLŇUJÚCE INFORMÁCIE', 'POSTAVY', 'VEDĽAJŠIE POSTAVY', 'NEÚČINKUJE', 'NEBUDE ÚČINKOVAŤ', 'POZNÁMKA', 'POTREBUJEME POČUŤ', 'DELENIE ŠTÁBU', 'ZLÚČENIE ŠTÁBU', 'SYNCHRÓNY', 'KLAPKA', 'ZRUŠENÁ', 'REKVIZITY', 'PP', 'CIEĽ',
     'Súbor', 'Dĺžka', 'SCÉNA', 'PRODUKCIA', 'LOG Z VÝROBY', 'NAKRÚTENÉ', 'Z VÝROBY', 'PREDTÁČANIE', 'DOTÁČANIE', 'PREDTOČENÉ', 'DOTOČENÉ', 'vložené', 'na začiatku', 'Spolu', 'vzdušnou čiarou', 'ŠTÁB', 'DEŇ', 'VÝROBA', 'VÝPISY PO DŇOCH', 'KAMERY', 'ZVUK', 'CLIFFHANGER', '(scéna bez názvu)', '(bez mena)', 'STRANA', 'z',
     'nedeľa', 'pondelok', 'utorok', 'streda', 'štvrtok', 'piatok', 'sobota'];
   let curTL = {}; const T = (k) => curTL[k] || k;
@@ -302,7 +303,7 @@
       const line = `<span class="tmzb slateb">${esc(T('KLAPKA'))}</span>${b.tc ? `<span class="tm">${esc(b.tc)}</span> ` : ''}${b.title && b.title !== 'KLAPKA' ? esc(b.title) + ' ' : ''}${tech ? `<span class="sl-x">${esc(tech)}</span> ` : ''}${tx ? `<span class="sl-n">${esc(tx)}</span>` : ''}`;
       return `<tr class="slate"><td colspan="${N}">${line}</td></tr>`;
     }
-    if (b.type === 'note' && !RD.sceneLike(b)) return `<tr class="note"><td colspan="${N}">${b.title ? `<b>${esc(b.title)}</b><br>` : ''}${b.text}${pics(b.media.filter((m) => m.kind === 'photo'))}</td></tr>`;
+    if (b.type === 'note' && !RD.sceneLike(b)) return `<tr class="note"><td colspan="${N}">${b.title ? ((opts.design || design) === 'standard' ? `<div class="tbox" style="background:${rgb(RD.tint(RD.blockColor('note'), 0.82))}"><b>${esc(b.title)}</b></div>` : `<b>${esc(b.title)}</b><br>`) : ''}${b.text}${pics(b.media.filter((m) => m.kind === 'photo'))}</td></tr>`;
     const crewBg = info && info.inside && b.crew ? RD.CREW_COLORS[b.crew] : '';
     const photos = b.media.filter((m) => m.kind === 'photo'), links = b.media.filter((m) => m.kind === 'link');
     const des = opts.design || design; if (des === 'classic' && (b.type === 'scene' || b.type === 'tmz')) opts.no = (opts.no || 0) + 1;
@@ -315,6 +316,7 @@
     if (RD.htmlToText(b.cliff || '').trim()) L += `<div class="cliff"><b>${esc(T('CLIFFHANGER'))}</b><div>${b.cliff}</div></div>`;
     for (const f of b.fields || []) if (f.text || f.label) L += `<div class="sub"><b>${esc((f.label || T('POZNÁMKA')).toUpperCase())}</b>${f.text}</div>`;
     L += pics(photos);
+    { const du = dur && RD.durOf(opts.p.days.find((x) => x.blocks.includes(b)), b); if (du) L += `<div class="dur">${esc(T('Trvanie'))}: <b>${esc(du)}</b></div>`; }
     let R = '';
     if (b.location) R += `<div class="loc">${esc(b.location)}</div>`;
     R += chips(opts.p, b);
@@ -332,7 +334,10 @@
       if (b.log && b.log.length) G += `<table class="lg">${b.log.map((e) => `<tr><td class="tc">${esc(e.tc)}</td><td>${e.label ? `<b>${esc(e.label)}</b> ` : ''}${esc(e.note)}</td></tr>`).join('')}</table>`;
       if (!G) G = '<div class="nolog">—</div>';
     }
-    return pre + `<tr class="blk${b.type === 'tmz' ? ' tmz' : b.type === 'band' ? ' bandx' : b.type === 'note' ? ' notex' : ''}${b.status === 'cut' ? ' cut' : ''}${opts.logs ? ' w3' : ''}${long(b, photos, opts) ? ' brk' : ''}"><td class="L"${crewBg ? ` style="background:${crewBg}"` : b.type === 'band' && RD.BAND_KINDS[b.color] ? ` style="background:${rgb(RD.tint(RD.bandColor(b), 0.9))}"` : ''}>${L}</td><td class="R">${R}</td>${opts.logs ? `<td class="G">${G}</td>` : ''}</tr>`;
+    // Štandard: akcentová farba (štáb, playout, pás, poznámka) je iba box pod nadpisom, text ostáva na bielom
+    const std = des === 'standard', cT = crewBg || (b.type === 'tmz' ? rgb(RD.tint(RD.blockColor('tmz'), 0.8)) : b.type === 'band' ? (b.twin && RD.BAND_KINDS[b.color] ? rgb(RD.tint(RD.bandColor(b), 0.85)) : '') : b.type === 'note' ? rgb(RD.tint(RD.blockColor('note'), 0.82)) : '');
+    if (std && cT) L = L.replace('<div class="T">', `<div class="T tbox" style="background:${cT}">`);
+    return pre + `<tr class="blk${b.type === 'tmz' ? ' tmz' : b.type === 'band' ? ' bandx' : b.type === 'note' ? ' notex' : ''}${b.status === 'cut' ? ' cut' : ''}${opts.logs ? ' w3' : ''}${long(b, photos, opts) ? ' brk' : ''}"><td class="L"${std ? '' : crewBg ? ` style="background:${crewBg}"` : b.type === 'band' && RD.BAND_KINDS[b.color] ? ` style="background:${rgb(RD.tint(RD.bandColor(b), 0.9))}"` : ''}>${L}</td><td class="R">${R}</td>${opts.logs ? `<td class="G">${G}</td>` : ''}</tr>`;
   }
 
   function day(d, opts) {
@@ -392,6 +397,10 @@
   let weather = () => []; const setWeather = (fn) => { weather = fn; };      // (scenár, deň) → predpoveď do nadpisu dňa
   const weatherOf = (p, d) => { try { return weather(p, d) || []; } catch (_) { return []; } };
   let design = 'modern'; const setDesign = (d) => { design = DESIGNS.includes(d) ? d : 'modern'; };
+  // úspora papiera (Nastavenia › Export): max = dni idú za sebou a celý dokument sa smie zmenšiť, save = deň na novej strane + zmenšenie dňa, ktorý pretečie o kúsok, none = deň na novej strane a nič sa nezmenšuje
+  let dur = false; const setDur = (v) => { dur = !!v; };      // Nastavenia › Scenár: trvanie scény na spodku bloku
+  let paper = 'save'; const setPaper = (v) => { paper = ['max', 'save', 'none'].includes(v) ? v : 'save'; };
+  const PCSS = { max: '.day,.lists{break-before:auto !important;page-break-before:auto !important}.day{padding-top:7px}', save: '', none: '' };
   const DCSS = { modern: '.dh .wxd{top:4px} .dh .wxd>span>span:last-child{margin-top:-5px !important}',
     standard: `
   body{color:#1b1f27}
@@ -408,7 +417,9 @@
   .blk .T{text-transform:none;font-size:9.8pt} body.nt .blk .L{padding-left:2px} .hdr .tag{text-align:left;padding-left:7px}
   .chip{border-radius:3px;border-color:#d5d9e0;font-weight:normal} .chip.pp{border:0;padding:0 4px 0 0;font-weight:bold} .chip.pp img{margin-left:0}
   .bar td{background:#EEF0F3;color:#333;letter-spacing:.05em;font-size:8pt}
-  .crews .ch{background:none !important;padding-left:0;border-bottom:2px solid #9aa3b2}
+  .crews td{background:none} .crews .ch{border-radius:3px;margin:0 0 3px;padding:2px 6px}
+  .day tr.blk td.L,.day tr.note td,.day tr.slate td{background:none} .day tr.slate td{border-left:0}
+  .tbox{border-radius:3px;padding:2px 6px;margin:0 0 3px -6px} .note .tbox{margin-left:0}
   .sync h2{background:none;color:#3B4D6B;border-bottom:1px solid #3B4D6B;padding:2px 0} .sync .it{background:none;border-left:2px solid #d5d9e0}
   .ldh{background:none;border-left:0;border-bottom:1px solid #3B4D6B;padding-left:0} .l2 td.n{background:none} .l2 td{border-width:0 0 1px}`,
     classic: `
@@ -443,11 +454,11 @@
     let body = opts.only ? '' : `<div class="front">${header(p)}${people(p)}</div>`;
     for (const d of p.days) if ((!opts.day || opts.day === d.id) && (!opts.days || opts.days.includes(d.id)) && (d.blocks.length || opts.day)) body += day(d, opts);
     if (!opts.only) body += lists(p, opts);
-    const out = `<!DOCTYPE html><html lang="sk"><head><meta charset="utf-8"><title>${esc(RD.fileBase(p))}</title><meta name="rd-print" content="${esc(JSON.stringify({ fit: 1, lite: opts.lite ? 'LITE' : '', page: [T('STRANA'), T('z')] }))}"><style>@page{size:A4}${CSS}${LCSS}${blockCss()}${DCSS[opts.design || design] || ''}</style></head><body${p.days.some((d) => d.blocks.some((b) => b.time)) ? '' : ' class="nt"'}>${body}</body></html>`;
+    const out = `<!DOCTYPE html><html lang="sk"><head><meta charset="utf-8"><title>${esc(RD.fileBase(p))}</title><meta name="rd-print" content="${esc(JSON.stringify({ fit: { max: 2, save: 1, none: 0 }[paper], wide: paper === 'none' ? 1 : 0, lite: opts.lite ? 'LITE' : '', page: [T('STRANA'), T('z')] }))}"><style>@page{size:A4}${CSS}${LCSS}${blockCss()}${DCSS[opts.design || design] || ''}${PCSS[paper]}</style></head><body${p.days.some((d) => d.blocks.some((b) => b.time)) ? '' : ' class="nt"'}>${body}</body></html>`;
     const c = RD.themeColor(p);       // chosen header colour replaces the navy (and its light tint)
     const done = c.toUpperCase() === '#3B4D6B' ? out : out.replace(/#3B4D6B/gi, c).replace(/#C9D3E3/gi, RD.tint(c, 0.72));
     return opts.lite ? mute(done) : done;
   }
 
-  root.RDPrint = { html, listsHtml, listsPart, setDesign, setWeather, weatherOf, DESIGNS, CSS, LCSS, LABELS };
+  root.RDPrint = { html, listsHtml, listsPart, setDesign, setPaper, paper: () => paper, setDur, dur: () => dur, setWeather, weatherOf, DESIGNS, CSS, LCSS, LABELS };
 })(typeof self !== 'undefined' ? self : this);

@@ -2,6 +2,30 @@
 (function (root) {
   'use strict';
   const DICT = {
+    "Úspora papiera": "Úspora papíru",
+    "Vysoká úspora": "Vysoká úspora",
+    "Bez úspory": "Bez úspory",
+    "nový blok/deň nezačína na novej strane – všetko ide za sebou, na čo najmenej strán": "nový blok/den nezačíná na nové straně – vše jde za sebou, na co nejméně stran",
+    "každý blok/deň na novej strane; text sa jemne zmenší, iba keď tým ušetrí stranu": "každý blok/den na nové straně; text se jemně zmenší, jen když tím ušetří stranu",
+    "každý blok/deň na novej strane, nič sa nezmenšuje": "každý blok/den na nové straně, nic se nezmenšuje",
+    "Platí pre PDF scenára a dispozícií (aj v Náhľade). Vo Worde určuje, či blok/deň začína na novej strane.": "Platí pro PDF scénáře a dispozic (i v Náhledu). Ve Wordu určuje, zda blok/den začíná na nové straně.",
+    "Predvolené exporty": "Výchozí exporty",
+    "Zaškrtnite formáty, ktoré sa majú vytvoriť naraz tlačidlom „Exportovať“. Ku každému formátu môžete vybrať priečinok – export sa tam uloží hneď, bez otázky. Bez vlastného priečinka ide viac formátov naraz do priečinka dokumentu (EXPORT, prezentácie do CASTING), pri jednom formáte sa appka opýta, kam ho uložiť.": "Zaškrtněte formáty, které se mají vytvořit najednou tlačítkem „Exportovat“. Ke každému formátu můžete vybrat složku – export se tam uloží hned, bez dotazu. Bez vlastní složky jde více formátů najednou do složky dokumentu (EXPORT, prezentace do CASTING), u jednoho formátu se aplikace zeptá, kam ho uložit.",
+    "Pri dokumente": "U dokumentu",
+    "Priečinok dokumentu (EXPORT) – kliknutím vyberiete vlastný": "Složka dokumentu (EXPORT) – kliknutím vyberete vlastní",
+    "Vrátiť na priečinok dokumentu": "Vrátit na složku dokumentu",
+    "Predvolené formáty – zmeníte ich v Nastavenia › Export": "Výchozí formáty – změníte je v Nastavení › Export",
+    "Predvolené formáty z Nastavenia › Export": "Výchozí formáty z Nastavení › Export",
+    "Uložené, ale predvolený priečinok sa nenašiel – súbory sú v priečinku dokumentu.": "Uloženo, ale výchozí složka se nenašla – soubory jsou ve složce dokumentu.",
+    "V Nastavenia › Export nie je pre tento modul zakliknutý žiadny formát.": "V Nastavení › Export není pro tento modul zaškrtnutý žádný formát.",
+    "Export ešte prebieha…": "Export ještě probíhá…",
+    "Export kalendára": "Export kalendáře",
+    "Výsledky hľadania": "Výsledky hledání",
+    "Trvanie": "Trvání",
+    "Trvanie scén": "Trvání scén",
+    "Zobrazovať trvanie (duration) na spodku bloku scény": "Zobrazovat trvání (duration) ve spodní části bloku scény",
+    "Od času tejto scény po čas nasledujúcej": "Od času této scény po čas následující",
+    "Počíta sa z času scény a času nasledujúcej scény, napr. 9:00 a 10:30 = 1 h 30 min. Posledná scéna dňa trvanie nemá. Zobrazí sa aj v PDF a Worde scenára.": "Počítá se z času scény a času následující scény, např. 9:00 a 10:30 = 1 h 30 min. Poslední scéna dne trvání nemá. Zobrazí se i v PDF a Wordu scénáře.",
     "predpokladané počasie": "předpokládané počasí",
     "Počasie sa výrazne zmenilo – kliknite pre predpoveď po hodinách": "Počasí se výrazně změnilo – klikněte pro předpověď po hodinách",
     "Každých 15 minút porovná predpoveď s doterajšou. Keď sa počasie na výrobný deň výrazne zhorší (dážď, búrka, sneh, mráz, vietor), ukáže červený výkričník pri dni a pás nad dolnou lištou.": "Každých 15 minut porovná předpověď s dosavadní. Když se počasí na výrobní den výrazně zhorší (déšť, bouřka, sníh, mráz, vítr), ukáže červený vykřičník u dne a pás nad dolní lištou.",
@@ -3260,6 +3284,9 @@
  "Pondelok": "Pondělí"
 };
   const RULES = [
+    ["^Exportovať: (.+)$","Exportovat: $1"],
+    ["^Export hotový – uložené súbory: (\\d+)\\.$","Export hotový – uložené soubory: $1."],
+    ["^Uložené súbory: (\\d+) z (\\d+) – ostatné sa nepodarilo vytvoriť\\.$","Uložené soubory: $1 z $2 – ostatní se nepodařilo vytvořit."],
     ["^Počasie – (.+)$","Počasí – $1"],
     ["^Predpoveď ešte nie je – bude dostupná od (.+)\\.$","Předpověď ještě není – bude dostupná od $1."],
     ["^načítané (\\d+\\. \\d+\\. \\d+:\\d+)$","načteno $1"],
