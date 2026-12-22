@@ -1706,7 +1706,7 @@
     const ptOf = (p) => [p.lat != null ? p.lat : p[0], p.lon != null ? p.lon : p[1]];
     const syncSlots = () => { const f = V.slots.filter((x) => x.p); V.way = f.map((x) => ({ lat: x.p.lat, lon: x.p.lon })); V.names = f.map((x) => x.name || ''); };
     const padSlots = () => { while (V.slots.length < 2) V.slots.push({ p: null, name: '' }); };
-    const LT = (i) => String.fromCharCode(65 + (i % 26));
+    const LT = (i) => String.fromCharCode(65 + (i % 26)); let dragI = null;
     const legsDraw = () => {
       legsBox.innerHTML = '';
       if (V.mode !== 'route') return;
@@ -1721,8 +1721,14 @@
           if (la == null) { msg.textContent = 'Miesto sa nepodarilo nájsť na mape.'; msg.className = 'err'; return; }
           sl.p = { lat: la, lon: lo }; V.lat = la; V.lon = lo; V.z = Math.max(V.z, 12); syncSlots(); calc();
         }));
-        legsBox.append(h('div', { class: 'ml-pt' }, h('b', { class: sl.p ? '' : 'emp' }, sl.p ? LT(my) : '?'), inp,
-          V.slots.length > 2 ? h('button', { class: 'ib', title: 'Odstrániť bod', onclick: () => { V.slots.splice(i, 1); syncSlots(); calc(); } }, ico('x')) : null));
+        const row = h('div', { class: 'ml-pt', ondragover: (e) => { if (dragI != null) { e.preventDefault(); row.classList.add('over'); } }, ondragleave: () => row.classList.remove('over'),
+          ondrop: (e) => { e.preventDefault(); row.classList.remove('over'); if (dragI == null || dragI === i) return; const [m] = V.slots.splice(dragI, 1); V.slots.splice(i, 0, m); dragI = null; legsDraw(); calc(); },
+          ondragend: () => { dragI = null; row.draggable = false; legsDraw(); } },
+          h('span', { class: 'grip', title: 'Presuňte ťahaním – zmení sa poradie bodov', onmousedown: () => { row.draggable = true; }, onmouseup: () => { row.draggable = false; }, ondragstart: () => {} }, ico('grip')),
+          h('b', { class: sl.p ? '' : 'emp' }, sl.p ? LT(my) : '?'), inp,
+          V.slots.length > 2 ? h('button', { class: 'ib', title: 'Odstrániť bod', onclick: () => { V.slots.splice(i, 1); syncSlots(); calc(); } }, ico('x')) : null);
+        row.addEventListener('dragstart', () => { dragI = i; });
+        legsBox.append(row);
         const nx = V.slots.slice(i + 1).find((x) => x.p), g = sl.p && nx && V.legs && V.legs[my];
         if (g) legsBox.append(h('div', { class: 'ml-leg' }, `↓ ${LT(my)} → ${LT(my + 1)}: ${RD.mapInfo({ route: { way: V.way.map(ptOf), legs: V.legs, road: true } }).legs[my].txt.split(': ')[1]}`));
       });

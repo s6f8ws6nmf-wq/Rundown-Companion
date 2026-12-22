@@ -502,3 +502,4 @@ macOS 11.7 Big Sur → Electron 32.3.3. iPhone/iPad iOS 16+, sideload cez Sidelo
 - 1.6.29: mapa v scéne – body A, B, C (s názvami), dĺžky úsekov a celková dĺžka (RD.mapInfo; appka, PDF, Word); fotky z prezentácie v lepšej kvalite (thumb 1600 px q0.88, originál 2000 px, high smoothing); hlavné okno Predtáčanie/Dotáčanie v exporte vyzerá ako PLAYOUT (štítok + názov v tónovanom poli).
 - 1.6.29: hlavička – pole „MIESTO“ ponúka návrhy miest (Mapy.com, attachSuggest).
 - 1.6.30 (nevydané): mapa – trasa hneď ponúka body A a B (políčka s našepkávačom miest, tlačidlo „Pridať bod“, odstránenie bodu; kliknutie na mapu vyplní prvé prázdne), hľadanie v mape ponúka návrhy; návrhy miest aj v poli Lokácia scény (spolu so zoznamom) a v ubytovaní. disp.js suggest vracia lat/lon.
+- 1.6.30 (nevydané): body trasy sa dajú presúvať ťahaním (úchyt vľavo, HTML5 drag v mapPicker).

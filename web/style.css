@@ -1203,7 +1203,7 @@ body.dragcard .ldrop{border-color:var(--acc)}
 
 @media (max-width:900px){#sideGrip{display:none}}body.noside #sideGrip{display:none}
 
-.maplegs{font-size:12px;margin:6px 0;display:flex;flex-direction:column;gap:3px}.maplegs .ml-pt{display:flex;gap:6px;align-items:center}.maplegs .ml-pt b{width:18px;height:18px;border-radius:9px;background:#c33;color:#fff;font-size:11px;display:inline-flex;align-items:center;justify-content:center;flex:none}.maplegs input{flex:1;min-width:0;padding:3px 6px;font-size:12px}.maplegs .ml-pt b.emp{background:#999}.maplegs .ml-pt .ib{flex:none}.maplegs .ml-leg{color:#666;padding-left:24px}.maplegs .ml-tot{font-weight:700}
+.maplegs{font-size:12px;margin:6px 0;display:flex;flex-direction:column;gap:3px}.maplegs .ml-pt{display:flex;gap:6px;align-items:center}.maplegs .ml-pt b{width:18px;height:18px;border-radius:9px;background:#c33;color:#fff;font-size:11px;display:inline-flex;align-items:center;justify-content:center;flex:none}.maplegs input{flex:1;min-width:0;padding:3px 6px;font-size:12px}.maplegs .grip{cursor:grab;color:#888;display:inline-flex;flex:none}.maplegs .ml-pt.over{outline:2px dashed #c33;outline-offset:1px}.maplegs .ml-pt b.emp{background:#999}.maplegs .ml-pt .ib{flex:none}.maplegs .ml-leg{color:#666;padding-left:24px}.maplegs .ml-tot{font-weight:700}
 .bmap{display:block;width:100%;max-width:190px;margin-top:6px;border-radius:6px;border:1px solid rgba(0,0,0,.15);cursor:pointer}
 /* tlačidlá médií v scéne: kompaktne, aby sa vošli do 2 riadkov v bočnom stĺpci */
 .mbtns.ed{gap:4px}
