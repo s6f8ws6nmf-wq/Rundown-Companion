@@ -274,14 +274,14 @@ private struct WeekScroll<W: View>: View {
     withAnimation(.linear(duration: 0.25)) { p.scrollTo("d\(n + 4)"); p.scrollTo("d\(n - 2)") }
 }
 
-/// Mesiace vedľa seba (potiahnutie doľava / doprava), v mesiaci karty týždňov pod sebou. Obsah majú iba susedné strany.
-private struct MonthPager<W: View>: View {
+/// Mesiace vedľa seba (potiahnutie doľava / doprava), každý ako jeden súvislý stĺpec dní s modrou hlavičkou. Obsah majú iba susedné strany.
+private struct MonthPager<H: View, W: View>: View {
     let range: ClosedRange<Int>
     @Binding var index: Int
     let anchor: Int                                 // zvolený deň – jeho týždeň sa posunie na vrch
     let hover: Int?
-    let weeks: (Int) -> [Int]
-    @ViewBuilder let card: (Int, Int) -> W          // týždeň, mesiac
+    @ViewBuilder let head: (Int) -> H               // mesiac – hlavička ostáva hore aj pri posúvaní
+    @ViewBuilder let days: (Int) -> W               // mesiac
 
     var body: some View {
         TabView(selection: $index) {
@@ -294,22 +294,36 @@ private struct MonthPager<W: View>: View {
     }
 
     private func page(_ i: Int) -> some View {
-        ScrollViewReader { p in
-            ScrollView(showsIndicators: false) {
-                VStack(spacing: 10) { ForEach(weeks(i), id: \.self) { w in card(w, i).id(w) } }
-                    .padding(.horizontal, 8).padding(.top, 8).padding(.bottom, 110)      // miesto pre plávajúcu dolnú lištu
+        VStack(spacing: 0) {
+            head(i)
+            ScrollViewReader { p in
+                ScrollView(showsIndicators: false) {
+                    VStack(spacing: 0) { days(i) }
+                        .background(PlanLook.row)
+                        .clipShape(BottomRound())
+                        .padding(.bottom, 110)      // miesto pre plávajúcu dolnú lištu
+                }
+                .onAppear { if i == index { DispatchQueue.main.async { go(p, i, false) } } }
+                .onChange(of: anchor) { _ in if i == index { go(p, i, true) } }
+                .onChange(of: hover) { n in if i == index { edge(p, n) } }
             }
-            .onAppear { if i == index { DispatchQueue.main.async { go(p, i, false) } } }
-            .onChange(of: anchor) { _ in if i == index { go(p, i, true) } }
-            .onChange(of: hover) { n in if i == index { edge(p, n) } }
         }
+        .padding(.horizontal, 8).padding(.top, 8)
     }
 
     private func go(_ p: ScrollViewProxy, _ i: Int, _ smooth: Bool) {
-        let w = Cal.week(anchor, Cal.sun)
-        guard weeks(i).contains(w) else { return }
-        if smooth { withAnimation { p.scrollTo(w, anchor: .top) } } else { p.scrollTo(w, anchor: .top) }
+        let c = Cal.ymd(anchor)
+        guard c.y * 12 + c.m - 1 == i else { return }
+        let n = max(anchor - Cal.pos(anchor), Cal.num(c.y, c.m, 1))      // začiatok týždňa, najskôr 1. v mesiaci
+        if smooth { withAnimation { p.scrollTo("d\(n)", anchor: .top) } } else { p.scrollTo("d\(n)", anchor: .top) }
     }
+}
+
+private struct TopRound: Shape {
+    func path(in r: CGRect) -> Path { Path(UIBezierPath(roundedRect: r, byRoundingCorners: [.topLeft, .topRight], cornerRadii: CGSize(width: 12, height: 12)).cgPath) }
+}
+private struct BottomRound: Shape {
+    func path(in r: CGRect) -> Path { Path(UIBezierPath(roundedRect: r, byRoundingCorners: [.bottomLeft, .bottomRight], cornerRadii: CGSize(width: 12, height: 12)).cgPath) }
 }
 
 struct PlanBody: View {
@@ -334,7 +348,7 @@ struct PlanBody: View {
     private struct Ask { let op: [String: Any], problems: [String], done: String }
     @AppStorage("weekStart") private var weekStart = "mon"      // prekreslí kalendár po zmene nastavenia
     @AppStorage("planView") private var planView = 0
-    @AppStorage("planMonth") private var planMonth = "cards"      // cards = Mesiac (karty týždňov), grid = Mesiac kompaktný (mriežka)
+    @AppStorage("planMonth") private var planMonth = "cards"      // cards = Mesiac (súvislý stĺpec dní), grid = Mesiac kompaktný (mriežka)
     private let red = Color(hex: "#E03C3C")
     private let blue = Color(hex: "#2F80ED")
 
@@ -393,7 +407,7 @@ struct PlanBody: View {
                 case 2: PagedScroll(range: range(2), index: index(2)) { i, h in year(i, h) }
                 default:
                     if cards {
-                        MonthPager(range: range(0), index: index(0), anchor: anchor, hover: hover, weeks: weeks) { w, m in week(w, only: m) }
+                        MonthPager(range: range(0), index: index(0), anchor: anchor, hover: hover, head: monthHead, days: monthDays)
                     } else {
                         PagedScroll(range: range(0), index: index(0)) { i, h in month(i / 12, i % 12 + 1, h) }
                             .simultaneousGesture(DragGesture(minimumDistance: 30).onEnded { g in      // aj v mriežke: do strán = iný mesiac
@@ -538,16 +552,21 @@ struct PlanBody: View {
     private static let rowH: CGFloat = 36, headH: CGFloat = 32
     private func weekH(_ i: Int) -> CGFloat { Self.headH + (7 + CGFloat(plan.extraW[Cal.sun][i] ?? 0)) * Self.rowH }
 
-    /// Týždne, ktoré zasahujú do mesiaca.
-    private func weeks(_ m: Int) -> [Int] {
-        let a = first(m, 0)
-        return Array(Cal.week(a, Cal.sun)...Cal.week(a + Cal.daysIn(m / 12, m % 12 + 1) - 1, Cal.sun))
+    /// Zobrazenie Mesiac: hlavička s názvom mesiaca a pod ňou všetky jeho dni za sebou.
+    private func monthHead(_ i: Int) -> some View {
+        Text(verbatim: "\(monthNames[i % 12]) \(i / 12)").font(.headline).foregroundColor(.white)
+            .frame(maxWidth: .infinity).frame(height: Self.headH + 6).background(blue)
+            .clipShape(TopRound())
+    }
+    private func monthDays(_ i: Int) -> some View {
+        let a = first(i, 0)
+        return ForEach(a..<(a + Cal.daysIn(i / 12, i % 12 + 1)), id: \.self) { n in weekRow(n, Cal.wd(n)) }
     }
 
-    /// Karta týždňa; `only` = iba dni daného mesiaca (zobrazenie Mesiac).
-    private func week(_ i: Int, only: Int? = nil) -> some View {
-        let mon = first(i, 1), days = (mon...(mon + 6)).filter { only == nil || idx($0, 0) == only }
-        let a = Cal.ymd(days.first ?? mon), b = Cal.ymd(days.last ?? mon)
+    /// Karta týždňa (zobrazenie Týždeň).
+    private func week(_ i: Int) -> some View {
+        let mon = first(i, 1), days = Array(mon...(mon + 6))
+        let a = Cal.ymd(mon), b = Cal.ymd(mon + 6)
         return VStack(spacing: 0) {
             Text(verbatim: "\(a.d). \(a.m). – \(b.d). \(b.m). \(b.y)").font(.subheadline.bold()).foregroundColor(.white)
                 .frame(maxWidth: .infinity).frame(height: Self.headH).background(blue)
