@@ -1,7 +1,8 @@
 Verzia 1.8.0 (build 255)
 • Nová záložka Koncept: poznámky, fotky z mobilu do cloudu, spárovanie s prezentáciou
 • Správy z WhatsAppu do konceptu: vložením zo schránky alebo exportom chatu
-• Skúška: načítanie správ cez WhatsApp Web priamo v appke
+• Nový koncept: knižnica, hlavička, prezentácia a WhatsApp skupina na jednom mieste
+• Skúška: nové správy zo skupiny cez WhatsApp Web priamo v appke
 • Scenár cez Claude: priamo, alebo poslaním zadania do appky Claude a vložením odpovede
 
 Verzia 1.7.4 (build 254)

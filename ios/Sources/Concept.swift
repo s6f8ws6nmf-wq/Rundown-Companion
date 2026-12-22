@@ -27,7 +27,6 @@ struct KonceptTab: View {
     @EnvironmentObject var inbox: Inbox
     @State private var path: [ConceptOpen] = []
     @State private var ask = false
-    @State private var name = ""
     @State private var incoming: [UUID: WAChat] = [:]
     @State private var picking: WAChat?          // export chatu čaká na výber správ
     @State private var chosen: WAChat?           // vybraté správy čakajú na koncept
@@ -50,7 +49,7 @@ struct KonceptTab: View {
                     }
                 }
                 Section {
-                    Button { name = ""; ask = true } label: { Label(busy ? "Vytváram…" : "Nový koncept", systemImage: "plus") }.disabled(busy || lib.lib == nil)
+                    Button { ask = true } label: { Label(busy ? "Vytváram…" : "Nový koncept", systemImage: "plus") }.disabled(busy || lib.lib == nil)
                 }
                 Section("Koncepty") {
                     if drafts.isEmpty { Text(lib.loading ? "Načítavam…" : "Zatiaľ žiadny koncept.").foregroundColor(.secondary) }
@@ -65,11 +64,7 @@ struct KonceptTab: View {
                 ConceptView(dav: lib.dav, doc: o.doc, chat: o.chat.flatMap { incoming[$0] }, used: { if let id = o.chat { incoming[id] = nil } })
             }
             .refreshable { await lib.reload() }
-            .alert("Nový koncept", isPresented: $ask) {
-                TextField("Názov epizódy", text: $name)
-                Button("Vytvoriť") { Task { await create() } }
-                Button("Zrušiť", role: .cancel) {}
-            }
+            .sheet(isPresented: $ask) { NewConcept { n in Task { await create(n) } }.environmentObject(lib) }
             .alert("Nepodarilo sa", isPresented: Binding(get: { !inbox.error.isEmpty }, set: { if !$0 { inbox.error = "" } })) {
                 Button("OK", role: .cancel) {}
             } message: { Text(inbox.error) }
@@ -105,8 +100,8 @@ struct KonceptTab: View {
         path.append(o)
     }
 
-    private func create() async {
-        let n = name.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "/", with: "-")
+    private func create(_ form: NewConceptForm) async {
+        let n = form.title.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "/", with: "-")
         guard !n.isEmpty, let l = lib.lib else { return }
         if lib.docs.contains(where: { $0.folder.name.lowercased() == n.lowercased() }) { inbox.error = "Scenár s týmto názvom už existuje."; return }
         busy = true
@@ -116,12 +111,59 @@ struct KonceptTab: View {
                   var o = (try? JSONSerialization.jsonObject(with: Data(text.utf8))) as? [String: Any] else { throw rdError("Nový koncept sa nepodarilo vytvoriť. \(RDJS.shared.lastError)") }
             let secs: [[String: Any]] = ["Obsahový koncept", "Prestavba", "Nápady na scény"].map { ["id": newId("k"), "title": $0, "items": [Any](), "photos": [Any]()] }
             o["concept"] = ["m": nowMs(), "sections": secs]
+            o["season"] = form.season; o["episode"] = form.episode
             let folder = l.path + "/" + n
             try await lib.dav.mkcol(folder)
             try await lib.dav.put(folder + "/" + n + ".rundown", try JSONSerialization.data(withJSONObject: o))
             await lib.reload(force: false)
-            if let d = lib.docs.first(where: { $0.folder.path == folder }) { open(d) }
+            if let d = lib.docs.first(where: { $0.folder.path == folder }) {
+                WAWeb.bind(d.docId, form.group)
+                if let p = lib.docs.first(where: { $0.id == form.pres }) { await lib.setLink(p, to: d) }
+                open(d)
+            }
         } catch { inbox.error = error.localizedDescription }
+    }
+}
+
+struct NewConceptForm { var title = "", season = "", episode = "", pres = "", group = "" }
+
+/// Hlavička nového konceptu: knižnica, názov, séria a diel, prezentácia, WhatsApp skupina.
+struct NewConcept: View {
+    let done: (NewConceptForm) -> Void
+    @EnvironmentObject var lib: LibStore
+    @Environment(\.dismiss) private var dismiss
+    @State private var f = NewConceptForm()
+
+    var body: some View {
+        NavigationStack {
+            GlassForm {
+                Section("Knižnica") {
+                    Picker("Knižnica", selection: Binding(get: { lib.lib?.path ?? "" }, set: { p in f.pres = ""; if let l = lib.libs.first(where: { $0.path == p }) { Task { await lib.select(l) } } })) {
+                        ForEach(lib.libs) { Text($0.name).tag($0.path) }
+                    }
+                }
+                Section("Hlavička") {
+                    TextField("Názov epizódy", text: $f.title)
+                    TextField("Séria", text: $f.season).keyboardType(.numberPad)
+                    TextField("Diel", text: $f.episode).keyboardType(.numberPad)
+                }
+                Section("Prezentácia") {
+                    Picker("Prezentácia", selection: $f.pres) {
+                        Text("Bez prezentácie").tag("")
+                        ForEach(lib.docs("pres")) { Text($0.title).tag($0.id) }
+                    }
+                }
+                Section(header: Text("WhatsApp (skúška)"), footer: Text("Presný názov skupiny, ako ho vidíte vo WhatsAppe.")) {
+                    TextField("Názov skupiny", text: $f.group).autocorrectionDisabled()
+                }
+            }
+            .navigationTitle("Nový koncept")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Zrušiť") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button("Vytvoriť") { dismiss(); done(f) }.disabled(f.title.trimmingCharacters(in: .whitespaces).isEmpty || lib.loading) }
+            }
+        }
     }
 }
 
@@ -205,7 +247,7 @@ struct ConceptView: View {
                     sheet = WhatsApp.pasted(s)
                 } label: { Label("Vložiť skopírované správy", systemImage: "doc.on.clipboard") }
                 Button { file = true } label: { Label("Otvoriť export chatu", systemImage: "square.and.arrow.down") }
-                WAWebButton { sheet = $0 }
+                WAWebRows(doc: doc.docId) { c in Task { await add(c) } }
             }
             ForEach($fields) { $f in
                 if f.kind.isEmpty { field($f) }

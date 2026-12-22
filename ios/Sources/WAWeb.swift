@@ -3,22 +3,54 @@ import UIKit
 import WebKit
 
 // SKÚŠKA: WhatsApp Web priamo v appke (neoficiálne – keď WhatsApp zmení web, prestane to čítať).
-// ZMAZANIE: tento súbor + jediný riadok `WAWebButton { … }` v Concept.swift. Nič iné na ňom nezávisí.
-// Číta sa iba otvorený chat, iba to, čo sa zobrazilo na obrazovke; nič sa neodosiela ani nepíše do WhatsAppu.
+// ZMAZANIE: tento súbor + riadky so slovom `WAWeb` v Concept.swift. Nič iné na ňom nezávisí.
+// Číta sa iba otvorený chat (ku konceptu priradená skupina), iba to, čo sa zobrazilo; do WhatsAppu sa nič nepíše.
+// Čo už koncept má, si pamätá iba tento iPhone.
 
-/// Riadok v koncepte: otvorí WhatsApp Web, po „Prevziať“ vráti správy do výberu.
-struct WAWebButton: View {
+/// Priradenie skupiny ku konceptu (uložené v iPhone).
+enum WAWeb {
+    static func group(_ doc: String) -> String { UserDefaults.standard.string(forKey: "waweb.group." + doc) ?? "" }
+    static func bind(_ doc: String, _ name: String) { if !doc.isEmpty { UserDefaults.standard.set(name.trimmingCharacters(in: .whitespacesAndNewlines), forKey: "waweb.group." + doc) } }
+    static func seen(_ doc: String) -> Set<String> { Set(UserDefaults.standard.stringArray(forKey: "waweb.seen." + doc) ?? []) }
+    static func last(_ doc: String) -> Date? { UserDefaults.standard.object(forKey: "waweb.last." + doc) as? Date }
+    static func remember(_ doc: String, _ ids: [String]) {
+        UserDefaults.standard.set(Array(((UserDefaults.standard.stringArray(forKey: "waweb.seen." + doc) ?? []) + ids).suffix(3000)), forKey: "waweb.seen." + doc)
+        UserDefaults.standard.set(Date(), forKey: "waweb.last." + doc)
+    }
+}
+
+/// Riadky v koncepte: skupina, načítanie nových správ, automatika po otvorení.
+struct WAWebRows: View {
+    let doc: String
     let done: (WAChat) -> Void
+    @AppStorage("waweb.auto") private var auto = true
+    @State private var group = ""
     @State private var open = false
     @State private var result: WAChat?
     var body: some View {
-        Button { result = nil; open = true } label: { Label("Načítať z WhatsApp Web (skúška)", systemImage: "globe") }
-            .fullScreenCover(isPresented: $open, onDismiss: { if let r = result { result = nil; done(r) } }) { WAWebScreen { result = $0; open = false } }
+        Group {
+            TextField("Názov WhatsApp skupiny (skúška)", text: $group).autocorrectionDisabled().onChange(of: group) { WAWeb.bind(doc, $0) }
+            Button { result = nil; open = true } label: { Label(group.isEmpty ? "Otvoriť WhatsApp Web" : "Načítať nové správy zo skupiny", systemImage: "globe") }
+                .fullScreenCover(isPresented: $open, onDismiss: { if let r = result { result = nil; done(r) } }) { WAWebScreen(doc: doc, group: WAWeb.group(doc)) { result = $0; open = false } }
+            if !group.isEmpty { Toggle("Načítať po otvorení konceptu", isOn: $auto) }
+        }
+        .onAppear {
+            group = WAWeb.group(doc)
+            // až po prvom úspešnom načítaní (vtedy je prihlásenie hotové), najviac raz za 10 minút
+            if auto, !open, !group.isEmpty, let l = WAWeb.last(doc), Date().timeIntervalSince(l) > 600 { WAWeb.remember(doc, []); open = true }
+        }
     }
 }
 
 private struct WAWebScreen: View {
+    let doc: String
+    let group: String
     let done: (WAChat?) -> Void
+    @State private var state = ""
+    @State private var stable = 0
+    @State private var before = -1
+    @State private var finished = false
+    @State private var since: Date?
     @StateObject private var web = WAWebModel()
     @State private var help = false
     private let tick = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
@@ -38,14 +70,58 @@ private struct WAWebScreen: View {
                         } label: { Image(systemName: "ellipsis.circle") }
                     }
                     ToolbarItem(placement: .bottomBar) {
-                        Button { web.take { done($0) } } label: { Text(web.count == 0 ? "Otvorte chat" : "Prevziať správy (\(web.count))").bold() }.disabled(web.count == 0)
+                        Button { finish() } label: { Text(web.count == 0 ? (group.isEmpty ? "Otvorte chat" : "Hľadám skupinu „\(group)“… (dá sa ťuknúť ručne)") : state.isEmpty ? "Prevziať správy (\(web.count))" : state).bold().lineLimit(1).minimumScaleFactor(0.7) }.disabled(web.count == 0)
                     }
                 }
-                .onReceive(tick) { _ in web.refresh() }
+                .onReceive(tick) { _ in step() }
                 .alert("Prihlásenie", isPresented: $help) { Button("OK", role: .cancel) {} } message: {
                     Text("Na stránke zvoľte prihlásenie telefónnym číslom a zadajte svoje číslo. Ukáže sa kód. Vo WhatsAppe: Nastavenia › Prepojené zariadenia › Prepojiť zariadenie › Prepojiť číslom a kód zadajte. Potom sa vráťte sem.\n\nV chate posuňte správy, ktoré chcete – appka si pamätá všetko, čo sa zobrazilo. Stránku zväčšíte dvoma prstami.")
                 }
                 .onAppear { if !UserDefaults.standard.bool(forKey: "waweb.help") { UserDefaults.standard.set(true, forKey: "waweb.help"); help = true } }
+        }
+    }
+}
+
+private extension WAWebScreen {
+    /// Sám otvorí skupinu a posúva sa hore, kým nenarazí na to, čo koncept už má (prvý raz 14 dní dozadu).
+    func step() {
+        if group.isEmpty { web.refresh(); return }
+        if finished || help { return }
+        if since == nil { since = WAWeb.last(doc).flatMap { _ in WAWeb.seen(doc).isEmpty ? nil : Date.distantPast } ?? Date().addingTimeInterval(-14 * 86400) }
+        web.open(group) { opened in
+            guard opened else { web.count = 0; stable = 0; return }
+            web.refresh()
+            guard web.count > 0 else { return }
+            if web.count == before { stable += 1 } else { stable = 0; before = web.count }
+            state = "Čítam skupinu… \(web.count)"
+            web.list { list in
+                if finished || stable < 1 { return }
+                let seen = WAWeb.seen(doc)
+                let old = list.first.flatMap { WAWebModel.parse($0["pre"] ?? "").date }.map { $0 < (since ?? Date()) } ?? false
+                if list.contains(where: { seen.contains($0["id"] ?? "") }) || old || stable >= 6 || web.count > 1500 { finish() }
+                else { web.scrollUp() }
+            }
+        }
+    }
+
+    func finish() {
+        if finished { return }
+        finished = true
+        web.list { list in
+            let seen = WAWeb.seen(doc), from = since ?? .distantPast
+            var chat = WAChat(messages: [])
+            var ids: [String] = []
+            for m in list {
+                let id = m["id"] ?? "", p = WAWebModel.parse(m["pre"] ?? "")
+                if seen.contains(id) || (!group.isEmpty && (p.date ?? .distantFuture) < from) { continue }
+                var x = WAMsg(id: chat.messages.count, who: p.who, date: p.date, text: m["text"] ?? "")
+                if let img = m["img"], let c = img.firstIndex(of: ","), let d = Data(base64Encoded: String(img[img.index(after: c)...])) {
+                    let name = "web_\(x.id).jpg"; chat.files[name] = d; x.media = [name]
+                }
+                chat.messages.append(x); ids.append(id)
+            }
+            WAWeb.remember(doc, ids)
+            done(chat.messages.isEmpty ? nil : chat)
         }
     }
 }
@@ -83,19 +159,14 @@ private final class WAWebModel: NSObject, ObservableObject, WKNavigationDelegate
         view.evaluateJavaScript("window.rdwa ? rdwa.scan() : 0") { [weak self] r, _ in self?.count = r as? Int ?? 0 }
     }
 
-    func take(_ done: @escaping (WAChat) -> Void) {
+    func open(_ name: String, _ done: @escaping (Bool) -> Void) {
+        let arg = (try? String(decoding: JSONSerialization.data(withJSONObject: [name]), as: UTF8.self)) ?? "[\"\"]"
+        view.evaluateJavaScript("window.rdwa ? rdwa.open(\(arg)[0]) : false") { r, _ in done(r as? Bool ?? false) }
+    }
+    func scrollUp() { view.evaluateJavaScript("window.rdwa && rdwa.up()", completionHandler: nil) }
+    func list(_ done: @escaping ([[String: String]]) -> Void) {
         view.evaluateJavaScript("window.rdwa ? rdwa.take() : '[]'") { r, _ in
-            let list = (try? JSONSerialization.jsonObject(with: Data((r as? String ?? "[]").utf8))) as? [[String: String]] ?? []
-            var chat = WAChat(messages: [])
-            for m in list {
-                let p = WAWebModel.parse(m["pre"] ?? "")
-                var x = WAMsg(id: chat.messages.count, who: p.who, date: p.date, text: m["text"] ?? "")
-                if let img = m["img"], let c = img.firstIndex(of: ","), let d = Data(base64Encoded: String(img[img.index(after: c)...])) {
-                    let name = "web_\(x.id).jpg"; chat.files[name] = d; x.media = [name]
-                }
-                chat.messages.append(x)
-            }
-            done(chat)
+            done((try? JSONSerialization.jsonObject(with: Data((r as? String ?? "[]").utf8))) as? [[String: String]] ?? [])
         }
     }
 
@@ -170,11 +241,28 @@ private final class WAWebModel: NSObject, ObservableObject, WKNavigationDelegate
           if (!text && !img) continue;
           var k = order.indexOf(id);
           if (k >= 0) { at = k; if (img) by[id].img = img; if (text.length > by[id].text.length) by[id].text = text; }
-          else { order.splice(++at, 0, id); by[id] = { pre: pre, text: text, img: img }; }
+          else { order.splice(++at, 0, id); by[id] = { id: id, pre: pre, text: text, img: img }; }
         }
         return order.length;
       }
-      window.rdwa = { scan: scan, take: function () { scan(); return JSON.stringify(order.map(function (id) { return by[id]; })); } };
+      // otvorí chat podľa názvu (ak je v zozname vľavo); true = je otvorený
+      function open(name) {
+        var want = name.trim().toLowerCase();
+        var head = document.querySelector('#main header span[dir="auto"]');
+        if (head && head.textContent.trim().toLowerCase() === want) return true;
+        var t = document.querySelectorAll('#pane-side span[title]');
+        for (var i = 0; i < t.length; i++) if (t[i].getAttribute('title').trim().toLowerCase() === want) {
+          ['mousedown', 'mouseup', 'click'].forEach(function (e) { t[i].dispatchEvent(new MouseEvent(e, { bubbles: true })); });
+          break;
+        }
+        return false;
+      }
+      function up() {
+        var n = document.querySelector('#main [data-pre-plain-text]');
+        while (n && !(n.scrollHeight > n.clientHeight + 20 && /(auto|scroll)/.test(getComputedStyle(n).overflowY))) n = n.parentElement;
+        if (n) n.scrollTop = 0;
+      }
+      window.rdwa = { scan: scan, open: open, up: up, take: function () { scan(); return JSON.stringify(order.map(function (id) { return by[id]; })); } };
     })();
     """#
 }
