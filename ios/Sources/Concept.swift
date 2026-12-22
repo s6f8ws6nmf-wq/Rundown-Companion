@@ -205,6 +205,7 @@ struct ConceptView: View {
                     sheet = WhatsApp.pasted(s)
                 } label: { Label("Vložiť skopírované správy", systemImage: "doc.on.clipboard") }
                 Button { file = true } label: { Label("Otvoriť export chatu", systemImage: "square.and.arrow.down") }
+                WAWebButton { sheet = $0 }
             }
             ForEach($fields) { $f in
                 if f.kind.isEmpty { field($f) }
