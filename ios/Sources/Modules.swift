@@ -108,6 +108,9 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var confirm = false
     @State private var size = 0
+    @AppStorage("planDesign") private var planDesign = "modern"
+    @AppStorage("planYear") private var planYear = 0
+    @AppStorage("weekStart") private var weekStart = "mon"
     var body: some View {
         NavigationStack {
             GlassList {
@@ -118,6 +121,14 @@ struct SettingsView: View {
                         }
                     }
                     Button { Task { await lib.reload() } } label: { Label(lib.loading ? "Načítavam…" : "Obnoviť zoznam", systemImage: "arrow.clockwise") }
+                }
+                Section(header: Text("Kalendár"), footer: Text("Dizajn a rozpätie roka platia pre export – A4 na šírku, celý rok na jednej strane.")) {
+                    Picker("Dizajn exportu", selection: $planDesign) { Text("Štandard").tag("standard"); Text("Moderný").tag("modern") }
+                    Picker("Rozpätie roka", selection: $planYear) {
+                        Text("Podľa kalendára").tag(0)
+                        ForEach(1...12, id: \.self) { m in Text("\(monthNames[m - 1].lowercased()) – \(monthNames[(m + 10) % 12].lowercased())").tag(m) }
+                    }
+                    Picker("Začiatok týždňa", selection: $weekStart) { Text("Pondelok").tag("mon"); Text("Nedeľa").tag("sun") }
                 }
                 Section(header: Text("Pamäť telefónu"), footer: Text("Knižnice, dokumenty a PDF, ktoré ste otvorili, ostávajú v telefóne – ukážu sa hneď a fungujú aj bez internetu. Zmeny sa sťahujú na pozadí.")) {
                     HStack { Text("Stiahnuté"); Spacer(minLength: 0); Text(ByteCountFormatter.string(fromByteCount: Int64(size), countStyle: .file)).foregroundColor(.secondary) }

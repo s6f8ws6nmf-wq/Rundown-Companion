@@ -4894,8 +4894,8 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
     const draw = () => {
       box.innerHTML = '';
       const today = isoOf(new Date());
-      const grid = h('div', { class: 'calg' }, ['po', 'ut', 'st', 'št', 'pi', 'so', 'ne'].map((w) => h('span', { class: 'cw' }, w)));
-      const first = new Date(month), lead = (first.getDay() + 6) % 7;
+      const sun = prefs.weekStart === 'sun', grid = h('div', { class: 'calg' }, (sun ? ['ne', 'po', 'ut', 'st', 'št', 'pi', 'so'] : ['po', 'ut', 'st', 'št', 'pi', 'so', 'ne']).map((w) => h('span', { class: 'cw' }, w)));
+      const first = new Date(month), lead = (first.getDay() + (sun ? 0 : 6)) % 7;
       for (let k = 0; k < lead; k++) grid.append(h('span'));
       for (let d = new Date(first); d.getMonth() === first.getMonth(); d.setDate(d.getDate() + 1)) {
         const v = isoOf(d), lab = used.get(v);
@@ -7500,10 +7500,12 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
     };
     const chks = libs.map((l) => { const c = h('input', { type: 'checkbox' }); c.checked = true; return c; });
     const incs = kinds.includes('ics') ? [['marks', 'obmedzenia', true], ['hol', 'štátne sviatky', false], ['school', 'školské prázdniny', false]].map(([k, n, on]) => { const c = h('input', { type: 'checkbox' }); c.checked = on; return [k, n, c]; }) : [];
+    const design = () => (prefs.planDesign === 'standard' ? 'standard' : 'modern'), dsg = h('div', { class: 'seg', style: 'margin:4px 0 12px' }), dsgDraw = () => { dsg.innerHTML = ''; for (const [k, n] of [['standard', 'Štandard'], ['modern', 'Moderný']]) dsg.append(h('button', { type: 'button', class: design() === k ? 'on' : '', onclick: () => { setPlanDesign(k); dsgDraw(); } }, n)); };
+    dsgDraw(); const looks = kinds.some((k) => k !== 'ics');
     const pv = h('p', { class: 'note-s' }), sel = () => libs.filter((_, i) => chks[i].checked);
     const upd = () => { pv.textContent = 'Názov súboru: ' + nameFor(sel(), false) + kinds.map((k) => '.' + k).join(', '); };
     chks.forEach((c) => c.addEventListener('change', upd)); upd();
-    const box = h('div', { class: 'card' }, h('p', { class: 'note-s' }, 'Vyberte knižnice, z ktorých sa majú výroby exportovať:'),
+    const box = h('div', { class: 'card' }, ...(looks ? [h('p', { class: 'note-s' }, 'Dizajn exportu kalendára:'), dsg] : []), h('p', { class: 'note-s' }, 'Vyberte knižnice, z ktorých sa majú výroby exportovať:'),
       ...libs.map((l, i) => h('label', { class: 'chk', style: 'display:flex;gap:8px;margin:6px 0' }, chks[i], `${l} (${P.prods.filter((q) => planLibsOf(q).includes(l)).length})`)),
       ...(incs.length ? [h('p', { class: 'note-s' }, 'Pridať do kalendára aj:'), ...incs.map(([, n, c]) => h('label', { class: 'chk', style: 'display:flex;gap:8px;margin:6px 0' }, c, n))] : []), pv,
       h('div', { class: 'row-r' }, h('button', { class: 'pri', onclick: async () => {
@@ -7513,10 +7515,10 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
         F.prods = F.prods.filter((q) => keep.has(q.id)); F.rules = (F.rules || []).filter((r) => keep.has(r.prod)); F.links = (F.links || []).filter((g) => g.every((k) => keep.has(k.split('|')[0])));
         const name = nameFor(ls, true);
         const one = async (kind) => {
-        if (kind === 'pdf') { toast('Pripravujem harmonogram (PDF)…'); try { await xPdf('plan', { html: RDPlan.html(F, { title: doc.title, others: planOthers, logoOf: planLogoOf, logosOf: planLogosOf }), name: name + '.pdf', plan: true, maxMB: 0 }); } catch (e) { toast('PDF zlyhalo: ' + e.message); } }
+        if (kind === 'pdf') { toast('Pripravujem harmonogram (PDF)…'); try { await xPdf('plan', { html: RDPlan.html(F, { title: doc.title, design: design(), others: planOthers, logoOf: planLogoOf, logosOf: planLogosOf }), name: name + '.pdf', plan: true, maxMB: 0 }); } catch (e) { toast('PDF zlyhalo: ' + e.message); } }
         else if (kind === 'ics') { try { const o = { title: doc.title || 'Harmonogram' }; for (const [k, , c] of incs) o[k] = c.checked; await xFile('plan', 'ics', { name: name + '.ics', text: RDPlan.ics(F, o), mime: 'text/calendar' }); toast('Kalendár (.ics) uložený – otvorte ho v Apple Kalendári alebo ho importujte do Google Kalendára.'); } catch (e) { toast('Export zlyhal: ' + e.message); } }
-        else if (kind === 'numbers') { toast('Pripravujem súbor pre Numbers…'); try { const r = await expSave('toNumbers', 'plan', 'numbers', { name: name + '.numbers', base64: Host.b64(RDPlan.xlsx(F, { title: doc.title })) }); if (r && /\.xlsx$/i.test(r)) toast('Numbers súbor nevytvoril – uložil sa Excel (.xlsx), ktorý Numbers otvorí.'); } catch (e) { toast('Export zlyhal: ' + e.message); } }
-        else { try { await xFile('plan', 'xlsx', { name: name + '.xlsx', base64: Host.b64(RDPlan.xlsx(F, { title: doc.title })), mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }); } catch (e) { toast('Excel zlyhal: ' + e.message); } }
+        else if (kind === 'numbers') { toast('Pripravujem súbor pre Numbers…'); try { const r = await expSave('toNumbers', 'plan', 'numbers', { name: name + '.numbers', base64: Host.b64(RDPlan.xlsx(F, { title: doc.title, design: design() })) }); if (r && /\.xlsx$/i.test(r)) toast('Numbers súbor nevytvoril – uložil sa Excel (.xlsx), ktorý Numbers otvorí.'); } catch (e) { toast('Export zlyhal: ' + e.message); } }
+        else { try { await xFile('plan', 'xlsx', { name: name + '.xlsx', base64: Host.b64(RDPlan.xlsx(F, { title: doc.title, design: design() })), mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }); } catch (e) { toast('Excel zlyhal: ' + e.message); } }
         };
         if (kinds.length > 1) await expAll('plan', { pdf: () => one('pdf'), xlsx: () => one('xlsx'), numbers: () => one('numbers'), ics: () => one('ics') }); else await one(kind);
       } }, ico('export', 'Exportovať'))));
@@ -7602,10 +7604,10 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
       }
       wrap.append(t);
     }
-    wrap.append(h('button', { class: 'pl-add-mo', type: 'button', title: 'Pridať ďalší mesiac', onclick: () => {      // predĺži kalendár o jeden mesiac
+    wrap.append(h('button', { class: 'pl-add-mo', type: 'button', title: prefs.planYear ? 'Pridať ďalší rok' : 'Pridať ďalší mesiac', onclick: () => {      // predĺži kalendár o jeden mesiac
       const last = allMo[allMo.length - 1] || { y: new Date().getFullYear(), m: new Date().getMonth() }, ny = last.y + Math.floor((last.m + 1) / 12), nm = (last.m + 1) % 12;
-      P.to = RDPlan.iso(new Date(ny, nm + 1, 0)); if (planMonths.size) planMonths.add(ny * 12 + nm); planScroll = 1e7; planSave(); planRedraw();
-    } }, ico('plus'), h('span', {}, 'Mesiac')));
+      P.to = RDPlan.iso(new Date(ny, nm + (prefs.planYear ? 12 : 1), 0)); if (planMonths.size) planMonths.add(ny * 12 + nm); planScroll = 1e7; planSave(); planRedraw();
+    } }, ico('plus'), h('span', {}, prefs.planYear ? 'Rok' : 'Mesiac')));
     wrap.addEventListener('scroll', () => { planScroll = wrap.scrollLeft; });
     setTimeout(() => {      // kalendár sa otvorí na aktuálnom mesiaci (alebo najbližšom, ak je mimo rozsahu); po prekreslení ostane posun
       if (planScroll != null) { wrap.scrollLeft = planScroll; return; }
@@ -9091,6 +9093,28 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
   // dizajn PDF scenára: klasický (filmový scenár), štandard (čistý rozvrh s časom vľavo), moderný (farebná tabuľka)
   // dispozície: štandard = medzinárodný call sheet, moderný = doterajší
   const setPdfDesign = (key, k) => { prefs[key] = k; (key === 'dispDesign' ? RDDisp : RDPrint).setDesign(k); Host.prefSet({ key, value: k }); };
+  const setPlanDesign = (k) => { prefs.planDesign = k; Host.prefSet({ key: 'planDesign', value: k }); };
+  function planDesignCard() {
+    const card = h('div', { class: 'card' });
+    const mini = { standard: '<path d="M6 16h78v60H6z" stroke-width="2"/><path d="M6 24h78M6 32h78M6 40h78M6 48h78M6 56h78M6 62h78M6 69h78M20 24v52M45 16v60M59 24v52" stroke-width=".8"/><path d="M59 32h25v8H59zM20 56h25v6H20z" fill="currentColor" stroke="none" opacity=".45"/><path d="M6 45h78v6H6z" fill="currentColor" stroke="none"/><path d="M8 82h8M34 82h8M60 82h8" stroke-width="3"/>',
+      modern: '<rect x="6" y="14" width="37" height="7" rx="2" fill="#2F80ED" stroke="none"/><rect x="47" y="14" width="37" height="7" rx="2" fill="#2F80ED" stroke="none"/><rect x="6" y="14" width="37" height="66" rx="2"/><rect x="47" y="14" width="37" height="66" rx="2"/><path d="M10 28h8M10 35h8M10 42h8M10 49h8M10 56h8M10 63h8M10 70h8M51 28h8M51 35h8M51 42h8M51 49h8M51 56h8M51 63h8M51 70h8" stroke-width="1.4"/><path d="M22 35h17M22 42h17M63 56h17M63 63h17" stroke="#F5A623" stroke-width="4.5" stroke-linecap="round"/>' };
+    const draw = () => {
+      card.innerHTML = '';
+      card.append(h('h3', {}, 'Dizajn exportu kalendára'), h('p', { class: 'note-s' }, 'Platí pre PDF, Excel aj Numbers – vždy A4 na šírku, celý rok na jednej strane.'),
+        h('div', { class: 'pdfd two' }, [['standard', 'Štandard', 'čierna mriežka ako váš harmonogram v Exceli – celé názvy dní, farby v políčkach, legenda dole'], ['modern', 'Moderný', 'vzhľad ako kalendár v appke']].map(([k, n, t]) => h('button', { type: 'button', class: (prefs.planDesign || 'modern') === k ? 'on' : '', onclick: () => { setPlanDesign(k); draw(); toast(`Dizajn PDF: ${n}.`); } },
+          (() => { const x = h('span', { class: 'pdfd-i' }); x.innerHTML = `<svg viewBox="0 0 90 92" fill="none" stroke="currentColor" stroke-width="1.2">${mini[k]}</svg>`; return x; })(), h('b', {}, n), h('small', {}, t)))));
+    };
+    draw(); return card;
+  }
+  // rozpätie roka a začiatok týždňa (platí v appke aj v exporte)
+  function planViewCard() {
+    const N = RDPlan.MN.map((x) => x.toLowerCase()), low = (i) => N[i], cur = Number(prefs.planYear) || 0;
+    const yr = h('select', { style: 'width:100%', onchange: (e) => { prefs.planYear = Number(e.target.value); RDPlan.setYear(prefs.planYear); Host.prefSet({ key: 'planYear', value: prefs.planYear }); if (view === 'plan') planRedraw(); } },
+      h('option', { value: '0', selected: !cur }, 'Podľa kalendára (jeho od – do)'), Array.from({ length: 12 }, (_, i) => h('option', { value: String(i + 1), selected: cur === i + 1 }, i ? `${low(i)} – ${low(i - 1)}` : 'január – december')));
+    const wk = h('div', { class: 'seg' }), draw = () => { wk.innerHTML = ''; for (const [k, n] of [['mon', 'Pondelok'], ['sun', 'Nedeľa']]) wk.append(h('button', { type: 'button', class: (prefs.weekStart || 'mon') === k ? 'on' : '', onclick: () => { prefs.weekStart = k; Host.prefSet({ key: 'weekStart', value: k }); draw(); } }, n)); };
+    draw();
+    return h('div', { class: 'card' }, h('h3', {}, 'Rok a týždeň'), h('p', { class: 'note-s' }, 'Rozpätie roka'), yr, h('p', { class: 'note-s' }, 'Kalendár aj export ukážu vždy celý rok v tomto rozpätí. Dlhší kalendár pokračuje na ďalšej strane.'), h('p', { class: 'note-s', style: 'margin-top:14px' }, 'Začiatok týždňa'), wk);
+  }
   function dispDesignCard() {
     const card = h('div', { class: 'card' });
     const mini = { standard: '<path d="M8 8h74v18H8zM33 8v18M57 8v18M8 32h74v8H8zM8 46h74v16H8zM8 54h74M18 46v16M58 46v16M8 68h74v16H8zM8 76h74M20 68v16M50 68v16"/><path d="M39 14h12M41 20h8" stroke-width="2.6"/><path d="M8 47h74M8 69h74" stroke-width="3"/>',
@@ -9666,12 +9690,13 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
       ['cast', 'Casting', () => [vimeoCard, serpCard, googleCard]],
       ['scene', 'Scenár', () => [designCard(), durCard(), sdCard, blockColorsCard()]],
       ['dispo', 'Dispozície', () => [dispDesignCard(), mapCard]],
+      ['plan', 'Kalendár', () => [planDesignCard(), planViewCard()]],
       ['exp', 'Export', () => [paperCard(), expCard()]],
       ['arc', 'Archív', () => [h('div', { class: 'card' }, h('h3', {}, 'Archív relácií'), h('label', { class: 'chk', title: 'Pod názvom epizódy ukáže aj názov súboru' }, h('input', { type: 'checkbox', checked: arcFiles, onchange: (e) => { arcFiles = e.target.checked; try { localStorage.setItem('rd.arcFiles', arcFiles ? '1' : ''); } catch (_) {} if (document.body.classList.contains('arc-on')) renderArc(); } }), ' Zobrazovať aj názvy súborov')), seasonsCard()]],
       ['wx', 'Počasie', () => [wxCard()]],
       ['help', 'Pomoc', () => [helpCard(), diagCard()]],
     ];
-    const TIC = { gen: 'gear', lib: 'library', files: 'cloud', ai: 'spark', notif: 'clock', cast: 'user', scene: 'film', dispo: 'route', exp: 'export', arc: 'archive', wx: 'weather', help: 'list' };
+    const TIC = { gen: 'gear', lib: 'library', files: 'cloud', ai: 'spark', notif: 'clock', cast: 'user', scene: 'film', dispo: 'route', plan: 'calendar', exp: 'export', arc: 'archive', wx: 'weather', help: 'list' };
     const tabs = h('div', { class: 'set-tabs' }), pages = h('div', { class: 'set-pages' }), head = h('h2', { class: 'set-h' });
     const show = (k) => {
       setTab = k; pages.innerHTML = ''; if (typeof find !== 'undefined' && find.value) find.value = '';
@@ -9861,6 +9886,7 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
     try { const a = await Host.prefGet({ key: 'author' }); if (a && a.name) AUTHOR = cleanAuthor(a.name); } catch (_) {}
     try { const t = await Host.prefGet({ key: 'start' }); if (t) prefs.start = t; } catch (_) {}
     try { const t = await Host.prefGet({ key: 'startMod' }); if (t && t !== 'arc' && MODS.some((m) => m[0] === t)) { prefs.startMod = t; mod = t; keepMod(); } } catch (_) {}
+    try { prefs.planDesign = (await Host.prefGet({ key: 'planDesign' })) || 'modern'; prefs.weekStart = (await Host.prefGet({ key: 'weekStart' })) || 'mon'; prefs.planYear = Number(await Host.prefGet({ key: 'planYear' })) || 0; RDPlan.setYear(prefs.planYear); } catch (_) {}
     try { const c = await Host.prefGet({ key: 'pdfDesign' }); if (c) { prefs.pdfDesign = c; RDPrint.setDesign(c); } const e = await Host.prefGet({ key: 'dispDesign' }); if (e) { prefs.dispDesign = e; RDDisp.setDesign(e); } } catch (_) {}
     try { prefs.dur = !!(await Host.prefGet({ key: 'dur' })); RDPrint.setDur(prefs.dur); } catch (_) {}
     try { const x = await Host.prefGet({ key: 'exp' }); if (x) prefs.exp = x; const c = await Host.prefGet({ key: 'paper' }); if (c) setPaper(c); } catch (_) {}

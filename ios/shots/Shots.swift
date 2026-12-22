@@ -35,7 +35,7 @@ final class Shots: XCTestCase {
         XCUIDevice.shared.appearance = .light
         shot("6-kalendar-svetly")
         tap(app.buttons["Týždeň"]); sleep(1); shot("7-tyzden")
-        if tap(app.buttons["Export kalendára"]) { sleep(6); shot("7b-export"); tap(app.buttons["Hotovo"]) }
+        if tap(app.buttons["Export kalendára"]) { sleep(6); shot("7b-export"); tap(app.buttons["Štandard"]); sleep(4); shot("7c-export-standard"); tap(app.buttons["Hotovo"]) }
         tap(app.tabBars.buttons["Knižnica"]); sleep(1)
         let b = app.navigationBars.buttons; b.element(boundBy: b.count - 1).tap(); sleep(2); shot("8-nastavenia")
         XCUIDevice.shared.appearance = .dark

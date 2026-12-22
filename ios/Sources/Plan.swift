@@ -42,7 +42,7 @@ struct PlanData {
     var hd: [String: String] = [:]             // dátum → sviatok / prázdniny / obmedzenie
     var baked = false
     var show: [String: Bool] = [:]             // čo sa ukazuje v položke (Kalendár › V položke zobraziť)
-    var extra: [Int: Int] = [:]                // poradie týždňa → riadky navyše (dni s viacerými výrobami)
+    var extraW: [[Int: Int]] = [[:], [:]]      // [týždeň od pondelka, od nedele]: poradie týždňa → riadky navyše (dni s viacerými výrobami)
     var byDate: [String: [PlanEntry]] = [:]    // rýchly prístup podľa dňa
     var byId: [String: PlanProd] = [:]
 }
@@ -80,7 +80,7 @@ func parsePlan(_ data: Data) -> PlanData? {
     out.entries.sort { $0.date < $1.date }
     out.byDate = Dictionary(grouping: out.entries) { $0.date }
     for (k, v) in (p["disp"] as? [String: Any]) ?? [:] { if let b = v as? Bool { out.show[k] = b } }
-    for (k, v) in out.byDate where v.count > 1 { if let n = Cal.parse(k) { out.extra[(n - Cal.wd(n) + 3) / 7, default: 0] += v.count - 1 } }
+    for (k, v) in out.byDate where v.count > 1 { if let n = Cal.parse(k) { for s in 0...1 { out.extraW[s][Cal.week(n, s), default: 0] += v.count - 1 } } }
     out.byId = Dictionary(out.prods.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
     return out
 }
@@ -145,6 +145,11 @@ enum Cal {
     }
     /// pondelok = 0
     static func wd(_ n: Int) -> Int { ((n + 3) % 7 + 7) % 7 }
+    /// Začiatok týždňa z nastavení: 0 = pondelok, 1 = nedeľa
+    static var sun: Int { UserDefaults.standard.string(forKey: "weekStart") == "sun" ? 1 : 0 }
+    /// poradie dňa v týždni podľa nastavenia (0 = prvý stĺpec)
+    static func pos(_ n: Int) -> Int { (wd(n) + sun) % 7 }
+    static func week(_ n: Int, _ s: Int) -> Int { (n - (wd(n) + s) % 7 + 3 + s) / 7 }
     static func daysIn(_ y: Int, _ m: Int) -> Int { (m == 12 ? num(y + 1, 1, 1) : num(y, m + 1, 1)) - num(y, m, 1) }
     static var today: Int { let c = Calendar(identifier: .gregorian).dateComponents([.year, .month, .day], from: Date()); return num(c.year ?? 2026, c.month ?? 1, c.day ?? 1) }
 }
@@ -269,17 +274,18 @@ struct PlanBody: View {
     @State private var mode = 0                 // 0 mesiac, 1 týždeň, 2 rok, 3 výroby
     @State private var anchor = Cal.today       // deň, ktorý určuje zobrazený mesiac / týždeň / rok
     @State private var picked: String? = nil
+    @AppStorage("weekStart") private var weekStart = "mon"      // prekreslí kalendár po zmene nastavenia
     private let red = Color(hex: "#E03C3C")
     private let blue = Color(hex: "#2F80ED")
 
     // poradové číslo strany: mesiac = rok × 12 + mesiac, týždeň = číslo pondelka / 7, rok
     private func idx(_ n: Int, _ m: Int) -> Int {
         let c = Cal.ymd(n)
-        if m == 1 { return (n - Cal.wd(n) + 3) / 7 }
+        if m == 1 { return Cal.week(n, Cal.sun) }
         return m == 2 ? c.y : c.y * 12 + c.m - 1
     }
     private func first(_ i: Int, _ m: Int) -> Int {
-        if m == 1 { return i * 7 - 3 }
+        if m == 1 { return i * 7 - 3 - Cal.sun }
         return m == 2 ? Cal.num(i, 1, 1) : Cal.num(i / 12, i % 12 + 1, 1)
     }
     private var years: ClosedRange<Int> {
@@ -336,7 +342,7 @@ struct PlanBody: View {
         let c = Cal.ymd(anchor)
         if mode == 2 { return "\(c.y)" }
         if mode == 0 { return "\(monthNames[c.m - 1]) \(c.y)" }
-        let a = Cal.ymd(anchor - Cal.wd(anchor) + 3)
+        let a = Cal.ymd(anchor - Cal.pos(anchor) + 3)
         return "\(monthNames[a.m - 1]) \(a.y)"
     }
 
@@ -344,17 +350,17 @@ struct PlanBody: View {
 
     // MARK: mesiac
     private func month(_ y: Int, _ m: Int, _ h: CGFloat) -> some View {
-        let start = Cal.num(y, m, 1), lead = Cal.wd(start), n = Cal.daysIn(y, m)
+        let start = Cal.num(y, m, 1), lead = Cal.pos(start), n = Cal.daysIn(y, m)
         let rows = (lead + n + 6) / 7
         let ch = (h - 60 - CGFloat(rows) * 3) / CGFloat(rows)
         return VStack(alignment: .leading, spacing: 3) {
             Text("\(monthNames[m - 1]) \(String(y))").font(.title3.bold()).foregroundColor(blue).frame(height: 28)
-            HStack(spacing: 3) { ForEach(wdNames, id: \.self) { w in Text(w).font(.caption.weight(.semibold)).foregroundColor(.secondary).frame(maxWidth: .infinity) } }.frame(height: 18)
+            HStack(spacing: 3) { ForEach(Cal.sun == 1 ? [wdNames[6]] + wdNames.prefix(6) : wdNames, id: \.self) { w in Text(w).font(.caption.weight(.semibold)).foregroundColor(.secondary).frame(maxWidth: .infinity) } }.frame(height: 18)
             ForEach(0..<rows, id: \.self) { r in
                 HStack(spacing: 3) {
                     ForEach(0..<7, id: \.self) { c in
                         let k = r * 7 + c - lead
-                        if k >= 0 && k < n { cell(start + k, k + 1, c > 4, ch) } else { Color.clear.frame(maxWidth: .infinity).frame(height: ch) }
+                        if k >= 0 && k < n { cell(start + k, k + 1, Cal.wd(start + k) > 4, ch) } else { Color.clear.frame(maxWidth: .infinity).frame(height: ch) }
                     }
                 }
             }
@@ -392,14 +398,14 @@ struct PlanBody: View {
 
     // MARK: týždeň – riadky ako v kalendári na Macu: deň, dátum, farebný pás výroby s tímom, logom, názvom a kódom
     private static let rowH: CGFloat = 36, headH: CGFloat = 32
-    private func weekH(_ i: Int) -> CGFloat { Self.headH + (7 + CGFloat(plan.extra[i] ?? 0)) * Self.rowH }
+    private func weekH(_ i: Int) -> CGFloat { Self.headH + (7 + CGFloat(plan.extraW[Cal.sun][i] ?? 0)) * Self.rowH }
 
     private func week(_ i: Int) -> some View {
         let mon = first(i, 1), a = Cal.ymd(mon), b = Cal.ymd(mon + 6)
         return VStack(spacing: 0) {
             Text(verbatim: "\(a.d). \(a.m). – \(b.d). \(b.m). \(b.y)").font(.subheadline.bold()).foregroundColor(.white)
                 .frame(maxWidth: .infinity).frame(height: Self.headH).background(blue)
-            ForEach(0..<7, id: \.self) { k in weekRow(mon + k, k) }
+            ForEach(0..<7, id: \.self) { k in weekRow(mon + k, Cal.wd(mon + k)) }
         }
         .background(PlanLook.row)
         .clipShape(RoundedRectangle(cornerRadius: 12))
@@ -483,7 +489,7 @@ struct PlanBody: View {
     }
 
     private func mini(_ y: Int, _ m: Int, _ h: CGFloat) -> some View {
-        let start = Cal.num(y, m, 1), lead = Cal.wd(start), n = Cal.daysIn(y, m), ch = max(7, (h - 34) / 6 - 1)
+        let start = Cal.num(y, m, 1), lead = Cal.pos(start), n = Cal.daysIn(y, m), ch = max(7, (h - 34) / 6 - 1)
         return Button { anchor = start; mode = 0 } label: {
             VStack(alignment: .leading, spacing: 1) {
                 Text(monthNames[m - 1]).font(.caption.bold()).lineLimit(1).frame(height: 16)
@@ -491,7 +497,7 @@ struct PlanBody: View {
                     HStack(spacing: 1) {
                         ForEach(0..<7, id: \.self) { c in
                             let k = r * 7 + c - lead
-                            if k >= 0 && k < n { dot(start + k, k + 1, c > 4, ch) } else { Color.clear.frame(maxWidth: .infinity).frame(height: ch) }
+                            if k >= 0 && k < n { dot(start + k, k + 1, Cal.wd(start + k) > 4, ch) } else { Color.clear.frame(maxWidth: .infinity).frame(height: ch) }
                         }
                     }
                 }

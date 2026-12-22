@@ -3,19 +3,20 @@ import UIKit
 
 // Export kalendára z iPhonu: PDF A4 na šírku (celý rok na jednej strane) a Excel. Rozloženie počíta web/plan.js (`RDPlan.grid`) – rovnaké ako na Macu.
 private struct GEnt: Decodable { let prod, team, name, code, color, fg: String }
-private struct GDay: Decodable { let wd, date, bg, mark, mk, tag, ov: String; let red: Bool; let ents: [GEnt] }
+private struct GStd: Decodable { let w, wb, d, db, rb: String; let bold: Bool }
+private struct GDay: Decodable { let std: GStd; let wd, date, bg, mark, mk, tag, ov: String; let red: Bool; let ents: [GEnt] }
 private struct GMonth: Decodable { let title: String; let days: [GDay] }
-private struct GData: Decodable { let title: String; let pages: [[GMonth]]; let legend: [[String]] }
+private struct GData: Decodable { let title: String; let pages: [[GMonth]]; let legend, stdLegend: [[String]] }
 
 enum PlanExport {
     /// PDF; `logos` = výroba → logá jej knižníc
-    static func pdf(_ text: String, logos: (String) -> [UIImage]) -> Data? {
-        guard let j = RDJS.shared.call("rdPlanGrid", [text]), let g = try? JSONDecoder().decode(GData.self, from: Data(j.utf8)), !g.pages.isEmpty else { return nil }
+    static func pdf(_ text: String, standard: Bool, logos: (String) -> [UIImage]) -> Data? {
+        guard let j = RDJS.shared.call("rdPlanGrid", [text, UserDefaults.standard.integer(forKey: "planYear")]), let g = try? JSONDecoder().decode(GData.self, from: Data(j.utf8)), !g.pages.isEmpty else { return nil }
         let page = CGRect(x: 0, y: 0, width: 841.89, height: 595.28)
         return UIGraphicsPDFRenderer(bounds: page).pdfData { c in
             for ms in g.pages {
                 c.beginPage()
-                draw(g, ms, page, logos)
+                if standard { drawStd(g, ms, page) } else { draw(g, ms, page, logos) }
             }
         }
     }
@@ -92,7 +93,57 @@ enum PlanExport {
         }
     }
 
-    static func xlsx(_ text: String) -> Data? { RDJS.shared.call("rdPlanXlsx", [text]).flatMap { Data(base64Encoded: $0) } }
+    /// Štandard: čierna mriežka ako excelovský harmonogram (rovnaké miery ako `htmlStd` v plan.js).
+    private static func drawStd(_ g: GData, _ ms: [GMonth], _ page: CGRect) {
+        let mm: CGFloat = 72 / 25.4, bands = ms.count > 6 ? 2 : 1, per = bands == 2 ? (ms.count + 1) / 2 : max(ms.count, 1)
+        let rh = min(5.4, 184 / (CGFloat(bands) * 32.2 + CGFloat(bands - 1))) * mm, fs = min(7.5, rh / mm * 1.83)
+        let f = UIFont.systemFont(ofSize: fs * 0.94), fb = UIFont.boldSystemFont(ofSize: fs * 0.94)
+        let x0 = 6 * mm, y0 = 6 * mm, w = page.width - 12 * mm, cw = w / CGFloat(per), th = 5.4 * mm
+        let gridH = CGFloat(bands) * rh * 32.2 + CGFloat(bands - 1) * rh
+        func fill(_ c: UIColor, _ r: CGRect) { c.setFill(); UIRectFill(r) }
+        func ink(_ c: UIColor?) -> UIColor { var r: CGFloat = 0, gr: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0; (c ?? .white).getRed(&r, green: &gr, blue: &b, alpha: &a); return 0.299 * r + 0.587 * gr + 0.114 * b < 0.55 ? .white : .black }
+        fill(.black, CGRect(x: x0 - 1.4, y: y0 - 1.4, width: w + 2.8, height: th + gridH + 2.8))
+        fill(color("#BFBFBF")!, CGRect(x: x0, y: y0, width: w, height: th - 1))
+        text(g.title, CGRect(x: x0, y: y0, width: w, height: th - 1), .boldSystemFont(ofSize: 11), .black, .center)
+        for (i, m) in ms.enumerated() {
+            let last = i % per == per - 1, x = x0 + CGFloat(i % per) * cw, mw = cw - (last ? 0 : 1)
+            var y = y0 + th + CGFloat(i / per) * rh * 33.2
+            fill(color("#D9D9D9")!, CGRect(x: x, y: y, width: mw, height: rh * 1.2 - 0.5))
+            text(m.title, CGRect(x: x, y: y, width: mw, height: rh * 1.2), .boldSystemFont(ofSize: fs + 0.8), .black, .center)
+            y += rh * 1.2
+            for d in m.days {
+                let s = d.std, h = rh - 0.5, c1 = mw * 0.144, c2 = mw * 0.164, c3 = mw * 0.112
+                func cell(_ cx: CGFloat, _ width: CGFloat, _ c: UIColor?, _ str: String, _ font: UIFont, _ al: NSTextAlignment) {
+                    fill(c ?? .white, CGRect(x: cx, y: y, width: width, height: h))
+                    // dlhší text = menšie písmo, až potom „…“
+                    let tw = (str as NSString).size(withAttributes: [.font: font]).width + 1, av = width - 2.4
+                    text(str, CGRect(x: cx + 1.2, y: y, width: av, height: h), font.withSize(font.pointSize * max(0.66, min(1, av / max(tw, 1)))), ink(c), al)
+                }
+                cell(x, c1 - 0.5, color(s.wb), s.w, s.bold ? fb : f, .left)
+                cell(x + c1, c2 - 0.5, color(s.db), s.d, f, .right)
+                let rest = d.ents.first.flatMap { color($0.color) } ?? color(s.rb)
+                var teams: [String] = []; for e in d.ents where !e.team.isEmpty && !teams.contains(e.team) { teams.append(e.team) }
+                cell(x + c1 + c2, c3 - 0.5, rest, teams.joined(separator: ", "), f, .center)
+                let nx = x + c1 + c2 + c3, nw = mw - c1 - c2 - c3
+                if d.ents.isEmpty { cell(nx, nw, rest, "", f, .left) }
+                let ew = nw / CGFloat(max(d.ents.count, 1))
+                for (k, e) in d.ents.enumerated() {
+                    let ex = nx + CGFloat(k) * ew, c = color(e.color), ww = ew - (k < d.ents.count - 1 ? 0.5 : 0)
+                    let kw = min(ceil((e.code as NSString).size(withAttributes: [.font: f]).width) + 3.4, ww * 0.6)
+                    cell(ex, ww - kw, c, e.name, f, .left); cell(ex + ww - kw, kw, c, e.code, f, .right)
+                }
+                y += rh
+            }
+        }
+        let step = w / CGFloat(max(g.stdLegend.count, 5)), ly = y0 + th + gridH + 2.4 * mm
+        for (i, l) in g.stdLegend.enumerated() where l.count == 2 {
+            let lx = x0 + CGFloat(i) * step, bw = min(8 * mm, step * 0.3)
+            fill(color(l[0]) ?? .lightGray, CGRect(x: lx, y: ly, width: bw, height: 2.6 * mm))
+            text(l[1], CGRect(x: lx + bw + 3, y: ly, width: step - bw - 5, height: 2.6 * mm), .systemFont(ofSize: 6.5), .black)
+        }
+    }
+
+    static func xlsx(_ text: String, standard: Bool) -> Data? { RDJS.shared.call("rdPlanXlsx", [text, standard ? "standard" : "modern", UserDefaults.standard.integer(forKey: "planYear")]).flatMap { Data(base64Encoded: $0) } }
 
     /// Dočasný súbor na zdieľanie (HARMONOGRAM <názov> <RRRRMMDD>).
     static func file(_ d: Data, _ title: String, _ ext: String) -> URL? {
@@ -108,6 +159,7 @@ struct PlanExportView: View {
     let dav: Dav
     let doc: DocInfo
     @Environment(\.dismiss) private var dismiss
+    @AppStorage("planDesign") private var design = "modern"
     @State private var pdf: Data?
     @State private var pdfURL: URL?
     @State private var xlsURL: URL?
@@ -116,6 +168,8 @@ struct PlanExportView: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 12) {
+                Picker("Dizajn", selection: $design) { Text("Štandard").tag("standard"); Text("Moderný").tag("modern") }
+                    .pickerStyle(.segmented).padding(.horizontal, 14).padding(.top, 8)
                 if let d = pdf { PDFKitView(data: d) } else if !err.isEmpty { Spacer(); Text(err).foregroundColor(.red).padding(); Spacer() } else { Spacer(); ProgressView("Pripravujem…"); Spacer() }
                 HStack(spacing: 10) {
                     if let u = pdfURL { ShareLink(item: u) { Label("PDF", systemImage: "doc.richtext").frame(maxWidth: .infinity) } }
@@ -128,11 +182,11 @@ struct PlanExportView: View {
             .navigationTitle("Export kalendára").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Hotovo") { dismiss() } } }
         }
-        .task { await make() }
+        .task(id: design) { await make() }
     }
 
     private func make() async {
-        guard pdf == nil, let f = doc.file else { return }
+        guard let f = doc.file else { return }
         var raw = dav.cached(f.path)
         if raw == nil { raw = try? await dav.get(f.path) }
         guard let data = raw, let text = String(data: data, encoding: .utf8), let plan = parsePlan(data) else { err = "Kalendár sa nepodarilo načítať."; return }
@@ -143,10 +197,10 @@ struct PlanExportView: View {
             let l = plan.byId[id]?.libs ?? []
             return l.count > 3 ? [] : (l.isEmpty ? [lib] : l).compactMap { by[$0] }
         }
-        guard let d = PlanExport.pdf(text, logos: logos) else { err = "PDF sa nepodarilo vytvoriť. " + RDJS.shared.lastError; return }
+        guard let d = PlanExport.pdf(text, standard: design == "standard", logos: logos) else { err = "PDF sa nepodarilo vytvoriť. " + RDJS.shared.lastError; return }
         pdf = d
         pdfURL = PlanExport.file(d, doc.title, "pdf")
-        if let x = PlanExport.xlsx(text) { xlsURL = PlanExport.file(x, doc.title, "xlsx") }
+        if let x = PlanExport.xlsx(text, standard: design == "standard") { xlsURL = PlanExport.file(x, doc.title, "xlsx") }
     }
 }
 
