@@ -75,7 +75,7 @@ struct PlanTab: View {
         let cur = plans.first { $0.id == pick } ?? plans.max { ($0.modified ?? .distantPast) < ($1.modified ?? .distantPast) }
         NavigationStack {
             Group {
-                if let d = cur { PlanView(dav: lib.dav, doc: d).id(d.id + (d.file?.etag ?? "")) }
+                if let d = cur { PlanView(dav: lib.dav, doc: d).id(d.id) }
                 else { ScrollView { VStack(spacing: 14) { LibBanner(lib: lib); Empty(text: "V tejto knižnici nie je kalendár.") }.padding(14) }.refreshable { await lib.reload() } }
             }
             .glassScreen()

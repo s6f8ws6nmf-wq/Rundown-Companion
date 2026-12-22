@@ -64,5 +64,6 @@ jobs:
       - name: Print
         if: always()
         run: |
+          node -e "const fs=require('fs'),p=JSON.parse(fs.readFileSync(process.argv[1],'utf8')).plan;console.log('SHOTS súbor v cloude:',p.prods.map(q=>q.name).join(', '),'|',p.cache.e.map(e=>e.join(' ')).join(', '))" "$RUNNER_TEMP/dav/RUNDOWN APPS/01 LIBRARY/UKÁŽKA/Kalendár/Kalendár.rundown"
           cd /tmp/shots
           for f in *.png; do sips -Z 1100 -s format jpeg -s formatOptions 60 "$f" --out s.jpg > /dev/null; echo "@@SHOT ios${{ matrix.ios }}-${f%.png}"; base64 -i s.jpg | fold -w 4000; echo "@@END"; done

@@ -46,7 +46,7 @@ final class Dav {
         return URL(string: s)
     }
 
-    private func request(_ path: String, method: String, depth: String? = nil, ifNot: String = "", body: Data? = nil) async throws -> (Data, HTTPURLResponse?) {
+    private func request(_ path: String, method: String, depth: String? = nil, ifNot: String = "", range: String = "", body: Data? = nil) async throws -> (Data, HTTPURLResponse?) {
         guard let u = url(path) else { throw DavError.badURL }
         var r = URLRequest(url: u)
         r.httpMethod = method
@@ -55,6 +55,7 @@ final class Dav {
         r.setValue(auth, forHTTPHeaderField: "Authorization")
         if let d = depth { r.setValue(d, forHTTPHeaderField: "Depth") }
         if !ifNot.isEmpty { r.setValue(ifNot, forHTTPHeaderField: "If-None-Match") }
+        if !range.isEmpty { r.setValue(range, forHTTPHeaderField: "Range") }
         if method == "PROPFIND" {
             r.setValue("application/xml", forHTTPHeaderField: "Content-Type")
             r.httpBody = Data("<?xml version=\"1.0\"?><d:propfind xmlns:d=\"DAV:\"><d:prop><d:resourcetype/><d:getlastmodified/><d:getetag/></d:prop></d:propfind>".utf8)
@@ -123,6 +124,8 @@ final class Dav {
         if hasCurrent(f), let c = cached(f.path) { return c }
         return try await get(f.path)
     }
+    /// Začiatok súboru (4 kB) – na zistenie druhu dokumentu bez stiahnutia celého.
+    func head(_ path: String) async throws -> String { String(decoding: try await request(path, method: "GET", range: "bytes=0-4095").0.prefix(4096), as: UTF8.self) }
     /// Zápis súboru (WebDAV PUT) – prepíše existujúci.
     func put(_ path: String, _ data: Data) async throws {
         let (_, h) = try await request(path, method: "PUT", body: data)

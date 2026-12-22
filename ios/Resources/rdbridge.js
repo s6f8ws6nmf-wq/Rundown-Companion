@@ -75,3 +75,45 @@ function rdPlanXlsx(text, design, year) {
   for (var i = 0; i < u.length; i += 3) { var n = (u[i] << 16) | ((u[i + 1] || 0) << 8) | (u[i + 2] || 0); r.push(A[n >> 18] + A[(n >> 12) & 63] + (i + 1 < u.length ? A[(n >> 6) & 63] : '=') + (i + 2 < u.length ? A[n & 63] : '=')); }
   return r.join('');
 }
+// ---- úpravy kalendára v iPhone (rovnaké pravidlá ako na Macu: RDPlan.moveDays / removeDays) ----
+// op = JSON {op:'move',prod,lbl,date} | {op:'add',id,name,place,code,team,color,note,date,days,lib} | {op:'edit',id,…,date,days,lock} | {op:'del',keys} | {op:'restore',plan}; `force` = aj proti podmienkam
+// vráti {text, soft[]} | {problems[]} | {error}
+// `others` = JSON pole prekrytých kalendárov (celé súbory) – kontrola tímov rovnako ako na Macu
+function rdPlanEdit(text, opText, year, others) {
+  try {
+    var o = JSON.parse(text), op = JSON.parse(opText); if (!o.plan) return JSON.stringify({ error: 'Súbor nie je kalendár.' });
+    RDPlan.setYear(Number(year) || 0);
+    var P = RDPlan.norm(o.plan), soft = [], next = P; RDPlan.useHolidays(P.pubHol);
+    var oth = JSON.parse(others || '[]').filter(function (x) { return x && x.plan; }).map(function (x) { return { name: x.title || 'Kalendár', plan: RDPlan.norm(x.plan) }; });
+    var mv = function (pl, keys, key, date) { var r = RDPlan.moveDays(pl, keys, key, date, oth); if (!r.plan) throw new Error(r.problems[0]); if (!r.ok && !op.force) return r; soft = r.soft || []; return { plan: r.plan }; };
+    var of = function (id) { return next.prods.filter(function (x) { return x.id === id; })[0]; };
+    var set = function (q) { ['name', 'place', 'code', 'team', 'color', 'note'].forEach(function (k) { if (typeof op[k] === 'string' && (k !== 'color' || op[k])) q[k] = op[k]; }); };
+    if (op.op === 'move') { var r = mv(P, [], op.prod + '|' + op.lbl, op.date); if (r.problems) return JSON.stringify({ problems: r.problems }); next = r.plan; }
+    else if (op.op === 'add') {
+      if (of(op.id)) return JSON.stringify({ text: text, soft: [] });
+      var sl = []; for (var i = 1; i <= Math.max(1, op.days || 1); i++) sl.push('D' + i);
+      var q = { id: op.id, lib: op.lib || '', start: op.date, slots: sl, color: RDPlan.PALETTE[P.prods.length % RDPlan.PALETTE.length], code: 'R' + ('0' + (P.prods.length + 1)).slice(-2) };
+      set(q); q = RDPlan.norm({ prods: [q] }).prods[0]; next.prods.push(q);
+      var f0 = RDPlan.expand(next).entries.filter(function (x) { return x.prod === q.id; })[0]; if (f0 && f0.date !== op.date) { q.wk = false; q.hol = false; }      // zvolený víkend / sviatok platí
+      if (!op.force) { var had = {}; RDPlan.warnings(RDPlan.norm(o.plan), oth).forEach(function (w) { had[w.key] = 1; }); var bad = RDPlan.warnings(next, oth).filter(function (w) { return !w.off && !had[w.key] && (w.kind === 'obmedzenie' || w.kind === 'tím'); }); if (bad.length) return JSON.stringify({ problems: bad.slice(0, 4).map(function (w) { return w.text; }) }); }
+    }
+    else if (op.op === 'edit') {
+      var e = of(op.id); if (!e) return JSON.stringify({ error: 'Výroba už v kalendári nie je.' });
+      set(e);
+      if (typeof op.lock === 'boolean' && op.lock !== e.lock) {
+        if (!op.lock) { e.manual = {}; RDPlan.expand(next).entries.forEach(function (x) { if (x.prod === e.id && !x.extra) e.manual[x.lbl] = x.date; }); }
+        e.lock = op.lock;
+      }
+      var cur = RDPlan.slotsOf(e).length;
+      if (op.days && op.days !== cur) RDPlan.setDayCount(e, (e.slots && e.slots.length ? e.slots.length : e.days) + op.days - cur);
+      var mine = RDPlan.expand(next).entries.filter(function (x) { return x.prod === e.id && !x.extra; });
+      if (!mine.length) e.start = op.date || e.start;
+      else if (op.date && op.date !== mine[0].date) { var r2 = mv(next, mine.map(function (x) { return x.prod + '|' + x.lbl; }), e.id + '|' + mine[0].lbl, op.date); if (r2.problems) return JSON.stringify({ problems: r2.problems }); next = r2.plan; }
+    }
+    else if (op.op === 'del') next = RDPlan.removeDays(P, op.all ? RDPlan.expand(P).entries.filter(function (x) { return x.prod === op.all; }).map(function (x) { return x.prod + '|' + x.lbl; }) : op.keys || []);
+    else if (op.op === 'restore') next = RDPlan.norm(op.plan);
+    else return JSON.stringify({ error: 'Neznáma úprava.' });
+    next.m = Math.max(Date.now(), (P.m || 0) + 1); RDPlan.bake(next); o.plan = next; o.m = next.m;
+    return JSON.stringify({ text: JSON.stringify(o, null, 1), soft: soft });
+  } catch (x) { return JSON.stringify({ error: String(x && x.message || x) }); }
+}

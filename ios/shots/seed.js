@@ -14,7 +14,12 @@ const P = [['a', 'Penzión Vzor', '#5B5BD6', 0], ['b', 'Reštaurácia Príklad',
 for (const [id, , , s] of P) for (let i = 0; i < 4; i++) e.push([iso(s - 8 + i), id, i ? 'D' + i : 'D0']);
 const f = path.join(L, 'Kalendár'); fs.mkdirSync(f, { recursive: true });
 fs.writeFileSync(path.join(f, 'Kalendár.rundown'), JSON.stringify({ format: 'rundown-companion', version: 1, id: 'k1', kind: 'plan', title: 'Kalendár', show: 'UKÁŽKA',
-  plan: { teams: [{ id: 't', name: 'Tím A' }], disp: { team: true, name: true, code: true }, prods: P.map(([id, name, color], i) => ({ id, name, code: 'R0' + (i + 1), color, team: i ? '' : 't', start: iso(0), days: 4 })), marks: [{ id: 'm', from: iso(16), to: iso(18), text: 'Obmedzenie', color: '#C9D24A' }], cache: { e, hd: { [iso(3)]: 'Sviatok' } } } }));
+  plan: { teams: [{ id: 't', name: 'Tím A' }], disp: { team: true, name: true, code: true }, prods: P.map(([id, name, color, s], i) => ({ id, name, code: 'R0' + (i + 1), color, team: i ? '' : 't', start: iso(s - 8), slots: ['D0', 'D1', 'D2', 'D3'], wk: false })), marks: [{ id: 'm', from: iso(16), to: iso(18), text: 'Obmedzenie', color: '#C9D24A' }], cache: { e, hd: { [iso(3)]: 'Sviatok' } } } }));
 
 const lg = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABwAAAAOCAIAAACzcetTAAAAI0lEQVR4nGN48eIN1RHDqKFwpKSkQTYaNXSoGzp00umgNhQAtuAajqIc8EEAAAAASUVORK5CYII=', 'base64');
 fs.writeFileSync(path.join(L, 'logo.png'), lg);
+
+// druhá knižnica s kalendárom – skúška prekrytia
+const B = path.join(process.argv[2], 'RUNDOWN APPS', '01 LIBRARY', 'VZOR B', 'Kalendár B'); fs.mkdirSync(B, { recursive: true });
+fs.writeFileSync(path.join(B, 'Kalendár B.rundown'), JSON.stringify({ format: 'rundown-companion', version: 1, id: 'k2', kind: 'plan', title: 'Kalendár B', show: 'VZOR B',
+  plan: { teams: [{ id: 'z', name: 'Tím A' }], prods: [{ id: 'x', name: 'Cudzia výroba', code: 'X1', color: '#B4A7D6', team: 'z', start: iso(2), slots: ['D1', 'D2'], wk: false }], cache: { e: [[iso(2), 'x', 'D1'], [iso(3), 'x', 'D2']], hd: {} } } }));

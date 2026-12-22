@@ -28,6 +28,7 @@ final class CalLink: ObservableObject {
     private let set = UserDefaults.standard
     private var watch: NSObjectProtocol?
     private var again: Task<Void, Never>?
+    private var busy: Task<Void, Never>?
 
     @Published var on: Bool { didSet { set.set(on, forKey: "ekOn") } }
     @Published var marks: Bool { didSet { set.set(marks, forKey: "ekMarks") } }
@@ -118,7 +119,15 @@ final class CalLink: ObservableObject {
     private struct Want { let key: String, title: String, place: String, notes: String, from: Int, to: Int }
 
     /// Zosúladí kalendár v iPhone s harmonogramom: doplní nové dni, posunie zmenené, odstráni zrušené.
+    /// Zápisy idú po jednom (rýchle úpravy za sebou by inak udalosti zdvojili).
     func sync(_ plan: PlanData, id: String, name: String) async {
+        let before = busy
+        let t = Task { await before?.value; await write(plan, id: id, name: name) }
+        busy = t
+        await t.value
+    }
+
+    private func write(_ plan: PlanData, id: String, name: String) async {
         guard on, !id.isEmpty else { return }
         guard Self.allowed else { denied = true; return }
         var want: [String: Want] = [:]

@@ -40,6 +40,22 @@ final class Shots: XCTestCase {
         shot("6-kalendar-svetly")
         tap(app.buttons["Týždeň"]); sleep(1); shot("7-tyzden"); tap(app.buttons["Deň"]); sleep(1); shot("7a-den"); tap(app.buttons["Mesiac"]); sleep(1)
         app.swipeLeft(); sleep(1); shot("6b-mesiac-dalsi"); app.swipeRight(); sleep(1); shot("6c-mesiac-spat")
+        // prekrytie, presun prstom, nová výroba
+        func any(_ s: String) -> XCUIElement { app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", s)).firstMatch }
+        func day(_ n: Int) -> String { let f = DateFormatter(); f.dateFormat = "dd.MM."; return f.string(from: Date().addingTimeInterval(Double(n) * 86400)) }
+        tap(app.buttons["Týždeň"]); sleep(1)
+        if tap(app.buttons["Prekryť kalendáre"]) {
+            let s = app.switches.firstMatch
+            if s.waitForExistence(timeout: 15) { s.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap() } else { print("SHOTS chýba iný kalendár") }
+            sleep(2); shot("7f-prekryt"); tap(app.buttons["Hotovo"].firstMatch); sleep(2); shot("7g-prekryte")
+        }
+        let from = any("R02/D3"), to = any(day(2))
+        if from.waitForExistence(timeout: 5), to.waitForExistence(timeout: 5) {
+            from.press(forDuration: 1.2, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.8); sleep(1); shot("7h-po-presune")
+            print("SHOTS presun: \(app.staticTexts.allElementsBoundByIndex.map { $0.label }.filter { $0.contains(" je ") })")
+        } else { print("SHOTS presun sa nedá skúsiť") }
+        if tap(any("Nová výroba")) { sleep(1); type(app.textFields["Názov výroby"].firstMatch, "Skúšobná výroba"); sleep(1); shot("7i-nova-vyroba"); tap(app.buttons["Vytvoriť"].firstMatch); sleep(2); shot("7j-po-pridani") }
+        tap(app.buttons["Mesiac"]); sleep(1)
         if tap(app.buttons["Export kalendára"]) { sleep(6); shot("7b-export"); tap(app.buttons["Štandard"]); sleep(4); shot("7c-export-standard"); tap(app.buttons["Hotovo"]) }
         if tap(app.buttons["Kalendár v iPhone"].firstMatch) {
             sleep(1)

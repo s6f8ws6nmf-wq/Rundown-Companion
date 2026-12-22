@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Preprodukcia – harmonogram výroby (iba čítanie). Dni sú vopred vypočítané v appke (plan.cache), inak sa dopočítajú zjednodušene.
+/// Preprodukcia – harmonogram výroby (úpravy: PlanEdit.swift). Dni sú vopred vypočítané v appke (plan.cache), inak sa dopočítajú zjednodušene.
 struct PlanProd: Identifiable {
     let id: String
     let name: String
@@ -17,6 +17,7 @@ struct PlanProd: Identifiable {
     let manual: [String: String]
     var note = ""
     var libs: [String] = []
+    var over = ""             // prekrytý kalendár, z ktorého výroba je (iba na čítanie)
 }
 
 struct PlanEntry: Identifiable {
@@ -47,6 +48,15 @@ struct PlanData {
     var stamp = 0                              // odtlačok obsahu – zmena = zosúladiť kalendár v iPhone
     var byDate: [String: [PlanEntry]] = [:]    // rýchly prístup podľa dňa
     var byId: [String: PlanProd] = [:]
+
+    /// Prepočíta rýchly prístup po zmene `entries` / `prods`.
+    mutating func index() {
+        entries.sort { $0.date < $1.date }
+        byDate = Dictionary(grouping: entries) { $0.date }
+        extraW = [[:], [:]]
+        for (k, v) in byDate where v.count > 1 { if let n = Cal.parse(k) { for s in 0...1 { extraW[s][Cal.week(n, s), default: 0] += v.count - 1 } } }
+        byId = Dictionary(prods.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+    }
 }
 
 private func intOf(_ v: Any?) -> Int {
@@ -81,11 +91,8 @@ func parsePlan(_ data: Data) -> PlanData? {
     } else {
         out.entries = fallbackEntries(out.prods)
     }
-    out.entries.sort { $0.date < $1.date }
-    out.byDate = Dictionary(grouping: out.entries) { $0.date }
     for (k, v) in (p["disp"] as? [String: Any]) ?? [:] { if let b = v as? Bool { out.show[k] = b } }
-    for (k, v) in out.byDate where v.count > 1 { if let n = Cal.parse(k) { for s in 0...1 { out.extraW[s][Cal.week(n, s), default: 0] += v.count - 1 } } }
-    out.byId = Dictionary(out.prods.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+    out.index()
     return out
 }
 
@@ -161,17 +168,6 @@ enum Cal {
 let wdNames = ["po", "ut", "st", "št", "pi", "so", "ne"]
 let wdLong = ["pondelok", "utorok", "streda", "štvrtok", "piatok", "sobota", "nedeľa"]
 
-struct PlanView: View {
-    let dav: Dav
-    let doc: DocInfo
-    var body: some View {
-        Loading(cached: { doc.file.flatMap { dav.cached($0.path) }.flatMap { parsePlan($0) } }, load: { () async throws -> PlanData in
-            guard let f = doc.file, let p = parsePlan(try await dav.get(f.path)) else { throw DavError.parse }
-            return p
-        }) { p in PlanBody(plan: p, dav: dav, lib: doc.folder.path.split(separator: "/").dropLast().last.map(String.init) ?? "", id: p.docId.isEmpty ? doc.id : p.docId, name: doc.title) }
-    }
-}
-
 private struct OffKey: PreferenceKey {
     static var defaultValue: CGFloat = 0
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
@@ -236,6 +232,7 @@ private struct WeekScroll<W: View>: View {
     let range: ClosedRange<Int>
     @Binding var index: Int
     let height: (Int) -> CGFloat
+    let hover: Int?                                 // deň pod prstom pri presúvaní
     @ViewBuilder let page: (Int) -> W
     @State private var shown: Int?
     @State private var ready = false
@@ -266,8 +263,15 @@ private struct WeekScroll<W: View>: View {
                 }
             }
             .onChange(of: index) { i in if i != shown { shown = i; p.scrollTo(i, anchor: .top) } }
+            .onChange(of: hover) { n in edge(p, n) }
         }
     }
+}
+
+/// Pri presúvaní výroby sa kalendár pri okraji posúva sám: dni okolo cieľa musia byť vidieť.
+@MainActor private func edge(_ p: ScrollViewProxy, _ n: Int?) {
+    guard let n = n else { return }
+    withAnimation(.linear(duration: 0.25)) { p.scrollTo("d\(n + 4)"); p.scrollTo("d\(n - 2)") }
 }
 
 /// Mesiace vedľa seba (potiahnutie doľava / doprava), v mesiaci karty týždňov pod sebou. Obsah majú iba susedné strany.
@@ -275,6 +279,7 @@ private struct MonthPager<W: View>: View {
     let range: ClosedRange<Int>
     @Binding var index: Int
     let anchor: Int                                 // zvolený deň – jeho týždeň sa posunie na vrch
+    let hover: Int?
     let weeks: (Int) -> [Int]
     @ViewBuilder let card: (Int, Int) -> W          // týždeň, mesiac
 
@@ -296,6 +301,7 @@ private struct MonthPager<W: View>: View {
             }
             .onAppear { if i == index { DispatchQueue.main.async { go(p, i, false) } } }
             .onChange(of: anchor) { _ in if i == index { go(p, i, true) } }
+            .onChange(of: hover) { n in if i == index { edge(p, n) } }
         }
     }
 
@@ -307,8 +313,9 @@ private struct MonthPager<W: View>: View {
 }
 
 struct PlanBody: View {
-    let plan: PlanData
-    var dav: Dav? = nil
+    let plan: PlanData                          // vrátane prekrytých kalendárov
+    let own: PlanData                           // iba tento kalendár
+    @ObservedObject var store: PlanStore
     var lib = ""                                // knižnica kalendára (výroby bez vlastnej knižnice)
     var id = ""
     var name = ""
@@ -316,7 +323,15 @@ struct PlanBody: View {
     @State private var logos: [String: UIImage] = [:]
     @State private var mode = UserDefaults.standard.integer(forKey: "planView")      // predvolené z Nastavení; 0 mesiac, 1 týždeň, 2 rok, 3 výroby, 4 deň
     @State private var anchor = Cal.today       // deň, ktorý určuje zobrazený mesiac / týždeň / rok
-    @State private var picked: String? = nil
+    @State private var panel: Panel? = nil
+    @State private var hover: Int? = nil        // deň, nad ktorým sa drží presúvaná výroba
+    @State private var turn: Task<Void, Never>? = nil
+    @State private var ask: Ask? = nil
+    private enum Panel: Identifiable {
+        case day(String), form(PlanProd?, Int), over
+        var id: String { switch self { case .day(let d): return d; case .form(let q, let n): return "f\(q?.id ?? "")\(n)"; case .over: return "over" } }
+    }
+    private struct Ask { let op: [String: Any], problems: [String], done: String }
     @AppStorage("weekStart") private var weekStart = "mon"      // prekreslí kalendár po zmene nastavenia
     @AppStorage("planView") private var planView = 0
     @AppStorage("planMonth") private var planMonth = "cards"      // cards = Mesiac (karty týždňov), grid = Mesiac kompaktný (mriežka)
@@ -358,22 +373,27 @@ struct PlanBody: View {
             .padding(.horizontal, 14).padding(.top, 8)
             if mode == 3 { prods } else {
                 HStack(spacing: 6) {
-                    Button { step(-1) } label: { Image(systemName: cards ? "chevron.left" : "chevron.up").frame(width: 38, height: 32).contentShape(Rectangle()) }
-                    Button { step(1) } label: { Image(systemName: cards ? "chevron.right" : "chevron.down").frame(width: 38, height: 32).contentShape(Rectangle()) }
+                    turner(-1, cards ? "chevron.left" : "chevron.up")
+                    turner(1, cards ? "chevron.right" : "chevron.down")
                     Text(title).font(.headline).lineLimit(1).minimumScaleFactor(0.7)
                     Spacer(minLength: 4)
+                    Button { panel = .over } label: { Image(systemName: "square.stack.3d.up" + (plan.prods.count > own.prods.count ? ".fill" : "")).frame(width: 34, height: 32).contentShape(Rectangle()) }.accessibilityLabel("Prekryť kalendáre")
+                    Image(systemName: "plus.circle.fill").font(.title3).foregroundColor(blue).frame(width: 36, height: 32).contentShape(Rectangle())      // ťuknutie = nová výroba, podržanie a presun = nová výroba na daný deň
+                        .onTapGesture { panel = .form(nil, mode == 4 ? anchor : Cal.today) }
+                        .draggable("rdplan-new") { Text("Nová výroba").font(.footnote.bold()).padding(8).background(blue).foregroundColor(.white) }
+                        .accessibilityLabel("Nová výroba").accessibilityAddTraits(.isButton)
                     Button("Dnes") { anchor = Cal.today }.font(.subheadline.weight(.semibold))
                 }
                 .tint(blue)
                 .padding(.horizontal, 10).padding(.vertical, 4)
                 Divider()
                 switch mode {
-                case 1: WeekScroll(range: range(1), index: index(1), height: weekH) { i in week(i) }
+                case 1: WeekScroll(range: range(1), index: index(1), height: weekH, hover: hover) { i in week(i) }
                 case 4: PagedScroll(range: range(4), index: index(4)) { i, _ in day(i) }
                 case 2: PagedScroll(range: range(2), index: index(2)) { i, h in year(i, h) }
                 default:
                     if cards {
-                        MonthPager(range: range(0), index: index(0), anchor: anchor, weeks: weeks) { w, m in week(w, only: m) }
+                        MonthPager(range: range(0), index: index(0), anchor: anchor, hover: hover, weeks: weeks) { w, m in week(w, only: m) }
                     } else {
                         PagedScroll(range: range(0), index: index(0)) { i, h in month(i / 12, i % 12 + 1, h) }
                             .simultaneousGesture(DragGesture(minimumDistance: 30).onEnded { g in      // aj v mriežke: do strán = iný mesiac
@@ -383,17 +403,76 @@ struct PlanBody: View {
                 }
             }
         }
-        .task { await loadLogos() }
-        .task(id: "\(plan.stamp)|\(link.on)|\(link.marks)") { await link.sync(plan, id: id, name: lib.isEmpty || lib == name ? name : lib + " – " + name) }
-        .sheet(isPresented: Binding(get: { picked != nil }, set: { if !$0 { picked = nil } })) {
+        .task(id: plan.stamp) { await loadLogos() }
+        .task(id: "\(own.stamp)|\(link.on)|\(link.marks)") { await link.sync(own, id: id, name: lib.isEmpty || lib == name ? name : lib + " – " + name) }
+        .overlay(alignment: .bottom) {
+            if !store.toast.isEmpty {
+                HStack(spacing: 12) {
+                    Text(store.toast).font(.footnote.weight(.semibold)).multilineTextAlignment(.leading)
+                    if store.canUndo { Button("Vrátiť") { store.undo() }.font(.footnote.bold()).tint(blue) }
+                }
+                .padding(.horizontal, 16).padding(.vertical, 11).glass(Capsule()).padding(.horizontal, 20).padding(.bottom, 12)
+            }
+        }
+        .alert("Presun porušuje podmienky", isPresented: Binding(get: { ask != nil }, set: { if !$0 { ask = nil } })) {
+            Button("Presunúť aj tak", role: .destructive) { if let a = ask { store.run(a.op, done: a.done, force: true) } }
+            Button("Zrušiť", role: .cancel) {}
+        } message: { Text(ask?.problems.joined(separator: "\n") ?? "") }
+        .sheet(item: $panel) { x in
             NavigationStack {
-                GlassList { if let d = picked { dayRow(d) } }
-                    .navigationTitle(picked.map { prettyDate($0) } ?? "")
-                    .navigationBarTitleDisplayMode(.inline)
-                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Hotovo") { picked = nil } } }
+                switch x {
+                case .form(let q, let n): PlanProdForm(store: store, own: own, prod: q, day: n, lib: lib)
+                case .over: PlanOverView(dav: store.dav, current: store.path) { Task { await store.loadOvers() } }
+                case .day(let d):
+                    GlassList { dayRow(d) }
+                        .navigationTitle(prettyDate(d))
+                        .navigationBarTitleDisplayMode(.inline)
+                        .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Hotovo") { panel = nil } } }
+                }
             }
             .presentationDetents([.medium, .large])
         }
+    }
+
+    /// Šípka v lište; keď sa nad ňou drží presúvaná výroba, listuje ďalej.
+    private func turner(_ d: Int, _ icon: String) -> some View {
+        Button { step(d) } label: { Image(systemName: icon).frame(width: 38, height: 32).contentShape(Rectangle()) }
+            .dropDestination(for: String.self) { _, _ in false } isTargeted: { t in
+                turn?.cancel(); turn = nil
+                if t { turn = Task { @MainActor in while !Task.isCancelled { step(d); try? await Task.sleep(nanoseconds: 900_000_000) } } }
+            }
+    }
+
+    // MARK: presúvanie (podržať výrobu a preniesť na iný deň)
+    private func movable(_ e: PlanEntry) -> Bool { !e.lbl.hasPrefix("+") && plan.byId[e.prod]?.over.isEmpty == true }
+
+    @ViewBuilder private func grab<V: View>(_ e: PlanEntry, _ q: PlanProd, _ v: V) -> some View {
+        if movable(e) {
+            v.draggable("rdplan|\(e.prod)|\(e.lbl)") {
+                Text(q.name + "  " + label(e, q)).font(.footnote.bold()).lineLimit(1).padding(.horizontal, 12).padding(.vertical, 8).background(Color(hex: q.color)).foregroundColor(Color.textOn(q.color))
+            }
+        } else { v }
+    }
+
+    private func spot<V: View>(_ n: Int, _ v: V) -> some View {
+        v.overlay(RoundedRectangle(cornerRadius: 7).stroke(blue, lineWidth: hover == n ? 3 : 0).allowsHitTesting(false))
+            .contentShape(Rectangle())
+            .onTapGesture { panel = .day(Cal.iso(n)) }
+            .accessibilityAddTraits(.isButton)
+            .dropDestination(for: String.self) { items, _ in drop(items.first ?? "", n) } isTargeted: { t in
+                if t { hover = n } else if hover == n { hover = nil }
+            }
+    }
+
+    private func drop(_ s: String, _ n: Int) -> Bool {
+        hover = nil
+        if s == "rdplan-new" { panel = .form(nil, n); return true }
+        let p = s.split(separator: "|", maxSplits: 2).map(String.init), iso = Cal.iso(n)
+        guard p.count == 3, p[0] == "rdplan", let q = own.byId[p[1]], let e = own.entries.first(where: { $0.prod == p[1] && $0.lbl == p[2] }), e.date != iso else { return false }
+        let op: [String: Any] = ["op": "move", "prod": q.id, "lbl": e.lbl, "date": iso], done = "\(q.name) – \(e.lbl) je \(prettyDate(iso))."
+        let bad = store.run(op, done: done)
+        if !bad.isEmpty { ask = Ask(op: op, problems: bad, done: done) }
+        return true
     }
 
     private var title: String {
@@ -432,16 +511,15 @@ struct PlanBody: View {
         let my = link.mine[iso] ?? []
         let room = max(1, Int((h - 24 - (hol.isEmpty ? 0 : 13)) / 15))
         let shown = Array(es.prefix(es.count > room ? max(room - 1, 1) : room))
-        return Button { picked = iso } label: {
-            VStack(spacing: 2) {
+        return spot(n, VStack(spacing: 2) {
                 Text("\(d)").font(Font.caption.weight(now || !hol.isEmpty ? .bold : .regular))
                     .foregroundColor(now ? .white : (!hol.isEmpty ? red : (weekend ? .secondary : .primary)))
                     .frame(width: 20, height: 18).background(Capsule().fill(now ? blue : .clear))
                 ForEach(shown) { e in
                     if let q = plan.byId[e.prod] {
-                        Text(label(e, q)).font(Font.system(size: 9, weight: .bold)).lineLimit(1).minimumScaleFactor(0.5)
+                        grab(e, q, Text(label(e, q)).font(Font.system(size: 9, weight: .bold)).lineLimit(1).minimumScaleFactor(0.5)
                             .frame(maxWidth: .infinity).frame(height: 13)
-                            .background(Color(hex: q.color)).foregroundColor(Color.textOn(q.color)).cornerRadius(3)
+                            .background(Color(hex: q.color)).foregroundColor(Color.textOn(q.color)).cornerRadius(3).opacity(q.over.isEmpty ? 1 : 0.5))
                     }
                 }
                 if es.count > shown.count { Text("+\(es.count - shown.count)").font(Font.system(size: 9, weight: .bold)).foregroundColor(.secondary) }
@@ -453,10 +531,7 @@ struct PlanBody: View {
             }
             .padding(2).frame(maxWidth: .infinity).frame(height: h)
             .background(!hol.isEmpty ? red.opacity(0.14) : (weekend ? GlassLook.paneLow : GlassLook.pane)).cornerRadius(8)
-            .overlay(RoundedRectangle(cornerRadius: 8).stroke(now ? LinearGradient(colors: [blue, blue], startPoint: .top, endPoint: .bottom) : GlassLook.edge, lineWidth: now ? 1.5 : 0.5))
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
+            .overlay(RoundedRectangle(cornerRadius: 8).stroke(now ? LinearGradient(colors: [blue, blue], startPoint: .top, endPoint: .bottom) : GlassLook.edge, lineWidth: now ? 1.5 : 0.5)))
     }
 
     // MARK: týždeň – riadky ako v kalendári na Macu: deň, dátum, farebný pás výroby s tímom, logom, názvom a kódom
@@ -490,8 +565,7 @@ struct PlanBody: View {
         if let t = mk?.text, !t.isEmpty { if hol == t { hol = "" } else if hol.hasPrefix(t + " · ") { hol = String(hol.dropFirst(t.count + 3)) } }
         let isHol = !hol.isEmpty, tint: Color = isHol ? red : (now ? blue : .secondary)
         let weight: Font.Weight = isHol || now ? .bold : .medium
-        return Button { picked = iso } label: {
-            HStack(spacing: 6) {
+        return spot(n, HStack(spacing: 6) {
                 Text(wdNames[k]).font(.system(size: 13, weight: weight)).foregroundColor(tint).frame(width: 20, alignment: .leading)
                 Text(verbatim: String(format: "%02d.%02d.", c.d, c.m)).font(.system(size: 13, weight: weight).monospacedDigit()).foregroundColor(tint).frame(width: 48, alignment: .leading)
                     .overlay(alignment: .trailing) { if !my.isEmpty && !es.isEmpty { Circle().fill(my[0].color).frame(width: 5, height: 5).offset(x: 4) } }
@@ -507,7 +581,7 @@ struct PlanBody: View {
                     }
                     Spacer(minLength: 0)
                 } else {
-                    VStack(spacing: 3) { ForEach(es) { e in if let q = plan.byId[e.prod] { bar(e, q).frame(height: Self.rowH - 7) } } }
+                    VStack(spacing: 3) { ForEach(es) { e in if let q = plan.byId[e.prod] { grab(e, q, bar(e, q).frame(height: Self.rowH - 7)) } } }
                 }
             }
             .padding(.leading, 8).padding(.trailing, 5)
@@ -516,10 +590,8 @@ struct PlanBody: View {
             .background(isHol ? LinearGradient(colors: [red.opacity(0.22), red.opacity(0)], startPoint: .leading, endPoint: .trailing) : LinearGradient(colors: [.clear, .clear], startPoint: .leading, endPoint: .trailing))
             .background(mk.map { Color(hex: $0.color).opacity(0.28) } ?? (k == 5 ? PlanLook.sat : k == 6 ? PlanLook.sun : Color.clear))
             .overlay(alignment: .leading) { Rectangle().fill(mk.map { Color(hex: $0.color) } ?? (now ? blue : .clear)).frame(width: 4) }
-            .overlay(alignment: .top) { Rectangle().fill(PlanLook.line).frame(height: 0.5) }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
+            .overlay(alignment: .top) { Rectangle().fill(PlanLook.line).frame(height: 0.5) })
+        .id("d\(n)")
     }
 
     private func on(_ k: String, _ def: Bool) -> Bool { plan.show[k] ?? def }
@@ -535,17 +607,19 @@ struct PlanBody: View {
                     if let im = logos[l] { Image(uiImage: im).resizable().scaledToFit().frame(maxWidth: 34, maxHeight: 18).background(Color.white).clipShape(RoundedRectangle(cornerRadius: 2)) }
                 }
             }
-            Text(name.isEmpty ? q.name : name).font(.system(size: 13, weight: .semibold)).lineLimit(1).truncationMode(.tail)
+            Text((name.isEmpty ? q.name : name) + (q.over.isEmpty ? "" : " · " + q.over)).font(.system(size: 13, weight: .semibold)).lineLimit(1).truncationMode(.tail)
             Spacer(minLength: 2)
             Text(on("code", true) ? label(e, q) : e.lbl).font(.system(size: 13, weight: .bold)).lineLimit(1).fixedSize()
         }
         .padding(.horizontal, 7).frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color(hex: q.color)).foregroundColor(Color.textOn(q.color)).clipShape(RoundedRectangle(cornerRadius: 6))
+        .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.primary.opacity(q.over.isEmpty ? 0 : 0.6), style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
+        .opacity(q.over.isEmpty ? 1 : 0.55)      // prekrytý kalendár = priesvitne, prerušovaný okraj
     }
 
     /// Logá knižníc (logo.png / logo.jpg v priečinku knižnice) – najprv z pamäte telefónu, potom z cloudu.
     private func loadLogos() async {
-        guard let dav = dav else { return }
+        let dav = store.dav
         let names = Set(plan.prods.flatMap { $0.libs.isEmpty ? [lib] : $0.libs }).filter { !$0.isEmpty && logos[$0] == nil }
         if names.isEmpty { return }
         for n in names { if let im = LibLogo.cached(dav, n) { logos[n] = im } }
@@ -624,13 +698,16 @@ struct PlanBody: View {
                             Spacer(minLength: 8)
                             Text(label(e, q)).font(.callout.bold())
                         }
-                        let sub = [plan.teams[q.team] ?? "", q.place].filter { !$0.isEmpty }.joined(separator: " · ")
+                        let sub = [plan.teams[q.team] ?? "", q.place, q.over].filter { !$0.isEmpty }.joined(separator: " · ")
                         if !sub.isEmpty { Text(sub).font(.footnote) }
                     }
                     .padding(.horizontal, 12).padding(.vertical, 8)
-                    .background(Color(hex: q.color)).foregroundColor(Color.textOn(q.color)).cornerRadius(8)
+                    .background(Color(hex: q.color)).foregroundColor(Color.textOn(q.color)).cornerRadius(8).opacity(q.over.isEmpty ? 1 : 0.6)
+                    .onTapGesture { if let o = own.byId[q.id] { panel = .form(o, Cal.parse(d) ?? Cal.today) } }      // úprava výroby
                 }
             }
+            Button { panel = .form(nil, Cal.parse(d) ?? Cal.today) } label: { Label("Nová výroba od tohto dňa", systemImage: "plus") }.buttonStyle(.borderless).padding(.top, 2)
+            if es.contains(where: movable) { Text("Ťuknutím výrobu upravíte. V kalendári ju podržte a preneste na iný deň.").font(.caption).foregroundColor(.secondary) }
             let my = link.mine[d] ?? []
             if !my.isEmpty {
                 Text("Moje udalosti").font(.footnote.weight(.semibold)).foregroundColor(.secondary).padding(.top, 4)
@@ -644,6 +721,7 @@ struct PlanBody: View {
 
     var prods: some View {
         GlassList {
+            Button { panel = .form(nil, Cal.today) } label: { Label("Nová výroba", systemImage: "plus") }
             ForEach(plan.prods) { q in
                 let mine = plan.entries.filter { $0.prod == q.id }.map { $0.date }.sorted()
                 VStack(alignment: .leading, spacing: 8) {
@@ -651,12 +729,13 @@ struct PlanBody: View {
                         Circle().fill(Color(hex: q.color)).frame(width: 26, height: 26)
                         Text((q.code.isEmpty ? "" : q.code + " · ") + q.name).font(.headline)
                     }
-                    Text([plan.teams[q.team] ?? "", q.place].filter { !$0.isEmpty }.joined(separator: " · ")).font(.callout).foregroundColor(.secondary)
+                    Text([plan.teams[q.team] ?? "", q.place, q.over].filter { !$0.isEmpty }.joined(separator: " · ")).font(.callout).foregroundColor(.secondary)
                     if let a = mine.first, let b = mine.last { Text("\(prettyDate(a)) – \(prettyDate(b))   (\(mine.count) dní)").font(.callout) }
                     else { Text("bez dátumu").font(.callout).foregroundColor(.secondary) }
                 }
-                .padding(.vertical, 6)
-                    }
+                .padding(.vertical, 6).frame(maxWidth: .infinity, alignment: .leading).opacity(q.over.isEmpty ? 1 : 0.6)
+                .contentShape(Rectangle()).onTapGesture { if let o = own.byId[q.id] { panel = .form(o, Cal.today) } }
+            }
             if !plan.marks.isEmpty {
                 Section("Obmedzenia") {
                     ForEach(plan.marks) { m in
