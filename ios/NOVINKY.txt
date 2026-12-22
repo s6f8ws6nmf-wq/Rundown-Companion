@@ -1,3 +1,7 @@
+Verzia 1.7.3 (build 253)
+• Kalendár › Mesiac: jeden súvislý stĺpec celého mesiaca, listovanie ako na plochách iPhonu
+• Farebný podklad pod sklom je späť
+
 Verzia 1.7.2 (build 252)
 • Scenár a dispozície: ťuknite do textu a prepíšte ho priamo v zobrazení; ceruzka otvorí celý editor ako na Macu
 • Scenár, dispozície a prezentácie sa čítajú priamo zo súborov, nie z exportov
