@@ -56,7 +56,7 @@ final class Dav {
         if let d = depth { r.setValue(d, forHTTPHeaderField: "Depth") }
         if !ifNot.isEmpty { r.setValue(ifNot, forHTTPHeaderField: "If-None-Match") }
         if !range.isEmpty { r.setValue(range, forHTTPHeaderField: "Range") }
-        if method == "PROPFIND" {
+        if method == "PROPFIND" && body == nil {
             r.setValue("application/xml", forHTTPHeaderField: "Content-Type")
             r.httpBody = Data("<?xml version=\"1.0\"?><d:propfind xmlns:d=\"DAV:\"><d:prop><d:resourcetype/><d:getlastmodified/><d:getetag/></d:prop></d:propfind>".utf8)
         }
@@ -130,6 +130,19 @@ final class Dav {
     func put(_ path: String, _ data: Data) async throws {
         let (_, h) = try await request(path, method: "PUT", body: data)
         cache.put("file:" + path, data, etag: h?.value(forHTTPHeaderField: "ETag") ?? h?.value(forHTTPHeaderField: "OC-ETag") ?? "")
+    }
+    /// Nahratie veľkého súboru (fotka) – bez ukladania do pamäte telefónu.
+    func upload(_ path: String, _ data: Data) async throws { _ = try await request(path, method: "PUT", body: data) }
+    /// Odkaz na súbor pre tím, rovnaký tvar ako na Macu: server/f/<fileid>, inak priečinok vo Files.
+    func link(_ path: String) async -> String {
+        let q = "<?xml version=\"1.0\"?><d:propfind xmlns:d=\"DAV:\" xmlns:oc=\"http://owncloud.org/ns\"><d:prop><oc:fileid/></d:prop></d:propfind>"
+        if let d = try? await request(path, method: "PROPFIND", depth: "0", body: Data(q.utf8)).0 {
+            let s = String(decoding: d, as: UTF8.self)
+            if let r = s.range(of: "fileid>[0-9]+<", options: .regularExpression) { return server + "/f/" + s[r].dropFirst(7).dropLast() }
+        }
+        let cut = path.lastIndex(of: "/") ?? path.startIndex
+        let enc = { (t: String) in t.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? t }
+        return server + "/apps/files/?dir=" + enc("/" + path[..<cut]) + "&scrollto=" + enc(String(path[cut...].dropFirst()))
     }
     /// Vytvorenie priečinka; ak už existuje (405), nič sa nestane.
     func mkcol(_ path: String) async throws {

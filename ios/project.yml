@@ -21,8 +21,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: sk.creativision.rundown
         PRODUCT_NAME: RundownCompanion
-        MARKETING_VERSION: "1.7.4"
-        CURRENT_PROJECT_VERSION: "254"
+        MARKETING_VERSION: "1.8.0"
+        CURRENT_PROJECT_VERSION: "255"
         TARGETED_DEVICE_FAMILY: "1,2"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         SWIFT_VERSION: "5.0"
@@ -42,8 +42,15 @@ targets:
           - CFBundleURLName: sk.creativision.rundownapp
             CFBundleURLSchemes: [rundownapp]
         LSApplicationQueriesSchemes: [tclogger]
+        # export chatu z WhatsAppu sa dá poslať rovno do appky
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: Export chatu
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes: [public.zip-archive, public.plain-text]
+        NSPhotoLibraryUsageDescription: "Fotky, ktoré vyberiete, sa pridajú do konceptu a nahrajú do vášho cloudu."
         NSCalendarsFullAccessUsageDescription: "Appka zapíše dni výrob do vlastného kalendára v iPhone a ukáže vaše udalosti pri dňoch harmonogramu."
         NSCalendarsUsageDescription: "Appka zapíše dni výrob do vlastného kalendára v iPhone a ukáže vaše udalosti pri dňoch harmonogramu."
-        NSCameraUsageDescription: "Kamera sa používa na naskenovanie QR kódu párovania z appky na Macu."
+        NSCameraUsageDescription: "Kamera sa používa na naskenovanie QR kódu párovania z appky na Macu a na fotky do konceptu."
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true

@@ -5,12 +5,17 @@ import SwiftUI
 struct RootView: View {
     @StateObject private var lib: LibStore
     @Environment(\.scenePhase) private var phase
+    @StateObject private var inbox = Inbox()
+    @State private var tab = 0
     init(dav: Dav) { _lib = StateObject(wrappedValue: LibStore(dav: dav)) }
     var body: some View {
-        TabView {
-            BrowserTab().tabItem { Label("Knižnica", systemImage: "books.vertical") }
-            PlanTab().tabItem { Label("Kalendár", systemImage: "calendar") }
+        TabView(selection: $tab) {
+            BrowserTab().tabItem { Label("Knižnica", systemImage: "books.vertical") }.tag(0)
+            KonceptTab().tabItem { Label("Koncept", systemImage: "lightbulb") }.tag(1)
+            PlanTab().tabItem { Label("Kalendár", systemImage: "calendar") }.tag(2)
         }
+        .environmentObject(inbox)
+        .onOpenURL { u in if u.isFileURL { tab = 1; inbox.take(u) } }
         .tint(.rdAcc)
         .environmentObject(lib)
         .task { await lib.start() }

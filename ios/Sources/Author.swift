@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// Čítanie a zápis JSON súboru dokumentu (scenár, prezentácia) cez WebDAV; pri zápise sa nastaví čas zmeny `m`, aby Mac vedel zlúčiť.
 enum DocIO {
@@ -170,6 +171,8 @@ struct AIGenView: View {
     @State private var confirm = false
     @State private var spent = 0.0
     @State private var scenId = ""
+    @State private var task = ""
+    @State private var confirmPaste = false
 
     private struct Prep { let prompt: String; let proj: String; let file: String }
 
@@ -193,6 +196,14 @@ struct AIGenView: View {
                 Button { Task { await ask() } } label: { Label("Vygenerovať scenár", systemImage: "sparkles") }.disabled(running || !hasKey)
                 if running { ProgressView(status) } else if !status.isEmpty { Text(status).font(.footnote) }
             }
+            Section(header: Text("Poslať do Claude appky"), footer: Text("Bez API kľúča: zadanie pošlite do appky Claude (alebo inej AI), odpoveď tam skopírujte a tu ju vložte.")) {
+                if task.isEmpty { Text("Pripravujem zadanie…").foregroundColor(.secondary) }
+                else {
+                    ShareLink(item: task) { Label("Poslať zadanie", systemImage: "square.and.arrow.up") }
+                    Button { UIPasteboard.general.string = task; status = "Zadanie je skopírované." } label: { Label("Skopírovať zadanie", systemImage: "doc.on.doc") }
+                }
+                Button { pasteAsk() } label: { Label("Vložiť odpoveď zo schránky", systemImage: "doc.on.clipboard") }.disabled(running)
+            }
             Section("Spotreba tohto scenára") {
                 Text(ClaudeAI.money(spent))
                 if let u = URL(string: "https://platform.claude.com/settings/billing") { Link("Kredity (stránka Claude)", destination: u) }
@@ -202,6 +213,10 @@ struct AIGenView: View {
         .navigationBarTitleDisplayMode(.inline)
         .confirmationDialog("Scenár už má obsah – nahradí sa vygenerovaným. Pokračovať?", isPresented: $confirm, titleVisibility: .visible) {
             Button("Nahradiť", role: .destructive) { Task { await generate() } }
+            Button("Zrušiť", role: .cancel) {}
+        }
+        .confirmationDialog("Scenár už má obsah – nahradí sa vloženou odpoveďou. Pokračovať?", isPresented: $confirmPaste, titleVisibility: .visible) {
+            Button("Nahradiť", role: .destructive) { Task { await paste() } }
             Button("Zrušiť", role: .cancel) {}
         }
         .task { await estimate() }
@@ -245,6 +260,7 @@ struct AIGenView: View {
     private func estimate() async {
         do {
             let p = try await prepare()
+            task = p.prompt
             let inp = Int(Double(p.prompt.count) / 2.6)
             est = ClaudeAI.models.map { "\($0.name.components(separatedBy: " – ")[0]): ≈ " + ClaudeAI.money(ClaudeAI.price(model: $0.id, inp: inp, out: 12000)) }
         } catch { est = [error.localizedDescription] }
@@ -253,6 +269,28 @@ struct AIGenView: View {
     private func ask() async {
         guard let f = doc.file, let t = try? await dav.get(f.path) else { await generate(); return }
         if RDJS.shared.call("rdEmpty", [String(decoding: t, as: UTF8.self)]) == "false" { confirm = true } else { await generate() }
+    }
+
+    private func pasteAsk() {
+        guard let f = doc.file else { return }
+        Task {
+            if let t = try? await dav.get(f.path), RDJS.shared.call("rdEmpty", [String(decoding: t, as: UTF8.self)]) == "false" { confirmPaste = true } else { await paste() }
+        }
+    }
+
+    private func paste() async {
+        guard let f = doc.file, let s = UIPasteboard.general.string, !s.isEmpty else { status = "Schránka je prázdna."; return }
+        running = true; status = "Vkladám…"
+        defer { running = false }
+        do {
+            let proj = String(decoding: try await dav.get(f.path), as: UTF8.self)
+            guard let out = RDJS.shared.call("rdApply", [s, proj]),
+                  let o = (try? JSONSerialization.jsonObject(with: Data(out.utf8))) as? [String: Any] else { throw rdError("Odpoveď sa nepodarilo spracovať.") }
+            if let e = o["error"] as? String { throw rdError(e) }
+            guard let text = o["text"] as? String else { throw rdError("V schránke nie je scenár.") }
+            try await dav.put(f.path, Data(text.utf8))
+            status = "Scenár je vložený (dni: \(o["days"] as? Int ?? 0), bloky: \(o["blocks"] as? Int ?? 0))."
+        } catch { status = error.localizedDescription }
     }
 
     private func generate() async {
@@ -271,7 +309,7 @@ struct AIGenView: View {
             let cost = ClaudeAI.price(model: model, inp: r.inp, out: r.out)
             ClaudeAI.addUsed(scenId, cost)
             spent = ClaudeAI.used(scenId)
-            status = "Scenár je vložený (dni: \(o["days"] as? Int ?? 0), bloky: \(o["blocks"] as? Int ?? 0)). Cena ≈ " + ClaudeAI.money(cost) + ". Otvorte scenár cez Čítať scenár."
+            status = "Scenár je vložený (dni: \(o["days"] as? Int ?? 0), bloky: \(o["blocks"] as? Int ?? 0)). Cena ≈ " + ClaudeAI.money(cost) + ". Otvorte ho cez Otvoriť scenár."
         } catch { status = error.localizedDescription }
     }
 }
