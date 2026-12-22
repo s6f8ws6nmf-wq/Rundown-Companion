@@ -1,10 +1,10 @@
 {
-  "version": "1.6.29",
-  "notes": "Mapa v scéne: body A, B, C a dĺžky trasy; lepšia kvalita fotiek z prezentácie; Predtáčanie/Dotáčanie v exporte ako Playout; návrhy miesta v hlavičke.",
+  "version": "1.6.30",
+  "notes": "Mapa: trasa rovno s políčkami A a B, návrhy miest pri písaní (mapa, Lokácia, ubytovanie), body trasy sa presúvajú ťahaním.",
   "ios": {
-    "version": "1.6.29",
-    "build": 247,
+    "version": "1.6.30",
+    "build": 248,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Mapa v scéne: body A, B, C a dĺžky trasy; lepšia kvalita fotiek z prezentácie; Predtáčanie/Dotáčanie v exporte ako Playout; návrhy miesta v hlavičke."
+    "notes": "Mapa: trasa rovno s políčkami A a B, návrhy miest pri písaní (mapa, Lokácia, ubytovanie), body trasy sa presúvajú ťahaním."
   }
 }
