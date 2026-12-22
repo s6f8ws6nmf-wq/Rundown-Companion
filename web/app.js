@@ -1192,7 +1192,7 @@
   async function presExport() {
     const lang = presLang;
     try {
-      const d = lang ? await translatedDoc(doc, lang) : doc;
+      const d = lang ? await translatedDoc(doc, lang, { pres: true }) : doc;
       await Host.exportPdf({ html: RDPres.html(d), name: presName() + (lang ? langSuf(lang) : '') + '.pdf', slides: true, maxMB: 0 }); toast('Prezentácia je uložená (PDF).'); }
     catch (e) { toast('Export zlyhal: ' + e.message); }
   }
@@ -1202,7 +1202,7 @@
     const lang = presLang;
     try {
       toast('Pripravujem PowerPoint…');
-      const d = lang ? await translatedDoc(doc, lang) : doc;
+      const d = lang ? await translatedDoc(doc, lang, { pres: true }) : doc;
       const b64 = await Host.renderPdf({ html: RDPres.html(d), slides: true, maxMB: 0 });
       const bin = atob(b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
       const lib = await window.RDImport.loadPdfjs(); const pdf = await lib.getDocument({ data: u, isEvalSupported: false }).promise;
@@ -1609,7 +1609,7 @@
         Host.castingList ? h('button', { title: 'Zoznam všetkých prezentácií vo všetkých knižniciach', onclick: openPresBrowser }, ico('list', 'Prehliadač prezentácií')) : null,
         h('button', { title: 'Snímky ako obrázky s klikateľnými odkazmi; otvorí ho PowerPoint aj Keynote', onclick: presExportPptx }, ico('film', 'PowerPoint (.pptx)')),
         h('button', { class: 'pri', onclick: presExport }, ico('export', 'PDF'))),
-      h('div', { style: 'flex-basis:100%;margin-top:8px' }, h('div', { class: 'note-s', style: 'margin-bottom:4px' }, 'Preložiť prezentáciu pri exporte do jazyka (AI – kľúč v Nastaveniach › AI); nechajte prázdne pre pôvodný jazyk'), langField(() => presLang, (v) => { presLang = v; }))),
+      h('div', { style: 'flex-basis:100%;margin-top:8px' }, h('div', { class: 'note-s', style: 'margin-bottom:4px' }, 'Jazyk prezentácie pri exporte (PDF aj PowerPoint) – preložia sa všetky texty, scenár v appke sa nezmení'), langField(() => presLang, (v) => { presLang = v; }))),
       h('div', { class: 'card' }, h('div', { class: 'grid2' }, h('label', {}, 'Riadok nad názvom'), sub)));
     P.slides.forEach((sl, i) => { page.append(...(i ? [presIns(P.slides[i - 1].id)] : []), presSlide(sl, i)); });
     page.append(h('div', { class: 'btns' }, ADD_KINDS.map(([k, lab]) => h('button', { class: 'sadd', onclick: (e) => presAdd(k, undefined, e) }, ico('plus', lab))),
@@ -3406,64 +3406,122 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     };
     icons(body);
   }
-  // ---------- Scenár lite: every scene shortened to its key points, saved as a separate scenario (the PDF looks the same) ----------
-  const liteScenes = (p) => p.days.flatMap((d) => d.blocks.filter((b) => b.type === 'scene' || b.type === 'tmz' || ((b.type === 'band' || b.type === 'note') && RD.sceneLike(b))).map((b) => ({ d, b })));
-  // without AI: marked things first (!!red!!, bold, bullets), then the first sentences
+  // ---------- Scenár lite: z textu scény súhrn + dôležité body (tučné a červené). Názov, čas, pravý stĺpec, odkazy, fotky, poznámky, hlavička aj postavy ostávajú. ----------
+  const liteScenes = (p) => p.days.flatMap((d) => d.blocks.filter((b) => b.type === 'scene' || b.type === 'tmz' || ((b.type === 'band' || b.type === 'note') && (b.type === 'note' || RD.sceneLike(b)))).map((b) => ({ d, b })));
+  // text scény → vety s označením (b = tučné, r = červené, a = odkaz)
+  function liteParse(html) {
+    const tpl = document.createElement('template'); tpl.innerHTML = String(html || '');
+    const lines = [[]]; const nl = () => { if (lines[lines.length - 1].length) lines.push([]); };
+    (function walk(n, f) {
+      for (const c of n.childNodes) {
+        if (c.nodeType === 3) { const t = c.nodeValue.replace(/\s+/g, ' '); if (t) lines[lines.length - 1].push(Object.assign({ t }, f)); continue; }
+        if (c.nodeType !== 1) continue;
+        const k = c.tagName;
+        if (k === 'BR') { nl(); continue; }
+        const g = Object.assign({}, f); if (k === 'B' || k === 'STRONG') g.b = true; if ((k === 'SPAN' && c.classList.contains('r')) || k === 'FONT') g.r = true; if (k === 'A') g.a = c.getAttribute('href');
+        const blk = /^(DIV|P|LI|UL|OL)$/.test(k); if (blk) nl(); walk(c, g); if (blk) nl();
+      }
+    })(tpl.content, {});
+    const out = [];
+    lines.forEach((runs, li) => {
+      const txt = runs.map((x) => x.t).join(''); if (!txt.trim()) return;
+      const cuts = [0, ...[...txt.matchAll(/[.!?…]["”“)]*\s+(?=["„“(]?[\p{Lu}\d])/gu)].filter((m) => !/(^|\s)(\d+|[\p{L}]{1,2}|napr|resp|atď|cca|min|hod|tzv|pozn)\.\s*$/iu.test(txt.slice(0, m.index + 1))).map((m) => m.index + m[0].length), txt.length];
+      for (let c = 0; c + 1 < cuts.length; c++) {
+        const part = []; let pos = 0;
+        for (const x of runs) { const a = Math.max(cuts[c], pos), z = Math.min(cuts[c + 1], pos + x.t.length); if (z > a) part.push(Object.assign({}, x, { t: x.t.slice(a - pos, z - pos) })); pos += x.t.length; }
+        const t = part.map((x) => x.t).join('').trim(); if (/[\p{L}\d]/u.test(t)) out.push({ line: li, runs: part, t, mark: part.some((x) => (x.b || x.r) && /[\p{L}\d].*[\p{L}\d]/u.test(x.t)), red: part.some((x) => x.r && /[\p{L}\d]/u.test(x.t)) });
+      }
+    });
+    return out;
+  }
+  const liteHtml = (sn) => sn.runs.map((x) => { let t = RD.esc(x.t); if (x.b) t = `<b>${t}</b>`; if (x.r) t = `<span class="r">${t}</span>`; if (x.a) t = `<a href="${RD.esc(x.a)}">${t}</a>`; return t; }).join('').trim();
+  const liteWords = (t) => (String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').match(/[a-z0-9]{3,}/g) || []);
+  // súhrn + body → HTML; čo bolo tučné alebo červené a v súhrne chýba, sa doplní celou vetou; odkazy ostanú všetky
+  function liteBuild(sents, sum, pts, src) {
+    const plain = (x) => x.replace(/<[^>]+>/g, ' '), have = new Set(liteWords(plain([...sum, ...pts].join(' ')).replace(/&[a-z]+;/g, ' ')));
+    const all = sents.reduce((a, x) => a + x.t.length, 0), bold = sents.filter((x) => x.mark).reduce((a, x) => a + x.t.length, 0), must = sents.filter((x) => x.red || (x.mark && bold < all * 0.6));
+    for (const x of must) {
+      const w = liteWords(x.runs.filter((q) => q.b || q.r).map((q) => q.t).join(' ')); if (!w.length) continue;
+      if (w.filter((q) => have.has(q) || [...have].some((z) => z.length > 4 && q.length > 4 && z.slice(0, 5) === q.slice(0, 5))).length < w.length * 0.6) { const l = liteHtml(x); pts.push(l); liteWords(x.t).forEach((q) => have.add(q)); }
+    }
+    let out = (sum.length ? `<div>${sum.join(' ')}</div>` : '') + (pts.length ? `<ul>${pts.map((x) => `<li>${x}</li>`).join('')}</ul>` : '');
+    const tpl = document.createElement('template'); tpl.innerHTML = out; const got = new Set([...tpl.content.querySelectorAll('a')].map((a) => a.getAttribute('href')));
+    const t0 = document.createElement('template'); t0.innerHTML = src; const miss = [...t0.content.querySelectorAll('a')].filter((a) => !got.has(a.getAttribute('href')));
+    if (miss.length) out += miss.map((a) => `<div>${a.outerHTML}</div>`).join('');
+    return RD.htmlToText(out).length < RD.htmlToText(src).length * 0.92 ? out : src;
+  }
+  const liteShort = (b) => RD.htmlToText(b.text || '').trim().length <= 240;      // krátky text sa neskracuje
+  // bez AI: vyberú sa celé vety (nikdy sa nerežú) – úvod scény, vety s tučným/červeným textom a najvýznamnejšie zo zvyšku
   function liteQuick(b) {
-    const raw = String(b.text || ''), T = RD.htmlToText(raw).split('\n').map((x) => x.trim()).filter(Boolean);
-    const marked = T.filter((l) => /^[-•]/.test(l) || /!!|POZOR|CIEĽ|OVERIŤ/i.test(l)).map((l) => l.replace(/^[-•]\s*/, ''));
-    const bold = [...raw.matchAll(/<(b|strong)>(.*?)<\/\1>/gi)].map((m) => RD.htmlToText(m[2]).trim()).filter((x) => x.length > 3);
-    const sent = T.filter((l) => !/^[-•]/.test(l)).join(' ').split(/(?<=[.!?])\s+/).filter(Boolean).slice(0, 2).map((s) => s.length > 220 ? s.slice(0, 217) + '…' : s);
-    const pts = [...new Set([...sent, ...bold, ...marked])].slice(0, 5);
-    return pts;
+    const S0 = liteParse(b.text); if (S0.length < 4) return b.text;
+    const freq = {}; for (const x of S0) for (const w of new Set(liteWords(x.t))) if (w.length > 4) freq[w.slice(0, 6)] = (freq[w.slice(0, 6)] || 0) + 1;
+    const free = S0.filter((x) => !x.mark), score = (x) => { const w = liteWords(x.t).filter((q) => q.length > 4); return (w.reduce((a, q) => a + freq[q.slice(0, 6)], 0) / Math.sqrt(w.length + 3)) * (x.t.length < 25 ? 0.5 : 1); };
+    const want = Math.max(1, Math.min(3, Math.round(free.length * 0.3))), sum = new Set(free.length ? [free[0]] : []);
+    for (const x of free.slice(1).sort((a, c) => score(c) - score(a))) { if (sum.size >= want) break; sum.add(x); }
+    const end = (t) => (/[.!?…:"”“]$/.test(t.replace(/<[^>]+>/g, '').trim()) ? t : t + '.');
+    return liteBuild(S0, S0.filter((x) => sum.has(x)).map((x) => end(liteHtml(x))), S0.filter((x) => x.mark).map(liteHtml), b.text);
   }
   async function liteAi(items, onProg) {
     const out = {}; let batch = [], size = 0; const batches = [];
+    const tag = (sn) => sn.runs.map((x) => (x.r ? `<r>${x.t}</r>` : x.b ? `<b>${x.t}</b>` : x.t)).join('');
     for (const { d, b } of items) {
-      const t = `{${b.id}} ${d.label} › ${b.title || ''}\n${RD.htmlToText(b.text || '').slice(0, 2500)}`;
+      const ls = new Map(); for (const x of liteParse(b.text)) ls.set(x.line, (ls.get(x.line) || '') + tag(x));
+      const t = `{${b.id}} ${d.label} › ${b.title || ''}\n${[...ls.values()].join('\n').slice(0, 9000)}`;
       if (size + t.length > 9000 && batch.length) { batches.push(batch); batch = []; size = 0; }
       batch.push(t); size += t.length;
     }
     if (batch.length) batches.push(batch);
+    let err = '';
     for (const [k, bt] of batches.entries()) {
       if (onProg) onProg(k, batches.length);
-      const txt = await aiCall('Si skúsený produkčný reality TV. Skracuješ scenár (slovenčina). Odpovedz IBA JSON objektom.',
-        `Pre každú scénu zhrň JEJ TEXT do 2–5 krátkych kľúčových bodov: čo sa deje, kto, dôležité POZOR. Kamery, účinkujúci, ciele a poznámky sú vedľa osobitne a ostávajú – nepíš ich znova. Bez úvodu, bez opakovania názvu scény. Nič nevymýšľaj.\nOdpovedz JSON: {"<id scény bez zátvoriek>": ["bod", "bod"]}\n\nSCÉNY:\n${bt.join('\n\n')}`);
-      try { Object.assign(out, JSON.parse(txt.replace(/^```(json)?\s*|```\s*$/g, '').trim())); } catch (_) { const m = /\{[\s\S]*\}/.exec(txt); if (m) try { Object.assign(out, JSON.parse(m[0])); } catch (_) {} }
+      try {
+        const txt = await aiCall('Si skúsený scenárista a produkčný reality TV. Píšeš stručnú verziu scenára. Odpovedz IBA JSON objektom.',
+          `Pre každú scénu napíš SÚHRN jej textu, z ktorého štáb pochopí celú scénu bez čítania originálu.
+- "s": 1–3 plynulé celé vety: čo sa v scéne deje, kto v nej je, ako sa vyvíja a čím končí.
+- "p": 1–6 dôležitých bodov (celé, zrozumiteľné vety alebo heslá). Dôležité je hlavne to, čo je v texte tučné <b>…</b> alebo červené <r>…</r> – také veci NESMÚ chýbať; značky <b> a <r> pri nich ponechaj. Potom otázky a repliky, bez ktorých scéna nefunguje.
+- Zachovaj fakty, mená, čísla a jazyk textu. Nič nevymýšľaj, neopakuj názov scény, nepíš to isté v "s" aj v "p".
+Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"]}}\n\nSCÉNY:\n${bt.join('\n\n')}`);
+        let j = null; try { j = JSON.parse(txt.replace(/^```(json)?\s*|```\s*$/g, '').trim()); } catch (_) { const m = /\{[\s\S]*\}/.exec(txt); if (m) try { j = JSON.parse(m[0]); } catch (_) {} }
+        if (j) Object.assign(out, j);
+      } catch (e) { err = e.message; }
     }
+    if (err && !Object.keys(out).length) throw new Error(err);
     return out;
   }
+  const liteTag = (t) => RD.esc(String(t || '').trim()).replace(/&lt;(\/?)b&gt;/g, '<$1b>').replace(/&lt;r&gt;/g, '<span class="r">').replace(/&lt;\/r&gt;/g, '</span>');
+  function liteText(b, a) {
+    if (!a || typeof a !== 'object' || !(a.s || (Array.isArray(a.p) && a.p.length))) return null;
+    return RD.cleanHtml(liteBuild(liteParse(b.text), a.s ? [liteTag(a.s)] : [], (Array.isArray(a.p) ? a.p : []).filter((x) => typeof x === 'string' && x.trim()).map(liteTag), b.text));
+  }
   async function openLite() {
-    const items = liteScenes(doc);
+    const items = liteScenes(doc).filter(({ b }) => !liteShort(b));
     const A = prefs.ai || {}, canAi = !!(A.key || prefs.groqKey);
-    const body = h('div', {}); dialog('Scenár lite – kľúčové veci zo scén', body, true);
+    const body = h('div', {}); dialog('Scenár lite – súhrn scén', body, true);
     let how = canAi ? 'ai' : 'quick';
     const seg = h('div', { class: 'seg' });
     const drawSeg = () => { seg.innerHTML = ''; for (const [k, n] of [['ai', 'Zhrnúť cez AI'], ['quick', 'Rýchlo bez AI']]) seg.append(h('button', { type: 'button', class: how === k ? 'on' : '', disabled: k === 'ai' && !canAi ? true : null, onclick: () => { how = k; drawSeg(); } }, n)); };
     drawSeg();
-    body.append(h('p', { class: 'note-s' }, `Z každej scény (${items.length}) sa text skráti na kľúčové body. Hlavička a úvodné strany ostanú a v produkčnom páse ostanú kamery, účinkujúci, ciele a poznámky. Výsledok je len PDF „${doc.title || 'scenár'} – LITE“ (nič sa neukladá ako scenár, pôvodný sa nemení).${canAi ? '' : ' (AI: nastavte kľúč v Nastaveniach › AI.)'}`),
+    body.append(h('p', { class: 'note-s' }, 'Text každej scény sa nahradí súhrnom s dôležitými bodmi (tučné a červené veci ostanú). Názov, čas, pravý stĺpec, poznámky, odkazy, fotky, hlavička a postavy sa nemenia. PDF má na každej strane označenie LITE a tlmené farby; pôvodný scenár sa nemení.'),
+      h('p', { class: 'note-s' }, `Scény na skrátenie: ${items.length}`), ...(canAi ? [] : [h('p', { class: 'note-s' }, 'Súhrn cez AI potrebuje kľúč v Nastaveniach › AI.')]),
       seg, h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: () => run() }, ico('list', 'Vytvoriť lite'))));
     icons(body);
     const run = async () => {
       body.innerHTML = ''; const pr = progress('Zhŕňam scény…'); body.append(pr.el);
-      const lite = JSON.parse(JSON.stringify(doc)); lite.id = RD.newProject().id; lite.title = (doc.title || 'SCENÁR') + ' – LITE'; lite.m = Date.now(); delete lite.concept;      // Koncept sú iba poznámky autora
+      const lite = JSON.parse(JSON.stringify(doc)); lite.id = RD.newProject().id; lite.m = Date.now(); delete lite.concept;      // Koncept sú iba poznámky autora
       let ai = {};
       if (how === 'ai') { try { ai = await liteAi(items, (k, n) => pr.set(`Zhŕňam scény cez AI… ${k + 1}/${n}`, (k + 0.5) / n)); } catch (e) { toast('AI: ' + e.message + ' – použijem rýchle zhrnutie.'); } }
       const map = new Map(liteScenes(lite).map(({ b }) => [b.id, b]));
-      for (const { b } of items) {
-        const lb = map.get(b.id); if (!lb) continue;
-        const pts = (Array.isArray(ai[b.id]) && ai[b.id].length ? ai[b.id] : liteQuick(b)).map((x) => String(x).trim()).filter(Boolean);
-        lb.text = pts.length ? RD.mdToHtml(pts.map((x) => '- ' + x).join('\n')) : lb.text;
-        // produkčný pás ostáva celý: kamery, zvuk, účinkujúci, ciele, poznámky (b.note) aj vlastné polia – skracuje sa iba text scény
-      }
+      let noAi = 0;
+      for (const { b } of items) { const lb = map.get(b.id); if (!lb) continue; const t = how === 'ai' ? liteText(b, ai[b.id]) : null; if (how === 'ai' && t == null) noAi++; lb.text = t == null ? liteQuick(b) : t; }
+      if (noAi && noAi < items.length) toast(`Scény zhrnuté bez AI: ${noAi}`);
       body.innerHTML = '';
       const wrap = h('div', {});
-      const base = RD.fileBase(lite);
+      const base = RD.fileBase(lite) + '_LITE';
       body.append(wrap, h('div', { class: 'btns' },
-        h('button', { class: 'pri', onclick: async () => { try { await Host.exportPdf({ html: window.RDPrint.html(lite, {}), name: base + '.pdf', watermark: lite.watermark || '', footer: RD.footerText(lite, base) }); closeDialog(); } catch (e) { toast('PDF zlyhalo: ' + e.message); } } }, ico('export', 'Exportovať PDF lite')),
+        h('button', { class: 'pri', onclick: async () => { try { await Host.exportPdf({ html: window.RDPrint.html(lite, { lite: true }), name: base + '.pdf', watermark: lite.watermark || '', footer: RD.footerText(lite, base) }); closeDialog(); } catch (e) { toast('PDF zlyhalo: ' + e.message); } } }, ico('export', 'Exportovať PDF lite')),
         h('button', { onclick: closeDialog }, 'Zavrieť')));
       icons(body);
-      previewInto(wrap, window.RDPrint.html(lite, {}), RD.footerText(lite, base));
+      previewInto(wrap, window.RDPrint.html(lite, { lite: true }), RD.footerText(lite, base));
     };
   }
   function renderMain() {
@@ -8367,49 +8425,60 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
   // ---------- export ----------
   // ---------- export in another language (AI translates a copy of the scenario; the original stays untouched) ----------
   let expLang = '';
-  const EXP_LANGS = ['English', 'German', 'Czech', 'Hungarian', 'Polish', 'French', 'Spanish', 'Italian', 'Ukrainian', 'Russian', 'Romanian', 'Croatian', 'Serbian', 'Dutch', 'Portuguese', 'Slovak'];
-  const langSuf = (l) => '_' + String(l).replace(/[^\p{L}]/gu, '').slice(0, 3).toUpperCase();
-  // any language: type its name (the datalist only suggests); empty = original
+  // [názov pre AI, názov v appke, jazyk slovníka appky]
+  const EXP_LANG = [['English', 'Angličtina', 'en'], ['Czech', 'Čeština', 'cs'], ['German', 'Nemčina', 'de'], ['Hungarian', 'Maďarčina', 'hu'], ['Polish', 'Poľština', 'pl'], ['French', 'Francúzština'], ['Spanish', 'Španielčina'], ['Italian', 'Taliančina'], ['Portuguese', 'Portugalčina'], ['Dutch', 'Holandčina'],
+    ['Ukrainian', 'Ukrajinčina'], ['Russian', 'Ruština'], ['Romanian', 'Rumunčina'], ['Bulgarian', 'Bulharčina'], ['Croatian', 'Chorvátčina'], ['Serbian', 'Srbčina'], ['Slovenian', 'Slovinčina'], ['Greek', 'Gréčtina'], ['Turkish', 'Turečtina'], ['Swedish', 'Švédčina'], ['Danish', 'Dánčina'], ['Norwegian', 'Nórčina'], ['Finnish', 'Fínčina'], ['Slovak', 'Slovenčina']];
+  const EXP_LANGS = EXP_LANG.map((x) => x[0]);
+  const LANG_SUF = { Slovak: 'SK', Slovenian: 'SL', Czech: 'CZ', German: 'DE', Spanish: 'ES', Croatian: 'HR', Ukrainian: 'UA', Swedish: 'SE', Greek: 'GR', Serbian: 'RS', Danish: 'DK' };
+  const langSuf = (l) => '_' + (LANG_SUF[l] || String(l).slice(0, 2).toUpperCase());
   function langField(get, set) {
-    const dl = h('datalist', { id: 'langlist' }, EXP_LANGS.map((n) => h('option', { value: n })));
-    const inp = h('input', { list: 'langlist', value: get() || '', placeholder: 'napr. English, Deutsch, 日本語 … (prázdne = pôvodný jazyk)', style: 'width:100%', oninput: () => set(inp.value.trim()) });
-    return h('div', {}, inp, dl);
+    return h('select', { style: 'width:100%', onchange: (e) => set(e.target.value) }, h('option', { value: '', selected: !get() }, 'Pôvodný jazyk (bez prekladu)'), EXP_LANG.map(([v, n]) => h('option', { value: v, selected: get() === v }, n)));
   }
-  const TKEYS = new Set(['text', 'notes', 'note', 'title', 'label', 'desc', 'story', 'hear', 'role', 'prod', 'props', 'pp', 'sub', 'value', 'notice', 'terms', 'placeNote', 'vehicle', 'retName', 'fromName', 'toName']);
-  const TSKIP = new Set(['photos', 'media', 'videos', 'log', 'gone', 'nextcloud', 'online', 'imported', 'route', 'retRoute', 'm', 'map', 'tl']);
+  const TKEYS = new Set(['text', 'notes', 'note', 'title', 'label', 'desc', 'story', 'hear', 'role', 'prod', 'props', 'pp', 'sub', 'value', 'notice', 'terms', 'placeNote', 'vehicle', 'retName', 'fromName', 'toName', 'cap', 'when', 'html', 'intro', 'tagline', 'peopleNote']);
+  const TSKIP = new Set(['log', 'library', 'lists', 'by', 'link', 'ignored', 'work', 'gone', 'nextcloud', 'online', 'imported', 'route', 'retRoute', 'm', 'map', 'map2', 'mc', 'tl']);
   const trMemo = new Map();
+  // názvy, ktoré scenár používa ako predvolené (preložia sa zo slovníka, nie ako text)
+  const TDEF = new Set(['DELENIE ŠTÁBU', 'ZLÚČENIE ŠTÁBU', 'SYNCHRÓNY', 'KLAPKA', 'NA NOŽE', 'HOTEL SK']);
   async function translatedDoc(src, lang, opt) {
-    opt = opt || transOpt();
+    const presOnly = !!(opt && opt.pres); opt = opt && opt.via ? opt : transOpt();
     const copy = JSON.parse(JSON.stringify(src)), slots = [];
+    if (presOnly) { copy.days = []; delete copy.dispo; delete copy.plan; delete copy.intro; copy.header = []; if (copy.menu && copy.menu.sections) for (const c of copy.menu.sections) for (const it of c.items || []) if (it.name) slots.push([it, 'name']); }
+    if (!copy.qr) copy.qr = ((copy.header.find((r) => /PREZENT/i.test(r.label)) || {}).value || '').trim();      // QR sa hľadá podľa slovenského názvu riadku
+    if (!/^https?:/.test(copy.qr)) copy.qr = '';
     delete copy.concept;      // Koncept sú iba poznámky autora – do prekladu ani do exportu nepatrí
     (function walk(o, depth) {
       if (!o || typeof o !== 'object' || depth > 12) return;
       if (Array.isArray(o)) { for (const x of o) walk(x, depth + 1); return; }
+      if (o.on === false) return;      // recenzie, ktoré sa neukazujú
       for (const [k, v] of Object.entries(o)) {
-        if (TSKIP.has(k)) continue;
-        if (typeof v === 'string') { if (TKEYS.has(k) && /\p{L}{3}/u.test(v) && !/^(https?:|data:|www\.)/i.test(v.trim()) && v.length < 20000) slots.push([o, k]); }
+        if (TSKIP.has(k) && !(k === 'm' && v && typeof v === 'object')) continue;      // m = čas zmeny, ale v políčku galérie fotka
+        if (typeof v === 'string') { if (TKEYS.has(k) && !TDEF.has(v) && /\p{L}{2}/u.test(v) && !/^(https?:|data:|www\.)/i.test(v.trim()) && v.length < 20000) slots.push([o, k]); }
         else walk(v, depth + 1);
       }
     })(copy, 0);
-    const tl = { 'VŠETKY FOTKY': 'VŠETKY FOTKY', 'NEBUDE ÚČINKOVAŤ': 'NEBUDE ÚČINKOVAŤ' }; for (const k of ((window.RDDisp && RDDisp.LABELS) || [])) tl[k] = k; copy.tl = tl; const tl0 = Object.keys(tl); for (const k of Object.keys(tl)) slots.push([tl, k]);
+    // pevné texty exportov: anglicky, česky, nemecky, maďarsky a poľsky zo slovníka appky, iné jazyky preloží AI
+    const code = (EXP_LANG.find((x) => x[0] === lang) || [])[2], tl = {}, dict = code && window.I18N_DICT.dictOf ? window.I18N_DICT.dictOf(code) : {};
+    for (const k of presOnly ? RDPres.LABELS : [...RDPres.LABELS, ...RDPrint.LABELS, ...((window.RDDisp && RDDisp.LABELS) || [])]) { if (Object.prototype.hasOwnProperty.call(dict, k)) tl[k] = dict[k]; else if (lang === 'Slovak') tl[k] = k; else { tl[k] = k; slots.push([tl, k]); } }
+    copy.tl = tl; const tl0 = Object.keys(tl);
     const name = lang, uniq = [...new Set(slots.map(([o, k]) => o[k]))].filter((t) => !trMemo.has(lang + '|' + t));
-    const SYS = `You translate texts of a TV production script (reality show) into ${name}. You get a JSON array of strings; return ONLY a JSON array of the same length with the same order, each item translated. Keep HTML tags, line breaks, numbers, times, URLs, e-mails, phone numbers and proper names (people, places, companies, show titles) unchanged. Keep abbreviations common in TV production (TMZ, PP, MODERÁTOR → translate role names naturally). Keep placeholders such as {0} unchanged. Do not add explanations.`;
-    const batches = []; let cur = [], len = 0;
+    const SYS = `You translate texts of a TV production script (reality show) into ${name}. You get a JSON array of strings; return ONLY a JSON array of the same length with the same order, each item translated. Keep HTML tags, line breaks, numbers, times, URLs, e-mails, phone numbers and proper names (people, places, companies, show titles) unchanged. Keep abbreviations common in TV production (TMZ, PP, MODERÁTOR → translate role names naturally). Keep placeholders such as {0} unchanged. Texts are Slovak or Czech; translate every item completely, also short headings, labels and button texts in CAPITALS (keep the capitals). Do not add explanations.`;
+    const batches = []; let bad = 0; let cur = [], len = 0;
     for (const t of uniq) { if (cur.length && (len + t.length > 3000 || cur.length >= 40)) { batches.push(cur); cur = []; len = 0; } cur.push(t); len += t.length; }
     if (cur.length) batches.push(cur);
     const parseArr = (r) => { const m = /\[[\s\S]*\]/.exec(String(r).replace(/^```[a-z]*\s*|```\s*$/gim, '')); if (!m) return null; try { const a = JSON.parse(m[0]); return Array.isArray(a) ? a : null; } catch (_) { return null; } };
     for (let i = 0; i < batches.length; i++) {
-      toast(`Prekladám do jazyka ${name}… ${i + 1} / ${batches.length}`);
+      toast(`Prekladám: ${I18N.t((EXP_LANG.find((x) => x[0] === lang) || [0, lang])[1])}… ${i + 1} / ${batches.length}`);
       const b = batches[i];
       let out = parseArr(await aiCall(SYS, JSON.stringify(b), opt));
       if (!out || out.length !== b.length) {            // answer does not fit → one by one
         out = [];
-        for (const t of b) { const one = parseArr(await aiCall(SYS, JSON.stringify([t]), opt)); out.push(one && typeof one[0] === 'string' ? one[0] : t); }
+        for (const t of b) { const one = parseArr(await aiCall(SYS, JSON.stringify([t]), opt)); out.push(one && typeof one[0] === 'string' ? one[0] : null); }
       }
-      b.forEach((t, j) => trMemo.set(lang + '|' + t, typeof out[j] === 'string' && out[j].trim() ? out[j] : t));
+      b.forEach((t, j) => { if (typeof out[j] === 'string' && out[j].trim()) trMemo.set(lang + '|' + t, out[j]); else bad++; });
     }
     for (const [o, k] of slots) { const t = trMemo.get(lang + '|' + o[k]); if (t != null) o[k] = t; }
     for (const k of tl0) if (k === k.toUpperCase()) tl[k] = String(tl[k]).toUpperCase();
+    if (bad) toast(`Texty, ktoré sa nepodarilo preložiť: ${bad}`);
     return copy;
   }
   const hasLogs = () => doc.days.some((d) => d.blocks.some((b) => (b.log && b.log.length) || b.prod));
@@ -8433,7 +8502,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     }
     function langPick() {
       const sel = langField(() => expLang, (v) => { expLang = v; });
-      return h('div', { class: 'share-mode', style: 'margin:12px 0 0' }, h('div', { class: 'note-s', style: 'margin-bottom:6px' }, 'Jazyk exportu – ľubovoľný; AI preloží kópiu (scenár v appke sa nezmení; kľúč v Nastaveniach › AI)'), sel);
+      return h('div', { class: 'share-mode', style: 'margin:12px 0 0' }, h('div', { class: 'note-s', style: 'margin-bottom:6px' }, 'Jazyk exportu – preložia sa všetky texty v kópii, scenár v appke sa nezmení'), sel);
     }
     function step2(what) {
       expLang = '';

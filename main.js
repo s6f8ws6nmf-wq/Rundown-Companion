@@ -359,13 +359,37 @@ async function makePdfOnce(html, watermark, footer, shrink, slides, plan) {
     // presentation slides 16:9 (casting): page size from CSS, no header/footer
     if (plan) return await pw.webContents.printToPDF({ printBackground: true, preferCSSPageSize: true, landscape: true, margins: { top: 0, bottom: 0, left: 0, right: 0 } });      // harmonogram: strana z CSS (@page A3 na šírku)
     if (slides) return await pw.webContents.printToPDF({ printBackground: true, preferCSSPageSize: true, pageSize: { width: 13.333, height: 7.5 }, margins: { top: 0, bottom: 0, left: 0, right: 0 } });
-    return await pw.webContents.printToPDF({
+    // scenár (print.js) si nesie nastavenia tlače v <meta name="rd-print">: menšie okraje, LITE na každej strane, slová STRANA/z, a fit = ušetriť stranu miernym zmenšením
+    let P = null; try { P = JSON.parse(await pw.webContents.executeJavaScript(`(document.querySelector('meta[name="rd-print"]') || {}).content || 'null'`)); } catch (_) {}
+    const W = (P && P.page) || ['STRANA', 'z'], lite = P && P.lite ? `<span style="float:right;margin-right:10mm;border:1px solid #8a919d;border-radius:3px;padding:0 5px;color:#6B7280;letter-spacing:1px">${esc(P.lite)}</span>` : '';
+    const one = () => pw.webContents.printToPDF({
       pageSize: 'A4', printBackground: true, displayHeaderFooter: true, preferCSSPageSize: false,
-      margins: { top: 0.55, bottom: 0.55, left: 0.39, right: 0.39 },
-      headerTemplate: `<div style="width:100%;font-family:Arial,Helvetica;font-size:8px;font-weight:bold;color:#B01C1C;padding-left:10mm">${esc(watermark)}</div>`,
-      footerTemplate: `<div style="width:100%;font-family:Arial,Helvetica;font-size:8px;color:#888;padding:0 10mm;display:flex;justify-content:space-between;gap:10mm"><span>${esc(footer)}</span><span style="white-space:nowrap">STRANA <span class="pageNumber"></span> z <span class="totalPages"></span></span></div>`,
-    }).then((pdf) => dayFooters(pdf));
+      margins: P ? { top: 0.42, bottom: 0.42, left: 0.36, right: 0.36 } : { top: 0.55, bottom: 0.55, left: 0.39, right: 0.39 },
+      headerTemplate: `<div style="width:100%;font-family:Arial,Helvetica;font-size:8px;font-weight:bold;color:${P && P.lite ? '#8a5a5a' : '#B01C1C'};padding-left:10mm">${esc(watermark)}${lite}</div>`,
+      footerTemplate: `<div style="width:100%;font-family:Arial,Helvetica;font-size:8px;color:#888;padding:0 10mm;display:flex;justify-content:space-between;gap:10mm"><span>${esc(footer)}</span><span style="white-space:nowrap">${esc(W[0])} <span class="pageNumber"></span> ${esc(W[1])} <span class="totalPages"></span></span></div>`,
+    });
+    let pdf = await one();
+    // každý deň začína na novej strane → keď časť (úvod, deň) pretečie o kúsok, zmenší sa iba tá časť, aby ušetrila stranu
+    if (P && P.fit) try {
+      const zoom = (z) => pw.webContents.executeJavaScript(`(() => { const z = ${JSON.stringify(z)}, set = (e, v) => { e.style.zoom = v === 1 ? '' : Math.abs(v); e.classList.toggle('tight', v < 0); }; let i = 0; const f = document.querySelector('.front'); if (f) set(f, z[i]); i++;
+        const ds = [...document.querySelectorAll('.day')]; ds.forEach((d) => set(d, z[i++])); document.querySelectorAll('.lists').forEach((l) => set(l, z[z.length - 1])); })()`);
+      const base = await sectionPages(pdf), z = base.map(() => 1), best = base.slice();
+      if (base.some((n) => n > 1)) {
+        for (const k of [0.96, 0.92, -0.92, -0.88]) {      // záporné = aj menšie fotky (trieda tight)
+          await zoom(z.map(() => k)); const n = await sectionPages(await one()); if (n.length === base.length) n.forEach((v, i) => { if (v < best[i]) { best[i] = v; z[i] = k; } }); }
+        if (z.some((k) => k !== 1)) { await zoom(z); pdf = await one(); }
+      }
+    } catch (e) { log.warn('pdf', 'zmenšenie dní zlyhalo: ' + e.message); }
+    return await dayFooters(pdf);
   } finally { pw.destroy(); fs.unlink(tmp, () => {}); }
+}
+// počet strán úvodu a každého dňa (podľa neviditeľných odkazov v hlavičkách dní)
+async function sectionPages(pdf) {
+  const { PDFDocument, PDFName, PDFString, PDFHexString } = require('pdf-lib');
+  const d = await PDFDocument.load(pdf), pages = d.getPages(), at = [];
+  pages.forEach((pg, n) => { const an = pg.node.Annots(); if (!an) return;
+    for (let i = 0; i < an.size(); i++) { const a = d.context.lookup(an.get(i)), A = a && a.get(PDFName.of('A')), act = A && d.context.lookup(A), u = act && act.get(PDFName.of('URI')); const uri = u instanceof PDFString || u instanceof PDFHexString ? u.decodeText() : ''; if (/^https:\/\/rd\.day\//.test(uri)) at.push(n); } });
+  const all = [0, ...at, pages.length]; return all.slice(1).map((v, i) => v - all[i]);
 }
 // „DEŇ n názov“ next to the page number: the day headers carry tiny links https://rd.day/?l=<label> (print.js) → which page starts which day;
 // the labels are printed once by Chromium (one page per label, transparent) and drawn onto the pages with pdf-lib; the marker links are removed.

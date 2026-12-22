@@ -30,7 +30,7 @@
     const core = m[2].replace(/\s+/g, ' ');
     if (!core) return s;
     let en = Object.prototype.hasOwnProperty.call(DICT, core) ? DICT[core] : null;
-    if (en == null) for (const [re, rep] of RULES) { if (re.test(core)) { en = core.replace(re, rep); break; } }
+    if (en == null) for (const [re, rep] of RULES) { if (re.test(core)) { en = core.replace(re, (...a) => rep.replace(/\$(\d+)/g, (m, i) => { const c = a[+i]; if (c == null) return ''; const t = c.trim(); return Object.prototype.hasOwnProperty.call(DICT, t) ? c.replace(t, () => DICT[t]) : c; })); break; } }
     if (en == null && core.length > 4) {
       if (memo.has(core)) en = memo.get(core);
       else { let t = core, hit = false; for (const k of PARTS) { if (t.includes(k)) { t = t.replace(partRe(k), () => DICT[k]); hit = true; } } en = hit ? t : null; if (memo.size > 4000) memo.clear(); memo.set(core, en); }
@@ -38,6 +38,6 @@
     return en == null ? s : m[1] + en + m[3];
   }
   const en = lang('en') || { DICT: {}, RULES: [] };
-  const api = { DICT: en.DICT, RULES: en.RULES, tr, LANGS: ['sk', 'en', 'cs', 'de', 'hu', 'pl'] };
+  const api = { DICT: en.DICT, RULES: en.RULES, tr, dictOf: (l) => (lang(l) || { DICT: {} }).DICT, LANGS: ['sk', 'en', 'cs', 'de', 'hu', 'pl'] };
   if (isNode) module.exports = api; else root.I18N_DICT = api;
 })(typeof window !== 'undefined' ? window : globalThis);
