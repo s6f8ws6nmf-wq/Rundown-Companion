@@ -1,10 +1,10 @@
 {
-  "version": "1.6.30",
-  "notes": "Mapa: trasa rovno s políčkami A a B, návrhy miest pri písaní (mapa, Lokácia, ubytovanie), body trasy sa presúvajú ťahaním.",
+  "version": "1.7.0",
+  "notes": "Veľký update. Počasie: predpoveď v dispozíciách a v nadpise Bloku/Dňa, sledovanie zmien s upozornením, predpoveď po hodinách. Tri dizajny PDF scenára a dva dizajny dispozícií vrátane medzinárodného call sheetu. Výpisy po dňoch (kamery, zvuk, postavy, PP, rekvizity) s poznámkami. Farebné tímy postáv, Cliffhanger, úspornejšie PDF, export do viacerých jazykov.",
   "ios": {
-    "version": "1.6.30",
-    "build": 248,
+    "version": "1.7.0",
+    "build": 249,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "Mapa: trasa rovno s políčkami A a B, návrhy miest pri písaní (mapa, Lokácia, ubytovanie), body trasy sa presúvajú ťahaním."
+    "notes": "Veľký update. Pamäť stiahnutých vecí, prehliadač knižnice ako na Macu, kalendár po mesiacoch, týždňoch a rokoch, poslanie scenára do TC Loggera."
   }
 }

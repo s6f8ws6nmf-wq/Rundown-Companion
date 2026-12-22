@@ -1,3 +1,9 @@
+Verzia 1.7.0 (build 249)
+• Pamäť stiahnutých vecí – knižnica sa ukáže hneď
+• Prehliadač knižnice ako na Macu
+• Kalendár: mesiac, týždeň, rok
+• Poslať scenár do TC Loggera
+
 Verzia 1.4.30 (build 45)
 • Kontrola aktualizácií zo súkromného repozitára
 
