@@ -1,3 +1,9 @@
+Verzia 1.7.1 (build 251)
+• Nový vzhľad – matné sklo
+• Kalendár › Týždeň vyzerá ako na Macu
+• Export kalendára do PDF a Excelu (Štandard / Moderný)
+• Nastavenia: rozpätie roka a začiatok týždňa
+
 Verzia 1.7.0 (build 249)
 • Pamäť stiahnutých vecí – knižnica sa ukáže hneď
 • Prehliadač knižnice ako na Macu
