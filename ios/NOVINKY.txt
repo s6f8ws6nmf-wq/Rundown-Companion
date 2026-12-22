@@ -1,5 +1,6 @@
 Verzia 1.8.1 (build 256)
 • Kalendár: podržaním dňa alebo výroby pridáte novú výrobu
+• Výraznejšie tlačidlo novej výroby a nepriehľadné okno dňa
 
 Verzia 1.8.0 (build 255)
 • Nová záložka Koncept: poznámky, fotky z mobilu do cloudu, spárovanie s prezentáciou
