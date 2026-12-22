@@ -382,7 +382,7 @@ struct BrowserTab: View {
         case .cast(let f): DocView(dav: lib.dav, path: f.path, title: castName(f), kind: "pres")
         case .edit(let d): ScenarioHub(dav: lib.dav, doc: d)
         case .doc(let d):
-            DocView(dav: lib.dav, path: d.file?.path ?? "", title: d.title, kind: d.kind, tools: d.kind == "scen" ? AnyView(tools(d)) : nil)
+            DocEditorScreen(dav: lib.dav, path: d.file?.path ?? "", title: d.title, tools: d.kind == "scen" ? AnyView(tools(d)) : nil)
         }
     }
 

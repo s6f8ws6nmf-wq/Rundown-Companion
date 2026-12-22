@@ -9850,6 +9850,7 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
     else if (!sc && prefs.startMod && !startModDone) view = prefs.startMod === 'cast' ? 'people' : prefs.startMod === 'prod' ? 'dispo' : view;
     startModDone = true;
     if (Host.kind === 'ios') document.body.classList.add('ios');
+    if (window.RD_ONE) document.body.classList.add('rdone');
     if (Host.kind === 'ios' && !noScen && !sc) { mod = kindMod(doc.kind); keepMod(); if (doc.kind === 'pres') view = 'pres'; else if (doc.kind === 'dispo') view = 'dispo'; else if (doc.kind === 'plan') view = 'plan'; }      // iOS: otvorí sa jeden dokument a jeho druh určuje menu, bez prepínača modulov
     else if (doc.kind && !noScen && !sc) { mod = kindMod(doc.kind); keepMod(); if (doc.kind === 'pres') view = 'pres'; else if (doc.kind === 'dispo') view = 'dispo'; else if (doc.kind === 'plan') view = 'plan'; }      // samostatný dokument sa otvorí vo svojom module
     if (innerWidth <= 900 || sc) document.body.classList.add('noside');
@@ -9862,7 +9863,7 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
 
   try { applyTheme(localStorage.getItem('rd.theme') || 'auto'); } catch (_) {}
   if (WIN) { document.body.classList.add('win'); for (const el of document.querySelectorAll('[title]')) el.title = wtx(el.title); }
-  window.App = { get doc() { return doc; }, cmd: (n) => CMD[n] && CMD[n](), start, render };
+  window.App = { get doc() { return doc; }, cmd: (n) => CMD[n] && CMD[n](), start, render, flush: async () => { if (document.activeElement) document.activeElement.blur(); clearTimeout(saveT); if (dirty) await save(); } };
   icons();
   try { new MutationObserver(() => statusDraw()).observe($('saveState'), { childList: true, characterData: true, subtree: true }); } catch (_) {}
   (async () => {

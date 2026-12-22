@@ -89,7 +89,37 @@
   let Host;
   if (tok) Host = remote();
   else if (mac) Host = Object.assign({}, browser, window.rdHost, { kind: 'mac' });
-  else if (ios) {
+  else if (ios && window.RD_ONE) {
+    // iPhone: editor jedného dokumentu (DocEditor.swift). Pred zápisom sa číta aktuálny súbor – keď ho medzitým zmenil Mac, zlúči sa (RD.merge).
+    Host = { kind: 'ios' };
+    for (const k of ['http', 'openUrl', 'prefGet', 'prefSet', 'copy', 'paste', 'exportFile', 'exportPdf', 'renderPdf', 'sharedRead', 'sharedWrite']) Host[k] = (a) => iosCall(k, a || {});
+    let base = '', chain = Promise.resolve();
+    const listeners = {};
+    Host.on = (ev, fn) => { (listeners[ev] = listeners[ev] || []).push(fn); };
+    Host._emit = (ev, data) => { for (const fn of listeners[ev] || []) fn(data); };
+    const same = (x, y) => window.RD.serialize(window.RD.merge(window.RD.normalize(x), window.RD.normalize(y)));
+    Host.load = async () => {
+      const r = await iosCall('load');
+      base = r.text;
+      if (r.draft) {                      // zmeny, ktoré sa minule nepodarilo uložiť (bez internetu)
+        try { r.text = same(r.draft, r.text); setTimeout(() => Host.save({ text: r.text }).catch(() => {}), 1500); } catch (_) {}
+      }
+      return r;
+    };
+    const write = async (a) => {
+      try {
+        const cur = await iosCall('read');
+        let text = a.text;
+        if (cur && cur !== base) text = same(a.text, cur);
+        await iosCall('write', { text });
+        const changed = cur && cur !== base;
+        base = text;
+        if (changed) Host._emit('external', cur);
+        return true;
+      } catch (e) { await iosCall('draft', { text: a.text }).catch(() => {}); throw e; }
+    };
+    Host.save = (a) => { const p = chain.then(() => write(a)); chain = p.catch(() => {}); return p; };
+  } else if (ios) {
     Host = { kind: 'ios' };
     for (const k of ['load', 'save', 'exportFile', 'exportPdf', 'http', 'openUrl', 'prefGet', 'prefSet', 'copy', 'paste', 'close', 'archiveList', 'archiveRead', 'archiveSave', 'archivePick', 'sharedRead', 'sharedWrite', 'renderPdf', 'libTree', 'openHere', 'newHere', 'libCreate']) Host[k] = (a) => iosCall(k, a || {});
     // iOS prints PDFs with UIPrintPageRenderer, which drops links: every <a href> gets two invisible markers,

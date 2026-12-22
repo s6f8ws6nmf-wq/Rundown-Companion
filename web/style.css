@@ -1602,3 +1602,8 @@ body.wxb #wrap{bottom:58px}
 .set-box .set-pages{padding-bottom:16px}
 @media (max-width:620px){#dlgBody .set-box{display:flex;flex-direction:column}.set-box .set-side{border-right:0;border-bottom:1px solid var(--line);padding:12px 50px 8px 12px;margin:0;flex:none}.set-box .set-main{padding:12px 6px 0 14px;flex:1}.set-box .set-h{margin-right:0}}
 .so.so2{align-items:flex-start}.so2 .so-t{display:flex;flex-direction:column;min-width:0;gap:1px}.so2 .so-t b{font-weight:inherit;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.so2 .so-t small{font-size:11px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* iPhone: editor jedného dokumentu – knižnice, moduly a história sú v natívnej appke */
+body.rdone #mods,body.rdone #libsw,body.rdone #navBack,body.rdone #navFwd,body.rdone #navHome,body.rdone .nav-b{display:none!important}
+body.rdone .dayhead .dt{flex:1 0 100%;min-width:0;order:2;font-size:21px}
+body.rdone input,body.rdone textarea,body.rdone select,body.rdone [contenteditable]{font-size:max(16px,1em)}   /* menšie písmo v poli by iPhone pri písaní priblížil */
