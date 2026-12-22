@@ -270,6 +270,42 @@ private struct WeekScroll<W: View>: View {
     }
 }
 
+/// Mesiace vedľa seba (potiahnutie doľava / doprava), v mesiaci karty týždňov pod sebou. Obsah majú iba susedné strany.
+private struct MonthPager<W: View>: View {
+    let range: ClosedRange<Int>
+    @Binding var index: Int
+    let anchor: Int                                 // zvolený deň – jeho týždeň sa posunie na vrch
+    let weeks: (Int) -> [Int]
+    @ViewBuilder let card: (Int, Int) -> W          // týždeň, mesiac
+
+    var body: some View {
+        TabView(selection: $index) {
+            ForEach(Array(range), id: \.self) { i in
+                Group { if abs(i - index) <= 1 { page(i) } else { Color.clear } }.tag(i)
+            }
+        }
+        .tabViewStyle(.page(indexDisplayMode: .never))
+        .ignoresSafeArea(edges: .bottom)
+    }
+
+    private func page(_ i: Int) -> some View {
+        ScrollViewReader { p in
+            ScrollView(showsIndicators: false) {
+                VStack(spacing: 10) { ForEach(weeks(i), id: \.self) { w in card(w, i).id(w) } }
+                    .padding(.horizontal, 8).padding(.top, 8).padding(.bottom, 110)      // miesto pre plávajúcu dolnú lištu
+            }
+            .onAppear { if i == index { DispatchQueue.main.async { go(p, i, false) } } }
+            .onChange(of: anchor) { _ in if i == index { go(p, i, true) } }
+        }
+    }
+
+    private func go(_ p: ScrollViewProxy, _ i: Int, _ smooth: Bool) {
+        let w = Cal.week(anchor, Cal.sun)
+        guard weeks(i).contains(w) else { return }
+        if smooth { withAnimation { p.scrollTo(w, anchor: .top) } } else { p.scrollTo(w, anchor: .top) }
+    }
+}
+
 struct PlanBody: View {
     let plan: PlanData
     var dav: Dav? = nil
@@ -283,6 +319,7 @@ struct PlanBody: View {
     @State private var picked: String? = nil
     @AppStorage("weekStart") private var weekStart = "mon"      // prekreslí kalendár po zmene nastavenia
     @AppStorage("planView") private var planView = 0
+    @AppStorage("planMonth") private var planMonth = "cards"      // cards = Mesiac (karty týždňov), grid = Mesiac kompaktný (mriežka)
     private let red = Color(hex: "#E03C3C")
     private let blue = Color(hex: "#2F80ED")
 
@@ -306,9 +343,10 @@ struct PlanBody: View {
     private func index(_ m: Int) -> Binding<Int> {
         Binding(get: { idx(anchor, m) }, set: { i in if idx(anchor, m) != i { anchor = first(i, m) } })
     }
+    private var cards: Bool { mode == 0 && planMonth != "grid" }
     private func step(_ d: Int) {
         let i = min(max(idx(anchor, mode) + d, range(mode).lowerBound), range(mode).upperBound)
-        index(mode).wrappedValue = i
+        if cards { withAnimation { index(mode).wrappedValue = i } } else { index(mode).wrappedValue = i }
     }
 
     var body: some View {
@@ -320,8 +358,8 @@ struct PlanBody: View {
             .padding(.horizontal, 14).padding(.top, 8)
             if mode == 3 { prods } else {
                 HStack(spacing: 6) {
-                    Button { step(-1) } label: { Image(systemName: "chevron.up").frame(width: 38, height: 32).contentShape(Rectangle()) }
-                    Button { step(1) } label: { Image(systemName: "chevron.down").frame(width: 38, height: 32).contentShape(Rectangle()) }
+                    Button { step(-1) } label: { Image(systemName: cards ? "chevron.left" : "chevron.up").frame(width: 38, height: 32).contentShape(Rectangle()) }
+                    Button { step(1) } label: { Image(systemName: cards ? "chevron.right" : "chevron.down").frame(width: 38, height: 32).contentShape(Rectangle()) }
                     Text(title).font(.headline).lineLimit(1).minimumScaleFactor(0.7)
                     Spacer(minLength: 4)
                     Button("Dnes") { anchor = Cal.today }.font(.subheadline.weight(.semibold))
@@ -333,7 +371,15 @@ struct PlanBody: View {
                 case 1: WeekScroll(range: range(1), index: index(1), height: weekH) { i in week(i) }
                 case 4: PagedScroll(range: range(4), index: index(4)) { i, _ in day(i) }
                 case 2: PagedScroll(range: range(2), index: index(2)) { i, h in year(i, h) }
-                default: PagedScroll(range: range(0), index: index(0)) { i, h in month(i / 12, i % 12 + 1, h) }
+                default:
+                    if cards {
+                        MonthPager(range: range(0), index: index(0), anchor: anchor, weeks: weeks) { w, m in week(w, only: m) }
+                    } else {
+                        PagedScroll(range: range(0), index: index(0)) { i, h in month(i / 12, i % 12 + 1, h) }
+                            .simultaneousGesture(DragGesture(minimumDistance: 30).onEnded { g in      // aj v mriežke: do strán = iný mesiac
+                                if abs(g.translation.width) > 60, abs(g.translation.width) > abs(g.translation.height) * 2 { step(g.translation.width < 0 ? 1 : -1) }
+                            })
+                    }
                 }
             }
         }
@@ -417,12 +463,20 @@ struct PlanBody: View {
     private static let rowH: CGFloat = 36, headH: CGFloat = 32
     private func weekH(_ i: Int) -> CGFloat { Self.headH + (7 + CGFloat(plan.extraW[Cal.sun][i] ?? 0)) * Self.rowH }
 
-    private func week(_ i: Int) -> some View {
-        let mon = first(i, 1), a = Cal.ymd(mon), b = Cal.ymd(mon + 6)
+    /// Týždne, ktoré zasahujú do mesiaca.
+    private func weeks(_ m: Int) -> [Int] {
+        let a = first(m, 0)
+        return Array(Cal.week(a, Cal.sun)...Cal.week(a + Cal.daysIn(m / 12, m % 12 + 1) - 1, Cal.sun))
+    }
+
+    /// Karta týždňa; `only` = iba dni daného mesiaca (zobrazenie Mesiac).
+    private func week(_ i: Int, only: Int? = nil) -> some View {
+        let mon = first(i, 1), days = (mon...(mon + 6)).filter { only == nil || idx($0, 0) == only }
+        let a = Cal.ymd(days.first ?? mon), b = Cal.ymd(days.last ?? mon)
         return VStack(spacing: 0) {
             Text(verbatim: "\(a.d). \(a.m). – \(b.d). \(b.m). \(b.y)").font(.subheadline.bold()).foregroundColor(.white)
                 .frame(maxWidth: .infinity).frame(height: Self.headH).background(blue)
-            ForEach(0..<7, id: \.self) { k in weekRow(mon + k, Cal.wd(mon + k)) }
+            ForEach(days, id: \.self) { n in weekRow(n, Cal.wd(n)) }
         }
         .background(PlanLook.row)
         .clipShape(RoundedRectangle(cornerRadius: 12))

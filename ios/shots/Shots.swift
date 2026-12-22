@@ -38,7 +38,8 @@ final class Shots: XCTestCase {
         tap(app.tabBars.buttons["Kalendár"]); sleep(3); shot("5-kalendar-tmavy")
         XCUIDevice.shared.appearance = .light
         shot("6-kalendar-svetly")
-        tap(app.buttons["Týždeň"]); sleep(1); shot("7-tyzden"); tap(app.buttons["Deň"]); sleep(1); shot("7a-den"); tap(app.buttons["Mesiac"])
+        tap(app.buttons["Týždeň"]); sleep(1); shot("7-tyzden"); tap(app.buttons["Deň"]); sleep(1); shot("7a-den"); tap(app.buttons["Mesiac"]); sleep(1)
+        app.swipeLeft(); sleep(1); shot("6b-mesiac-dalsi"); app.swipeRight(); sleep(1); shot("6c-mesiac-spat")
         if tap(app.buttons["Export kalendára"]) { sleep(6); shot("7b-export"); tap(app.buttons["Štandard"]); sleep(4); shot("7c-export-standard"); tap(app.buttons["Hotovo"]) }
         if tap(app.buttons["Kalendár v iPhone"].firstMatch) {
             sleep(1)
@@ -56,5 +57,7 @@ final class Shots: XCTestCase {
         let b = app.navigationBars.buttons; b.element(boundBy: b.count - 1).tap(); sleep(2); shot("8-nastavenia")
         XCUIDevice.shared.appearance = .dark
         shot("9-nastavenia-tmave")
+        app.terminate(); app.launchArguments = ["-planMonth", "grid"]; app.launch()
+        tap(app.tabBars.buttons["Kalendár"], 20); sleep(3); shot("9b-mesiac-kompaktny"); app.swipeLeft(); sleep(1); shot("9c-kompaktny-dalsi")
     }
 }

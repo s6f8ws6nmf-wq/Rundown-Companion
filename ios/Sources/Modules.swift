@@ -115,6 +115,7 @@ struct SettingsView: View {
     @AppStorage("planYear") private var planYear = 0
     @AppStorage("weekStart") private var weekStart = "mon"
     @AppStorage("planView") private var planView = 0
+    @AppStorage("planMonth") private var planMonth = "cards"
     var body: some View {
         NavigationStack {
             GlassList {
@@ -129,6 +130,7 @@ struct SettingsView: View {
                 Section(header: Text("Kalendár"), footer: Text("Dizajn a rozpätie roka platia pre export – A4 na šírku, celý rok na jednej strane.")) {
                     NavigationLink("Kalendár v iPhone") { CalLinkView() }
                     Picker("Predvolené zobrazenie", selection: $planView) { Text("Mesiac").tag(0); Text("Týždeň").tag(1); Text("Deň").tag(4); Text("Rok").tag(2); Text("Výroby").tag(3) }
+                    Picker("Zobrazenie mesiaca", selection: $planMonth) { Text("Mesiac").tag("cards"); Text("Mesiac kompaktný").tag("grid") }
                     Picker("Dizajn exportu", selection: $planDesign) { Text("Štandard").tag("standard"); Text("Moderný").tag("modern") }
                     Picker("Rozpätie roka", selection: $planYear) {
                         Text("Podľa kalendára").tag(0)
