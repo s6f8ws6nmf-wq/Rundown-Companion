@@ -1093,7 +1093,7 @@ body.dragcard .ldrop{border-color:var(--acc)}
   .proj-libh button svg{font-size:initial}
 }
 .dup-bar{display:flex;align-items:center;gap:10px;margin:0 0 12px;padding:10px 12px;border:1px solid #E0A030;background:rgba(224,160,48,.12);border-radius:12px;font-size:13px}
-.dup-bar span{flex:1}
+.dup-bar>span:nth-child(2){flex:1}
 .dup-bar button{flex:none;white-space:nowrap}
 
 /* Projekty: tlačidlá hlavičky v jednom riadku (na úzkom okne iba ikony), karta scenára v jednom riadku */
@@ -1499,8 +1499,8 @@ body:not(.ios) #saveState{display:none}
 
 .set-find{width:100%;box-sizing:border-box;margin:0 0 10px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-size:14px}
 .set-from{font-size:11.5px;text-transform:uppercase;letter-spacing:.04em;color:#7a8190;margin:12px 2px 4px}
-.dup-list{margin:-4px 0 10px;padding:10px 14px;border:1px solid var(--line);border-radius:10px;background:var(--surface);font-size:13px}
-.dup-g{padding:6px 0;border-bottom:1px solid var(--line)}.dup-g:last-child{border-bottom:0}.dup-f{color:#7a8190;margin-left:12px;font-size:12.5px}
+.dup-list{margin:-4px 0 10px;padding:10px 14px;border:1px solid #E0A030;border-radius:10px;background:rgba(224,160,48,.12);font-size:13px}
+.dup-g{padding:6px 0;border-bottom:1px solid rgba(224,160,48,.35)}.dup-g:last-child{border-bottom:0}.dup-f{color:var(--ink);opacity:.75;margin-left:12px;font-size:12.5px}
 
 #fmt button.is-red .redA{color:#e5e7eb}
 
@@ -1571,3 +1571,4 @@ body.wxb #wrap{bottom:58px}
 .sday-l{display:flex;align-items:center}
 .card>label.fl{display:block;font-weight:600;font-size:13px;margin:14px 0 5px}
 .person.tm{border-color:var(--tc);box-shadow:inset 0 4px 0 var(--tc)}.lpc.tm{border-color:var(--tc);border-left:4px solid var(--tc)}.tmn{display:block;font-weight:700;font-size:10.5px;letter-spacing:.3px}
+.proj-card.conf{border-color:#E0A030!important;background:color-mix(in srgb,#E0A030 12%,var(--surface))!important}

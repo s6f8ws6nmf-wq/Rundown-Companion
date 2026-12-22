@@ -400,7 +400,7 @@
         <div class="kv" style="margin-top:4px"><span>${esc(TL('Začiatok natáčania'))}</span><b>${d.start != null ? fmt(d.start) : '–'}</b></div>${wrap ? `<div class="kv"><span>${esc(TL('Koniec výroby'))}</span><b>${esc(wrap.time)}</b></div>` : ''}</td></tr></table>`;
       const nt = [D.notice.trim(), L && L.note].filter(Boolean).join('\n'); if (nt) h += `<div class="nt">${esc(nt)}</div>`;
       h += `<table>${th('Lokácia', 'Adresa', 'Parkovanie a poznámky', 'Najbližšia nemocnica')}<tr><td><b>${esc(D.placeName)}</b></td><td>${esc(D.placeAddr)}</td><td>${nl(D.placeNote)}</td><td>${nl(D.hospital)}</td></tr></table>`;
-      const wx = wxItems(d); if (wx.length) h += `<table><tr><td style="width:12%"><b>${esc(TL('Počasie'))}</b></td><td>${wx.map(wxHtml).join('')}</td></tr></table>`;
+      const wx = wxItems(d); if (wx.length) h += `<table><tr><td style="width:12%;background:#e6e6e6;vertical-align:middle;font-weight:bold;font-size:.92em;letter-spacing:.4px;text-transform:uppercase">${esc(TL('Počasie'))}</td><td>${wx.map(wxHtml).join('')}</td></tr></table>`;
       const prog = rows.filter((r) => ['scene', 'own'].includes(r.kind));
       h += `<table>${bar('Program', 6)}${th('Čas', 'Scéna', 'Názov a popis', 'Účinkujúci', 'Lokácia', 'Zodpovedný')}`;
       for (const r of prog) {
@@ -472,7 +472,7 @@
         h += `<tr class="${cls}"><td class="d">${i === 0 ? dateCell : ''}</td><td class="tm">${esc(r.time || '')}</td><td class="v">${txt}</td><td class="w">${nl(r.who || '')}</td></tr>`;
       });
       for (const l of d.lodging) h += `<tr class="lod"><td class="d"></td><td class="tm">${nl(l.who)}</td><td class="v"><b>${esc(l.name)}</b>${l.addr ? `<div class="addr">${esc(l.addr)}</div>` : ''}</td><td class="w"></td></tr>`;
-      { const wx = wxItems(d); if (wx.length) h += `<tr class="wx"><td class="d"></td><td class="tm" style="font-weight:normal;color:#555">${esc(TL('Počasie'))}</td><td class="v" colspan="2">${wx.map(wxHtml).join('')}</td></tr>`; }
+      { const wx = wxItems(d); if (wx.length) h += `<tr class="wx"><td class="d"></td><td class="tm" style="vertical-align:middle">${esc(TL('Počasie'))}</td><td class="v" colspan="2">${wx.map(wxHtml).join('')}</td></tr>`; }
       h += `</tbody></table></div>`;
     }
     }

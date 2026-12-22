@@ -1755,7 +1755,7 @@ function migrateKinds(dry) {
     if (!dP && !dD) continue;
     if (openFiles.has(f)) { res.skipped++; continue; }
     res.scenarios++; if (dP) res.pres++; if (dD) res.dispo++;
-    res.list.push({ title: p.title || path.basename(f, '.rundown'), show: p.show || '', file: path.basename(f), pres: dP, dispo: dD });
+    res.list.push({ title: p.title || path.basename(f, '.rundown'), show: p.show || '', file: path.basename(f), path: f, pres: dP, dispo: dD });
     if (dry) continue;
     try {
       const base = JSON.parse(RD.serialize(p)), now = Date.now(), link = { id: p.id, title: p.title || '' };
