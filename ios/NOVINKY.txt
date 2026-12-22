@@ -1,6 +1,6 @@
 Verzia 1.8.1 (build 256)
 • Kalendár: podržaním dňa alebo výroby pridáte novú výrobu
-• Veľké sklenené (+) na novú výrobu v kalendári aj v okne dňa; okno dňa je nepriehľadné
+• Veľké sklenené (+) na novú výrobu v kalendári vpravo dole, v okne dňa v strede dole; okno dňa je nepriehľadné
 
 Verzia 1.8.0 (build 255)
 • Nová záložka Koncept: poznámky, fotky z mobilu do cloudu, spárovanie s prezentáciou

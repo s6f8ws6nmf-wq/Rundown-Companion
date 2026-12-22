@@ -488,6 +488,10 @@ struct PlanBody: View {
                 case .over: PlanOverView(dav: store.dav, current: store.path) { Task { await store.loadOvers() } }
                 case .day(let d):
                     GlassList { dayRow(d) }
+                        .safeAreaInset(edge: .bottom) {          // veľké (+) v strede dole
+                            Button { panel = .form(nil, Cal.parse(d) ?? Cal.today) } label: { bigPlus }
+                                .buttonStyle(.plain).padding(.bottom, 8).accessibilityLabel("Nová výroba od tohto dňa")
+                        }
                         .navigationTitle(prettyDate(d))
                         .navigationBarTitleDisplayMode(.inline)
                         .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Hotovo") { panel = nil } } }
@@ -827,8 +831,6 @@ struct PlanBody: View {
                     .contextMenu { prodMenu(q, Cal.parse(d) ?? Cal.today) }
                 }
             }
-            Button { panel = .form(nil, Cal.parse(d) ?? Cal.today) } label: { bigPlus }
-                .buttonStyle(.borderless).frame(maxWidth: .infinity).padding(.top, 6).accessibilityLabel("Nová výroba od tohto dňa")
             if es.contains(where: movable) { Text("Ťuknutím výrobu upravíte. V kalendári ju podržte a preneste na iný deň.").font(.caption).foregroundColor(.secondary) }
             let my = link.mine[d] ?? []
             if !my.isEmpty {
