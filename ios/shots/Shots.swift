@@ -49,6 +49,7 @@ final class Shots: XCTestCase {
             if s.waitForExistence(timeout: 15) { s.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap() } else { print("SHOTS chýba iný kalendár") }
             sleep(2); shot("7f-prekryt"); tap(app.buttons["Hotovo"].firstMatch); sleep(2); shot("7g-prekryte")
         }
+        if tap(app.buttons["Vybrať viac"]) { tap(any("R02/D3")); tap(any("R02/D2"), 4); sleep(1); shot("7k-vyber"); tap(app.buttons["Vybrať viac"]) }
         let from = any("R02/D3"), to = any(day(2))
         if from.waitForExistence(timeout: 5), to.waitForExistence(timeout: 5) {
             from.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 1.2, thenDragTo: to.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)), withVelocity: .slow, thenHoldForDuration: 0.8); sleep(1); shot("7h-po-presune")
