@@ -1670,3 +1670,8 @@ body.rdone input,body.rdone textarea,body.rdone select,body.rdone [contenteditab
 .cm.nt{border-color:#2563EB;background:rgba(37,99,235,.07)}.cm.nt .cm-who{color:#2563EB}.cm-min.nt{color:#2563EB}
 .dayhead{position:relative}.ddw{position:static}.ddw>.cm-sw{left:auto;right:0}
 .dayhead .cm-sw{border:0!important}
+.cm-h .cm-who{flex:none}
+.cm-name{flex:none;max-width:180px;font:600 12px inherit;font-family:inherit;color:var(--ink);background:transparent;border:1px solid transparent;border-radius:6px;padding:0 4px;min-height:0;height:20px;width:auto}
+.cm-name:hover,.cm-name:focus,.cm-name:placeholder-shown{border-color:var(--line3);background:var(--surface)}
+.cm-when{flex:1;font-size:11px;color:var(--mut);white-space:nowrap;overflow:hidden}
+.cm-sig{font-size:11px;font-weight:600;color:var(--mut);padding:0 0 2px}

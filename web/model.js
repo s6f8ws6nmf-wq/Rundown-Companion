@@ -290,7 +290,7 @@
     if (x.logger) p.logger = x.logger;
     // deleted days / blocks (so that merging with an older copy does not bring them back)
     // komentáre z pripomienkovania: patria k bloku, dňu alebo riadku dispozícií (`at`); zmazané ostávajú ako značka del, aby sa nevrátili
-    p.comments = arr(x.comments).filter((c) => c && typeof c === 'object' && c.id && c.at).slice(-3000).map((c) => ({ id: S(c.id, 64), at: S(c.at, 80), by: S(c.by, 60), created: Number(c.created) || 0, text: S(c.text, 4000), state: c.state === 'ok' || c.state === 'no' ? c.state : '', why: S(c.why, 2000), note: c.note == null ? null : S(c.note, 2000), m: Number(c.m) || 0, del: !!c.del }));
+    p.comments = arr(x.comments).filter((c) => c && typeof c === 'object' && c.id && c.at).slice(-3000).map((c) => ({ id: S(c.id, 64), at: S(c.at, 80), by: S(c.by, 60), created: Number(c.created) || 0, text: S(c.text, 4000), state: c.state === 'ok' || c.state === 'no' ? c.state : '', why: S(c.why, 2000), note: c.note == null ? null : S(c.note, 2000), stBy: S(c.stBy, 60), noteBy: S(c.noteBy, 60), m: Number(c.m) || 0, del: !!c.del }));
     p.gone = {}; if (x.gone && typeof x.gone === 'object') for (const [k, v] of Object.entries(x.gone).slice(-3000)) if (Number(v)) p.gone[S(k, 64)] = Number(v);
     return p;
   }
@@ -462,8 +462,8 @@
   }
   // komentáre k bloku/dňu (`at`) a ich riadky do exportov (iba keď si ich používateľ vyžiada)
   const commentsOf = (p, at) => (p.comments || []).filter((c) => c.at === at && !c.del && (c.text || c.note || c.why)).sort((x, y) => x.created - y.created);
-  const commentLines = (c) => [{ k: c.state, t: `${c.state === 'ok' ? 'VYRIEŠENÉ' : c.state === 'no' ? 'NEDÁ SA' : 'KOMENTÁR'}${c.by ? ' (' + c.by + ')' : ''}: ${c.text}`, color: c.state === 'ok' ? '16A34A' : c.state === 'no' ? 'DC2626' : 'B45F06' }]
-    .concat(c.state === 'no' && c.why ? [{ t: 'Prečo: ' + c.why, color: 'DC2626' }] : [], c.note ? [{ t: 'Poznámka: ' + c.note, color: '2563EB' }] : []);
+  const commentLines = (c) => [{ k: c.state, t: `${c.state === 'ok' ? 'VYRIEŠENÉ' : c.state === 'no' ? 'NEDÁ SA' : 'KOMENTÁR'}${c.by ? ' (' + c.by + (c.state && c.stBy && c.stBy !== c.by ? ' → ' + c.stBy : '') + ')' : ''}: ${c.text}`, color: c.state === 'ok' ? '16A34A' : c.state === 'no' ? 'DC2626' : 'B45F06' }]
+    .concat(c.state === 'no' && c.why ? [{ t: 'Prečo: ' + c.why, color: 'DC2626' }] : [], c.note ? [{ t: 'Poznámka' + (c.noteBy ? ' (' + c.noteBy + ')' : '') + ': ' + c.note, color: '2563EB' }] : []);
   // poznámky vo výpisoch p.lnotes {kľúč: {t, m}}; kľúč = deň, alebo deň|druh|položka; novšia vyhráva
   function mergeNotes(out, other) {
     let ch = false;

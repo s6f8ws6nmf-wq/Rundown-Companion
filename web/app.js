@@ -3755,8 +3755,10 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
     const box = h('div', { class: 'cms' });
     const grow = (t) => { t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; };
     const save = (c) => { commit(c, { side: false }); cmBadge(); };
+    const signed = (c, key) => { const k = key === 'note' ? 'noteBy' : key === 'why' ? 'stBy' : ''; if (k && AUTHOR) c[k] = AUTHOR; };      // kto robil zmenu (meno z nastavení)
+    const who = (c, k) => (c[k] ? h('div', { class: 'cm-sig ' + (k === 'noteBy' ? 'n' : '') }, (k === 'noteBy' ? 'Poznámka' : c.state === 'ok' ? 'Vyriešené' : 'Nedá sa') + ' · ' + c[k]) : null);
     const area = (c, key, cls, ph) => {
-      const t = h('textarea', { class: cls, rows: '1', placeholder: ph, spellcheck: 'true', oninput: () => { c[key] = t.value; save(c); grow(t); } });
+      const t = h('textarea', { class: cls, rows: '1', placeholder: ph, spellcheck: 'true', oninput: () => { c[key] = t.value; signed(c, key); save(c); grow(t); } });
       t.value = c[key] || ''; setTimeout(() => grow(t), 0);
       return t;
     };
@@ -3768,18 +3770,22 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
           box.append(h('button', { class: 'cm-min' + (c.state ? ' ' + c.state : c.note ? ' nt' : ''), 'data-cm': c.id, title: 'Rozbaliť – ' + [head, c.by].filter(Boolean).join(' · ') + (c.text ? ': ' + c.text : ''), onclick: () => { cmOpen.add(c.id); draw(); } }, ico('chevr'), h('span', { class: 'cm-line' })));
           continue;
         }
-        const set = (st) => { c.state = c.state === st ? '' : st; save(c); draw(st === 'no' && c.state ? '.cm-why' : ''); };
+        const set = (st) => { c.state = c.state === st ? '' : st; c.stBy = c.state ? AUTHOR : ''; save(c); draw(st === 'no' && c.state ? '.cm-why' : ''); };
         box.append(h('div', { class: 'cm' + (c.state ? ' ' + c.state : c.note ? ' nt' : ''), 'data-cm': c.id },
           h('div', { class: 'cm-h' },
             h('button', { class: 'cm-b cm-fold', title: 'Zbaliť komentár', onclick: () => { cmOpen.delete(c.id); draw(); } }, ico('chevd')),
-            h('span', { class: 'cm-who' }, [head, c.by, c.created ? new Date(c.created).toLocaleString('sk-SK', { dateStyle: 'short', timeStyle: 'short' }) : ''].filter(Boolean).join(' · ')),
+            h('span', { class: 'cm-who' }, head),
+            h('input', { class: 'cm-name', value: c.by || '', maxlength: 40, placeholder: 'Meno', title: 'Meno', size: Math.max(6, (c.by || '').length + 1), oninput: (e) => { c.by = e.target.value; e.target.size = Math.max(6, c.by.length + 1); save(c); } }),
+            h('span', { class: 'cm-when' }, c.created ? new Date(c.created).toLocaleString('sk-SK', { dateStyle: 'short', timeStyle: 'short' }) : ''),
             h('button', { class: 'cm-b cm-ok', title: 'Vyriešené', onclick: () => set('ok') }, ico('check')),
             h('button', { class: 'cm-b cm-no', title: 'Nedá sa vyriešiť', onclick: () => set('no') }, ico('x')),
             h('button', { class: 'cm-b cm-nt', title: 'Poznámka – čo sa dá a čo nie', onclick: () => { if (c.note == null) { c.note = ''; save(c); } draw('.cm-note'); } }, ico('edit')),
             h('button', { class: 'cm-b', title: 'Zmazať komentár', onclick: () => { snapshot(); c.del = true; save(c); draw(); toast('Komentár je zmazaný.', { label: 'Vrátiť', fn: undo }); } }, ico('trash'))),
           area(c, 'text', 'cm-text', 'Napíšte komentár…'),
           c.state === 'no' ? area(c, 'why', 'cm-why', 'Prečo sa to nedá…') : null,
-          c.note != null ? area(c, 'note', 'cm-note', 'Poznámka – čo sa dá a čo nie…') : null));
+          c.state ? who(c, 'stBy') : null,
+          c.note != null ? area(c, 'note', 'cm-note', 'Poznámka – čo sa dá a čo nie…') : null,
+          c.note ? who(c, 'noteBy') : null));
       }
       box.append(h('button', { class: 'cm-add', onclick: () => {
         const c = { id: RD.rid('c'), at, by: AUTHOR, created: Date.now(), text: '', state: '', why: '', note: null, m: Date.now(), del: false };
