@@ -503,7 +503,8 @@
     const nav = $('mods'); if (!nav) return;
     const sig = MODS.filter((m) => modOn(m[0])).map((m) => m[0]).join();
     if (nav.dataset.sig !== sig) { nav.innerHTML = ''; nav.dataset.sig = sig; for (const [k, label, icon, tip] of MODS) if (modOn(k)) nav.append(h('button', { 'data-mod': k, title: tip, onclick: () => setMod(k) }, ico(icon), h('span', {}, label))); icons(nav); }
-    for (const b of nav.children) b.classList.toggle('on', b.dataset.mod === mod);
+    // v prehliadači knižnice nie je zakliknutý žiadny modul – zaklikne sa podľa toho, čo si z neho vyberiete (želanie)
+    for (const b of nav.children) b.classList.toggle('on', view !== 'projects' && b.dataset.mod === mod);
   }
   function setModOn(k, on) {
     if (!on && MODS.filter((m) => modOn(m[0])).length <= 1 && modOn(k)) { toast('Aspoň jeden modul musí ostať zapnutý.'); return false; }
