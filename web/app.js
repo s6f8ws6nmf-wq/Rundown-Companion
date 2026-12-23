@@ -612,6 +612,9 @@
     box.append(h('div', { class: 'ssep' }), h('div', { class: 'smodh' }, 'Rozpracované'),
       h('div', { class: 'souts' }, wk.map(([l, it]) => h('div', { class: 'so so2', title: `${l.name}: ${it.title || it.name}`, onclick: () => { try { localStorage.setItem('rd.lib', l.name); localStorage.setItem('rd.show', l.name); } catch (_) {} openScenario(it); } }, kindIc(it.kind || 'scen'), h('span', { class: 'so-t' }, h('b', {}, listTitle(it) || it.title || it.name), h('small', {}, workTag(it)), h('small', {}, l.name))))));
   }
+  // archív je v každej ponuke modulu posledný a oddelený čiarou (želanie)
+  const arcLast = (el, label, onclick, on, title) => el.append(h('div', { class: 'ssep' }), h('button', { class: 'sv' + (on ? ' on' : ''), title, onclick }, ico('archive', label)));
+  const arcView = (el) => arcLast(el, 'Archív', () => setProjView('arc'), view === 'projects' && projView === 'arc', 'Ukázať v knižnici: archív');
   function renderSide() {
     const s = $('side'); const top = s.scrollTop; const dbox = $('docBox'); s.innerHTML = '';
     { const dk = dbox.querySelector('#docKind'); if (dk) { dk.innerHTML = ''; dk.append(kindIc({ cast: 'pres', prod: 'dispo', pre: 'plan' }[mod] || 'scen')); } }
@@ -643,6 +646,7 @@
         h('span', { class: 'dot' }), `${i + 1}. ${x.title || RDPres.KINDS[x.kind]}`)))));
       if (!noScen) box.append(h('div', { class: 'souts' }, ADD_KINDS.map(([k, lab]) => h('div', { class: 'so', title: 'Pridať snímku: ' + lab, onclick: (e) => presAdd(k, undefined, e) }, '+ ' + lab))));
       if (noScen) workSide(box);
+      arcView(box);
     }
     if (mod === 'prod') {
       box.append(h('button', { class: 'sv', title: 'Nová dispozícia – z otvoreného scenára, vlastná (bez scenára) alebo z iného scenára', onclick: newDispoMenu }, ico('plus', 'Nová dispozícia')));
@@ -680,13 +684,13 @@
       box.append(h('button', { class: 'sv', title: 'Otvoriť aplikáciu Timecode Logger', onclick: openLoggerApp }, ico('open', 'Otvoriť TC Logger')));
       box.append(h('button', { class: 'sv', title: 'Uložiť kópiu otvoreného scenára pre Timecode Logger', onclick: exportToLogger }, ico('up', 'Export do TC Loggera')));
       box.append(h('button', { class: 'sv', title: 'Načítať scenár s logmi z Timecode Loggera', onclick: importFromLogger }, ico('import', 'Import z TC Loggera')));
-      workSide(box); s.scrollTop = top; icons(s); return;
+      workSide(box); arcView(box); s.scrollTop = top; icons(s); return;
     }
     if (mod === 'scen' && noScen) {
       // no scenario open: the episodes of the chosen library (newest first) – click = open, or start a new one
       const lib = actLib(), L = libMetas[lib.toLowerCase()], all = (L && L.files) || [];
       const cnt = { pres: all.filter((x) => x.kind === 'pres').length, scen: all.filter((x) => !x.kind || x.kind === 'scen').length, dispo: all.filter((x) => x.kind === 'dispo').length, log: all.filter((x) => x.kind === 'log').length };
-      const PV = [['all', 'Všetko', 'folder', all.length], ['pres', 'Prezentácie', 'photo', cnt.pres], ['scen', 'Scenáre', 'film', cnt.scen], ['dispo', 'Dispozície', 'route', cnt.dispo], ['log', 'Logy', 'list', cnt.log], ['arc', 'Archív', 'archive', null]];
+      const PV = [['all', 'Všetko', 'folder', all.length], ['pres', 'Prezentácie', 'photo', cnt.pres], ['scen', 'Scenáre', 'film', cnt.scen], ['dispo', 'Dispozície', 'route', cnt.dispo], ['log', 'Logy', 'list', cnt.log]];
       for (const [k, lab, ic, n] of PV.filter((x) => ({ pres: 'cast', dispo: 'prod', log: 'log' }[x[0]] ? modOn({ pres: 'cast', dispo: 'prod', log: 'log' }[x[0]]) : true))) box.append(h('button', { class: 'sv' + (view === 'projects' && projView === k ? ' on' : ''), title: 'Ukázať v knižnici: ' + lab.toLowerCase(), onclick: () => setProjView(k) }, ico(ic, lab), n != null ? h('span', { class: 'note-s', style: 'margin-left:auto' }, String(n)) : null));
       box.append(h('div', { class: 'ssep' }));
       if (lib) {
@@ -695,6 +699,7 @@
         if (modOn('prod')) box.append(h('button', { class: 'sv', title: 'Nová dispozícia', onclick: () => newDispoMenu() }, ico('plus', 'Nová dispozícia')));
       }
       workSide(box);
+      arcView(box);
       s.scrollTop = top; icons(s); return;
     }
     if (mod === 'scen') {
@@ -731,6 +736,8 @@
       days.append(h('div', { class: 'sday' + (d.unassigned ? ' unas' : '') + (d.done ? ' done' : '') }, h('div', { class: 'sdayh' }, dchk, h('button', { class: 'sv' + (view === d.id ? ' on' : ''), onclick: () => go(d.id) }, h('span', { class: 'sday-l' }, d.label || 'DEŇ', wxMark(d.id)), h('small', {}, d.title ? d.title : '')), d.unassigned || !d.done ? null : h('button', { class: 'ib sday-lock' + (d.lock ? ' on' : ''), title: d.lock ? 'Uzamknuté – import deň nezmení (kliknutím odomknete)' : 'Odomknuté – kliknutím uzamknete', onclick: (e) => { e.stopPropagation(); setLock(d, !d.lock); } }, ico(d.lock ? 'lock' : 'lock')), h('button', { class: 'ib smore', title: 'Deň – posunúť, vymazať…', onclick: (e) => dayMenu(e, d) }, ico('more'))), outs));
     }
     s.append(days, h('button', { class: 'sadd', onclick: addDay }, ico('plus', 'Pridať blok/deň')));
+    const foot = h('div', { class: 'sgbox' }); s.append(foot);
+    arcLast(foot, 'Archív scenárov', () => toggleArc(true), document.body.classList.contains('arc-on'), 'Archív relácií – staré scenáre podľa sérií a rokov');
     s.scrollTop = top; icons(s);
   }
   // ---------- search in the open scenario ----------
