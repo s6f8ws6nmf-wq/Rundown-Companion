@@ -1633,7 +1633,6 @@ body.rdone input,body.rdone textarea,body.rdone select,body.rdone [contenteditab
 .cm.ok{border-color:#16A34A;background:rgba(22,163,74,.07)}.cm.ok .cm-who{color:#16A34A}.cm.ok .cm-text{color:var(--mut);text-decoration:line-through}
 .cm.no{border-color:var(--red);background:var(--red-s)}.cm.no .cm-who{color:var(--red)}
 .cm-add{border:0!important;background:none!important;box-shadow:none!important;padding:0 2px!important;min-height:0;height:18px;font-size:11px;color:#D97706;opacity:.65;cursor:pointer}.cm-add:hover{opacity:1}
-#btnCm.on{color:#D97706;border-color:#F08C00}#cmN{min-width:16px;height:16px;line-height:16px;border-radius:8px;background:#F08C00;color:#fff;font-size:10px;text-align:center;padding:0 4px}
 .page>.cms.cm-day{margin:6px 0 0}
 :root[data-theme=dark] .cm-who,:root[data-theme=dark] .cms textarea.cm-text{color:#FFB454}:root[data-theme=dark] .cms textarea.cm-note{color:#7CACFF}
 @media (prefers-color-scheme:dark){:root[data-theme=auto] .cm-who,:root[data-theme=auto] .cms textarea.cm-text{color:#FFB454}:root[data-theme=auto] .cms textarea.cm-note{color:#7CACFF}}
@@ -1643,10 +1642,25 @@ body.rdone input,body.rdone textarea,body.rdone select,body.rdone [contenteditab
 .cm-line{flex:1;height:2px;border-radius:2px;background:currentColor;opacity:.75}
 .cm-min.ok{color:#16A34A}.cm-min.no{color:var(--red)}
 .cm-fold{width:18px;color:inherit!important;opacity:.7}
-/* komentáre nesmú rozťahovať scenár: „+ Komentár“ stojí vedľa zbalenej čiary a celé sa to vojde do medzery medzi blokmi */
-.cms{flex-direction:row;flex-wrap:wrap;align-items:center;gap:2px 10px;margin:-9px 0 -11px 14px}
-.cms>.cm{flex:0 0 100%}
-.cms>.cm-min{flex:1 1 calc(100% - 110px);width:auto}
-.cms>.cm-add{margin-left:auto;height:16px}
-.page>.cms.cm-day{margin:0 0 0 14px}
+/* zbalené (aj žiadne) komentáre NEZABERAJÚ miesto – scény sú presne ako bez komentárov; čiara leží v medzere */
+.cms.open{flex-direction:row;flex-wrap:wrap;align-items:center;gap:2px 10px}
+.cms.open>.cm{flex:0 0 100%}.cms.open>.cm-min{flex:0 0 100%;height:12px}.cms.open>.cm-add{margin-left:auto;height:16px}
+.cms:not(.open){position:relative;flex-direction:row;align-items:flex-start;gap:8px;height:0;margin:0 0 0 14px;z-index:2}
+.cms:not(.open)>.cm-min{flex:1 1 0;width:auto;height:10px}
+.cms:not(.open)>.cm-min svg{width:11px;height:11px}
+.cms:not(.open)>.cm-add{position:absolute;right:8px;top:0;height:14px;background:var(--bg)!important;padding:0 6px!important;border-radius:6px;opacity:0;pointer-events:none}
+.blocks>.cms:not(.open){margin-top:-12px}
+.blk:hover+.cms>.cm-add,.cms:hover>.cm-add,.cms>.cm-add:focus-visible,.dtab tr:hover+tr.cmtr .cms>.cm-add,.dtab tr.cmtr:hover .cms>.cm-add{opacity:1!important;pointer-events:auto!important}
+.page>.cms.cm-day:not(.open){height:18px}.page>.cms.cm-day>.cm-add{position:static;opacity:.7;pointer-events:auto;margin-left:0}
 .dtab tr.cmtr .cms{margin:0}
+.dtab tr.cmtr .cms:not(.open){margin:-1px 0 0}
+@media (hover:none){.cms:not(.open)>.cm-add{opacity:.7;pointer-events:auto}}
+.blk.has-cm{border-color:#F08C00;box-shadow:0 0 0 1px #F08C00,var(--shadow)}.blk.has-cm .L{background-color:rgba(240,140,0,.07);border-radius:var(--r) 0 0 var(--r)}
+.dayhead.has-cm{border-bottom:2px solid #F08C00}.card.dday.has-cm{border-color:#F08C00;box-shadow:0 0 0 1px #F08C00}
+.dtab tr.has-cm>td{background:rgba(240,140,0,.1)}.dtab tr.has-cm>td:first-child{box-shadow:inset 3px 0 0 #F08C00}
+.ddw{position:relative;display:flex}
+.cm-sw{display:inline-flex;align-items:center;gap:6px;border:0!important;background:none!important;box-shadow:none!important;padding:0!important;min-height:0;height:18px;font-size:11px;font-weight:600;color:var(--mut);cursor:pointer;white-space:nowrap}
+.ddw>.cm-sw{position:absolute;left:0;bottom:100%;margin-bottom:4px}
+.cm-knob{position:relative;width:24px;height:14px;border-radius:7px;background:var(--line3);flex:none}.cm-knob:after{content:'';position:absolute;top:2px;left:2px;width:10px;height:10px;border-radius:50%;background:#fff;transition:left .15s}
+.cm-sw.on{color:#D97706}.cm-sw.on .cm-knob{background:#F08C00}.cm-sw.on .cm-knob:after{left:12px}
+.cm-n{min-width:15px;height:15px;line-height:15px;border-radius:8px;background:#F08C00;color:#fff;font-size:10px;text-align:center;padding:0 4px}

@@ -3739,13 +3739,17 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
   let cmOn = localStorage.getItem('rd.cm') === '1';
   const cmOpen = new Set();      // rozbalené komentáre (inak je z každého iba tenký riadok)
   const cmList = (at) => (doc.comments || []).filter((c) => c.at === at && !c.del).sort((x, y) => x.created - y.created);
-  function cmBadge() {
-    const b = $('btnCm'); if (!b) return;
+  const cmOpenCount = () => {
     const live = new Set((doc && doc.days || []).flatMap((d) => [d.id].concat(d.blocks.map((x) => x.id))));
-    const n = (doc && doc.comments || []).filter((c) => !c.del && !c.state && (c.at.startsWith('d:') || live.has(c.at))).length;      // komentáre zmazaných scén sa nerátajú
-    b.classList.toggle('on', cmOn); $('cmN').textContent = n || ''; $('cmN').hidden = !n;
-    b.title = (cmOn ? 'Skryť komentáre' : 'Zobraziť komentáre') + (n ? ` – nevyriešené: ${n}` : '');
+    return (doc && doc.comments || []).filter((c) => !c.del && !c.state && (c.at.startsWith('d:') || live.has(c.at))).length;      // komentáre zmazaných scén sa nerátajú
+  };
+  function cmBadge() { const n = cmOpenCount(); document.querySelectorAll('.cm-n').forEach((e) => { e.textContent = n || ''; e.hidden = !n; }); }
+  function cmToggle() {
+    cmOn = !cmOn; try { localStorage.setItem('rd.cm', cmOn ? '1' : '0'); } catch (_) {}
+    const m = $('main'), top = m.scrollTop; renderMain(); m.scrollTop = top;
   }
+  // prepínač komentárov nad dátumom (počet = nevyriešené, vidno ho aj pri vypnutých)
+  const cmSwitch = () => { const n = cmOpenCount(); return h('button', { class: 'cm-sw' + (cmOn ? ' on' : ''), title: cmOn ? 'Skryť komentáre' : 'Zobraziť komentáre', onclick: cmToggle }, h('span', { class: 'cm-knob' }), h('span', {}, 'Komentáre'), h('b', { class: 'cm-n', hidden: !n }, n ? String(n) : '')); };
   function commentsBox(at, label) {
     if (!cmOn) return null;
     const box = h('div', { class: 'cms' });
@@ -3781,6 +3785,12 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
         const c = { id: RD.rid('c'), at, by: AUTHOR, created: Date.now(), text: '', state: '', why: '', note: null, m: Date.now(), del: false };
         (doc.comments = doc.comments || []).push(c); cmOpen.add(c.id); save(c); draw(`[data-cm="${c.id}"] .cm-text`);
       } }, label || '+ Komentár'));
+      setTimeout(() => {      // pole, ku ktorému patrí komentár, dostane oranžový akcent
+        const tr = box.closest('tr.cmtr');
+        const t = tr ? tr.previousElementSibling : !box.parentElement ? null : box.parentElement.classList.contains('blocks') ? box.previousElementSibling : box.classList.contains('cm-day') ? box.parentElement.querySelector('.dayhead') : box.closest('.dday');
+        if (t) t.classList.toggle('has-cm', cmList(at).length > 0);
+      }, 0);
+      box.classList.toggle('open', !!box.querySelector('div.cm'));      // bez rozbaleného komentára nezaberá žiadne miesto
       icons(box);
       if (focus) setTimeout(() => { const t = box.querySelector(focus); if (t) t.focus(); }, 0);
     };
@@ -3793,12 +3803,12 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
     const head = h('div', { class: 'dayhead' },
       h('input', { class: 'dl', value: d.label, placeholder: 'DEŇ 1', oninput: (e) => { d.label = e.target.value; commit(d); } }),
       h('input', { class: 'dt', value: d.title, placeholder: 'Názov dňa – napr. „NIE SME KOLIBA“', oninput: (e) => { d.title = e.target.value; commit(d); } }),
-      h('input', { class: 'dd', type: 'date', value: d.date, onchange: (e) => { d.date = e.target.value; commit(d); dt.textContent = RD.fmtDate(d.date); } }),
+      h('div', { class: 'ddw' }, cmSwitch(), h('input', { class: 'dd', type: 'date', value: d.date, onchange: (e) => { d.date = e.target.value; commit(d); dt.textContent = RD.fmtDate(d.date); } })),
       h('button', { class: 'ib', title: 'Vybrať dátum z kalendára (harmonogramu)', onclick: () => planPick((v) => { d.date = v; d.m = Date.now(); commit(d); dt.textContent = RD.fmtDate(d.date); head.querySelector('.dd').value = v; }) }, ico('calendar')),
       h('button', { class: 'ib', title: 'Deň – ďalšie možnosti', onclick: (e) => dayMenu(e, d) }, ico('more')));
     const dt = h('div', { class: 'datetxt' }, RD.fmtDate(d.date));
     head.append(dt, wxMark(d.id));
-    const wxb = wxDayBox(d); if (wxb) head.querySelector('.dd').before(wxb);
+    const wxb = wxDayBox(d); if (wxb) head.querySelector('.ddw').before(wxb);
     page.append(head);
     const box = h('div', { class: 'blocks' });
     const map = RD.crewMap(d);
@@ -5452,7 +5462,7 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
       dcommit(); renderSide(); dispoRedraw(); toast(`${label} – deň je iba v dispozíciách, scenár sa nemení.`);
     }
     page.append(h('div', { class: 'card dtop' },
-      h('div', { class: 'dbar' }, h('h3', {}, 'Dispozície'),
+      h('div', { class: 'dbar' }, h('h3', {}, 'Dispozície'), cmSwitch(),
         h('div', { class: 'mbtns' },
           h('button', { title: 'Vypočíta km a čas jazdy pre všetky presuny (Mapy.com alebo OpenStreetMap) a podľa nich čas zrazu a príchodu', onclick: () => dispoRoutes(true), disabled: dispoRouting }, ico('route', 'Prepočítať trasy')),
           h('button', { title: 'Deň, ktorý sa netočí a je iba v dispozíciách – inštalácia, deinštalácia, cestovný deň…', onclick: () => addDispoDay() }, ico('plus', 'Pridať deň')),
@@ -9962,7 +9972,6 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
   $('docTitle').addEventListener('click', (e) => { e.stopPropagation(); editInline($('docTitle'), 'title'); });
   document.querySelector('#top .ttl').addEventListener('click', () => go('head'));
   $('btnCheck').addEventListener('click', openCheck);
-  $('btnCm').addEventListener('click', () => { cmOn = !cmOn; try { localStorage.setItem('rd.cm', cmOn ? '1' : '0'); } catch (_) {} renderMain(); toast(cmOn ? 'Komentáre sú zobrazené.' : 'Komentáre sú skryté.'); });
   $('btnFind').addEventListener('click', () => openFind());
   // kalendár: Delete / Backspace zmaže označené dni (alebo deň, nad ktorým je myš); nie počas písania a nie v dialógu
   document.addEventListener('keydown', (e) => {
