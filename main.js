@@ -858,6 +858,8 @@ function scenarioInfo(f, st) {
   try {
     const p = RD.normalize(fs.readFileSync(f, 'utf8'));
     return { path: f, name: path.basename(f, '.rundown'), mtime: fs.statSync(f).mtimeMs, m: p.m || 0, id: p.id, kind: p.kind || '', work: !!p.work, final: !!p.final, workAt: p.workAt || 0, link: (p.link && p.link.id) || '', show: p.show, title: p.title, season: p.season, episode: p.episode, ep: RD.epCode(p),
+      // iba koncept (napr. z iPhonu): zatiaľ žiadny blok a najviac jeden deň
+      concept: !!p.concept && (!p.kind || p.kind === 'scen') && p.days.length <= 1 && !p.days.some((d) => d.blocks.length),
       current: !!(st && st.file === f), logs: p.days.some((d) => d.blocks.some((b) => b.log && b.log.length)), days: p.days.filter((d) => d.blocks.length).length,
       scenes: p.days.reduce((a, d) => a + d.blocks.filter((b) => b.type === 'scene' || b.type === 'tmz').length, 0) };
   } catch (_) { return null; }

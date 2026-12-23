@@ -100,8 +100,9 @@ struct DocCard: View {
     private static let day: DateFormatter = { let f = DateFormatter(); f.locale = Locale(identifier: "sk_SK"); f.dateFormat = "d. M. yyyy"; return f }()
     private static let tag: DateFormatter = { let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyyMMdd_HHmm"; return f }()
     private var kc: Color { Kind.color(doc.kind) }
+    private var concept: Bool { doc.concept == true }
     private var meta: String {
-        var a = ["\(doc.days) dní", "\(doc.scenes) scén"]
+        var a: [String] = concept ? [] : ["\(doc.days) dní", "\(doc.scenes) scén"]
         if let m = doc.modified { a.append(DocCard.day.string(from: m)) }
         return a.joined(separator: " · ")
     }
@@ -113,8 +114,8 @@ struct DocCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .center, spacing: 8) {
-                KindIcon(kind: doc.kind)
-                Text(doc.title).font(.subheadline.weight(.bold)).foregroundColor(doc.work ? kc : .rdInk).lineLimit(2)
+                KindIcon(kind: doc.kind).grayscale(concept ? 1 : 0).opacity(concept ? 0.6 : 1)
+                Text(doc.title).font(.subheadline.weight(.bold)).foregroundColor(doc.work ? kc : concept ? .rdMut : .rdInk).lineLimit(2)
                 if !doc.ep.isEmpty { Text(doc.ep).font(.caption2.weight(.bold)).foregroundColor(.rdMut) }
                 Spacer(minLength: 0)
             }
@@ -122,6 +123,7 @@ struct DocCard: View {
                 Text(meta).font(.caption).foregroundColor(.rdMut).lineLimit(1).minimumScaleFactor(0.8)
                 if doc.work { Text(workTag).font(.caption2.weight(.bold)).foregroundColor(kc).lineLimit(1).minimumScaleFactor(0.7) }
                 Spacer(minLength: 0)
+                if concept { chip("KONCEPT", Color(red: 0.82, green: 0.6, blue: 0), filled: false) }
                 if let l = logs.first {
                     Menu { ForEach(logs) { x in Button(x.title) { open(.doc(x)) } } } label: { chip("LOG", Kind.color("log"), filled: false) } primaryAction: { open(.doc(l)) }
                 }
@@ -140,7 +142,7 @@ struct DocCard: View {
         .padding(.top, shape.vertical && shape.start == .joint ? 10 : 0)
         .padding(.leading, !shape.vertical && shape.start == .joint ? 12 : 0)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .glass(shape, tint: doc.work ? kc.opacity(0.2) : .clear, line: doc.work ? kc : nil)
+        .glass(shape, tint: doc.work ? kc.opacity(0.2) : concept ? Color.gray.opacity(0.18) : .clear, line: doc.work ? kc : nil)
         .contentShape(shape)
         .onTapGesture { open(.doc(doc)) }
         .accessibilityElement(children: .contain)

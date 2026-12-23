@@ -1371,6 +1371,11 @@ body.dragcard .ldrop{border-color:var(--acc)}
 .pc-logchip:hover{background:#12A9A0!important;color:#fff!important}
 
 .pc-meta{display:flex;align-items:center;gap:8px;min-width:0}.pc-meta small{flex:1 1 auto;min-width:0}
+.pc-cptchip{flex:none;display:inline-flex;align-items:center;background:rgba(240,180,0,.16)!important;border-color:#E0A800!important;color:#8A6500!important;font-size:10px;height:16px;line-height:14px;padding:0 7px;margin:0;cursor:inherit}
+:root[data-theme=dark] .pc-cptchip{color:#FFD24A!important}
+@media (prefers-color-scheme:dark){:root[data-theme=auto] .pc-cptchip{color:#FFD24A!important}}
+/* scenár iba s konceptom je vyšedený (klik a úpravy fungujú) */
+.proj-card.cpt{background:color-mix(in srgb,var(--mut) 13%,var(--surface))}.proj-card.cpt .pc-t>b,.proj-card.cpt .pc-meta small{color:var(--mut)}.proj-card.cpt .kic{filter:grayscale(1);opacity:.6}
 
 /* 1.5.82 rovnaká VÝŠKA kariet v riadku (puzzle spoje s polmesiačikom ostávajú pôvodné) */
 .pr-rows .pr-row{align-items:stretch!important}

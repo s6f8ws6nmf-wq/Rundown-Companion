@@ -11,6 +11,7 @@ struct DocInfo: Identifiable, Hashable, Codable {
     var link = ""            // id scenára, s ktorým je prepojený
     var days = 0
     var scenes = 0
+    var concept: Bool? = nil      // scenár má zatiaľ iba koncept (voliteľné – staršia uložená knižnica ho nemá)
     var final = false
     var workAt = 0.0
     var ep = ""              // S03E05
@@ -106,7 +107,7 @@ final class LibStore: ObservableObject {
             let old = Dictionary(docs.map { ($0.folder.path, $0) }, uniquingKeysWith: { a, _ in a })
             var out: [DocInfo] = [], todo: [DavItem] = []
             for f in folders {
-                if !force, let o = old[f.path], !f.etag.isEmpty, o.folder.etag == f.etag { out.append(o) } else { todo.append(f) }
+                if !force, let o = old[f.path], o.concept != nil, !f.etag.isEmpty, o.folder.etag == f.etag { out.append(o) } else { todo.append(f) }
             }
             let first = docs.isEmpty
             let dav = self.dav
@@ -142,9 +143,9 @@ final class LibStore: ObservableObject {
     nonisolated static func info(_ dav: Dav, _ f: DavItem, _ old: DocInfo?) async -> DocInfo? {
         guard let items = try? await dav.list(f.path) else { return old }
         guard let file = items.first(where: { !$0.isDir && $0.name.lowercased().hasSuffix(".rundown") }) else { return nil }
-        if let o = old, let of = o.file, of.path == file.path, !file.etag.isEmpty, of.etag == file.etag {
+        if let o = old, o.concept != nil, let of = o.file, of.path == file.path, !file.etag.isEmpty, of.etag == file.etag {
             var same = DocInfo(folder: f, file: file, kind: o.kind, work: o.work)
-            same.name = o.name; same.docId = o.docId; same.link = o.link; same.days = o.days; same.scenes = o.scenes
+            same.name = o.name; same.docId = o.docId; same.link = o.link; same.days = o.days; same.scenes = o.scenes; same.concept = o.concept
             same.final = o.final; same.workAt = o.workAt; same.ep = o.ep
             return same
         }
@@ -164,6 +165,8 @@ final class LibStore: ObservableObject {
         let days = (o["days"] as? [[String: Any]]) ?? []
         r.days = days.count
         for d in days { r.scenes += ((d["blocks"] as? [[String: Any]]) ?? []).filter { ["scene", "tmz"].contains($0["type"] as? String ?? "") }.count }
+        // iba koncept: zatiaľ žiadny blok a najviac jeden deň (rovnako ako na Macu)
+        r.concept = o["concept"] != nil && r.kind == "scen" && days.count <= 1 && !days.contains { !(($0["blocks"] as? [Any]) ?? []).isEmpty }
         let num = { (v: Any?) -> Int in Int("\(v ?? "")".trimmingCharacters(in: .whitespaces)) ?? 0 }
         let s = num(o["season"]), e = num(o["episode"])
         if s > 0 || e > 0 { r.ep = (s > 0 ? String(format: "S%02d", s) : "Sxx") + (e > 0 ? String(format: "E%02d", e) : "Exx") }
