@@ -1,6 +1,6 @@
 {
-  "version": "1.7.9",
-  "notes": "Oprava: prihlásenie do WhatsAppu – stránka už nehlási, že treba aktualizovať Google Chrome.",
+  "version": "1.7.10",
+  "notes": "Priebeh exportu a aktualizácie je v stavovom riadku, aj s tlačidlami Aktualizovať teraz, Neskôr a Reštartovať. Dlaždice s „+“ sú rovnako vysoké ako scenáre.",
   "ios": {
     "version": "1.8.7",
     "build": 262,

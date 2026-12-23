@@ -9297,8 +9297,20 @@ Vráť CELÝ návrh znova v rovnakom formáte – aj scény z predošlého návr
   function expBox(title) {
     let off = false; const pr = progress(title), ui = { set: (t, f) => pr.set(t, f), stop: () => off };
     const x = h('button', { onclick: () => { off = true; x.disabled = true; pr.set('Ruším…', null); if (ui.job) Host.pdfCancel({ job: ui.job }).catch(() => {}); } }, 'Zrušiť');
-    const el = h('div', { class: 'expbox' }, h('b', {}, title), pr.el, x); pr.set('Pripravujem…', null); $('toast').hidden = true; document.body.append(el);
-    ui.nostop = () => x.remove(); ui.end = () => { el.remove(); if (ui.job) pdfUi.delete(ui.job); }; return (boxNow = ui);
+    const sb = !document.body.classList.contains('ios');      // na počítači je priebeh v stavovom riadku, na iPhone (bez neho) v malom okne
+    const el = h('div', { class: 'expbox' + (sb ? ' sb' : '') }, h('b', {}, title), pr.el, x); pr.set('Pripravujem…', null); $('toast').hidden = true; (sb ? $('sbJob') : document.body).append(el); sbBusy();
+    ui.nostop = () => x.remove(); ui.end = () => { el.remove(); sbBusy(); if (ui.job) pdfUi.delete(ui.job); }; return (boxNow = ui);
+  }
+  // stavový riadok je v úzkom okne skrytý – kým niečo ukazuje, je vidno
+  const sbBusy = () => document.body.classList.toggle('sbbusy', !!($('sbJob').childElementCount || !$('sbUpd').hidden));
+  // nová verzia: ponuka, priebeh sťahovania a reštart v stavovom riadku
+  function updUi(u) {
+    const el = $('sbUpd'); el.innerHTML = ''; el.hidden = !(u && u.state); sbBusy(); if (el.hidden) return;
+    const b = (text, act, cls) => h('button', { class: cls || '', onclick: (e) => { e.currentTarget.disabled = true; Host.updAct({ act }); } }, text);
+    if (u.state === 'offer') el.append(h('b', { title: u.notes || '' }, `Je dostupná nová verzia ${u.version}`), b('Aktualizovať teraz', 'now', 'pri'), b('Neskôr', 'later'));
+    else if (u.state === 'dl') { const pr = progress(u.text); pr.set(null, u.pct / 100); el.append(pr.el); }
+    else if (u.state === 'ready') el.append(h('b', {}, `Verzia ${u.version} je pripravená.`), b('Reštartovať', 'restart', 'pri'));
+    else el.append(h('b', {}, 'Aktualizácia sa nepodarila.'), h('span', { class: 'sbu-err', title: u.text }, u.text), b('Skúsiť znova', 'retry', 'pri'), b('Zavrieť', 'later'));
   }
   const tickUi = () => new Promise((ok) => setTimeout(ok, 30));      // nech sa okno s priebehom stihne nakresliť
   // a = {doc, make, name, …} alebo {html, name, …}; vráti cestu, alebo false (zrušené)
@@ -10470,8 +10482,9 @@ Vráť CELÝ návrh znova v rovnakom formáte – aj scény z predošlého návr
   });
   // the projects folder changed (Nastavenia) – texts (iCloud / priečinok projektov), library and archive follow
   Host.on('projdir', (i) => { CLOUD = !!(i && i.icloud); renderSide(); if (view === 'projects') renderMain(); });
-  // Mac: download of a new version (progress from main.js)
-  Host.on('update', (u) => { const b = $('updBox'); if (!u || u.pct < 0 || !u.text) { b.hidden = true; return; } b.hidden = false; $('updText').textContent = u.text; $('updBar').style.width = Math.max(2, Math.min(100, u.pct)) + '%'; });
+  // nová verzia (stav z main.js)
+  Host.on('update', updUi);
+  if (Host.updState) Host.updState().then(updUi);
 
   let startModDone = false;
   // scenár, ktorý má iba koncept (štítok KONCEPT v knižnici) – otvára sa rovno v Koncepte

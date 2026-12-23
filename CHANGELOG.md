@@ -1,5 +1,10 @@
 # Zmeny (Mac a Windows)
 
+## 1.7.10
+- Priebeh exportu (PDF, Word, PowerPoint, preklad) je v stavovom riadku dole, aj s tlačidlom Zrušiť.
+- Nová verzia sa ohlási v stavovom riadku (Aktualizovať teraz / Neskôr), tam beží sťahovanie a potom je tlačidlo Reštartovať. Vyskakovacie okná sú preč.
+- Knižnica: dlaždice s „+“ sú rovnako vysoké ako karty scenárov.
+
 ## 1.7.9
 - Oprava: okno WhatsAppu hlásilo „WhatsApp funguje v prehliadači Google Chrome 100 a novších verziách“ a nedalo sa prihlásiť. Okno sa teraz hlási rovnako ako appka WhatsApp Big Sur.
 - Okno WhatsAppu sa po výpadku internetu alebo páde stránky načíta samo znova; otváranie skupiny podľa názvu je spoľahlivejšie.

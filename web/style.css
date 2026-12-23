@@ -320,10 +320,6 @@ body.dragmode{user-select:none;-webkit-user-select:none;cursor:grabbing}
 .note-s{font-size:12.5px;color:var(--mut)}
 #toast{position:fixed;left:50%;bottom:calc(40px + var(--safe-b));transform:translateX(-50%);background:var(--toast);color:#fff;padding:10px 16px;border-radius:12px;z-index:70;display:flex;gap:14px;align-items:center;box-shadow:0 10px 30px rgba(0,0,0,.3);max-width:92vw;font-size:13.5px}
 #toast[hidden]{display:none}
-#updBox{position:fixed;right:16px;bottom:calc(16px + var(--safe-b));width:min(340px,calc(100vw - 32px));background:var(--toast);color:#fff;padding:10px 14px;border-radius:12px;z-index:69;font-size:12.5px;box-shadow:0 10px 30px rgba(0,0,0,.3)}
-#updBox[hidden]{display:none}
-.upd-track{height:5px;border-radius:3px;background:rgba(255,255,255,.2);margin-top:7px;overflow:hidden}
-#updBar{height:100%;width:2%;background:#a5b4fc;transition:width .2s}
 #toast button{background:transparent;color:#a5b4fc;border:0;font-weight:700;padding:0}
 .flash{animation:fl 1.4s}
 @keyframes fl{0%{box-shadow:0 0 0 4px rgba(245,158,11,.5)}100%{box-shadow:var(--shadow)}}
@@ -1744,4 +1740,19 @@ body:not(.cm-on) .rt .hl,body:not(.cm-on) .rt span[style*="background-color"]{ba
 @media (max-width:760px){.expbox{bottom:calc(70px + var(--safe-b,0px))}}
 .card .dbar{background-color:var(--surface)}      /* prilepená hlavička karty má farbu karty (v tmavom režime bola čierna) */
 .pr-add{flex:1;min-height:64px;width:100%;display:flex;align-items:center;justify-content:center;border:1.5px dashed var(--line);border-radius:14px;background:transparent;color:var(--mut)}
+.pr-add{margin-bottom:12px}      /* rovnaká medzera dole ako karty → „+“ nie je vyššie než box so scenárom */
 .k-pres .pr-add:hover{border-color:#E07A3F;color:#E07A3F}.k-dispo .pr-add:hover{border-color:#E8423D;color:#E8423D}.pr-add:hover{background:var(--hover)}.pr-add svg{width:20px;height:20px}
+
+/* priebeh exportu a aktualizácie v stavovom riadku */
+#sbar #sbJob,#sbar #sbUpd{display:flex;align-items:center;gap:8px;flex:0 1 auto;min-width:0;color:var(--ink)}
+#sbar #sbJob:empty,#sbar #sbUpd[hidden]{display:none}
+#sbar .expbox.sb{position:static;display:flex;align-items:center;gap:8px;width:auto;padding:0;margin:0;background:none;border:0;border-radius:0;box-shadow:none;font-size:11.5px;min-width:0}
+#sbar b{font-weight:600;white-space:nowrap}
+#sbar .prog{display:flex;flex-direction:row;align-items:center;gap:8px;margin:0;min-width:0;font-size:11.5px}
+#sbar .prog>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;font-size:11.5px}
+#sbar .prog .ptrack{width:150px;flex:none;margin:0}
+#sbar #sbJob button,#sbar #sbUpd button{flex:none;height:19px;min-height:0;padding:0 9px;font-size:11px;line-height:1;border-radius:6px}
+#sbar .sbu-err{overflow:hidden;text-overflow:ellipsis;min-width:0;max-width:340px}
+body.sbbusy #sbar{z-index:80}
+@media (max-width:760px){body.sbbusy:not(.ios) #sbar{display:flex;justify-content:center;bottom:calc(58px + var(--safe-b,0px))}body.sbbusy:not(.ios) #sbar>:not(#sbJob):not(#sbUpd){display:none}body.sbbusy.wxb:not(.ios) #sbar{bottom:calc(92px + var(--safe-b,0px))}}
+#sbar #sbJob:not(:empty)~#sbAct{display:none}      /* „Pripravujem PDF…“ by sa opakovalo */

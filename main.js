@@ -1584,18 +1584,40 @@ function about() {
 // ---------- updates (like TC Logger): check at start and every 6 h → ask → download with progress inside the app → restart ----------
 // the ZIP is downloaded by the app itself (no quarantine flag → no Gatekeeper warning), nothing opens in the browser
 let updating = false, updateAsked = '';
+// stav aktualizácie ukazuje stavový riadok okna (ponuka → sťahovanie → „Reštartovať“ / chyba), žiadne vyskakovacie okná
+let updState = null, updPending = null, updFinish = null;
 const autoUpdate = () => prefs.autoUpdate !== false;
 const mainWin = () => BrowserWindow.getFocusedWindow() || BrowserWindow.getAllWindows().find((w) => !w.isDestroyed()) || null;
-function sendStatus(text, pct) {
+function setUpd(s) {
+  updState = s;
+  const pct = s && s.state === 'dl' ? s.pct : -1;
   for (const w of BrowserWindow.getAllWindows()) {
     if (w.isDestroyed()) continue;
-    try { w.setProgressBar(pct >= 0 && pct <= 100 ? pct / 100 : -1); w.webContents.send('rd:event', 'update', { text, pct }); } catch (_) {}
+    try { w.setProgressBar(pct >= 0 && pct <= 100 ? pct / 100 : -1); w.webContents.send('rd:event', 'update', s || {}); } catch (_) {}
   }
+}
+const sendStatus = (text, pct) => setUpd({ state: 'dl', text, pct });
+function updAct(act) {
+  if (act === 'later') return setUpd(null);
+  if (act === 'retry') { updateAsked = ''; setUpd(null); return checkUpdate(true); }
+  if (act === 'restart') { const f = updFinish; updFinish = null; return f && f(); }
+  if (act !== 'now' || updating || !updPending) return;
+  updating = true; sendStatus(`Sťahujem verziu ${updPending.version}…`, 0);
+  installUpdate(updPending).catch((e) => { updating = false; log.warn('update', String(e && e.message || e)); setUpd({ state: 'error', text: String(e && e.message || e) }); });
+}
+ipcMain.handle('rd:updState', () => updState);
+ipcMain.handle('rd:updAct', (e, { act }) => { updAct(act); return true; });
+// po „Reštartovať“: uložiť scenáre, spustiť inštalačný skript a ukončiť appku
+async function restartInto(to, run) {
+  prefs.updateTo = to; savePrefs();
+  for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send('rd:event', 'menu', 'save');
+  await new Promise((r) => setTimeout(r, 1200));
+  run(); app.quit();
 }
 const isNewer = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let k = 0; k < Math.max(x.length, y.length); k++) { if ((x[k] || 0) !== (y[k] || 0)) return (x[k] || 0) > (y[k] || 0); } return false; };
 const box = (o) => { const w = mainWin(); return w ? dialog.showMessageBox(w, o) : dialog.showMessageBox(o); };
 async function checkUpdate(manual) {
-  if (updating) { if (manual) box({ message: 'Aktualizácia sa práve sťahuje…' }); return; }
+  if (updating) { if (manual) setUpd(updState); return; }
   let v;
   try {
     // the version offered = the version of the published release (its ZIP exists), not version.json alone:
@@ -1623,15 +1645,8 @@ async function checkUpdate(manual) {
   }
   if (!isNewer(v.version, PKG.version)) { if (manual) box({ message: 'Máte najnovšiu verziu.', detail: `Rundown Companion ${PKG.version}` }); return; }
   if (!manual && (!autoUpdate() || updateAsked === v.version)) return;
-  updateAsked = v.version;
-  const b = await box({ type: 'info', message: `Je dostupná nová verzia ${v.version}`, buttons: ['Aktualizovať teraz', 'Neskôr'], defaultId: 0, cancelId: 1,
-    detail: `Máte verziu ${PKG.version}.` + (v.notes ? `\n\nNovinky:\n${v.notes}` : '') + '\n\nAplikácia sa sama stiahne, nainštaluje a znova spustí. Scenáre sa pred tým uložia.' });
-  if (b.response !== 0) return;
-  installUpdate(v).catch(async (e) => {
-    updating = false; sendStatus('', -1);
-    const x = await box({ type: 'warning', message: 'Aktualizácia sa nepodarila.', detail: String(e.message || e), buttons: ['Skúsiť znova', 'Zavrieť'], defaultId: 0, cancelId: 1 });
-    if (x.response === 0) { updateAsked = ''; checkUpdate(true); }
-  });
+  updateAsked = v.version; updPending = v;
+  setUpd({ state: 'offer', version: v.version, current: PKG.version, notes: v.notes });
 }
 const zipName = () => WIN ? 'Rundown-Companion-Windows.zip' : `Rundown-Companion-${process.arch === 'arm64' ? 'AppleSilicon' : 'Intel'}.zip`;
 async function installUpdate(v) {
@@ -1642,8 +1657,6 @@ async function installUpdate(v) {
   if (process.platform !== 'darwin' || !appPath.endsWith('.app')) throw new Error('Aplikácia nebeží z balíka .app.');
   if (appPath.startsWith('/Volumes/')) throw new Error('Aplikácia beží priamo z DMG – najprv ju presuňte do priečinka Aplikácie.');
   try { fs.accessSync(path.dirname(appPath), fs.constants.W_OK); } catch (_) { throw new Error(`Nemám oprávnenie zapisovať do ${path.dirname(appPath)}.`); }
-  updating = true;
-  sendStatus(`Sťahujem verziu ${v.version}…`, 0);
   const url = v.url || `https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion-${process.arch === 'arm64' ? 'AppleSilicon' : 'Intel'}.zip`;
   const work = fs.mkdtempSync(path.join(app.getPath('temp'), 'rdc-update-'));
   const zip = path.join(work, 'update.zip');
@@ -1678,13 +1691,8 @@ async function installUpdate(v) {
     `n=0; while kill -0 ${process.pid} 2>/dev/null; do sleep 0.3; n=$((n+1)); [ $n -gt 200 ] && kill -9 ${process.pid}; done`, `rm -rf ${q(appPath + '.old')}`,
     `if mv ${q(appPath)} ${q(appPath + '.old')} && mv ${q(newApp)} ${q(appPath)}; then rm -rf ${q(appPath + '.old')}; echo OK; else echo FAILED; [ -d ${q(appPath)} ] || mv ${q(appPath + '.old')} ${q(appPath)}; fi`,
     `open ${q(appPath)}`, `rm -rf ${q(work)}`].join('\n') + '\n', { mode: 0o755 });
-  prefs.updateTo = got2 || v.version; savePrefs();
-  sendStatus('', -1);
-  await box({ type: 'info', buttons: ['Reštartovať'], message: `Verzia ${v.version} je pripravená.`, detail: 'Scenáre sa uložia, aplikácia sa zavrie a o chvíľu sa spustí nová verzia.' });
-  for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send('rd:event', 'menu', 'save');
-  await new Promise((r) => setTimeout(r, 1200));
-  spawn('/bin/sh', [script], { detached: true, stdio: 'ignore' }).unref();
-  app.quit();
+  updFinish = () => restartInto(got2 || v.version, () => spawn('/bin/sh', [script], { detached: true, stdio: 'ignore' }).unref());
+  setUpd({ state: 'ready', version: v.version });
 }
 
 // Windows: ZIP (folder „Rundown Companion“) → after quit a PowerShell script copies it over the app folder and starts it again
@@ -1710,8 +1718,6 @@ async function installUpdateWin(v) {
   const appDir = path.dirname(app.getPath('exe'));
   if (!app.isPackaged) throw new Error('Aplikácia nebeží z inštalácie.');
   try { fs.accessSync(appDir, fs.constants.W_OK); } catch (_) { throw new Error(`Nemám oprávnenie zapisovať do ${appDir}. Stiahnite inštalátor znova.`); }
-  updating = true;
-  sendStatus(`Sťahujem verziu ${v.version}…`, 0);
   const work = fs.mkdtempSync(path.join(app.getPath('temp'), 'rdc-update-'));
   const zip = path.join(work, 'update.zip');
   await download(v.url || `https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/${zipName()}`, zip, v);
@@ -1733,13 +1739,8 @@ async function installUpdateWin(v) {
     'Start-Sleep -Milliseconds 500',
     `robocopy ${q(src)} ${q(appDir)} /E /R:10 /W:1 /NFL /NDL /NP`, 'if ($LASTEXITCODE -lt 8) { "OK" } else { "FAILED $LASTEXITCODE" }',
     `Start-Process -FilePath ${q(path.join(appDir, 'Rundown Companion.exe'))}`, 'Stop-Transcript | Out-Null', `Remove-Item -Recurse -Force ${q(work)} -ErrorAction SilentlyContinue`].join('\r\n') + '\r\n');
-  prefs.updateTo = got2 || v.version; savePrefs();
-  sendStatus('', -1);
-  await box({ type: 'info', buttons: ['Reštartovať'], message: `Verzia ${v.version} je pripravená.`, detail: 'Scenáre sa uložia, aplikácia sa zavrie a o chvíľu sa spustí nová verzia.' });
-  for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send('rd:event', 'menu', 'save');
-  await new Promise((r) => setTimeout(r, 1200));
-  spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', script], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
-  app.quit();
+  updFinish = () => restartInto(got2 || v.version, () => spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', script], { detached: true, stdio: 'ignore', windowsHide: true }).unref());
+  setUpd({ state: 'ready', version: v.version });
 }
 
 // ---------- app ----------
