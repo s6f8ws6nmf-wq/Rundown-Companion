@@ -2,9 +2,9 @@
   "version": "1.7.6",
   "notes": "WhatsApp v Koncepte: konverzáciu vyberiete zo zoznamu, názov už netreba prepisovať. Konverzácia sa nájde, aj keď ju vo WhatsAppe nie je hneď vidno. Spoľahlivejšie preberanie fotiek pri väčšom počte správ.",
   "ios": {
-    "version": "1.8.5",
-    "build": 260,
+    "version": "1.8.7",
+    "build": 262,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "• Komentáre k scenáru a dispozíciám (v editore cez ceruzku): vyriešené, nedá sa vyriešiť, poznámka, meno\n• Zvýraznenie textu, ktorého sa komentár týka\n• Deň, názov a prepínač komentárov ostávajú pri rolovaní hore"
+    "notes": "• WhatsApp: konverzáciu vyberiete zo zoznamu (rozbaľovacia ponuka, hľadanie), názov už netreba prepisovať\n• Fotky z WhatsAppu: po načítaní vás appka posunie priamo na ne, nestratia sa ani pri výpadku cloudu a nestiahnuté sa nabudúce skúsia znova\n• GFX – vložený blok s grafikou v texte scény (v editore cez ceruzku)\n• Koncept: priečinok v cloude, kam sa všetko nahráva; scenár iba s konceptom sa otvorí rovno v Koncepte"
   }
 }
