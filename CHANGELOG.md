@@ -1,5 +1,10 @@
 # Zmeny (Mac a Windows)
 
+## 1.7.11
+- Knižnica: samostatná prezentácia alebo dispozícia má vo voľných stĺpcoch „+“ – založí k nej scenár (z dispozície aj s dňami a scénami), prípadne aj druhý dokument, a prepojí ich.
+- Štítky WORK a FINAL sú pod názvom, v rovnakom štýle ako KONCEPT a LOG.
+- Anglické rozhranie: „Koncept“ sa prekladá ako „Draft“.
+
 ## 1.7.10
 - Priebeh exportu (PDF, Word, PowerPoint, preklad) je v stavovom riadku dole, aj s tlačidlom Zrušiť.
 - Nová verzia sa ohlási v stavovom riadku (Aktualizovať teraz / Neskôr), tam beží sťahovanie a potom je tlačidlo Reštartovať. Vyskakovacie okná sú preč.

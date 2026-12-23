@@ -8734,12 +8734,11 @@ Vráť CELÝ návrh znova v rovnakom formáte – aj scény z predošlého návr
         draggable: !arc && (Host.scenarioSetShow || Host.setLink) ? 'true' : null, ondragstart: (e) => { dragIt = it; e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', it.title || it.name); } catch (_) {} }, ondragend: () => { dragIt = null; } },
         it.path && !arc ? h('input', { type: 'checkbox', class: 'pc-chk', title: 'Označiť – potom naraz vymazať, presunúť alebo archivovať', checked: sel.has(it.path), onclick: (e) => e.stopPropagation(), onchange: (e) => { if (e.target.checked) sel.set(it.path, it); else sel.delete(it.path); drawFiles(); } }) : '',
         h('div', { class: 'pc-ep' }, it.id ? epCodeChip(it, it.ep || '', () => drawFiles(), 'pc') : (it.ep || '')),
-        h('div', { class: 'pc-t' }, h('b', {}, kindIc(it.kind || 'scen'), listTitle(it) || it.title || it.name, it.work ? h('span', { class: 'wtag' }, ' ' + workTag(it)) : null), h('div', { class: 'pc-meta' }, h('small', {}, `${it.concept ? '' : `${it.days} dní · ${it.scenes} scén · `}${new Date(it.mtime).toLocaleDateString('sk-SK')}${it.logs ? ' · logy z výroby' : ''}`), it.concept ? h('span', { class: 'workchip pc-cptchip', title: 'Scenár má zatiaľ iba koncept' }, 'KONCEPT') : null, logs && logs.length ? h('button', { class: 'workchip pc-logchip', title: logs.length > 1 ? 'Logy z výroby – ' + logs.length + ' dokumentov' : 'Otvoriť scenár s logmi z výroby', onclick: (e) => { e.stopPropagation(); openLogs(logs); } }, 'LOG') : null), it.path && Host.libReveal ? h('span', { class: 'pc-path', title: it.path }, it.path) : null),
+        h('div', { class: 'pc-t' }, h('b', {}, kindIc(it.kind || 'scen'), listTitle(it) || it.title || it.name, it.work ? h('span', { class: 'wtag' }, ' ' + workTag(it)) : null), h('div', { class: 'pc-meta' }, h('small', {}, `${it.concept ? '' : `${it.days} dní · ${it.scenes} scén · `}${new Date(it.mtime).toLocaleDateString('sk-SK')}${it.logs ? ' · logy z výroby' : ''}`), it.concept ? h('span', { class: 'workchip pc-cptchip', title: 'Scenár má zatiaľ iba koncept' }, 'KONCEPT') : null, logs && logs.length ? h('button', { class: 'workchip pc-logchip', title: logs.length > 1 ? 'Logy z výroby – ' + logs.length + ' dokumentov' : 'Otvoriť scenár s logmi z výroby', onclick: (e) => { e.stopPropagation(); openLogs(logs); } }, 'LOG') : null, !arc && it.kind !== 'plan' ? h('button', { class: 'workchip pc-work' + (it.work ? ' on' : '') + (it.final ? ' final' : ''), title: it.work ? 'Zrušiť značku WORK (rozpracované)' : 'Označiť ako rozpracované (WORK) – bude hore a v zozname Rozpracované', onclick: (e) => { e.stopPropagation(); toggleCardWork(it); } }, it.final ? 'FINAL' : 'WORK') : null), it.path && Host.libReveal ? h('span', { class: 'pc-path', title: it.path }, it.path) : null),
         h('div', { class: 'pc-acts' },
         it.path && Host.libReveal ? h('button', { class: 'ib pc-arc', title: 'Ukázať súbor na disku – tam ho môžete upraviť alebo zmazať', onclick: (e) => { e.stopPropagation(); Host.libReveal({ path: it.path }); } }, ico('folder')) : '',
         it.current ? h('span', { class: 'arc-log', style: 'background:var(--acc)' }, 'otvorený') : h('button', { class: 'pc-open', onclick: (e) => { e.stopPropagation(); openScenario(it); } }, 'Otvoriť'),
         !arc && Host.scenarioSetShow ? h('button', { class: 'ib pc-arc', title: 'Presunúť do inej knižnice (relácie) – dá sa aj potiahnuť kartu na knižnicu vľavo', onclick: (e) => { e.stopPropagation(); moveDlg(it, l); } }, ico('move')) : '',
-        !arc && it.kind !== 'plan' ? h('button', { class: 'workchip pc-work' + (it.work ? ' on' : '') + (it.final ? ' final' : ''), title: it.work ? 'Zrušiť značku WORK (rozpracované)' : 'Označiť ako rozpracované (WORK) – bude hore a v zozname Rozpracované', onclick: (e) => { e.stopPropagation(); toggleCardWork(it); } }, it.final ? 'FINAL' : 'WORK') : '',
         !arc && Host.docCopy ? h('button', { class: 'ib pc-arc', title: 'Duplikovať – vytvorí kópiu v tej istej knižnici', onclick: (e) => { e.stopPropagation(); dupDocs(it, l); } }, ico('copy')) : '',
         Host.versions ? h('button', { class: 'ib pc-arc', title: 'Verzie – aktuálna a staršie', onclick: (e) => { e.stopPropagation(); openVersions(it); } }, ico('clock')) : '',
         Host.archiveMove ? (arc ? h('button', { class: 'ib pc-arc', title: 'Vrátiť z archívu do knižnice relácie', onclick: (e) => { e.stopPropagation(); rowAct(it, l, true); } }, ico('up'))
@@ -8792,6 +8791,10 @@ Vráť CELÝ návrh znova v rovnakom formáte – aj scény z predošlého návr
         const addLinked = (k, sc) => { const P1 = k === 'pres', t = sc.title || sc.name;
           return h('div', { class: 'pr-cell k-' + k }, h('button', { class: 'pr-add', title: P1 ? `Pridať prezentáciu k scenáru „${t}“` : `Pridať dispozíciu k scenáru „${t}“`, onclick: async (e) => { const b = e.currentTarget; b.disabled = true;
             try { await (P1 ? newPresLinked : newDispoLinked)(sc, lib && lib.name); } catch (er) { b.disabled = false; toast((P1 ? 'Prezentácia sa nevytvorila: ' : 'Dispozícia sa nevytvorila: ') + er.message); } } }, ico('plus'))); };
+        // samostatná prezentácia / dispozícia (bez scenára): „+“ vo voľných stĺpcoch založí scenár (prípadne aj druhý dokument) a prepojí ich
+        const addSolo = (k, x) => { const dp = x.kind === 'dispo', t = x.title || x.name, title = k === 'scen' ? (dp ? `Pridať scenár k dispozíciám „${t}“` : `Pridať scenár k prezentácii „${t}“`) : (dp ? `Pridať scenár a prezentáciu k dispozíciám „${t}“` : `Pridať scenár a dispozíciu k prezentácii „${t}“`);
+          return h('div', { class: 'pr-cell k-' + k }, h('button', { class: 'pr-add', title, onclick: async (e) => { const b = e.currentTarget; b.disabled = true;
+            try { await newScenLinked(x, lib && lib.name); if (k !== 'scen') await (k === 'pres' ? newPresLinked : newDispoLinked)({ id: doc.id }, lib && lib.name); } catch (er) { b.disabled = false; toast('Nevytvorilo sa: ' + er.message); } } }, ico('plus'))); };
         const hd = (k, t, n, mk) => h('div', { class: 'proj-sec' }, h('h4', {}, kindIc(k), t, h('small', {}, String(n))),
           h('span', { class: 'proj-sec-b' }, h('button', { class: 'ib prio' + (rowPrio.includes(k) ? ' on' : ''), title: rowPrio.includes(k) ? 'Riadky s týmto druhom sú hore (zapnuté) – kliknutím vypnete' : 'Zoradiť riadky: najprv tie, ktoré majú tento druh dokumentu', onclick: () => { rowPrio = rowPrio.includes(k) ? rowPrio.filter((x) => x !== k) : [...rowPrio, k]; try { localStorage.setItem('rd.rowPrio', JSON.stringify(rowPrio)); } catch (_) {} drawFiles(); } }, ico('up')),
             ...(!arc && mk ? [h('button', { class: 'ib', title: 'Nový', onclick: mk }, ico('plus'))] : [])));
@@ -8815,7 +8818,8 @@ Vráť CELÝ návrh znova v rovnakom formáte – aj scény z predošlého návr
         }
         for (const x of items.filter((y) => !used.has(y) && ((y.kind === 'pres' && sP) || (y.kind === 'dispo' && sD) || (y.kind === 'log' && sG))))
           defs.push({ has: { pres: x.kind === 'pres', scen: x.kind === 'log', dispo: x.kind === 'dispo' }, work: !!x.work,
-            mk: () => dropRow(h('div', { class: 'pr-row solo', style: rst }, sP ? cell(x.kind === 'pres' ? [x] : [], 'pres') : null, cell(x.kind === 'log' ? [x] : [], 'scen'), sD ? cell(x.kind === 'dispo' ? [x] : [], 'dispo') : null), null) });
+            mk: () => { const add = !arc && Host.setLink && (x.kind === 'pres' || x.kind === 'dispo'), at = (k) => (x.kind === k ? cell([x], k) : add ? addSolo(k, x) : cell([], k));
+              return dropRow(h('div', { class: 'pr-row solo', style: rst }, sP ? at('pres') : null, x.kind === 'log' ? cell([x], 'scen') : at('scen'), sD ? at('dispo') : null), null); } });
         // priorita zobrazenia: riadky, ktoré majú dokument vo vybranom stĺpci, idú hore (v poradí zapnutia); inak najprv WORK
         const cmp = (x, y) => { for (const k of rowPrio) { const d = (y[0].has[k] ? 1 : 0) - (x[0].has[k] ? 1 : 0); if (d) return d; } return ((y[0].work ? 1 : 0) - (x[0].work ? 1 : 0)) || (x[1] - y[1]); };
         const order = defs.map((d, i) => [d, i]).sort(cmp).map((x) => x[0]);
@@ -8948,6 +8952,19 @@ Vráť CELÝ návrh znova v rovnakom formáte – aj scény z predošlého návr
     if (!doc.pres || !(doc.pres.slides || []).length) doc.pres = { m: Date.now(), sub: doc.title, slides: RDPres.defaults(doc) };
     presOf(); commit(doc); go('pres'); toast(`Nová prezentácia z „${src.title || 'scenára'}“ (samostatný dokument).`);
     presReviewsAuto();
+  }
+  // scenár k samostatnej prezentácii / dispozícii (z dispozície aj dni a scény); dokument sa naň hneď prepojí
+  async function newScenLinked(it, inLib) {
+    clearTimeout(saveT); if (dirty) await save();
+    const cur = it.id === doc.id, src = cur ? doc : RD.normalize(await Host.archiveRead({ path: it.path })), lib = inLib || src.show, n = RD.newProject();
+    for (const k of ['show', 'title', 'season', 'episode', 'place', 'people', 'teams', 'venue', 'menu', 'presColor', 'color', 'logo', 'nextcloud']) if (src[k] !== undefined) n[k] = JSON.parse(JSON.stringify(src[k]));
+    if (src.kind === 'dispo' && (src.days || []).length) n.days = JSON.parse(JSON.stringify(src.days));
+    n.title = src.title || 'Scenár'; n.m = Date.now(); n.kind = 'scen';
+    const link = { id: n.id, title: n.title };
+    if (cur) { doc.link = link; commit(doc); await save(); } else await Host.setLink({ path: it.path, link });      // najprv prepojiť – keby to nešlo, nič nevznikne
+    if (Host.newHere) await Host.newHere();
+    start({ text: RD.serialize(n), isNew: true, show: lib });
+    mod = 'scen'; keepMod(); rememberShow(lib); commit(doc); await save(); go('head'); toast(`Nový scenár „${n.title}“ v knižnici ${lib}.`);
   }
   async function newDispoFrom(lib) {
     await libRefresh();

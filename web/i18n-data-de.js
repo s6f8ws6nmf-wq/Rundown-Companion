@@ -3438,7 +3438,7 @@
  "ne": "So",
  "Pondelok": "Montag"
 };
-  const RULES = [
+  const RULES = [["^Pridať scenár k dispozíciám „(.*?)“$", "Drehbuch zur Disposition „$1“ hinzufügen"],["^Pridať scenár k prezentácii „(.*?)“$", "Drehbuch zur Präsentation „$1“ hinzufügen"],["^Pridať scenár a prezentáciu k dispozíciám „(.*?)“$", "Drehbuch und Präsentation zur Disposition „$1“ hinzufügen"],["^Pridať scenár a dispozíciu k prezentácii „(.*?)“$", "Drehbuch und Disposition zur Präsentation „$1“ hinzufügen"],["^Nový scenár „(.*?)“ v knižnici ([^:]*?)\\.$", "Neues Drehbuch „$1“ in der Bibliothek $2."],
     [/^Pridať prezentáciu k scenáru „([\s\S]+)“$/, "Präsentation zum Drehbuch „$1“ hinzufügen"],
     [/^Prezentácia sa nevytvorila: ([\s\S]+)$/, "Die Präsentation wurde nicht erstellt: $1"],
     [/^Nová prezentácia z „([\s\S]+)“ \(samostatný dokument\)\.$/, "Neue Präsentation aus „$1“ (eigenes Dokument)."],
