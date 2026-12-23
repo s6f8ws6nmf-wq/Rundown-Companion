@@ -1031,9 +1031,28 @@
   // ---------- WhatsApp do konceptu a bloky „fotka + text“ (web/wa.js; rovnaké ako záložka Koncept v iPhone) ----------
   const waPref = (k, v) => { const key = 'rd.wa.' + k; if (v === undefined) return localStorage.getItem(key) || ''; localStorage.setItem(key, v); return v; };
   let waDays = '14', waStatus = '';
+  // výber konverzácie zo zoznamu načítaného z WhatsAppu (názvy ostávajú iba v tomto počítači)
+  function waPick(id) {
+    const list = () => { try { return JSON.parse(waPref('chats') || '[]'); } catch (_) { return []; } };
+    const sel = h('select', { onchange: () => { if (sel.value === '\u0001') { draw(); load(); } else waPref('group.' + id, sel.value); } });
+    const draw = () => {
+      const cur = waPref('group.' + id), all = list();
+      sel.replaceChildren(h('option', { value: '' }, 'Vyberte konverzáciu…'), ...(cur && !all.includes(cur) ? [cur] : []).concat(all).map((n) => h('option', { value: n }, n)),
+        h('option', { value: '\u0001' }, all.length ? 'Obnoviť zoznam z WhatsAppu…' : 'Načítať zoznam z WhatsAppu…'));
+      sel.value = cur;
+    };
+    const load = async () => {
+      toast('Načítavam konverzácie – okno WhatsAppu nezatvárajte.');
+      const r = await Host.waChats();
+      if (!r || r.error) { toast((r && r.error) || 'Zoznam sa nepodarilo načítať.'); return; }
+      waPref('chats', JSON.stringify(r.names)); draw(); toast(`Konverzácie: ${r.names.length}. Vyberte zo zoznamu.`);
+    };
+    draw();
+    return h('div', { class: 'wa-group' }, sel, h('button', { class: 'ib', title: 'Načítať zoznam konverzácií z WhatsAppu', onclick: load }, ico('refresh')));
+  }
   function waCard() {
     const id = doc.id;
-    const group = h('input', { class: 'wa-group', value: waPref('group.' + id), placeholder: 'Názov WhatsApp skupiny (presne)', oninput: (e) => waPref('group.' + id, e.target.value.trim()) });
+    const group = waPick(id);
     const days = h('select', { onchange: (e) => { waDays = e.target.value; } }, ...[['1', 'Dnes'], ['7', '7 dní'], ['14', '14 dní'], ['30', '30 dní'], ['90', '90 dní'], ['0', 'Všetko']].map(([v, n]) => h('option', { value: v }, n)));
     days.value = waDays;
     const file = h('input', { type: 'file', accept: '.zip,.txt', hidden: true, onchange: async () => {
@@ -1061,9 +1080,9 @@
         h('button', { onclick: () => file.click() }, ico('import', 'Načítať export chatu')), file),
       Host.waOpen ? h('div', { class: 'btns wa-row' }, group,
         h('button', { onclick: () => Host.waOpen() }, ico('open', 'Otvoriť WhatsApp')),
-        h('button', { class: 'pri', onclick: read }, ico('refresh', 'Načítať zo skupiny')),
+        h('button', { class: 'pri', onclick: read }, ico('import', 'Načítať správy')),
         h('button', { onmousedown: (e) => e.preventDefault(), onclick: () => waSend(selectedText()) }, ico('share', 'Napísať do skupiny')),
-        h('button', { class: 'ib', title: 'Odhlásiť WhatsApp a vymazať jeho údaje z počítača', onclick: async () => { await Host.waForget(); toast('WhatsApp je odhlásený.'); } }, ico('x'))) : null,
+        h('button', { class: 'ib', title: 'Odhlásiť WhatsApp a vymazať jeho údaje z počítača', onclick: async () => { await Host.waForget(); waPref('chats', ''); renderMain(); toast('WhatsApp je odhlásený.'); } }, ico('x'))) : null,
       waStatus ? h('div', { class: 'note-s wa-status' }, waStatus) : null);
   }
   // text späť do skupiny: appka ho iba pripraví vo WhatsApp Web, odošle ho používateľ
@@ -1074,7 +1093,7 @@
   }
   function waSend(initial) {
     const id = doc.id;
-    const group = h('input', { class: 'wa-group', value: waPref('group.' + id), placeholder: 'Názov WhatsApp skupiny (presne)', oninput: (e) => waPref('group.' + id, e.target.value.trim()) });
+    const group = waPick(id);
     const text = h('textarea', { class: 'wa-msg', rows: '8', placeholder: 'Text správy' }); text.value = initial || '';
     const go = async () => {
       const t = text.value.trim(); if (!t) { toast('Napíšte text správy.'); return; }

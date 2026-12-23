@@ -790,6 +790,27 @@ function waWindow() {
 }
 ipcMain.handle('rd:waOpen', () => { waWindow(); return true; });
 ipcMain.handle('rd:waForget', async () => { if (waWin && !waWin.isDestroyed()) waWin.close(); await session.fromPartition('persist:whatsapp').clearStorageData(); return true; });
+// názvy všetkých konverzácií (zoznam vľavo sa celý prejde); číta iba názvy
+ipcMain.handle('rd:waChats', async () => {
+  if (waBusy) return { error: 'Počkajte, kým sa dočíta WhatsApp.' };
+  waBusy = true;
+  const w = waWindow(), wc = w.webContents, sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  try {
+    const code = fs.readFileSync(path.join(__dirname, 'web', 'wacollect.js'), 'utf8');
+    const run = async (expr) => { if (w.isDestroyed()) throw new Error('Okno WhatsAppu ste zavreli.'); await wc.executeJavaScript(code); return wc.executeJavaScript(expr); };
+    let r = { names: [], end: false }, empty = 0;
+    await run('window.rdwa.chats(true)');
+    while (!r.end && empty < 180) {          // na prihlásenie sú tri minúty
+      await sleep(r.names.length ? 350 : 1000);
+      r = JSON.parse(await run('window.rdwa.chats()'));
+      if (!r.names.length) empty++;
+      else w.setTitle(`WhatsApp – konverzácie: ${r.names.length}`);
+    }
+    w.setTitle('WhatsApp');
+    log.info('wa', `zoznam konverzácií: ${r.names.length}`);
+    return r.names.length ? { names: r.names } : { error: 'V okne WhatsAppu sa prihláste a skúste znova.' };
+  } catch (err) { log.warn('wa', err.message); return { error: err.message }; } finally { waBusy = false; }
+});
 // otvorí skupinu (alebo nechá otvorený chat), ide od konca hore, čaká na fotky a dlhé texty; vracia správy tak, ako sú na stránke
 ipcMain.handle('rd:waRead', async (e, { group, since }) => {
   if (waBusy) return { error: 'Čítanie už beží.' };
@@ -816,7 +837,8 @@ ipcMain.handle('rd:waRead', async (e, { group, since }) => {
       await sleep(stuck ? 1500 : 700);
     }
     const chat = await run('window.rdwa.title()');
-    const messages = JSON.parse(await run('window.rdwa.take()'));
+    const messages = JSON.parse(await run('window.rdwa.take(true)'));
+    for (const m of messages) { m.img = +m.n ? await run(`window.rdwa.image(${JSON.stringify(m.id)})`) : ''; m.more = +m.more || 0; }
     w.setTitle('WhatsApp');
     log.info('wa', `prečítané správy: ${messages.length}`);
     return { chat, messages };

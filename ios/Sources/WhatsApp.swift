@@ -18,6 +18,9 @@ struct WAChat: Identifiable {
     var messages: [WAMsg]
     var files: [String: Data] = [:]   // fotky zo zipu
     var missing = 0                   // fotky, ktoré sa nestihli stiahnuť
+    var hidden = 0                    // fotky schované v albume za „+3“
+    var seen: [String] = []           // prečítané správy – zapamätajú sa až po uložení konceptu
+    var missed: [String] = []         // správy, ktorým chýba fotka – nabudúce sa skúsia znova
 }
 
 enum WhatsApp {

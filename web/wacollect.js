@@ -45,17 +45,18 @@
     for (var i = 0; i < imgs.length; i++) {
       var g = imgs[i]; if (!g.complete || Math.max(g.naturalWidth, g.naturalHeight) < 200 || used[g.src]) continue;
       used[g.src] = 1;
+      if (g.rdShot && g.rdShot.src === g.src) { out.push(g.rdShot.data); continue; }          // už raz prevedená
       try {
         var k = Math.min(1, 2000 / Math.max(g.naturalWidth, g.naturalHeight)), c = document.createElement('canvas');
         c.width = Math.round(g.naturalWidth * k); c.height = Math.round(g.naturalHeight * k); c.getContext('2d').drawImage(g, 0, 0, c.width, c.height);
-        out.push(c.toDataURL('image/jpeg', 0.9));
+        g.rdShot = { src: g.src, data: c.toDataURL('image/jpeg', 0.9) }; out.push(g.rdShot.data);
       } catch (e) {}
     }
     return out.join('|');
   }
   // fotka v správe, ktorá ešte nie je stiahnutá alebo dokreslená
   function missing(row) {
-    var icon = row.querySelector('[data-icon="media-download"]');
+    var icon = row.querySelector('[data-icon*="media-download"], [data-icon*="image-download"]');
     if (icon) return icon;
     var imgs = shots(row);
     for (var i = 0; i < imgs.length; i++) if (!imgs[i].complete || !imgs[i].naturalWidth) return imgs[i];
@@ -101,7 +102,7 @@
   }
   function scan() {
     var main = document.querySelector('#main'); if (!main) return order.length;
-    var head = main.querySelector('header span[dir="auto"]'), name = head ? head.textContent : '';
+    var name = headName();
     if (name !== chat) { chat = name; order = []; by = {}; }
     var list = rows(main), at = -1;
     for (var i = 0; i < list.length; i++) {
@@ -125,13 +126,56 @@
     }
     return order.length;
   }
-  // otvorí chat podľa názvu (ak je v zozname vľavo); true = je otvorený
+  // názvy sa porovnávajú bez rozdielov, ktoré človek nevidí (veľkosť písmen, medzery, neviditeľné znaky, podoba emoji)
+  function key(s) { return String(s || '').normalize('NFC').replace(/[\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufe0e\ufe0f\ufeff]/g, '').replace(/\s+/g, ' ').trim().toLowerCase(); }
+  function headName() { var h = document.querySelector('#main header span[dir="auto"]'); return h ? txt(h).trim() : ''; }
+  // riadky zoznamu konverzácií vľavo; WhatsApp ich vykreslí iba toľko, koľko sa zmestí na obrazovku
+  function paneRows() {
+    var side = document.querySelector('#pane-side'); if (!side) return [];
+    var r = Array.prototype.slice.call(side.querySelectorAll('[role="listitem"], [role="row"]'));
+    r = r.filter(function (e) { return !r.some(function (o) { return o !== e && o.contains(e); }); });
+    var list = r.map(function (e) { return { row: e, el: e.querySelector('span[title][dir="auto"]') || e.querySelector('span[title]') }; }).filter(function (x) { return x.el; });
+    if (!list.length) list = Array.prototype.map.call(side.querySelectorAll('span[title]'), function (e) { return { row: e, el: e }; });
+    return list.map(function (x) { x.name = x.el.getAttribute('title').replace(/\s+/g, ' ').trim(); return x; }).filter(function (x) { return x.name; })
+      .sort(function (a, b) { return a.row.getBoundingClientRect().top - b.row.getBoundingClientRect().top; });
+  }
+  function paneBox() {
+    var n = document.querySelector('#pane-side'); if (!n) return null;
+    if (n.scrollHeight > n.clientHeight + 4) return n;
+    for (var e = n.querySelector('span[title]'); e && e !== n; e = e.parentElement) if (e.scrollHeight > e.clientHeight + 20 && /(auto|scroll)/.test(getComputedStyle(e).overflowY)) return e;
+    return n;
+  }
+  function paneEnd(b) { return b.scrollTop + b.clientHeight >= b.scrollHeight - 4; }
+  // zoznam názvov všetkých konverzácií: volá sa opakovane, zakaždým sa posunie o kus nižšie; end = zoznam je celý
+  var names = [], still = 0;
+  function chats(restart) {
+    var b = paneBox();
+    if (restart) { names = []; still = 0; if (b) b.scrollTop = 0; }
+    var before = names.length;
+    if (b && !restart) {
+      paneRows().forEach(function (x) { if (names.indexOf(x.name) < 0) names.push(x.name); });
+      if (paneEnd(b) && names.length && names.length === before) still++; else still = 0;
+      // kým zoznam nie je načítaný, ostáva hore (inak by chýbali najnovšie konverzácie)
+      if (still >= 3 || !names.length) b.scrollTop = 0; else b.scrollTop += b.clientHeight * 0.7;
+    }
+    return JSON.stringify({ names: names, end: still >= 3 });
+  }
+  // otvorí chat podľa názvu; keď ho v zozname vľavo nevidno, posúva zoznam, kým ho nenájde (volá sa opakovane); true = je otvorený
+  var clicked = 0, clickedHead = '';
   function open(name) {
-    var want = String(name || '').trim().toLowerCase();
-    var head = document.querySelector('#main header span[dir="auto"]');
-    if (head && (!want || head.textContent.trim().toLowerCase() === want)) return true;
-    var t = document.querySelectorAll('#pane-side span[title]');
-    for (var i = 0; i < t.length; i++) if (t[i].getAttribute('title').trim().toLowerCase() === want) { click(t[i]); break; }
+    var want = key(name), head = headName(), since = Date.now() - clicked;
+    if (head && (!want || key(head) === want)) return true;
+    if (!want) return false;
+    var hit = paneRows().filter(function (x) { return key(x.name) === want; })[0];
+    if (hit) {
+      // hlavička chatu môže mať iný zápis názvu ako zoznam – stačí, že je riadok vybraný a chat sa po kliknutí zmenil
+      var sel = hit.row.querySelector('[aria-selected="true"]') || hit.row.closest('[aria-selected="true"]');
+      if (sel && clicked && since > 2500 && head && head !== clickedHead) return true;
+      if (since > 2500) { clicked = Date.now(); clickedHead = head; click(hit.el); }
+      return false;
+    }
+    var b = paneBox();
+    if (b && since > 2500) b.scrollTop = paneEnd(b) ? 0 : b.scrollTop + b.clientHeight * 0.7;
     return false;
   }
   // o kus vyššie (aby sa fotky stihli zobraziť); false = vyššie sa už nedá
@@ -162,9 +206,18 @@
   }
   window.rdwa = {
     paste: paste, composed: composed,
-    scan: scan, open: open, up: up, down: down, pending: pending,
+    scan: scan, open: open, chats: chats, up: up, down: down, pending: pending,
     title: function () { return chat; },
     oldest: function () { for (var i = 0; i < order.length; i++) if (by[order[i]].pre) return by[order[i]].pre; return ''; },
-    take: function () { scan(); return JSON.stringify(order.map(function (id) { return by[id]; })); }
+    // light = bez fotiek (iba ich počet `n`); fotky sa potom berú po jednej správe cez image(id), aby sa neprenášali stovky MB naraz
+    take: function (light) {
+      scan();
+      return JSON.stringify(order.map(function (id) {
+        var m = by[id]; if (!light) return m;
+        var o = {}; for (var k in m) if (k !== 'img') o[k] = m[k];
+        o.n = String(m.img ? m.img.split('|').length : 0); o.more = String(m.more); return o;
+      }));
+    },
+    image: function (id) { return by[id] ? by[id].img : ''; }
   };
 })();

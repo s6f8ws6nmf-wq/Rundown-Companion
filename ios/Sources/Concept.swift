@@ -234,8 +234,8 @@ struct NewConcept: View {
                         ForEach(lib.docs("pres")) { Text($0.title).tag($0.id) }
                     }
                 }
-                Section(header: Text("WhatsApp (skúška)"), footer: Text("Presný názov skupiny, ako ho vidíte vo WhatsAppe.")) {
-                    TextField("Názov skupiny", text: $f.group).autocorrectionDisabled()
+                Section(header: Text("WhatsApp (skúška)"), footer: Text("Zoznam sa načíta z WhatsApp Web, vyberiete si z neho.")) {
+                    WAChatPicker(name: $f.group)
                 }
             }
             .navigationTitle("Nový koncept")
@@ -381,6 +381,8 @@ struct ConceptView: View {
     @State private var ai = false
     @State private var ncDir = ""
     @State private var folder = false
+    @State private var jump = ""              // pole, na ktoré sa má zoznam posunúť
+    @State private var waNote = ""            // výsledok načítania, ukáže sa priamo pri správach
     private var uploadDir: String { ncDir.isEmpty ? "/" + doc.folder.path + "/PODKLADY" : ncDir }
 
     private var pres: [DocInfo] { lib.docs("pres").filter { !doc.docId.isEmpty && $0.link == doc.docId } }
@@ -419,6 +421,16 @@ struct ConceptView: View {
     }
 
     private var list: some View {
+        ScrollViewReader { at in
+            rows.onChange(of: jump) { j in
+                if j.isEmpty { return }
+                jump = ""
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { withAnimation { at.scrollTo(j, anchor: .top) } }
+            }
+        }
+    }
+
+    private var rows: some View {
         GlassList {
             if !status.isEmpty {
                 Section { HStack(spacing: 10) { if working { ProgressView() }; Text(status).font(.footnote) } }
@@ -438,7 +450,8 @@ struct ConceptView: View {
             }
             ForEach(fields.filter { $0.kind.isEmpty }) { f in
                 Section {
-                    TextField("Názov poľa", text: title(f.id)).font(.title3.bold())
+                    TextField("Názov poľa", text: title(f.id)).font(.title3.bold()).id("f-" + f.id)
+                    if f.isWhatsApp && !waNote.isEmpty { Text(waNote).font(.footnote).foregroundColor(.secondary) }
                     if newestFirst { addRow(f.id) }
                 }
                 ForEach(ordered(f.blocks)) { b in
@@ -603,18 +616,19 @@ struct ConceptView: View {
     }
 
     /// Nahrá fotku do priečinka konceptu v cloude (predvolene PODKLADY); vráti záznam s náhľadom ako na Macu.
-    private func send(_ img: UIImage, _ field: String) async throws -> ConceptPhoto {
+    private func send(_ img: UIImage, _ field: String, keep: Bool = false) async throws -> ConceptPhoto {
         let dir = uploadDir.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        guard let jpg = img.jpegData(compressionQuality: 0.9), let small = img.scaled(1400).jpegData(compressionQuality: 0.86) else { throw rdError("Fotku sa nepodarilo spracovať.") }
         do { try await dav.mkcol(dir) } catch {          // chýbajú aj nadradené priečinky – vytvoria sa postupne
             var cur = ""
             for seg in dir.split(separator: "/") { cur += (cur.isEmpty ? "" : "/") + String(seg); try? await dav.mkcol(cur) }
         }
         let base = String(("Koncept_" + field).folding(options: .diacriticInsensitive, locale: nil).map { $0.isASCII && ($0.isLetter || $0.isNumber) ? $0 : "_" }.prefix(60))
         let df = DateFormatter(); df.locale = Locale(identifier: "en_US_POSIX"); df.dateFormat = "yyyyMMddHHmmss"
-        guard let jpg = img.jpegData(compressionQuality: 0.9), let small = img.scaled(1400).jpegData(compressionQuality: 0.86) else { throw rdError("Fotku sa nepodarilo spracovať.") }
         let name = "\(base)_\(df.string(from: Date()))_\(newId("")).jpg"
-        try await dav.upload(dir + "/" + name, jpg)
-        let url = await dav.link(dir + "/" + name)
+        var url = ""
+        do { try await dav.upload(dir + "/" + name, jpg); url = await dav.link(dir + "/" + name) }
+        catch { if !keep { throw error } }          // `keep`: keď cloud nejde, fotka ostane aspoň v koncepte
         return ConceptPhoto(["id": newId("m"), "kind": "photo", "url": url, "title": "", "thumb": "data:image/jpeg;base64," + small.base64EncodedString()])
     }
 
@@ -624,10 +638,10 @@ struct ConceptView: View {
     private func add(_ c: WAChat) async {
         let field: String
         if let f = fields.first(where: { $0.kind.isEmpty && $0.isWhatsApp }) { field = f.id }
-        else { field = newId("k"); fields.append(ConceptField(id: field, title: "WhatsApp", kind: "", blocks: [], changed: true, raw: [:])) }
+        else { field = newId("k"); fields.insert(ConceptField(id: field, title: "WhatsApp", kind: "", blocks: [], changed: true, raw: [:]), at: 0) }          // hore, nech ho hneď vidno (ako na Macu)
         working = true
         defer { working = false }
-        var time = nowMs(), lost = 0, added = 0, photos = 0
+        var time = nowMs(), lost = 0, local = 0, added = 0, photos = 0
         for (n, m) in c.messages.enumerated() {
             if let d = m.date { time = Int64(d.timeIntervalSince1970 * 1000) }
             let id = ConceptBlock.stableID(time, message: m.key.isEmpty ? m.who + "|" + m.text + "|" + m.media.joined(separator: ",") : m.key)
@@ -637,7 +651,9 @@ struct ConceptView: View {
             for data in m.media.compactMap({ c.files[$0] }) {
                 status = "Nahrávam fotky zo správ (\(n + 1) z \(c.messages.count))…"
                 guard let img = UIImage(data: data) else { lost += 1; continue }
-                do { got.append(try await send(img, "WhatsApp")) } catch { lost += 1 }
+                guard let photo = try? await send(img, "WhatsApp", keep: true) else { lost += 1; continue }
+                if (photo.raw["url"] as? String ?? "").isEmpty { local += 1 }
+                got.append(photo)
             }
             photos += got.count
             if old != nil {
@@ -652,9 +668,14 @@ struct ConceptView: View {
             added += 1
         }
         if await save() {
+            if !c.seen.isEmpty || !c.missed.isEmpty { WAWeb.saved(doc.docId, c) }
             status = "Z WhatsAppu pridané správy: \(added), fotky: \(photos)."
-            if lost > 0 { status += " Nepodarilo sa nahrať: \(lost)." }
-            if c.missing > 0 { status += " Nestiahlo sa fotiek: \(c.missing) – skúste „Načítať znova 14 dní“." }
+            if local > 0 { status += " Do cloudu sa nenahralo: \(local) (v koncepte sú)." }
+            if lost > 0 { status += " Nepodarilo sa spracovať: \(lost)." }
+            if c.missing > 0 { status += " WhatsApp nestiahol fotky: \(c.missing) – nabudúce sa skúsia znova." }
+            if c.hidden > 0 { status += " V albumoch ostalo skrytých fotiek: \(c.hidden) – použite export chatu." }
+            waNote = status
+            jump = "f-" + field
         }
     }
 }
