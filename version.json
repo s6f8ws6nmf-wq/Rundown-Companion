@@ -1,6 +1,6 @@
 {
-  "version": "1.7.11",
-  "notes": "Knižnica: stav scenára KONCEPT / WORK / FINAL, pripnutie hore, výber viacerých cez Shift a ⌘ / Ctrl namiesto políčok, „+“ na scenár aj pri samostatnej prezentácii či dispozícii.",
+  "version": "1.7.12",
+  "notes": "Knižnica: klávesové skratky ⌘ / Ctrl + C, V, D, A a ⇧A.",
   "ios": {
     "version": "1.8.7",
     "build": 262,

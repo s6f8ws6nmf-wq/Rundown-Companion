@@ -5,6 +5,8 @@ const assert = require('assert'), fs = require('fs'), os = require('os'), path =
 const repo = path.join(__dirname, '..'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rdst-')), proj = path.join(dir, 'proj');
 const file = (n) => path.join(proj, '01 LIBRARY', 'TEST', n, n + '.rundown');
 const put = (n, o) => { fs.mkdirSync(path.dirname(file(n)), { recursive: true }); fs.writeFileSync(file(n), RD.serialize(Object.assign({ format: RD.FORMAT, version: 1, id: n, kind: 'scen', show: 'TEST', title: n, created: '2026-01-01', people: [], days: [{ id: 'd' + n, label: 'DEŇ 1', blocks: [{ id: 'b' + n, type: 'scene', title: 'SCÉNA' }] }] }, o))); };
+const other = path.join(proj, '01 LIBRARY', 'INA', 'Cudzi'); fs.mkdirSync(other, { recursive: true });
+fs.writeFileSync(path.join(other, 'Cudzi.rundown'), RD.serialize({ format: RD.FORMAT, version: 1, id: 'cudzi', kind: 'scen', show: 'INA', title: 'Cudzi', created: '2026-01-01', people: [], days: [{ id: 'dc', label: 'DEŇ 1', blocks: [] }] }));
 put('Hotovy', { final: true }); put('Napad', { concept: { m: 1, sections: [{ id: 's', title: 'x', text: 'y' }] }, days: [{ id: 'dk', label: 'DEŇ 1', blocks: [] }] }); put('Robim', {}); put('Pripnuty', { final: true, work: true });
 const read = (n) => RD.normalize(fs.readFileSync(file(n), 'utf8'));
 (async () => {
@@ -33,6 +35,17 @@ const read = (n) => RD.normalize(fs.readFileSync(file(n), 'utf8'));
     await at(1).click({ modifiers: ['Control'] }); assert.equal((await picked()).length, 3); assert.match(await p.locator('.proj-sel').textContent(), /Vybrané: 3/);
     await at(1).click({ modifiers: ['Meta'] }); assert.equal((await picked()).length, 4);
     await p.keyboard.press('Escape'); assert.equal((await picked()).length, 0); assert.equal(await p.locator('.proj-sel').count(), 0); console.log('✓ výber Shift / Ctrl / Cmd / Esc, bez políčok');
+    // skratky ⌘/Ctrl
+    const titles = async () => (await cards()).map((x) => x.split(' ')[0]);
+    await p.keyboard.press('Control+a'); assert.equal((await picked()).length, 4); await p.keyboard.press('Control+Shift+A'); assert.equal((await picked()).length, 0);
+    await p.keyboard.press('Meta+a'); assert.equal((await picked()).length, 4); await p.keyboard.press('Escape');
+    await at(1).click({ modifiers: ['Control'] }); await p.keyboard.press('Control+d'); await p.waitForTimeout(2500); assert.equal((await cards()).length, 5);
+    await at(0).hover(); await p.keyboard.press('Control+c'); await p.keyboard.press('Control+v'); await p.waitForTimeout(2500); assert.equal((await cards()).length, 6, (await titles()).join());
+    // vloženie do inej knižnice: bez dovetku „(kópia)“, originál ostáva
+    await card('Napad').first().hover(); await p.keyboard.press('Control+c');
+    await p.evaluate(() => localStorage.setItem('rd.lib', 'INA')); await p.locator('#navHome').click(); await p.waitForTimeout(1500); await p.keyboard.press('Control+v'); await p.waitForTimeout(2500);
+    assert.deepEqual((await titles()).sort(), ['Cudzi', 'Napad']); assert.ok(fs.existsSync(file('Napad')));
+    console.log('✓ skratky A / Shift+A / C / V / D, aj vloženie do inej knižnice');
     assert.deepEqual(errs, []); console.log('Hotovo.');
   } finally { await app.evaluate(({ app: a }) => a.exit(0)).catch(() => {}); try { fs.rmSync(dir, { recursive: true, force: true }); } catch (_) {} }
 })().catch((e) => { console.error(e.message); process.exit(1); });

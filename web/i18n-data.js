@@ -3455,7 +3455,7 @@
  "Názov bodu (voliteľné) – napr. hotel, lokácia": "Point name (optional) – e.g. hotel, location",
  " (vzdušnou čiarou)": " (straight line)",
 };
-  const RULES = [["^Pridať scenár k dispozíciám „(.*?)“$", "Add a rundown for the call sheets “$1”"],["^Pridať scenár k prezentácii „(.*?)“$", "Add a rundown for the presentation “$1”"],["^Pridať scenár a prezentáciu k dispozíciám „(.*?)“$", "Add a rundown and a presentation for the call sheets “$1”"],["^Pridať scenár a dispozíciu k prezentácii „(.*?)“$", "Add a rundown and call sheets for the presentation “$1”"],["^Nový scenár „(.*?)“ v knižnici ([^:]*?)\\.$", "New rundown “$1” in library $2."],
+  const RULES = [["^Skopírované: (\\d+)$", "Copied: $1"],["^Pridať scenár k dispozíciám „(.*?)“$", "Add a rundown for the call sheets “$1”"],["^Pridať scenár k prezentácii „(.*?)“$", "Add a rundown for the presentation “$1”"],["^Pridať scenár a prezentáciu k dispozíciám „(.*?)“$", "Add a rundown and a presentation for the call sheets “$1”"],["^Pridať scenár a dispozíciu k prezentácii „(.*?)“$", "Add a rundown and call sheets for the presentation “$1”"],["^Nový scenár „(.*?)“ v knižnici ([^:]*?)\\.$", "New rundown “$1” in library $2."],
     [/^Pridať prezentáciu k scenáru „([\s\S]+)“$/, "Add a presentation to the rundown “$1”"],
     [/^Prezentácia sa nevytvorila: ([\s\S]+)$/, "The presentation was not created: $1"],
     [/^Nová prezentácia z „([\s\S]+)“ \(samostatný dokument\)\.$/, "New presentation from “$1” (separate document)."],

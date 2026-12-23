@@ -1,5 +1,8 @@
 # Zmeny (Mac a Windows)
 
+## 1.7.12
+- Knižnica má skratky: ⌘ / Ctrl + C kopíruje vybrané (alebo kartu pod myšou), V ich vloží do zobrazenej knižnice, D ich duplikuje, A vyberie všetko a ⇧A výber zruší.
+
 ## 1.7.11
 - Knižnica: samostatná prezentácia alebo dispozícia má vo voľných stĺpcoch „+“ – založí k nej scenár (z dispozície aj s dňami a scénami), prípadne aj druhý dokument, a prepojí ich.
 - Štítok scenára ukazuje stav: **KONCEPT**, kým nemá ani jeden deň so scénami, potom **WORK**, po dokončení **FINAL**. Klik prepne WORK na FINAL a späť.

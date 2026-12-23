@@ -3437,7 +3437,7 @@
  "ne": "v",
  "Pondelok": "Hétfő"
 };
-  const RULES = [["^Pridať scenár k dispozíciám „(.*?)“$", "Forgatókönyv hozzáadása a(z) „$1“ diszpozícióhoz"],["^Pridať scenár k prezentácii „(.*?)“$", "Forgatókönyv hozzáadása a(z) „$1“ prezentációhoz"],["^Pridať scenár a prezentáciu k dispozíciám „(.*?)“$", "Forgatókönyv és prezentáció hozzáadása a(z) „$1“ diszpozícióhoz"],["^Pridať scenár a dispozíciu k prezentácii „(.*?)“$", "Forgatókönyv és diszpozíció hozzáadása a(z) „$1“ prezentációhoz"],["^Nový scenár „(.*?)“ v knižnici ([^:]*?)\\.$", "Új forgatókönyv: „$1“ a(z) $2 könyvtárban."],
+  const RULES = [["^Skopírované: (\\d+)$", "Másolva: $1"],["^Pridať scenár k dispozíciám „(.*?)“$", "Forgatókönyv hozzáadása a(z) „$1“ diszpozícióhoz"],["^Pridať scenár k prezentácii „(.*?)“$", "Forgatókönyv hozzáadása a(z) „$1“ prezentációhoz"],["^Pridať scenár a prezentáciu k dispozíciám „(.*?)“$", "Forgatókönyv és prezentáció hozzáadása a(z) „$1“ diszpozícióhoz"],["^Pridať scenár a dispozíciu k prezentácii „(.*?)“$", "Forgatókönyv és diszpozíció hozzáadása a(z) „$1“ prezentációhoz"],["^Nový scenár „(.*?)“ v knižnici ([^:]*?)\\.$", "Új forgatókönyv: „$1“ a(z) $2 könyvtárban."],
     [/^Pridať prezentáciu k scenáru „([\s\S]+)“$/, "Prezentáció hozzáadása a(z) „$1” forgatókönyvhöz"],
     [/^Prezentácia sa nevytvorila: ([\s\S]+)$/, "A prezentáció nem jött létre: $1"],
     [/^Nová prezentácia z „([\s\S]+)“ \(samostatný dokument\)\.$/, "Új prezentáció ebből: „$1” (önálló dokumentum)."],

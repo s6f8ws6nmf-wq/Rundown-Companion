@@ -8755,6 +8755,21 @@ Vráť CELÝ návrh znova v rovnakom formáte – aj scény z predošlého návr
       } else { if (!e.shiftKey && sel.has(it.path)) sel.delete(it.path); else sel.set(it.path, it); selAnchor = it.path; }
       drawFiles();
     };
+    const libShortcut = (k, shift) => {
+      if (!files.isConnected) return false;
+      const l = tree.find((x) => x.name === libSel) || {}, mine = new Map((l.files || []).filter((x) => x.path).map((x) => [x.path, x]));
+      const picked = () => (sel.size ? [...sel.values()] : [mine.get(libHov)]).filter((x) => x && x.path);      // bez výberu karta pod myšou
+      if (k === 'a') {
+        sel.clear(); if (!shift) for (const c of files.querySelectorAll('.proj-card[data-path]')) { const it = mine.get(c.dataset.path); if (it) sel.set(it.path, it); }
+        drawFiles(); return true;
+      }
+      if (l.archive) return false;
+      if (k === 'c') { const items = picked(); if (!items.length) return false; libClip = items.map((x) => ({ path: x.path })); toast(`Skopírované: ${items.length}`); return true; }
+      if (!Host.docCopy) return false;
+      const items = k === 'v' ? libClip.map((x) => ({ ...x, current: !!(mine.get(x.path) || {}).current })) : picked();
+      if (!items.length) return false;
+      sel.clear(); dupRun(items, load, k === 'v' ? l.name : ''); return true;
+    };
     const isScenDoc = (it) => !it.kind || it.kind === 'scen';
     // poradie: pripnuté, potom WORK, potom ostatné
     const rank = (it) => (it.work ? 2 : isScenDoc(it) && !it.final && it.written ? 1 : 0);
@@ -8800,6 +8815,7 @@ Vráť CELÝ návrh znova v rovnakom formáte – aj scény z predošlého návr
       if (!shown.length) files.append(h('div', { class: 'empty' }, l.files.length ? 'Nič sa nenašlo.' : 'Knižnica je prázdna – založte nový scenár.'));
       shown.sort((a, b) => rank(b) - rank(a));      // pripnuté, potom WORK, potom ostatné
       for (const k of [...sel.keys()]) if (!l.files.some((x) => x.path === k)) sel.delete(k);
+      libKeys = libShortcut;
       if (sel.size) {
         const bar = h('div', { class: 'proj-sel on' },
           h('b', {}, `Vybrané: ${sel.size}`),
@@ -8939,10 +8955,10 @@ Vráť CELÝ návrh znova v rovnakom formáte – aj scény z predošlého návr
     load();
     return page;
   }
-  async function dupRun(items, after) {
+  async function dupRun(items, after, show) {
     try {
       if (items.some((x) => x.current)) { clearTimeout(saveT); if (dirty) await save(); }      // kópia otvoreného dokumentu má byť aj s poslednými zmenami
-      const r = await Host.docCopy({ paths: items.map((x) => x.path) });
+      const r = await Host.docCopy({ paths: items.map((x) => x.path), show: show || '' });
       toast(r.length === 1 ? `Kópia je hotová: ${r[0].title}` : `Kópie sú hotové: ${r.length}`, r.length === 1 ? { label: 'Otvoriť', fn: () => openScenario({ path: r[0].path, title: r[0].title }) } : null);
     } catch (e) { toast('Duplikovanie zlyhalo: ' + e.message); }
     if (after) await after();
@@ -9044,6 +9060,16 @@ Vráť CELÝ návrh znova v rovnakom formáte – aj scény z predošlého návr
   }
 
   let libEsc = null;      // Esc zruší výber v knižnici
+  // skratky v knižnici: ⌘/Ctrl + A vybrať všetko, ⇧A zrušiť výber, C kopírovať, V vložiť do zobrazenej knižnice, D duplikovať
+  let libKeys = null, libClip = [], libHov = '';
+  document.addEventListener('mouseover', (e) => { const c = e.target && e.target.closest && e.target.closest('.proj-card'); libHov = (c && c.dataset.path) || ''; });
+  document.addEventListener('keydown', (e) => {
+    if (!(e.metaKey || e.ctrlKey) || e.altKey || !libKeys || !$('dlg').hidden) return;
+    const t = e.target; if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+    const k = e.key.toLowerCase(); if (!/^[acvd]$/.test(k) || (e.shiftKey && k !== 'a')) return;
+    if (k === 'c' && String(window.getSelection && window.getSelection()).trim()) return;      // označený text sa kopíruje normálne
+    if (libKeys(k, e.shiftKey)) { e.preventDefault(); e.stopImmediatePropagation(); }
+  }, true);
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && libEsc && $('dlg').hidden && libEsc()) e.preventDefault(); });
 
   // ---------- archive of past episodes: a panel on the right, always at hand ----------

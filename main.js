@@ -247,14 +247,17 @@ function keepVersion(prev, prevSaved, force) {
 // záloha pred aktualizáciou scenára (Import › Aktualizovať, AI podľa komentárov) – vždy, bez ohľadu na VERS_GAP
 ipcMain.handle('rd:keepVersion', (e, { text }) => { keepVersion(String(text || ''), Date.now(), true); return true; });
 // Duplikovať: presná kópia súborov (bez normalize – nič sa nezahodí) s novým id; prepojenia medzi kopírovanými dokumentmi idú na kópie, ostatné sa zrušia
-ipcMain.handle('rd:docCopy', (e, { paths }) => {
+ipcMain.handle('rd:docCopy', (e, { paths, show }) => {      // show = vložiť do inej knižnice (⌘V)
   const src = (paths || []).map((f) => { const t = path.resolve(String(f || '')); if (!inProjects(t) || !/\.rundown$/i.test(t) || !fs.existsSync(t)) throw new Error('Dokument sa nenašiel.'); return { f: t, p: JSON.parse(fs.readFileSync(t, 'utf8')) }; });
   const ids = new Map(src.map((x) => [x.p.id, RD.rid('p')])), now = Date.now(), out = [], used = new Map();
   const titles = (lib) => { if (!used.has(lib)) used.set(lib, rundownFiles(libDirOf(lib), 0).filter((f) => !isArchived(f)).map((f) => { try { const j = JSON.parse(fs.readFileSync(f, 'utf8')); return (j.kind || 'scen') + '|' + String(j.title || '').toLowerCase(); } catch (_) { return ''; } })); return used.get(lib); };
   const names = new Map();      // prepojené dokumenty majú rovnaký názov, aj po skopírovaní
   for (const { f, p } of src) {
-    const lib = libNameOf(f), base = String(p.title || 'Bez názvu').replace(/ \(kópia(?: \d+)?\)$/, ''), T = titles(lib), kind = p.kind || 'scen';
+    const lib = show ? safeName(show) : libNameOf(f), moved = lib !== libNameOf(f), base = String(p.title || 'Bez názvu').replace(/ \(kópia(?: \d+)?\)$/, ''), T = titles(lib), kind = p.kind || 'scen';
     const grp = p.link && ids.has(p.link.id) ? p.link.id : p.id; let title = names.get(grp) || '';
+    const free = (t) => !src.filter((x) => x.p.id === grp || (x.p.link && x.p.link.id === grp)).some((x) => T.includes((x.p.kind || 'scen') + '|' + t.toLowerCase()));
+    if (moved) p.show = String(show);
+    if (!title && moved && free(base)) { title = base; names.set(grp, title); }
     if (!title) { title = base + ' (kópia)'; const kinds = src.filter((x) => x.p.id === grp || (x.p.link && x.p.link.id === grp)).map((x) => x.p.kind || 'scen'); for (let n = 2; kinds.some((k) => T.includes(k + '|' + title.toLowerCase())); n++) title = `${base} (kópia ${n})`; names.set(grp, title); }
     T.push(kind + '|' + title.toLowerCase());
     Object.assign(p, { id: ids.get(p.id), title, m: now, created: new Date(now).toISOString() });

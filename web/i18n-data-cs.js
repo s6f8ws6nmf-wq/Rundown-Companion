@@ -3419,7 +3419,7 @@
  "ne": "ne",
  "Pondelok": "Pondělí"
 };
-  const RULES = [["^Pridať scenár k dispozíciám „(.*?)“$", "Přidat scénář k dispozicím „$1“"],["^Pridať scenár k prezentácii „(.*?)“$", "Přidat scénář k prezentaci „$1“"],["^Pridať scenár a prezentáciu k dispozíciám „(.*?)“$", "Přidat scénář a prezentaci k dispozicím „$1“"],["^Pridať scenár a dispozíciu k prezentácii „(.*?)“$", "Přidat scénář a dispozice k prezentaci „$1“"],["^Nový scenár „(.*?)“ v knižnici ([^:]*?)\\.$", "Nový scénář „$1“ v knihovně $2."],
+  const RULES = [["^Skopírované: (\\d+)$", "Zkopírováno: $1"],["^Pridať scenár k dispozíciám „(.*?)“$", "Přidat scénář k dispozicím „$1“"],["^Pridať scenár k prezentácii „(.*?)“$", "Přidat scénář k prezentaci „$1“"],["^Pridať scenár a prezentáciu k dispozíciám „(.*?)“$", "Přidat scénář a prezentaci k dispozicím „$1“"],["^Pridať scenár a dispozíciu k prezentácii „(.*?)“$", "Přidat scénář a dispozice k prezentaci „$1“"],["^Nový scenár „(.*?)“ v knižnici ([^:]*?)\\.$", "Nový scénář „$1“ v knihovně $2."],
     [/^Pridať prezentáciu k scenáru „([\s\S]+)“$/, "Přidat prezentaci ke scénáři „$1“"],
     [/^Prezentácia sa nevytvorila: ([\s\S]+)$/, "Prezentace se nevytvořila: $1"],
     [/^Nová prezentácia z „([\s\S]+)“ \(samostatný dokument\)\.$/, "Nová prezentace z „$1“ (samostatný dokument)."],
