@@ -896,7 +896,8 @@
     const onCopy = (e) => { if (!allSel || !page.isConnected) return; e.preventDefault(); e.clipboardData.setData('text/plain', conceptPlain()); toast('Celý koncept je v schránke.'); };
     const onDown = () => { if (allSel) clearAll(); };
     document.addEventListener('keydown', onKey, true); document.addEventListener('copy', onCopy, true); document.addEventListener('mousedown', onDown, true);
-    for (const sec of C.sections) page.append(conceptSection(sec));
+    page.append(waCard());
+    for (const sec of C.sections) page.append(!sec.kind && RDWA.blocky(sec) ? blockSection(sec) : conceptSection(sec));
     page.append(h('button', { class: 'sadd', onclick: async () => {
       const r = await ask('Nové pole konceptu', [{ label: 'Názov', ph: 'napr. Prestavba, Menu, Kampaň' }]); if (!r || !r[0].trim()) return;
       C.sections.push({ id: RD.rid('k'), title: r[0].trim(), items: [newItem()], photos: [] }); ccommit(); renderMain();
@@ -905,6 +906,133 @@
     if (!C.sections.some((x) => x.kind === 'pres')) page.append(h('button', { class: 'sadd', onclick: () => { C.sections.push({ id: RD.rid('k'), title: 'PREZENTÁCIA', kind: 'pres', items: [], photos: [], link: null, file: null }); ccommit(); renderMain(); } }, ico('plus', 'Pridať pole Prezentácia')));
     if (!C.sections.some((x) => x.kind === 'links')) page.append(h('button', { class: 'sadd', onclick: () => { C.sections.push({ id: RD.rid('k'), title: 'ODKAZY', kind: 'links', items: [], photos: [], urls: [] }); ccommit(); renderMain(); } }, ico('plus', 'Pridať pole Odkazy')));
     return page;
+  }
+  // ---------- WhatsApp do konceptu a bloky „fotka + text“ (web/wa.js; rovnaké ako záložka Koncept v iPhone) ----------
+  const waPref = (k, v) => { const key = 'rd.wa.' + k; if (v === undefined) return localStorage.getItem(key) || ''; localStorage.setItem(key, v); return v; };
+  let waDays = '14', waStatus = '';
+  function waCard() {
+    const id = doc.id;
+    const group = h('input', { class: 'wa-group', value: waPref('group.' + id), placeholder: 'Názov WhatsApp skupiny (presne)', oninput: (e) => waPref('group.' + id, e.target.value.trim()) });
+    const days = h('select', { onchange: (e) => { waDays = e.target.value; } }, ...[['1', 'Dnes'], ['7', '7 dní'], ['14', '14 dní'], ['30', '30 dní'], ['90', '90 dní'], ['0', 'Všetko']].map(([v, n]) => h('option', { value: v }, n)));
+    days.value = waDays;
+    const file = h('input', { type: 'file', accept: '.zip,.txt', hidden: true, onchange: async () => {
+      const f = file.files[0]; file.value = ''; if (!f) return;
+      try {
+        let msgs = await RDWA.readExport(new Uint8Array(await f.arrayBuffer()));
+        if (+waDays) { const d = new Date(); d.setHours(0, 0, 0, 0); msgs = msgs.filter((m) => m.date >= d.getTime() - (+waDays - 1) * 864e5); }
+        await waAdd(msgs.map((m) => Object.assign(m, { imgs: m.imgs.map((i) => new File([i.data], i.name, { type: /png$/i.test(i.name) ? 'image/png' : /hei[cf]$/i.test(i.name) ? 'image/heic' : /webp$/i.test(i.name) ? 'image/webp' : 'image/jpeg' })) })));
+      } catch (e) { toast('Export sa nepodarilo načítať: ' + e.message); }
+    } });
+    const read = async () => {
+      const d = new Date(); d.setHours(0, 0, 0, 0);
+      const since = +waDays ? d.getTime() - (+waDays - 1) * 864e5 : 0;
+      toast('Čítam WhatsApp – okno nezatvárajte.');
+      const r = await Host.waRead({ group: waPref('group.' + id), since });
+      if (!r || r.error) { toast((r && r.error) || 'Čítanie zlyhalo.'); return; }
+      const toFile = (u, n) => { const b = atob(u.slice(u.indexOf(',') + 1)), x = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) x[i] = b.charCodeAt(i); return new File([x], `wa_${n}.jpg`, { type: 'image/jpeg' }); };
+      const msgs = RDWA.fromWeb(r.messages, since);
+      await waAdd(msgs.map((m) => Object.assign(m, { imgs: m.imgs.map(toFile) })));
+    };
+    return h('div', { class: 'card wa-card' },
+      h('div', { class: 'cbar-t' }, h('h4', {}, 'WhatsApp'), h('p', { class: 'note-s' }, 'Najpresnejšie: v telefóne „Exportovať chat“ (s médiami) a súbor sem vložte. WhatsApp Web číta to, čo stránka ukáže – po načítaní si správy skontrolujte.')),
+      h('div', { class: 'btns wa-row' },
+        h('span', { class: 'note-s' }, 'Obdobie'), days,
+        h('button', { onclick: () => file.click() }, ico('import', 'Načítať export chatu')), file),
+      Host.waOpen ? h('div', { class: 'btns wa-row' }, group,
+        h('button', { onclick: () => Host.waOpen() }, ico('open', 'Otvoriť WhatsApp')),
+        h('button', { class: 'pri', onclick: read }, ico('refresh', 'Načítať zo skupiny')),
+        h('button', { class: 'ib', title: 'Odhlásiť WhatsApp a vymazať jeho údaje z počítača', onclick: async () => { await Host.waForget(); toast('WhatsApp je odhlásený.'); } }, ico('x'))) : null,
+      waStatus ? h('div', { class: 'note-s wa-status' }, waStatus) : null);
+  }
+  // fotka do bloku: náhľad v scenári + originál do cloudu (každá pod vlastným menom)
+  async function blockPhoto(file, hint) {
+    const { data, w, hgt } = await shrink(file, 1400);
+    const m = { id: RD.rid('m'), kind: 'photo', url: '', title: '', thumb: data, w, h: hgt };
+    let cloud = true;
+    if (ncUserMode() || doc.nextcloud.url) { try { m.url = await ncUpload(file, hint + '_' + m.id); } catch (_) { cloud = false; } }
+    return { m, cloud };
+  }
+  // správy → samostatné bloky; už vložená sa nezdvojí, iba dostane chýbajúce fotky
+  async function waAdd(msgs) {
+    const id = doc.id;
+    if (!msgs.length) { toast('V tomto období nie sú žiadne správy.'); return; }
+    const C = conceptOf();
+    let sec = C.sections.find((s) => !s.kind && RDWA.isWhatsApp(s));
+    if (!sec) { sec = { id: RD.rid('k'), title: 'WhatsApp', items: [], photos: [] }; C.sections.unshift(sec); }
+    const list = RDWA.blocks(sec);
+    let added = 0, photos = 0, noCloud = 0, bad = 0;
+    for (const [n, m] of msgs.entries()) {
+      const key = RDWA.stableKey(m.date || Date.now(), m.key);
+      const old = list.find((b) => b.key.slice(14) === key.slice(14));      // tá istá správa (aj keby sa čas určil inak)
+      if (old && (old.photos.length || !m.imgs.length)) continue;
+      const got = [];
+      for (const f of m.imgs) {
+        toast(`Spracúvam fotky (správa ${n + 1} z ${msgs.length})…`);
+        try { const r = await blockPhoto(f, 'Koncept_WhatsApp'); got.push(r.m); if (!r.cloud) noCloud++; } catch (_) { bad++; }
+      }
+      if (doc.id !== id) { toast('Medzitým ste otvorili iný dokument – správy sa nevložili.'); return; }
+      photos += got.length;
+      if (old) { old.photos = got; continue; }
+      const items = String(m.text).split('\n').filter((t) => t.trim()).map((t) => Object.assign(newItem(t.trim(), 0), m.who ? { who: m.who } : {}));
+      if (items.length || got.length) { list.push({ key, items, photos: got }); added++; }
+    }
+    RDWA.store(sec, list.sort((a, b) => RDWA.timeOf(a.key) - RDWA.timeOf(b.key)));
+    ccommit();
+    const miss = msgs.filter((m) => m.miss).length, more = msgs.reduce((s, m) => s + (m.more || 0), 0);
+    waStatus = `Pridané správy: ${added}, fotky: ${photos}.` + (miss ? ` Nestiahnuté fotky: ${miss} – otvorte ich vo WhatsAppe a načítajte znova.` : '') + (more ? ` V albumoch ostalo skrytých fotiek: ${more} – použite export chatu.` : '') + (noCloud ? ` Do cloudu sa nenahralo: ${noCloud}.` : '') + (bad ? ` Nepodarilo sa spracovať: ${bad}.` : '');
+    renderMain(); toast(waStatus);
+  }
+  function blockSection(sec) {
+    const list = RDWA.blocks(sec), newest = waPref('newest') === '1';
+    const save = () => { RDWA.store(sec, list); ccommit(); };
+    const redraw = () => { save(); renderMain(); };
+    const grow = (ta) => { ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 'px'; };
+    const addPhotos = (block) => {
+      const pick = h('input', { type: 'file', accept: 'image/*', multiple: true, onchange: async () => {
+        const id = doc.id, t = Date.now();
+        for (const [k, f] of [...pick.files].entries()) {
+          toast(`Nahrávam fotku ${k + 1}/${pick.files.length}…`);
+          try {
+            const { m } = await blockPhoto(f, 'Koncept_' + sec.title);
+            if (doc.id !== id) return;
+            if (block) block.photos.push(m); else list.push({ key: RDWA.newKey(t), items: [], photos: [m] });      // každá nová fotka má svoj text
+          } catch (e) { toast('Fotku sa nepodarilo načítať: ' + e.message); }
+        }
+        redraw();
+      } });
+      pick.click();
+    };
+    const card = (b) => {
+      const who = (b.items.find((i) => i.who) || {}).who || '', t = RDWA.timeOf(b.key);
+      const links = h('div', { class: 'wa-links' });
+      const drawLinks = (v) => { links.innerHTML = ''; for (const u of v.match(/https?:\/\/[^\s<>"]+/g) || []) links.append(h('button', { class: 'wa-link', title: u, onclick: () => Host.openUrl({ url: u }) }, u)); };
+      const ta = h('textarea', { rows: '1', placeholder: b.photos.length ? 'Text k fotke' : 'Text' });
+      ta.value = b.items.map((i) => '  '.repeat(i.lvl || 0) + i.text).join('\n');
+      ta.addEventListener('input', () => {
+        b.items = ta.value.split('\n').filter((l) => l.trim()).map((l) => Object.assign(newItem(l.trim(), Math.min(3, Math.floor((/^ */.exec(l)[0].length) / 2))), who ? { who } : {}));
+        grow(ta); drawLinks(ta.value); save();
+      });
+      drawLinks(ta.value); setTimeout(() => grow(ta), 0);
+      return h('div', { class: 'wa-block' },
+        h('div', { class: 'wa-head' }, who ? h('b', {}, who) : null, h('span', { class: 'note-s' }, t ? new Date(t).toLocaleString('sk-SK', { dateStyle: 'short', timeStyle: 'short' }) : ''), h('span', { class: 'sp' }),
+          h('button', { class: 'ib', title: 'Pridať fotku k tomuto textu', onclick: () => addPhotos(b) }, ico('photo')),
+          h('button', { class: 'ib', title: 'Odstrániť blok', onclick: () => { snapshot(); list.splice(list.indexOf(b), 1); redraw(); toast('Blok je odstránený.', { label: 'Vrátiť', fn: undo }); } }, ico('trash'))),
+        b.photos.length ? h('div', { class: 'wa-photos' }, ...b.photos.map((p) => h('div', { class: 'wa-photo' }, h('img', { src: p.thumb || p.url, alt: '' }),
+          h('button', { class: 'ib', title: 'Odstrániť fotku', onclick: () => { b.photos.splice(b.photos.indexOf(p), 1); redraw(); } }, ico('x'))))) : null,
+        ta, links);
+    };
+    const title = h('input', { class: 'ctitle', value: sec.title, placeholder: 'Názov poľa', oninput: (e) => { sec.title = e.target.value; ccommit(); } });
+    const tools = h('div', { class: 'btns' },
+      h('button', { onclick: () => addPhotos(null) }, ico('photo', 'Fotky')),
+      h('button', { onclick: () => { list.push({ key: RDWA.newKey(Date.now()), items: [newItem()], photos: [] }); redraw(); } }, ico('plus', 'Text')));
+    const shown = newest ? [...list].reverse() : list;
+    const box = h('div', { class: 'card csec' },
+      h('div', { class: 'csec-h' }, title,
+        h('button', { class: 'wa-order', onclick: () => { waPref('newest', newest ? '0' : '1'); renderMain(); } }, newest ? 'Najnovšie prvé' : 'Najstaršie prvé'),
+        h('button', { class: 'ib', title: 'Odstrániť pole', onclick: () => { const C = doc.concept, i = C.sections.indexOf(sec); snapshot(); C.sections.splice(i, 1); ccommit(); renderMain(); toast(`Pole „${sec.title || 'bez názvu'}“ je odstránené.`, { label: 'Vrátiť', fn: undo }); } }, ico('trash'))),
+      newest ? tools : null, ...shown.map(card), newest ? null : tools);
+    icons(box);
+    return box;
   }
   // ---------- Mustra (modul Scenár): základný vzor výroby – všeobecný scenár v poliach s odrážkami; import, úpravy, export PDF / Excel / Word ----------
   // Mustra je spoločná pre knižnicu: <knižnica>/mustra.json (01 LIBRARY), nie v scenári

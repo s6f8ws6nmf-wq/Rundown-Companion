@@ -535,7 +535,7 @@ struct ConceptView: View {
         for (n, m) in c.messages.enumerated() {
             if let d = m.date { time = Int64(d.timeIntervalSince1970 * 1000) }
             let id = ConceptBlock.stableID(time, message: m.key.isEmpty ? m.who + "|" + m.text + "|" + m.media.joined(separator: ",") : m.key)
-            let old = fields.first { $0.id == field }?.blocks.first { $0.id == id }
+            let old = fields.first { $0.id == field }?.blocks.first { $0.id.dropFirst(14) == id.dropFirst(14) }      // tá istá správa (aj keby sa čas určil inak)
             if let old = old, !old.photos.isEmpty { continue }
             var got: [ConceptPhoto] = []
             for data in m.media.compactMap({ c.files[$0] }) {
@@ -545,7 +545,7 @@ struct ConceptView: View {
             }
             photos += got.count
             if old != nil {
-                if !got.isEmpty { change(field) { f in if let i = f.blocks.firstIndex(where: { $0.id == id }) { f.blocks[i].photos = got } } }
+                if !got.isEmpty, let same = old?.id { change(field) { f in if let i = f.blocks.firstIndex(where: { $0.id == same }) { f.blocks[i].photos = got } } }
                 continue
             }
             let b = ConceptBlock(id: id, text: m.text, who: m.who, photos: got)

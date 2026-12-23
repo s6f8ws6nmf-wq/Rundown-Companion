@@ -4,6 +4,7 @@ Verzia 1.8.3 (build 258)
 • Správy z WhatsAppu sú oddelené (autor, čas, fotky, text)
 • Scenár cez Claude: z WhatsAppu použije iba to, čo sa týka obsahu, a vynechá mená odosielateľov
 • Fotky bez obmedzenia počtu
+• WhatsApp Web: celé dlhé správy, odkazy a citácie; rovnaké čítanie ako na Macu
 • WhatsApp Web: spoľahlivejšie preberanie fotiek; „Načítať znova 14 dní“ doplní chýbajúce
 
 Verzia 1.8.2 (build 257)

@@ -771,6 +771,57 @@ ipcMain.handle('rd:talentLogout', async () => {
   if (talentWin && !talentWin.isDestroyed()) talentWin.close();
   await talentSes().clearStorageData(); return true;
 });
+// ---- WhatsApp Web do konceptu (neoficiálne): vlastné okno, prihlásenie ostáva; appka chat iba číta (web/wacollect.js) ----
+let waWin = null, waBusy = false;
+const WA_URL = process.env.RDC_WA_URL || 'https://web.whatsapp.com/';
+function waWindow() {
+  if (waWin && !waWin.isDestroyed()) { waWin.show(); return waWin; }
+  waWin = new BrowserWindow({ width: 1100, height: 820, title: 'WhatsApp', autoHideMenuBar: true,
+    webPreferences: { partition: 'persist:whatsapp', contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false } });
+  const wc = waWin.webContents;
+  wc.setUserAgent(wc.getUserAgent().replace(/ (rundown-companion|Rundown Companion|Electron)\/\S+/gi, ''));
+  // v okne ostáva iba WhatsApp; odkazy z chatu sa otvoria v prehliadači
+  const inside = (u) => { try { return new URL(u).host === new URL(WA_URL).host || /(^|\.)whatsapp\.com$/.test(new URL(u).hostname); } catch (_) { return false; } };
+  wc.setWindowOpenHandler(({ url }) => { if (/^https?:/i.test(url)) shell.openExternal(url); return { action: 'deny' }; });
+  wc.on('will-navigate', (ev, url) => { if (!inside(url)) { ev.preventDefault(); if (/^https?:/i.test(url)) shell.openExternal(url); } });
+  waWin.on('closed', () => { waWin = null; });
+  waWin.loadURL(WA_URL).catch(() => {});
+  return waWin;
+}
+ipcMain.handle('rd:waOpen', () => { waWindow(); return true; });
+ipcMain.handle('rd:waForget', async () => { if (waWin && !waWin.isDestroyed()) waWin.close(); await session.fromPartition('persist:whatsapp').clearStorageData(); return true; });
+// otvorí skupinu (alebo nechá otvorený chat), ide od konca hore, čaká na fotky a dlhé texty; vracia správy tak, ako sú na stránke
+ipcMain.handle('rd:waRead', async (e, { group, since }) => {
+  if (waBusy) return { error: 'Čítanie už beží.' };
+  waBusy = true;
+  const w = waWindow(), wc = w.webContents, sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  try {
+    const code = fs.readFileSync(path.join(__dirname, 'web', 'wacollect.js'), 'utf8');
+    const run = async (expr) => { if (w.isDestroyed()) throw new Error('Okno WhatsAppu ste zavreli.'); await wc.executeJavaScript(code); return wc.executeJavaScript(expr); };
+    let opened = false;
+    for (let i = 0; i < 90 && !opened; i++) { opened = await run(`window.rdwa.open(${JSON.stringify(String(group || ''))})`); if (!opened) await sleep(1000); }
+    if (!opened) return { error: group ? `Skupinu „${group}“ sa nepodarilo otvoriť. Prihláste sa v okne WhatsAppu, kliknite na skupinu a skúste znova.` : 'V okne WhatsAppu sa prihláste, otvorte chat a skúste znova.' };
+    await sleep(1200); await run('window.rdwa.down()'); await sleep(800);
+    let stuck = 0, waited = 0, count = 0;
+    const olderThan = require('./web/wa.js').parsePre;
+    for (let i = 0; i < 4000; i++) {
+      const loading = await run('window.rdwa.pending()');
+      if (loading > 0 && waited < 12) { waited++; await sleep(600); continue; }
+      waited = 0;
+      count = await run('window.rdwa.scan()');
+      w.setTitle(`WhatsApp – čítam… ${count} správ`);
+      const oldest = olderThan(await run('window.rdwa.oldest()')).date;
+      if ((since && oldest && oldest < since) || stuck >= 8 || count > 5000) break;
+      stuck = (await run('window.rdwa.up()')) ? 0 : stuck + 1;
+      await sleep(stuck ? 1500 : 700);
+    }
+    const chat = await run('window.rdwa.title()');
+    const messages = JSON.parse(await run('window.rdwa.take()'));
+    w.setTitle('WhatsApp');
+    log.info('wa', `prečítané správy: ${messages.length}`);
+    return { chat, messages };
+  } catch (err) { log.warn('wa', err.message); return { error: err.message }; } finally { waBusy = false; }
+});
 ipcMain.handle('rd:openUrl', (e, { url }) => {
   if (/^(https?|mailto):/i.test(url)) shell.openExternal(url);
   else if (/^file:\/\//i.test(url)) { let f = ''; try { f = fileURLToPath(url); } catch (_) { f = decodeURIComponent(url.replace(/^file:\/\//i, '')); } if (fs.existsSync(f)) shell.openPath(f); }

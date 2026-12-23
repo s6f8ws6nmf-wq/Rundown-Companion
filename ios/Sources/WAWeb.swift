@@ -126,12 +126,13 @@ private extension WAWebScreen {
             let seen = again ? [] : WAWeb.seen(doc), from = since ?? Date().addingTimeInterval(-14 * 86400)
             var chat = WAChat(messages: [])
             let ids = list.compactMap { $0["id"] }.filter { !seen.contains($0) }      // aj preskočené, nech sa nabudúce nepridajú
-            var last: Date?
+            var last = list.lazy.compactMap { WAWebModel.parse($0["pre"] ?? "").date }.first
             for m in list {
                 let id = m["id"] ?? "", p = WAWebModel.parse(m["pre"] ?? "")
                 last = p.date ?? last                     // fotka bez textu nemá čas – berie ho od správy pred ňou
                 if seen.contains(id) || (!group.isEmpty && (last ?? .distantFuture) < from) { continue }
-                var x = WAMsg(id: chat.messages.count, who: p.who, date: last, text: m["text"] ?? "", key: id)
+                let quote = m["quote"] ?? ""
+                var x = WAMsg(id: chat.messages.count, who: p.who, date: last, text: (quote.isEmpty ? "" : "↪ " + quote + "\n") + (m["text"] ?? ""), key: id)
                 if m["miss"] == "1" && (m["img"] ?? "").isEmpty { chat.missing += 1 }
                 for (n, img) in (m["img"] ?? "").split(separator: "|").enumerated() {
                     guard let c = img.firstIndex(of: ","), let d = Data(base64Encoded: String(img[img.index(after: c)...])) else { continue }
@@ -187,7 +188,8 @@ private final class WAWebModel: NSObject, ObservableObject, WKNavigationDelegate
     func pending(_ done: @escaping (Int) -> Void) { view.evaluateJavaScript("window.rdwa ? rdwa.pending() : 0") { r, _ in done(r as? Int ?? 0) } }
     func list(_ done: @escaping ([[String: String]]) -> Void) {
         view.evaluateJavaScript("window.rdwa ? rdwa.take() : '[]'") { r, _ in
-            done((try? JSONSerialization.jsonObject(with: Data((r as? String ?? "[]").utf8))) as? [[String: String]] ?? [])
+            let raw = (try? JSONSerialization.jsonObject(with: Data((r as? String ?? "[]").utf8))) as? [[String: Any]] ?? []
+            done(raw.map { $0.compactMapValues { $0 as? String } })
         }
     }
 
@@ -221,102 +223,10 @@ private final class WAWebModel: NSObject, ObservableObject, WKNavigationDelegate
         }
     }
 
-    /// Zbiera správy otvoreného chatu. WhatsApp drží na stránke len okolie obrazovky, preto sa priebežne ukladajú.
-    static let script = #"""
-    (function () {
-      var m = document.querySelector('meta[name=viewport]') || document.head.appendChild(document.createElement('meta'));
-      m.name = 'viewport'; m.content = 'width=900';
-      var chat = '', order = [], by = {};
-      function txt(n) {
-        if (n.nodeType === 3) return n.nodeValue;
-        if (n.nodeName === 'IMG') return n.getAttribute('alt') || '';
-        if (n.nodeName === 'BR') return '\n';
-        var s = ''; for (var c = n.firstChild; c; c = c.nextSibling) s += txt(c);
-        return s;
-      }
-      function photo(row) {
-        var imgs = row.querySelectorAll('img[src^="blob:"]'), out = [], used = {};
-        for (var i = 0; i < imgs.length; i++) {
-          var g = imgs[i]; if (!g.complete || Math.max(g.naturalWidth, g.naturalHeight) < 200 || used[g.src]) continue;
-          used[g.src] = 1;
-          try {
-            var k = Math.min(1, 1600 / Math.max(g.naturalWidth, g.naturalHeight)), c = document.createElement('canvas');
-            c.width = g.naturalWidth * k; c.height = g.naturalHeight * k; c.getContext('2d').drawImage(g, 0, 0, c.width, c.height);
-            out.push(c.toDataURL('image/jpeg', 0.88));
-          } catch (e) {}
-        }
-        return out.join('|');
-      }
-      // fotka v správe, ktorá ešte nie je stiahnutá alebo dokreslená
-      function missing(row) {
-        var icon = row.querySelector('[data-icon="media-download"], [data-icon="audio-download"]');
-        if (icon && icon.getAttribute('data-icon') === 'media-download') return icon;
-        var imgs = row.querySelectorAll('img[src^="blob:"]');
-        for (var i = 0; i < imgs.length; i++) if (!imgs[i].complete || !imgs[i].naturalWidth) return imgs[i];
-        if (!imgs.length) {          // zatiaľ iba rozmazaný náhľad
-          var prev = row.querySelectorAll('img[src^="data:image"]');
-          for (var j = 0; j < prev.length; j++) if (prev[j].clientWidth >= 150) return prev[j];
-        }
-        return null;
-      }
-      function scroller() {
-        var n = document.querySelector('#main [data-pre-plain-text], #main div[data-id]');
-        while (n && !(n.scrollHeight > n.clientHeight + 20 && /(auto|scroll)/.test(getComputedStyle(n).overflowY))) n = n.parentElement;
-        return n;
-      }
-      // koľko fotiek na obrazovke sa ešte sťahuje; nestiahnuté ťukne (iba stiahnutie, nič sa neposiela)
-      function pending() {
-        var box = scroller(), view = box ? box.getBoundingClientRect() : { top: 0, bottom: innerHeight }, n = 0;
-        var rows = document.querySelectorAll('#main div[data-id]');
-        for (var i = 0; i < rows.length; i++) {
-          var r = rows[i].getBoundingClientRect(); if (r.bottom < view.top || r.top > view.bottom) continue;
-          var m = missing(rows[i]); if (!m) continue;
-          n++;
-          if (m.nodeName !== 'IMG' && !m.rdTried) { m.rdTried = 1; m.dispatchEvent(new MouseEvent('click', { bubbles: true })); }
-        }
-        scan();
-        return n;
-      }
-      function scan() {
-        var main = document.querySelector('#main'); if (!main) return order.length;
-        var head = main.querySelector('header span[dir="auto"]'), name = head ? head.textContent : '';
-        if (name !== chat) { chat = name; order = []; by = {}; }
-        var rows = main.querySelectorAll('div[data-id]');
-        if (!rows.length) rows = main.querySelectorAll('[data-pre-plain-text]');
-        var at = -1;
-        for (var i = 0; i < rows.length; i++) {
-          var row = rows[i];
-          var box = row.hasAttribute('data-pre-plain-text') ? row : row.querySelector('[data-pre-plain-text]');
-          var pre = box ? box.getAttribute('data-pre-plain-text') : '', text = '';
-          if (box) { var t = box.querySelectorAll('span.selectable-text, [data-testid="selectable-text"]'); if (t.length) text = txt(t[t.length - 1]).trim(); }
-          var img = photo(row), miss = missing(row) ? '1' : '', id = row.getAttribute('data-id') || pre + text;
-          if (!text && !img && !miss) continue;
-          var k = order.indexOf(id);
-          if (k >= 0) { at = k; if (img.length > by[id].img.length) by[id].img = img; if (img) by[id].miss = ''; else if (miss) by[id].miss = miss; if (text.length > by[id].text.length) by[id].text = text; }
-          else { order.splice(++at, 0, id); by[id] = { id: id, pre: pre, text: text, img: img, miss: miss }; }
-        }
-        return order.length;
-      }
-      // otvorí chat podľa názvu (ak je v zozname vľavo); true = je otvorený
-      function open(name) {
-        var want = name.trim().toLowerCase();
-        var head = document.querySelector('#main header span[dir="auto"]');
-        if (head && head.textContent.trim().toLowerCase() === want) return true;
-        var t = document.querySelectorAll('#pane-side span[title]');
-        for (var i = 0; i < t.length; i++) if (t[i].getAttribute('title').trim().toLowerCase() === want) {
-          ['mousedown', 'mouseup', 'click'].forEach(function (e) { t[i].dispatchEvent(new MouseEvent(e, { bubbles: true })); });
-          break;
-        }
-        return false;
-      }
-      // o kus vyššie (aby sa fotky stihli zobraziť); false = vyššie sa už nedá
-      function up() {
-        var n = scroller(); if (!n || n.scrollTop <= 0) return false;
-        n.scrollTop = Math.max(0, n.scrollTop - n.clientHeight * 0.7);
-        return true;
-      }
-      function down() { var n = scroller(); if (n) n.scrollTop = n.scrollHeight; }
-      window.rdwa = { scan: scan, open: open, up: up, down: down, pending: pending, take: function () { scan(); return JSON.stringify(order.map(function (id) { return by[id]; })); } };
-    })();
-    """#
+    /// Zber správ = `web/wacollect.js` (rovnaký ako na Macu); pred ním sa stránka prispôsobí telefónu.
+    static let script: String = {
+        let head = "var m = document.querySelector('meta[name=viewport]') || document.head.appendChild(document.createElement('meta')); m.name = 'viewport'; m.content = 'width=900';\n"
+        let body = Bundle.main.url(forResource: "wacollect", withExtension: "js").flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? ""
+        return head + body
+    }()
 }
