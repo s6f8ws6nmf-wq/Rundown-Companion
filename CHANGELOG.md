@@ -2,7 +2,9 @@
 
 ## 1.7.11
 - Knižnica: samostatná prezentácia alebo dispozícia má vo voľných stĺpcoch „+“ – založí k nej scenár (z dispozície aj s dňami a scénami), prípadne aj druhý dokument, a prepojí ich.
-- Štítky WORK a FINAL sú pod názvom, v rovnakom štýle ako KONCEPT a LOG.
+- Štítok scenára ukazuje stav: **KONCEPT**, kým nemá ani jeden deň so scénami, potom **WORK**, po dokončení **FINAL**. Klik prepne WORK na FINAL a späť.
+- Namiesto tlačidla WORK je **pripnutie hore** (špendlík). Poradie: pripnuté, potom WORK, potom ostatné. Zoznam „Rozpracované“ sa volá „Pripnuté“.
+- Viac dokumentov vyberiete ako v Prieskumníkovi: Shift + klik rozsah, ⌘ / Ctrl + klik pridá alebo odoberie, Esc zruší. Zaškrtávacie políčka sú preč.
 - Anglické rozhranie: „Koncept“ sa prekladá ako „Draft“.
 
 ## 1.7.10

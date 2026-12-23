@@ -1061,7 +1061,7 @@ body.dragcard .ldrop{border-color:var(--acc)}
 .proj-sel.on{background:var(--acc-t,rgba(120,120,255,.15));border:1px solid var(--acc)}
 .proj-sel label{display:flex;align-items:center;gap:6px;cursor:pointer}
 .proj-sel .psb{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
-.pc-chk{flex:none;width:18px;height:18px;margin:0;cursor:pointer}
+.proj-card{-webkit-user-select:none;user-select:none}      /* Shift + klik vyberá karty, nie text */
 .proj-card.picked{border-color:var(--acc);background:var(--acc-t,rgba(120,120,255,.1))}
 /* horná lišta: všetky ovládacie prvky (knižnica, moduly, hľadanie, tlačidlá, šípky) majú rovnakú výšku 32 px, ikony presne v strede */
 @media (min-width:761px){
@@ -1371,10 +1371,6 @@ body.dragcard .ldrop{border-color:var(--acc)}
 :root[data-theme=dark] .pc-cptchip{color:#FFD24A!important}
 @media (prefers-color-scheme:dark){:root[data-theme=auto] .pc-cptchip{color:#FFD24A!important}}
 /* scenár iba s konceptom je vyšedený (klik a úpravy fungujú) */
-.pc-meta .pc-work{flex:none;display:inline-flex;align-items:center;font-size:10px;height:16px;line-height:14px;padding:0 7px;margin:0!important}
-.pc-meta .pc-work.on{background:color-mix(in srgb,var(--kc,var(--acc)) 14%,transparent)!important;border-color:var(--kc,var(--acc))!important;color:var(--kc,var(--acc))!important}
-.pc-meta .pc-work.on:hover{background:var(--kc,var(--acc))!important;color:#fff!important}
-.pc-meta .pc-work.workchip.final{background:rgba(31,138,76,.13)!important;border-color:#1f8a4c!important;color:#1f8a4c!important}
 .proj-card.cpt{background:color-mix(in srgb,var(--mut) 13%,var(--surface))}.proj-card.cpt .pc-t>b,.proj-card.cpt .pc-meta small{color:var(--mut)}.proj-card.cpt .kic{filter:grayscale(1);opacity:.6}
 
 /* 1.5.82 rovnaká VÝŠKA kariet v riadku (puzzle spoje s polmesiačikom ostávajú pôvodné) */
@@ -1760,3 +1756,18 @@ body:not(.cm-on) .rt .hl,body:not(.cm-on) .rt span[style*="background-color"]{ba
 body.sbbusy #sbar{z-index:80}
 @media (max-width:760px){body.sbbusy:not(.ios) #sbar{display:flex;justify-content:center;bottom:calc(58px + var(--safe-b,0px))}body.sbbusy:not(.ios) #sbar>:not(#sbJob):not(#sbUpd){display:none}body.sbbusy.wxb:not(.ios) #sbar{bottom:calc(92px + var(--safe-b,0px))}}
 #sbar #sbJob:not(:empty)~#sbAct{display:none}      /* „Pripravujem PDF…“ by sa opakovalo */
+
+/* stav scenára (KONCEPT / WORK / FINAL) v rovnakom štýle ako LOG + pripnutie hore */
+.workchip.pc-st{flex:none;display:inline-flex;align-items:center;font-size:10px;height:16px;line-height:14px;padding:0 7px;margin:0}
+.workchip.st-work,#docWork.st-work,.proj-card.work .workchip.st-work{background:color-mix(in srgb,#3B6BD6 14%,transparent)!important;border-color:#3B6BD6!important;color:#3B6BD6!important}
+.workchip.st-final,#docWork.st-final{background:rgba(31,138,76,.13)!important;border-color:#1f8a4c!important;color:#1f8a4c!important}
+.workchip.st-cpt,#docWork.st-cpt{background:rgba(240,180,0,.16)!important;border-color:#E0A800!important;color:#8A6500!important}
+:root[data-theme=dark] .workchip.st-cpt,:root[data-theme=dark] #docWork.st-cpt{color:#FFD24A!important}
+@media (prefers-color-scheme:dark){:root[data-theme=auto] .workchip.st-cpt,:root[data-theme=auto] #docWork.st-cpt{color:#FFD24A!important}}
+#docWork:disabled{opacity:1}
+button.pc-pin{flex:none;width:22px;height:20px;min-height:0;padding:0;justify-content:center;border:0;background:transparent;color:var(--faint);border-radius:6px}
+button.pc-pin svg{width:14px;height:14px}
+button.pc-pin.on{color:var(--kc,var(--acc));background:color-mix(in srgb,var(--kc,var(--acc)) 16%,transparent)}
+/* vybraná karta: rámik navyše, aby sa líšila od pripnutej aj otvorenej */
+.proj-card.picked,.pr-row .proj-card.picked,.proj-card.work.picked,.proj-card.cur.picked{border-color:var(--acc)!important;box-shadow:0 0 0 2px var(--acc)!important;background:color-mix(in srgb,var(--acc) 24%,var(--surface))!important}
+.proj-sel.on{background:color-mix(in srgb,var(--acc) 12%,var(--surface))}

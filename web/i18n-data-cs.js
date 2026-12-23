@@ -2,6 +2,18 @@
 (function (root) {
   'use strict';
   const DICT = {
+    "Pripnúť hore": "Připnout nahoru",
+    "Odopnúť": "Odepnout",
+    "Pripnuté": "Připnuté",
+    "Pripnuté hore.": "Připnuto nahoru.",
+    "Odopnuté.": "Odepnuto.",
+    "KONCEPT": "KONCEPT",
+    "Vrátiť na WORK": "Vrátit na WORK",
+    "Označiť ako FINAL": "Označit jako FINAL",
+    "Scenár je FINAL.": "Scénář je FINAL.",
+    "Scenár je znova WORK.": "Scénář je znovu WORK.",
+    "Scenár má zatiaľ iba koncept": "Scénář má zatím jen koncept",
+    "Všetky dni sú hotové a kontrola prešla – scenár je FINAL.": "Všechny dny jsou hotové a kontrola prošla – scénář je FINAL.",
  "Preklad": "Překlad",
  "Vkladám fotky do PDF…": "Vkládám fotky do PDF…",
  "PDF je veľké, zmenšujem fotky…": "PDF je velké, zmenšuji fotky…",

@@ -1,6 +1,6 @@
 {
   "version": "1.7.11",
-  "notes": "Knižnica: „+“ na scenár aj pri samostatnej prezentácii či dispozícii, štítky WORK a FINAL pod názvom ako KONCEPT a LOG. V angličtine je Koncept = Draft.",
+  "notes": "Knižnica: stav scenára KONCEPT / WORK / FINAL, pripnutie hore, výber viacerých cez Shift a ⌘ / Ctrl namiesto políčok, „+“ na scenár aj pri samostatnej prezentácii či dispozícii.",
   "ios": {
     "version": "1.8.7",
     "build": 262,

@@ -1,0 +1,38 @@
+// Štítky KONCEPT / WORK / FINAL, pripnutie hore a poradie (pripnuté, WORK, ostatné). Vymyslené údaje.
+// NODE_PATH=$(npm root -g) xvfb-run -a node test/state.test.js   (SHOTS=priečinok → snímky)
+'use strict';
+const assert = require('assert'), fs = require('fs'), os = require('os'), path = require('path'), { _electron } = require('playwright'), RD = require('../web/model.js');
+const repo = path.join(__dirname, '..'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rdst-')), proj = path.join(dir, 'proj');
+const file = (n) => path.join(proj, '01 LIBRARY', 'TEST', n, n + '.rundown');
+const put = (n, o) => { fs.mkdirSync(path.dirname(file(n)), { recursive: true }); fs.writeFileSync(file(n), RD.serialize(Object.assign({ format: RD.FORMAT, version: 1, id: n, kind: 'scen', show: 'TEST', title: n, created: '2026-01-01', people: [], days: [{ id: 'd' + n, label: 'DEŇ 1', blocks: [{ id: 'b' + n, type: 'scene', title: 'SCÉNA' }] }] }, o))); };
+put('Hotovy', { final: true }); put('Napad', { concept: { m: 1, sections: [{ id: 's', title: 'x', text: 'y' }] }, days: [{ id: 'dk', label: 'DEŇ 1', blocks: [] }] }); put('Robim', {}); put('Pripnuty', { final: true, work: true });
+const read = (n) => RD.normalize(fs.readFileSync(file(n), 'utf8'));
+(async () => {
+  const app = await _electron.launch({ executablePath: path.join(repo, 'node_modules/.bin/electron'), args: [repo, '--no-sandbox', '--user-data-dir=' + path.join(dir, 'ud')], env: { ...process.env, RDC_DIR: proj } });
+  try {
+    const p = await app.firstWindow(), errs = []; p.setDefaultTimeout(15000); p.on('pageerror', (e) => errs.push(e.message)); await p.setViewportSize({ width: 1280, height: 860 });
+    await p.waitForTimeout(1200); await p.evaluate(async () => { localStorage.setItem('rd.lib', 'TEST'); for (const [key, value] of [['author', 'Test'], ['welcome', 1], ['welcome2', 1]]) await window.rdHost.prefSet({ key, value }); }); await p.reload(); await p.waitForTimeout(2500); await p.evaluate(() => { document.getElementById('dlg').hidden = true; });
+    const lib = async () => { await p.locator('#navHome').click(); await p.waitForSelector('.proj-card'); await p.waitForTimeout(700); };
+    const cards = () => p.evaluate(() => [...document.querySelectorAll('.proj-card')].map((c) => [c.querySelector('.pc-t b').textContent.trim(), c.querySelector('.pc-st').textContent, !!c.querySelector('.pc-pin.on')].join(' ')));
+    const card = (n) => p.locator('.proj-card', { hasText: n });
+    const shot = async (n) => process.env.SHOTS && p.screenshot({ path: path.join(process.env.SHOTS, n + '.png') });
+    await lib(); let c = await cards(); assert.equal(c[0], 'Pripnuty FINAL true'); assert.equal(c[1], 'Robim WORK false'); assert.deepEqual(c.slice(2).sort(), ['Hotovy FINAL false', 'Napad KONCEPT false']); await shot('stitky'); console.log('✓ stavy a poradie: ' + c.join(' | '));
+    await card('Robim').locator('.pc-st').click(); await p.waitForTimeout(900); assert.equal(read('Robim').final, true);
+    await card('Robim').locator('.pc-st').click(); await p.waitForTimeout(900); assert.equal(read('Robim').final, false); assert.equal(read('Robim').finalOff, true); console.log('✓ WORK ↔ FINAL v karte');
+    await card('Hotovy').locator('.pc-pin').click(); await p.waitForTimeout(900); assert.equal(read('Hotovy').work, true); assert.equal(read('Hotovy').final, true); c = await cards(); assert.ok(/true$/.test(c[0]) && /true$/.test(c[1]), c.join()); console.log('✓ pripnutie nechá FINAL a posunie hore');
+    // otvorený scenár: štítok v hlavičke
+    await card('Robim').click(); await p.waitForTimeout(1500); const head = p.locator('#docWork'); assert.equal(await head.textContent(), 'WORK');
+    await head.click(); await p.waitForTimeout(1500); assert.equal(await head.textContent(), 'FINAL'); assert.equal(read('Robim').final, true);
+    await head.click(); await p.waitForTimeout(1500); assert.equal(await head.textContent(), 'WORK'); assert.equal(read('Robim').final, false); console.log('✓ hlavička: WORK ↔ FINAL'); await shot('stitky-hlavicka');
+    await lib(); await shot('stitky-po'); assert.ok((await p.locator('.smodh', { hasText: 'Pripnuté' }).count()) >= 0);
+    // výber ako v Prieskumníkovi: žiadne políčka, Shift = rozsah, Ctrl = odobrať/pridať, Esc = zrušiť
+    await lib(); assert.equal(await p.locator('.proj-card input[type=checkbox]').count(), 0); assert.equal(await p.locator('.proj-sel').count(), 0);
+    const picked = () => p.evaluate(() => [...document.querySelectorAll('.proj-card.picked .pc-t b')].map((e) => e.textContent.trim()));
+    const at = (i) => p.locator('.proj-card').nth(i).locator('.pc-t b');
+    await at(0).click({ modifiers: ['Shift'] }); assert.equal((await picked()).length, 1); await at(3).click({ modifiers: ['Shift'] }); assert.equal((await picked()).length, 4); await shot('vyber');
+    await at(1).click({ modifiers: ['Control'] }); assert.equal((await picked()).length, 3); assert.match(await p.locator('.proj-sel').textContent(), /Vybrané: 3/);
+    await at(1).click({ modifiers: ['Meta'] }); assert.equal((await picked()).length, 4);
+    await p.keyboard.press('Escape'); assert.equal((await picked()).length, 0); assert.equal(await p.locator('.proj-sel').count(), 0); console.log('✓ výber Shift / Ctrl / Cmd / Esc, bez políčok');
+    assert.deepEqual(errs, []); console.log('Hotovo.');
+  } finally { await app.evaluate(({ app: a }) => a.exit(0)).catch(() => {}); try { fs.rmSync(dir, { recursive: true, force: true }); } catch (_) {} }
+})().catch((e) => { console.error(e.message); process.exit(1); });

@@ -231,7 +231,8 @@
     p.kind = ['scen', 'pres', 'dispo', 'log', 'plan'].includes(x.kind) ? x.kind : '';
     p.work = !!x.work; p.workAt = p.work ? (Number(x.workAt) || 0) : 0;
     if (x.by && typeof x.by === 'object' && x.by.n) p.by = { n: S(x.by.n, 60), at: Number(x.by.at) || 0 };      // kto dokument naposledy uložil (meno z prvého spustenia)
-    p.final = !!x.final && !p.work;      // FINAL: všetky dni hotové a kontrola prešla – už nesvieti, iba štítok ako LOG
+    p.final = !!x.final;      // FINAL (ručne alebo samo: všetky dni hotové a kontrola prešla); `work` = pripnuté hore, so stavom nesúvisí
+    if (x.finalOff) p.finalOff = true;      // používateľ vrátil FINAL na WORK → appka ho už sama neoznačí
     if (x.link && typeof x.link === 'object' && x.link.id) p.link = { id: S(x.link.id, 64), title: S(x.link.title, 200) };      // dispozícia → scenár, z ktorého vznikla
     // Koncept: sections of bullet points (+ photos) – ideas for the scenario and the base for AI
     if (x.concept && Array.isArray(x.concept.sections)) p.concept = { m: Number(x.concept.m) || 0, presAdded: !!x.concept.presAdded, linksAdded: !!x.concept.linksAdded, sections: x.concept.sections.filter((o) => o && typeof o === 'object').map((sec) => ({

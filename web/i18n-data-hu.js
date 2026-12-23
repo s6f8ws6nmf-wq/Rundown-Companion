@@ -2,6 +2,18 @@
 (function (root) {
   'use strict';
   const DICT = {
+    "Pripnúť hore": "Kitűzés felülre",
+    "Odopnúť": "Kitűzés feloldása",
+    "Pripnuté": "Kitűzött",
+    "Pripnuté hore.": "Felülre kitűzve.",
+    "Odopnuté.": "Kitűzés feloldva.",
+    "KONCEPT": "VÁZLAT",
+    "Vrátiť na WORK": "Vissza WORK-re",
+    "Označiť ako FINAL": "Megjelölés FINAL-ként",
+    "Scenár je FINAL.": "A forgatókönyv FINAL.",
+    "Scenár je znova WORK.": "A forgatókönyv ismét WORK.",
+    "Scenár má zatiaľ iba koncept": "A forgatókönyvnek még csak vázlata van",
+    "Všetky dni sú hotové a kontrola prešla – scenár je FINAL.": "Minden nap kész, az ellenőrzés sikeres – a forgatókönyv FINAL.",
  "Preklad": "Fordítás",
  "Vkladám fotky do PDF…": "Fotók beillesztése a PDF-be…",
  "PDF je veľké, zmenšujem fotky…": "A PDF nagy, fotók kicsinyítése…",

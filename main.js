@@ -1014,6 +1014,7 @@ function scenarioInfo(f, st) {
     const p = RD.normalize(fs.readFileSync(f, 'utf8'));
     return { path: f, name: path.basename(f, '.rundown'), mtime: fs.statSync(f).mtimeMs, m: p.m || 0, id: p.id, kind: p.kind || '', work: !!p.work, final: !!p.final, workAt: p.workAt || 0, link: (p.link && p.link.id) || '', show: p.show, title: p.title, season: p.season, episode: p.episode, ep: RD.epCode(p),
       // iba koncept (napr. z iPhonu): zatiaľ žiadny blok a najviac jeden deň
+      written: p.days.some((d) => !d.unassigned && d.blocks.length > 0),
       concept: !!p.concept && (!p.kind || p.kind === 'scen') && p.days.length <= 1 && !p.days.some((d) => d.blocks.length),
       current: !!(st && st.file === f), logs: p.days.some((d) => d.blocks.some((b) => b.log && b.log.length)), days: p.days.filter((d) => d.blocks.length).length,
       scenes: p.days.reduce((a, d) => a + d.blocks.filter((b) => b.type === 'scene' || b.type === 'tmz').length, 0) };
@@ -2040,10 +2041,15 @@ ipcMain.handle('rd:openApp', async (e, { names }) => {
   }
   return false;
 });
+ipcMain.handle('rd:setFinal', (e, { path: f, final }) => {
+  const file = path.resolve(String(f || '')); if (!inProjects(file) || !/\.rundown$/i.test(file) || !fs.existsSync(file)) throw new Error('Dokument sa nenašiel.');
+  for (const st of wins.values()) if (st.file && path.resolve(st.file) === file) throw new Error('Dokument je otvorený – stav zmeníte v ňom.');
+  const p = RD.normalize(fs.readFileSync(file, 'utf8')); p.final = !!final; if (final) delete p.finalOff; else p.finalOff = true; p.m = Date.now(); writeAtomic(file, RD.serialize(p)); backupSoon(); return true;
+});
 ipcMain.handle('rd:setWork', (e, { path: f, work }) => {
   const file = path.resolve(String(f || '')); if (!inProjects(file) || !/\.rundown$/i.test(file) || !fs.existsSync(file)) throw new Error('Dokument sa nenašiel.');
-  for (const st of wins.values()) if (st.file && path.resolve(st.file) === file) throw new Error('Dokument je otvorený – značku WORK zmeníte v ňom.');
-  const p = RD.normalize(fs.readFileSync(file, 'utf8')); p.work = !!work; p.workAt = work ? Date.now() : 0; if (work) p.final = false; p.m = Date.now(); writeAtomic(file, RD.serialize(p)); backupSoon(); return true;
+  for (const st of wins.values()) if (st.file && path.resolve(st.file) === file) throw new Error('Dokument je otvorený – pripnete ho v ňom.');
+  const p = RD.normalize(fs.readFileSync(file, 'utf8')); p.work = !!work; p.workAt = work ? Date.now() : 0; p.m = Date.now(); writeAtomic(file, RD.serialize(p)); backupSoon(); return true;
 });
 ipcMain.handle('rd:setLink', (e, { path: f, link }) => {
   const file = path.resolve(String(f || '')); if (!inProjects(file) || !/\.rundown$/i.test(file) || !fs.existsSync(file)) throw new Error('Dokument sa nenašiel.');

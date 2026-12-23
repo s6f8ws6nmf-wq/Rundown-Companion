@@ -24,10 +24,6 @@ const all = () => { const F = []; (function w(d) { for (const e of fs.readdirSyn
     F = all(); const s2 = F.find((x) => x.kind === 'scen' && x.title === 'Bistro'); assert.ok(s2, 'scenár vznikol'); assert.equal(s2.days[0].blocks[0].title, 'SCÉNA 1'); assert.equal(F.find((x) => x.id === 'ds1').link.id, s2.id);
     assert.ok(F.some((x) => x.kind === 'pres' && x.link && x.link.id === s2.id), 'prezentácia je prepojená'); console.log('✓ scenár (s dňami) a prezentácia z dispozície');
     await lib(); await shot('lib-po'); assert.equal(await p.locator('.pr-row.linked').count(), 2); assert.equal(await p.locator('.pr-row.solo').count(), 0); assert.equal(F.length, 5, JSON.stringify(F.map((x) => [x.kind, x.title, x.id, x.path, x.link && x.link.id])));
-    // WORK / FINAL sú pod názvom ako KONCEPT a LOG; po anglicky je Koncept = Draft
-    assert.equal(await p.locator('.pc-acts .pc-work').count(), 0); assert.equal(await p.locator('.pc-meta .pc-work').count(), 5);
-    await p.locator('.kc-scen .pc-work').first().click(); await p.waitForSelector('.pc-meta .pc-work.on'); put('Napad', { id: 'kc', kind: 'scen', concept: { m: 1, sections: [{ id: 's', title: 'A', text: 'B' }] } }); put('Hotovy', { id: 'fin', kind: 'scen', final: true });
-    await p.locator('button[title="Nový"]').first().waitFor(); await p.reload(); await p.waitForTimeout(2500); await p.evaluate(() => { document.getElementById('dlg').hidden = true; }); await lib(); await shot('lib-stitky'); console.log('✓ štítky WORK / FINAL pod názvom');
     assert.deepEqual(errs, []); console.log('Hotovo.');
   } finally { await app.evaluate(({ app: a }) => a.exit(0)).catch(() => {}); try { fs.rmSync(dir, { recursive: true, force: true }); } catch (_) {} }
-})().catch((e) => { console.error(e.message); process.exit(1); });
+})().catch((e) => { console.error(String(e.stack || e).slice(0, 600)); process.exit(1); });
