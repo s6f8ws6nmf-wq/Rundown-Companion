@@ -11,7 +11,14 @@ const [cmd, input, ...rest] = process.argv.slice(2);
 const opt = (k) => { const i = rest.indexOf(k); return i >= 0 ? rest[i + 1] : null; };
 const flag = (k) => rest.includes(k);
 const die = (m) => { console.error('CHYBA: ' + m); process.exit(1); };
-if (!cmd || !input) die('použitie: node rundown.js build|text|check|name <súbor> [-o výstup] [--base starý.rundown]');
+if (!cmd || !input) die(`použitie:
+  node rundown.js text  scenar.rundown [-o scenar.txt] [--day "DEŇ 1"] [--logs]
+  node rundown.js diff  povodny.rundown novy.txt [--partial]              čo sa zmenilo (nič nezapisuje)
+  node rundown.js build novy.txt --base povodny.rundown [-o vystup]       ten istý súbor, zmenené iba to, čo sa zmenilo v texte
+        [--partial]  text obsahuje iba zmenené scény (chýbajúce sa nemažú; „## PO {id}“ = miesto novej scény, „## ZMAZAŤ {id}“)
+        [--full]     staré správanie: celý scenár sa postaví znova z textu
+  node rundown.js build novy.txt [-o vystup]                              úplne nový scenár
+  node rundown.js check|name subor`);
 const raw = fs.readFileSync(input, 'utf8');
 const load = () => (raw.trim().startsWith('{') ? RD.normalize(raw) : RD.fromText(raw, flag('--base') || opt('--base') ? RD.normalize(fs.readFileSync(opt('--base'), 'utf8')) : null).project);
 // time in Europe/Bratislava for the file name
@@ -29,7 +36,34 @@ function report(p) {
   else console.log('Kontrola: bez nálezov.');
   return c;
 }
-if (cmd === 'build') {
+// zoznam zmien (rovnaký ako náhľad v appke)
+const KIND = { 'block-add': 'PRIDANÁ', 'block-chg': 'ZMENENÁ', 'block-move': 'PRESUNUTÁ', 'block-del': 'ZMAZANÁ', order: 'PORADIE', 'day-add': 'NOVÝ DEŇ', 'day-chg': 'DEŇ', 'day-del': 'ZMAZANÝ DEŇ', head: 'HLAVIČKA', 'head-row': 'HLAVIČKA', list: 'ZOZNAM', 'person-add': 'NOVÁ POSTAVA', 'person-chg': 'POSTAVA', 'person-del': 'ZMAZANÁ POSTAVA' };
+function listChanges(diff, all) {
+  const cut = (t) => { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > 90 ? t.slice(0, 90) + '…' : t; };
+  if (!diff.changes.length) console.log('Žiadne zmeny.');
+  for (const c of diff.changes) {
+    console.log(`${KIND[c.kind]}: ${c.title}${c.where && c.where !== c.title ? '  [' + c.where + (c.to ? ' → ' + c.to : '') + ']' : ''}${c.ref ? '  {' + c.ref.id + '}' : ''}${c.locked ? '  – deň je uzamknutý, nemení sa' : c.on || c.conflict ? '' : '  – iba návrh, nepoužije sa'}`);
+    if (c.kind !== 'block-add' || all) for (const x of c.details) console.log(`    ${x.label}: ${cut(x.old) || '—'} → ${cut(x.new) || '—'}`);
+  }
+  if (diff.info.missingDays.length) console.log(`Dni, ktoré v texte nie sú (ostávajú bez zmeny): ${diff.info.missingDays.join(' · ')}`);
+}
+const readBase = (f) => { const p = JSON.parse(fs.readFileSync(f, 'utf8')); if (!p || !Array.isArray(p.days)) die('„' + f + '“ nie je scenár .rundown.'); return p; };      // bez normalize – nič sa nezahodí
+if (cmd === 'diff') {
+  const f2 = rest[0]; if (!f2 || f2.startsWith('-')) die('použitie: node rundown.js diff povodny.rundown novy.txt');
+  listChanges(RD.patchDiff(readBase(input), fs.readFileSync(f2, 'utf8'), { partial: flag('--partial') }), true);
+} else if (cmd === 'build' && opt('--base') && !flag('--full')) {
+  const p = readBase(opt('--base')), from = RD.stateAt(p);
+  const diff = RD.patchDiff(p, raw, { partial: flag('--partial') });
+  const res = RD.patchApply(p, diff, diff.changes.filter((c) => c.on || c.conflict).map((c) => c.key));
+  if (res.done) p.patch = { from };      // k akému stavu scenára úprava patrí – appka podľa toho pri aktualizácii nájde konflikty
+  const out = opt('-o') || path.join(path.dirname(input), RD.fileBase(p, brDate()) + '.rundown');
+  if (path.resolve(out) === path.resolve(opt('--base'))) die('výstup by prepísal pôvodný súbor – zadajte iné -o.');
+  fs.writeFileSync(out, JSON.stringify(p, null, 1));
+  listChanges(diff);
+  console.log('Použité zmeny: ' + res.done);
+  report(RD.normalize(JSON.parse(JSON.stringify(p))));
+  console.log('Uložené: ' + out);
+} else if (cmd === 'build') {
   const p = load();
   if (!p.days.length) die('v texte nie je žiadny deň („# DEŇ …“).');
   const out = opt('-o') || path.join(path.dirname(input), RD.fileBase(p, brDate()) + '.rundown');
@@ -39,7 +73,7 @@ if (cmd === 'build') {
 } else if (cmd === 'text') {
   const p = load();
   const day = opt('--day'); const d = day ? p.days.find((x) => x.label.toLowerCase() === day.toLowerCase()) : null;
-  const t = RD.toText(p, { day: d ? d.id : '', logs: flag('--logs') });
+  const t = RD.toText(p, { day: d ? d.id : '', logs: flag('--logs'), stamp: true });
   if (opt('-o')) fs.writeFileSync(opt('-o'), t); else process.stdout.write(t);
 } else if (cmd === 'check') {
   const c = report(load());

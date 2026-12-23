@@ -230,20 +230,42 @@ const VERS_GAP = process.env.RDC_VERS_GAP ? Number(process.env.RDC_VERS_GAP) : 2
 const versionDir = (id) => path.join(projectsDir(), L_SYS, VERS, safeName(id) || 'x');
 const vstamp = (t) => { const d = new Date(t), z = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}_${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}`; };
 const vtime = (n) => { const m = /^(\d{4})(\d{2})(\d{2})_(\d{2})(\d{2})(\d{2})/.exec(n); return m ? new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]).getTime() : 0; };
-function keepVersion(prev, prevSaved) {
+function keepVersion(prev, prevSaved, force) {
   try {
     const pj = JSON.parse(prev), id = pj.id; if (!id) return;
     const who = pj.by && pj.by.n ? String(pj.by.n).replace(/[\/\\:*?"<>|~.]/g, '').trim().slice(0, 40) : '';
     const dir = versionDir(id), now = Date.now(); if (!(prevSaved > 1e12)) prevSaved = now;
     let list = []; try { list = fs.readdirSync(dir).filter((n) => /\.rundown$/.test(n)).sort(); } catch (_) {}
     const lastN = list[list.length - 1];
-    if (lastN && prevSaved - vtime(lastN) < VERS_GAP) return;
+    if (!force && lastN && prevSaved - vtime(lastN) < VERS_GAP) return;
     if (lastN && fs.readFileSync(path.join(dir, lastN), 'utf8') === prev) return;
     fs.mkdirSync(dir, { recursive: true });
     const name = vstamp(prevSaved) + (who ? '~' + who : '') + '.rundown'; writeAtomic(path.join(dir, name), prev); if (!list.includes(name)) list.push(name); list.sort();
     for (const n of list.slice(0, Math.max(0, list.length - VERS_MAX))) { try { fs.unlinkSync(path.join(dir, n)); } catch (_) {} }
-  } catch (_) {}
+  } catch (e) { if (force) throw e; }
 }
+// záloha pred aktualizáciou scenára (Import › Aktualizovať, AI podľa komentárov) – vždy, bez ohľadu na VERS_GAP
+ipcMain.handle('rd:keepVersion', (e, { text }) => { keepVersion(String(text || ''), Date.now(), true); return true; });
+// Duplikovať: presná kópia súborov (bez normalize – nič sa nezahodí) s novým id; prepojenia medzi kopírovanými dokumentmi idú na kópie, ostatné sa zrušia
+ipcMain.handle('rd:docCopy', (e, { paths }) => {
+  const src = (paths || []).map((f) => { const t = path.resolve(String(f || '')); if (!inProjects(t) || !/\.rundown$/i.test(t) || !fs.existsSync(t)) throw new Error('Dokument sa nenašiel.'); return { f: t, p: JSON.parse(fs.readFileSync(t, 'utf8')) }; });
+  const ids = new Map(src.map((x) => [x.p.id, RD.rid('p')])), now = Date.now(), out = [], used = new Map();
+  const titles = (lib) => { if (!used.has(lib)) used.set(lib, rundownFiles(libDirOf(lib), 0).filter((f) => !isArchived(f)).map((f) => { try { const j = JSON.parse(fs.readFileSync(f, 'utf8')); return (j.kind || 'scen') + '|' + String(j.title || '').toLowerCase(); } catch (_) { return ''; } })); return used.get(lib); };
+  const names = new Map();      // prepojené dokumenty majú rovnaký názov, aj po skopírovaní
+  for (const { f, p } of src) {
+    const lib = libNameOf(f), base = String(p.title || 'Bez názvu').replace(/ \(kópia(?: \d+)?\)$/, ''), T = titles(lib), kind = p.kind || 'scen';
+    const grp = p.link && ids.has(p.link.id) ? p.link.id : p.id; let title = names.get(grp) || '';
+    if (!title) { title = base + ' (kópia)'; const kinds = src.filter((x) => x.p.id === grp || (x.p.link && x.p.link.id === grp)).map((x) => x.p.kind || 'scen'); for (let n = 2; kinds.some((k) => T.includes(k + '|' + title.toLowerCase())); n++) title = `${base} (kópia ${n})`; names.set(grp, title); }
+    T.push(kind + '|' + title.toLowerCase());
+    Object.assign(p, { id: ids.get(p.id), title, m: now, created: new Date(now).toISOString() });
+    if (p.link) { if (ids.has(p.link.id)) p.link = { id: ids.get(p.link.id), title }; else delete p.link; }
+    if (p.dispo && p.dispo.online) delete p.dispo.online;      // kópia nesmie prepisovať zverejnené dispozície originálu
+    const tag = kind === 'pres' ? ' – prezentácia' : kind === 'dispo' ? ' – dispozícia' : '';
+    const to = path.join(uniqueDir(path.join(runDir(lib), safeName(title + tag) || 'Kópia')), RD.fileBase(p).replace(/(_W_\d{8}_\d{4})?_\d{8}_\d{4}$/, '') + '.rundown');
+    fs.mkdirSync(path.dirname(to), { recursive: true }); writeAtomic(to, JSON.stringify(p, null, 1)); out.push({ path: to, title }); log.info('kopia', path.relative(projectsDir(), to));
+  }
+  linkIdx.clear(); buildMenu(); backupSoon(); return out;
+});
 ipcMain.handle('rd:versions', (e, { id }) => {
   // 04 System/.verzie (new) + .verzie in the root (before 1.4.27 – left where it is)
   const list = [];

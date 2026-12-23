@@ -441,13 +441,17 @@
     if (other.muster && (!out.muster || (other.muster.m || 0) > (out.muster.m || 0))) out.muster = JSON.parse(JSON.stringify(other.muster));   // Mustra: newer wins
     if (other.concept && (!out.concept || (other.concept.m || 0) > (out.concept.m || 0))) out.concept = JSON.parse(JSON.stringify(other.concept));   // Koncept: newer wins
     const days = new Map(out.days.map((d) => [d.id, d]));
+    const outGone = Object.assign({}, (theirsNewer ? theirs : mine).gone || {});
+    // scéna presunutá do iného dňa (v novšej kópii je v dni, kde ju staršia nemá) sa do pôvodného dňa nevráti
+    const movedTo = (id, day) => out.days.some((d) => d.id !== day && d.blocks.some((b) => b.id === id) && !other.days.some((x) => x.id === d.id && x.blocks.some((b) => b.id === id)));
     for (const od of other.days) {
       const d = days.get(od.id);
       if (!d) { if (!gone[od.id]) out.days.push(JSON.parse(JSON.stringify(od))); continue; }
       const blocks = new Map(d.blocks.map((b) => [b.id, b]));
       od.blocks.forEach((ob, i) => {
         const b = blocks.get(ob.id);
-        if (!b && gone[ob.id]) return;
+        if (!b && (gone[ob.id] || gone[od.id + '|' + ob.id])) return;      // „deň|id“ = zmazané iba v tomto dni (rovnaké id žije v inom dni)
+        if (!b && movedTo(ob.id, od.id)) return;
         if (!b) d.blocks.splice(Math.min(i, d.blocks.length), 0, JSON.parse(JSON.stringify(ob)));
         else if ((ob.m || 0) > (b.m || 0)) Object.assign(b, JSON.parse(JSON.stringify(ob)));
       });
@@ -459,7 +463,7 @@
     if (other.lists && out.lists) for (const k of ['cameras', 'sound', 'locations']) for (const v of other.lists[k] || []) if (out.lists[k] && !out.lists[k].includes(v)) out.lists[k].push(v);
     if (other.plan && (!out.plan || (other.plan.m || 0) > (out.plan.m || 0))) out.plan = JSON.parse(JSON.stringify(other.plan));
     if (other.dispo && (!out.dispo || (other.dispo.m || 0) > (out.dispo.m || 0))) out.dispo = JSON.parse(JSON.stringify(other.dispo));
-    out.days = out.days.filter((d) => !gone[d.id]); for (const d of out.days) d.blocks = d.blocks.filter((b) => !gone[b.id]);
+    out.days = out.days.filter((d) => !gone[d.id]); for (const d of out.days) d.blocks = d.blocks.filter((b) => { const k = d.id + '|' + b.id; return !gone[b.id] && !(gone[k] && !outGone[k] && (b.m || 0) <= gone[k]); });
     mergeNotes(out, other);
     mergeComments(out, other);
     if (other.teams && (!out.teams || (other.teams.m || 0) > (out.teams.m || 0))) out.teams = JSON.parse(JSON.stringify(other.teams));
@@ -710,6 +714,7 @@
     opts = opts || {};
     const L = [];
     L.push('=== RUNDOWN COMPANION ===');
+    if (opts.stamp) L.push('EXPORT: ' + new Date(stateAt(p) || now()).toISOString());      // stav, z ktorého text vznikol – pri aktualizácii sa podľa neho nájdu konflikty
     L.push(`RELÁCIA: ${p.show}`); L.push(`NÁZOV: ${p.title}`); if (p.tagline) L.push(`PODTITUL: ${p.tagline}`);
     if (p.season) L.push(`SÉRIA: ${p.season}`); if (p.episode) L.push(`EPIZÓDA: ${p.episode}`); if (p.color) L.push(`FARBA: ${p.color}`);
     for (const r of p.header) if (r.value) L.push(`@${r.label}: ${htmlToText(r.value).replace(/\n/g, ' / ')}`);
@@ -775,7 +780,9 @@
 
   // Parse the text format. Days that appear in the text replace the blocks of the same day (matched by label);
   // blocks with a known {id} keep their photos, logs and anything the text does not mention.
-  function fromText(text, base) {
+  // o.fresh (patchDiff) = riadok postavy je úplný (čo v ňom nie je, je prázdne); o.split = označenia dní, ktoré má scenár viackrát (každý výskyt je samostatný deň)
+  function fromText(text, base, o) {
+    o = o || {}; const seen = new Set();
     const p = base ? JSON.parse(JSON.stringify(base)) : newProject();
     const lines = S(text).replace(/\r/g, '').split('\n');
     const known = new Map();
@@ -795,7 +802,7 @@
     const startDay = (label, title, date) => {
       flush(); block = null;
       const f = fold(label);
-      let d = p.days.find((x) => fold(x.label) === f);
+      let d = o.split && o.split.has(f) ? null : p.days.find((x) => fold(x.label) === f);
       if (!d) { d = newDay(label); p.days.push(d); }
       if (title) d.title = title; if (date) d.date = date;
       d.m = now();
@@ -850,7 +857,8 @@
           if (pm) {
             const name = pm[1].trim(); let q = p.people.find((x) => fold(x.name) === fold(name));
             if (!q) { q = { id: rid('p'), name, age: '', role: '', desc: '', story: '', hear: '', photo: '', absent: false }; p.people.push(q); }
-            if (pCur) delete pCur._hear; pCur = q;
+            if (pCur) delete pCur._hear; pCur = q; seen.add(fold(name));
+            if (o.fresh) Object.assign(q, { age: '', role: '', desc: '', hear: '', absent: false, host: false, minor: false });
             if (pm[2]) q.age = pm[2]; let role = (pm[3] || '').trim();
             if (/NEÚČINKUJE/i.test(role) || /NEÚČINKUJE/i.test(ln)) { q.absent = true; role = role.replace(/[–-]?\s*NEÚČINKUJE/i, '').trim(); }
             if (/VEDĽAJŠ|VEDLAJS/i.test(role)) { q.minor = true; role = role.replace(/[–-]?\s*VEDĽAJŠ\S*|[–-]?\s*VEDLAJS\S*/i, '').trim(); }
@@ -908,7 +916,279 @@
     for (const [dayId, blocks] of touchedDays) { const d = p.days.find((x) => x.id === dayId); d.blocks = blocks; }
     p.m = now();
     for (const q of p.people) delete q._hear;
-    return { project: p, days: touchedDays.size, blocks: [...touchedDays.values()].reduce((a, b) => a + b.length, 0) };
+    return { project: p, seen, days: touchedDays.size, blocks: [...touchedDays.values()].reduce((a, b) => a + b.length, 0) };
+  }
+
+  // ---------- aktualizácia existujúceho scenára (iba zmenené scény) ----------
+  // patchDiff(base, vstup, {partial}) → zoznam zmien; vstup = textový formát alebo .rundown (text JSON / objekt). `base` sa nemení.
+  // Porovnáva sa po dňoch a blokoch (kľúč = id bloku V RÁMCI DŇA) a po poliach. Text sa porovnáva s textom, ktorý by appka vypísala z pôvodného
+  // scenára – rozdiely, ktoré vznikajú iba prevodom na text a späť, sa preto za zmenu nepovažujú.
+  // patchApply(base, diff, vybrané kľúče) zapíše do `base` IBA vybrané zmeny: zmenené bloky = pôvodný objekt + zmenené polia + nové m; ostatné ostanú, ako sú.
+  const PATCH_L = { type: 'Druh bloku', title: 'Názov', time: 'Čas', tc: 'TC', crew: 'Štáb', location: 'Lokácia', camCount: 'Počet kamier', cams: 'Kamery', sound: 'Zvuk', people: 'Postavy', goal: 'Cieľ', color: 'Farba',
+    text: 'Text', note: 'Poznámka', props: 'Rekvizity', pp: 'PP', cliff: 'Cliffhanger', notes: 'Produkčné poznámky', fields: 'Vlastné polia', tmz: 'Video', crews: 'Štáby', items: 'Synchróny', media: 'Fotky a odkazy', map: 'Mapa' };
+  const PATCH_HTML = ['text', 'note', 'props', 'pp', 'cliff', 'notes'];
+  const PATCH_P = { name: 'Meno', age: 'Vek', role: 'Rola', desc: 'Popis', hear: 'Potrebujeme počuť', story: 'Príbeh', phone: 'Telefón', email: 'E-mail', limits: 'Obmedzenia', absent: 'Neúčinkuje', host: 'Moderátor', minor: 'Vedľajšia postava' };
+  const PATCH_H = { show: 'Relácia', title: 'Názov', tagline: 'Podtitul', season: 'Séria', episode: 'Epizóda', color: 'Farba', intro: 'Úvod', peopleNote: 'Ďalšie postavy' };
+  const clone = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
+  // čas, ku ktorému platí obsah scenára (posledná úprava čohokoľvek) – zapisuje sa do exportu ako „EXPORT: …“
+  const stateAt = (p) => (p.days || []).reduce((a, d) => (d.blocks || []).reduce((x, b) => Math.max(x, Number(b.m) || 0), Math.max(a, Number(d.m) || 0)), Number(p.m) || 0);
+  // porovnateľná (textová) podoba hodnoty poľa
+  function patchVal(k, v, names) {
+    const nm = (ids) => (ids || []).map((id) => names(id)).filter(Boolean).join(', ');
+    if (v == null) return '';
+    if (PATCH_HTML.includes(k) || k === 'desc' || k === 'hear' || k === 'intro' || k === 'peopleNote') return htmlToMd(v).replace(/[ \t]+$/gm, '').trim();
+    if (k === 'people') return nm(v);
+    if (k === 'type') return (BLOCK_TYPES[v] || {}).short || String(v);
+    if (k === 'fields') return arr(v).filter((f) => f.label || f.text).map((f) => `${f.label || 'POZNÁMKA'}: ${htmlToMd(f.text)}`).join('\n');
+    if (k === 'items') return arr(v).map((i) => `${i.name}${i.sub ? ' – ' + i.sub : ''}: ${htmlToMd(i.text)}`).join('\n');
+    if (k === 'tmz') return [v.source, v.dur].filter(Boolean).join(' · ');
+    if (k === 'crews') return arr(v).map((c) => [`${c.id}: ${c.who || ''}`, c.name, arr(c.cams).join(', '), arr(c.sound).join(', '), nm(c.people), htmlToText(c.notes || '')].filter(Boolean).join(' · ')).join('\n');
+    if (k === 'map') return v.addr || (v.lat ? v.lat + ', ' + v.lon : '');
+    if (Array.isArray(v)) return v.join(', ');
+    if (typeof v === 'boolean') return v ? 'áno' : '';
+    return v === 0 ? '' : String(v).trim();
+  }
+  // nový text poľa: riadky, ktoré sa nezmenili, si nechajú pôvodné formátovanie (podčiarknutie, vyznačenie…), ktoré text nevie vyjadriť
+  function keepFmt(oldHtml, newHtml) {
+    const map = new Map(), re = /<div(?: class="gfx")?>[\s\S]*?<\/div>|<li>[\s\S]*?<\/li>/g;
+    const norm = (s) => (s.startsWith('<li>') ? mdToHtml('- ' + htmlToMd(s.slice(4, -5))).replace(/^<ul>|<\/ul>$/g, '') : mdToHtml(htmlToMd(s)));
+    for (const s of S(oldHtml).match(re) || []) { const n = norm(s); if (n && n !== s) map.set(n, s); }
+    return map.size ? S(newHtml).replace(re, (s) => map.get(s) || s) : newHtml;
+  }
+  function patchDiff(base, input, opts) {
+    opts = opts || {};
+    const isText = typeof input === 'string' && !input.trim().startsWith('{');
+    const raw = isText ? null : typeof input === 'string' ? JSON.parse(input) : input;
+    if (raw && (!Array.isArray(raw.days) || (raw.format && raw.format !== FORMAT))) throw new Error('Súbor nie je scenár Rundown Companion.');
+    const changes = [], info = { text: isText, from: 0, partial: !!opts.partial, missingDays: [], sameId: true };
+    let n = 0; const add = (c) => { c.key = 'c' + n++; c.on = !c.conflict && !c.locked && c.on !== false; changes.push(c); return c; };
+    const bPeople = arr(base.people), bDays = arr(base.days), gone = base.gone || {};
+    let old, inc, seen = null, oldBlocks;      // old = pôvodný scenár v rovnakej podobe, v akej je vstup
+    if (isText) {
+      const src = opts.partial ? input.replace(/^##\s*PO\b[^{\n]*(\{[\w-]+\})\s*$/gim, '## POZNÁMKA: @@PO $1').replace(/^##\s*ZMAZA[ŤT](?=[\s:{])[^{\n]*(\{[\w-]+\})\s*$/gim, '## POZNÁMKA: @@DEL $1') : input;
+      const em = /^EXPORT:\s*(\S+)\s*$/m.exec(input); if (em) info.from = Date.parse(em[1]) || 0; if (opts.from) info.from = opts.from;
+      const light = Object.assign({}, clone(Object.assign({}, base, { people: [], days: [], pres: undefined, venue: undefined, menu: undefined, comments: undefined, logger: undefined, concept: undefined, dispo: undefined, plan: undefined, place: undefined, logo: '', qr: '' })),
+        { people: bPeople.map((q) => ({ id: q.id, name: S(q.name), age: S(q.age), role: S(q.role), desc: S(q.desc), hear: S(q.hear), absent: !!q.absent, host: !!q.host, minor: !!q.minor })), intro: S(base.intro), peopleNote: S(base.peopleNote) });
+      light.lists = Object.assign({ cameras: [], sound: [], locations: [] }, light.lists); light.header = arr(light.header);
+      const nb = normalize(Object.assign({}, base, { days: bDays, pres: undefined, dispo: undefined, comments: undefined, concept: undefined, plan: undefined, logger: undefined, props: [] }));
+      const labels = new Map(); for (const d of bDays) { const f = fold(d.label); labels.set(f, (labels.get(f) || 0) + 1); }
+      const o = { fresh: true, split: new Set([...labels].filter((x) => x[1] > 1).map((x) => x[0])) };
+      old = fromText(toText(Object.assign({}, nb, { days: [] })), light, o).project;
+      oldBlocks = bDays.map((d, i) => { const r = fromText(toText(Object.assign({}, nb, { days: [nb.days[i]] })), Object.assign({}, old, { days: [] }), o).project.days[0]; return { title: r ? r.title : '', date: r ? r.date : '', blocks: r ? r.blocks : [] }; });
+      const r = fromText(src, Object.assign({}, old, { days: [] }), o); inc = r.project; seen = r.seen;
+    } else {
+      info.sameId = !raw.id || raw.id === base.id;
+      info.from = raw.patch && Number(raw.patch.from) || 0;
+      inc = Object.assign({}, raw, { people: arr(raw.people).filter((q) => q && typeof q === 'object'), days: raw.days.filter(Boolean).map((d) => ({ id: d.id, label: S(d.label), title: S(d.title), date: S(d.date), raw: arr(d.blocks).filter((b) => b && typeof b === 'object') })) });
+      for (const d of inc.days) d.blocks = d.raw.map(normBlock);
+      old = base;
+      oldBlocks = bDays.map((d) => ({ title: S(d.title), date: S(d.date), blocks: arr(d.blocks).map(normBlock) }));
+    }
+    const from = info.from;
+    const oldNames = (id) => (arr(old.people).find((q) => q.id === id) || {}).name || '', idOf = new Map();
+    const newNames = (id) => (arr(inc.people).find((q) => q.id === id) || {}).name || '';
+    // ----- postavy -----
+    const usedP = new Set();
+    for (const q of arr(inc.people)) {
+      if (isText && !seen.has(fold(q.name).trim())) continue;      // v texte nie je
+      const o = arr(old.people).find((x) => x.id === q.id && !usedP.has(x.id)) || arr(old.people).find((x) => !usedP.has(x.id) && x.name && fold(x.name).trim() === fold(q.name).trim());
+      if (!o) {
+        if (!S(q.name).trim()) continue;
+        const id = bPeople.some((x) => x.id === q.id) || gone[q.id] || !q.id ? rid('p') : q.id; idOf.set(q.id, id);
+        add({ kind: 'person-add', title: q.name, id, person: Object.assign(clone(q), { id }), details: ['age', 'role', 'desc'].filter((k) => q[k]).map((k) => ({ k, label: PATCH_P[k], old: '', new: patchVal(k, q[k], newNames) })) }); continue;
+      }
+      usedP.add(o.id); idOf.set(q.id, o.id);
+      const set = {}, det = [];
+      for (const k of Object.keys(PATCH_P)) {
+        if (!isText && !(k in q)) continue;
+        if (isText && ['story', 'phone', 'email', 'limits'].includes(k)) continue;
+        const a = patchVal(k, o[k], oldNames), b = patchVal(k, q[k], newNames); if (a === b) continue;
+        set[k] = k === 'desc' || k === 'hear' ? keepFmt(o[k], q[k]) : q[k]; det.push({ k, label: PATCH_P[k], old: a, new: b });
+      }
+      if (!isText) {      // fotky a videá sa iba dopĺňajú, nikdy neuberajú
+        const src = bPeople.find((x) => x.id === o.id) || {};
+        if (q.photo && !src.photo) { set.photo = q.photo; det.push({ k: 'photo', label: 'Fotka', old: '', new: 'nová fotka' }); }
+        const more = arr(q.videos).filter((v) => v && v.url && !arr(src.videos).some((x) => x.url === v.url));
+        if (more.length) { set.videos = more; det.push({ k: 'videos', label: 'Videá', old: '', new: more.map((v) => v.title || v.url).join(', ') }); }
+      }
+      if (det.length) add({ kind: 'person-chg', title: o.name, id: o.id, set, details: det, conflict: !!(from && Number((bPeople.find((x) => x.id === o.id) || {}).m) > from) });
+    }
+    if (!opts.partial && (isText ? seen.size : inc.people.length)) for (const q of arr(old.people)) if (!usedP.has(q.id) && !(isText && seen.has(fold(q.name).trim()))) add({ kind: 'person-del', title: q.name, id: q.id, on: false, details: [] });
+    const mapIds = (l) => arr(l).map((id) => idOf.get(id) || id);
+    // ----- hlavička -----
+    for (const k of Object.keys(PATCH_H)) {
+      if (!isText && typeof inc[k] !== 'string' && typeof inc[k] !== 'number') continue;
+      const a = patchVal(k, old[k], oldNames), b = patchVal(k, inc[k], newNames); if (a === b || (k === 'color' && fold(a) === fold(b))) continue;
+      add({ kind: 'head', field: k, title: PATCH_H[k], value: k === 'intro' || k === 'peopleNote' ? keepFmt(base[k], inc[k]) : String(inc[k]), details: [{ k, label: PATCH_H[k], old: a, new: b }] });
+    }
+    for (const r of arr(inc.header)) {
+      if (!r || !r.label) continue; const o = arr(old.header).find((x) => fold(x.label) === fold(r.label)), a = htmlToText(o ? o.value : ''), b = htmlToText(r.value);
+      if (a !== b) { const br = arr(base.header).find((x) => fold(x.label) === fold(r.label)); add({ kind: 'head-row', title: r.label, label: br ? br.label : r.label, value: isText && br && /\n|<br|<\/div>/.test(S(br.value)) ? S(r.value).replace(/ \/ /g, '\n') : S(r.value), details: [{ label: r.label, old: a, new: b }] }); }
+    }
+    const usedLoc = new Set(inc.days.flatMap((d) => d.blocks.map((b) => b.location)).filter(Boolean));
+    if (inc.lists) for (const [k, label] of [['cameras', 'Kamery'], ['sound', 'Zvuk'], ['locations', 'Lokácie']]) {
+      if (!Array.isArray(inc.lists[k])) continue; const a = arr((old.lists || {})[k]), b = inc.lists[k].map((x) => S(x).trim()).filter(Boolean);
+      const plus = b.filter((x) => !a.includes(x) && !(k === 'locations' && usedLoc.has(x))), minus = k === 'locations' ? a.filter((x) => !b.includes(x) && !bDays.some((d) => arr(d.blocks).some((y) => y.location === x))) : a.filter((x) => !b.includes(x));
+      if (plus.length || minus.length) add({ kind: 'list', field: k, title: 'Zoznam: ' + label, plus, minus, on: !minus.length, details: [{ label, old: minus.join(', '), new: plus.join(', ') }] });
+    }
+    // ----- dni: podľa id (.rundown), podľa názvu, inak podľa väčšiny rovnakých scén -----
+    const dayOf = new Array(inc.days.length).fill(-1), taken = new Set(), take = (i, j) => { dayOf[i] = j; taken.add(j); };
+    if (!isText) inc.days.forEach((d, i) => { const j = bDays.findIndex((x, y) => !taken.has(y) && x.id === d.id); if (j >= 0) take(i, j); });
+    inc.days.forEach((d, i) => { if (dayOf[i] >= 0) return; const j = bDays.findIndex((x, y) => !taken.has(y) && fold(x.label).trim() === fold(d.label).trim()); if (j >= 0) take(i, j); });
+    inc.days.forEach((d, i) => {
+      if (dayOf[i] >= 0 || !d.blocks.length) return; let best = -1, c = 0;
+      bDays.forEach((x, y) => { if (taken.has(y)) return; const k = d.blocks.filter((b) => arr(x.blocks).some((z) => z.id === b.id)).length; if (k > c) { c = k; best = y; } });
+      if (best >= 0 && c * 2 >= d.blocks.length) take(i, best);
+    });
+    const dn = (d) => d.label + (d.title ? ' – ' + d.title : '');
+    // ----- párovanie blokov -----
+    const usedB = new Set(), key = (j, k) => j + '.' + k, pair = inc.days.map((d) => d.blocks.map(() => null));      // pair = [deň, blok] v pôvodnom scenári
+    const each = (fn) => inc.days.forEach((d, i) => d.blocks.forEach((b, k) => { if (!pair[i][k]) fn(b, i, k, dayOf[i]); }));
+    const find = (j, test) => arr(bDays[j] && bDays[j].blocks).findIndex((x, k) => !usedB.has(key(j, k)) && test(x, k));
+    const bind = (i, k, j, z) => { pair[i][k] = [j, z]; usedB.add(key(j, z)); };
+    each((b, i, k, j) => { if (j < 0) return; const z = find(j, (x) => x.id === b.id); if (z >= 0) bind(i, k, j, z); });
+    each((b, i, k) => { for (let j = 0; j < bDays.length; j++) { const z = find(j, (x) => x.id === b.id); if (z >= 0) { bind(i, k, j, z); return; } } });
+    each((b, i, k, j) => { if (j < 0 || !b.title || bDays.some((d) => arr(d.blocks).some((x) => x.id === b.id))) return; const z = find(j, (x) => x.type === b.type && fold(x.title).trim() === fold(b.title).trim()); if (z >= 0) bind(i, k, j, z); });
+    // čo sa v bloku zmenilo
+    const blockDiff = (o, b, rawB, src) => {
+      const set = {}, det = [];
+      b.people = mapIds(b.people); for (const c of arr(b.crews)) c.people = mapIds(c.people); for (const it of arr(b.items)) if (it.person) it.person = idOf.get(it.person) || it.person;
+      const nm = (id) => { const p = changes.find((c) => c.kind === 'person-add' && c.id === id); return p ? p.title : (bPeople.find((q) => q.id === id) || {}).name || ''; };
+      for (const k of Object.keys(PATCH_L)) {
+        if (k === 'media') {
+          const more = arr(b.media).filter((x) => (x.url || x.thumb) && !arr(src.media).some((y) => (x.url ? y.url === x.url : y.thumb === x.thumb)));
+          if (more.length) { set.media = more; det.push({ k, label: PATCH_L[k], old: '', new: more.map((x) => x.title || x.url || 'fotka').join(', ') }); } continue;
+        }
+        if (k === 'map') { if (!isText && b.map && JSON.stringify(b.map) !== JSON.stringify(o.map)) { set.map = b.map; det.push({ k, label: PATCH_L[k], old: patchVal(k, o.map), new: patchVal(k, b.map) || 'nová mapa' }); } continue; }
+        if (rawB && !(k in rawB) && !patchVal(k, b[k], nm)) continue;      // pole, ktoré súbor vôbec nemá (staršia appka alebo skript), nie je zmena
+        if ((k === 'crews' && b.type !== 'split') || (k === 'items' && b.type !== 'sync') || (k === 'tmz' && b.type !== 'tmz') || (k === 'color' && b.type !== 'band')) continue;
+        const v = patchVal(k, o[k], nm), w = patchVal(k, b[k], nm); if (v === w) continue;
+        if (isText && !from && k === 'cliff' && !w) continue;      // text zo staršieho nástroja, ktorý Cliffhanger nepoznal
+        det.push({ k, label: PATCH_L[k], old: v, new: w });
+        if (PATCH_HTML.includes(k)) set[k] = keepFmt(src[k], b[k]);
+        else if (k === 'fields') { const f0 = arr(src.fields).slice(); set.fields = b.fields.map((f) => { const z = f0.findIndex((x) => fold(x.label) === fold(f.label)); if (z < 0) return f; const s0 = f0.splice(z, 1)[0]; return Object.assign({}, s0, { label: f.label, text: patchVal('text', s0.text) === patchVal('text', f.text) ? s0.text : keepFmt(s0.text, f.text) }); }); }
+        else if (k === 'items') { const i0 = arr(src.items).slice(); set.items = b.items.map((f) => { const z = i0.findIndex((x) => fold(x.name) === fold(f.name)); if (z < 0) return f; const s0 = i0.splice(z, 1)[0]; return Object.assign({}, s0, { name: f.name, sub: f.sub, person: f.person || s0.person, text: patchVal('text', s0.text) === patchVal('text', f.text) ? s0.text : keepFmt(s0.text, f.text) }); }); }
+        else if (k === 'crews') set.crews = b.crews.map((c) => Object.assign({}, arr(src.crews).find((x) => x.id === c.id) || {}, c));
+        else if (k === 'tmz') set.tmz = Object.assign({}, src.tmz || {}, b.tmz);
+        else set[k] = b[k];
+      }
+      return { set, det };
+    };
+    const ref = (j, z) => { const id = bDays[j].blocks[z].id; return { day: bDays[j].id, di: j, id, n: bDays[j].blocks.slice(0, z).filter((x) => x.id === id).length }; };
+    const nameOf = (b) => ((BLOCK_TYPES[b.type] || {}).short || '') + (b.title && b.type !== 'split' && b.type !== 'merge' ? ': ' + b.title : '');
+    const plan = [];      // poradie blokov vstupu po dňoch (na vloženie na správne miesto)
+    inc.days.forEach((d, i) => {
+      const j = dayOf[i], bd = bDays[j], row = { day: bd ? bd.id : '', di: j, after: i ? i - 1 : -1, list: [] }; plan.push(row);
+      const locked = !!(bd && bd.lock), where = bd ? dn(bd) : dn(d);
+      if (!bd) { const id = d.id && !isText && !bDays.some((x) => x.id === d.id) && !gone[d.id] ? d.id : rid('d'); row.day = id; row.dayAdd = { id, label: d.label, title: d.title, date: d.date }; row.key = add({ kind: 'day-add', title: dn(d), where, details: d.date ? [{ label: 'Dátum', old: '', new: fmtDate(d.date) || d.date }] : [] }).key; }
+      else {
+        const set = {}, det = [], o = oldBlocks[j];
+        if (S(d.label).trim() && fold(d.label).trim() !== fold(bd.label).trim()) { set.label = d.label; det.push({ label: 'Označenie', old: bd.label, new: d.label }); }
+        if (d.title !== o.title && (d.title || !opts.partial)) { set.title = d.title; det.push({ label: 'Názov', old: o.title, new: d.title }); }
+        if (d.date !== o.date && (d.date || !opts.partial)) { set.date = d.date; det.push({ label: 'Dátum', old: fmtDate(o.date), new: fmtDate(d.date) }); }
+        if (det.length) add({ kind: 'day-chg', title: where, where, day: bd.id, di: j, set, details: det, locked });
+      }
+      d.blocks.forEach((b, k) => {
+        const p = pair[i][k], special = opts.partial && b.type === 'note' && /^@@(PO|DEL)$/.exec(b.title || '');
+        if (special && !p) return;
+        if (special && special[1] === 'PO') { if (p[0] === j) row.list.push({ ref: ref(p[0], p[1]) }); return; }
+        if (!p) {
+          const nb = clone(b); nb.people = mapIds(nb.people); for (const c of arr(nb.crews)) c.people = mapIds(c.people);
+          const was = !!gone[b.id], exists = bDays.some((x) => arr(x.blocks).some((y) => y.id === b.id)) || inc.days.some((x, y) => x.blocks.some((z, w) => z.id === b.id && (y < i || (y === i && w < k)))); if (was || exists) nb.id = rid('b');
+          const c = add({ kind: 'block-add', title: nameOf(b), where, block: nb, locked, on: !was, warn: was ? 'Túto scénu ste v appke medzitým zmazali.' : '', details: Object.keys(PATCH_L).filter((x) => !['type', 'title', 'media', 'map', 'color'].includes(x)).map((x) => ({ k: x, label: PATCH_L[x], old: '', new: patchVal(x, nb[x], (id) => (changes.find((y) => y.kind === 'person-add' && y.id === id) || {}).title || (bPeople.find((q) => q.id === id) || {}).name || '') })).filter((x) => x.new) });
+          row.list.push({ key: c.key, block: nb }); return;
+        }
+        const src = bDays[p[0]].blocks[p[1]], conflict = !!(from ? Number(src.m) > from : raw && Number(d.raw[k].m) && Number(src.m) > Number(d.raw[k].m)), r0 = ref(p[0], p[1]);
+        if (special) { if (p[0] === j) add({ kind: 'block-del', title: nameOf(src), where, ref: r0, locked, conflict, details: [] }); return; }
+        const untouched = raw && from && Number(d.raw[k].m) <= from;      // súbor zo skriptu (--patch): blok, ktorý sa v ňom nemenil, novšiu úpravu v appke neprepíše
+        const df = untouched ? { set: {}, det: [] } : blockDiff(oldBlocks[p[0]].blocks[p[1]], b, raw && d.raw[k], src);
+        if (p[0] !== j) {
+          const c = add({ kind: 'block-move', title: nameOf(src), where: dn(bDays[p[0]]), to: where, ref: r0, set: df.set, details: df.det, conflict, locked: locked || !!bDays[p[0]].lock, id: rid('b') });
+          row.list.push({ key: c.key, move: true }); return;
+        }
+        row.list.push({ ref: r0 });
+        if (df.det.length) add({ kind: 'block-chg', title: nameOf(src), where, ref: r0, set: df.set, details: df.det, conflict, locked });
+      });
+      if (!bd) return;
+      if (!opts.partial) arr(bd.blocks).forEach((b, z) => { if (!usedB.has(key(j, z))) add({ kind: 'block-del', title: nameOf(b), where, ref: ref(j, z), locked, conflict: !!(from && Number(b.m) > from), warn: from && Number(b.m) > from ? 'Scéna vznikla alebo sa zmenila v appke až po exporte.' : '', details: [] }); });
+      const seq = d.blocks.map((b, k) => pair[i][k]).filter((p) => p && p[0] === j).map((p) => p[1]);
+      if (!opts.partial && seq.some((x, k) => k && x < seq[k - 1])) {
+        const nm = (l) => l.map((z) => bd.blocks[z].title || nameOf(bd.blocks[z])).join(' · ');
+        add({ kind: 'order', title: 'Poradie scén', where, day: bd.id, di: j, seq: seq.map((z) => ref(j, z)), locked, details: [{ label: 'Poradie', old: nm(seq.slice().sort((x, y) => x - y)), new: nm(seq) }] });
+      }
+    });
+    bDays.forEach((d, j) => { if (taken.has(j)) return; if (isText || opts.partial) info.missingDays.push(dn(d)); else add({ kind: 'day-del', title: dn(d), where: dn(d), day: d.id, di: j, on: false, locked: !!d.lock, details: [{ label: 'Blokov', old: String(arr(d.blocks).length), new: '' }] }); });
+    return { changes, plan, info };
+  }
+  // keys = kľúče zmien, ktoré sa majú použiť; mení `base` priamo. Vráti { done, ids: Map(kľúč → id bloku) }
+  function patchApply(base, diff, keys) {
+    const on = new Set(keys), C = diff.changes.filter((c) => on.has(c.key) && !c.locked), t = now(), ids = new Map();
+    if (!C.length) return { done: 0, ids, m: 0 };
+    const by = (k) => C.filter((c) => c.kind === k), gone = base.gone || (base.gone = {});
+    base.people = arr(base.people); base.days = arr(base.days);
+    const dayAt = (x) => (base.days[x.di] && base.days[x.di].id === x.day ? base.days[x.di] : base.days.find((d) => d.id === x.day));
+    const blockAt = (r) => { const d = dayAt(r); return d ? d.blocks.filter((b) => b.id === r.id)[r.n] || null : null; };
+    // odkazy na objekty sa zistia skôr, než sa čokoľvek posunie
+    const obj = new Map(C.filter((c) => c.ref).map((c) => [c.key, { day: dayAt(c.ref), block: blockAt(c.ref) }]));
+    const rows = diff.plan.map((r) => ({ r, day: r.dayAdd ? null : dayAt(r), list: r.list.map((e) => (e.ref ? { block: blockAt(e.ref) } : e)) }));
+    const orders = by('order').map((c) => ({ day: dayAt(c), seq: c.seq.map(blockAt).filter(Boolean) })), dels = by('day-del').map(dayAt), chg = by('day-chg').map((c) => [dayAt(c), c]);
+    const byKey = new Map(C.map((c) => [c.key, c]));
+    // postavy a hlavička
+    for (const c of by('person-add')) base.people.push(Object.assign({ id: c.id, name: '', age: '', role: '', desc: '', story: '', hear: '', photo: '', absent: false }, clone(c.person), { m: t }));
+    for (const c of by('person-chg')) { const q = base.people.find((x) => x.id === c.id); if (!q) continue; const { videos, ...rest } = clone(c.set); Object.assign(q, rest, { m: t }); if (videos) q.videos = arr(q.videos).concat(videos); }
+    for (const c of by('person-del')) { base.people = base.people.filter((q) => q.id !== c.id); gone[c.id] = t; }
+    for (const c of by('head')) base[c.field] = c.value;
+    for (const c of by('head-row')) { base.header = arr(base.header); const r = base.header.find((x) => x.label === c.label); if (r) r.value = c.value; else base.header.push({ label: c.label, value: c.value }); }
+    for (const c of by('list')) { base.lists = base.lists || {}; base.lists[c.field] = arr(base.lists[c.field]).filter((x) => !c.minus.includes(x)).concat(c.plus.filter((x) => !arr(base.lists[c.field]).includes(x))); }
+    const pid = new Set(base.people.map((q) => q.id));
+    const put = (b, set) => {      // pôvodný blok + iba zmenené polia
+      const s = clone(set); if (s.type && s.type !== b.type) { const nb = newBlock(s.type); for (const k of Object.keys(nb)) if (!(k in b)) b[k] = nb[k]; }
+      if (s.media) { b.media = arr(b.media).concat(s.media); delete s.media; }
+      if (s.people) s.people = s.people.filter((id) => pid.has(id)); for (const c of arr(s.crews)) c.people = arr(c.people).filter((id) => pid.has(id));
+      Object.assign(b, s, { m: t }); const loc = S(s.location).trim(); if (loc && base.lists && Array.isArray(base.lists.locations) && !base.lists.locations.includes(loc)) base.lists.locations.push(loc);
+    };
+    // náhrobok: rovnaké id v inom dni (dve scény s jedným id) sa nesmie stratiť → značka platí iba pre deň („deň|id“)
+    const twin = (id) => base.days.some((d) => d.blocks.some((b) => b.id === id));
+    const bury = (day, id) => { const tw = twin(id); gone[tw ? day.id + '|' + id : id] = t; return tw; };
+    for (const [d, c] of chg) if (d) { Object.assign(d, c.set); d.m = t; }
+    for (const c of by('block-chg')) { const o = obj.get(c.key); if (o.block) { put(o.block, c.set); ids.set(c.key, o.block.id); } }
+    const moved = new Map();
+    for (const c of by('block-move')) {
+      const o = obj.get(c.key); if (!o.block) continue; const nb = clone(o.block); put(nb, c.set); nb.id = c.id; moved.set(c.key, nb); ids.set(c.key, nb.id);
+      o.day.blocks = o.day.blocks.filter((b) => b !== o.block); o.day.m = t;
+      const id = o.block.id, tw = bury(o.day, id);      // komentáre a väzby idú so scénou
+      for (const x of arr(base.comments).slice()) if (x.at === id) { if (tw) base.comments.push(Object.assign({}, x, { id: rid('c'), at: nb.id, m: t })); else { x.at = nb.id; x.m = t; } }
+      if (tw) continue;
+      for (const x of arr(base.ignored)) if (x.b === id) x.b = nb.id;
+      for (const x of arr(base.props)) if (x.block === id) x.block = nb.id;
+      for (const b of base.days.flatMap((d) => d.blocks).concat([...moved.values()])) for (const k of ['twin', 'of']) if (b[k] === id) { b[k] = nb.id; b.m = t; }
+      const walk = (v) => { for (const k of Object.keys(v)) { if (v[k] === id) v[k] = nb.id; else if (v[k] && typeof v[k] === 'object') walk(v[k]); } };
+      if (base.dispo && Array.isArray(base.dispo.days)) { const s = JSON.stringify(base.dispo.days); if (s.includes('"' + id + '"')) { walk(base.dispo.days); base.dispo.m = t; } }
+    }
+    for (const c of by('block-del')) { const o = obj.get(c.key); if (!o.block) continue; o.day.blocks = o.day.blocks.filter((b) => b !== o.block); o.day.m = t; bury(o.day, o.block.id); }
+    for (const o of orders) if (o.day) { const L = o.day.blocks, seq = o.seq.filter((b) => L.includes(b)), slots = seq.map((b) => L.indexOf(b)).sort((a, b) => a - b); slots.forEach((s, i) => { L[s] = seq[i]; }); o.day.m = t; }
+    // nové dni, nové a presunuté scény na miesto podľa vstupu (za predchádzajúcu scénu)
+    let prevDay = null;
+    for (const x of rows) {
+      const news = x.list.filter((e) => e.key && byKey.has(e.key));
+      if (x.r.dayAdd && (byKey.has(x.r.key) || news.length)) {
+        x.day = newDay(x.r.dayAdd.label, { id: x.r.dayAdd.id, title: x.r.dayAdd.title, date: x.r.dayAdd.date, m: t });
+        const at = prevDay ? base.days.indexOf(prevDay) + 1 : base.days.length, un = base.days.findIndex((d) => d.unassigned); base.days.splice(un >= 0 ? Math.min(at, un) : at, 0, x.day);
+      }
+      if (!x.day) continue; prevDay = x.day; let prev = null;
+      x.list.forEach((e, i) => {
+        if (!e.key) { if (e.block && x.day.blocks.includes(e.block)) prev = e.block; return; }
+        const c = byKey.get(e.key); if (!c) return;
+        const b = e.move ? moved.get(e.key) : clone(e.block); if (!b) return;
+        if (!e.move) { put(b, {}); b.people = arr(b.people).filter((id) => pid.has(id)); const loc = S(b.location).trim(); if (loc && base.lists && Array.isArray(base.lists.locations) && !base.lists.locations.includes(loc)) base.lists.locations.push(loc); ids.set(e.key, b.id); }
+        let at; if (prev) at = x.day.blocks.indexOf(prev) + 1; else { const nx = x.list.slice(i + 1).find((y) => y.block && !y.key && x.day.blocks.includes(y.block)); at = nx ? x.day.blocks.indexOf(nx.block) : 0; }
+        x.day.blocks.splice(at, 0, b); x.day.m = t; prev = b;
+      });
+    }
+    for (const d of dels) if (d) { base.days = base.days.filter((x) => x !== d); gone[d.id] = t; }
+    if (!base.days.length) base.days.push(newDay('DEŇ 0'));
+    base.m = t;
+    return { done: C.length, ids, m: t };
   }
 
   // file name: <SHOW>_<Title>_YYYYMMDD_HHMM (without diacritics), e.g. NANOZE_Penzion_Pod_Lesom_20261205_1548
@@ -944,5 +1224,5 @@
   }
 
   return { epCode, newCrew, peopleNames, FORMAT, VERSION, BLOCK_TYPES, CREW_COLORS, DEFAULT_LISTS, rid, esc, newBlock, newDay, newProject, normalize, serialize, merge, mergeComments, commentsOf, commentLines, linkSync, crewMap, crewLabel,
-    techSummary, syncItems, cropOf, cropRect, AUTO_RATIO, themeColor, tint, checks, toText, fromText, cleanHtml, htmlToText, htmlToMd, mdToHtml, fileBase, footerText, fmtDate, headerRows, prodText, BLOCK_COLORS, setBlockColors, blockColor, BAND_KINDS, bandColor, bandLabel, twinOf, twinOk, blockWhere, bandText, mapInfo, durOf, sceneLike, newDispo, normDispo, propsList, sceneLists, dayLists, lnoteKey, usesText, noteItems, AVATAR, photoOf };
+    techSummary, syncItems, cropOf, cropRect, AUTO_RATIO, themeColor, tint, checks, toText, fromText, patchDiff, patchApply, stateAt, cleanHtml, htmlToText, htmlToMd, mdToHtml, fileBase, footerText, fmtDate, headerRows, prodText, BLOCK_COLORS, setBlockColors, blockColor, BAND_KINDS, bandColor, bandLabel, twinOf, twinOk, blockWhere, bandText, mapInfo, durOf, sceneLike, newDispo, normDispo, propsList, sceneLists, dayLists, lnoteKey, usesText, noteItems, AVATAR, photoOf };
 });

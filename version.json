@@ -1,6 +1,6 @@
 {
-  "version": "1.7.6",
-  "notes": "WhatsApp v Koncepte: konverzáciu vyberiete zo zoznamu, názov už netreba prepisovať. Konverzácia sa nájde, aj keď ju vo WhatsAppe nie je hneď vidno. Spoľahlivejšie preberanie fotiek pri väčšom počte správ.",
+  "version": "1.7.7",
+  "notes": "Import › Aktualizovať tento scenár: upravený text alebo .rundown sa porovná s otvoreným scenárom a prepíšu sa iba scény, ktoré potvrdíte. Aktualizovať cez AI podľa komentárov. Duplikovanie scenárov, prezentácií, dispozícií a kalendárov v knižnici.",
   "ios": {
     "version": "1.8.5",
     "build": 260,

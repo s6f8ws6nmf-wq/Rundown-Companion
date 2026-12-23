@@ -4,7 +4,7 @@ const { execSync } = require('child_process');
 const fs = require('fs');
 const archs = (process.argv[2] || 'x64,arm64').split(',');
 const platform = process.argv[3] || 'darwin';
-const ignore = '--ignore=^/dist --ignore=^/ios --ignore=^/scripts --ignore=^/samples --ignore=^/skills --ignore=^/dist-skill --ignore=^/vendor --ignore=^/out --ignore=^/stage --ignore=^/\\.github --ignore=^/\\.claude';
+const ignore = '--ignore=^/dist --ignore=^/ios --ignore=^/scripts --ignore=^/samples --ignore=^/skills --ignore=^/test --ignore=^/CHANGELOG --ignore=^/dist-skill --ignore=^/vendor --ignore=^/out --ignore=^/stage --ignore=^/\\.github --ignore=^/\\.claude';
 for (const arch of archs) {
   // cloudflared (sharing over the internet) – downloaded by the release workflow into vendor/cloudflared
   const cf = `vendor/cloudflared/cloudflared-${arch}${platform === 'win32' ? '.exe' : ''}`;

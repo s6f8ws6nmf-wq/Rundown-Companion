@@ -3623,9 +3623,9 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
         const user = `${window.RDAI.CLAUDE_RULES}\n\nÚLOHA: Uprav IBA tento scenár podľa zadania. Zachovaj všetko, čo zadanie nemení (dni, bloky, časy, postavy, názvy). Vráť CELÝ upravený scenár vo formáte RUNDOWN COMPANION.\n\nZADANIE NA ÚPRAVU:\n${q}${mu}${aiSkillsText()}\n\nAKTUÁLNY SCENÁR:\n${RD.toText(doc, { logs: true })}`;
         const text = await aiCall('Si scenárista reality TV. Odpovedáš IBA textom vo formáte RUNDOWN COMPANION, bez úvodu a bez vysvetlenia.', user, Object.assign({ scen: true }, cmodel ? { model: cmodel.value } : {}));
         const last = text.replace(/^```[a-z]*\n?|```\s*$/g, '').trim();
-        let r = null; try { r = RD.fromText(last, JSON.parse(JSON.stringify(doc))); } catch (_) {}
-        if (!r || !r.days) { run.innerHTML = ''; run.append(h('p', { class: 'err' }, 'Odpoveď AI nie je vo formáte scenára.'), h('pre', { class: 'ai-raw' }, last.slice(0, 3000))); return; }
-        snapshot(); doc = r.project; commit(doc); go('all');
+        let r = null; try { r = /^#\s/m.test(last) ? RD.patchDiff(doc, last) : null; } catch (_) {}
+        if (!r) { run.innerHTML = ''; run.append(h('p', { class: 'err' }, 'Odpoveď AI nie je vo formáte scenára.'), h('pre', { class: 'ai-raw' }, last.slice(0, 3000))); return; }
+        snapshot(); if (Host.keepVersion) await Host.keepVersion({ text: RD.serialize(doc) }).catch(() => {}); RD.patchApply(doc, r, r.changes.filter((c) => c.on).map((c) => c.key)); commit(null); go('all');      // menia sa iba scény, ktoré AI naozaj zmenila
         const u = aiLastUsage, cost = u ? aiCost(u.model, u.inp, u.out) : null;
         toast(`Scenár je upravený.${cost != null ? ' Cena ≈ ' + money(cost) + '.' : ''}`, { label: 'Vrátiť', fn: undo });
       } catch (e) { run.innerHTML = ''; run.append(h('p', { class: 'err' }, e.message), h('div', { class: 'btns' }, h('button', { onclick: editThis }, 'Skúsiť znova'))); }
@@ -3953,7 +3953,7 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
     const head = h('div', { class: 'dayhead' },
       h('input', { class: 'dl', value: d.label, placeholder: 'DEŇ 1', oninput: (e) => { d.label = e.target.value; commit(d); } }),
       h('input', { class: 'dt', value: d.title, placeholder: 'Názov dňa – napr. „NIE SME KOLIBA“', oninput: (e) => { d.title = e.target.value; commit(d); } }),
-      h('div', { class: 'ddw' }, cmSwitch(), h('input', { class: 'dd', type: 'date', value: d.date, onchange: (e) => { d.date = e.target.value; commit(d); dt.textContent = RD.fmtDate(d.date); } })),
+      h('div', { class: 'ddw' }, h('div', { class: 'cm-tl' }, cmAiBtn(), cmSwitch()), h('input', { class: 'dd', type: 'date', value: d.date, onchange: (e) => { d.date = e.target.value; commit(d); dt.textContent = RD.fmtDate(d.date); } })),
       h('button', { class: 'ib', title: 'Vybrať dátum z kalendára (harmonogramu)', onclick: () => planPick((v) => { d.date = v; d.m = Date.now(); commit(d); dt.textContent = RD.fmtDate(d.date); head.querySelector('.dd').value = v; }) }, ico('calendar')),
       h('button', { class: 'ib', title: 'Deň – ďalšie možnosti', onclick: (e) => dayMenu(e, d) }, ico('more')));
     const dt = h('div', { class: 'datetxt' }, RD.fmtDate(d.date));
@@ -7002,7 +7002,8 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
     ta.addEventListener('input', preview);
     return h('div', {}, ta, info, h('div', { class: 'btns' },
       h('button', { onclick: async () => { try { ta.value = await Host.paste(); preview(); } catch (e) { toast('Schránku sa nepodarilo prečítať – vložte ručne (⌘V).'); } } }, ico('copy', 'Vložiť zo schránky')),
-      h('button', { class: 'pri', onclick: () => {
+      h('button', { class: 'pri', title: 'Prepíšu sa iba zmenené scény, ktoré potvrdíte', onclick: () => openUpdate(null, ta.value) }, ico('check', 'Ukázať zmeny')),
+      h('button', { title: 'Dni z textu nahradia celé dni v scenári', onclick: () => {
         const r = preview(); if (!r) return;
         snapshot(); const keepC = doc.concept, keepM = doc.muster;
         let skip0 = null;
@@ -7011,9 +7012,160 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
         if (keepM) doc.muster = keepM; else delete doc.muster;
         if (keepC) doc.concept = keepC; else delete doc.concept;      // Koncept ostáva váš
         commit(doc); closeDialog(); render(); toast('Vložené od Clauda. Ak niečo nesedí, ⌘Z vráti zmenu.', { label: 'Vrátiť', fn: undo }); askUnassigned(skip0);
-      } }, 'Použiť')));
+      } }, 'Nahradiť celé dni')));
   }
 
+
+  // ---------- aktualizácia tohto scenára (iba zmenené scény) – text, .rundown alebo AI podľa komentárov; náhľad je spoločný ----------
+  const PK = { 'block-add': ['Pridaná', 'add'], 'block-chg': ['Zmenená', 'chg'], 'block-move': ['Presunutá', 'mov'], 'block-del': ['Zmazaná', 'del'], order: ['Poradie', 'mov'], 'day-add': ['Nový deň', 'add'], 'day-chg': ['Deň', 'chg'], 'day-del': ['Zmazaný deň', 'del'],
+    head: ['Hlavička', 'chg'], 'head-row': ['Hlavička', 'chg'], list: ['Zoznam', 'chg'], 'person-add': ['Nová postava', 'add'], 'person-chg': ['Postava', 'chg'], 'person-del': ['Zmazaná postava', 'del'] };
+  // náhľad zmien s políčkami; opt = {title, intro, done(keys, res), back}
+  function patchView(diff, opt) {
+    opt = opt || {};
+    const C = diff.changes, on = new Set(C.filter((c) => c.on).map((c) => c.key)), box = h('div', { class: 'pch' });
+    const go1 = h('button', { class: 'pri' }), cnt = h('span', { class: 'note-s' });
+    const count = () => { go1.innerHTML = ''; go1.append(ico('check', `Použiť vybrané (${on.size})`)); go1.disabled = !on.size; cnt.textContent = `Vybrané ${on.size} z ${C.length}`; icons(go1); };
+    const rows = new Map();
+    const row = (c) => {
+      const [name, cls] = PK[c.kind], el = h('div', { class: 'pch-r ' + cls + (c.conflict ? ' conf' : '') + (c.locked ? ' lock' : '') });
+      const chk = h('input', { type: 'checkbox', disabled: !!c.locked, title: 'Použiť túto zmenu' });
+      const seg = c.conflict && !c.locked ? h('div', { class: 'seg' }) : null;
+      const set = (v) => { if (c.locked) return; if (v) on.add(c.key); else on.delete(c.key); draw(); count(); };
+      const draw = () => { chk.checked = on.has(c.key); el.classList.toggle('on', on.has(c.key)); if (seg) { seg.innerHTML = ''; for (const [v, t] of [[false, 'Nechať moju'], [true, 'Použiť novú']]) seg.append(h('button', { type: 'button', class: on.has(c.key) === v ? 'on' : '', onclick: () => set(v) }, t)); } };
+      chk.addEventListener('change', () => set(chk.checked));
+      const det = c.details.length ? h('div', { class: 'pch-d', hidden: true }, c.details.map((x) => h('div', { class: 'pch-f' }, h('b', {}, x.label), x.old ? h('div', { class: 'o' }, x.old) : null, x.new ? h('div', { class: 'n' }, x.new) : x.old ? h('div', { class: 'n e' }, '(vymazané)') : null))) : null;
+      const more = det ? h('button', { class: 'ib', title: 'Ukázať, čo sa mení', onclick: () => { det.hidden = !det.hidden; more.classList.toggle('open', !det.hidden); } }, ico('chevd')) : null;
+      const sub = [c.to ? `${c.where} → ${c.to}` : '', c.kind !== 'block-add' && c.kind !== 'order' ? c.details.map((x) => x.label).join(', ') : ''].filter(Boolean).join(' · ');
+      el.append(h('div', { class: 'pch-l' }, chk, h('span', { class: 'pch-k' }, name), h('div', { class: 'pch-t', onclick: () => more && more.click() }, h('b', {}, c.title), sub ? h('small', {}, sub) : null), more),
+        ...(c.locked ? [h('p', { class: 'pch-w' }, 'Deň je hotový a uzamknutý – nemení sa.')] : []),
+        ...(seg ? [h('div', { class: 'pch-c' }, h('span', {}, c.warn || (c.kind === 'block-del' ? 'Scénu ste po exporte upravili v appke, v novej verzii chýba.' : 'Túto položku ste po exporte upravili aj v appke.')), seg)] : c.warn ? [h('p', { class: 'pch-w' }, c.warn)] : []), ...(det ? [det] : []));
+      draw(); rows.set(c.key, set); return el;
+    };
+    const groups = new Map();
+    for (const c of C) { const g = /^(head|list|person)/.test(c.kind) ? (c.kind.startsWith('person') ? 'Postavy' : 'Hlavička a zoznamy') : c.to || c.where; if (!groups.has(g)) groups.set(g, []); groups.get(g).push(c); }
+    const conf = C.filter((c) => c.conflict && !c.locked).length;
+    if (opt.intro) box.append(opt.intro);
+    if (!diff.info.sameId) box.append(h('p', { class: 'pch-w big' }, 'Súbor patrí inému scenáru – skontrolujte, či je otvorený ten správny.'));
+    if (conf) box.append(h('p', { class: 'pch-w big' }, `Konflikty: ${conf} – menené v appke aj v novej verzii. Vyberte, čo platí.`));
+    if (diff.info.missingDays.length && !diff.info.partial) box.append(h('p', { class: 'note-s' }, 'Dni, ktoré v texte nie sú, ostávajú bez zmeny: ' + diff.info.missingDays.join(' · ')));
+    if (!C.length) box.append(h('div', { class: 'empty' }, 'Žiadne zmeny – scenár je rovnaký.'));
+    else box.append(h('div', { class: 'pch-bar' }, cnt, h('button', { onclick: () => C.forEach((c) => { if (!c.conflict) rows.get(c.key)(true); }) }, 'Vybrať všetko'), h('button', { onclick: () => C.forEach((c) => rows.get(c.key)(false)) }, 'Nič')));
+    for (const [g, list] of groups) box.append(h('h4', {}, g), ...list.map(row));
+    const extra = opt.extra ? opt.extra() : null; if (extra) box.append(extra);
+    go1.addEventListener('click', async () => { go1.disabled = true; try { await patchUse(diff, [...on], opt); } catch (e) { go1.disabled = false; toast('Aktualizácia zlyhala: ' + e.message); } });
+    count();
+    box.append(h('div', { class: 'btns pch-end' }, C.length ? go1 : null, opt.back ? h('button', { onclick: opt.back }, 'Späť') : null, h('button', { onclick: closeDialog }, C.length ? 'Zrušiť' : 'Zavrieť'),
+      C.length && Host.keepVersion ? h('small', { class: 'note-s' }, 'Pred zmenou sa uloží záloha scenára (Verzie a zmeny).') : null));
+    dialog(opt.title || 'Náhľad zmien', box, true);
+  }
+  async function patchUse(diff, keys, opt) {
+    const id = doc.id;
+    if (Host.keepVersion) await Host.keepVersion({ text: RD.serialize(doc) });      // záloha sa nepodarila → nič sa nemení
+    if (doc.id !== id) throw new Error('medzitým sa otvoril iný scenár.');
+    snapshot();
+    const m = $('main'), top = m.scrollTop, r = RD.patchApply(doc, diff, keys);
+    if (!r.done) { toast('Nič sa nezmenilo.'); return; }
+    if (opt && opt.done) opt.done(keys, r);
+    commit(null); snapshot(); closeDialog(); render(); $('main').scrollTop = top;
+    toast(`Scenár je aktualizovaný (použité zmeny: ${r.done}).`, { label: 'Späť', fn: undo });
+  }
+  // Import › Aktualizovať tento scenár
+  function openUpdate(file, preset) {
+    const ta = h('textarea', { class: 'imp-text', placeholder: 'Sem vložte upravený text scenára od Clauda (s {id} za nadpismi), alebo vyberte súbor .txt / .rundown.' }); ta.value = preset || '';
+    const part = h('input', { type: 'checkbox' }), err = h('p', { class: 'err', hidden: true });
+    let big = '';      // obsah .rundown (aj desiatky MB) sa do políčka nevkladá
+    const pick = h('input', { type: 'file', accept: '.txt,.md,.rundown,.json', hidden: true, onchange: () => { if (pick.files[0]) read(pick.files[0]); } });
+    const read = async (f) => { const t = await f.text(); if (t.trim().startsWith('{')) { big = t; ta.value = ''; show(); } else { big = ''; ta.value = t; show(); } };
+    const show = () => {
+      const t = big || ta.value.replace(/^\s*```[a-z]*\n?|```\s*$/g, ''); err.hidden = true;
+      try {
+        if (!t.trim()) throw new Error('Vložte text alebo vyberte súbor.');
+        if (!t.trim().startsWith('{') && !/^##?\s+\S/m.test(t)) throw new Error('V texte nie sú dni ani scény („# DEŇ …“, „## SCÉNA: …“).');
+        const d = RD.patchDiff(doc, t, { partial: part.checked });
+        patchView(d, { title: 'Aktualizovať scenár – náhľad zmien', back: () => openUpdate(null, big ? '' : ta.value) });
+      } catch (e) { err.hidden = false; err.textContent = e.message; }
+    };
+    const box = h('div', {}, h('p', { class: 'note-s' }, 'Porovná upravený scenár s otvoreným a ukáže zmeny po scénach. Prepíšu sa iba tie, ktoré necháte zaškrtnuté – fotky, videá, prezentácia, komentáre a všetko ostatné ostáva.'), ta, pick, err,
+      h('label', { class: 'chk' }, part, ' Text obsahuje iba zmenené scény (čo v ňom chýba, sa nemaže)'),
+      h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: show }, ico('check', 'Ukázať zmeny')), h('button', { onclick: () => pick.click() }, ico('import', 'Vybrať súbor…')),
+        h('button', { title: 'Text otvoreného scenára s {id} – vložte ho do Clauda a upravený text vráťte sem', onclick: async () => { try { await Host.copy({ text: RD.toText(doc, { stamp: true }) }); toast('Text scenára je v schránke.'); } catch (e) { toast('Kopírovanie zlyhalo: ' + e.message); } } }, ico('copy', 'Skopírovať text scenára'))));
+    dialog('Aktualizovať tento scenár', box, true);
+    if (file) read(file).catch((e) => { err.hidden = false; err.textContent = e.message; });
+  }
+  // „Aktualizovať cez AI“ – otvorené komentáre → AI vráti iba dotknuté scény → rovnaký náhľad zmien
+  function cmAiList() {
+    const L = [];
+    for (const c of doc.comments || []) {
+      if (c.del || c.state || !(String(c.text || '').trim() || String(c.note || '').trim())) continue;
+      const day = doc.days.find((d) => d.id === c.at), bl = day ? [] : doc.days.flatMap((d) => d.blocks.filter((b) => b.id === c.at).map((b) => [d, b]));
+      if (!day && !bl.length) continue;
+      if ((day || bl[0][0]).lock) continue;      // hotový, uzamknutý deň sa nemení
+      L.push({ c, day: day || bl[0][0], id: day ? '' : c.at, where: day ? `${day.label}${day.title ? ' – ' + day.title : ''}` : bl.map(([d, b]) => `${d.label} › ${b.title || RD.BLOCK_TYPES[b.type].short}`).join(' / ') });
+    }
+    const at = (x) => { const i = doc.days.indexOf(x.day); return i * 1000 + (x.id ? x.day.blocks.findIndex((b) => b.id === x.id) + 1 : 0); };
+    return L.sort((a, b) => at(a) - at(b) || a.c.created - b.c.created);
+  }
+  const cmAiPrompt = (list, extra) => `${window.RDAI.CLAUDE_RULES}
+
+ÚLOHA: Uprav scenár PODĽA KOMENTÁROV nižšie. Zmeň iba to, čo komentáre žiadajú – nič iné nevylepšuj, neskracuj ani neprepisuj.
+VÝSTUP – IBA ZMENENÉ A NOVÉ SCÉNY (toto platí namiesto pravidla o posielaní celého dňa):
+- Pre každý dotknutý deň napíš jeho nadpis „# DEŇ …“ presne ako v scenári a pod neho iba scény, ktoré sa menia. Nezmenené scény nevypisuj.
+- Zmenenú scénu vypíš CELÚ (všetky riadky a sekcie, aj tie, ktoré sa nemenia), s rovnakým {id} v nadpise.
+- Nová scéna: nadpis bez {id}. Pred ňu daj riadok „## PO {id}“ s id scény, za ktorú patrí.
+- Scénu presunieš do iného dňa tak, že ju celú vypíšeš pod nadpisom nového dňa s pôvodným {id} (pred ňu „## PO {id}“).
+- Scénu zmažeš riadkom „## ZMAZAŤ {id}“ pod nadpisom jej dňa – iba ak to komentár výslovne žiada.
+- Nakoniec napíš „=== KOMENTÁRE ===“ a pre každý komentár jeden riadok: „[K1] OK: čo sa zmenilo“, alebo „[K1] NEDÁ SA: prečo“ (keď chýbajú údaje alebo je komentár nejasný; vtedy scénu nemeň).
+
+KOMENTÁRE:
+${list.map((x, i) => `[K${i + 1}] ${x.where}${x.id ? ` {${x.id}}` : ' (celý deň)'}${x.c.by ? ` – ${x.c.by}` : ''}: ${String(x.c.text || '').trim()}${x.c.note ? `\n     poznámka${x.c.noteBy ? ` (${x.c.noteBy})` : ''}: ${String(x.c.note).trim()}` : ''}`).join('\n') || '(žiadne)'}
+${extra ? `\nPOKYN NAVYŠE: ${extra}\n` : ''}
+AKTUÁLNY SCENÁR:
+${RD.toText(doc)}`;
+  // odpoveď AI → text scén + odpovede ku komentárom
+  function cmAiParse(text) {
+    const t = String(text || '').replace(/^\s*```[a-z]*\n?/i, '').replace(/```\s*$/, ''), i = t.search(/^===\s*KOMENT[ÁA]RE\s*===/im), ans = new Map();
+    if (i >= 0) for (const m of t.slice(i).matchAll(/^\s*[-•]?\s*\[?K(\d+)\]?\s*[:–-]?\s*(OK|NED[ÁA]\s*SA)\b\s*[:–-]?\s*(.*)$/gim)) ans.set(Number(m[1]), { ok: /^OK/i.test(m[2]), t: m[3].trim() });
+    return { text: (i >= 0 ? t.slice(0, i) : t).trim(), ans };
+  }
+  function openCmAi() {
+    if (noScen) { toast('Najprv otvorte scenár.'); return; }
+    const L = cmAiList(), A = prefs.ai || {}, own = A.key && A.provider && A.provider !== 'gemini' ? A.provider : '';
+    const model = h('select', {}, own === 'claude' ? CLAUDE_MODELS.map(([v, n]) => h('option', { value: 'c:' + v, selected: v === (A.model || AI_PROV.claude.model) }, n)) : own ? h('option', { value: 'own', selected: true }, `${AI_PROV[own].name} (${A.model || AI_PROV[own].model})`) : null, h('option', { value: 'gemini', selected: !own }, 'Google Gemini'));
+    const sel = new Set(L.map((x) => x.c.id)), extra = h('textarea', { rows: 2, placeholder: 'Pokyn navyše (nepovinné) – napr. „drž sa štýlu ostatných scén“' }), mark = h('input', { type: 'checkbox', checked: true });
+    const est = h('p', { class: 'note-s' }), run = h('div', {}), go1 = h('button', { class: 'pri' }, ico('spark', 'Pripraviť zmeny'));
+    const used = () => L.filter((x) => sel.has(x.c.id));
+    const calc = () => { const n = cmAiPrompt(used(), extra.value).length, c = model.value.startsWith('c:') ? aiCost(model.value.slice(2), Math.round(n / 2.6), 4000) : null; est.textContent = (c != null ? `Odhad ceny: ≈ ${money(c)}. ` : '') + 'Text scenára a komentáre sa odošlú zvolenej AI. Nič sa nezmení, kým zmeny nepotvrdíte.'; go1.disabled = !used().length && !extra.value.trim(); };
+    const box = h('div', { class: 'cmai' },
+      L.length ? h('div', { class: 'cmai-l' }, L.map((x) => h('label', { class: 'cmai-c' }, h('input', { type: 'checkbox', checked: true, onchange: (e) => { if (e.target.checked) sel.add(x.c.id); else sel.delete(x.c.id); calc(); } }), h('div', {}, h('small', {}, x.where + (x.c.by ? ' · ' + x.c.by : '')), h('div', {}, x.c.text || ''), x.c.note ? h('div', { class: 'nt' }, 'Poznámka: ' + x.c.note) : null))))
+        : h('div', { class: 'empty' }, 'V scenári nie sú otvorené komentáre. Napíšte ich k scénam, alebo zadajte pokyn nižšie.'),
+      extra, h('div', { class: 'grid2' }, h('label', {}, 'AI'), model), h('label', { class: 'chk' }, mark, ' Splnené komentáre označiť ako vyriešené'), est,
+      h('div', { class: 'btns' }, go1, h('button', { onclick: () => { closeDialog(); openSettings('ai'); } }, ico('gear', 'Nastavenia AI')), h('button', { onclick: closeDialog }, 'Zrušiť')), run);
+    model.addEventListener('change', calc); extra.addEventListener('input', calc); calc();
+    go1.addEventListener('click', async () => {
+      const list = used(), id = doc.id, from = Date.now(), user = cmAiPrompt(list, extra.value.trim()), pr = progress('AI upravuje scenár podľa komentárov…'); pr.set(null, null); run.innerHTML = ''; run.append(pr.el); go1.disabled = true;
+      const fail = (msg, raw) => { run.innerHTML = ''; run.append(h('p', { class: 'err' }, msg)); if (raw) run.append(h('pre', { class: 'ai-raw' }, raw.slice(0, 3000))); go1.disabled = false; };
+      try {
+        const v = model.value, opt = v.startsWith('c:') ? { scen: true, model: v.slice(2) } : v === 'gemini' ? { via: 'gemini' } : { scen: true };
+        const text = await aiCall('Si scenárista reality TV. Odpovedáš IBA textom vo formáte RUNDOWN COMPANION, bez úvodu a bez vysvetlenia.', user, opt);
+        if (!box.isConnected || $('dlg').hidden || doc.id !== id) { toast('Okno bolo zavreté – návrh AI sa nepoužil.'); return; }
+        const p = cmAiParse(text); if (!/^##\s/m.test(p.text) && !p.ans.size) { fail('Odpoveď AI nie je vo formáte scenára.', text); return; }
+        const d = RD.patchDiff(doc, p.text || '=== RUNDOWN COMPANION ===', { partial: true, from });
+        d.changes = d.changes.filter((c) => !/^(head|list|person-del)/.test(c.kind));
+        const extraBox = () => (list.length ? h('div', { class: 'cmai-a' }, h('h4', {}, 'Komentáre'), list.map((x, i) => { const a = p.ans.get(i + 1); return h('div', { class: 'cmai-r ' + (a ? (a.ok ? 'ok' : 'no') : '') }, h('b', {}, a ? (a.ok ? 'Splnené' : 'Nedá sa') : 'Bez odpovede'), h('span', {}, `${x.where}: ${x.c.text || x.c.note}`), a && a.t ? h('small', {}, a.t) : null); })) : null);
+        patchView(d, { title: 'Aktualizovať cez AI – náhľad zmien', extra: extraBox, back: () => openCmAi(), done: (keys, r) => {
+          if (!mark.checked) return; const t = Date.now(), ks = new Set(keys);
+          const byId = new Map(d.changes.filter((c) => c.ref).map((c) => [c.ref.id, c])), dayUsed = (dd) => d.changes.some((c) => ks.has(c.key) && (c.day === dd.id || c.where === dd.label + (dd.title ? ' – ' + dd.title : '')));
+          list.forEach((x, i) => {      // vyriešený je iba komentár, ktorý AI splnila a ktorého zmena sa naozaj použila
+            const a = p.ans.get(i + 1), c = (doc.comments || []).find((y) => y.id === x.c.id); if (!a || !c) return;
+            const ch = x.id && byId.get(x.id), hit = ch ? ks.has(ch.key) : dayUsed(x.day);
+            if (a.ok && hit) { c.state = 'ok'; c.stBy = 'AI' + (AUTHOR ? ' / ' + AUTHOR : ''); c.m = t; } else if (!a.ok && a.t && !c.note) { c.note = a.t; c.noteBy = 'AI'; c.m = t; }
+          });
+        } });
+      } catch (e) { fail(e.message + (/\b(401|403)\b/.test(e.message) ? ' – kľúč neplatí. Zadajte vlastný kľúč Claude alebo Gemini v Nastaveniach › AI.' : '')); }
+    });
+    dialog('Aktualizovať scenár cez AI podľa komentárov', box, true); setTimeout(() => { if (!L.length) extra.focus(); }, 50);
+  }
+  const cmAiBtn = () => h('button', { class: 'cm-ai', title: 'Aktualizovať scenár cez AI podľa komentárov a poznámok – zmeny najprv uvidíte a potvrdíte', onclick: openCmAi }, ico('spark', 'Aktualizovať cez AI'));
 
   // ---------- import: PDF / Word / Pages / TXT → scenario (Groq in the app, or Claude via copy/paste) ----------
   const isFormat = (t) => /^\s*(===\s*RUNDOWN|#\s+\S)/m.test(t) && /^##\s+\S/m.test(t);
@@ -8207,7 +8359,7 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
       h('div', { class: 'arc-tools' }, h('button', { class: 'pri', onclick: () => newPlan(lib) }, ico('plus', 'Nový kalendár')), h('button', { onclick: async () => { await newPlan(lib); planImportFile(); } }, ico('import', 'Importovať')))));
     const card = h('div', { class: 'card' });
     if (!plans.length) card.append(h('p', {}, 'Zatiaľ žiadny kalendár. Vytvorte nový, alebo načítajte PDF/Excel s harmonogramom.'));
-    for (const it of plans) card.append(h('div', { class: 'proj-card kc-plan', onclick: () => openScenario(it) }, h('div', { class: 'pc-t' }, h('b', {}, kindIc('plan'), it.title || it.name), h('small', {}, new Date(it.mtime).toLocaleDateString('sk-SK')), ...(Host.trashScenario && it.path ? [h('button', { class: 'ib pc-del', title: 'Vymazať kalendár (presunie sa do Koša)', onclick: (e) => { e.stopPropagation(); trashScenario(it); } }, ico('trash'))] : []))));
+    for (const it of plans) card.append(h('div', { class: 'proj-card kc-plan', onclick: () => openScenario(it) }, h('div', { class: 'pc-t' }, h('b', {}, kindIc('plan'), it.title || it.name), h('small', {}, new Date(it.mtime).toLocaleDateString('sk-SK')), ...(Host.docCopy && it.path ? [h('button', { class: 'ib pc-arc', title: 'Duplikovať kalendár', onclick: (e) => { e.stopPropagation(); dupRun([it], async () => { await libRefresh(); if (view === 'planlist') renderMain(); }); } }, ico('copy'))] : []), ...(Host.trashScenario && it.path ? [h('button', { class: 'ib pc-del', title: 'Vymazať kalendár (presunie sa do Koša)', onclick: (e) => { e.stopPropagation(); trashScenario(it); } }, ico('trash'))] : []))));
     page.append(card); icons(page); return page;
   }
   function viewLogger() {
@@ -8552,6 +8704,15 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
           h('button', { onclick: closeDialog }, 'Zrušiť'))));
       icons($('dlgBody'));
     };
+    // duplikovať: jeden dokument, alebo celý riadok (kópie ostanú prepojené medzi sebou)
+    const dupDocs = (it, l) => {
+      const grp = groupOf(it, (l && l.files) || []).filter((x) => x.kind !== 'log');
+      if (grp.length < 2) { dupRun([it], load); return; }
+      dialog('Duplikovať', h('div', {}, h('p', {}, `„${it.title || it.name}“ je prepojené s ďalšími dokumentmi v riadku:`),
+        h('ul', { class: 'note-s' }, grp.map((x) => h('li', {}, (x.kind === 'pres' ? 'Prezentácia' : x.kind === 'dispo' ? 'Dispozícia' : 'Scenár') + ': ' + (x.title || x.name)))),
+        h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: () => { closeDialog(); dupRun(grp, load); } }, ico('copy', `Duplikovať celý riadok (${grp.length})`)),
+          h('button', { onclick: () => { closeDialog(); dupRun([it], load); } }, 'Iba tento'), h('button', { onclick: closeDialog }, 'Zrušiť'))));
+    };
     const openLogs = (logs) => {
       if (logs.length === 1) { openScenario(logs[0]); return; }
       dialog('Logy z výroby', h('div', {}, h('div', { class: 'mv-libs' }, logs.map((x) => h('button', { onclick: () => { closeDialog(); openScenario(x); } }, ico('list', x.title || x.name)))), h('div', { class: 'btns' }, h('button', { onclick: closeDialog }, 'Zrušiť'))));
@@ -8569,6 +8730,7 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
         it.current ? h('span', { class: 'arc-log', style: 'background:var(--acc)' }, 'otvorený') : h('button', { class: 'pc-open', onclick: (e) => { e.stopPropagation(); openScenario(it); } }, 'Otvoriť'),
         !arc && Host.scenarioSetShow ? h('button', { class: 'ib pc-arc', title: 'Presunúť do inej knižnice (relácie) – dá sa aj potiahnuť kartu na knižnicu vľavo', onclick: (e) => { e.stopPropagation(); moveDlg(it, l); } }, ico('move')) : '',
         !arc && it.kind !== 'plan' ? h('button', { class: 'workchip pc-work' + (it.work ? ' on' : '') + (it.final ? ' final' : ''), title: it.work ? 'Zrušiť značku WORK (rozpracované)' : 'Označiť ako rozpracované (WORK) – bude hore a v zozname Rozpracované', onclick: (e) => { e.stopPropagation(); toggleCardWork(it); } }, it.final ? 'FINAL' : 'WORK') : '',
+        !arc && Host.docCopy ? h('button', { class: 'ib pc-arc', title: 'Duplikovať – vytvorí kópiu v tej istej knižnici', onclick: (e) => { e.stopPropagation(); dupDocs(it, l); } }, ico('copy')) : '',
         Host.versions ? h('button', { class: 'ib pc-arc', title: 'Verzie – aktuálna a staršie', onclick: (e) => { e.stopPropagation(); openVersions(it); } }, ico('clock')) : '',
         Host.archiveMove ? (arc ? h('button', { class: 'ib pc-arc', title: 'Vrátiť z archívu do knižnice relácie', onclick: (e) => { e.stopPropagation(); rowAct(it, l, true); } }, ico('up'))
           : h('button', { class: 'ib pc-arc', title: 'Archivovať – scenár sa presunie do archívu (zmizne z knižnice, ostane v Archíve relácií; dá sa vrátiť)', onclick: (e) => { e.stopPropagation(); rowAct(it, l, false); } }, ico('archive'))) : '',
@@ -8602,7 +8764,7 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
           h('label', {}, h('input', { type: 'checkbox', checked: sel.size > 0 && shown.every((x) => sel.has(x.path)), onchange: (e) => { if (e.target.checked) for (const x of shown) { if (x.path) sel.set(x.path, x); } else sel.clear(); drawFiles(); } }), sel.size ? `Vybrané: ${sel.size}` : 'Vybrať viac'),
           sel.size ? h('span', { class: 'psb' },
             l.archive ? (Host.archiveRestore ? h('button', { onclick: () => bulk('restore') }, ico('up', 'Vrátiť z archívu')) : null)
-              : [Host.scenarioSetShow ? h('button', { onclick: () => bulk('move') }, ico('move', 'Presunúť')) : null, Host.archiveMove ? h('button', { onclick: () => bulk('arc') }, ico('archive', 'Archivovať')) : null],
+              : [Host.scenarioSetShow ? h('button', { onclick: () => bulk('move') }, ico('move', 'Presunúť')) : null, Host.docCopy ? h('button', { onclick: () => bulk('copy') }, ico('copy', 'Duplikovať')) : null, Host.archiveMove ? h('button', { onclick: () => bulk('arc') }, ico('archive', 'Archivovať')) : null],
             Host.trashScenario ? h('button', { class: 'pc-del', onclick: () => bulk('trash') }, ico('trash', 'Vymazať')) : null,
             h('button', { onclick: () => { sel.clear(); drawFiles(); } }, 'Zrušiť výber')) : null);
         files.append(bar);
@@ -8666,6 +8828,7 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
       if (act === 'trash') dialog('Vymazať vybrané scenáre?', h('div', {}, h('p', {}, `${items.length} scenárov sa presunie do Koša${WIN ? '' : ' na Macu'} (s cloudom sa zmažú aj tam). Otvorený scenár sa preskočí.`),
         h('ul', { class: 'note-s' }, items.slice(0, 12).map((it) => h('li', {}, it.title || it.name)), items.length > 12 ? h('li', {}, `… a ďalších ${items.length - 12}`) : null),
         h('div', { class: 'btns' }, h('button', { class: 'pri danger', onclick: () => { closeDialog(); run((it) => Host.trashScenario({ path: it.path }), 'Vymazané'); } }, ico('trash', 'Vymazať')), h('button', { onclick: closeDialog }, 'Zrušiť'))));
+      else if (act === 'copy') { sel.clear(); await dupRun(items, load); }
       else if (act === 'arc') run(async (it) => { try { await archiveDispo(RD.normalize(await Host.archiveRead({ path: it.path })), true); } catch (_) {} await Host.archiveMove({ path: it.path }); }, 'Archivované');
       else if (act === 'move') {
         const others = tree.filter((x) => !x.archive && x.name !== l.name), inp = h('input', { placeholder: 'alebo nová knižnica – názov relácie' });
@@ -8723,6 +8886,14 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
     };
     load();
     return page;
+  }
+  async function dupRun(items, after) {
+    try {
+      if (items.some((x) => x.current)) { clearTimeout(saveT); if (dirty) await save(); }      // kópia otvoreného dokumentu má byť aj s poslednými zmenami
+      const r = await Host.docCopy({ paths: items.map((x) => x.path) });
+      toast(r.length === 1 ? `Kópia je hotová: ${r[0].title}` : `Kópie sú hotové: ${r.length}`, r.length === 1 ? { label: 'Otvoriť', fn: () => openScenario({ path: r[0].path, title: r[0].title }) } : null);
+    } catch (e) { toast('Duplikovanie zlyhalo: ' + e.message); }
+    if (after) await after();
   }
   async function openScenario(it) {
     if (it.current) { go(conceptOnly(doc) ? 'concept' : doc.days.some((d) => d.blocks.length) ? doc.days[0].id : 'head'); return; }
@@ -9272,12 +9443,19 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
       file = file[0];
     }
     if (file && /\.rundownlib$/i.test(file.name)) { receiveLibrary(file); return; }
-    if (file && /\.(rundown|bak)$/i.test(file.name) && Host.scenAdd) { file.text().then((text) => importScenarios(() => { if (view === 'projects') renderMain(); }, [{ name: file.name, text, mtime: file.lastModified }])); return; }
+    if (file && /\.(rundown|bak)$/i.test(file.name) && Host.scenAdd) { file.text().then(async (text) => { const toLib = () => importScenarios(() => { if (view === 'projects') renderMain(); }, [{ name: file.name, text, mtime: file.lastModified }]);
+      let id = ''; try { id = JSON.parse(text).id; } catch (_) {}
+      if (noScen || !id || id !== doc.id) { toLib(); return; }      // súbor patrí otvorenému scenáru → ponúkne sa aktualizácia
+      dialog('Import – čo s týmto súborom?', h('div', {}, h('p', { class: 'note-s' }, `Súbor ${file.name} je verzia otvoreného scenára.`), h('div', { class: 'exp' },
+        h('button', { onclick: () => openUpdate(file) }, h('b', {}, 'Aktualizovať otvorený scenár'), h('small', {}, 'Ukáže zmeny po scénach a prepíše iba tie, ktoré potvrdíte')),
+        h('button', { onclick: () => { closeDialog(); toLib(); } }, h('b', {}, 'Pridať do knižnice'), h('small', {}, 'Ako samostatný súbor, otvorený scenár sa nezmení')))));
+    }); return; }
     const xl = file && /\.(xlsx|xlsm|xls)$/i.test(file.name);
     const big = (title, sub, fn, off) => h('button', { onclick: fn, disabled: !!off }, h('b', {}, title), h('small', {}, sub));
     dialog('Import – čo a kam importujete?', h('div', {}, file ? h('p', { class: 'note-s' }, `Súbor: ${file.name}`) : null, h('div', { class: 'exp' },
       Host.scenAdd ? big('Viac scenárov z PDF naraz → nové scenáre v knižnici', `Vyberiete viac PDF (alebo .rundown) a každé sa prečíta bez AI a uloží ako samostatný scenár v knižnici ${actLib() || '(vyberte knižnicu vľavo hore)'}`, () => { closeDialog(); importScenarioPdfs(); }) : null,
       Host.newHere ? big('Scenár z PDF, Wordu, textu → nový scenár v knižnici', `Vyberiete súbor a vznikne nový scenár v knižnici ${actLib() || '(vyberte knižnicu vľavo hore)'} – PDF sa prečíta bez AI podľa farieb a stĺpcov`, () => openImport(file || null, 'new'), xl) : null,
+      noScen ? null : big('Aktualizovať tento scenár z textu / z .rundown', 'Upravený scenár (napr. od Clauda) sa porovná s otvoreným a prepíšu sa iba zmenené scény, ktoré potvrdíte', () => openUpdate(file && /\.(txt|md|rundown|json)$/i.test(file.name) ? file : null), xl),
       big('Súbor .rundown → do tohto scenára', noScen ? 'Najprv otvorte scenár' : 'Scény, postavy a hlavička zo súboru .rundown sa pridajú sem (Koncept zostane váš)', () => { const pk = h('input', { type: 'file', accept: '.rundown,.json', hidden: true }); pk.addEventListener('change', () => { const f = pk.files[0]; pk.remove(); if (f) { closeDialog(); openImport(f); } }); document.body.append(pk); pk.click(); }, noScen),
       big(noScen ? 'Scenár → do otvoreného scenára (žiadny nie je otvorený)' : 'Scenár → do tohto scenára', 'Scény a postavy z PDF, Wordu, Pages, textu – pridajú sa sem (dni s rovnakým názvom sa doplnia)', () => openImport(file || null), xl || noScen),
       big('Starý scenár → do archívu', 'Minulá relácia ako vzor pre ďalšie scenáre', () => openImport(file || null, 'archive'), xl),
@@ -9321,7 +9499,7 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
     try {
       let src; if (lang) src = await translatedDoc(doc, lang); else { src = JSON.parse(JSON.stringify(doc)); delete src.concept; }
       const name = RD.fileBase(doc) + (lang ? langSuf(lang) : '');
-      await xFile('scen', fmt, fmt === 'txt' ? { name: name + '.txt', text: RD.toText(src, o || {}), mime: 'text/plain' } : { name: name + '.rundown', text: RD.serialize(src), mime: 'application/json' });
+      await xFile('scen', fmt, fmt === 'txt' ? { name: name + '.txt', text: RD.toText(src, Object.assign({ stamp: !lang }, o)), mime: 'text/plain' } : { name: name + '.rundown', text: RD.serialize(src), mime: 'application/json' });
     } catch (e) { toast('Export zlyhal: ' + e.message); }
   }
   async function exportDocx(opts) {

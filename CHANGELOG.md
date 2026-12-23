@@ -1,0 +1,13 @@
+# Zmeny (Mac a Windows)
+
+## 1.7.7
+- **Import › Aktualizovať tento scenár z textu / z .rundown:** upravený scenár sa porovná s otvoreným a ukáže sa náhľad – pridané, zmenené, presunuté a zmazané scény, zmeny hlavičky a postáv. Prepíšu sa iba zaškrtnuté zmeny, všetko ostatné ostáva.
+- Scéna, ktorú ste po exporte upravili aj v appke, sa ukáže ako konflikt a vyberiete, čo platí. Pred zmenou sa uloží záloha do Verzií, „Späť“ všetko vráti.
+- **Aktualizovať cez AI:** tlačidlo vedľa Komentárov. AI pripraví zmeny podľa otvorených komentárov a poznámok, vy ich potvrdíte.
+- **Duplikovať** v knižnici: scenár, prezentácia, dispozícia, kalendár, celý riadok alebo viac vybraných naraz.
+- Oprava: scéna presunutá do iného dňa sa po zlúčení so staršou kópiou už neobjaví dvakrát.
+- Úprava scenára cez AI (modul AI) mení iba scény, ktoré sa naozaj zmenili.
+- Skill „rundown-scenar“: `build --base --patch` zmení iba to, čo sa zmenilo v texte, a nič nezahodí; nový príkaz `diff`.
+
+## 1.7.6
+- WhatsApp v Koncepte: konverzácia sa vyberá zo zoznamu, spoľahlivejšie preberanie fotiek.

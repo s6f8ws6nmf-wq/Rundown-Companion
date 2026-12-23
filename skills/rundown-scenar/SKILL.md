@@ -10,13 +10,26 @@ Scenár natiahne do **Timecode Loggera**, kde sa počas nakrúcania loguje po sc
 **priamo v jej formáte** – výstup je súbor `.rundown`, ktorý sa otvorí v appke (alebo text, ktorý sa vloží cez
 tlačidlo Claude › Vložiť od Clauda). Claude sa s appkou nespája cez API – vždy odovzdávaš súbor alebo text.
 
-## Postup
+## Úprava EXISTUJÚCEHO scenára (vždy takto)
+Nikdy nestavaj existujúci scenár nanovo (`build` bez `--base`, ani `--full`) – stratili by sa fotky, videá, prezentácia, komentáre.
+1. Vyžiadaj si **aktuálny export `.rundown` z appky** (Export › Kópia súboru). Starý súbor z minulosti nestačí – v appke sa medzitým mohlo meniť.
+2. `node scripts/rundown.js text povodny.rundown -o scenar.txt` a v texte uprav IBA to, čo používateľ chce. Riadok `EXPORT: …` a všetky `{id}`
+   nechaj bez zmeny (podľa `EXPORT` appka spozná, čo sa v nej medzitým upravilo). Nová scéna = nadpis bez `{id}`. Presun do iného dňa = celý blok aj s `{id}` prenes pod druhý deň.
+3. `node scripts/rundown.js diff povodny.rundown scenar.txt` – skontroluj, že sa zmenili iba scény, ktoré mali. Zoznam zmien napíš aj používateľovi.
+4. `node scripts/rundown.js build scenar.txt --base povodny.rundown --patch` – výstup je pôvodný súbor, zmenené je iba to, čo sa zmenilo v texte
+   (nezmenené bloky ostanú aj s časom `m`, neznáme polia sa zachovajú, zmenené bloky = pôvodný blok + nové polia). Bez `--patch` je správanie s `--base` rovnaké.
+5. Odovzdaj `.rundown` (alebo text). Používateľ ho v appke vloží cez **Import › Aktualizovať tento scenár z textu / z .rundown**, kde uvidí náhľad zmien a potvrdí ich.
+- Text iba so zmenenými scénami: `--partial` (v appke políčko „Text obsahuje iba zmenené scény“) – čo v texte chýba, sa nemaže; `## PO {id}` pred novou
+  scénou určí, za ktorú patrí; `## ZMAZAŤ {id}` scénu zmaže. Bez prístupu ku kódu odovzdaj takýto text.
+- Dve scény môžu mať rovnaké `{id}` v rôznych dňoch – platí deň + id, id neopravuj. Postava, ktorá v texte chýba, sa sama nezmaže. Uzamknutý (hotový) deň sa nemení.
+- Text nevie vyjadriť podčiarknutie a vyznačenie; riadky, ktoré nezmeníš, si ich nechajú.
+
+## Postup pri NOVOM scenári
 1. Prečítaj všetky podklady (PDF prezentácia, menu, starý scenár, .rundown). Ak používateľ pošle `.rundown`,
    preveď ho na text: `node scripts/rundown.js text scenar.rundown --logs > scenar.txt` – logy „z výroby“ z TC Loggera
    sú cenné skúsenosti (čo sa reálne nakrútilo).
-2. Napíš scenár v **textovom formáte** (nižšie) do súboru `.txt`. Pri úprave existujúceho scenára zachovaj
-   `{id}` za nadpismi blokov – podľa nich ostanú fotky, logy a väzby na TC Logger.
-3. Vyrob súbor: `node scripts/rundown.js build scenar.txt` (pri úprave `--base povodny.rundown`, aby ostali fotky a logy).
+2. Napíš scenár v **textovom formáte** (nižšie) do súboru `.txt`.
+3. Vyrob súbor: `node scripts/rundown.js build scenar.txt`.
    Skript vypíše prehľad a **kontrolu** (delenie bez zlúčenia, rovnaká kamera/zvuk/človek v dvoch štáboch, poradie
    časov a dátumov, postava, ktorá neúčinkuje, DOPLNIŤ/OVERIŤ). Chyby oprav a spusti znova.
 4. Odovzdaj `.rundown` (názov `NANOZE_<Nazov>_RRRRMMDD_HHMM.rundown`, skript ho dá sám) a v krátkosti napíš,
@@ -75,6 +88,8 @@ rekvizity:
 skrabošky (6), smaltované hrnčeky
 pp:
 Coca-Cola, Tesco poukážky
+cliffhanger:
+Čo je za dverami?          (napínavý záver scény)
 pole HUDBA:
 Vlastné pole – názov po „pole“, text pod ním (tiež menším sivým písmom).
 poznámky:
@@ -121,7 +136,7 @@ appka z nich robí výpis rekvizít a výpis PP v dispozíciách (deň, čas, sc
 - Kľúče pod nadpisom (všetky voliteľné): `čas`, `štáb`, `lokácia`, `počet kamier`, `kamery`, `zvuk`, `postavy`, `súbor`,
   `zdroj`, `dĺžka`, `cieľ`, `fotky`, `odkazy`. Potom `text:`, `poznámka:`, `pole NÁZOV:` a `poznámky:` (viac riadkov). `z výroby:` píše iba TC Logger – nevypĺňaj.
 - Formátovanie: `**tučné**`, `*kurzíva*`, `!!červené!!`, `~~prečiarknuté~~`, odrážky `- `.
-- Deň v texte nahradí v appke celý deň s rovnakým názvom – pri úprave posielaj deň celý.
+- Deň v texte = celý deň (scéna, ktorá v ňom chýba, sa pri aktualizácii navrhne na zmazanie) – pri úprave posielaj deň celý, alebo použi `--partial`.
 
 ## Pravidlá obsahu
 - Vždy „nakrúcať / nakrúcanie / nakrútiť“, nikdy „natáčať / natáčanie / natočiť“.

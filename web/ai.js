@@ -13,6 +13,7 @@ PRAVIDLÁ FORMÁTU
 - "# DEŇ X – NÁZOV DŇA | RRRR-MM-DD" začína deň. Deň, ktorý pošleš, nahradí v aplikácii celý ten deň (posielaj ho celý).
 - "## SCÉNA: NÁZOV {id}" – scéna. "## TMZ: NÁZOV {id}" – záznam, ktorý prehrávame. "## DELENIE ŠTÁBU {id}" + riadky "A: kto…", "B: kto…". "## ZLÚČENIE ŠTÁBU {id}". "## PÁS: STOPTRIK" – červený pás. "## POZNÁMKA: …" – text cez celú šírku.
 - {id} na konci nadpisu NIKDY nemeň ani nemaž (pri nových scénach ho vynechaj) – podľa neho sa zachovajú fotky a logy.
+- Riadok „EXPORT: …“ v hlavičke (ak tam je) skopíruj bez zmeny.
 - Pod nadpisom voliteľne: "čas:", "štáb: A|B", "lokácia:", "počet kamier:", "kamery: CAM A, CAM B, PTZ…", "zvuk: ZVUK B", "zdroj:" a "dĺžka:" (TMZ), "cieľ:", "fotky: url", "odkazy: [názov](url)".
 - Potom "text:" (čo sa deje – ľavý stĺpec) a "poznámky:" (produkčné poznámky – pravý stĺpec).
 - Formátovanie: **tučné**, *kurzíva* (repliky a otázky moderátora), !!červené!! (dôležité POZOR), "- " odrážky.
@@ -42,7 +43,7 @@ PRAVIDLÁ FORMÁTU
   function claudePrompt(p, opts) {
     opts = opts || {};
     let task = opts.task || 'Prečítaj scenár a navrhni lepšie scény, repliky a produkčné poznámky. Vráť upravené dni celé.';
-    return `${CLAUDE_RULES}\nÚLOHA: ${task}${refText(opts.ref)}\n\nAKTUÁLNY SCENÁR:\n${RD.toText(p, { day: opts.day, logs: true })}`;
+    return `${CLAUDE_RULES}\nÚLOHA: ${task}${refText(opts.ref)}\n\nAKTUÁLNY SCENÁR:\n${RD.toText(p, { day: opts.day, logs: true, stamp: true })}`;
   }
   // a document (PDF / Word / Pages) for Claude: Claude rewrites it into the format
   function importPrompt(p, docText, name, opts) {
