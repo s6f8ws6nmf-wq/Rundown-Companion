@@ -567,4 +567,5 @@ macOS 11.7 Big Sur → Electron 32.3.3. iPhone/iPad iOS 16+, sideload cez Sidelo
   Skill `skills/rundown-scenar`: `scripts/rundown-model.js` = PRESNÁ kópia `web/model.js` (stráži test) – po každej zmene modelu skopírovať a znova zabaliť `dist-skill`. Pri úprave existujúceho scenára vždy najprv export .rundown z appky a `build --base --patch`, nikdy build bez base.
   Testy: `node test/patch.test.js` a `NODE_PATH=$(npm root -g) xvfb-run -a node test/app.test.js`. Zmeny verzií pre ľudí: `CHANGELOG.md`.
 - 1.7.7 Predtáčanie/dotáčanie: podmienka poradia malého okna (za/pred hlavným) ZRUŠENÁ na želanie používateľa (`twinOk` preč; staršie poznámky 1.6.25/1.6.28 o poradí neplatia), šípky ↑↓ podľa skutočnej polohy.
+- 1.7.7 Označená scéna (`active` + `activeDay`, `setActive(id, el)`) sa zvýrazní v bočnom paneli (`sideMark`, `.so.on`) a panel sa k nej posunie iba pri zmene výberu.
 - Kontrola Swiftu bez Macu: `dockerd` + obraz `swift:6.2` – `swiftc -frontend -parse ios/Sources/*.swift` (syntax) a typy nových častí s malou náhradou modulu SwiftUI; skutočné zostavenie iba v Actions. `.sheet` nedávať na `Section`, ale na celý Form/List.

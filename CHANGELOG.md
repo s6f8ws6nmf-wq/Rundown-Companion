@@ -6,6 +6,7 @@
 - **Aktualizovať cez AI:** tlačidlo vedľa Komentárov. AI pripraví zmeny podľa otvorených komentárov a poznámok, vy ich potvrdíte. Do textového okna napíšete vlastný pokyn (aj bez komentárov) a v náhľade ďalším pokynom necháte návrh prerobiť.
 - **Duplikovať** v knižnici: scenár, prezentácia, dispozícia, kalendár, celý riadok alebo viac vybraných naraz.
 - Predtáčanie a dotáčanie: malé okno môže byť kdekoľvek – pred aj za hlavným oknom, v ktoromkoľvek dni.
+- Scéna označená v hlavnom okne sa zvýrazní aj v bočnom paneli a panel sa k nej posunie.
 - Oprava: scéna presunutá do iného dňa sa po zlúčení so staršou kópiou už neobjaví dvakrát.
 - Úprava scenára cez AI (modul AI) mení iba scény, ktoré sa naozaj zmenili.
 - Skill „rundown-scenar“: `build --base --patch` zmení iba to, čo sa zmenilo v texte, a nič nezahodí; nový príkaz `diff`.

@@ -1732,3 +1732,5 @@ body:not(.cm-on) .rt .hl,body:not(.cm-on) .rt span[style*="background-color"]{ba
 @media (prefers-color-scheme:dark){.pch-c,.pch-w{color:#FBBF24}.cmai-c .nt{color:#93C5FD}}
 /* karta v knižnici: s tlačidlom Duplikovať sa musia zmestiť všetky akcie do jedného riadku */
 .pr-row .pc-acts{gap:3px}.pr-row .pc-acts .ib{width:26px;min-width:0;flex:0 1 26px!important}.pr-row .pc-acts .pc-work{padding:0 8px;flex:none}.pr-row .pc-acts .arc-log{padding-left:7px;padding-right:7px;flex:none}
+/* označená scéna v bočnom paneli */
+.so.on,.so.on:hover{background:var(--acc-s,rgba(91,91,214,.12));box-shadow:inset 3px 0 0 var(--acc);font-weight:600}.so.on:not(.band){color:var(--acc)}.so.on .dot{background:var(--acc)}

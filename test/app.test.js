@@ -21,6 +21,12 @@ let app; const errs = [];
   await lib0(); await p.locator('.proj-card.kc-scen').first().click(); await p.waitForSelector('.blk'); await p.waitForTimeout(600);
   const clean = JSON.parse(RD.serialize(RD.normalize(read(file))));      // tak, ako scenár načíta appka
 
+  // označenie scény v hlavnom okne → zvýraznenie a posun bočného panela (rovnaké id v dvoch dňoch sa nesmie pomýliť)
+  const side = () => p.evaluate(() => { const L = [...document.querySelectorAll('#side .so.on')], R = document.getElementById('side').getBoundingClientRect(), q = L[0] && L[0].getBoundingClientRect(); return { n: L.length, t: L[0] && L[0].textContent, day: L[0] && L[0].dataset.grp, vis: !!q && q.top >= R.top && q.bottom <= R.bottom, act: document.querySelectorAll('.blk.act').length }; });
+  await p.setViewportSize({ width: 1280, height: 520 }); await p.evaluate(() => { document.getElementById('side').scrollTop = 0; });
+  for (const d of clean.days) for (const b of d.blocks) { const e = p.locator(`.blk[data-id="${b.id}"][data-day="${d.id}"]`); await e.evaluate((x) => { x.scrollIntoView({ block: 'center' }); x.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); }); await p.waitForTimeout(450); const q = await side(); assert.equal(q.n, 1); assert.equal(q.act, 1); assert.equal(q.day, d.id); assert.ok(q.t.includes(b.title), b.title); assert.ok(q.vis, 'vidno ' + b.title); }
+  await shot('panel'); await p.setViewportSize({ width: 1280, height: 860 }); ok('označená scéna sa zvýrazní v bočnom paneli a panel sa posunie');
+
   // export textu → úprava dvoch scén, z toho jedna má id, ktoré je aj v inom dni; COLD OPENING sa presunie do Dňa 3
   const t0 = RD.toText(RD.normalize(clean), { stamp: true }), i = t0.indexOf('## SCÉNA: COLD OPENING'), j = t0.indexOf('\n## ', i) + 1;
   const txt = (t0.slice(0, i) + t0.slice(j) + '\n' + t0.slice(i, j)).replace('Text scény OBED.', 'Obed je presolený a **Peter** odchádza.').replace('Text scény PORADA.', 'Porada je krátka.');

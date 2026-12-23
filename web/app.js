@@ -55,7 +55,7 @@
   // ---------- state ----------
   let doc = RD.newProject();
   let view = 'head';
-  let active = '';
+  let active = '', activeDay = '';      // označená scéna (id) a jej deň – to isté id môže byť v dvoch dňoch
   let saveT = null, histT = null, dirty = false;
   const hist = []; let lastSnap = '';
   const prefs = { groqKey: '', groqModel: window.RDAI.DEFAULT_MODEL, theme: 'auto', sceneDef: { cams: [], sound: [], location: '', host: false } };
@@ -434,7 +434,7 @@
     $('fmt').hidden = !el; document.body.classList.toggle('fmt-on', !!el);
     placeFmt();
     const blk = e.target.closest && e.target.closest('.blk');
-    if (blk) setActive(blk.dataset.id);
+    if (blk) setActive(blk.dataset.id, blk);
   });
   document.addEventListener('focusout', () => setTimeout(() => {
     const a = document.activeElement;
@@ -775,7 +775,7 @@
         const dot = h('span', { class: 'dot', style: info && info.inside && b.crew && RD.CREW_COLORS[b.crew] ? `background:${RD.CREW_COLORS[b.crew]}` : '' });
         const label = b.type === 'split' || b.type === 'merge' ? (b.title || RD.BLOCK_TYPES[b.type].short) : b.type === 'band' ? RD.bandText(doc, b) : b.type === 'slate' ? 'KLAPKA' + (b.tc ? ' ' + b.tc : '') : (b.time ? b.time + ' ' : '') + (b.title || '(bez názvu)');
         const so = h('div', { class: 'so ' + b.type + (b.type === 'band' ? ' c-' + (b.color || 'red') : ''), title: label, onclick: () => go(d.id, b.id) }, b.type === 'split' || b.type === 'merge' || b.type === 'band' ? null : dot, label);
-        so.dataset.grp = d.id;
+        so.dataset.grp = d.id; so.dataset.b = b.id;
         outs.append(sideReorder(so, b.id, (tg, tk, before) => {
           const td = doc.days.find((x) => x.id === tg); if (!td) return;
           const k = d.blocks.indexOf(b); if (k < 0) return; d.blocks.splice(k, 1);
@@ -790,7 +790,7 @@
     s.append(days, h('button', { class: 'sadd', onclick: addDay }, ico('plus', 'Pridať blok/deň')));
     const foot = h('div', { class: 'sgbox' }); s.append(foot);
     arcLast(foot, 'Archív scenárov', () => toggleArc(true), document.body.classList.contains('arc-on'), 'Archív relácií – staré scenáre podľa sérií a rokov');
-    s.scrollTop = top; icons(s);
+    s.scrollTop = top; icons(s); sideMark();
   }
   // ---------- search in the open scenario ----------
   let findQ = '';
@@ -939,6 +939,7 @@
     }
   }
   function go(v, blockId) {
+    const inDay = doc && doc.days.some((d) => d.id === v) ? v : '';
     if (noScen && needsScen(v)) { const tm = modOf(v); v = noScenView(tm); blockId = null; if (v === 'projects') { mod = tm; keepMod(); } }      // nothing open: the module shows its library page
     if (view === 'all' && blockId && doc.days.some((d) => d.id === v)) v = 'all';     // the whole scenario stays, it just scrolls to the block
     if (!nav.list.length && !nav.busy) { nav.list.push({ v: view, b: null, mod, doc: doc && doc.id }); nav.i = 0; }
@@ -947,7 +948,7 @@
     if (v !== 'projects' && modOf(v) !== mod) { mod = modOf(v); keepMod(); }
     if (v === 'dispo') wxFresh = true;
     render();
-    if (blockId) setTimeout(() => { const el = document.querySelector(`.blk[data-id="${blockId}"]`); if (el) { el.scrollIntoView({ block: 'center' }); setActive(blockId); el.classList.add('flash'); } }, 30);
+    if (blockId) setTimeout(() => { const el = (inDay && document.querySelector(`.blk[data-id="${blockId}"][data-day="${inDay}"]`)) || document.querySelector(`.blk[data-id="${blockId}"]`); if (el) { el.scrollIntoView({ block: 'center' }); setActive(blockId, el); el.classList.add('flash'); } }, 30);
     else $('main').scrollTop = 0;
   }
   function addDay() {
@@ -3870,11 +3871,23 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
   let twinSig = '';
   setInterval(() => { try { const m = $('main'); if (!m || !m.querySelector('.blk.band')) return; const g = m.scrollHeight + '|' + m.clientWidth + '|' + [...m.querySelectorAll('.blk.band')].map((e) => e.offsetTop + ':' + e.offsetHeight).join(','); if (g !== twinSig) { twinSig = g; drawTwins(); } } catch (_) {} }, 400);
 
-  function setActive(id) {
-    if (active === id) return;
-    active = id;
+  function setActive(id, el) {
+    el = el || document.querySelector(`.blk[data-id="${id}"]`); const day = (el && el.dataset.day) || '';
+    if (active === id && activeDay === day) return;
+    active = id; activeDay = day;
     document.querySelectorAll('.blk.act').forEach((e) => e.classList.remove('act'));
-    const el = document.querySelector(`.blk[data-id="${id}"]`); if (el) el.classList.add('act');
+    if (el) el.classList.add('act');
+    sideMark();
+  }
+  // označená scéna je zvýraznená aj v bočnom paneli; keď ju tam nevidno, panel sa k nej posunie
+  let sideSeen = '';
+  function sideMark() {
+    const s = $('side'); let it = null;
+    for (const x of s.querySelectorAll('.so[data-b]')) { const on = !it && !!active && x.dataset.b === active && (!activeDay || x.dataset.grp === activeDay); x.classList.toggle('on', on); if (on) it = x; }
+    const key = active + '|' + activeDay; if (!it || sideSeen === key || !s.clientHeight) return;      // posúva sa iba pri zmene výberu – nie pri každom prekreslení
+    sideSeen = key;
+    const R = s.getBoundingClientRect(), q = it.getBoundingClientRect();
+    if (q.top < R.top + 50 || q.bottom > R.bottom - 50) s.scrollTo({ top: s.scrollTop + q.top - R.top - (s.clientHeight - q.height) / 2, behavior: 'smooth' });
   }
 
   // ---------- komentáre z pripomienkovania (oranžové): vyriešené ✓ / nedá sa ✕ s dôvodom / modrá poznámka; zapínajú sa tlačidlom hore ----------
@@ -4034,7 +4047,7 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
     if (!slides.length) { toast('Prezentácia zatiaľ nemá snímky – vytvorte ich v Casting › Prezentácia.'); return; }
     const list = h('div', { class: 'exp' }, slides.map((sl, k) => h('button', { onclick: () => {
       const x = slideToBlock(sl); const b = applySceneDefaults(RD.newBlock('note')); b.title = x.title; b.text = x.text; b.media = x.media;
-      d.blocks.splice(i, 0, b); closeDialog(); commit(b); active = b.id; renderMain(); toast('Vložené z prezentácie: ' + x.title);
+      d.blocks.splice(i, 0, b); closeDialog(); commit(b); active = b.id; activeDay = d.id; renderMain(); sideMark(); toast('Vložené z prezentácie: ' + x.title);
     } }, h('b', {}, `${k + 1}. ${sl.title || RDPres.KINDS[sl.kind] || 'Snímka'}`), h('small', {}, RDPres.KINDS[sl.kind] || ''))));
     dialog('Vložiť do scenára z prezentácie', h('div', {}, h('p', { class: 'note-s' }, 'Vyberte snímku – vloží sa ako poznámka (recenzie, menu, fotky, text, údaje o podniku) na toto miesto v scenári.'), list));
   }
@@ -4098,7 +4111,7 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
       setTimeout(() => toast('Malé okno potiahnite za úchyt na miesto v scenári, kam patrí (aj do iného dňa).'), 400);
     }
     if (type === 'sync') b.items = RD.syncItems(doc, b).map((it) => Object.assign({}, it, { id: RD.rid('s') }));
-    commit(b); active = b.id; renderMain();
+    commit(b); active = b.id; activeDay = d.id; renderMain(); sideMark();
     setTimeout(() => { const el = document.querySelector(`.blk[data-id="${b.id}"]`); if (el) { el.scrollIntoView({ block: 'center' }); const t = el.querySelector('input.title'); if (t && type !== 'merge') { t.focus(); t.select(); } } }, 30);
   }
   function menu(ev, items) {
@@ -4246,8 +4259,8 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
     if (inside && b.crew && (b.type === 'scene' || b.type === 'tmz')) cls.push('crew-' + b.crew);
     if (b.type === 'band') cls.push('c-' + (b.color || 'red'));
     if (b.status === 'cut') cls.push('cut');
-    if (active === b.id) cls.push('act');
-    const el = h('div', { class: cls.join(' '), 'data-id': b.id, onmousedown: () => setActive(b.id) });
+    if (active === b.id && (!activeDay || activeDay === d.id)) cls.push('act');
+    const el = h('div', { class: cls.join(' '), 'data-id': b.id, 'data-day': d.id, onmousedown: () => setActive(b.id, el) });
     el.append(tools(d, b));
     const title = (ph) => h('input', { class: 'title', value: b.title, placeholder: ph, spellcheck: 'true', oninput: (e) => {
       const t = e.target; if (b.type === 'scene' || b.type === 'tmz' || b.type === 'band' || b.type === 'slate') { const c = t.selectionStart; t.value = t.value.toLocaleUpperCase('sk'); t.setSelectionRange(c, c); }
@@ -4458,7 +4471,7 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
     if (!d.blocks.some((x, i) => i > at && x.type === 'merge' && i <= splitRange(d, split)[1])) {
       const [, e2] = splitRange(d, split); if (!d.blocks[e2] || d.blocks[e2].type !== 'merge') d.blocks.splice(e2, 0, RD.newBlock('merge'));
     }
-    commit(nb); active = nb.id; renderMain();
+    commit(nb); active = nb.id; activeDay = d.id; renderMain(); sideMark();
     setTimeout(() => { const el = document.querySelector(`.blk[data-id="${nb.id}"]`); if (el) { el.scrollIntoView({ block: 'center' }); const t = el.querySelector('input.title'); if (t) t.focus(); } }, 30);
   }
 
