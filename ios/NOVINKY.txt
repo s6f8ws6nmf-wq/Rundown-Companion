@@ -1,3 +1,8 @@
+Verzia 1.8.5 (build 260)
+• Komentáre k scenáru a dispozíciám (v editore cez ceruzku): vyriešené, nedá sa vyriešiť, poznámka, meno
+• Zvýraznenie textu, ktorého sa komentár týka
+• Deň, názov a prepínač komentárov ostávajú pri rolovaní hore
+
 Verzia 1.8.4 (build 259)
 • Koncept: text pošlete do WhatsApp skupiny (papierové lietadielko → Poslať → WhatsApp)
 • Scenár iba s konceptom má štítok KONCEPT
