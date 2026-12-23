@@ -866,10 +866,13 @@ let waWin = null, waBusy = false;
 const WA_URL = process.env.RDC_WA_URL || 'https://web.whatsapp.com/';
 // WhatsApp pustí iba známy prehliadač: v popise smie byť len Chrome (jadro appky), nie „RundownCompanion/…“ ani „Electron/…“.
 // Čistí sa hneď pri štarte (`app.userAgentFallback`) – service worker stránky popis nastavený oknu ani session neberie. Uložené časti stránky (nie prihlásenie) sa pri chybe zmažú.
-const waSes = () => session.fromPartition('persist:whatsapp');
+// Na Macu presne ten istý popis ako v appke WhatsApp Big Sur (rovnaký Electron, rovnaké prihlásenie QR kódom).
+const WA_UA = process.platform === 'darwin' ? `Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${process.versions.chrome} Safari/537.36` : app.userAgentFallback;
+const waSes = () => { const s = session.fromPartition('persist:whatsapp'); if (s.getUserAgent() !== WA_UA) s.setUserAgent(WA_UA); return s; };
 const waFresh = async () => { const s = waSes(); await s.clearStorageData({ storages: ['serviceworkers', 'cachestorage'] }); await s.clearCache(); };
 function waWindow() {
   if (waWin && !waWin.isDestroyed()) { waWin.show(); return waWin; }
+  waSes();
   waWin = new BrowserWindow({ width: 1100, height: 820, title: 'WhatsApp', autoHideMenuBar: true,
     webPreferences: { partition: 'persist:whatsapp', contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false } });
   const wc = waWin.webContents;
@@ -886,7 +889,16 @@ function waWindow() {
   wc.setWindowOpenHandler(({ url }) => { if (/^https?:/i.test(url)) shell.openExternal(url); return { action: 'deny' }; });
   wc.on('will-navigate', (ev, url) => { if (!inside(url)) { ev.preventDefault(); if (/^https?:/i.test(url)) shell.openExternal(url); } });
   waWin.on('closed', () => { waWin = null; });
-  const w0 = waWin, go = () => { if (!w0.isDestroyed()) w0.loadURL(WA_URL).catch(() => {}); };
+  const w0 = waWin, go = () => { clearTimeout(again); if (!w0.isDestroyed()) w0.loadURL(WA_URL, { userAgent: WA_UA }).catch(() => {}); };
+  let again = null, crashes = 0;
+  // výpadok siete → oznam a nový pokus; pád stránky → načítať znova
+  wc.on('did-fail-load', (ev, code, desc, url, isMain) => {
+    if (!isMain || code === -3 || /^data:/.test(url)) return;
+    log.warn('wa', `stránka sa nenačítala: ${code} ${desc}`);
+    wc.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent('<!doctype html><meta charset=utf-8><body style="font:15px -apple-system,Segoe UI,sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;background:#f0f2f5;color:#444"><div style="text-align:center"><h2>WhatsApp sa nepodarilo načítať</h2><p>Skontrolujte internet. O 5 sekúnd to skúsim znova…</p></div>')).catch(() => {});
+    clearTimeout(again); again = setTimeout(go, 5000);
+  });
+  wc.on('render-process-gone', (ev, d) => { log.warn('wa', 'pád stránky: ' + d.reason); if (d.reason !== 'clean-exit' && crashes++ < 3) { clearTimeout(again); again = setTimeout(go, 1000); } });
   if (prefs.waUa === 1) go(); else { prefs.waUa = 1; savePrefs(); waFresh().catch(() => {}).then(go); }      // raz po oprave popisu prehliadača
   return waWin;
 }

@@ -1,7 +1,8 @@
 # Zmeny (Mac a Windows)
 
 ## 1.7.9
-- Oprava: okno WhatsAppu hlásilo „WhatsApp funguje v prehliadači Google Chrome 100 a novších verziách“ a nedalo sa prihlásiť.
+- Oprava: okno WhatsAppu hlásilo „WhatsApp funguje v prehliadači Google Chrome 100 a novších verziách“ a nedalo sa prihlásiť. Okno sa teraz hlási rovnako ako appka WhatsApp Big Sur.
+- Okno WhatsAppu sa po výpadku internetu alebo páde stránky načíta samo znova; otváranie skupiny podľa názvu je spoľahlivejšie.
 
 ## 1.7.8
 - Export s prekladom: názov súboru sa končí skratkou jazyka (…_EN, _CZ, _PL); opravené skratky pre poľštinu, portugalčinu, holandčinu, turečtinu a bulharčinu. Priebeh prekladu je vidieť.

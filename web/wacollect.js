@@ -72,7 +72,15 @@
     for (var i = 0; i < all.length; i++) { var m = !all[i].firstElementChild && /^\+(\d{1,3})$/.exec((all[i].textContent || '').trim()); if (m && shots(row).length) return +m[1]; }
     return 0;
   }
-  function click(n) { ['mousedown', 'mouseup', 'click'].forEach(function (e) { n.dispatchEvent(new MouseEvent(e, { bubbles: true })); }); }
+  // celé kliknutie ako od myši (aj pointer udalosti a poloha) – samotné „click“ WhatsApp na riadku chatu niekedy ignoruje
+  function click(n) {
+    var r = n.getBoundingClientRect(), o = { bubbles: true, cancelable: true, view: window, button: 0, clientX: r.left + Math.min(r.width / 2, 40), clientY: r.top + r.height / 2 };
+    [['pointerdown', 1], ['mousedown', 1], ['pointerup', 0], ['mouseup', 0], ['click', 0]].forEach(function (e) {
+      var p = e[0].indexOf('pointer') === 0, a = { buttons: e[1] }; for (var k in o) a[k] = o[k];
+      if (p) { a.pointerId = 1; a.pointerType = 'mouse'; a.isPrimary = true; }
+      try { n.dispatchEvent(p ? new PointerEvent(e[0], a) : new MouseEvent(e[0], a)); } catch (x) {}
+    });
+  }
   function rows(main) {
     var r = main.querySelectorAll('div[data-id]');
     return r.length ? r : main.querySelectorAll('[data-pre-plain-text]');
@@ -128,13 +136,22 @@
   }
   // názvy sa porovnávajú bez rozdielov, ktoré človek nevidí (veľkosť písmen, medzery, neviditeľné znaky, podoba emoji)
   function key(s) { return String(s || '').normalize('NFC').replace(/[\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufe0e\ufe0f\ufeff]/g, '').replace(/\s+/g, ' ').trim().toLowerCase(); }
-  function headName() { var h = document.querySelector('#main header span[dir="auto"]'); return h ? txt(h).trim() : ''; }
+  // v hlavičke býva aj pomocný text („kliknite sem pre info o skupine“) – to nie je názov chatu
+  var HINT = /^(info o skupine|info o kontakte|údaje o profile|údaje o skupine|group info|contact info|profile details|click here for|kliknite|info o firme|business info)/i;
+  function headName() {
+    var h = document.querySelector('#main header'); if (!h) return '';
+    var a = h.querySelectorAll('span[dir="auto"]'), i, s;
+    for (i = 0; i < a.length; i++) { s = txt(a[i]).trim(); if (s && !HINT.test(s)) return s; }
+    a = h.querySelectorAll('[title]');
+    for (i = 0; i < a.length; i++) { s = (a[i].getAttribute('title') || '').trim(); if (s && !HINT.test(s)) return s; }
+    return '';
+  }
   // riadky zoznamu konverzácií vľavo; WhatsApp ich vykreslí iba toľko, koľko sa zmestí na obrazovku
   function paneRows() {
     var side = document.querySelector('#pane-side'); if (!side) return [];
     var r = Array.prototype.slice.call(side.querySelectorAll('[role="listitem"], [role="row"]'));
     r = r.filter(function (e) { return !r.some(function (o) { return o !== e && o.contains(e); }); });
-    var list = r.map(function (e) { return { row: e, el: e.querySelector('span[title][dir="auto"]') || e.querySelector('span[title]') }; }).filter(function (x) { return x.el; });
+    var list = r.map(function (e) { return { row: e, el: e.querySelector('span[title][dir="auto"]') || e.querySelector('span[title]') || e.querySelector('[title]') }; }).filter(function (x) { return x.el; });
     if (!list.length) list = Array.prototype.map.call(side.querySelectorAll('span[title]'), function (e) { return { row: e, el: e }; });
     return list.map(function (x) { x.name = x.el.getAttribute('title').replace(/\s+/g, ' ').trim(); return x; }).filter(function (x) { return x.name; })
       .sort(function (a, b) { return a.row.getBoundingClientRect().top - b.row.getBoundingClientRect().top; });
