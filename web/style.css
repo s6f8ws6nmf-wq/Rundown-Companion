@@ -1643,3 +1643,10 @@ body.rdone input,body.rdone textarea,body.rdone select,body.rdone [contenteditab
 .cm-line{flex:1;height:2px;border-radius:2px;background:currentColor;opacity:.75}
 .cm-min.ok{color:#16A34A}.cm-min.no{color:var(--red)}
 .cm-fold{width:18px;color:inherit!important;opacity:.7}
+/* komentáre nesmú rozťahovať scenár: „+ Komentár“ stojí vedľa zbalenej čiary a celé sa to vojde do medzery medzi blokmi */
+.cms{flex-direction:row;flex-wrap:wrap;align-items:center;gap:2px 10px;margin:-9px 0 -11px 14px}
+.cms>.cm{flex:0 0 100%}
+.cms>.cm-min{flex:1 1 calc(100% - 110px);width:auto}
+.cms>.cm-add{margin-left:auto;height:16px}
+.page>.cms.cm-day{margin:0 0 0 14px}
+.dtab tr.cmtr .cms{margin:0}
