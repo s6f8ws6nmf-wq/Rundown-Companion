@@ -6,6 +6,7 @@
 
   // ---------- icons (monochrome SVG, no emoji) ----------
   const P = {
+    chat: 'M4 5h16v11H10l-6 4z',
     side: 'M3 5h18M3 12h18M3 19h18', share: 'M18 8a3 3 0 100-6 3 3 0 000 6zM6 15a3 3 0 100-6 3 3 0 000 6zM18 22a3 3 0 100-6 3 3 0 000 6zM8.6 13.5l6.8 4M15.4 6.5l-6.8 4', star: 'M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z', check: 'M4 12l5 5L20 6', spark: 'M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6',
     export: 'M12 3v12M7 8l5-5 5 5M5 15v4h14v-4', gear: 'M3 6h10M17 6h4M3 12h4M11 12h10M3 18h12M19 18h2M15 4a2 2 0 110 4 2 2 0 010-4zM9 10a2 2 0 110 4 2 2 0 010-4zM17 16a2 2 0 110 4 2 2 0 010-4z',
     list: 'M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01', link: 'M10 14a4 4 0 005.6 0l3-3a4 4 0 00-5.6-5.6l-1 1M14 10a4 4 0 00-5.6 0l-3 3a4 4 0 005.6 5.6l1-1',
@@ -3704,6 +3705,7 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
     else if (view === 'all') { if (!doc.days.length) { view = 'head'; m.append(viewHead()); } else for (const d of doc.days) m.append(viewDay(d)); }
     else { const d = curDay(); if (!d) { view = 'head'; m.append(viewHead()); } else m.append(viewDay(d)); }
     icons(m);
+    cmBadge();
     drawTwins(); setTimeout(drawTwins, 250);
   }
   // zátvorka vľavo spája hlavné okno PREDTÁČANIA / DOTÁČANIA s jeho malým oknom (ak sú obe na obrazovke)
@@ -3732,6 +3734,52 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
     const el = document.querySelector(`.blk[data-id="${id}"]`); if (el) el.classList.add('act');
   }
 
+  // ---------- komentáre z pripomienkovania (oranžové): vyriešené ✓ / nedá sa ✕ s dôvodom / modrá poznámka; zapínajú sa tlačidlom hore ----------
+  let cmOn = localStorage.getItem('rd.cm') === '1';
+  const cmList = (at) => (doc.comments || []).filter((c) => c.at === at && !c.del).sort((x, y) => x.created - y.created);
+  function cmBadge() {
+    const b = $('btnCm'); if (!b) return;
+    const live = new Set((doc && doc.days || []).flatMap((d) => [d.id].concat(d.blocks.map((x) => x.id))));
+    const n = (doc && doc.comments || []).filter((c) => !c.del && !c.state && (c.at.startsWith('d:') || live.has(c.at))).length;      // komentáre zmazaných scén sa nerátajú
+    b.classList.toggle('on', cmOn); $('cmN').textContent = n || ''; $('cmN').hidden = !n;
+    b.title = (cmOn ? 'Skryť komentáre' : 'Zobraziť komentáre') + (n ? ` – nevyriešené: ${n}` : '');
+  }
+  function commentsBox(at, label) {
+    if (!cmOn) return null;
+    const box = h('div', { class: 'cms' });
+    const grow = (t) => { t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; };
+    const save = (c) => { commit(c, { side: false }); cmBadge(); };
+    const area = (c, key, cls, ph) => {
+      const t = h('textarea', { class: cls, rows: '1', placeholder: ph, spellcheck: 'true', oninput: () => { c[key] = t.value; save(c); grow(t); } });
+      t.value = c[key] || ''; setTimeout(() => grow(t), 0);
+      return t;
+    };
+    const draw = (focus) => {
+      box.innerHTML = '';
+      for (const c of cmList(at)) {
+        const set = (st) => { c.state = c.state === st ? '' : st; save(c); draw(st === 'no' && c.state ? '.cm-why' : ''); };
+        box.append(h('div', { class: 'cm' + (c.state ? ' ' + c.state : ''), 'data-cm': c.id },
+          h('div', { class: 'cm-h' },
+            h('span', { class: 'cm-who' }, [c.state === 'ok' ? 'Vyriešené' : c.state === 'no' ? 'Nedá sa vyriešiť' : 'Komentár', c.by, c.created ? new Date(c.created).toLocaleString('sk-SK', { dateStyle: 'short', timeStyle: 'short' }) : ''].filter(Boolean).join(' · ')),
+            h('button', { class: 'cm-b cm-ok', title: 'Vyriešené', onclick: () => set('ok') }, ico('check')),
+            h('button', { class: 'cm-b cm-no', title: 'Nedá sa vyriešiť', onclick: () => set('no') }, ico('x')),
+            h('button', { class: 'cm-b cm-nt', title: 'Poznámka – čo sa dá a čo nie', onclick: () => { if (c.note == null) { c.note = ''; save(c); } draw('.cm-note'); } }, ico('edit')),
+            h('button', { class: 'cm-b', title: 'Zmazať komentár', onclick: () => { snapshot(); c.del = true; save(c); draw(); toast('Komentár je zmazaný.', { label: 'Vrátiť', fn: undo }); } }, ico('trash'))),
+          area(c, 'text', 'cm-text', 'Napíšte komentár…'),
+          c.state === 'no' ? area(c, 'why', 'cm-why', 'Prečo sa to nedá…') : null,
+          c.note != null ? area(c, 'note', 'cm-note', 'Poznámka – čo sa dá a čo nie…') : null));
+      }
+      box.append(h('button', { class: 'cm-add', onclick: () => {
+        const c = { id: RD.rid('c'), at, by: AUTHOR, created: Date.now(), text: '', state: '', why: '', note: null, m: Date.now(), del: false };
+        (doc.comments = doc.comments || []).push(c); save(c); draw(`[data-cm="${c.id}"] .cm-text`);
+      } }, label || '+ Komentár'));
+      icons(box);
+      if (focus) setTimeout(() => { const t = box.querySelector(focus); if (t) t.focus(); }, 0);
+    };
+    draw();
+    return box;
+  }
+
   function viewDay(d) {
     const page = h('div', { class: 'page' + (d.unassigned ? ' unas' : '') });
     const head = h('div', { class: 'dayhead' },
@@ -3749,11 +3797,13 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
     d.blocks.forEach((b, i) => {
       box.append(insLine(d, i));
       box.append(blockEl(d, b, map.get(b.id)));
+      if (b.type !== 'merge') { const cm = commentsBox(b.id); if (cm) box.append(cm); }
     });
     if (!d.blocks.length) box.append(h('div', { class: 'empty' }, 'Deň je prázdny – pridajte prvú scénu.'));
     page.append(box);
     // at the end of the day: the same menu as the floating „+“ between blocks, always visible
     page.append(insLine(d, d.blocks.length, true));
+    const cmd = commentsBox(d.id, '+ Komentár k celému bloku/dňu'); if (cmd) { cmd.classList.add('cm-day'); page.append(cmd); }
     return page;
   }
   // floating „+“ between blocks: hover (or tap on iPad) shows Scéna / Playout / Pás / Poznámka / ďalšie
@@ -5567,6 +5617,7 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
       body.append(insRow(''));
       const timeIn = (k, val, ph, set) => h('input', { 'data-k': k, class: 'tm', value: val || '', placeholder: ph || 'hh:mm', title: 'Zmeniť čas', onchange: (e) => { const v = e.target.value.trim(); set(v ? normTime(v) || v : ''); dcommit(); dispoRedraw(); } });
       for (const r of d.rows) {
+        const cmr = () => { const cm = commentsBox('d:' + r.id); if (cm) body.append(h('tr', { class: 'cmtr' }, h('td', { colspan: '4' }, cm))); };
         if (r.kind === 'scene') {
           const b = r.block;
           body.append(h('tr', { class: 'scene' + (r.hidden ? ' hid' : '') + (r.crew ? ' crew' + r.crew : '') },
@@ -5574,6 +5625,7 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
             h('td', {}, h('div', { class: 'tx' }, r.text), r.sub ? h('div', { class: 'sub' }, r.sub) : null),
             h('td', {}, h('input', { 'data-k': di + 'bw' + b.id, value: r.who || '', placeholder: '', oninput: (e) => { x.who[b.id] = e.target.value; dcommit(); } })),
             h('td', { class: 'act' }, h('button', { class: 'ib', title: r.hidden ? 'Zobraziť v dispozíciách' : 'Nezobrazovať v dispozíciách', onclick: () => { const i = x.hide.indexOf(b.id); if (i < 0) x.hide.push(b.id); else x.hide.splice(i, 1); dcommit(); dispoRedraw(); } }, ico(r.hidden ? 'eyeoff' : 'eye')))));
+          cmr();
           body.append(insRow(b.id));
         } else if (r.kind === 'own') {
           const o = r.row, i = x.rows.indexOf(o);
@@ -5585,6 +5637,7 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
               h('button', { class: 'ib' + (o.shade ? ' on' : ''), title: 'Sivý riadok (napr. obed)', onclick: () => { o.shade = !o.shade; dcommit(); dispoRedraw(); } }, ico('fill')),
               d.sd ? h('button', { class: 'ib', title: 'Dať aj do scenára (riadok sa stane scénou v scenári)', onclick: () => toScenario(o.after, o) }, ico('film')) : null,
               h('button', { class: 'ib', title: 'Odstrániť riadok', onclick: () => { x.rows.splice(i, 1); dcommit(); dispoRedraw(); } }, ico('x')))));
+          cmr();
           body.append(insRow(o.after, o));
         } else {
           // ZRAZ / Príchod / Koniec výroby: the time can be changed right here (ručne); empty = automatically again
@@ -5640,6 +5693,7 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
       lod.append(h('button', { class: 'addsm', onclick: () => { x.lodging.push({ who: '', name: '', addr: '' }); dcommit(); dispoRedraw(); } }, ico('plus', 'Ubytovanie na noc')));
       card.append(h('div', { class: 'dsec' }, D.hotels.length ? 'Iné ubytovanie (mimo zoznamu)' : 'Ubytovanie'), lod);
       if (x.lodging.length) card.append(h('p', { class: 'note-s' }, 'Ďalší deň sa automaticky vyráža z prvého ubytovania.'));
+      { const cm = commentsBox('d:' + x.id, '+ Komentár k celému dňu'); if (cm) card.append(cm); }
       page.append(card);
     });
     // výpisy: postavy, PP, rekvizity – kedy (deň, čas, scéna) ich treba; PP a rekvizity sa píšu do poznámky pod scénou
@@ -6798,6 +6852,7 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
   function blankLike() { const p = RD.newProject(); p.days = []; p.lists = JSON.parse(JSON.stringify(doc.lists)); p.show = doc.show; return p; }
   // put an imported project into the open scenario
   function mergeImported(imp, mode) {
+    RD.mergeComments(doc, imp);      // komentáre od recenzenta z poslaného súboru
     const f = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
     const has = (h) => !!RD.htmlToText(h || '').trim();
     const mkey = (m) => (m && (m.url || m.thumb)) || '';
@@ -8903,7 +8958,9 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
   let dispoListsMode = 'with', logFilter = 'all';
   function openExport(start) {
     const logs = h('input', { type: 'checkbox', checked: hasLogs() });
-    const opt = (o) => Object.assign({ logs: logs.checked }, o || {});
+    const cmx = h('input', { type: 'checkbox' }), hasCm = (doc.comments || []).some((c) => !c.del);
+    const cmChk = () => (hasCm ? h('label', { class: 'chk', style: 'display:flex;gap:8px;margin-top:8px' }, cmx, 'Pridať komentáre (PDF a Word)') : null);
+    const opt = (o) => Object.assign({ logs: logs.checked, comments: cmx.checked }, o || {});
     const big = (title, sub, fn) => h('button', { onclick: fn }, h('b', {}, title), h('small', {}, sub));
     const back = () => h('button', { class: 'lnk', style: 'margin-top:12px', onclick: step1 }, '‹ Späť – vybrať, čo exportujem');
     const done = (fn) => () => { closeDialog(); fn(); };
@@ -8936,7 +8993,9 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
           expBig('scen', done(() => { const q = o(); return expAll('scen', { pdf: () => exportPdf(q), docx: () => exportDocx(q), rundown: () => exportCopy('rundown'), txt: () => exportCopy('txt', q) }); })),
           big('PDF', 'Na čítanie a zdieľanie – odkazy ostanú klikateľné', done(() => exportPdf(o()))),
           big('Word (.docx) / Pages', 'Otvoríte v Pages alebo Worde a upravíte', done(() => exportDocx(o())))),
-          h('label', { class: 'chk', style: 'display:flex;gap:8px;margin-top:12px' }, logs, 'Pridať logy a poznámky z výroby (z TC Loggera)'), langPick());
+          h('label', { class: 'chk', style: 'display:flex;gap:8px;margin-top:12px' }, logs, 'Pridať logy a poznámky z výroby (z TC Loggera)'));
+        { const c = cmChk(); if (c) body.append(c); }
+        body.append(langPick());
       } else if (what === 'log') {
         const fl = h('div', { class: 'seg' });
         const drawFl = () => { fl.innerHTML = ''; for (const [v, n] of [['all', 'Všetko'], ['slates', 'Iba klapky'], ['logs', 'Bez klapiek']]) fl.append(h('button', { class: logFilter === v ? 'on' : '', onclick: () => { logFilter = v; drawFl(); } }, n)); };
@@ -8961,14 +9020,16 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
         const lm = h('div', { class: 'seg' });
         const drawLm = () => { lm.innerHTML = ''; for (const [v, n] of [['with', 'S výpismi'], ['without', 'Bez výpisov'], ['only', 'Iba výpisy']]) lm.append(h('button', { class: dispoListsMode === v ? 'on' : '', onclick: () => { dispoListsMode = v; drawLm(); } }, n)); };
         drawLm();
-        const lo = () => ({ lists: dispoListsMode });
+        const lo = () => ({ lists: dispoListsMode, comments: cmx.checked });
         body.append(h('div', { class: 'share-mode', style: 'margin:0 0 12px' }, h('div', { class: 'note-s', style: 'margin-bottom:6px' }, 'Výpisy postáv, PP a rekvizít'), lm),
           h('div', { class: 'exp' },
           expBig('dispo', done(() => { const q = lo(); return expAll('dispo', { pdf: () => exportDispoPdf(q), xlsx: () => exportDispoXlsx(q) }); })),
           big('PDF', 'Dispozície na rozoslanie štábu', done(() => exportDispoPdf(lo()))),
           big('Excel (.xlsx)', 'Tabuľka na ďalšie úpravy', done(() => exportDispoXlsx(lo()))),
           big('Poslať štábu e-mailom', 'Všetkým v štábe, ktorí majú v dispozíciách e-mail – PDF v prílohe (skrytá kópia)', done(() => mailCrew(lo()))),
-          big('Online odkaz', 'Stále aktuálne PDF cez cloud', done(() => { go('dispo'); setTimeout(openOnline, 50); }))), langPick());
+          big('Online odkaz', 'Stále aktuálne PDF cez cloud', done(() => { go('dispo'); setTimeout(openOnline, 50); }))));
+        { const c = cmChk(); if (c) body.append(c); }
+        body.append(langPick());
       } else {
         // kópia súboru: .rundown / .txt – bez Konceptu (sú to iba poznámky autora); voliteľne preložená AI
         body.append(h('div', { class: 'exp' },
@@ -9893,6 +9954,7 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
   $('docTitle').addEventListener('click', (e) => { e.stopPropagation(); editInline($('docTitle'), 'title'); });
   document.querySelector('#top .ttl').addEventListener('click', () => go('head'));
   $('btnCheck').addEventListener('click', openCheck);
+  $('btnCm').addEventListener('click', () => { cmOn = !cmOn; try { localStorage.setItem('rd.cm', cmOn ? '1' : '0'); } catch (_) {} renderMain(); toast(cmOn ? 'Komentáre sú zobrazené.' : 'Komentáre sú skryté.'); });
   $('btnFind').addEventListener('click', () => openFind());
   // kalendár: Delete / Backspace zmaže označené dni (alebo deň, nad ktorým je myš); nie počas písania a nie v dialógu
   document.addEventListener('keydown', (e) => {

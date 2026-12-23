@@ -344,13 +344,18 @@
     return pre + `<tr class="blk${b.type === 'tmz' ? ' tmz' : b.type === 'band' ? ' bandx' : b.type === 'note' ? ' notex' : ''}${b.status === 'cut' ? ' cut' : ''}${opts.logs ? ' w3' : ''}${long(b, photos, opts) ? ' brk' : ''}"><td class="L"${std ? '' : crewBg ? ` style="background:${crewBg}"` : b.type === 'band' && RD.BAND_KINDS[b.color] ? ` style="background:${rgb(RD.tint(RD.bandColor(b), 0.9))}"` : ''}>${L}</td><td class="R">${R}</td>${opts.logs ? `<td class="G">${G}</td>` : ''}</tr>`;
   }
 
+  // komentáre z pripomienkovania – iba keď sú v exporte zapnuté
+  function cmRow(p, at, n) {
+    const L = RD.commentsOf(p, at).flatMap(RD.commentLines);
+    return L.length ? `<tr><td colspan="${n}" style="border-left:3pt solid #F08C00;background:#FFF6E8;padding:4pt 7pt;font-size:8.5pt">${L.map((l) => `<div style="color:#${l.color};white-space:pre-wrap">${esc(l.t)}</div>`).join('')}</td></tr>` : '';
+  }
   function day(d, opts) {
     const N = opts.logs ? 3 : 2;
     const map = RD.crewMap(d), wxs = weatherOf(opts.p, d);
     let h = `<div class="day"><table${opts.logs ? ' class="t3"><colgroup><col style="width:43%"><col style="width:25%"><col style="width:32%"></colgroup' : ''}><tr class="dh${wxs.length ? ' wx' : ''}"><td colspan="${N}">${wxs.length ? `<div class="wxd">${root.RDWeather.badge(wxs, T, 17)}</div>` : ''}<div class="l"><a class="rdm" href="https://rd.day/?l=${encodeURIComponent(d.label + (d.title ? ' ' + d.title : ''))}">&#8203;</a>${esc(d.label)}${d.title ? ' – ' + esc(d.title) : ''}</div>${d.date ? `<div class="d">${esc(dateL(d.date))}</div>` : ''}</td></tr>`;
     if (opts.logs) h += `<tr class="colh"><td>${esc(T('SCÉNA'))}</td><td>${esc(T('PRODUKCIA'))}</td><td>${esc(T('LOG Z VÝROBY'))}</td></tr>`;
-    for (const b of d.blocks) h += block(b, map.get(b.id), opts);
-    return h + '</table></div>';
+    for (const b of d.blocks) h += block(b, map.get(b.id), opts) + (opts.comments ? cmRow(opts.p, b.id, N) : '');
+    return h + (opts.comments ? cmRow(opts.p, d.id, N) : '') + '</table></div>';
   }
 
   // výpisy na konci každého scenára, po dňoch: technika (kamery, zvuk), postavy so scénami pod sebou, PP, rekvizity, poznámky

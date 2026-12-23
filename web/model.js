@@ -289,6 +289,8 @@
     }
     if (x.logger) p.logger = x.logger;
     // deleted days / blocks (so that merging with an older copy does not bring them back)
+    // komentáre z pripomienkovania: patria k bloku, dňu alebo riadku dispozícií (`at`); zmazané ostávajú ako značka del, aby sa nevrátili
+    p.comments = arr(x.comments).filter((c) => c && typeof c === 'object' && c.id && c.at).slice(-3000).map((c) => ({ id: S(c.id, 64), at: S(c.at, 80), by: S(c.by, 60), created: Number(c.created) || 0, text: S(c.text, 4000), state: c.state === 'ok' || c.state === 'no' ? c.state : '', why: S(c.why, 2000), note: c.note == null ? null : S(c.note, 2000), m: Number(c.m) || 0, del: !!c.del }));
     p.gone = {}; if (x.gone && typeof x.gone === 'object') for (const [k, v] of Object.entries(x.gone).slice(-3000)) if (Number(v)) p.gone[S(k, 64)] = Number(v);
     return p;
   }
@@ -448,10 +450,20 @@
     if (other.dispo && (!out.dispo || (other.dispo.m || 0) > (out.dispo.m || 0))) out.dispo = JSON.parse(JSON.stringify(other.dispo));
     out.days = out.days.filter((d) => !gone[d.id]); for (const d of out.days) d.blocks = d.blocks.filter((b) => !gone[b.id]);
     mergeNotes(out, other);
+    mergeComments(out, other);
     if (other.teams && (!out.teams || (other.teams.m || 0) > (out.teams.m || 0))) out.teams = JSON.parse(JSON.stringify(other.teams));
     out.m = Math.max(mine.m || 0, theirs.m || 0);
     return out;
   }
+  // komentáre: zjednotenie podľa id, pri rovnakom vyhráva novší
+  function mergeComments(out, other) {
+    const have = new Map((out.comments || []).map((c) => [c.id, c]));
+    for (const c of other.comments || []) { const o = have.get(c.id); if (!o) (out.comments = out.comments || []).push(Object.assign({}, c)); else if ((c.m || 0) > (o.m || 0)) Object.assign(o, c); }
+  }
+  // komentáre k bloku/dňu (`at`) a ich riadky do exportov (iba keď si ich používateľ vyžiada)
+  const commentsOf = (p, at) => (p.comments || []).filter((c) => c.at === at && !c.del && (c.text || c.note || c.why)).sort((x, y) => x.created - y.created);
+  const commentLines = (c) => [{ k: c.state, t: `${c.state === 'ok' ? 'VYRIEŠENÉ' : c.state === 'no' ? 'NEDÁ SA' : 'KOMENTÁR'}${c.by ? ' (' + c.by + ')' : ''}: ${c.text}`, color: c.state === 'ok' ? '16A34A' : c.state === 'no' ? 'DC2626' : 'B45F06' }]
+    .concat(c.state === 'no' && c.why ? [{ t: 'Prečo: ' + c.why, color: 'DC2626' }] : [], c.note ? [{ t: 'Poznámka: ' + c.note, color: '2563EB' }] : []);
   // poznámky vo výpisoch p.lnotes {kľúč: {t, m}}; kľúč = deň, alebo deň|druh|položka; novšia vyhráva
   function mergeNotes(out, other) {
     let ch = false;
@@ -920,6 +932,6 @@
     return `${SK_DAYS[d.getDay()]} ${Number(m[3])}. ${Number(m[2])}. ${m[1]}`;
   }
 
-  return { epCode, newCrew, peopleNames, FORMAT, VERSION, BLOCK_TYPES, CREW_COLORS, DEFAULT_LISTS, rid, esc, newBlock, newDay, newProject, normalize, serialize, merge, linkSync, crewMap, crewLabel,
+  return { epCode, newCrew, peopleNames, FORMAT, VERSION, BLOCK_TYPES, CREW_COLORS, DEFAULT_LISTS, rid, esc, newBlock, newDay, newProject, normalize, serialize, merge, mergeComments, commentsOf, commentLines, linkSync, crewMap, crewLabel,
     techSummary, syncItems, cropOf, cropRect, AUTO_RATIO, themeColor, tint, checks, toText, fromText, cleanHtml, htmlToText, htmlToMd, mdToHtml, fileBase, footerText, fmtDate, headerRows, prodText, BLOCK_COLORS, setBlockColors, blockColor, BAND_KINDS, bandColor, bandLabel, twinOf, twinOk, blockWhere, bandText, mapInfo, durOf, sceneLike, newDispo, normDispo, propsList, sceneLists, dayLists, lnoteKey, usesText, noteItems, AVATAR, photoOf };
 });

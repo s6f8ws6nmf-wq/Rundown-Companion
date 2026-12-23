@@ -364,7 +364,17 @@
   const dcol = (p) => (p && /^#[0-9a-f]{6}$/i.test(p.dispoColor || '') ? p.dispoColor : RD.themeColor ? RD.themeColor(p) : '#3B4D6B');
   const themed = (p, out) => { const c = dcol(p); return !c || c.toUpperCase() === '#3B4D6B' ? out : out.replace(/#3B4D6B/gi, c).replace(/#C9D3E3/gi, RD.tint(c, 0.72)); };
   // o.lists: 'with' (default) = program + výpisy, 'without' = bez výpisov, 'only' = iba výpisy
-  function html(p, o) { curTL = (p && p.tl) || {}; try { return papered(html0(p, o)); } finally { curTL = {}; } }
+  function html(p, o) { curTL = (p && p.tl) || {}; try { const h = papered(html0(p, o)); return o && o.comments ? h.replace('</body>', () => cmPart(p) + '</body>') : h; } finally { curTL = {}; } }
+  // komentáre z pripomienkovania na konci dispozícií (iba na vyžiadanie)
+  function cmPart(p) {
+    const items = [];
+    for (const d of plan(p)) {
+      const where = [d.x.label, d.date ? RD.fmtDate(d.date) : ''].filter(Boolean).join(' · ');
+      for (const c of RD.commentsOf(p, 'd:' + d.x.id)) items.push([where, c]);
+      for (const r of d.rows) if (r.id) for (const c of RD.commentsOf(p, 'd:' + r.id)) items.push([`${where} · ${[r.time, String(r.text || '').split('\n')[0]].filter(Boolean).join(' ')}`, c]);
+    }
+    return items.length ? `<div style="margin-top:10pt;font-family:Helvetica,Arial,sans-serif;font-size:8.5pt"><b style="color:#B45F06">KOMENTÁRE</b>${items.map(([w, c]) => `<div style="border-left:3pt solid #F08C00;padding:2pt 7pt;margin-top:4pt;break-inside:avoid"><div style="color:#64748b">${esc(w)}</div>${RD.commentLines(c).map((l) => `<div style="color:#${l.color};white-space:pre-wrap">${esc(l.t)}</div>`).join('')}</div>`).join('')}</div>` : '';
+  }
   // úspora papiera (Nastavenia › Export), rovnako ako v print.js; save = doterajší vzhľad
   let paper = 'save'; const setPaper = (v) => { paper = ['max', 'save', 'none'].includes(v) ? v : 'save'; };
   const papered = (t) => (paper === 'save' ? t : t.replace('</style>', () => (paper === 'max' ? '.day.first,.cs{break-before:auto !important;page-break-before:auto !important}.cs+.cs{margin-top:14px}' : '.day{break-before:page;page-break-before:always}') + '</style>')

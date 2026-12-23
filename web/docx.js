@@ -236,7 +236,11 @@
       const dh = para(run(d.label + (d.title ? ' – ' + d.title : ''), { b: true, color: 'FFFFFF', sz: 21 }), { after: 0, keepNext: true }) + (d.date ? para(run(TW(RD.fmtDate(d.date), ...DN), { b: true, color: LIGHT, sz: 18 }), { after: 0 }) : '');
       rows.push(row(wx ? [cell(L, dh, { fill: NAVY }), cell(R, para((wi ? drawing(wi, 300, 300) + run(' ') : '') + run(X.temp(wx, T), { b: true, color: 'FFFFFF', sz: 21 }), { align: 'right', after: 0 }) + para(run(T('predpokladané počasie'), { color: LIGHT, sz: 13 }), { align: 'right', after: 0 }), { fill: NAVY, vAlign: 'center' })] : [cell(W, dh, { span: 2, fill: NAVY })]));
       const map = RD.crewMap(d);
+      const cmRow = (at) => { const l = opts.comments ? RD.commentsOf(p, at).flatMap(RD.commentLines) : []; if (l.length) rows.push(row([cell(W, l.map((q) => para(run(q.t, { sz: 16, color: q.color }), { after: 0 })).join(''), { span: 2, fill: 'FFF6E8' })])); };
+      let prevId = '';
       for (const b of d.blocks) {
+        if (prevId) cmRow(prevId);
+        prevId = b.id;
         const info = map.get(b.id);
         // chips like in the app: ticked cameras / sound, people with a small round photo
         const chipsXml = async (xb) => {
@@ -338,6 +342,8 @@
         }
         rows.push(row([cell(L, left, fill ? { fill } : {}), cell(R, right || para(''), { fill: GREY })], { brk: RD.htmlToText(b.text).length > 900 || photos.length > 4 }));
       }
+      if (prevId) cmRow(prevId);
+      cmRow(d.id);
       body.push(table([L, R], rows));
     }
     // výpisy na konci scenára po dňoch – rovnaké ako v PDF: technika, postavy so scénami pod sebou, PP, rekvizity, poznámky
