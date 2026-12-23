@@ -280,6 +280,7 @@ struct ConceptField: Identifiable {
 private struct Target { var field: String; var block: String? }
 
 struct ConceptView: View {
+    @State private var message: WAMessage?
     let dav: Dav
     let doc: DocInfo
     var chat: WAChat? = nil
@@ -331,6 +332,7 @@ struct ConceptView: View {
             do { sheet = try WhatsApp.open(try r.get()) } catch { status = error.localizedDescription }
         }
         .sheet(item: $sheet) { c in WAPick(chat: c) { picked in Task { await add(picked) } } }
+        .sheet(item: $message) { m in WASend(text: m.text) }
     }
 
     private var list: some View {
@@ -344,6 +346,7 @@ struct ConceptView: View {
                     sheet = WhatsApp.pasted(s)
                 } label: { Label("Vložiť skopírované správy", systemImage: "doc.on.clipboard") }
                 Button { file = true } label: { Label("Otvoriť export chatu", systemImage: "square.and.arrow.down") }
+                Button { message = WAMessage(text: "") } label: { Label("Napísať do skupiny", systemImage: "paperplane") }
                 WAWebRows(doc: doc.docId) { c in Task { await add(c) } }
             }
             ForEach(fields.filter { $0.kind.isEmpty }) { f in
@@ -397,6 +400,7 @@ struct ConceptView: View {
                 if let d = b.date { Text(d.formatted(date: .numeric, time: .shortened)).font(.caption).foregroundColor(.secondary) }
             }
             Spacer(minLength: 0)
+            if !b.text.isEmpty { Button { message = WAMessage(text: b.text) } label: { Image(systemName: "paperplane") }.accessibilityLabel("Poslať tento text do WhatsAppu") }
             Button { target = Target(field: field, block: b.id); library = true } label: { Image(systemName: "photo.badge.plus") }.accessibilityLabel("Pridať fotku k tomuto textu")
             Button(role: .destructive) { change(field) { $0.blocks.removeAll { $0.id == b.id } } } label: { Image(systemName: "minus.circle") }.accessibilityLabel("Odstrániť blok")
         }
@@ -651,5 +655,32 @@ extension UIImage {
         let s = CGSize(width: (size.width * scale * k).rounded(), height: (size.height * scale * k).rounded())
         let f = UIGraphicsImageRendererFormat(); f.scale = 1; f.opaque = true
         return UIGraphicsImageRenderer(size: s, format: f).image { _ in draw(in: CGRect(origin: .zero, size: s)) }
+    }
+}
+
+struct WAMessage: Identifiable {
+    let id = UUID()
+    let text: String
+}
+
+/// Text späť do skupiny: systémové zdieľanie → WhatsApp → výber skupiny → Odoslať (appka sama nič neposiela).
+struct WASend: View {
+    @State var text: String
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section(footer: Text("Ťuknite na Poslať, vyberte WhatsApp a potom skupinu.")) {
+                    TextEditor(text: $text).frame(minHeight: 200)
+                }
+                Section {
+                    ShareLink(item: text) { Label("Poslať", systemImage: "paperplane") }.disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+            }
+            .navigationTitle("Správa do skupiny")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Zavrieť") { dismiss() } } }
+        }
     }
 }

@@ -1,6 +1,6 @@
 {
-  "version": "1.7.2",
-  "notes": "WhatsApp do konceptu: načítanie exportu chatu (.zip/.txt) aj zo skupiny cez WhatsApp Web, správy po blokoch s fotkami a odkazmi. Koncept: bloky fotka + text a poradie najstaršie/najnovšie prvé. AI z WhatsAppu použije iba to, čo sa týka obsahu, a vynechá mená odosielateľov.",
+  "version": "1.7.3",
+  "notes": "Poslanie textu do WhatsApp skupiny: appka ho pripraví v chate, odošlete ho vy. Scenár, ktorý má iba koncept, je v knižnici vyšedený so štítkom KONCEPT.",
   "ios": {
     "version": "1.8.3",
     "build": 258,

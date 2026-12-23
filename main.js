@@ -822,6 +822,25 @@ ipcMain.handle('rd:waRead', async (e, { group, since }) => {
     return { chat, messages };
   } catch (err) { log.warn('wa', err.message); return { error: err.message }; } finally { waBusy = false; }
 });
+// text do poľa na písanie v skupine; správu odošle až používateľ tlačidlom vo WhatsAppe
+ipcMain.handle('rd:waCompose', async (e, { group, text }) => {
+  if (waBusy) return { error: 'Počkajte, kým sa dočíta WhatsApp.' };
+  waBusy = true;
+  const w = waWindow(), wc = w.webContents, sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  try {
+    const code = fs.readFileSync(path.join(__dirname, 'web', 'wacollect.js'), 'utf8');
+    const run = async (expr) => { if (w.isDestroyed()) throw new Error('Okno WhatsAppu ste zavreli.'); await wc.executeJavaScript(code); return wc.executeJavaScript(expr); };
+    let opened = false;
+    for (let i = 0; i < 60 && !opened; i++) { opened = await run(`window.rdwa.open(${JSON.stringify(String(group || ''))})`); if (!opened) await sleep(1000); }
+    const manual = () => { clipboard.writeText(String(text)); return { error: 'Text sa nepodarilo vložiť sám. Je v schránke – vo WhatsAppe otvorte skupinu a stlačte ⌘V.' }; };
+    if (!opened) return manual();
+    await sleep(600); w.show(); w.focus(); wc.focus();
+    await run(`window.rdwa.paste(${JSON.stringify(String(text))})`);
+    await sleep(600);
+    if (!(await run(`window.rdwa.composed(${JSON.stringify(String(text))})`))) return manual();
+    return { chat: await run('window.rdwa.scan(), window.rdwa.title()') };
+  } catch (err) { log.warn('wa', err.message); return { error: err.message }; } finally { waBusy = false; }
+});
 ipcMain.handle('rd:openUrl', (e, { url }) => {
   if (/^(https?|mailto):/i.test(url)) shell.openExternal(url);
   else if (/^file:\/\//i.test(url)) { let f = ''; try { f = fileURLToPath(url); } catch (_) { f = decodeURIComponent(url.replace(/^file:\/\//i, '')); } if (fs.existsSync(f)) shell.openPath(f); }

@@ -1,5 +1,6 @@
 // Zber správ z otvoreného chatu WhatsApp Web (neoficiálne – keď WhatsApp zmení web, prestane to čítať).
-// Vkladá sa do stránky web.whatsapp.com: na Macu cez main.js, v iPhone cez WAWeb.swift. Do WhatsAppu nič nepíše.
+// Vkladá sa do stránky web.whatsapp.com: na Macu cez main.js, v iPhone cez WAWeb.swift.
+// Zapisuje iba `paste` (Mac): vloží text do poľa na písanie – odošle ho vždy až používateľ.
 (function () {
   if (window.rdwa) return;
   var chat = '', order = [], by = {};
@@ -145,7 +146,22 @@
     return true;
   }
   function down() { var n = scroller(); if (n) n.scrollTop = n.scrollHeight; }
+  function composer() { return document.querySelector('#main footer [contenteditable="true"]'); }
+  var flat = function (s) { return String(s).replace(/\s+/g, ''); };
+  function composed(text) { var b = composer(); return !!b && flat(txt(b)).indexOf(flat(text)) >= 0; }
+  // vloží text na koniec rozpísanej správy (to, čo tam už je, ostáva); nikdy nestláča Odoslať
+  function paste(text) {
+    var b = composer(); if (!b) return false;
+    if (composed(text)) return true;
+    b.focus();
+    var sel = window.getSelection(), r = document.createRange(); r.selectNodeContents(b); r.collapse(false); sel.removeAllRanges(); sel.addRange(r);
+    var add = (flat(txt(b)) ? '\n' : '') + text, taken = false;
+    try { var dt = new DataTransfer(); dt.setData('text/plain', add); taken = !b.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); } catch (e) {}
+    if (!taken) add.split('\n').forEach(function (line, i) { if (i) document.execCommand('insertLineBreak'); if (line) document.execCommand('insertText', false, line); });
+    return true;
+  }
   window.rdwa = {
+    paste: paste, composed: composed,
     scan: scan, open: open, up: up, down: down, pending: pending,
     title: function () { return chat; },
     oldest: function () { for (var i = 0; i < order.length; i++) if (by[order[i]].pre) return by[order[i]].pre; return ''; },

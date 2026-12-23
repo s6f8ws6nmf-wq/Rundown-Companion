@@ -941,8 +941,31 @@
       Host.waOpen ? h('div', { class: 'btns wa-row' }, group,
         h('button', { onclick: () => Host.waOpen() }, ico('open', 'Otvoriť WhatsApp')),
         h('button', { class: 'pri', onclick: read }, ico('refresh', 'Načítať zo skupiny')),
+        h('button', { onmousedown: (e) => e.preventDefault(), onclick: () => waSend(selectedText()) }, ico('share', 'Napísať do skupiny')),
         h('button', { class: 'ib', title: 'Odhlásiť WhatsApp a vymazať jeho údaje z počítača', onclick: async () => { await Host.waForget(); toast('WhatsApp je odhlásený.'); } }, ico('x'))) : null,
       waStatus ? h('div', { class: 'note-s wa-status' }, waStatus) : null);
+  }
+  // text späť do skupiny: appka ho iba pripraví vo WhatsApp Web, odošle ho používateľ
+  function selectedText() {
+    const a = document.activeElement;
+    if (a && /^(TEXTAREA|INPUT)$/.test(a.tagName) && a.selectionEnd > a.selectionStart) return a.value.slice(a.selectionStart, a.selectionEnd);
+    return String(window.getSelection() || '').trim();
+  }
+  function waSend(initial) {
+    const id = doc.id;
+    const group = h('input', { class: 'wa-group', value: waPref('group.' + id), placeholder: 'Názov WhatsApp skupiny (presne)', oninput: (e) => waPref('group.' + id, e.target.value.trim()) });
+    const text = h('textarea', { class: 'wa-msg', rows: '8', placeholder: 'Text správy' }); text.value = initial || '';
+    const go = async () => {
+      const t = text.value.trim(); if (!t) { toast('Napíšte text správy.'); return; }
+      closeDialog(); toast('Pripravujem správu vo WhatsAppe…');
+      const r = await Host.waCompose({ group: waPref('group.' + id), text: t });
+      toast(!r || r.error ? (r && r.error) || 'Vloženie zlyhalo.' : `Text je pripravený v chate „${r.chat}“ – skontrolujte ho a vo WhatsAppe stlačte Odoslať.`);
+    };
+    dialog('Správa do WhatsApp skupiny', h('div', {}, group, text,
+      h('div', { class: 'btns wa-row' },
+        h('button', { onclick: async () => { await Host.copy({ text: text.value }); toast('Skopírované.'); } }, ico('copy', 'Kopírovať')),
+        h('button', { class: 'pri', onclick: go }, ico('share', 'Vložiť do skupiny')))));
+    text.focus();
   }
   // fotka do bloku: náhľad v scenári + originál do cloudu (každá pod vlastným menom)
   async function blockPhoto(file, hint) {
@@ -1015,6 +1038,7 @@
       drawLinks(ta.value); setTimeout(() => grow(ta), 0);
       return h('div', { class: 'wa-block' },
         h('div', { class: 'wa-head' }, who ? h('b', {}, who) : null, h('span', { class: 'note-s' }, t ? new Date(t).toLocaleString('sk-SK', { dateStyle: 'short', timeStyle: 'short' }) : ''), h('span', { class: 'sp' }),
+          Host.waCompose ? h('button', { class: 'ib', title: 'Napísať tento text do WhatsApp skupiny', onmousedown: (e) => e.preventDefault(), onclick: () => waSend(selectedText() || ta.value) }, ico('share')) : null,
           h('button', { class: 'ib', title: 'Pridať fotku k tomuto textu', onclick: () => addPhotos(b) }, ico('photo')),
           h('button', { class: 'ib', title: 'Odstrániť blok', onclick: () => { snapshot(); list.splice(list.indexOf(b), 1); redraw(); toast('Blok je odstránený.', { label: 'Vrátiť', fn: undo }); } }, ico('trash'))),
         b.photos.length ? h('div', { class: 'wa-photos' }, ...b.photos.map((p) => h('div', { class: 'wa-photo' }, h('img', { src: p.thumb || p.url, alt: '' }),

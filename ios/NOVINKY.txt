@@ -1,3 +1,7 @@
+Verzia 1.8.4 (build 259)
+• Koncept: text pošlete do WhatsApp skupiny (papierové lietadielko → Poslať → WhatsApp)
+• Scenár iba s konceptom má štítok KONCEPT
+
 Verzia 1.8.3 (build 258)
 • Koncept: bloky „fotka + text“ – ku každej fotke píšete jej text
 • Poradie textov: najstaršie alebo najnovšie prvé
