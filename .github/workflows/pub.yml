@@ -1,0 +1,10 @@
+name: Zverejniť 1.7.4
+on: { push: { branches: ['claude/bezec-test'] } }
+permissions: { contents: write }
+jobs:
+  pub:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env: { GH_TOKEN: "${{ secrets.GITHUB_TOKEN }}", GH_REPO: "${{ github.repository }}" }
+    steps:
+      - run: gh release edit v1.7.4-ab43398 --draft=false --latest
