@@ -1,6 +1,6 @@
 {
   "version": "1.7.12",
-  "notes": "Knižnica: klávesové skratky ⌘ / Ctrl + C, V, D, A a ⇧A.",
+  "notes": "Klávesové skratky v knižnici aj v scenári, Znova (⇧⌘Z) a prehľad skratiek (F1).",
   "ios": {
     "version": "1.8.7",
     "build": 262,

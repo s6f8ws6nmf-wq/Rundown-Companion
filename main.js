@@ -2,7 +2,7 @@
 // One window = one scenario file (.rundown, JSON). Projects live in iCloud Drive › Rundown Companion.
 'use strict';
 const I18N_DICT = require('./web/i18n-dict.js');
-const { app, BrowserWindow, ipcMain, dialog, Menu, shell, clipboard, net, nativeTheme, session, safeStorage, screen, nativeImage } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, Menu, shell, clipboard, net, nativeTheme, session, safeStorage, screen, nativeImage, powerMonitor } = require('electron');
 // popis prehliadača bez „RundownCompanion/…“ a „Electron/…“ (WhatsApp inak hlási starý Chrome)
 app.userAgentFallback = app.userAgentFallback.replace(/ (?!AppleWebKit\/|Chrome\/|Safari\/)[\w.-]+\/[\w.]+/g, '');
 const path = require('path');
@@ -1557,7 +1557,7 @@ function buildMenu() {
       { label: 'Archív relácií', accelerator: 'CmdOrCtrl+3', click: () => send('archive') },
       { type: 'separator' }, { role: 'close', label: 'Zavrieť okno' }] },
     { label: 'Upraviť', submenu: [
-      { label: 'Späť', accelerator: 'CmdOrCtrl+Z', click: () => send('undoSmart') }, { role: 'redo', label: 'Znova' }, { type: 'separator' },
+      { label: 'Späť', accelerator: 'CmdOrCtrl+Z', click: () => send('undoSmart') }, { label: 'Znova', accelerator: 'Shift+CmdOrCtrl+Z', click: () => send('redoSmart') }, { type: 'separator' },
       { role: 'cut', label: 'Vystrihnúť' }, { role: 'copy', label: 'Kopírovať' }, { role: 'paste', label: 'Vložiť' }, { role: 'pasteAndMatchStyle', label: 'Vložiť ako čistý text' },
       { role: 'selectAll', label: 'Vybrať všetko' }, { type: 'separator' }, { label: 'Hľadať v scenári…', accelerator: 'CmdOrCtrl+F', click: () => send('find') }] },
     { label: 'Scenár', submenu: [
@@ -1566,7 +1566,7 @@ function buildMenu() {
       { type: 'separator' }, { label: 'Kontrola scenára…', accelerator: 'CmdOrCtrl+K', click: () => send('check') }, { label: 'Claude – poslať / vložiť…', accelerator: 'CmdOrCtrl+J', click: () => send('claude') }] },
     { label: 'Zobraziť', submenu: [{ role: 'zoomIn', label: 'Zväčšiť' }, { role: 'zoomOut', label: 'Zmenšiť' }, { role: 'resetZoom', label: 'Skutočná veľkosť' }, { type: 'separator' }, { role: 'togglefullscreen', label: 'Celá obrazovka' }, { role: 'toggleDevTools', label: 'Vývojárske nástroje' }] },
     { role: 'windowMenu', label: 'Okno' },
-    { role: 'help', label: 'Pomoc', submenu: [{ label: 'Pomoc – popis funkcií', click: () => send('help') }, { label: 'Diagnostika…', click: () => send('diag') }, { label: 'Zobraziť logy', click: () => shell.openPath(log.dir) }, { type: 'separator' }, { label: 'Stránka aplikácie (GitHub)', click: () => shell.openExternal('https://github.com/s6f8ws6nmf-wq/Rundown-Companion') }] },
+    { role: 'help', label: 'Pomoc', submenu: [{ label: 'Pomoc – popis funkcií', click: () => send('help') }, { label: 'Klávesové skratky', accelerator: 'CmdOrCtrl+/', click: () => send('keys') }, { label: 'Diagnostika…', click: () => send('diag') }, { label: 'Zobraziť logy', click: () => shell.openPath(log.dir) }, { type: 'separator' }, { label: 'Stránka aplikácie (GitHub)', click: () => shell.openExternal('https://github.com/s6f8ws6nmf-wq/Rundown-Companion') }] },
   ];
   if (!MAC) {        // Windows: no app menu – its items go to Súbor and Pomoc, labels for Explorer
     const appMenu = tpl.shift().submenu;
@@ -1592,6 +1592,10 @@ let updating = false, updateAsked = '';
 let updState = null, updPending = null, updFinish = null;
 const autoUpdate = () => prefs.autoUpdate !== false;
 const mainWin = () => BrowserWindow.getFocusedWindow() || BrowserWindow.getAllWindows().find((w) => !w.isDestroyed()) || null;
+// „Automatické aktualizácie“: po chvíli sa verzia stiahne sama a po chvíli nečinnosti sa appka sama reštartuje; „Neskôr“ to zastaví
+const UPD_WAIT = Number(process.env.RDC_UPD_WAIT) || 60;      // sekundy
+let updTimer = null, updBusy = false;      // updBusy = v okne beží export
+const autoStop = () => { clearTimeout(updTimer); clearInterval(updTimer); updTimer = null; };
 function setUpd(s) {
   updState = s;
   const pct = s && s.state === 'dl' ? s.pct : -1;
@@ -1602,6 +1606,9 @@ function setUpd(s) {
 }
 const sendStatus = (text, pct) => setUpd({ state: 'dl', text, pct });
 function updAct(act) {
+  if (act === 'busy' || act === 'free') { updBusy = act === 'busy'; return null; }
+  autoStop();
+  if (act === 'wait') return updState && setUpd({ ...updState, auto: 0 });
   if (act === 'later') return setUpd(null);
   if (act === 'retry') { updateAsked = ''; setUpd(null); return checkUpdate(true); }
   if (act === 'restart') { const f = updFinish; updFinish = null; return f && f(); }
@@ -1650,7 +1657,27 @@ async function checkUpdate(manual) {
   if (!isNewer(v.version, PKG.version)) { if (manual) box({ message: 'Máte najnovšiu verziu.', detail: `Rundown Companion ${PKG.version}` }); return; }
   if (!manual && (!autoUpdate() || updateAsked === v.version)) return;
   updateAsked = v.version; updPending = v;
-  setUpd({ state: 'offer', version: v.version, current: PKG.version, notes: v.notes });
+  v.log = await changesOf(v);
+  autoStop();
+  const auto = autoUpdate() ? UPD_WAIT : 0;
+  setUpd({ state: 'offer', version: v.version, current: PKG.version, notes: v.notes, log: v.log, auto });
+  if (auto) updTimer = setTimeout(() => { if (autoUpdate()) updAct('now'); }, auto * 1000);
+}
+// čo je nové: oddiely CHANGELOG.md medzi nainštalovanou a ponúkanou verziou (inak krátka poznámka z version.json)
+async function changesOf(v) {
+  try {
+    const r = await net.fetch('https://raw.githubusercontent.com/s6f8ws6nmf-wq/Rundown-Companion/main/CHANGELOG.md?t=' + Date.now(), { cache: 'no-store' });
+    if (!r.ok) return v.notes;
+    const out = (await r.text()).split(/^## /m).slice(1).filter((sec) => { const m = /^(\d+\.\d+\.\d+)/.exec(sec); return m && isNewer(m[1], PKG.version) && !isNewer(m[1], v.version); });
+    return out.map((x) => x.trim()).join('\n\n') || v.notes;
+  } catch (_) { return v.notes; }
+}
+// stiahnuté a pripravené: pri automatických aktualizáciách reštart, keď sa chvíľu nič nedeje (klávesnica, myš, export)
+function updReady(v) {
+  autoStop();
+  const auto = autoUpdate() ? UPD_WAIT : 0;
+  setUpd({ state: 'ready', version: v.version, log: v.log, auto });
+  if (auto) updTimer = setInterval(() => { if (autoUpdate() && !updBusy && powerMonitor.getSystemIdleTime() >= UPD_WAIT) updAct('restart'); }, Math.min(5, UPD_WAIT) * 1000);
 }
 const zipName = () => WIN ? 'Rundown-Companion-Windows.zip' : `Rundown-Companion-${process.arch === 'arm64' ? 'AppleSilicon' : 'Intel'}.zip`;
 async function installUpdate(v) {
@@ -1696,7 +1723,7 @@ async function installUpdate(v) {
     `if mv ${q(appPath)} ${q(appPath + '.old')} && mv ${q(newApp)} ${q(appPath)}; then rm -rf ${q(appPath + '.old')}; echo OK; else echo FAILED; [ -d ${q(appPath)} ] || mv ${q(appPath + '.old')} ${q(appPath)}; fi`,
     `open ${q(appPath)}`, `rm -rf ${q(work)}`].join('\n') + '\n', { mode: 0o755 });
   updFinish = () => restartInto(got2 || v.version, () => spawn('/bin/sh', [script], { detached: true, stdio: 'ignore' }).unref());
-  setUpd({ state: 'ready', version: v.version });
+  updReady(v);
 }
 
 // Windows: ZIP (folder „Rundown Companion“) → after quit a PowerShell script copies it over the app folder and starts it again
@@ -1744,7 +1771,7 @@ async function installUpdateWin(v) {
     `robocopy ${q(src)} ${q(appDir)} /E /R:10 /W:1 /NFL /NDL /NP`, 'if ($LASTEXITCODE -lt 8) { "OK" } else { "FAILED $LASTEXITCODE" }',
     `Start-Process -FilePath ${q(path.join(appDir, 'Rundown Companion.exe'))}`, 'Stop-Transcript | Out-Null', `Remove-Item -Recurse -Force ${q(work)} -ErrorAction SilentlyContinue`].join('\r\n') + '\r\n');
   updFinish = () => restartInto(got2 || v.version, () => spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', script], { detached: true, stdio: 'ignore', windowsHide: true }).unref());
-  setUpd({ state: 'ready', version: v.version });
+  updReady(v);
 }
 
 // ---------- app ----------

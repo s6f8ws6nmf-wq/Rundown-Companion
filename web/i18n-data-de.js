@@ -2,6 +2,25 @@
 (function (root) {
   'use strict';
   const DICT = {
+    "Čo je nové": "Neuigkeiten",
+    "reštartuje sa po chvíli nečinnosti": "Neustart nach kurzer Inaktivität",
+    "Nie je čo zopakovať.": "Nichts zu wiederholen.",
+    "Zopakované.": "Wiederholt.",
+    "Klávesové skratky": "Tastenkürzel",
+    "Všade": "Überall",
+    "Scenár – označená scéna": "Drehbuch – markierte Szene",
+    "Hľadať": "Suchen",
+    "Zavrieť okno, zrušiť výber, odísť z textu": "Schließen, Auswahl aufheben, Text verlassen",
+    "Vložiť pod scénu": "Unter der Szene einfügen",
+    "Predošlá / ďalšia scéna": "Vorherige / nächste Szene",
+    "Posunúť scénu": "Szene verschieben",
+    "Scéna je skopírovaná.": "Szene kopiert.",
+    "Pohyb po kartách": "Zwischen Karten bewegen",
+    "⇧ + klik / šípky": "⇧ + Klick / Pfeile",
+    "Pridať alebo odobrať z výberu": "Zur Auswahl hinzufügen oder entfernen",
+    "Vložiť do zobrazenej knižnice": "In die angezeigte Bibliothek einfügen",
+    "Vymazať (s potvrdením)": "Löschen (mit Bestätigung)",
+    "Otvorený dokument sa nedá presunúť.": "Das geöffnete Dokument kann nicht verschoben werden.",
     "Pripnúť hore": "Oben anheften",
     "Odopnúť": "Lösen",
     "Pripnuté": "Angeheftet",
@@ -3450,7 +3469,7 @@
  "ne": "So",
  "Pondelok": "Montag"
 };
-  const RULES = [["^Skopírované: (\\d+)$", "Kopiert: $1"],["^Pridať scenár k dispozíciám „(.*?)“$", "Drehbuch zur Disposition „$1“ hinzufügen"],["^Pridať scenár k prezentácii „(.*?)“$", "Drehbuch zur Präsentation „$1“ hinzufügen"],["^Pridať scenár a prezentáciu k dispozíciám „(.*?)“$", "Drehbuch und Präsentation zur Disposition „$1“ hinzufügen"],["^Pridať scenár a dispozíciu k prezentácii „(.*?)“$", "Drehbuch und Disposition zur Präsentation „$1“ hinzufügen"],["^Nový scenár „(.*?)“ v knižnici ([^:]*?)\\.$", "Neues Drehbuch „$1“ in der Bibliothek $2."],
+  const RULES = [["^aktualizuje sa o (\\d+) s$", "Aktualisierung in $1 s"],["^\u010co je nov\u00e9 vo verzii (.+)$", "Neu in Version $1"],["^Vystrihnut\u00e9: (\\d+)$", "Ausgeschnitten: $1"],["^Skopírované: (\\d+)$", "Kopiert: $1"],["^Pridať scenár k dispozíciám „(.*?)“$", "Drehbuch zur Disposition „$1“ hinzufügen"],["^Pridať scenár k prezentácii „(.*?)“$", "Drehbuch zur Präsentation „$1“ hinzufügen"],["^Pridať scenár a prezentáciu k dispozíciám „(.*?)“$", "Drehbuch und Präsentation zur Disposition „$1“ hinzufügen"],["^Pridať scenár a dispozíciu k prezentácii „(.*?)“$", "Drehbuch und Disposition zur Präsentation „$1“ hinzufügen"],["^Nový scenár „(.*?)“ v knižnici ([^:]*?)\\.$", "Neues Drehbuch „$1“ in der Bibliothek $2."],
     [/^Pridať prezentáciu k scenáru „([\s\S]+)“$/, "Präsentation zum Drehbuch „$1“ hinzufügen"],
     [/^Prezentácia sa nevytvorila: ([\s\S]+)$/, "Die Präsentation wurde nicht erstellt: $1"],
     [/^Nová prezentácia z „([\s\S]+)“ \(samostatný dokument\)\.$/, "Neue Präsentation aus „$1“ (eigenes Dokument)."],

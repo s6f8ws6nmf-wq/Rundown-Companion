@@ -276,13 +276,18 @@
     if (!opts || opts.side !== false) renderSideSoon();
     setTitle();
   }
-  function snapshot() { const s = JSON.stringify(doc); if (s !== lastSnap) { if (lastSnap) hist.push(lastSnap); if (hist.length > 80) hist.shift(); lastSnap = s; } }
+  const fut = [];      // zásobník pre Znova (⇧⌘Z / Ctrl+Y)
+  function snapshot() { const s = JSON.stringify(doc); if (s !== lastSnap) { if (lastSnap) { hist.push(lastSnap); fut.length = 0; } if (hist.length > 80) hist.shift(); lastSnap = s; } }
+  function restoreSnap(json, msg) { doc = JSON.parse(json); render(); commitSave(); lastSnap = JSON.stringify(doc); toast(msg); }
   function undo() {
     snapshot();
-    const prev = hist.pop();
-    if (!prev) { toast('Nie je čo vrátiť.'); return; }
-    doc = JSON.parse(prev); lastSnap = prev;
-    render(); commitSave(); toast('Vrátené.');
+    if (!hist.length) { toast('Nie je čo vrátiť.'); return; }
+    fut.push(lastSnap); restoreSnap(hist.pop(), 'Vrátené.');
+  }
+  function redo() {
+    snapshot();
+    if (!fut.length) { toast('Nie je čo zopakovať.'); return; }
+    hist.push(lastSnap); restoreSnap(fut.pop(), 'Zopakované.');
   }
   function commitSave() { doc.m = Date.now(); clearTimeout(saveT); saveT = setTimeout(save, 300); }
   async function save() {
@@ -919,6 +924,7 @@
   function showFind() { const pop = $('findPop'); drawFind(pop); pop.hidden = !findQ.trim(); $('findWrap').classList.toggle('has', !!findQ); }
   function closeFind() { $('findPop').hidden = true; document.body.classList.remove('find-open'); }
   function openFind() {
+    const lq = view === 'projects' && document.querySelector('.proj-search input'); if (lq) { lq.focus(); lq.select(); return; }
     if (view === 'projects' && !noScen) go(doc.days.length ? 'all' : 'head');
     document.body.classList.add('find-open');
     const f = $('findIn'); f.focus(); f.select(); showFind();      // synchronously – iOS opens the keyboard only inside the tap
@@ -4518,16 +4524,56 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
       h('button', { title: 'Nižšie', onclick: () => move(1) }, ico('down')),
       h('button', { title: 'Verzie a zmeny', onclick: () => openVersions({ id: doc.id, title: doc.title, mtime: doc.m, current: true }) }, ico('clock')),
       h('button', { title: 'Ďalšie', onclick: (e) => menu(e, [
-        { label: 'Duplikovať', fn: () => { const c = RD.normalize({ days: [{ blocks: [JSON.parse(JSON.stringify(b))] }] }).days[0].blocks[0]; c.id = RD.rid('b'); delete c.log; d.blocks.splice(i() + 1, 0, c); commit(c); renderMain(); } },
+        { label: 'Duplikovať', fn: () => dupBlock(d, b) },
         { label: 'Presunúť do iného dňa…', fn: () => moveToDay(d, b) },
         { label: 'Kopírovať blok/deň pre Clauda', fn: () => openClaude(d.id) },
       ]) }, ico('more')),
-      h('button', { title: 'Vymazať', class: 'dng', onclick: () => {
-        const k = i(); const copy = JSON.stringify(b); d.blocks.splice(k, 1); (doc.gone = doc.gone || {})[b.id] = Date.now(); commit(null); renderMain();
-        toast(`Vymazané: ${b.title || RD.BLOCK_TYPES[b.type].short}`, { label: 'Vrátiť', fn: () => { delete doc.gone[b.id]; d.blocks.splice(k, 0, JSON.parse(copy)); commit(null); renderMain(); } });
-      } }, ico('trash')));
+      h('button', { title: 'Vymazať', class: 'dng', onclick: () => delBlock(d, b) }, ico('trash')));
     return box;
   }
+  const blockCopy = (b) => { const c = RD.normalize({ days: [{ blocks: [JSON.parse(JSON.stringify(b))] }] }).days[0].blocks[0]; c.id = RD.rid('b'); delete c.log; return c; };
+  function dupBlock(d, b) { const c = blockCopy(b); d.blocks.splice(d.blocks.indexOf(b) + 1, 0, c); commit(c); renderMain(); return c; }
+  function delBlock(d, b) {
+    const k = d.blocks.indexOf(b), copy = JSON.stringify(b); if (k < 0) return;
+    d.blocks.splice(k, 1); (doc.gone = doc.gone || {})[b.id] = Date.now(); commit(null); renderMain();
+    toast(`Vymazané: ${b.title || RD.BLOCK_TYPES[b.type].short}`, { label: 'Vrátiť', fn: () => { delete doc.gone[b.id]; d.blocks.splice(k, 0, JSON.parse(copy)); commit(null); renderMain(); } });
+  }
+  // skratky pre označenú scénu (keď nepíšete v texte): C / X / V, D, Delete, ↑ ↓, ⌥↑ ⌥↓
+  let blkClip = null;
+  const actBlk = () => {
+    if (!active || view === 'projects' || view === 'plan' || !$('dlg').hidden || !document.querySelector(`.blk[data-id="${active}"]`)) return null;
+    const d = doc.days.find((x) => x.id === activeDay && x.blocks.some((y) => y.id === active)) || doc.days.find((x) => x.blocks.some((y) => y.id === active));
+    return d ? { d, b: d.blocks.find((x) => x.id === active) } : null;
+  };
+  const focusBlk = (id) => { const el = document.querySelector(`.blk[data-id="${id}"]`); if (el) { setActive(id, el); el.scrollIntoView({ block: 'nearest' }); } };
+  function pasteBlk(at) { if (!blkClip) return; const c = blockCopy(blkClip); at.d.blocks.splice(at.d.blocks.indexOf(at.b) + 1, 0, c); commit(c); renderMain(); focusBlk(c.id); }
+  document.addEventListener('keydown', (e) => {
+    const t = e.target; if (e.defaultPrevented || t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) return;
+    const at = actBlk(); if (!at) return;
+    const k = e.key.toLowerCase(), mod = e.metaKey || e.ctrlKey, i = at.d.blocks.indexOf(at.b);
+    if (mod && !e.shiftKey && !e.altKey && (k === 'c' || k === 'x')) {
+      if (String(window.getSelection && window.getSelection()).trim()) return;
+      e.preventDefault(); blkClip = JSON.parse(JSON.stringify(at.b));
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(at.b.title || '').catch(() => {});      // nech staršia fotka v schránke neprebije scénu
+      if (k === 'x') delBlock(at.d, at.b); else toast('Scéna je skopírovaná.');
+    } else if (mod && !e.shiftKey && !e.altKey && k === 'd') { e.preventDefault(); focusBlk(dupBlock(at.d, at.b).id); }
+    else if (!mod && (e.key === 'Delete' || e.key === 'Backspace')) { e.preventDefault(); delBlock(at.d, at.b); }
+    else if (!mod && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+      const j = i + (e.key === 'ArrowUp' ? -1 : 1); e.preventDefault(); if (j < 0 || j >= at.d.blocks.length) return;
+      if (e.altKey) { at.d.blocks.splice(j, 0, at.d.blocks.splice(i, 1)[0]); commit(at.b); renderMain(); focusBlk(at.b.id); } else focusBlk(at.d.blocks[j].id);
+    }
+  });
+  // prehľad klávesových skratiek (F1, ⌘/ alebo Pomoc v menu)
+  const KEYS = [
+    ['Všade', [['⌘ N', 'Nový scenár'], ['⌘ O', 'Otvoriť'], ['⇧ ⌘ O', 'Prehliadač projektov'], ['⌘ S', 'Uložiť'], ['⌘ Z', 'Späť'], ['⇧ ⌘ Z', 'Znova'], ['⌘ F', 'Hľadať'], ['⌘ E', 'Export'], ['⌘ P', 'Export PDF'], ['⌘ ,', 'Nastavenia'], ['F1', 'Klávesové skratky'], ['Esc', 'Zavrieť okno, zrušiť výber, odísť z textu']]],
+    ['Scenár – označená scéna', [['⌘ C', 'Kopírovať'], ['⌘ X', 'Vystrihnúť'], ['⌘ V', 'Vložiť pod scénu'], ['⌘ D', 'Duplikovať'], ['Delete', 'Vymazať'], ['↑ ↓', 'Predošlá / ďalšia scéna'], ['⌥ ↑ ↓', 'Posunúť scénu'], ['⌘ Enter', 'Pridať scénu'], ['⌘ K', 'Kontrola scenára']]],
+    ['Knižnica', [['↑ ↓ ← →', 'Pohyb po kartách'], ['⇧ + klik / šípky', 'Vybrať viac'], ['⌘ + klik', 'Pridať alebo odobrať z výberu'], ['⌘ A', 'Vybrať všetko'], ['⇧ ⌘ A', 'Zrušiť výber'], ['Enter', 'Otvoriť'], ['⌘ C', 'Kopírovať'], ['⌘ X', 'Vystrihnúť'], ['⌘ V', 'Vložiť do zobrazenej knižnice'], ['⌘ D', 'Duplikovať'], ['Delete', 'Vymazať (s potvrdením)'], ['F5', 'Obnoviť']]],
+  ];
+  function openKeys() {
+    const key = (k) => (WIN ? k.replace(/⌘ /g, 'Ctrl + ').replace(/⇧ /g, 'Shift + ').replace(/⌥ /g, 'Alt + ') : k);
+    dialog('Klávesové skratky', h('div', { class: 'keys' }, KEYS.map(([g, list]) => h('section', {}, h('h4', {}, g), list.map(([k, t]) => h('div', { class: 'keys-r' }, h('kbd', {}, key(k)), h('span', {}, t)))))), true);
+  }
+
   // PREDTÁČANIE / DOTÁČANIE: malé okno (pás `of`) sa dá vložiť kamkoľvek (pred aj za hlavné okno, aj do iného dňa; podmienka poradia zrušená v 1.7.7 na želanie)
   function twinSlots(skip) {
     const out = [];
@@ -4730,15 +4776,17 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
     if (per) { const q = doc.people.find((x) => x.id === per.dataset.id); if (!q) return; e.preventDefault(); e.stopImmediatePropagation(); addPhotoFiles(files.slice(0, 1), 'postava_' + q.name, (l) => { q.photo = l[0].thumb; commit(doc); renderMain(); }); }
   }, true);
   document.addEventListener('keydown', (e) => {   // ⌘V on a selected (active) scene that has no cursor in a text field
-    if (!((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'v') || !active) return;
+    if (!((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'v') || !active || view === 'projects') return;
     const t = e.target; if (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) return;
-    if (!navigator.clipboard || !navigator.clipboard.read) return;
+    const at = blkClip && actBlk(); if (at) e.preventDefault();
+    if (!navigator.clipboard || !navigator.clipboard.read) { if (at) pasteBlk(at); return; }
     navigator.clipboard.read().then(async (items) => {
       const files = [];
       for (const it of items) { const ty = it.types.find((x) => /^image\//.test(x)); if (ty) files.push(new File([await it.getType(ty)], 'foto.' + ty.split('/')[1], { type: ty })); }
+      if (!files.length && at) { pasteBlk(at); return; }
       const f = findBlock(active); if (!files.length || !f) return;
       addPhotoFiles(files, `${f.d.label}_${f.b.title}`, (l) => { f.b.media.push(...l); commit(f.b); rerender(f.d, f.b); });
-    }).catch(() => {});
+    }).catch(() => { if (at) pasteBlk(at); });
   });
 
   // photo → resized copy in the project (works offline, in PDF and Word) + original to Nextcloud (if set)
@@ -8755,16 +8803,39 @@ Vráť CELÝ návrh znova v rovnakom formáte – aj scény z predošlého návr
       } else { if (!e.shiftKey && sel.has(it.path)) sel.delete(it.path); else sel.set(it.path, it); selAnchor = it.path; }
       drawFiles();
     };
-    const libShortcut = (k, shift) => {
+    const libShortcut = (k, shift, mod) => {
       if (!files.isConnected) return false;
       const l = tree.find((x) => x.name === libSel) || {}, mine = new Map((l.files || []).filter((x) => x.path).map((x) => [x.path, x]));
       const picked = () => (sel.size ? [...sel.values()] : [mine.get(libHov)]).filter((x) => x && x.path);      // bez výberu karta pod myšou
+      if (k === 'f5' || (mod && k === 'r')) { load(); return true; }
+      const cards = [...files.querySelectorAll('.proj-card[data-path]')].filter((c) => mine.has(c.dataset.path));
+      if (/^arrow/.test(k)) {
+        if (!cards.length) return false;
+        const cur = cards.find((c) => c.dataset.path === libCur && sel.has(libCur));
+        let next = cards[0];
+        if (cur) {      // najbližšia karta v smere šípky
+          const A = cur.getBoundingClientRect(), ax = A.x + A.width / 2, ay = A.y + A.height / 2, vert = k === 'arrowup' || k === 'arrowdown', sign = k === 'arrowdown' || k === 'arrowright' ? 1 : -1;
+          let best = 1e9; next = cur;
+          for (const c of cards) { const B = c.getBoundingClientRect(), dx = B.x + B.width / 2 - ax, dy = B.y + B.height / 2 - ay, main = (vert ? dy : dx) * sign, off = Math.abs(vert ? dx : dy);
+            if (c === cur || main < 5 || (!vert && off > A.height)) continue; const score = main + off * 3; if (score < best) { best = score; next = c; } }
+        }
+        libCur = next.dataset.path; if (!shift) sel.clear(); sel.set(libCur, mine.get(libCur)); selAnchor = libCur; drawFiles();
+        const el = files.querySelector(`.proj-card[data-path="${CSS.escape(libCur)}"]`); if (el) el.scrollIntoView({ block: 'nearest' });
+        return true;
+      }
+      if (k === 'enter') { if (sel.size !== 1) return false; const it = [...sel.values()][0]; sel.clear(); openScenario(it); return true; }
+      if (k === 'delete' || k === 'backspace') { if (!sel.size || l.archive || !Host.trashScenario) return false; bulk('trash'); return true; }      // iba vybrané, nikdy karta pod myšou
       if (k === 'a') {
         sel.clear(); if (!shift) for (const c of files.querySelectorAll('.proj-card[data-path]')) { const it = mine.get(c.dataset.path); if (it) sel.set(it.path, it); }
         drawFiles(); return true;
       }
       if (l.archive) return false;
-      if (k === 'c') { const items = picked(); if (!items.length) return false; libClip = items.map((x) => ({ path: x.path })); toast(`Skopírované: ${items.length}`); return true; }
+      if (k === 'c' || k === 'x') { const items = picked(); if (!items.length || (k === 'x' && !Host.scenarioSetShow)) return false; libClip = items.map((x) => ({ path: x.path, cut: k === 'x' })); toast(k === 'x' ? `Vystrihnuté: ${items.length}` : `Skopírované: ${items.length}`); return true; }
+      if (k === 'v' && libClip.length && libClip[0].cut) {
+        const clip = libClip; libClip = [];
+        (async () => { let n = 0; try { for (const x of clip) { if (mine.has(x.path)) continue; if ((tree.some((y) => (y.files || []).some((z) => z.path === x.path && z.current)))) throw new Error('Otvorený dokument sa nedá presunúť.'); await Host.scenarioSetShow({ path: x.path, show: l.name }); n++; } toast(`Presunuté do ${l.name}: ${n}`); } catch (er) { toast(er.message); } arcItems = null; sel.clear(); await load(); })();
+        return true;
+      }
       if (!Host.docCopy) return false;
       const items = k === 'v' ? libClip.map((x) => ({ ...x, current: !!(mine.get(x.path) || {}).current })) : picked();
       if (!items.length) return false;
@@ -8884,7 +8955,7 @@ Vráť CELÝ návrh znova v rovnakom formáte – aj scény z predošlého návr
     };
     let dragIt = null;
     const sel = new Map();      // multi-select: path → scenario of the library on the screen
-    let selAnchor = null;
+    let selAnchor = null, libCur = null;
     const bulk = async (act) => {
       const items = [...sel.values()].filter((x) => x.path); if (!items.length) return;
       const l = tree.find((x) => x.name === libSel) || {};
@@ -9064,11 +9135,13 @@ Vráť CELÝ návrh znova v rovnakom formáte – aj scény z predošlého návr
   let libKeys = null, libClip = [], libHov = '';
   document.addEventListener('mouseover', (e) => { const c = e.target && e.target.closest && e.target.closest('.proj-card'); libHov = (c && c.dataset.path) || ''; });
   document.addEventListener('keydown', (e) => {
-    if (!(e.metaKey || e.ctrlKey) || e.altKey || !libKeys || !$('dlg').hidden) return;
+    if (e.altKey || !libKeys || !$('dlg').hidden) return;
     const t = e.target; if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
-    const k = e.key.toLowerCase(); if (!/^[acvd]$/.test(k) || (e.shiftKey && k !== 'a')) return;
+    const k = e.key.toLowerCase(), mod = e.metaKey || e.ctrlKey;
+    if (k === 'enter' && t && t.tagName === 'BUTTON') return;      // Enter na tlačidle stlačí tlačidlo
+    if (!(mod ? /^([acvxdr]|backspace)$/.test(k) && (!e.shiftKey || k === 'a') : /^(arrowup|arrowdown|arrowleft|arrowright|enter|delete|backspace|f5)$/.test(k))) return;
     if (k === 'c' && String(window.getSelection && window.getSelection()).trim()) return;      // označený text sa kopíruje normálne
-    if (libKeys(k, e.shiftKey)) { e.preventDefault(); e.stopImmediatePropagation(); }
+    if (libKeys(k, e.shiftKey, mod)) { e.preventDefault(); e.stopImmediatePropagation(); }
   }, true);
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && libEsc && $('dlg').hidden && libEsc()) e.preventDefault(); });
 
@@ -9382,14 +9455,30 @@ Vráť CELÝ návrh znova v rovnakom formáte – aj scény z predošlého návr
     ui.nostop = () => x.remove(); ui.end = () => { el.remove(); sbBusy(); if (ui.job) pdfUi.delete(ui.job); }; return (boxNow = ui);
   }
   // stavový riadok je v úzkom okne skrytý – kým niečo ukazuje, je vidno
-  const sbBusy = () => document.body.classList.toggle('sbbusy', !!($('sbJob').childElementCount || !$('sbUpd').hidden));
+  let busySent = false;
+  const sbBusy = () => { const job = !!$('sbJob').childElementCount; if (job !== busySent && Host.updAct) { busySent = job; Host.updAct({ act: job ? 'busy' : 'free' }); } document.body.classList.toggle('sbbusy', !!(job || !$('sbUpd').hidden)); };
+  let updTick = null;
+  function updLog(u) {
+    const box = h('div', { class: 'upd-log' }); let ul = null;
+    for (const line of String(u.log || '').replace(/\*\*/g, '').split('\n')) {
+      const t = line.trim(); if (!t) continue;
+      if (/^\d+\.\d+\.\d+/.test(t)) { ul = null; box.append(h('h4', {}, t)); }
+      else if (/^[-•]\s/.test(t)) { if (!ul) box.append(ul = h('ul')); ul.append(h('li', {}, t.slice(2))); }
+      else box.append(h('p', {}, t));
+    }
+    dialog(`Čo je nové vo verzii ${u.version}`, box);
+  }
   // nová verzia: ponuka, priebeh sťahovania a reštart v stavovom riadku
   function updUi(u) {
-    const el = $('sbUpd'); el.innerHTML = ''; el.hidden = !(u && u.state); sbBusy(); if (el.hidden) return;
+    const el = $('sbUpd'); el.innerHTML = ''; clearInterval(updTick); el.hidden = !(u && u.state); sbBusy(); if (el.hidden) return;
     const b = (text, act, cls) => h('button', { class: cls || '', onclick: (e) => { e.currentTarget.disabled = true; Host.updAct({ act }); } }, text);
-    if (u.state === 'offer') el.append(h('b', { title: u.notes || '' }, `Je dostupná nová verzia ${u.version}`), b('Aktualizovať teraz', 'now', 'pri'), b('Neskôr', 'later'));
-    else if (u.state === 'dl') { const pr = progress(u.text); pr.set(null, u.pct / 100); el.append(pr.el); }
-    else if (u.state === 'ready') el.append(h('b', {}, `Verzia ${u.version} je pripravená.`), b('Reštartovať', 'restart', 'pri'));
+    const news = () => (u.log ? h('button', { onclick: () => updLog(u) }, 'Čo je nové') : null);
+    if (u.state === 'offer') {
+      el.append(h('b', {}, `Je dostupná nová verzia ${u.version}`));
+      if (u.auto) { const end = Date.now() + u.auto * 1000, c = h('span', { class: 'sbu-in' }); const tick = () => { c.textContent = `aktualizuje sa o ${Math.max(0, Math.round((end - Date.now()) / 1000))} s`; }; tick(); updTick = setInterval(tick, 1000); el.append(c); }
+      el.append(...[news(), b('Aktualizovať teraz', 'now', 'pri'), b('Neskôr', 'later')].filter(Boolean));
+    } else if (u.state === 'dl') { const pr = progress(u.text); pr.set(null, u.pct / 100); el.append(pr.el); }
+    else if (u.state === 'ready') el.append(...[h('b', {}, `Verzia ${u.version} je pripravená.`), u.auto ? h('span', { class: 'sbu-in' }, 'reštartuje sa po chvíli nečinnosti') : null, news(), b('Reštartovať', 'restart', 'pri'), u.auto ? b('Neskôr', 'wait') : null].filter(Boolean));
     else el.append(h('b', {}, 'Aktualizácia sa nepodarila.'), h('span', { class: 'sbu-err', title: u.text }, u.text), b('Skúsiť znova', 'retry', 'pri'), b('Zavrieť', 'later'));
   }
   const tickUi = () => new Promise((ok) => setTimeout(ok, 30));      // nech sa okno s priebehom stihne nakresliť
@@ -10529,6 +10618,9 @@ Vráť CELÝ návrh znova v rovnakom formáte – aj scény z predošlého návr
   document.addEventListener('keydown', (e) => {
     const t = e.target, editing = t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName);
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && !e.shiftKey && !editing) { e.preventDefault(); undo(); }
+    if ((e.metaKey || e.ctrlKey) && !editing && ((e.key.toLowerCase() === 'z' && e.shiftKey) || (e.key.toLowerCase() === 'y' && !e.shiftKey))) { e.preventDefault(); redo(); }
+    if (e.key === 'F1' || ((e.metaKey || e.ctrlKey) && e.key === '/')) { e.preventDefault(); openKeys(); }
+    if (e.key === 'Escape' && editing && $('dlg').hidden && !document.querySelector('.menu,.lightbox')) t.blur();      // Esc z textu → skratky platia pre scénu
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') { e.preventDefault(); save(); }
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'f' && !e.shiftKey) { e.preventDefault(); openFind(); }
     if (e.key === 'Escape') { closeDialog(); document.querySelectorAll('.menu,.lightbox').forEach((m) => m.remove()); }
@@ -10538,6 +10630,7 @@ Vráť CELÝ návrh znova v rovnakom formáte – aj scény z predošlého návr
   // commands from the native menu (Mac) / toolbar (iOS)
   const CMD = { check: openCheck, claude: () => openClaude(curDay() ? curDay().id : ''), export: openExport, pdf: () => exportPdf({ logs: hasLogs() }), docx: () => exportDocx({ logs: hasLogs() }),
     settings: openSettings, help: () => openSettings('help'), diag: openDiag, undo, addDay, find: openFind, import: () => askImport(), archive: () => toggleArc(true), projects: () => go('projects'),
+    redoSmart: () => { const a = document.activeElement; if (a && (a.isContentEditable || /^(INPUT|TEXTAREA)$/.test(a.tagName))) document.execCommand('redo'); else redo(); }, keys: () => openKeys(),
     undoSmart: () => { const a = document.activeElement; if (a && (a.isContentEditable || /^(INPUT|TEXTAREA)$/.test(a.tagName))) document.execCommand('undo'); else undo(); }, head: () => go('head'), people: () => go('people'), save,
     addScene: () => { const d = curDay() || doc.days[0]; go(d.id); insertBlock(d, d.blocks.length, 'scene'); } };
   Host.on('menu', (name) => { if (CMD[name]) CMD[name](); });
@@ -10581,7 +10674,7 @@ Vráť CELÝ návrh znova v rovnakom formáte – aj scény z predošlého návr
     pristine = data && data.text ? '' : docSig(doc, false);
     // old scenarios remember /Rundown Companion/… as the folder of their files – uploads would create that folder again → move it into RUNDOWN APPS
     if (doc.nextcloud && /^\/?_?Rundown Companion(\/|$)/i.test(String(doc.nextcloud.dir || ''))) { try { doc.nextcloud.dir = ncDefDir(); } catch (_) { doc.nextcloud.dir = ''; } }
-    hist.length = 0; lastSnap = JSON.stringify(doc);
+    hist.length = 0; fut.length = 0; lastSnap = JSON.stringify(doc);
     view = doc.days.some((d) => d.blocks.length) ? 'all' : 'head';      // an opened scenario starts in Scenár (all days in one scroll)
     // a shared link that may edit only one day / scene / the dispozície: open right there, without the rest of the scenario
     const sc = data && data.scope && data.scope !== 'all' ? data.scope : '';

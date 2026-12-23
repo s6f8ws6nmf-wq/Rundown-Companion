@@ -2,6 +2,25 @@
 (function (root) {
   'use strict';
   const DICT = {
+    "Čo je nové": "Újdonságok",
+    "reštartuje sa po chvíli nečinnosti": "rövid tétlenség után újraindul",
+    "Nie je čo zopakovať.": "Nincs mit megismételni.",
+    "Zopakované.": "Megismételve.",
+    "Klávesové skratky": "Billentyűparancsok",
+    "Všade": "Mindenhol",
+    "Scenár – označená scéna": "Forgatókönyv – kijelölt jelenet",
+    "Hľadať": "Keresés",
+    "Zavrieť okno, zrušiť výber, odísť z textu": "Bezárás, kijelölés törlése, kilépés a szövegből",
+    "Vložiť pod scénu": "Beillesztés a jelenet alá",
+    "Predošlá / ďalšia scéna": "Előző / következő jelenet",
+    "Posunúť scénu": "Jelenet áthelyezése",
+    "Scéna je skopírovaná.": "Jelenet másolva.",
+    "Pohyb po kartách": "Mozgás a kártyák között",
+    "⇧ + klik / šípky": "⇧ + kattintás / nyilak",
+    "Pridať alebo odobrať z výberu": "Hozzáadás vagy eltávolítás a kijelölésből",
+    "Vložiť do zobrazenej knižnice": "Beillesztés a megjelenített könyvtárba",
+    "Vymazať (s potvrdením)": "Törlés (megerősítéssel)",
+    "Otvorený dokument sa nedá presunúť.": "A megnyitott dokumentum nem helyezhető át.",
     "Pripnúť hore": "Kitűzés felülre",
     "Odopnúť": "Kitűzés feloldása",
     "Pripnuté": "Kitűzött",
@@ -3437,7 +3456,7 @@
  "ne": "v",
  "Pondelok": "Hétfő"
 };
-  const RULES = [["^Skopírované: (\\d+)$", "Másolva: $1"],["^Pridať scenár k dispozíciám „(.*?)“$", "Forgatókönyv hozzáadása a(z) „$1“ diszpozícióhoz"],["^Pridať scenár k prezentácii „(.*?)“$", "Forgatókönyv hozzáadása a(z) „$1“ prezentációhoz"],["^Pridať scenár a prezentáciu k dispozíciám „(.*?)“$", "Forgatókönyv és prezentáció hozzáadása a(z) „$1“ diszpozícióhoz"],["^Pridať scenár a dispozíciu k prezentácii „(.*?)“$", "Forgatókönyv és diszpozíció hozzáadása a(z) „$1“ prezentációhoz"],["^Nový scenár „(.*?)“ v knižnici ([^:]*?)\\.$", "Új forgatókönyv: „$1“ a(z) $2 könyvtárban."],
+  const RULES = [["^aktualizuje sa o (\\d+) s$", "frissítés $1 mp múlva"],["^\u010co je nov\u00e9 vo verzii (.+)$", "Újdonságok a(z) $1 verzióban"],["^Vystrihnut\u00e9: (\\d+)$", "Kivágva: $1"],["^Skopírované: (\\d+)$", "Másolva: $1"],["^Pridať scenár k dispozíciám „(.*?)“$", "Forgatókönyv hozzáadása a(z) „$1“ diszpozícióhoz"],["^Pridať scenár k prezentácii „(.*?)“$", "Forgatókönyv hozzáadása a(z) „$1“ prezentációhoz"],["^Pridať scenár a prezentáciu k dispozíciám „(.*?)“$", "Forgatókönyv és prezentáció hozzáadása a(z) „$1“ diszpozícióhoz"],["^Pridať scenár a dispozíciu k prezentácii „(.*?)“$", "Forgatókönyv és diszpozíció hozzáadása a(z) „$1“ prezentációhoz"],["^Nový scenár „(.*?)“ v knižnici ([^:]*?)\\.$", "Új forgatókönyv: „$1“ a(z) $2 könyvtárban."],
     [/^Pridať prezentáciu k scenáru „([\s\S]+)“$/, "Prezentáció hozzáadása a(z) „$1” forgatókönyvhöz"],
     [/^Prezentácia sa nevytvorila: ([\s\S]+)$/, "A prezentáció nem jött létre: $1"],
     [/^Nová prezentácia z „([\s\S]+)“ \(samostatný dokument\)\.$/, "Új prezentáció ebből: „$1” (önálló dokumentum)."],

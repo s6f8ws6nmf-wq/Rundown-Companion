@@ -2,6 +2,25 @@
 (function (root) {
   'use strict';
   const DICT = {
+    "Čo je nové": "Co je nového",
+    "reštartuje sa po chvíli nečinnosti": "restartuje se po chvíli nečinnosti",
+    "Nie je čo zopakovať.": "Není co zopakovat.",
+    "Zopakované.": "Zopakováno.",
+    "Klávesové skratky": "Klávesové zkratky",
+    "Všade": "Všude",
+    "Scenár – označená scéna": "Scénář – označená scéna",
+    "Hľadať": "Hledat",
+    "Zavrieť okno, zrušiť výber, odísť z textu": "Zavřít okno, zrušit výběr, odejít z textu",
+    "Vložiť pod scénu": "Vložit pod scénu",
+    "Predošlá / ďalšia scéna": "Předchozí / další scéna",
+    "Posunúť scénu": "Posunout scénu",
+    "Scéna je skopírovaná.": "Scéna je zkopírovaná.",
+    "Pohyb po kartách": "Pohyb po kartách",
+    "⇧ + klik / šípky": "⇧ + klik / šipky",
+    "Pridať alebo odobrať z výberu": "Přidat nebo odebrat z výběru",
+    "Vložiť do zobrazenej knižnice": "Vložit do zobrazené knihovny",
+    "Vymazať (s potvrdením)": "Smazat (s potvrzením)",
+    "Otvorený dokument sa nedá presunúť.": "Otevřený dokument nelze přesunout.",
     "Pripnúť hore": "Připnout nahoru",
     "Odopnúť": "Odepnout",
     "Pripnuté": "Připnuté",
@@ -3419,7 +3438,7 @@
  "ne": "ne",
  "Pondelok": "Pondělí"
 };
-  const RULES = [["^Skopírované: (\\d+)$", "Zkopírováno: $1"],["^Pridať scenár k dispozíciám „(.*?)“$", "Přidat scénář k dispozicím „$1“"],["^Pridať scenár k prezentácii „(.*?)“$", "Přidat scénář k prezentaci „$1“"],["^Pridať scenár a prezentáciu k dispozíciám „(.*?)“$", "Přidat scénář a prezentaci k dispozicím „$1“"],["^Pridať scenár a dispozíciu k prezentácii „(.*?)“$", "Přidat scénář a dispozice k prezentaci „$1“"],["^Nový scenár „(.*?)“ v knižnici ([^:]*?)\\.$", "Nový scénář „$1“ v knihovně $2."],
+  const RULES = [["^aktualizuje sa o (\\d+) s$", "aktualizuje se za $1 s"],["^\u010co je nov\u00e9 vo verzii (.+)$", "Co je nového ve verzi $1"],["^Vystrihnut\u00e9: (\\d+)$", "Vyjmuto: $1"],["^Skopírované: (\\d+)$", "Zkopírováno: $1"],["^Pridať scenár k dispozíciám „(.*?)“$", "Přidat scénář k dispozicím „$1“"],["^Pridať scenár k prezentácii „(.*?)“$", "Přidat scénář k prezentaci „$1“"],["^Pridať scenár a prezentáciu k dispozíciám „(.*?)“$", "Přidat scénář a prezentaci k dispozicím „$1“"],["^Pridať scenár a dispozíciu k prezentácii „(.*?)“$", "Přidat scénář a dispozice k prezentaci „$1“"],["^Nový scenár „(.*?)“ v knižnici ([^:]*?)\\.$", "Nový scénář „$1“ v knihovně $2."],
     [/^Pridať prezentáciu k scenáru „([\s\S]+)“$/, "Přidat prezentaci ke scénáři „$1“"],
     [/^Prezentácia sa nevytvorila: ([\s\S]+)$/, "Prezentace se nevytvořila: $1"],
     [/^Nová prezentácia z „([\s\S]+)“ \(samostatný dokument\)\.$/, "Nová prezentace z „$1“ (samostatný dokument)."],

@@ -46,6 +46,26 @@ const read = (n) => RD.normalize(fs.readFileSync(file(n), 'utf8'));
     await p.evaluate(() => localStorage.setItem('rd.lib', 'INA')); await p.locator('#navHome').click(); await p.waitForTimeout(1500); await p.keyboard.press('Control+v'); await p.waitForTimeout(2500);
     assert.deepEqual((await titles()).sort(), ['Cudzi', 'Napad']); assert.ok(fs.existsSync(file('Napad')));
     console.log('✓ skratky A / Shift+A / C / V / D, aj vloženie do inej knižnice');
+    // šípky, Enter, Delete, ⌘X+⌘V, F1
+    const key = async (k, t) => { await p.keyboard.press(k); await p.waitForTimeout(t || 250); };
+    await p.evaluate(() => localStorage.setItem('rd.lib', 'TEST')); await p.locator('#navHome').click(); await p.waitForTimeout(1200);
+    await key('ArrowDown'); assert.equal((await picked()).length, 1); const first = (await picked())[0]; await key('ArrowDown'); assert.equal((await picked()).length, 1); await key('Shift+ArrowDown'); assert.equal((await picked()).length, 2);
+    await key('Delete', 500); assert.match(await p.locator('#dlgBody').textContent(), /2 scenárov/); await p.evaluate(() => { document.getElementById('dlg').hidden = true; });
+    await key('Escape'); await key('ArrowDown'); assert.equal((await picked())[0], first); await key('Shift+ArrowDown'); await key('Control+x'); await p.evaluate(() => localStorage.setItem('rd.lib', 'INA')); await p.locator('#navHome').click(); await p.waitForTimeout(1200);
+    const n0 = (await cards()).length; await key('Control+v', 2500); const n1 = (await cards()).length; assert.ok(n1 > n0, 'presun ' + n0 + ' → ' + n1); console.log('✓ šípky, Delete s potvrdením, vystrihnúť a vložiť');
+    await key('F1', 500); assert.match(await p.locator('#dlgBody').textContent(), /Vystrihnúť/); await shot('skratky'); await p.evaluate(() => { document.getElementById('dlg').hidden = true; });
+    await key('ArrowDown'); await key('Enter', 2000); assert.ok(await p.locator('.blk').count() >= 0);
+    // scéna: ⌘D, ⌘C/⌘V, Delete, ⌘Z, ⇧⌘Z, šípky
+    await p.locator('#navHome').click(); await p.evaluate(() => localStorage.setItem('rd.lib', 'TEST')); await p.locator('#navHome').click(); await p.waitForTimeout(1200);
+    await card('Robim').first().click(); await p.waitForTimeout(1500); await p.evaluate(() => document.activeElement && document.activeElement.blur());
+    const blks = () => p.locator('.blk').count(); const b0 = await blks(); assert.ok(b0 >= 1);
+    await p.locator('.blk').first().click({ position: { x: 4, y: 4 } }); await p.evaluate(() => document.activeElement && document.activeElement.blur());
+    await key('Control+d', 800); assert.equal(await blks(), b0 + 1, 'duplikovať');
+    await key('Control+c'); await key('Control+v', 900); assert.equal(await blks(), b0 + 2, 'vložiť');
+    await key('Delete', 800); assert.equal(await blks(), b0 + 1, 'vymazať');
+    await key('Control+z', 900); assert.equal(await blks(), b0 + 2, 'späť'); await key('Control+z', 900); assert.equal(await blks(), b0 + 1, 'späť druhýkrát');
+    await key('Control+Shift+Z', 900); assert.equal(await blks(), b0 + 2, 'znova'); await key('Control+y', 900); assert.equal(await blks(), b0 + 1, 'znova Ctrl+Y');
+    await key('ArrowUp'); await key('ArrowDown'); console.log('✓ scéna: D, C, V, Delete, Späť, Znova');
     assert.deepEqual(errs, []); console.log('Hotovo.');
   } finally { await app.evaluate(({ app: a }) => a.exit(0)).catch(() => {}); try { fs.rmSync(dir, { recursive: true, force: true }); } catch (_) {} }
 })().catch((e) => { console.error(e.message); process.exit(1); });

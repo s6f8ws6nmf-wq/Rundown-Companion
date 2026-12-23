@@ -2,6 +2,10 @@
 
 ## 1.7.12
 - Knižnica má skratky: ⌘ / Ctrl + C kopíruje vybrané (alebo kartu pod myšou), V ich vloží do zobrazenej knižnice, D ich duplikuje, A vyberie všetko a ⇧A výber zruší.
+- Knižnica ďalej: šípky (aj so Shift), Enter otvorí, Delete vymaže po potvrdení, ⌘X + ⌘V presunie, ⌘F hľadá, F5 obnoví.
+- Scenár, označená scéna: ⌘C / X / V, ⌘D, Delete, ↑ ↓, ⌥↑ ⌥↓. Esc odíde z textu.
+- Aktualizácie: menšie tlačidlá v stavovom riadku, „Čo je nové“ so zoznamom zmien. Pri zapnutých automatických aktualizáciách sa nová verzia po minúte sama stiahne a po minúte nečinnosti sa appka reštartuje („Neskôr“ to zastaví).
+- Znova (⇧⌘Z, Ctrl+Y) a prehľad skratiek (F1). Oprava: opakované ⌘Z vracia ďalšie kroky.
 
 ## 1.7.11
 - Knižnica: samostatná prezentácia alebo dispozícia má vo voľných stĺpcoch „+“ – založí k nej scenár (z dispozície aj s dňami a scénami), prípadne aj druhý dokument, a prepojí ich.
