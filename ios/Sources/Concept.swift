@@ -223,7 +223,6 @@ struct NewConcept: View {
                     Button { folder = true } label: { Label("Vybrať priečinok", systemImage: "folder") }
                     if !f.dir.isEmpty { Button("Predvolený priečinok") { f.dir = "" } }
                 }
-                .sheet(isPresented: $folder) { CloudFolderPicker(dav: lib.dav, start: f.dir.isEmpty ? (lib.lib?.path ?? "") : f.dir) { f.dir = $0 } }
                 Section("Hlavička") {
                     TextField("Názov epizódy", text: $f.title)
                     TextField("Séria", text: $f.season).keyboardType(.numberPad)
@@ -240,6 +239,7 @@ struct NewConcept: View {
                 }
             }
             .navigationTitle("Nový koncept")
+            .sheet(isPresented: $folder) { CloudFolderPicker(dav: lib.dav, start: f.dir.isEmpty ? (lib.lib?.path ?? "") : f.dir) { f.dir = $0 } }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Zrušiť") { dismiss() } }
@@ -607,7 +607,7 @@ struct ConceptView: View {
         let dir = uploadDir.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
         do { try await dav.mkcol(dir) } catch {          // chýbajú aj nadradené priečinky – vytvoria sa postupne
             var cur = ""
-            for seg in dir.split(separator: "/") { cur += (cur.isEmpty ? "" : "/") + seg; try? await dav.mkcol(cur) }
+            for seg in dir.split(separator: "/") { cur += (cur.isEmpty ? "" : "/") + String(seg); try? await dav.mkcol(cur) }
         }
         let base = String(("Koncept_" + field).folding(options: .diacriticInsensitive, locale: nil).map { $0.isASCII && ($0.isLetter || $0.isNumber) ? $0 : "_" }.prefix(60))
         let df = DateFormatter(); df.locale = Locale(identifier: "en_US_POSIX"); df.dateFormat = "yyyyMMddHHmmss"
