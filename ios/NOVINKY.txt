@@ -1,9 +1,11 @@
+Verzia 1.8.6 (build 261)
+• GFX – vložený blok s grafikou v texte scény (v editore cez ceruzku)
+• Koncept: priečinok v cloude, kam sa všetko nahráva; scenár iba s konceptom sa otvorí rovno v Koncepte
+
 Verzia 1.8.5 (build 260)
 • Komentáre k scenáru a dispozíciám (v editore cez ceruzku): vyriešené, nedá sa vyriešiť, poznámka, meno
 • Zvýraznenie textu, ktorého sa komentár týka
 • Deň, názov a prepínač komentárov ostávajú pri rolovaní hore
-• GFX – vložený blok s grafikou v texte scény (v editore cez ceruzku)
-• Koncept: priečinok v cloude, kam sa všetko nahráva; scenár iba s konceptom sa otvorí rovno v Koncepte
 
 Verzia 1.8.4 (build 259)
 • Koncept: text pošlete do WhatsApp skupiny (papierové lietadielko → Poslať → WhatsApp)
