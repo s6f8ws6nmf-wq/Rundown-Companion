@@ -2,9 +2,15 @@
 (function (root) {
   'use strict';
   const DICT = {
+    "Pokyn pre AI": "Utasítás az MI-nek",
+    "Ďalší pokyn pre AI": "További utasítás az MI-nek",
+    "Prerobiť návrh": "Javaslat átdolgozása",
+    "AI prerába návrh…": "Az MI átdolgozza a javaslatot…",
+    "Napíšte, čo má AI v scenári urobiť (aj bez komentárov) – napr. „skráť Deň 2“, „drž sa štýlu ostatných scén“": "Írja le, mit tegyen az MI a forgatókönyvben (megjegyzések nélkül is) – pl. „rövidítsd a 2. napot“, „tartsd a többi jelenet stílusát”",
+    "Čo má AI v návrhu zmeniť alebo doplniť? – napr. „druhú scénu ešte skráť“, „pridaj cliffhanger“": "Mit módosítson vagy egészítsen ki az MI a javaslatban? – pl. „a második jelenetet rövidítsd még”, „adj hozzá cliffhangert”",
     "Aktualizovať cez AI": "Frissítés MI-vel",
     "Aktualizovať scenár cez AI podľa komentárov a poznámok – zmeny najprv uvidíte a potvrdíte": "A forgatókönyv frissítése MI-vel a megjegyzések és jegyzetek alapján – a módosításokat előbb látja és jóváhagyja",
-    "Aktualizovať scenár cez AI podľa komentárov": "A forgatókönyv frissítése MI-vel a megjegyzések alapján",
+    "Aktualizovať scenár cez AI": "A forgatókönyv frissítése MI-vel",
     "Aktualizovať cez AI – náhľad zmien": "Frissítés MI-vel – módosítások előnézete",
     "Aktualizovať scenár – náhľad zmien": "Forgatókönyv frissítése – módosítások előnézete",
     "Aktualizovať tento scenár": "Ennek a forgatókönyvnek a frissítése",
@@ -49,7 +55,7 @@
     "Nastavenia AI": "MI-beállítások",
     "Splnené komentáre označiť ako vyriešené": "A teljesített megjegyzések megjelölése megoldottként",
     "Text scenára a komentáre sa odošlú zvolenej AI. Nič sa nezmení, kým zmeny nepotvrdíte.": "A forgatókönyv szövege és a megjegyzések a választott MI-hez kerülnek. Jóváhagyásig semmi sem változik.",
-    "V scenári nie sú otvorené komentáre. Napíšte ich k scénam, alebo zadajte pokyn nižšie.": "Nincsenek nyitott megjegyzések. Írjon a jelenetekhez, vagy adjon utasítást lent.",
+    "V scenári nie sú otvorené komentáre. Napíšte ich k scénam, alebo zadajte pokyn vyššie.": "Nincsenek nyitott megjegyzések. Írjon a jelenetekhez, vagy adjon utasítást fent.",
     "AI upravuje scenár podľa komentárov…": "Az MI a megjegyzések alapján szerkeszti a forgatókönyvet…",
     "Splnené": "Kész",
     "Bez odpovede": "Nincs válasz",

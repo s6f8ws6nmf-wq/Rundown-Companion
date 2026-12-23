@@ -3,9 +3,15 @@
 (function (root) {
   'use strict';
   const DICT = {
+    "Pokyn pre AI": "Instruction for AI",
+    "Ďalší pokyn pre AI": "Further instruction for AI",
+    "Prerobiť návrh": "Revise proposal",
+    "AI prerába návrh…": "AI is revising the proposal…",
+    "Napíšte, čo má AI v scenári urobiť (aj bez komentárov) – napr. „skráť Deň 2“, „drž sa štýlu ostatných scén“": "Write what the AI should do in the rundown (even without comments) – e.g. “shorten Day 2”, “keep the style of the other scenes”",
+    "Čo má AI v návrhu zmeniť alebo doplniť? – napr. „druhú scénu ešte skráť“, „pridaj cliffhanger“": "What should the AI change or add in the proposal? – e.g. “shorten the second scene more”, “add a cliffhanger”",
     "Aktualizovať cez AI": "Update with AI",
     "Aktualizovať scenár cez AI podľa komentárov a poznámok – zmeny najprv uvidíte a potvrdíte": "Update the rundown with AI from the comments and notes – you see and confirm the changes first",
-    "Aktualizovať scenár cez AI podľa komentárov": "Update the rundown with AI from comments",
+    "Aktualizovať scenár cez AI": "Update the rundown with AI",
     "Aktualizovať cez AI – náhľad zmien": "Update with AI – preview of changes",
     "Aktualizovať scenár – náhľad zmien": "Update rundown – preview of changes",
     "Aktualizovať tento scenár": "Update this rundown",
@@ -50,7 +56,7 @@
     "Nastavenia AI": "AI settings",
     "Splnené komentáre označiť ako vyriešené": "Mark fulfilled comments as resolved",
     "Text scenára a komentáre sa odošlú zvolenej AI. Nič sa nezmení, kým zmeny nepotvrdíte.": "The rundown text and comments are sent to the chosen AI. Nothing changes until you confirm the changes.",
-    "V scenári nie sú otvorené komentáre. Napíšte ich k scénam, alebo zadajte pokyn nižšie.": "There are no open comments in the rundown. Write them at the scenes, or enter an instruction below.",
+    "V scenári nie sú otvorené komentáre. Napíšte ich k scénam, alebo zadajte pokyn vyššie.": "There are no open comments in the rundown. Write them at the scenes, or enter an instruction above.",
     "AI upravuje scenár podľa komentárov…": "AI is editing the rundown from the comments…",
     "Splnené": "Done",
     "Bez odpovede": "No answer",

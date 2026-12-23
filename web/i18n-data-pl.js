@@ -2,9 +2,15 @@
 (function (root) {
   'use strict';
   const DICT = {
+    "Pokyn pre AI": "Polecenie dla AI",
+    "Ďalší pokyn pre AI": "Kolejne polecenie dla AI",
+    "Prerobiť návrh": "Popraw propozycję",
+    "AI prerába návrh…": "AI poprawia propozycję…",
+    "Napíšte, čo má AI v scenári urobiť (aj bez komentárov) – napr. „skráť Deň 2“, „drž sa štýlu ostatných scén“": "Napisz, co AI ma zrobić w scenariuszu (także bez komentarzy) – np. „skróć Dzień 2”, „trzymaj się stylu pozostałych scen”",
+    "Čo má AI v návrhu zmeniť alebo doplniť? – napr. „druhú scénu ešte skráť“, „pridaj cliffhanger“": "Co AI ma zmienić lub dodać w propozycji? – np. „skróć jeszcze drugą scenę”, „dodaj cliffhanger”",
     "Aktualizovať cez AI": "Aktualizuj przez AI",
     "Aktualizovať scenár cez AI podľa komentárov a poznámok – zmeny najprv uvidíte a potvrdíte": "Zaktualizuj scenariusz przez AI według komentarzy i notatek – zmiany najpierw zobaczysz i potwierdzisz",
-    "Aktualizovať scenár cez AI podľa komentárov": "Zaktualizuj scenariusz przez AI według komentarzy",
+    "Aktualizovať scenár cez AI": "Zaktualizuj scenariusz przez AI",
     "Aktualizovať cez AI – náhľad zmien": "Aktualizacja przez AI – podgląd zmian",
     "Aktualizovať scenár – náhľad zmien": "Aktualizacja scenariusza – podgląd zmian",
     "Aktualizovať tento scenár": "Zaktualizuj ten scenariusz",
@@ -49,7 +55,7 @@
     "Nastavenia AI": "Ustawienia AI",
     "Splnené komentáre označiť ako vyriešené": "Oznacz spełnione komentarze jako rozwiązane",
     "Text scenára a komentáre sa odošlú zvolenej AI. Nič sa nezmení, kým zmeny nepotvrdíte.": "Tekst scenariusza i komentarze zostaną wysłane do wybranej AI. Nic się nie zmieni, dopóki nie potwierdzisz.",
-    "V scenári nie sú otvorené komentáre. Napíšte ich k scénam, alebo zadajte pokyn nižšie.": "W scenariuszu nie ma otwartych komentarzy. Dodaj je do scen albo wpisz wskazówkę poniżej.",
+    "V scenári nie sú otvorené komentáre. Napíšte ich k scénam, alebo zadajte pokyn vyššie.": "W scenariuszu nie ma otwartych komentarzy. Dodaj je do scen albo wpisz wskazówkę powyżej.",
     "AI upravuje scenár podľa komentárov…": "AI zmienia scenariusz według komentarzy…",
     "Splnené": "Zrobione",
     "Bez odpovede": "Bez odpowiedzi",

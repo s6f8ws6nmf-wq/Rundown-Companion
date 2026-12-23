@@ -2,9 +2,15 @@
 (function (root) {
   'use strict';
   const DICT = {
+    "Pokyn pre AI": "Anweisung für die KI",
+    "Ďalší pokyn pre AI": "Weitere Anweisung für die KI",
+    "Prerobiť návrh": "Vorschlag überarbeiten",
+    "AI prerába návrh…": "Die KI überarbeitet den Vorschlag…",
+    "Napíšte, čo má AI v scenári urobiť (aj bez komentárov) – napr. „skráť Deň 2“, „drž sa štýlu ostatných scén“": "Schreiben Sie, was die KI im Drehbuch tun soll (auch ohne Kommentare) – z. B. „Tag 2 kürzen“, „Stil der anderen Szenen beibehalten“",
+    "Čo má AI v návrhu zmeniť alebo doplniť? – napr. „druhú scénu ešte skráť“, „pridaj cliffhanger“": "Was soll die KI am Vorschlag ändern oder ergänzen? – z. B. „zweite Szene weiter kürzen“, „Cliffhanger hinzufügen“",
     "Aktualizovať cez AI": "Mit KI aktualisieren",
     "Aktualizovať scenár cez AI podľa komentárov a poznámok – zmeny najprv uvidíte a potvrdíte": "Drehbuch mit KI nach Kommentaren und Notizen aktualisieren – Sie sehen und bestätigen die Änderungen zuerst",
-    "Aktualizovať scenár cez AI podľa komentárov": "Drehbuch mit KI nach Kommentaren aktualisieren",
+    "Aktualizovať scenár cez AI": "Drehbuch mit KI aktualisieren",
     "Aktualizovať cez AI – náhľad zmien": "Mit KI aktualisieren – Vorschau der Änderungen",
     "Aktualizovať scenár – náhľad zmien": "Drehbuch aktualisieren – Vorschau der Änderungen",
     "Aktualizovať tento scenár": "Dieses Drehbuch aktualisieren",
@@ -49,7 +55,7 @@
     "Nastavenia AI": "KI-Einstellungen",
     "Splnené komentáre označiť ako vyriešené": "Erledigte Kommentare als gelöst markieren",
     "Text scenára a komentáre sa odošlú zvolenej AI. Nič sa nezmení, kým zmeny nepotvrdíte.": "Drehbuchtext und Kommentare werden an die gewählte KI gesendet. Nichts ändert sich, bevor Sie bestätigen.",
-    "V scenári nie sú otvorené komentáre. Napíšte ich k scénam, alebo zadajte pokyn nižšie.": "Im Drehbuch gibt es keine offenen Kommentare. Schreiben Sie welche zu den Szenen oder geben Sie unten eine Anweisung ein.",
+    "V scenári nie sú otvorené komentáre. Napíšte ich k scénam, alebo zadajte pokyn vyššie.": "Im Drehbuch gibt es keine offenen Kommentare. Schreiben Sie welche zu den Szenen oder geben Sie oben eine Anweisung ein.",
     "AI upravuje scenár podľa komentárov…": "Die KI bearbeitet das Drehbuch nach den Kommentaren…",
     "Splnené": "Erledigt",
     "Bez odpovede": "Keine Antwort",

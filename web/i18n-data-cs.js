@@ -2,9 +2,15 @@
 (function (root) {
   'use strict';
   const DICT = {
+    "Pokyn pre AI": "Pokyn pro AI",
+    "Ďalší pokyn pre AI": "Další pokyn pro AI",
+    "Prerobiť návrh": "Přepracovat návrh",
+    "AI prerába návrh…": "AI přepracovává návrh…",
+    "Napíšte, čo má AI v scenári urobiť (aj bez komentárov) – napr. „skráť Deň 2“, „drž sa štýlu ostatných scén“": "Napište, co má AI ve scénáři udělat (i bez komentářů) – např. „zkrať Den 2“, „drž se stylu ostatních scén“",
+    "Čo má AI v návrhu zmeniť alebo doplniť? – napr. „druhú scénu ešte skráť“, „pridaj cliffhanger“": "Co má AI v návrhu změnit nebo doplnit? – např. „druhou scénu ještě zkrať“, „přidej cliffhanger“",
     "Aktualizovať cez AI": "Aktualizovat přes AI",
     "Aktualizovať scenár cez AI podľa komentárov a poznámok – zmeny najprv uvidíte a potvrdíte": "Aktualizovat scénář přes AI podle komentářů a poznámek – změny nejdřív uvidíte a potvrdíte",
-    "Aktualizovať scenár cez AI podľa komentárov": "Aktualizovat scénář přes AI podle komentářů",
+    "Aktualizovať scenár cez AI": "Aktualizovat scénář přes AI",
     "Aktualizovať cez AI – náhľad zmien": "Aktualizovat přes AI – náhled změn",
     "Aktualizovať scenár – náhľad zmien": "Aktualizovat scénář – náhled změn",
     "Aktualizovať tento scenár": "Aktualizovat tento scénář",
@@ -49,7 +55,7 @@
     "Nastavenia AI": "Nastavení AI",
     "Splnené komentáre označiť ako vyriešené": "Splněné komentáře označit jako vyřešené",
     "Text scenára a komentáre sa odošlú zvolenej AI. Nič sa nezmení, kým zmeny nepotvrdíte.": "Text scénáře a komentáře se odešlou zvolené AI. Nic se nezmění, dokud změny nepotvrdíte.",
-    "V scenári nie sú otvorené komentáre. Napíšte ich k scénam, alebo zadajte pokyn nižšie.": "Ve scénáři nejsou otevřené komentáře. Napište je ke scénám, nebo zadejte pokyn níže.",
+    "V scenári nie sú otvorené komentáre. Napíšte ich k scénam, alebo zadajte pokyn vyššie.": "Ve scénáři nejsou otevřené komentáře. Napište je ke scénám, nebo zadejte pokyn výše.",
     "AI upravuje scenár podľa komentárov…": "AI upravuje scénář podle komentářů…",
     "Splnené": "Splněno",
     "Bez odpovede": "Bez odpovědi",

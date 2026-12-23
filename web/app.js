@@ -7105,7 +7105,7 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
     const at = (x) => { const i = doc.days.indexOf(x.day); return i * 1000 + (x.id ? x.day.blocks.findIndex((b) => b.id === x.id) + 1 : 0); };
     return L.sort((a, b) => at(a) - at(b) || a.c.created - b.c.created);
   }
-  const cmAiPrompt = (list, extra) => `${window.RDAI.CLAUDE_RULES}
+  const cmAiPrompt = (list, extra, prev) => `${window.RDAI.CLAUDE_RULES}
 
 ÚLOHA: Uprav scenár PODĽA KOMENTÁROV nižšie. Zmeň iba to, čo komentáre žiadajú – nič iné nevylepšuj, neskracuj ani neprepisuj.
 VÝSTUP – IBA ZMENENÉ A NOVÉ SCÉNY (toto platí namiesto pravidla o posielaní celého dňa):
@@ -7120,39 +7120,58 @@ KOMENTÁRE:
 ${list.map((x, i) => `[K${i + 1}] ${x.where}${x.id ? ` {${x.id}}` : ' (celý deň)'}${x.c.by ? ` – ${x.c.by}` : ''}: ${String(x.c.text || '').trim()}${x.c.note ? `\n     poznámka${x.c.noteBy ? ` (${x.c.noteBy})` : ''}: ${String(x.c.note).trim()}` : ''}`).join('\n') || '(žiadne)'}
 ${extra ? `\nPOKYN NAVYŠE: ${extra}\n` : ''}
 AKTUÁLNY SCENÁR:
-${RD.toText(doc)}`;
+${RD.toText(doc)}${prev ? `
+
+TVOJ PREDOŠLÝ NÁVRH (ešte sa nepoužil, v scenári nie je):
+${prev.raw}
+
+PRIPOMIENKY K NÁVRHU (posledná má prednosť):
+${prev.asks.map((q, i) => `${i + 1}. ${q}`).join('\n')}
+
+Vráť CELÝ návrh znova v rovnakom formáte – aj scény z predošlého návrhu, ktorých sa pripomienky netýkajú (tie nechaj bez zmeny), aj časť „=== KOMENTÁRE ===“.` : ''}`;
   // odpoveď AI → text scén + odpovede ku komentárom
   function cmAiParse(text) {
     const t = String(text || '').replace(/^\s*```[a-z]*\n?/i, '').replace(/```\s*$/, ''), i = t.search(/^===\s*KOMENT[ÁA]RE\s*===/im), ans = new Map();
     if (i >= 0) for (const m of t.slice(i).matchAll(/^\s*[-•]?\s*\[?K(\d+)\]?\s*[:–-]?\s*(OK|NED[ÁA]\s*SA)\b\s*[:–-]?\s*(.*)$/gim)) ans.set(Number(m[1]), { ok: /^OK/i.test(m[2]), t: m[3].trim() });
     return { text: (i >= 0 ? t.slice(0, i) : t).trim(), ans };
   }
-  function openCmAi() {
+  function openCmAi(st) {      // st = {sel, extra, model, mark} pri návrate z náhľadu
+    st = st || {};
     if (noScen) { toast('Najprv otvorte scenár.'); return; }
     const L = cmAiList(), A = prefs.ai || {}, own = A.key && A.provider && A.provider !== 'gemini' ? A.provider : '';
     const model = h('select', {}, own === 'claude' ? CLAUDE_MODELS.map(([v, n]) => h('option', { value: 'c:' + v, selected: v === (A.model || AI_PROV.claude.model) }, n)) : own ? h('option', { value: 'own', selected: true }, `${AI_PROV[own].name} (${A.model || AI_PROV[own].model})`) : null, h('option', { value: 'gemini', selected: !own }, 'Google Gemini'));
-    const sel = new Set(L.map((x) => x.c.id)), extra = h('textarea', { rows: 2, placeholder: 'Pokyn navyše (nepovinné) – napr. „drž sa štýlu ostatných scén“' }), mark = h('input', { type: 'checkbox', checked: true });
+    const sel = new Set(L.map((x) => x.c.id).filter((id) => !st.sel || st.sel.includes(id))), extra = h('textarea', { class: 'cmai-x', placeholder: 'Napíšte, čo má AI v scenári urobiť (aj bez komentárov) – napr. „skráť Deň 2“, „drž sa štýlu ostatných scén“' }), mark = h('input', { type: 'checkbox', checked: st.mark !== false });
+    extra.value = st.extra || ''; if (st.model && [...model.options].some((o) => o.value === st.model)) model.value = st.model;
     const est = h('p', { class: 'note-s' }), run = h('div', {}), go1 = h('button', { class: 'pri' }, ico('spark', 'Pripraviť zmeny'));
     const used = () => L.filter((x) => sel.has(x.c.id));
     const calc = () => { const n = cmAiPrompt(used(), extra.value).length, c = model.value.startsWith('c:') ? aiCost(model.value.slice(2), Math.round(n / 2.6), 4000) : null; est.textContent = (c != null ? `Odhad ceny: ≈ ${money(c)}. ` : '') + 'Text scenára a komentáre sa odošlú zvolenej AI. Nič sa nezmení, kým zmeny nepotvrdíte.'; go1.disabled = !used().length && !extra.value.trim(); };
     const box = h('div', { class: 'cmai' },
-      L.length ? h('div', { class: 'cmai-l' }, L.map((x) => h('label', { class: 'cmai-c' }, h('input', { type: 'checkbox', checked: true, onchange: (e) => { if (e.target.checked) sel.add(x.c.id); else sel.delete(x.c.id); calc(); } }), h('div', {}, h('small', {}, x.where + (x.c.by ? ' · ' + x.c.by : '')), h('div', {}, x.c.text || ''), x.c.note ? h('div', { class: 'nt' }, 'Poznámka: ' + x.c.note) : null))))
-        : h('div', { class: 'empty' }, 'V scenári nie sú otvorené komentáre. Napíšte ich k scénam, alebo zadajte pokyn nižšie.'),
-      extra, h('div', { class: 'grid2' }, h('label', {}, 'AI'), model), h('label', { class: 'chk' }, mark, ' Splnené komentáre označiť ako vyriešené'), est,
+      h('b', { class: 'cmai-h' }, 'Pokyn pre AI'), extra, h('b', { class: 'cmai-h' }, 'Komentáre'),
+      L.length ? h('div', { class: 'cmai-l' }, L.map((x) => h('label', { class: 'cmai-c' }, h('input', { type: 'checkbox', checked: sel.has(x.c.id), onchange: (e) => { if (e.target.checked) sel.add(x.c.id); else sel.delete(x.c.id); calc(); } }), h('div', {}, h('small', {}, x.where + (x.c.by ? ' · ' + x.c.by : '')), h('div', {}, x.c.text || ''), x.c.note ? h('div', { class: 'nt' }, 'Poznámka: ' + x.c.note) : null))))
+        : h('div', { class: 'empty' }, 'V scenári nie sú otvorené komentáre. Napíšte ich k scénam, alebo zadajte pokyn vyššie.'),
+      h('div', { class: 'grid2' }, h('label', {}, 'AI'), model), h('label', { class: 'chk' }, mark, ' Splnené komentáre označiť ako vyriešené'), est,
       h('div', { class: 'btns' }, go1, h('button', { onclick: () => { closeDialog(); openSettings('ai'); } }, ico('gear', 'Nastavenia AI')), h('button', { onclick: closeDialog }, 'Zrušiť')), run);
     model.addEventListener('change', calc); extra.addEventListener('input', calc); calc();
-    go1.addEventListener('click', async () => {
-      const list = used(), id = doc.id, from = Date.now(), user = cmAiPrompt(list, extra.value.trim()), pr = progress('AI upravuje scenár podľa komentárov…'); pr.set(null, null); run.innerHTML = ''; run.append(pr.el); go1.disabled = true;
-      const fail = (msg, raw) => { run.innerHTML = ''; run.append(h('p', { class: 'err' }, msg)); if (raw) run.append(h('pre', { class: 'ai-raw' }, raw.slice(0, 3000))); go1.disabled = false; };
+    // pošle zadanie AI a ukáže náhľad; prev = {raw, asks} pri prerábaní návrhu, ui = {box, run, btn} okna, z ktorého sa posiela
+    const send = async (list, prev, ui) => {
+      const id = doc.id, from = Date.now(), v = model.value, pr = progress(prev ? 'AI prerába návrh…' : 'AI upravuje scenár podľa komentárov…'); pr.set(null, null); ui.run.innerHTML = ''; ui.run.append(pr.el); ui.btn.disabled = true;
+      const fail = (msg, raw) => { ui.run.innerHTML = ''; ui.run.append(h('p', { class: 'err' }, msg)); if (raw) ui.run.append(h('pre', { class: 'ai-raw' }, raw.slice(0, 3000))); ui.btn.disabled = false; };
       try {
-        const v = model.value, opt = v.startsWith('c:') ? { scen: true, model: v.slice(2) } : v === 'gemini' ? { via: 'gemini' } : { scen: true };
-        const text = await aiCall('Si scenárista reality TV. Odpovedáš IBA textom vo formáte RUNDOWN COMPANION, bez úvodu a bez vysvetlenia.', user, opt);
-        if (!box.isConnected || $('dlg').hidden || doc.id !== id) { toast('Okno bolo zavreté – návrh AI sa nepoužil.'); return; }
+        const opt = v.startsWith('c:') ? { scen: true, model: v.slice(2) } : v === 'gemini' ? { via: 'gemini' } : { scen: true };
+        const text = await aiCall('Si scenárista reality TV. Odpovedáš IBA textom vo formáte RUNDOWN COMPANION, bez úvodu a bez vysvetlenia.', cmAiPrompt(list, extra.value.trim(), prev), opt);
+        if (!ui.box.isConnected || $('dlg').hidden || doc.id !== id) { toast('Okno bolo zavreté – návrh AI sa nepoužil.'); return; }
         const p = cmAiParse(text); if (!/^##\s/m.test(p.text) && !p.ans.size) { fail('Odpoveď AI nie je vo formáte scenára.', text); return; }
         const d = RD.patchDiff(doc, p.text || '=== RUNDOWN COMPANION ===', { partial: true, from });
         d.changes = d.changes.filter((c) => !/^(head|list|person-del)/.test(c.kind));
-        const extraBox = () => (list.length ? h('div', { class: 'cmai-a' }, h('h4', {}, 'Komentáre'), list.map((x, i) => { const a = p.ans.get(i + 1); return h('div', { class: 'cmai-r ' + (a ? (a.ok ? 'ok' : 'no') : '') }, h('b', {}, a ? (a.ok ? 'Splnené' : 'Nedá sa') : 'Bez odpovede'), h('span', {}, `${x.where}: ${x.c.text || x.c.note}`), a && a.t ? h('small', {}, a.t) : null); })) : null);
-        patchView(d, { title: 'Aktualizovať cez AI – náhľad zmien', extra: extraBox, back: () => openCmAi(), done: (keys, r) => {
+        const asks = prev ? prev.asks : [];
+        const extraBox = () => {
+          const q = h('textarea', { class: 'cmai-x', placeholder: 'Čo má AI v návrhu zmeniť alebo doplniť? – napr. „druhú scénu ešte skráť“, „pridaj cliffhanger“' }), run2 = h('div', {}), btn = h('button', { disabled: true }, ico('spark', 'Prerobiť návrh')), bx = h('div', { class: 'cmai cmai-re' });
+          q.addEventListener('input', () => { btn.disabled = !q.value.trim(); });
+          btn.addEventListener('click', () => send(list, { raw: text, asks: [...asks, q.value.trim()] }, { box: bx, run: run2, btn }));
+          bx.append(h('b', { class: 'cmai-h' }, 'Ďalší pokyn pre AI'), ...asks.map((t) => h('div', { class: 'cmai-q' }, t)), q, h('div', { class: 'btns' }, btn), run2);
+          return h('div', {}, list.length ? h('div', { class: 'cmai-a' }, h('h4', {}, 'Komentáre'), list.map((x, i) => { const a = p.ans.get(i + 1); return h('div', { class: 'cmai-r ' + (a ? (a.ok ? 'ok' : 'no') : '') }, h('b', {}, a ? (a.ok ? 'Splnené' : 'Nedá sa') : 'Bez odpovede'), h('span', {}, `${x.where}: ${x.c.text || x.c.note}`), a && a.t ? h('small', {}, a.t) : null); })) : null, bx);
+        };
+        patchView(d, { title: 'Aktualizovať cez AI – náhľad zmien', extra: extraBox, back: () => openCmAi({ sel: list.map((x) => x.c.id), extra: extra.value, model: v, mark: mark.checked }), done: (keys) => {
           if (!mark.checked) return; const t = Date.now(), ks = new Set(keys);
           const byId = new Map(d.changes.filter((c) => c.ref).map((c) => [c.ref.id, c])), dayUsed = (dd) => d.changes.some((c) => ks.has(c.key) && (c.day === dd.id || c.where === dd.label + (dd.title ? ' – ' + dd.title : '')));
           list.forEach((x, i) => {      // vyriešený je iba komentár, ktorý AI splnila a ktorého zmena sa naozaj použila
@@ -7162,10 +7181,11 @@ ${RD.toText(doc)}`;
           });
         } });
       } catch (e) { fail(e.message + (/\b(401|403)\b/.test(e.message) ? ' – kľúč neplatí. Zadajte vlastný kľúč Claude alebo Gemini v Nastaveniach › AI.' : '')); }
-    });
-    dialog('Aktualizovať scenár cez AI podľa komentárov', box, true); setTimeout(() => { if (!L.length) extra.focus(); }, 50);
+    };
+    go1.addEventListener('click', () => send(used(), null, { box, run, btn: go1 }));
+    dialog('Aktualizovať scenár cez AI', box, true); setTimeout(() => extra.focus(), 50);
   }
-  const cmAiBtn = () => h('button', { class: 'cm-ai', title: 'Aktualizovať scenár cez AI podľa komentárov a poznámok – zmeny najprv uvidíte a potvrdíte', onclick: openCmAi }, ico('spark', 'Aktualizovať cez AI'));
+  const cmAiBtn = () => h('button', { class: 'cm-ai', title: 'Aktualizovať scenár cez AI podľa komentárov a poznámok – zmeny najprv uvidíte a potvrdíte', onclick: () => openCmAi() }, ico('spark', 'Aktualizovať cez AI'));
 
   // ---------- import: PDF / Word / Pages / TXT → scenario (Groq in the app, or Claude via copy/paste) ----------
   const isFormat = (t) => /^\s*(===\s*RUNDOWN|#\s+\S)/m.test(t) && /^##\s+\S/m.test(t);
