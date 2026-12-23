@@ -1,6 +1,6 @@
 {
   "version": "1.7.7",
-  "notes": "Import › Aktualizovať tento scenár: upravený text alebo .rundown sa porovná s otvoreným scenárom a prepíšu sa iba scény, ktoré potvrdíte. Aktualizovať cez AI podľa komentárov. Duplikovanie scenárov, prezentácií, dispozícií a kalendárov v knižnici.",
+  "notes": "Import › Aktualizovať tento scenár: upravený text alebo .rundown sa porovná s otvoreným scenárom a prepíšu sa iba scény, ktoré potvrdíte. Aktualizovať cez AI podľa komentárov. Duplikovanie scenárov, prezentácií, dispozícií a kalendárov v knižnici. Malé okno predtáčania a dotáčania môže byť pred aj za hlavným. Označená scéna sa ukáže aj v bočnom paneli. Opravy.",
   "ios": {
     "version": "1.8.7",
     "build": 262,

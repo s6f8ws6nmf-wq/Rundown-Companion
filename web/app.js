@@ -30,6 +30,8 @@
     [/aplikácii pre Mac/g, 'aplikácii pre Mac/Windows'], [/Vo Finderi/g, 'V Prieskumníkovi'], [/Finder/g, 'Prieskumník']];
   const WT2 = [[/uložené v iCloude/g, 'uložené v priečinku projektov'], [/v iCloude/g, 'v priečinku projektov']];
   const wtx = (t) => { if (typeof t !== 'string') return t; if (WIN) for (const [a, b] of WT) t = t.replace(a, b); if (!CLOUD) for (const [a, b] of WT2) t = t.replace(a, b); return t; };
+  // append/prepend s null alebo false by do okna vypísali slovo „null“ – prázdne prvky sa všade vynechajú
+  for (const P of [Element.prototype, DocumentFragment.prototype]) for (const k of ['append', 'prepend', 'before', 'after']) { const f0 = P[k]; if (f0) P[k] = function (...a) { return f0.apply(this, a.filter((x) => x != null && x !== false)); }; }
   function h(tag, attrs, ...kids) {
     const el = document.createElement(tag);
     for (const k in attrs || {}) {

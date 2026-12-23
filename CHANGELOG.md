@@ -7,6 +7,7 @@
 - **Duplikovať** v knižnici: scenár, prezentácia, dispozícia, kalendár, celý riadok alebo viac vybraných naraz.
 - Predtáčanie a dotáčanie: malé okno môže byť kdekoľvek – pred aj za hlavným oknom, v ktoromkoľvek dni.
 - Scéna označená v hlavnom okne sa zvýrazní aj v bočnom paneli a panel sa k nej posunie.
+- Oprava: v červenom páse o zmene počasia sa už nevypisuje „null“; prepínač komentárov nie je nalepený na hornej lište.
 - Oprava: scéna presunutá do iného dňa sa po zlúčení so staršou kópiou už neobjaví dvakrát.
 - Úprava scenára cez AI (modul AI) mení iba scény, ktoré sa naozaj zmenili.
 - Skill „rundown-scenar“: `build --base --patch` zmení iba to, čo sa zmenilo v texte, a nič nezahodí; nový príkaz `diff`.

@@ -70,6 +70,10 @@ let app; const errs = [];
   const pid = mb.find((b) => b.of === mb.find((x) => x.title === 'PRED TEST').id).id, bl = p.locator(`.blk[data-id="${pid}"]`); await bl.locator(".tw-t").click(); await p.waitForTimeout(600); const g = await bl.locator('.grip').first().boundingBox(), to = await p.locator('.blk[data-id]').nth(1).boundingBox();
   await p.mouse.move(g.x + g.width / 2, g.y + g.height / 2); await p.mouse.down(); await p.mouse.move(to.x + 60, to.y + to.height * 0.8, { steps: 6 }); await p.mouse.up(); await wait(() => pos('PRED TEST')[1] !== was, 'ťahanie'); assert.ok(mid); ok('malé okno predtáčania / dotáčania môže byť pred aj za hlavným');
 
+  // prázdny prvok sa nesmie vypísať ako „null“; prepínač komentárov má odstup od hornej lišty
+  assert.equal(await p.evaluate(() => { const d = document.createElement('div'); d.append('a', null, false, undefined, 'b', 0); return d.textContent; }), 'ab0');
+  const gap = await p.evaluate(() => { const m = document.getElementById('main'); m.scrollTop = 0; const g = () => document.querySelector('.cm-tl').getBoundingClientRect().top - m.getBoundingClientRect().top; const a = g(); m.scrollTop = 120; return [a, g()]; }); await shot('hlavicka'); assert.ok(gap.every((g) => g >= 7 && g <= 24), 'odstup ' + gap); ok('žiadne „null“, prepínač má odstup');
+
   // duplikovanie celého riadku
   await lib0(); await p.waitForTimeout(500); await p.locator('.proj-card.kc-scen').first().hover(); await shot('kniznica'); await p.locator('.proj-card.kc-scen button[title^="Duplikovať"]').first().click(); await p.locator('#dlg button', { hasText: 'Duplikovať celý riadok' }).click();
   await p.waitForFunction(() => document.querySelectorAll('.proj-card.kc-scen').length === 2 && document.querySelectorAll('.proj-card.kc-dispo').length === 2, null, { timeout: 10000 }); await shot('kopia');
