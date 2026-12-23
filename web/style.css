@@ -1638,3 +1638,6 @@ body.rdone input,body.rdone textarea,body.rdone select,body.rdone [contenteditab
 :root[data-theme=dark] .cm-who,:root[data-theme=dark] .cms textarea.cm-text{color:#FFB454}:root[data-theme=dark] .cms textarea.cm-note{color:#7CACFF}
 @media (prefers-color-scheme:dark){:root[data-theme=auto] .cm-who,:root[data-theme=auto] .cms textarea.cm-text{color:#FFB454}:root[data-theme=auto] .cms textarea.cm-note{color:#7CACFF}}
 .dtab tr.cmtr>td{padding:0 4px;border:0;background:none}.dtab tr.cmtr .cms{margin:2px 0 4px}
+.cm.cm-min{display:flex;gap:8px;align-items:center;width:auto;max-width:100%;border-width:0 0 0 3px;border-style:solid;box-shadow:none;min-height:0;height:22px;padding:0 10px;cursor:pointer;font:inherit;text-align:left}
+.cm-min .cm-who{flex:none;white-space:nowrap}.cm-snip{font-size:12px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;max-width:420px}
+.cm.ok .cm-snip{text-decoration:line-through}.cm-dot{flex:none;width:6px;height:6px;border-radius:50%;background:#2563EB}.cm-h .cm-who{cursor:pointer}

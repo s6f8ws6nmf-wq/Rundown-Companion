@@ -3736,6 +3736,7 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
 
   // ---------- komentáre z pripomienkovania (oranžové): vyriešené ✓ / nedá sa ✕ s dôvodom / modrá poznámka; zapínajú sa tlačidlom hore ----------
   let cmOn = localStorage.getItem('rd.cm') === '1';
+  const cmOpen = new Set();      // rozbalené komentáre (inak je z každého iba tenký riadok)
   const cmList = (at) => (doc.comments || []).filter((c) => c.at === at && !c.del).sort((x, y) => x.created - y.created);
   function cmBadge() {
     const b = $('btnCm'); if (!b) return;
@@ -3757,10 +3758,16 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
     const draw = (focus) => {
       box.innerHTML = '';
       for (const c of cmList(at)) {
+        const head = c.state === 'ok' ? 'Vyriešené' : c.state === 'no' ? 'Nedá sa vyriešiť' : 'Komentár';
+        if (!cmOpen.has(c.id)) {
+          box.append(h('button', { class: 'cm cm-min' + (c.state ? ' ' + c.state : ''), 'data-cm': c.id, title: 'Rozbaliť komentár', onclick: () => { cmOpen.add(c.id); draw(); } },
+            h('span', { class: 'cm-who' }, [head, c.by].filter(Boolean).join(' · ')), h('span', { class: 'cm-snip' }, c.text.replace(/\s+/g, ' ')), c.note ? h('i', { class: 'cm-dot' }) : null));
+          continue;
+        }
         const set = (st) => { c.state = c.state === st ? '' : st; save(c); draw(st === 'no' && c.state ? '.cm-why' : ''); };
         box.append(h('div', { class: 'cm' + (c.state ? ' ' + c.state : ''), 'data-cm': c.id },
           h('div', { class: 'cm-h' },
-            h('span', { class: 'cm-who' }, [c.state === 'ok' ? 'Vyriešené' : c.state === 'no' ? 'Nedá sa vyriešiť' : 'Komentár', c.by, c.created ? new Date(c.created).toLocaleString('sk-SK', { dateStyle: 'short', timeStyle: 'short' }) : ''].filter(Boolean).join(' · ')),
+            h('span', { class: 'cm-who', role: 'button', title: 'Zbaliť komentár', onclick: () => { cmOpen.delete(c.id); draw(); } }, ['▾ ' + head, c.by, c.created ? new Date(c.created).toLocaleString('sk-SK', { dateStyle: 'short', timeStyle: 'short' }) : ''].filter(Boolean).join(' · ')),
             h('button', { class: 'cm-b cm-ok', title: 'Vyriešené', onclick: () => set('ok') }, ico('check')),
             h('button', { class: 'cm-b cm-no', title: 'Nedá sa vyriešiť', onclick: () => set('no') }, ico('x')),
             h('button', { class: 'cm-b cm-nt', title: 'Poznámka – čo sa dá a čo nie', onclick: () => { if (c.note == null) { c.note = ''; save(c); } draw('.cm-note'); } }, ico('edit')),
@@ -3771,7 +3778,7 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
       }
       box.append(h('button', { class: 'cm-add', onclick: () => {
         const c = { id: RD.rid('c'), at, by: AUTHOR, created: Date.now(), text: '', state: '', why: '', note: null, m: Date.now(), del: false };
-        (doc.comments = doc.comments || []).push(c); save(c); draw(`[data-cm="${c.id}"] .cm-text`);
+        (doc.comments = doc.comments || []).push(c); cmOpen.add(c.id); save(c); draw(`[data-cm="${c.id}"] .cm-text`);
       } }, label || '+ Komentár'));
       icons(box);
       if (focus) setTimeout(() => { const t = box.querySelector(focus); if (t) t.focus(); }, 0);
