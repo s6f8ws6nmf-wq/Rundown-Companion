@@ -317,6 +317,18 @@
   const HL = 'rgb(255, 214, 153)';
   const hlHere = () => { const a = document.activeElement; return cmOn && a && a.classList && a.classList.contains('rt') && a.closest('.blk .L') ? a : null; };
   const hlOf = (n, root) => { while (n && n !== root) { if (n.nodeType === 1 && (n.style.backgroundColor === HL || n.classList.contains('hl'))) return n; n = n.parentNode; } return null; };
+  const hlOff = (el, from) => {      // napísaný úsek vyberie z oranžového, keď sú komentáre vypnuté
+    const s = window.getSelection(); if (cmOn || !from || !s.rangeCount) return;
+    const end = s.getRangeAt(0), span = hlOf(end.startContainer, el); if (!span) return;
+    const r = document.createRange(), rest = document.createRange();
+    try { r.setStart(from[0], from[1]); r.setEnd(end.startContainer, end.startOffset); if (!span.contains(r.startContainer)) r.setStart(span, 0); } catch (_) { return; }
+    if (r.collapsed) return;
+    rest.setStart(r.endContainer, r.endOffset); rest.setEnd(span, span.childNodes.length);
+    const tail = span.cloneNode(false); tail.append(rest.extractContents());
+    const typed = r.extractContents(), last = typed.lastChild; if (!last) return;
+    span.after(typed); if (tail.textContent) last.after(tail); if (!span.textContent) span.remove();
+    s.collapse(last, last.nodeType === 3 ? last.length : last.childNodes.length);
+  };
   const hlSet = () => { document.execCommand('styleWithCSS', false, true); document.execCommand('hiliteColor', false, HL); document.execCommand('styleWithCSS', false, false); };
   const hlType = () => { const el = hlHere(), s = window.getSelection(); if (el && s.rangeCount && el.contains(s.anchorNode) && !hlOf(s.anchorNode, el)) hlSet(); };      // nastaví farbu pre to, čo sa ide napísať
   document.addEventListener('keydown', (e) => { if (!e.metaKey && !e.ctrlKey && (e.key.length === 1 || e.key === 'Dead')) hlType(); }, true);
@@ -324,6 +336,13 @@
     const el = h('div', { class: 'rt ' + (cls || ''), contenteditable: 'true', 'data-ph': ph || '' });
     el.innerHTML = html || '';
     for (const s of el.querySelectorAll('span.hl')) { s.classList.remove('hl'); if (!s.className) s.removeAttribute('class'); s.style.backgroundColor = HL; }
+    let from = null;      // kde sa začalo písať (vypnuté komentáre: nový text nesmie prevziať oranžovú)
+    const mark = () => { const s = window.getSelection(); from = s.rangeCount ? [s.getRangeAt(0).startContainer, s.getRangeAt(0).startOffset] : null; };
+    el.addEventListener('beforeinput', (e) => { if (!e.isComposing) mark(); });
+    el.addEventListener('compositionstart', mark);
+    el.addEventListener('paste', mark);
+    el.addEventListener('compositionend', () => { hlOff(el, from); from = null; el.dispatchEvent(new Event('input')); });
+    el.addEventListener('input', (e) => { if (!e.isComposing && e.inputType !== 'insertCompositionText' && from) { hlOff(el, from); from = null; } });
     el.addEventListener('input', () => { onChange(RD.cleanHtml(el.innerHTML).replace(/^(<div><br><\/div>)+$/, '')); });
     return el;
   }
