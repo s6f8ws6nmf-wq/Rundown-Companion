@@ -2,9 +2,9 @@
   "version": "1.7.1",
   "notes": "Nastavenia v štýle macOS s novými sekciami Kalendár a Export. Kalendár: export na A4 na šírku, celý rok na jednej strane, do PDF, Excelu aj Numbers, v dizajne Štandard alebo Moderný; rozpätie roka, začiatok týždňa a upozornenia na počasie pri výrobách. Úspora papiera, vlastné priečinky a formáty exportu, trvanie scén.",
   "ios": {
-    "version": "1.7.4",
-    "build": 254,
+    "version": "1.8.2",
+    "build": 257,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "• Kalendár: výber viacerých dní výrob a spoločný presun\n• Prekrytie kalendárov nájde kalendáre aj v iných knižniciach\n• Predvolené pozadie iOS; Nastavenia › Vzhľad: Automaticky / Svetlý / Tmavý"
+    "notes": "• Nová záložka Koncept: poznámky, fotky do cloudu, prezentácia, správy z WhatsAppu (WhatsApp Web na skúšku), scenár cez Claude\n• Kalendár: podržaním pridáte výrobu, veľké sklenené (+)\n• Mazanie a archivovanie scenárov"
   }
 }
