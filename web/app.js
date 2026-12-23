@@ -3749,7 +3749,7 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
     const m = $('main'), top = m.scrollTop; renderMain(); m.scrollTop = top;
   }
   // prepínač komentárov nad dátumom (počet = nevyriešené, vidno ho aj pri vypnutých)
-  const cmSwitch = () => { const n = cmOpenCount(); return h('button', { class: 'cm-sw' + (cmOn ? ' on' : ''), title: cmOn ? 'Skryť komentáre' : 'Zobraziť komentáre', onclick: cmToggle }, h('span', { class: 'cm-knob' }), h('span', {}, 'Komentáre'), h('b', { class: 'cm-n', hidden: !n }, n ? String(n) : '')); };
+  const cmSwitch = () => { const n = cmOpenCount(); return h('button', { class: 'cm-sw' + (cmOn ? ' on' : ''), title: cmOn ? 'Skryť komentáre' : 'Zobraziť komentáre', onclick: cmToggle }, h('span', {}, 'Komentáre'), h('b', { class: 'cm-n', hidden: !n }, n ? String(n) : ''), h('span', { class: 'cm-knob' })); };
   function commentsBox(at, label) {
     if (!cmOn) return null;
     const box = h('div', { class: 'cms' });
