@@ -2,9 +2,9 @@
   "version": "1.7.3",
   "notes": "Poslanie textu do WhatsApp skupiny: appka ho pripraví v chate, odošlete ho vy. Scenár, ktorý má iba koncept, je v knižnici vyšedený so štítkom KONCEPT.",
   "ios": {
-    "version": "1.8.3",
-    "build": 258,
+    "version": "1.8.4",
+    "build": 259,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "• Koncept: bloky fotka + text, poradie najstaršie alebo najnovšie prvé\n• WhatsApp: správy po blokoch, spoľahlivejšie fotky, celé dlhé správy a odkazy\n• AI z WhatsAppu použije iba obsah a vynechá mená odosielateľov\n• Fotky bez obmedzenia počtu"
+    "notes": "• Koncept: text pošlete do WhatsApp skupiny (papierové lietadielko → Poslať → WhatsApp)\n• Scenár iba s konceptom má štítok KONCEPT"
   }
 }
