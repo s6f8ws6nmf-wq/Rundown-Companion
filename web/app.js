@@ -8643,7 +8643,7 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
     return page;
   }
   async function openScenario(it) {
-    if (it.current) { go(doc.days.some((d) => d.blocks.length) ? doc.days[0].id : 'head'); return; }
+    if (it.current) { go(conceptOnly(doc) ? 'concept' : doc.days.some((d) => d.blocks.length) ? doc.days[0].id : 'head'); return; }
     clearTimeout(saveT); if (dirty) await save();
     try {
       const r = await Host.openHere({ path: it.path });
@@ -10126,6 +10126,8 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
   Host.on('update', (u) => { const b = $('updBox'); if (!u || u.pct < 0 || !u.text) { b.hidden = true; return; } b.hidden = false; $('updText').textContent = u.text; $('updBar').style.width = Math.max(2, Math.min(100, u.pct)) + '%'; });
 
   let startModDone = false;
+  // scenár, ktorý má iba koncept (štítok KONCEPT v knižnici) – otvára sa rovno v Koncepte
+  const conceptOnly = (p) => !!p.concept && (!p.kind || p.kind === 'scen') && p.days.length <= 1 && !p.days.some((d) => d.blocks.length);
   function start(data) {
     const navPrev = { v: view, b: null, mod, doc: typeof doc !== 'undefined' && doc ? doc.id : null };
     try { doc = data && data.text ? (data.text.trim().startsWith('{') ? RD.normalize(data.text) : RD.fromText(data.text).project) : RD.newProject(); }
@@ -10152,6 +10154,7 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
     if (window.RD_ONE) document.body.classList.add('rdone');
     if (Host.kind === 'ios' && !noScen && !sc) { mod = kindMod(doc.kind); keepMod(); if (doc.kind === 'pres') view = 'pres'; else if (doc.kind === 'dispo') view = 'dispo'; else if (doc.kind === 'plan') view = 'plan'; }      // iOS: otvorí sa jeden dokument a jeho druh určuje menu, bez prepínača modulov
     else if (doc.kind && !noScen && !sc) { mod = kindMod(doc.kind); keepMod(); if (doc.kind === 'pres') view = 'pres'; else if (doc.kind === 'dispo') view = 'dispo'; else if (doc.kind === 'plan') view = 'plan'; }      // samostatný dokument sa otvorí vo svojom module
+    if (data && data.text && !data.browse && !noScen && !sc && conceptOnly(doc)) { mod = 'scen'; keepMod(); view = 'concept'; }
     if (innerWidth <= 900 || sc) document.body.classList.add('noside');
     if (!nav.busy) { if (!nav.list.length && nav.started) { nav.list.push(navPrev); nav.i = 0; } nav.started = true; navPush(view, null); }
     render();

@@ -386,6 +386,8 @@ struct BrowserTab: View {
         switch r {
         case .cast(let f): DocView(dav: lib.dav, path: f.path, title: castName(f), kind: "pres")
         case .edit(let d): ScenarioHub(dav: lib.dav, doc: d)
+        case .doc(let d) where d.kind == "scen" && d.concept == true:      // scenár iba s konceptom sa otvára rovno v Koncepte
+            ConceptView(dav: lib.dav, doc: d)
         case .doc(let d):
             DocView(dav: lib.dav, path: d.file?.path ?? "", title: d.title, kind: d.kind, tools: d.kind == "scen" ? AnyView(tools(d)) : nil, edit: true)
         }
