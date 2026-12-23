@@ -8788,8 +8788,10 @@ Vráť CELÝ návrh znova v rovnakom formáte – aj scény z predošlého návr
         const P = items.filter(sections[0][2]), S = items.filter(sections[1][2]), D = items.filter(sections[2][2]), G = items.filter((x) => x.kind === 'log');
         const sP = modOn('cast'), sD = modOn('prod'), sG = modOn('log');
         const cell = (list, k, jl, jr, logs) => h('div', { class: 'pr-cell k-' + k + (jl ? ' jl' : '') + (jr ? ' jr' : '') }, list.length ? list.map((it) => cardOf(it, lib, arc, logs)) : h('div', { class: 'pr-none' }, '—'));
-        // scenár bez dispozície: „+“ ju rovno vytvorí a prepojí
-        const addDispo = (sc) => h('div', { class: 'pr-cell k-dispo' }, h('button', { class: 'pr-add', title: `Pridať dispozíciu k scenáru „${sc.title || sc.name}“`, onclick: async (e) => { const b = e.currentTarget; b.disabled = true; try { await newDispoLinked(sc, lib && lib.name); } catch (er) { b.disabled = false; toast('Dispozícia sa nevytvorila: ' + er.message); } } }, ico('plus')));
+        // scenár bez prezentácie / dispozície: „+“ ju rovno vytvorí a prepojí
+        const addLinked = (k, sc) => { const P1 = k === 'pres', t = sc.title || sc.name;
+          return h('div', { class: 'pr-cell k-' + k }, h('button', { class: 'pr-add', title: P1 ? `Pridať prezentáciu k scenáru „${t}“` : `Pridať dispozíciu k scenáru „${t}“`, onclick: async (e) => { const b = e.currentTarget; b.disabled = true;
+            try { await (P1 ? newPresLinked : newDispoLinked)(sc, lib && lib.name); } catch (er) { b.disabled = false; toast((P1 ? 'Prezentácia sa nevytvorila: ' : 'Dispozícia sa nevytvorila: ') + er.message); } } }, ico('plus'))); };
         const hd = (k, t, n, mk) => h('div', { class: 'proj-sec' }, h('h4', {}, kindIc(k), t, h('small', {}, String(n))),
           h('span', { class: 'proj-sec-b' }, h('button', { class: 'ib prio' + (rowPrio.includes(k) ? ' on' : ''), title: rowPrio.includes(k) ? 'Riadky s týmto druhom sú hore (zapnuté) – kliknutím vypnete' : 'Zoradiť riadky: najprv tie, ktoré majú tento druh dokumentu', onclick: () => { rowPrio = rowPrio.includes(k) ? rowPrio.filter((x) => x !== k) : [...rowPrio, k]; try { localStorage.setItem('rd.rowPrio', JSON.stringify(rowPrio)); } catch (_) {} drawFiles(); } }, ico('up')),
             ...(!arc && mk ? [h('button', { class: 'ib', title: 'Nový', onclick: mk }, ico('plus'))] : [])));
@@ -8809,7 +8811,7 @@ Vráť CELÝ návrh znova v rovnakom formáte – aj scény z predošlého návr
           const lp = P.filter((x) => x.link === sc.id), ld = D.filter((x) => x.link === sc.id), lg = G.filter((x) => x.link === sc.id);
           [...lp, ...ld, ...lg].forEach((x) => used.add(x));
           defs.push({ has: { pres: lp.length > 0, scen: true, dispo: ld.length > 0 }, work: !![sc, ...lp, ...ld, ...lg].some((x) => x.work),
-            mk: () => dropRow(h('div', { class: 'pr-row' + (lp.length || ld.length || lg.length ? ' linked' : ''), style: rst }, sP ? cell(lp, 'pres', false, lp.length > 0) : null, cell([sc], 'scen', sP && lp.length > 0, sD && ld.length > 0, sG ? lg : null), sD ? (ld.length || arc ? cell(ld, 'dispo', ld.length > 0, false) : addDispo(sc)) : null), sc) });
+            mk: () => dropRow(h('div', { class: 'pr-row' + (lp.length || ld.length || lg.length ? ' linked' : ''), style: rst }, sP ? (lp.length || arc ? cell(lp, 'pres', false, lp.length > 0) : addLinked('pres', sc)) : null, cell([sc], 'scen', sP && lp.length > 0, sD && ld.length > 0, sG ? lg : null), sD ? (ld.length || arc ? cell(ld, 'dispo', ld.length > 0, false) : addLinked('dispo', sc)) : null), sc) });
         }
         for (const x of items.filter((y) => !used.has(y) && ((y.kind === 'pres' && sP) || (y.kind === 'dispo' && sD) || (y.kind === 'log' && sG))))
           defs.push({ has: { pres: x.kind === 'pres', scen: x.kind === 'log', dispo: x.kind === 'dispo' }, work: !!x.work,
@@ -8933,6 +8935,19 @@ Vráť CELÝ návrh znova v rovnakom formáte – aj scény z predošlého návr
     if (Host.newHere) await Host.newHere();
     start({ text: RD.serialize(n), isNew: true, show: lib });
     mod = 'prod'; keepMod(); rememberShow(lib); commit(doc); go('dispo'); toast(`Nová dispozícia z „${src.title || 'scenára'}“ (samostatný dokument).`);
+  }
+  // samostatná prezentácia zo scenára: názov, miesto, postavy s fotkami a šablóna snímok; scenár sa nemení
+  async function newPresLinked(it, inLib) {
+    clearTimeout(saveT); if (dirty) await save();
+    const src = it && it.id !== doc.id ? RD.normalize(await Host.archiveRead({ path: it.path })) : doc, lib = inLib || src.show, n = RD.newProject();
+    for (const k of ['show', 'title', 'season', 'episode', 'place', 'people', 'teams', 'venue', 'menu', 'pres', 'presColor', 'color', 'logo', 'nextcloud']) if (src[k] !== undefined) n[k] = JSON.parse(JSON.stringify(src[k]));
+    n.title = src.title || 'Prezentácia'; n.m = Date.now(); n.kind = 'pres'; n.link = { id: src.id, title: src.title || '' }; n.days = [];
+    if (Host.newHere) await Host.newHere();
+    start({ text: RD.serialize(n), isNew: true, show: lib });
+    mod = 'cast'; keepMod(); rememberShow(lib);
+    if (!doc.pres || !(doc.pres.slides || []).length) doc.pres = { m: Date.now(), sub: doc.title, slides: RDPres.defaults(doc) };
+    presOf(); commit(doc); go('pres'); toast(`Nová prezentácia z „${src.title || 'scenára'}“ (samostatný dokument).`);
+    presReviewsAuto();
   }
   async function newDispoFrom(lib) {
     await libRefresh();

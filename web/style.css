@@ -1744,4 +1744,4 @@ body:not(.cm-on) .rt .hl,body:not(.cm-on) .rt span[style*="background-color"]{ba
 @media (max-width:760px){.expbox{bottom:calc(70px + var(--safe-b,0px))}}
 .card .dbar{background-color:var(--surface)}      /* prilepená hlavička karty má farbu karty (v tmavom režime bola čierna) */
 .pr-add{flex:1;min-height:64px;width:100%;display:flex;align-items:center;justify-content:center;border:1.5px dashed var(--line);border-radius:14px;background:transparent;color:var(--mut)}
-.pr-add:hover{border-color:#E8423D;color:#E8423D;background:var(--hover)}.pr-add svg{width:20px;height:20px}
+.k-pres .pr-add:hover{border-color:#E07A3F;color:#E07A3F}.k-dispo .pr-add:hover{border-color:#E8423D;color:#E8423D}.pr-add:hover{background:var(--hover)}.pr-add svg{width:20px;height:20px}

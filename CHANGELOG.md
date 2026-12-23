@@ -2,7 +2,7 @@
 
 ## 1.7.8
 - Export s prekladom: názov súboru sa končí skratkou jazyka (…_EN, _CZ, _PL); opravené skratky pre poľštinu, portugalčinu, holandčinu, turečtinu a bulharčinu. Priebeh prekladu je vidieť.
-- Prehliadač knižníc: scenár bez dispozície má vedľa seba „+“ – vytvorí dispozíciu s dňami a scénami zo scenára a hneď ich prepojí.
+- Prehliadač knižníc: scenár bez dispozície alebo prezentácie má vedľa seba „+“ – vytvorí dispozíciu (dni a scény zo scenára) alebo prezentáciu (názov, miesto, postavy) a hneď ju prepojí.
 - Oprava: čierny pás v hlavičke Dispozícií v tmavom režime.
 - Nastavenia › Všeobecné: kľúč pre aktualizácie je preč, netreba ho – ostalo iba tlačidlo „Skontrolovať aktualizácie“.
 - **Oprava: export a náhľad dlhého scenára.** Fotky postáv sa do PDF vkladali znova pri každej scéne, takže dlhší scenár s viacerými postavami prekročil limit a PDF nevzniklo. Teraz sa každá fotka použije raz a veľké fotky sa zmenšia iba jeden raz. Aj Word je pri mnohých postavách rýchlejší a menší.

@@ -3426,6 +3426,10 @@
  "Pondelok": "Hétfő"
 };
   const RULES = [
+    [/^Pridať prezentáciu k scenáru „([\s\S]+)“$/, "Prezentáció hozzáadása a(z) „$1” forgatókönyvhöz"],
+    [/^Prezentácia sa nevytvorila: ([\s\S]+)$/, "A prezentáció nem jött létre: $1"],
+    [/^Nová prezentácia z „([\s\S]+)“ \(samostatný dokument\)\.$/, "Új prezentáció ebből: „$1” (önálló dokumentum)."],
+
     [/^Pridať dispozíciu k scenáru „([\s\S]+)“$/, "Diszpozíció hozzáadása a(z) „$1” forgatókönyvhöz"],
     [/^Dispozícia sa nevytvorila: ([\s\S]+)$/, "A diszpozíció nem jött létre: $1"],
 

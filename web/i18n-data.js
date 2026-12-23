@@ -3444,6 +3444,10 @@
  " (vzdušnou čiarou)": " (straight line)",
 };
   const RULES = [
+    [/^Pridať prezentáciu k scenáru „([\s\S]+)“$/, "Add a presentation to the rundown “$1”"],
+    [/^Prezentácia sa nevytvorila: ([\s\S]+)$/, "The presentation was not created: $1"],
+    [/^Nová prezentácia z „([\s\S]+)“ \(samostatný dokument\)\.$/, "New presentation from “$1” (separate document)."],
+
     [/^Pridať dispozíciu k scenáru „([\s\S]+)“$/, "Add a call sheet to the rundown “$1”"],
     [/^Dispozícia sa nevytvorila: ([\s\S]+)$/, "The call sheet was not created: $1"],
 

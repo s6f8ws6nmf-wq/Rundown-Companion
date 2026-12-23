@@ -3408,6 +3408,10 @@
  "Pondelok": "Pondělí"
 };
   const RULES = [
+    [/^Pridať prezentáciu k scenáru „([\s\S]+)“$/, "Přidat prezentaci ke scénáři „$1“"],
+    [/^Prezentácia sa nevytvorila: ([\s\S]+)$/, "Prezentace se nevytvořila: $1"],
+    [/^Nová prezentácia z „([\s\S]+)“ \(samostatný dokument\)\.$/, "Nová prezentace z „$1“ (samostatný dokument)."],
+
     [/^Pridať dispozíciu k scenáru „([\s\S]+)“$/, "Přidat dispozici ke scénáři „$1“"],
     [/^Dispozícia sa nevytvorila: ([\s\S]+)$/, "Dispozice se nevytvořila: $1"],
 
