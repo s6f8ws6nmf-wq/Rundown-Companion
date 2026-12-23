@@ -1698,3 +1698,8 @@ body:not(.cm-on) .rt .hl,body:not(.cm-on) .rt span[style*="background-color"]{ba
 #main{scroll-padding-top:90px}
 @media (max-width:760px){.dayhead{padding-top:18px}}
 .card.cfold{display:flex;align-items:center;gap:12px}.cfold-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.cfold-t code{font-size:12px;overflow-wrap:anywhere}
+
+/* GFX – vložený blok v texte scény */
+.gfx{border:1px solid rgba(14,138,138,.3);border-left:4px solid #0E8A8A;background:rgba(14,138,138,.08);border-radius:8px;padding:4px 10px 6px;margin:6px 0}
+.gfx:before{content:"GFX";display:block;font-size:10.5px;font-weight:700;letter-spacing:.08em;color:#0E8A8A;user-select:none}
+#fmt .gfxB{font-size:11px;letter-spacing:.04em}

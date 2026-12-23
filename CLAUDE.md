@@ -557,3 +557,4 @@ macOS 11.7 Big Sur → Electron 32.3.3. iPhone/iPad iOS 16+, sideload cez Sidelo
 - Bočné menu: archív je v KAŽDOM module posledný a oddelený čiarou (`arcLast`/`arcView` v renderSide; Scenár s otvoreným dokumentom = pod dňami „Archív scenárov“, Dispozície = „Archív dispozícií“, inak „Archív“ = knižnica vo filtri archív). Kalendár archív nemá. Nové položky menu pridávať NAD archív.
 - Horný prepínač modulov: v prehliadači knižnice (view 'projects') nie je zakliknutý žiadny modul (`drawMods`).
 - Mac a Windows: každá zmena musí platiť pre obe (spoločný web/ a main.js; pri zmene v main.js ošetriť aj Windows).
+- GFX = vložený blok v texte scény `<div class="gfx">riadky<br></div>` (tlačidlo GFX v lište písania, `gfxToggle/gfxKeys`; Enter nový riadok, druhý Enter von). `cleanHtml` ho zachová, md formát `[GFX]…[/GFX]`, PDF/Word tyrkysový pruh, Scenár lite ho neskracuje. TC Logger kópia model.js ho zmení na obyčajný text.

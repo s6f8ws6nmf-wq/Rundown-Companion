@@ -3044,6 +3044,7 @@
  "Prečiarknuté": "Přeškrtnuté",
  "Červené – dôležité": "Červené – důležité",
  "Odrážky": "Odrážky",
+ "GFX – vložiť blok s grafikou; pod ním sa píše ďalej": "GFX – vložit blok s grafikou; pod ním se píše dál",
  "Zrušiť formát": "Zrušit formát",
  "súbor nie je ZIP": "soubor není ZIP",
  "nepodporovaná kompresia": "nepodporovaná komprese",

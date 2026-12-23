@@ -37,6 +37,8 @@
   body{margin:0;font-family:Arial,"Liberation Sans",Helvetica,sans-serif;font-size:8.4pt;color:#111;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   a{color:#1a56c4}
   .r{color:#B01C1C;font-weight:bold}
+  .gfx{border-left:3pt solid #0E8A8A;background:#E3F3F3;border-radius:2px;padding:1mm 2mm;margin:1mm 0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .gfx:before{content:"GFX";display:block;font-size:7.5pt;font-weight:bold;letter-spacing:.06em;color:#0E8A8A}
   table{border-collapse:collapse;width:100%}
   td{vertical-align:top}
   .hdr td{border:1px solid #cfd3da;padding:2.5px 7px}
@@ -102,7 +104,7 @@
   .blk .notes{margin-top:3px}
   .blk .lnk{margin-top:3px;word-break:break-all}
   .blk .tx div{min-height:1em}
-  .tx div:has(>br:only-child),.notes div:has(>br:only-child),.intro div:has(>br:only-child),.pdesc div:has(>br:only-child){min-height:0;height:.45em;overflow:hidden}
+  .tx div:not(.gfx):has(>br:only-child),.notes div:not(.gfx):has(>br:only-child),.intro div:not(.gfx):has(>br:only-child),.pdesc div:not(.gfx):has(>br:only-child){min-height:0;height:.45em;overflow:hidden}
   .blk ul{margin:1px 0 1px 15px;padding:0}
   .tmzb{display:inline-block;background:#6B4FA0;color:#fff;font-size:8pt;font-weight:bold;padding:1px 5px;border-radius:2px;margin-right:6px;vertical-align:2px}
   .tmz .L{background:#E9E3F4}
@@ -126,7 +128,7 @@
   .pics img.whole{display:block;width:100%;height:auto}
   .pics.n1 img.whole{width:auto;max-width:100%;max-height:52mm}
   .tight .pics figure{width:calc(19% - 4px)} .tight .pics.n1 figure{width:30%} .tight .pics.n2 figure{width:calc(24% - 3px)} .tight .pics.n1 img.whole{max-height:34mm}
-  .tight .tx div:has(>br:only-child){height:.2em} .tight .bmap{max-height:32mm} .tight .ppl .ph{height:76px} .tight .ppl .ph img{height:70px}
+  .tight .tx div:not(.gfx):has(>br:only-child){height:.2em} .tight .bmap{max-height:32mm} .tight .ppl .ph{height:76px} .tight .ppl .ph img{height:70px}
   .pics figcaption{font-size:6.8pt;color:#555;text-align:center;margin-top:1px}
   .bandpics td{padding:4px 6px;border:0 !important}
   .bandpics .pics{margin:0;gap:8px;justify-content:center}

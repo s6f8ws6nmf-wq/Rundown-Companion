@@ -352,10 +352,58 @@
   const hlSet = () => { document.execCommand('styleWithCSS', false, true); document.execCommand('hiliteColor', false, HL); document.execCommand('styleWithCSS', false, false); };
   const hlType = () => { const el = hlHere(), s = window.getSelection(); if (el && s.rangeCount && el.contains(s.anchorNode) && !hlOf(s.anchorNode, el)) hlSet(); };      // nastaví farbu pre to, čo sa ide napísať
   document.addEventListener('keydown', (e) => { if (!e.metaKey && !e.ctrlKey && (e.key.length === 1 || e.key === 'Dead')) hlType(); }, true);
+  // ---------- GFX: vložený blok v texte scény (<div class="gfx">), za ktorým sa píše ďalej ----------
+  const gfxAt = (el) => { const s = window.getSelection(); if (!el || !s.rangeCount || !el.contains(s.anchorNode)) return null; const n = s.anchorNode.nodeType === 1 ? s.anchorNode : s.anchorNode.parentElement, g = n && n.closest('.gfx'); return g && el.contains(g) ? g : null; };
+  const caretTo = (node, atEnd) => { const r = document.createRange(); r.selectNodeContents(node); if (atEnd && node.lastChild && node.lastChild.nodeName === 'BR') r.setEndBefore(node.lastChild); r.collapse(!atEnd); const s = window.getSelection(); s.removeAllRanges(); s.addRange(r); };
+  const emptyLine = () => { const d = document.createElement('div'); d.innerHTML = '<br>'; return d; };
+  const gfxTail = (el) => { const l = el.lastChild; if (l && l.nodeType === 1 && l.classList.contains('gfx')) el.append(emptyLine()); };      // za posledným blokom musí ísť písať
+  function gfxToggle(el) {
+    const s = window.getSelection(); if (!s.rangeCount || !el.contains(s.anchorNode)) return;
+    const cur = gfxAt(el);
+    if (cur) {      // na bloku GFX ho tlačidlo zmení späť na obyčajný text
+      const d = document.createElement('div'); d.append(...cur.childNodes); if (!d.childNodes.length) d.innerHTML = '<br>'; cur.replaceWith(d); caretTo(d, true); return;
+    }
+    const r = s.getRangeAt(0), box = document.createElement('div'); box.className = 'gfx';
+    box.append(r.extractContents());      // označený text sa presunie do bloku
+    const tail = document.createRange(); tail.setStart(r.startContainer, r.startOffset); tail.setEnd(el, el.childNodes.length);
+    const rest = tail.extractContents(), bare = (n) => n && !n.textContent && !(n.nodeType === 1 && (n.nodeName === 'BR' || n.querySelector('br,img')));
+    while (bare(el.lastChild)) el.lastChild.remove();
+    while (bare(rest.firstChild)) rest.firstChild.remove();
+    if (!box.textContent) box.innerHTML = '<br>';
+    el.append(box, rest); gfxTail(el); caretTo(box, true);
+  }
+  function gfxKeys(el, e) {
+    const s = window.getSelection(); if (!s.rangeCount || !el.contains(s.anchorNode) || e.isComposing) return;
+    const g = gfxAt(el), r = s.getRangeAt(0), done = () => { e.preventDefault(); el.dispatchEvent(new Event('input')); };
+    const part = (node, before) => { const x = document.createRange(); x.selectNodeContents(node); if (before) x.setEnd(r.startContainer, r.startOffset); else x.setStart(r.endContainer, r.endOffset); return x; };
+    if (g) {
+      const after = part(g, false).toString(), before = part(g, true).cloneContents();
+      if (e.key === 'Enter' && !e.shiftKey) {      // Enter = nový riadok v bloku; druhý Enter na prázdnom riadku = von z bloku
+        if (r.collapsed && !after && before.lastChild && before.lastChild.nodeName === 'BR') {
+          while (g.lastChild && (g.lastChild.nodeName === 'BR' || !g.lastChild.textContent)) g.lastChild.remove();
+          if (!g.childNodes.length) g.innerHTML = '<br>';
+          if (!g.nextSibling) g.after(emptyLine());
+          caretTo(g.nextSibling, false);
+        } else if (r.collapsed && !before.textContent && g === el.firstChild && g.textContent) g.before(emptyLine());
+        else document.execCommand('insertLineBreak');
+        done();
+      } else if (e.key === 'Backspace' && !g.textContent) { const p = g.previousSibling, n = g.nextSibling; g.remove(); if (p && p.nodeType === 1) caretTo(p, true); else if (n && n.nodeType === 1) caretTo(n, false); done(); }
+      else if (r.collapsed && ((e.key === 'Delete' && !after) || (e.key === 'Backspace' && !before.textContent && !before.querySelector('br')))) e.preventDefault();      // blok sa nezlieva s okolím
+    } else if (e.key === 'Backspace' && r.collapsed) {
+      let top = r.startContainer === el ? el.childNodes[r.startOffset] : r.startContainer;
+      while (top && top.parentNode !== el) top = top.parentNode;
+      const prev = top && top.previousSibling; if (!prev || prev.nodeType !== 1 || !prev.classList.contains('gfx')) return;
+      if (r.startContainer !== el) { const x = document.createRange(); x.setStart(top, 0); x.setEnd(r.startContainer, r.startOffset); if (x.toString() || x.cloneContents().querySelector('br')) return; }
+      if (!top.textContent && top.nextSibling) top.remove();
+      caretTo(prev, true); done();
+    }
+  }
   function rt(html, onChange, ph, cls) {
     const el = h('div', { class: 'rt ' + (cls || ''), contenteditable: 'true', 'data-ph': ph || '' });
     el.innerHTML = html || '';
     for (const s of el.querySelectorAll('span.hl')) { s.classList.remove('hl'); if (!s.className) s.removeAttribute('class'); s.style.backgroundColor = HL; }
+    gfxTail(el);
+    el.addEventListener('keydown', (e) => gfxKeys(el, e));
     let from = null;      // kde sa začalo písať (vypnuté komentáre: nový text nesmie prevziať oranžovú)
     const mark = () => { const s = window.getSelection(); from = s.rangeCount ? [s.getRangeAt(0).startContainer, s.getRangeAt(0).startOffset] : null; };
     el.addEventListener('beforeinput', (e) => { if (!e.isComposing) mark(); });
@@ -363,7 +411,7 @@
     el.addEventListener('paste', mark);
     el.addEventListener('compositionend', () => { hlOff(el, from); from = null; el.dispatchEvent(new Event('input')); });
     el.addEventListener('input', (e) => { if (!e.isComposing && e.inputType !== 'insertCompositionText' && from) { hlOff(el, from); from = null; } });
-    el.addEventListener('input', () => { onChange(RD.cleanHtml(el.innerHTML).replace(/^(<div><br><\/div>)+$/, '')); });
+    el.addEventListener('input', () => { gfxTail(el); onChange(RD.cleanHtml(el.innerHTML).replace(/(<div class="gfx">(?:(?!<\/div>)[\s\S])*<\/div>)(<div><br><\/div>)+$/, '$1').replace(/^(<div><br><\/div>)+$/, '')); });
     return el;
   }
   document.addEventListener('paste', (e) => {
@@ -382,6 +430,7 @@
     const el = e.target.closest && e.target.closest('.rt');
     fmtEl = el || null;
     { const b = $('fmt').querySelector('[data-c="hl"]'); if (b) b.hidden = !(cmOn && el); }      // zvýrazňovačka: v ľubovoľnom texte
+    { const b = $('fmt').querySelector('[data-c="gfx"]'); if (b) b.hidden = !(el && el.closest('.blk .L')); }      // GFX iba v texte scény
     $('fmt').hidden = !el; document.body.classList.toggle('fmt-on', !!el);
     placeFmt();
     const blk = e.target.closest && e.target.closest('.blk');
@@ -440,6 +489,7 @@
     const sel = window.getSelection(), inEd = !!(fmtEl && sel.rangeCount && fmtEl.contains(sel.anchorNode));
     for (const x of document.querySelectorAll('#fmt button[data-c]')) {
       const c = x.dataset.c; if (c === 'red' || c === 'removeFormat') continue;
+      if (c === 'gfx') { x.classList.toggle('on', inEd && !!gfxAt(fmtEl)); continue; }
       if (c === 'hl') { x.classList.toggle('on', inEd && !!hlOf(sel.anchorNode, fmtEl)); continue; }
       let on = false;
       if (inEd) {
@@ -455,7 +505,8 @@
     const c = b.dataset.c;
     fmtEl.focus();
     document.execCommand('styleWithCSS', false, false);
-    if (c === 'hl') {      // vyznačenie zapne na označenom texte; na už vyznačenom ho zruší
+    if (c === 'gfx') gfxToggle(fmtEl);
+    else if (c === 'hl') {      // vyznačenie zapne na označenom texte; na už vyznačenom ho zruší
       const sel = window.getSelection(), r = sel.rangeCount ? sel.getRangeAt(0) : null; if (!r) return;
       const marked = [...fmtEl.querySelectorAll('span')].filter((s) => (s.style.backgroundColor === HL || s.classList.contains('hl')) && r.intersectsNode(s));
       if (marked.length) for (const s of marked) { s.style.backgroundColor = ''; s.classList.remove('hl'); if (!s.getAttribute('style')) s.replaceWith(...s.childNodes); }
@@ -3644,6 +3695,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
         if (c.nodeType !== 1) continue;
         const k = c.tagName;
         if (k === 'BR') { nl(); continue; }
+        if (c.classList.contains('gfx')) { nl(); continue; }      // GFX sa nezhŕňa, priloží sa celé (gfxOf)
         const g = Object.assign({}, f); if (k === 'B' || k === 'STRONG') g.b = true; if ((k === 'SPAN' && c.classList.contains('r')) || k === 'FONT') g.r = true; if (k === 'A') g.a = c.getAttribute('href');
         const blk = /^(DIV|P|LI|UL|OL)$/.test(k); if (blk) nl(); walk(c, g); if (blk) nl();
       }
@@ -3676,6 +3728,8 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     if (miss.length) out += miss.map((a) => `<div>${a.outerHTML}</div>`).join('');
     return RD.htmlToText(out).length < RD.htmlToText(src).length * 0.92 ? out : src;
   }
+  const gfxOf = (html) => (String(html || '').match(/<div class="gfx">[\s\S]*?<\/div>/g) || []).join('');
+  const noGfx = (html) => String(html || '').replace(/<div class="gfx">[\s\S]*?<\/div>/g, '');
   const liteShort = (b) => RD.htmlToText(b.text || '').trim().length <= 240;      // krátky text sa neskracuje
   // bez AI: vyberú sa celé vety (nikdy sa nerežú) – úvod scény, vety s tučným/červeným textom a najvýznamnejšie zo zvyšku
   function liteQuick(b) {
@@ -3685,7 +3739,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     const want = Math.max(1, Math.min(3, Math.round(free.length * 0.3))), sum = new Set(free.length ? [free[0]] : []);
     for (const x of free.slice(1).sort((a, c) => score(c) - score(a))) { if (sum.size >= want) break; sum.add(x); }
     const end = (t) => (/[.!?…:"”“]$/.test(t.replace(/<[^>]+>/g, '').trim()) ? t : t + '.');
-    return liteBuild(S0, S0.filter((x) => sum.has(x)).map((x) => end(liteHtml(x))), S0.filter((x) => x.mark).map(liteHtml), b.text);
+    return liteBuild(S0, S0.filter((x) => sum.has(x)).map((x) => end(liteHtml(x))), S0.filter((x) => x.mark).map(liteHtml), noGfx(b.text)) + gfxOf(b.text);
   }
   async function liteAi(items, onProg) {
     const out = {}; let batch = [], size = 0; const batches = [];
@@ -3717,7 +3771,7 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
   const liteTag = (t) => RD.esc(String(t || '').trim()).replace(/&lt;(\/?)b&gt;/g, '<$1b>').replace(/&lt;r&gt;/g, '<span class="r">').replace(/&lt;\/r&gt;/g, '</span>');
   function liteText(b, a) {
     if (!a || typeof a !== 'object' || !(a.s || (Array.isArray(a.p) && a.p.length))) return null;
-    return RD.cleanHtml(liteBuild(liteParse(b.text), a.s ? [liteTag(a.s)] : [], (Array.isArray(a.p) ? a.p : []).filter((x) => typeof x === 'string' && x.trim()).map(liteTag), b.text));
+    return RD.cleanHtml(liteBuild(liteParse(b.text), a.s ? [liteTag(a.s)] : [], (Array.isArray(a.p) ? a.p : []).filter((x) => typeof x === 'string' && x.trim()).map(liteTag), noGfx(b.text)) + gfxOf(b.text));
   }
   async function openLite() {
     const items = liteScenes(doc).filter(({ b }) => !liteShort(b));

@@ -2585,6 +2585,7 @@
  "Prečiarknuté": "Strikethrough",
  "Červené – dôležité": "Red – important",
  "Odrážky": "Bullets",
+ "GFX – vložiť blok s grafikou; pod ním sa píše ďalej": "GFX – insert a graphics block; keep writing below it",
  "Zrušiť formát": "Clear formatting",
  "súbor nie je ZIP": "the file is not a ZIP",
  "nepodporovaná kompresia": "unsupported compression",

@@ -95,6 +95,8 @@
         const inner = walk(n);
         if (!tag) { out += /^(SCRIPT|STYLE|META|TITLE|HEAD)$/.test(n.tagName) ? '' : inner; continue; }
         if (tag === 'br') { out += '<br>'; continue; }
+        // GFX = vložený blok v texte scény; vnútri iba riadky (<br>), žiadne ďalšie bloky
+        if (tag === 'div' && /(^|\s)gfx(\s|$)/.test(n.className || '')) { out += `<div class="gfx">${inner.replace(/<div( class="gfx")?>/g, '<br>').replace(/<\/div>/g, '').replace(/^<br>/, '').replace(/(<br>)+$/, '') || '<br>'}</div>`; continue; }
         if (tag === 'a') { const h = n.getAttribute('href') || ''; out += /^(https?:|mailto:)/i.test(h) ? `<a href="${esc(h)}">${inner}</a>` : inner; continue; }
         if (tag === 'span') { const red = isRed(n) ? `<span class="r">${inner}</span>` : inner; out += isHl(n) && inner ? `<span class="hl">${red}</span>` : red; continue; }
         let wrapped = `<${tag}>${inner}</${tag}>`;
@@ -106,13 +108,15 @@
     return walk(tpl.content).replace(/<div><\/div>/g, '<div><br></div>');
   }
   // HTML → plain text (Node and browser)
+  const GFX_RE = /<div class="gfx">([\s\S]*?)<\/div>/g;
   function htmlToText(html) {
-    return S(html).replace(/<br\s*\/?>/gi, '\n').replace(/<\/(div|p|li)>/gi, '\n').replace(/<li>/gi, '- ').replace(/<[^>]+>/g, '')
+    return S(html).replace(GFX_RE, '\nGFX: $1\n').replace(/<br\s*\/?>/gi, '\n').replace(/<\/(div|p|li)>/gi, '\n').replace(/<li>/gi, '- ').replace(/<[^>]+>/g, '')
       .replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/\n{3,}/g, '\n\n').trim();
   }
   // HTML → light markdown for Claude: **bold**, *italic*, !!red!!, ~~strike~~, "- " bullets
   function htmlToMd(html) {
     return S(html)
+      .replace(GFX_RE, '\n[GFX]\n$1\n[/GFX]\n')
       .replace(/<b>([\s\S]*?)<\/b>/gi, '**$1**').replace(/<i>([\s\S]*?)<\/i>/gi, '*$1*').replace(/<u>([\s\S]*?)<\/u>/gi, '$1')
       .replace(/<s>([\s\S]*?)<\/s>/gi, '~~$1~~')
       .replace(/<span class="r">([\s\S]*?)<\/span>/gi, '!!$1!!').replace(/<a href="([^"]*)">([\s\S]*?)<\/a>/gi, (m, h, t) => (htmlToText(t) === h ? h : `[${t}](${h})`))
@@ -129,13 +133,18 @@
   }
   function mdToHtml(md) {
     const lines = S(md).replace(/\r/g, '').split('\n');
-    let out = '', inList = false;
+    let out = '', inList = false, gfx = null;
+    const gfxEnd = () => { out += `<div class="gfx">${gfx.map(inlineMd).join('<br>') || '<br>'}</div>`; gfx = null; };
     for (const ln of lines) {
+      const open = !gfx && /^\s*\[GFX\]\s*(.*)$/i.exec(ln);
+      if (open) { if (inList) { out += '</ul>'; inList = false; } gfx = []; const one = /^([\s\S]*?)\s*\[\/GFX\]\s*$/i.exec(open[1]); if (one) { if (one[1]) gfx.push(one[1]); gfxEnd(); } else if (open[1]) gfx.push(open[1]); continue; }
+      if (gfx) { const close = /^([\s\S]*?)\s*\[\/GFX\]\s*$/i.exec(ln); if (close) { if (close[1].trim()) gfx.push(close[1]); gfxEnd(); } else gfx.push(ln); continue; }
       const m = /^\s*[-•*]\s+(.*)$/.exec(ln);
       if (m && !/^\s*\*\*/.test(ln)) { if (!inList) { out += '<ul>'; inList = true; } out += `<li>${inlineMd(m[1])}</li>`; continue; }
       if (inList) { out += '</ul>'; inList = false; }
       out += ln.trim() ? `<div>${inlineMd(ln)}</div>` : '<div><br></div>';
     }
+    if (gfx) gfxEnd();
     if (inList) out += '</ul>';
     return out.replace(/^(<div><br><\/div>)+|(<div><br><\/div>)+$/g, '');
   }

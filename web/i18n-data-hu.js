@@ -3062,6 +3062,7 @@
  "Prečiarknuté": "Áthúzott",
  "Červené – dôležité": "Piros – fontos",
  "Odrážky": "Felsorolás",
+ "GFX – vložiť blok s grafikou; pod ním sa píše ďalej": "GFX – grafikai blokk beszúrása; alatta folytatható az írás",
  "Zrušiť formát": "Formázás törlése",
  "súbor nie je ZIP": "a fájl nem ZIP",
  "nepodporovaná kompresia": "nem támogatott tömörítés",

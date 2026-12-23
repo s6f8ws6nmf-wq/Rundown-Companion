@@ -3075,6 +3075,7 @@
  "Prečiarknuté": "Durchgestrichen",
  "Červené – dôležité": "Rot – wichtig",
  "Odrážky": "Aufzählung",
+ "GFX – vložiť blok s grafikou; pod ním sa píše ďalej": "GFX – Grafikblock einfügen; darunter wird weitergeschrieben",
  "Zrušiť formát": "Formatierung entfernen",
  "súbor nie je ZIP": "die Datei ist keine ZIP-Datei",
  "nepodporovaná kompresia": "nicht unterstützte Komprimierung",

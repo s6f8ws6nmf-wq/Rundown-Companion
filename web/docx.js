@@ -119,6 +119,12 @@
           if (n.nodeType !== 1) continue;
           const tag = n.tagName;
           if (tag === 'BR') { cur.push('<w:r><w:br/></w:r>'); continue; }
+          if (tag === 'DIV' && n.classList.contains('gfx')) {      // blok GFX: podfarbené odseky s pruhom vľavo
+            if (cur.length) flush();
+            const from = out.length; cur.push(run('GFX', { b: true, sz: 15, color: '0E8A8A' })); flush(); walk(n, f); flush();
+            for (let i = from; i < out.length; i++) out[i] = out[i].replace(/<w:pPr>(<w:keepNext\/>)?/, (m, k) => `<w:pPr>${k || ''}<w:pBdr><w:left w:val="single" w:sz="18" w:space="6" w:color="0E8A8A"/></w:pBdr><w:shd w:val="clear" w:color="auto" w:fill="E3F3F3"/>`);
+            continue;
+          }
           if (tag === 'DIV' || tag === 'P') { if (cur.length) flush(); walk(n, f); flush(!n.textContent.trim()); continue; }
           if (tag === 'UL' || tag === 'OL') { if (cur.length) flush(); walk(n, f); continue; }
           if (tag === 'LI') { if (cur.length) flush(); bullet = true; cur.push(run('•\t', f)); walk(n, f); flush(); bullet = false; continue; }
