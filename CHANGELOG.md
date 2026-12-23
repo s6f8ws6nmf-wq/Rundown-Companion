@@ -1,5 +1,8 @@
 # Zmeny (Mac a Windows)
 
+## 1.7.9
+- Oprava: okno WhatsAppu hlásilo „WhatsApp funguje v prehliadači Google Chrome 100 a novších verziách“ a nedalo sa prihlásiť.
+
 ## 1.7.8
 - Export s prekladom: názov súboru sa končí skratkou jazyka (…_EN, _CZ, _PL); opravené skratky pre poľštinu, portugalčinu, holandčinu, turečtinu a bulharčinu. Priebeh prekladu je vidieť.
 - Prehliadač knižníc: scenár bez dispozície alebo prezentácie má vedľa seba „+“ – vytvorí dispozíciu (dni a scény zo scenára) alebo prezentáciu (názov, miesto, postavy) a hneď ju prepojí.

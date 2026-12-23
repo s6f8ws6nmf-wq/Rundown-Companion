@@ -3,6 +3,8 @@
 'use strict';
 const I18N_DICT = require('./web/i18n-dict.js');
 const { app, BrowserWindow, ipcMain, dialog, Menu, shell, clipboard, net, nativeTheme, session, safeStorage, screen, nativeImage } = require('electron');
+// popis prehliadača bez „RundownCompanion/…“ a „Electron/…“ (WhatsApp inak hlási starý Chrome)
+app.userAgentFallback = app.userAgentFallback.replace(/ (?!AppleWebKit\/|Chrome\/|Safari\/)[\w.-]+\/[\w.]+/g, '');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
@@ -862,18 +864,30 @@ ipcMain.handle('rd:talentLogout', async () => {
 // ---- WhatsApp Web do konceptu (neoficiálne): vlastné okno, prihlásenie ostáva; appka chat iba číta (web/wacollect.js) ----
 let waWin = null, waBusy = false;
 const WA_URL = process.env.RDC_WA_URL || 'https://web.whatsapp.com/';
+// WhatsApp pustí iba známy prehliadač: v popise smie byť len Chrome (jadro appky), nie „RundownCompanion/…“ ani „Electron/…“.
+// Čistí sa hneď pri štarte (`app.userAgentFallback`) – service worker stránky popis nastavený oknu ani session neberie. Uložené časti stránky (nie prihlásenie) sa pri chybe zmažú.
+const waSes = () => session.fromPartition('persist:whatsapp');
+const waFresh = async () => { const s = waSes(); await s.clearStorageData({ storages: ['serviceworkers', 'cachestorage'] }); await s.clearCache(); };
 function waWindow() {
   if (waWin && !waWin.isDestroyed()) { waWin.show(); return waWin; }
   waWin = new BrowserWindow({ width: 1100, height: 820, title: 'WhatsApp', autoHideMenuBar: true,
     webPreferences: { partition: 'persist:whatsapp', contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false } });
   const wc = waWin.webContents;
-  wc.setUserAgent(wc.getUserAgent().replace(/ (rundown-companion|Rundown Companion|Electron)\/\S+/gi, ''));
+  let retried = false;      // stránka „aktualizujte Google Chrome“ uložená zo staršej verzie appky → raz načítať nanovo
+  wc.on('did-finish-load', async () => {
+    try {
+      if (!await wc.executeJavaScript(`!document.querySelector('#pane-side, canvas') && /Google Chrome \\d+/.test(document.body.innerText)`)) return;
+      log.warn('wa', 'WhatsApp odmietol prehliadač: ' + wc.getUserAgent()); if (retried) return; retried = true;
+      await waFresh(); if (!wc.isDestroyed()) wc.reloadIgnoringCache();
+    } catch (_) {}
+  });
   // v okne ostáva iba WhatsApp; odkazy z chatu sa otvoria v prehliadači
   const inside = (u) => { try { return new URL(u).host === new URL(WA_URL).host || /(^|\.)whatsapp\.com$/.test(new URL(u).hostname); } catch (_) { return false; } };
   wc.setWindowOpenHandler(({ url }) => { if (/^https?:/i.test(url)) shell.openExternal(url); return { action: 'deny' }; });
   wc.on('will-navigate', (ev, url) => { if (!inside(url)) { ev.preventDefault(); if (/^https?:/i.test(url)) shell.openExternal(url); } });
   waWin.on('closed', () => { waWin = null; });
-  waWin.loadURL(WA_URL).catch(() => {});
+  const w0 = waWin, go = () => { if (!w0.isDestroyed()) w0.loadURL(WA_URL).catch(() => {}); };
+  if (prefs.waUa === 1) go(); else { prefs.waUa = 1; savePrefs(); waFresh().catch(() => {}).then(go); }      // raz po oprave popisu prehliadača
   return waWin;
 }
 ipcMain.handle('rd:waOpen', () => { waWindow(); return true; });
