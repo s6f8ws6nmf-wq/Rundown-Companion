@@ -17,7 +17,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [macos-26-intel, macos-26]      # GitHub často macOS stroj nepridelí – stačí, keď prejde jeden (obsah je rovnaký)
+        runner: [macos-26-intel, macos-26, macos-15-intel, macos-15]      # GitHub často macOS stroj nepridelí – stačí, keď prejde jeden (obsah je rovnaký)
     runs-on: ${{ matrix.runner }}
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer      # iOS 26 SDK = systémové sklo
