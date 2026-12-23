@@ -955,6 +955,9 @@
     const onDown = () => { if (allSel) clearAll(); };
     document.addEventListener('keydown', onKey, true); document.addEventListener('copy', onCopy, true); document.addEventListener('mousedown', onDown, true);
     page.append(waCard());
+    if (ncUserMode()) page.append(h('div', { class: 'card cfold' },      // kam sa nahráva všetko z konceptu
+      ico('folder'), h('div', { class: 'cfold-t' }, h('b', {}, 'Priečinok v cloude'), h('code', {}, doc.nextcloud.dir || ncDefDir()), h('span', { class: 'note-s' }, 'Sem sa nahrávajú všetky fotky a súbory konceptu.')),
+      h('button', { onclick: async () => { const d = await ncPickFolder('Priečinok v cloude', doc.nextcloud.dir || ncRoot || '/'); if (!d) return; try { await ncMkdirs(d); } catch (e) { toast('Vlastný cloud: ' + e.message); return; } doc.nextcloud.dir = d; commit(doc); renderMain(); toast('Priečinok projektu: ' + d); } }, 'Zmeniť…')));
     for (const sec of C.sections) page.append(!sec.kind && RDWA.blocky(sec) ? blockSection(sec) : conceptSection(sec));
     page.append(h('button', { class: 'sadd', onclick: async () => {
       const r = await ask('Nové pole konceptu', [{ label: 'Názov', ph: 'napr. Prestavba, Menu, Kampaň' }]); if (!r || !r[0].trim()) return;

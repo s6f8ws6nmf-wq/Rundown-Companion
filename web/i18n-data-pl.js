@@ -2,6 +2,7 @@
 (function (root) {
   'use strict';
   const DICT = {
+    "Sem sa nahrávajú všetky fotky a súbory konceptu.": "Tu trafiają wszystkie zdjęcia i pliki konceptu.",
     "Vyznačiť oranžovou – text, ktorého sa týka komentár": "Zaznacz na pomarańczowo – tekst, którego dotyczy komentarz",
     "Označte text, ktorého sa komentár týka.": "Zaznacz tekst, którego dotyczy komentarz.",
     "Komentáre": "Komentarze",

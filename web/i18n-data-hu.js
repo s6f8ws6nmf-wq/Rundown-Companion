@@ -2,6 +2,7 @@
 (function (root) {
   'use strict';
   const DICT = {
+    "Sem sa nahrávajú všetky fotky a súbory konceptu.": "Ide töltődik fel a koncepció minden fotója és fájlja.",
     "Vyznačiť oranžovou – text, ktorého sa týka komentár": "Kiemelés narancssárgával – a megjegyzéssel érintett szöveg",
     "Označte text, ktorého sa komentár týka.": "Jelölje ki a szöveget, amelyre a megjegyzés vonatkozik.",
     "Komentáre": "Megjegyzések",

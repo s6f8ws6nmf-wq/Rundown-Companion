@@ -3,6 +3,7 @@
 (function (root) {
   'use strict';
   const DICT = {
+    "Sem sa nahrávajú všetky fotky a súbory konceptu.": "All photos and files of the concept are uploaded here.",
     "Vyznačiť oranžovou – text, ktorého sa týka komentár": "Highlight in orange – the text the comment is about",
     "Označte text, ktorého sa komentár týka.": "Select the text the comment is about.",
     "Komentáre": "Comments",

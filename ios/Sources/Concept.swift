@@ -116,6 +116,9 @@ struct KonceptTab: View {
             o["concept"] = ["m": nowMs(), "sections": secs]
             o["season"] = form.season; o["episode"] = form.episode
             let folder = l.path + "/" + n
+            var nc = (o["nextcloud"] as? [String: Any]) ?? [:]
+            nc["dir"] = form.dir.isEmpty ? "/" + folder + "/PODKLADY" : form.dir
+            o["nextcloud"] = nc
             try await lib.dav.mkcol(folder)
             try await lib.dav.put(folder + "/" + n + ".rundown", try JSONSerialization.data(withJSONObject: o))
             await lib.reload(force: false)
@@ -128,7 +131,71 @@ struct KonceptTab: View {
     }
 }
 
-struct NewConceptForm { var title = "", season = "", episode = "", pres = "", group = "" }
+struct NewConceptForm { var title = "", season = "", episode = "", pres = "", group = "", dir = "" }
+
+/// Výber priečinka v cloude (prechádzanie, nový priečinok). Vráti cestu so začiatočnou lomkou, ako ju ukladá Mac.
+struct CloudFolderPicker: View {
+    let dav: Dav
+    let start: String
+    let done: (String) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var cur: String? = nil
+    @State private var dirs: [DavItem] = []
+    @State private var busy = true
+    @State private var error = ""
+    @State private var ask = false
+    @State private var name = ""
+
+    private var path: String { cur ?? start.trimmingCharacters(in: CharacterSet(charactersIn: "/")) }
+    private func parent(_ p: String) -> String { p.split(separator: "/").dropLast().joined(separator: "/") }
+
+    var body: some View {
+        NavigationStack {
+            GlassList {
+                Section(header: Text("/" + path)) {
+                    if !path.isEmpty { Button { cur = parent(path) } label: { Label("O úroveň vyššie", systemImage: "arrow.up") } }
+                    if busy { ProgressView() }
+                    ForEach(dirs, id: \.path) { d in Button { cur = d.path } label: { Label(d.name, systemImage: "folder") } }
+                    if !busy && dirs.isEmpty && error.isEmpty { Text("Žiadne podpriečinky.").foregroundColor(.secondary) }
+                    if !error.isEmpty { Text(error).foregroundColor(.red) }
+                }
+                Section { Button { name = ""; ask = true } label: { Label("Nový priečinok…", systemImage: "folder.badge.plus") } }
+            }
+            .navigationTitle("Priečinok v cloude")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Zrušiť") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button("Vybrať") { done("/" + path); dismiss() }.disabled(busy || path.isEmpty) }
+            }
+            .task(id: path) { await load() }
+            .alert("Nový priečinok", isPresented: $ask) {
+                TextField("Názov", text: $name)
+                Button("Vytvoriť") { Task { await create() } }
+                Button("Zrušiť", role: .cancel) {}
+            }
+        }
+    }
+
+    private func load() async {
+        busy = true; error = ""; dirs = []
+        let p = path
+        do {
+            let items = try await dav.list(p)
+            if p != path { return }
+            dirs = items.filter { $0.isDir && !$0.name.hasPrefix(".") }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        } catch DavError.http(let c) where c == 404 && !p.isEmpty {
+            cur = parent(p); return          // priečinok ešte neexistuje – ukáže sa nadradený
+        } catch { if p == path { self.error = error.localizedDescription } }
+        busy = false
+    }
+
+    private func create() async {
+        let n = name.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "/", with: "-")
+        if n.isEmpty { return }
+        let p = path.isEmpty ? n : path + "/" + n
+        do { try await dav.mkcol(p); cur = p } catch { self.error = error.localizedDescription }
+    }
+}
 
 /// Hlavička nového konceptu: knižnica, názov, séria a diel, prezentácia, WhatsApp skupina.
 struct NewConcept: View {
@@ -136,6 +203,12 @@ struct NewConcept: View {
     @EnvironmentObject var lib: LibStore
     @Environment(\.dismiss) private var dismiss
     @State private var f = NewConceptForm()
+    @State private var folder = false
+
+    private var defaultDir: String {
+        let n = f.title.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "/", with: "-")
+        return "/" + (lib.lib?.path ?? "") + "/" + (n.isEmpty ? "<názov>" : n) + "/PODKLADY"
+    }
 
     var body: some View {
         NavigationStack {
@@ -145,6 +218,12 @@ struct NewConcept: View {
                         ForEach(lib.libs) { Text($0.name).tag($0.path) }
                     }
                 }
+                Section(header: Text("Priečinok v cloude"), footer: Text("Sem sa nahrávajú všetky fotky a súbory konceptu.")) {
+                    Text(f.dir.isEmpty ? defaultDir : f.dir).font(.footnote)
+                    Button { folder = true } label: { Label("Vybrať priečinok", systemImage: "folder") }
+                    if !f.dir.isEmpty { Button("Predvolený priečinok") { f.dir = "" } }
+                }
+                .sheet(isPresented: $folder) { CloudFolderPicker(dav: lib.dav, start: f.dir.isEmpty ? (lib.lib?.path ?? "") : f.dir) { f.dir = $0 } }
                 Section("Hlavička") {
                     TextField("Názov epizódy", text: $f.title)
                     TextField("Séria", text: $f.season).keyboardType(.numberPad)
@@ -300,6 +379,9 @@ struct ConceptView: View {
     @State private var sheet: WAChat?
     @State private var file = false
     @State private var ai = false
+    @State private var ncDir = ""
+    @State private var folder = false
+    private var uploadDir: String { ncDir.isEmpty ? "/" + doc.folder.path + "/PODKLADY" : ncDir }
 
     private var pres: [DocInfo] { lib.docs("pres").filter { !doc.docId.isEmpty && $0.link == doc.docId } }
 
@@ -333,12 +415,17 @@ struct ConceptView: View {
         }
         .sheet(item: $sheet) { c in WAPick(chat: c) { picked in Task { await add(picked) } } }
         .sheet(item: $message) { m in WASend(text: m.text) }
+        .sheet(isPresented: $folder) { CloudFolderPicker(dav: dav, start: uploadDir) { p in ncDir = p; dirty = true; Task { await save() } } }
     }
 
     private var list: some View {
         GlassList {
             if !status.isEmpty {
                 Section { HStack(spacing: 10) { if working { ProgressView() }; Text(status).font(.footnote) } }
+            }
+            Section(header: Text("Priečinok v cloude"), footer: Text("Sem sa nahrávajú všetky fotky a súbory konceptu.")) {
+                Text(uploadDir).font(.footnote)
+                Button { folder = true } label: { Label("Zmeniť priečinok", systemImage: "folder") }.disabled(working)
             }
             Section(header: Text("Z WhatsAppu"), footer: Text("Vo WhatsAppe označte správy a dajte Kopírovať, alebo „Exportovať chat“ a pošlite ho do Rundownu. Potom si vyberiete, ktoré správy vložiť.")) {
                 Button {
@@ -449,6 +536,7 @@ struct ConceptView: View {
                 return x
             }
             if !fields.contains(where: { $0.kind.isEmpty }) { fields.insert(ConceptField(id: newId("k"), title: "Obsahový koncept", kind: "", blocks: [], changed: true, raw: [:]), at: 0) }
+            ncDir = (o["nextcloud"] as? [String: Any])?["dir"] as? String ?? ""
             loaded = true
             if let c = chat { used(); sheet = nil; await add(c) }
         } catch { err = error.localizedDescription }
@@ -470,7 +558,8 @@ struct ConceptView: View {
             c["sections"] = sections; c["m"] = nowMs()
             o["concept"] = c
             var nc = (o["nextcloud"] as? [String: Any]) ?? [:]
-            if (nc["dir"] as? String ?? "").isEmpty && fields.contains(where: { $0.blocks.contains { !$0.photos.isEmpty } }) { nc["dir"] = "/" + doc.folder.path + "/PODKLADY"; o["nextcloud"] = nc }
+            if !ncDir.isEmpty { nc["dir"] = ncDir; o["nextcloud"] = nc }
+            else if (nc["dir"] as? String ?? "").isEmpty && fields.contains(where: { $0.blocks.contains { !$0.photos.isEmpty } }) { nc["dir"] = uploadDir; o["nextcloud"] = nc }
             try await DocIO.save(dav, f.path, o)
             for i in fields.indices where fields[i].kind.isEmpty { fields[i].raw = sections[i] }
             dirty = false
@@ -513,10 +602,13 @@ struct ConceptView: View {
         }
     }
 
-    /// Nahrá fotku do priečinka PODKLADY v cloude; vráti záznam s náhľadom ako na Macu.
+    /// Nahrá fotku do priečinka konceptu v cloude (predvolene PODKLADY); vráti záznam s náhľadom ako na Macu.
     private func send(_ img: UIImage, _ field: String) async throws -> ConceptPhoto {
-        let dir = doc.folder.path + "/PODKLADY"
-        try await dav.mkcol(dir)
+        let dir = uploadDir.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        do { try await dav.mkcol(dir) } catch {          // chýbajú aj nadradené priečinky – vytvoria sa postupne
+            var cur = ""
+            for seg in dir.split(separator: "/") { cur += (cur.isEmpty ? "" : "/") + seg; try? await dav.mkcol(cur) }
+        }
         let base = String(("Koncept_" + field).folding(options: .diacriticInsensitive, locale: nil).map { $0.isASCII && ($0.isLetter || $0.isNumber) ? $0 : "_" }.prefix(60))
         let df = DateFormatter(); df.locale = Locale(identifier: "en_US_POSIX"); df.dateFormat = "yyyyMMddHHmmss"
         guard let jpg = img.jpegData(compressionQuality: 0.9), let small = img.scaled(1400).jpegData(compressionQuality: 0.86) else { throw rdError("Fotku sa nepodarilo spracovať.") }
