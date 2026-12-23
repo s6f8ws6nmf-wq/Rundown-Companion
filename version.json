@@ -1,6 +1,6 @@
 {
-  "version": "1.7.1",
-  "notes": "Nastavenia v štýle macOS s novými sekciami Kalendár a Export. Kalendár: export na A4 na šírku, celý rok na jednej strane, do PDF, Excelu aj Numbers, v dizajne Štandard alebo Moderný; rozpätie roka, začiatok týždňa a upozornenia na počasie pri výrobách. Úspora papiera, vlastné priečinky a formáty exportu, trvanie scén.",
+  "version": "1.7.2",
+  "notes": "WhatsApp do konceptu: načítanie exportu chatu (.zip/.txt) aj zo skupiny cez WhatsApp Web, správy po blokoch s fotkami a odkazmi. Koncept: bloky fotka + text a poradie najstaršie/najnovšie prvé. AI z WhatsAppu použije iba to, čo sa týka obsahu, a vynechá mená odosielateľov.",
   "ios": {
     "version": "1.8.2",
     "build": 257,

@@ -30,7 +30,7 @@ jobs:
           gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "Rundown Companion $VER (${GITHUB_SHA::7})" --notes "$NOTES"
   mac:
     needs: [draft]
-    runs-on: macos-15-intel
+    runs-on: macos-26-intel      # macos-15 GitHub 22.–23. 12. nepridelil
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -121,7 +121,7 @@ jobs:
 
   ios:
     needs: [draft]
-    runs-on: macos-15-intel
+    runs-on: macos-26-intel      # macos-15 GitHub 22.–23. 12. nepridelil
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer      # iOS 26 SDK = systémové sklo
     steps:
