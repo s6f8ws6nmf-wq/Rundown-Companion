@@ -14,7 +14,7 @@
   const mixTo = (a, b, t) => { const x = parseInt(a.slice(1), 16), y = parseInt(b.slice(1), 16), c = [16, 8, 0].map((sh) => Math.round((x >> sh & 255) * (1 - t) + (y >> sh & 255) * t)); return '#' + c.map((v) => v.toString(16).padStart(2, '0')).join(''); };
   const bgOf = (C) => `linear-gradient(180deg,#f1f2f4 0%,${mixTo('#d3d6dc', mixW(/^#[0-9a-f]{6}$/i.test(C || '') ? C : '#3B4D6B', 0.45), 0.14)} 100%)`;
   const col = (p) => (p && /^#[0-9a-f]{6}$/i.test(p.presColor || '') ? p.presColor : RD && RD.themeColor ? RD.themeColor(p) : '#3B4D6B');
-  const src = (m) => (m ? (/^data:image\//.test(m.url) ? m.url : m.thumb || m.url) : '') || '';
+  const src = (m) => (m ? (/^(data:image\/|img-\d)/.test(m.url) ? m.url : m.thumb || m.url) : '') || '';
   const rich = (t) => { t = String(t || ''); if (!/<[a-z]/i.test(t)) return esc(t).replace(/\n/g, '<br>'); return RD && RD.cleanHtml ? RD.cleanHtml(t) : t; };
   let curTL = {}; const TL = (s) => curTL[s] || s;
   // pevné texty snímok (pri exporte do iného jazyka ich preloží appka cez p.tl)

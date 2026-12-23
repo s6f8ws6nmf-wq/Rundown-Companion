@@ -1737,3 +1737,11 @@ body:not(.cm-on) .rt .hl,body:not(.cm-on) .rt span[style*="background-color"]{ba
 /* prepínač komentárov a „Aktualizovať cez AI“ nesmú byť nalepené na hornej lište */
 .dayhead{padding-top:32px}.dayhead .ddw>.cm-tl{top:9px}
 @media (max-width:760px){.dayhead{padding-top:30px}.dayhead .ddw>.cm-tl{top:8px}}
+/* priebeh exportu */
+.expbox{position:fixed;right:16px;bottom:calc(40px + var(--safe-b,0px));width:min(360px,calc(100vw - 32px));z-index:80;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:12px 14px;box-shadow:0 12px 34px rgba(0,0,0,.28);display:grid;grid-template-columns:1fr auto;gap:2px 12px;align-items:center;font-size:13px}
+.expbox .prog{grid-column:1/-1;grid-row:2;margin:6px 0 2px}.expbox button{grid-row:1;grid-column:2;height:26px;min-height:0;font-size:12px}
+.pv-wrap .prog{max-width:420px;margin:60px auto;text-align:center}
+@media (max-width:760px){.expbox{bottom:calc(70px + var(--safe-b,0px))}}
+.card .dbar{background-color:var(--surface)}      /* prilepená hlavička karty má farbu karty (v tmavom režime bola čierna) */
+.pr-add{flex:1;min-height:64px;width:100%;display:flex;align-items:center;justify-content:center;border:1.5px dashed var(--line);border-radius:14px;background:transparent;color:var(--mut)}
+.pr-add:hover{border-color:#E8423D;color:#E8423D;background:var(--hover)}.pr-add svg{width:20px;height:20px}

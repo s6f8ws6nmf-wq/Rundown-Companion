@@ -47,14 +47,21 @@
     return '';
   }
   // → { bytes, w, h } as JPEG/PNG, optionally center-cropped to an aspect ratio (Pages ignores crop attributes)
-  async function prepImage(src, aspect, png, round) {
+  // rovnaká fotka (portrét pri každej scéne) sa pripraví a uloží iba raz
+  let memo = new Map();
+  function prepImage(src, aspect, png, round) {
+    if (!src) return Promise.resolve(null);
+    if (!memo.has(src)) memo.set(src, new Map());
+    const m = memo.get(src), k = JSON.stringify([aspect || 0, !!png, !!round]); if (!m.has(k)) m.set(k, prepImage1(src, aspect, png, round)); return m.get(k);
+  }
+  async function prepImage1(src, aspect, png, round) {
     if (!src) return null;
     try {
       const img = await loadImg(src);
       let sw = img.naturalWidth, sh = img.naturalHeight, sx = 0, sy = 0;
       if (aspect && typeof aspect === 'object') ({ sx, sy, sw, sh } = RD.cropRect(sw, sh, aspect));   // the cut chosen in the app
       else if (aspect) { if (sw / sh > aspect) { const nw = sh * aspect; sx = (sw - nw) / 2; sw = nw; } else { const nh = sw / aspect; sy = (sh - nh) / 2; sh = nh; } }
-      const s = Math.min(1, 1400 / Math.max(sw, sh));
+      const s = Math.min(1, (round ? 240 : 1400) / Math.max(sw, sh));
       const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(sw * s)); c.height = Math.max(1, Math.round(sh * s));
       const g = c.getContext('2d'); if (!png) { g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); }
       if (round) { g.beginPath(); g.arc(c.width / 2, c.height / 2, Math.min(c.width, c.height) / 2, 0, Math.PI * 2); g.clip(); }
@@ -70,10 +77,10 @@
     const TW = (t, ...ks) => { t = String(t || ''); if (TL.STRANA) for (const k of ks) t = t.replace(new RegExp('(?<![\\p{L}])' + k + '(?![\\p{L}])', 'gu'), () => T(k)); return t; };
     const DN = ['nedeľa', 'pondelok', 'utorok', 'streda', 'štvrtok', 'piatok', 'sobota'];
     NAVY = RD.themeColor(p).slice(1).toUpperCase(); LIGHT = RD.tint('#' + NAVY, 0.72).slice(1);
-    const rels = [], media = [];
+    const rels = [], media = [], used = new Map(); memo = new Map();
     let rid = 10, pic = 1;
     const relLink = (url) => { const id = 'rId' + rid++; rels.push(`<Relationship Id="${id}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="${x(url)}" TargetMode="External"/>`); return id; };
-    const relImg = (im) => { const id = 'rId' + rid++; const n = `image${media.length + 1}.${im.ext}`; media.push({ name: 'word/media/' + n, data: im.bytes }); rels.push(`<Relationship Id="${id}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/${n}"/>`); return id; };
+    const relImg = (im) => { if (used.has(im)) return used.get(im); const id = 'rId' + rid++; used.set(im, id); const n = `image${media.length + 1}.${im.ext}`; media.push({ name: 'word/media/' + n, data: im.bytes }); rels.push(`<Relationship Id="${id}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/${n}"/>`); return id; };
     const EMU = 635;                     // per twip
     function drawing(im, maxW, maxH) {   // max in twips
       const s = Math.min(maxW / im.w, (maxH || 1e9) / im.h);

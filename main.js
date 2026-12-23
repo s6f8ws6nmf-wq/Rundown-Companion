@@ -2,7 +2,7 @@
 // One window = one scenario file (.rundown, JSON). Projects live in iCloud Drive › Rundown Companion.
 'use strict';
 const I18N_DICT = require('./web/i18n-dict.js');
-const { app, BrowserWindow, ipcMain, dialog, Menu, shell, clipboard, net, nativeTheme, session, safeStorage, screen } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, Menu, shell, clipboard, net, nativeTheme, session, safeStorage, screen, nativeImage } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
@@ -26,10 +26,8 @@ const UPDATE_URL = GH_REPO + '/contents/version.json?ref=main';
 const RELEASE_API = GH_REPO + '/releases/latest';
 // the repository is private: read-only token (Contents: Read) for updates – version.json, releases, downloads
 const GH_TOKEN = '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';
-// a token pasted in Settings (Aktualizácie) wins – the built-in one expires (GitHub fine-grained tokens have an end date)
-const ghTok = () => (prefs && prefs.ghToken && String(prefs.ghToken).trim()) || GH_TOKEN;
 // the repository is public → first WITHOUT a token (an expired token makes GitHub answer 401 even for public repos); the token only as a fallback (private repo, rate limit)
-const ghHead = (accept, auth) => Object.assign(auth === false ? {} : { Authorization: 'Bearer ' + ghTok() }, { Accept: accept || 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'Rundown-Companion' });
+const ghHead = (accept, auth) => Object.assign(auth === false ? {} : { Authorization: 'Bearer ' + GH_TOKEN }, { Accept: accept || 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'Rundown-Companion' });
 async function ghFetch(url, accept) {
   try { const r = await net.fetch(url, { cache: 'no-store', headers: ghHead(accept, false) }); if (r.ok) return r; } catch (_) {}
   return net.fetch(url, { cache: 'no-store', headers: ghHead(accept, true) });
@@ -389,18 +387,45 @@ ipcMain.handle('rd:toNumbers', async (e, { name, base64, to }) => {
 });
 // A4 PDF from print HTML (header text red on top, footer text + STRANA x z y at the bottom)
 // PDFs stay under the limit (15 MB; casting presentation: no limit): when bigger, the photos are re-sampled smaller and the PDF is made again
-async function makePdf(html, watermark, footer, maxMB, slides, plan) {
+// PDF s priebehom: editor pošle fotky po jednej ako súbory (`rd:pdfImg`, v HTML sú iba mená img-N) – jeden dlhý text so všetkými fotkami narazil na limit 512 MB.
+// Priebeh ide udalosťou `pdfProg` {job, t, p}; `rd:pdfCancel` zavrie tlačové okno.
+const pdfJobs = new Map();
+const jobEnd = (id) => { const j = pdfJobs.get(id); if (!j) return; pdfJobs.delete(id); fs.rm(j.dir, { recursive: true, force: true }, () => {}); };
+ipcMain.handle('rd:pdfJob', (e) => {
+  const id = RD.rid('j'), wc = e.sender, j = { dir: fs.mkdtempSync(path.join(os.tmpdir(), 'rdc-pdf-')), stop: false, pw: null, n: 0, of: 1 };
+  j.emit = (t, p) => { if (!wc.isDestroyed()) wc.send('rd:event', 'pdfProg', { job: id, t, p }); };
+  pdfJobs.set(id, j); wc.once('destroyed', () => { j.stop = true; if (j.pw && !j.pw.isDestroyed()) j.pw.destroy(); jobEnd(id); });
+  return id;
+});
+ipcMain.handle('rd:pdfImg', (e, { job, name, data }) => {
+  const j = pdfJobs.get(job); if (!j || j.stop) throw new Error('Zrušené.');
+  if (!/^img-\d+\.(jpg|png|webp|gif|svg)$/.test(name)) throw new Error('Neplatný názov fotky.');
+  fs.writeFileSync(path.join(j.dir, name), typeof data === 'string' ? Buffer.from(data, 'base64') : Buffer.from(data)); return true;
+});
+ipcMain.handle('rd:pdfCancel', (e, { job }) => { const j = pdfJobs.get(job); if (!j) return false; j.stop = true; if (j.pw && !j.pw.isDestroyed()) j.pw.destroy(); if (!j.busy) jobEnd(job); return true; });
+async function makePdf(html, watermark, footer, maxMB, slides, plan, job) {
+  const j = job ? pdfJobs.get(job) : null; if (job && !j) throw new Error('Zrušené.');
+  if (j) {      // fotky už zmenšil editor → stačí jedno skladanie
+    j.busy = true; j.lim = maxMB === 0 || slides || plan ? 0 : (maxMB || 15) * 1048576;
+    try { return await makePdfOnce(html, watermark, footer, null, slides, plan, j); } catch (e) { throw j.stop ? new Error('Zrušené.') : e; } finally { jobEnd(job); }
+  }
   const lim = maxMB === 0 ? Infinity : (maxMB || 15) * 1048576;   // maxMB 0 = bez limitu (prezentácia)
   let pdf = await makePdfOnce(html, watermark, footer, null, slides, plan);
   for (const q of [[1600, 0.74], [1200, 0.66], [900, 0.58], [650, 0.5], [480, 0.45]]) { if (pdf.length <= lim) break; pdf = await makePdfOnce(html, watermark, footer, q, slides, plan); }
   return pdf;
 }
-async function makePdfOnce(html, watermark, footer, shrink, slides, plan) {
-  const tmp = path.join(os.tmpdir(), 'rdc-print-' + Date.now() + '-' + Math.random().toString(36).slice(2) + '.html');
+async function makePdfOnce(html, watermark, footer, shrink, slides, plan, job) {
+  const tmp = path.join(job ? job.dir : os.tmpdir(), 'rdc-print-' + Date.now() + '-' + Math.random().toString(36).slice(2) + '.html');
   fs.writeFileSync(tmp, html);
   const pw = new BrowserWindow({ show: false, webPreferences: { offscreen: false } });
-  try {
-    await pw.loadFile(tmp);
+  // keď tlačové okno spadne (málo pamäte) alebo ho zruší používateľ, printToPDF by inak čakal navždy
+  let fail; const dead = new Promise((_, no) => { fail = no; }); dead.catch(() => {});
+  pw.webContents.on('render-process-gone', (e, d) => fail(new Error('počítaču nestačila pamäť na také dlhé PDF (' + d.reason + ') – skúste zavrieť iné aplikácie alebo exportovať po dňoch')));
+  pw.on('closed', () => fail(new Error('Zrušené.')));
+  if (job) job.pw = pw;
+  const say = (t, p) => { if (job) job.emit(t, p); };
+  const work = async () => {
+    say('Pripravujem strany…', 0.05); await pw.loadFile(tmp);
     await new Promise((r) => setTimeout(r, 400));
     if (shrink) await pw.webContents.executeJavaScript(`(async () => { const [max, q] = ${JSON.stringify(shrink)};
       for (const im of [...document.images]) { try { if (!im.complete) await new Promise((r) => { im.onload = im.onerror = r; });
@@ -414,31 +439,74 @@ async function makePdfOnce(html, watermark, footer, shrink, slides, plan) {
     // scenár (print.js) si nesie nastavenia tlače v <meta name="rd-print">: menšie okraje, LITE na každej strane, slová STRANA/z, a fit = ušetriť stranu miernym zmenšením
     let P = null; try { P = JSON.parse(await pw.webContents.executeJavaScript(`(document.querySelector('meta[name="rd-print"]') || {}).content || 'null'`)); } catch (_) {}
     const W = (P && P.page) || ['STRANA', 'z'], lite = P && P.lite ? `<span style="float:right;margin-right:10mm;border:1px solid #8a919d;border-radius:3px;padding:0 5px;color:#6B7280;letter-spacing:1px">${esc(P.lite)}</span>` : '';
-    const one = () => pw.webContents.printToPDF({
+    const one = () => { return pw.webContents.printToPDF({
       pageSize: 'A4', printBackground: true, displayHeaderFooter: true, preferCSSPageSize: false,
       margins: P && !P.wide ? { top: 0.42, bottom: 0.42, left: 0.36, right: 0.36 } : { top: 0.55, bottom: 0.55, left: 0.39, right: 0.39 },
       headerTemplate: `<div style="width:100%;font-family:Arial,Helvetica;font-size:8px;font-weight:bold;color:${P && P.lite ? '#8a5a5a' : '#B01C1C'};padding-left:10mm">${esc(watermark)}${lite}</div>`,
       footerTemplate: `<div style="width:100%;font-family:Arial,Helvetica;font-size:8px;color:#888;padding:0 10mm;display:flex;justify-content:space-between;gap:10mm"><span>${esc(footer)}</span><span style="white-space:nowrap">${esc(W[0])} <span class="pageNumber"></span> ${esc(W[1])} <span class="totalPages"></span></span></div>`,
-    });
-    let pdf = await one();
-    // každý deň začína na novej strane → keď časť (úvod, deň) pretečie o kúsok, zmenší sa iba tá časť, aby ušetrila stranu
+    }); };
+    const js = (c) => pw.webContents.executeJavaScript(c);
+    // skúšanie rozloženia beží BEZ kreslenia fotiek (miesto po nich ostane) – s fotkami sa PDF skladá iba raz na konci
+    const photos = (on) => js(`(() => { let s = document.getElementById('rd-np'); if (!s) { s = document.createElement('style'); s.id = 'rd-np'; document.head.append(s); } s.textContent = ${on ? "''" : "'img{visibility:hidden!important}'"}; })()`);
+    let tn = 0; const trial = () => { tn++; say(tn === 1 ? 'Skladám strany…' : `Šetrím papier – skúšam rozloženie ${tn - 1} z 4…`, 0.1 + 0.08 * tn); return one(); };
+    let layout = async () => {};      // zvolené zmenšenie; po novom načítaní stránky sa použije znova
     if (P && P.fit === 2) try {      // vysoká úspora: dni idú za sebou → celý dokument sa zmenší iba vtedy, keď tým ušetrí stranu
       const { PDFDocument } = require('pdf-lib'), count = async (b) => (await PDFDocument.load(b)).getPageCount();
-      const set = (k) => pw.webContents.executeJavaScript(`(() => { const k = ${k}; document.body.style.zoom = k === 1 ? '' : Math.abs(k); document.querySelectorAll('.front,.day').forEach((e) => e.classList.toggle('tight', k < 0)); })()`);
-      let n = await count(pdf); if (n > 1) for (const k of [0.96, 0.92, -0.92, -0.88]) { await set(k); const b = await one(), c = await count(b); if (c < n) { n = c; pdf = b; } }
-    } catch (e) { log.warn('pdf', 'zmenšenie dokumentu zlyhalo: ' + e.message); }
-    if (P && P.fit === 1) try {
-      const zoom = (z) => pw.webContents.executeJavaScript(`(() => { const z = ${JSON.stringify(z)}, set = (e, v) => { e.style.zoom = v === 1 ? '' : Math.abs(v); e.classList.toggle('tight', v < 0); }; let i = 0; const f = document.querySelector('.front'); if (f) set(f, z[i]); i++;
+      const set = (k) => js(`(() => { const k = ${k}; document.body.style.zoom = k === 1 ? '' : Math.abs(k); document.querySelectorAll('.front,.day').forEach((e) => e.classList.toggle('tight', k < 0)); })()`);
+      await photos(false);
+      let n = await count(await trial()), bk = 1; if (n > 1) for (const k of [0.96, 0.92, -0.92, -0.88]) { await set(k); const c = await count(await trial()); if (c < n) { n = c; bk = k; } }
+      layout = () => set(bk);
+    } catch (e) { log.warn('pdf', 'zmenšenie dokumentu zlyhalo: ' + e.message); layout = () => js("document.body.style.zoom = ''; document.querySelectorAll('.tight').forEach((e) => e.classList.remove('tight'))"); }
+    // každý deň začína na novej strane → keď časť (úvod, deň) pretečie o kúsok, zmenší sa iba tá časť, aby ušetrila stranu
+    if (P && P.fit === 1) {
+      const zoom = (z) => js(`(() => { const z = ${JSON.stringify(z)}, set = (e, v) => { e.style.zoom = v === 1 ? '' : Math.abs(v); e.classList.toggle('tight', v < 0); }; let i = 0; const f = document.querySelector('.front'); if (f) set(f, z[i]); i++;
         const ds = [...document.querySelectorAll('.day')]; ds.forEach((d) => set(d, z[i++])); document.querySelectorAll('.lists').forEach((l) => set(l, z[z.length - 1])); })()`);
-      const base = await sectionPages(pdf), z = base.map(() => 1), best = base.slice();
-      if (base.some((n) => n > 1)) {
-        for (const k of [0.96, 0.92, -0.92, -0.88]) {      // záporné = aj menšie fotky (trieda tight)
-          await zoom(z.map(() => k)); const n = await sectionPages(await one()); if (n.length === base.length) n.forEach((v, i) => { if (v < best[i]) { best[i] = v; z[i] = k; } }); }
-        if (z.some((k) => k !== 1)) { await zoom(z); pdf = await one(); }
-      }
-    } catch (e) { log.warn('pdf', 'zmenšenie dní zlyhalo: ' + e.message); }
-    return await dayFooters(pdf);
-  } finally { pw.destroy(); fs.unlink(tmp, () => {}); }
+      let z = null;
+      try {
+        await photos(false); const base = await sectionPages(await trial()), best = base.slice(); z = base.map(() => 1);
+        if (base.some((n) => n > 1)) for (const k of [0.96, 0.92, -0.92, -0.88]) {      // záporné = aj menšie fotky (trieda tight)
+          await zoom(z.map(() => k)); const n = await sectionPages(await trial()); if (n.length === base.length) n.forEach((v, i) => { if (v < best[i]) { best[i] = v; z[i] = k; } }); }
+      } catch (e) { log.warn('pdf', 'zmenšenie dní zlyhalo: ' + e.message); if (z) z = z.map(() => 1); }
+      if (z) layout = () => zoom(z);
+    }
+    // fotka orezaná cez CSS (object-fit: cover, priblíženie) by v PDF bola bez kompresie → oreže sa vopred ako súbor (najviac ~300 dpi) a vloží sa ako JPEG
+    const crop = async () => {
+      if (!job || !job.lim) return;
+      const L = await js(`[...document.images].map((im, i) => { const c = getComputedStyle(im), m = /(img-\\d+\\.jpg)$/.exec(im.src); if (!m || c.objectFit !== 'cover' || !im.naturalWidth) return null;
+        const p = c.objectPosition.split(' ').map(parseFloat), t = c.transform === 'none' ? 1 : new DOMMatrix(c.transform).a; return { i, f: m[1], w: im.clientWidth, h: im.clientHeight, x: p[0] / 100, y: p[1] / 100, z: t, W: im.naturalWidth, H: im.naturalHeight }; }).filter((x) => x && x.w && x.h && /%/.test(getComputedStyle(document.images[x.i]).objectPosition))`);
+      const done = new Map(), src = new Map(), set = [];
+      for (const o of L) try {
+        const k = [o.f, o.w, o.h, o.x, o.y, o.z].join('|');
+        if (!done.has(k)) {
+          if (!src.has(o.f)) src.set(o.f, nativeImage.createFromPath(path.join(job.dir, o.f)));
+          const im = src.get(o.f), S = im.getSize(), a = o.w / o.h; if (im.isEmpty() || S.width !== o.W) continue;      // otočená fotka (EXIF) ostane, ako je
+          let w = Math.min(S.width, S.height * a), h = w / a; w /= o.z; h /= o.z;
+          const R = { x: Math.round((S.width - w) * o.x), y: Math.round((S.height - h) * o.y), width: Math.max(1, Math.floor(w)), height: Math.max(1, Math.floor(h)) };
+          let c = im.crop(R); const mx = Math.round(o.w * 3.2); if (R.width > mx) c = c.resize({ width: mx, height: Math.max(1, Math.round(mx / a)), quality: 'best' });
+          const n = `img-c${done.size}.jpg`; fs.writeFileSync(path.join(job.dir, n), c.toJPEG(80)); done.set(k, n);
+        }
+        set.push([o.i, done.get(k)]);
+      } catch (e) { log.warn('pdf', 'fotka sa nedá orezať: ' + e.message); }
+      if (set.length) await js(`Promise.all(${JSON.stringify(set)}.map(([i, n]) => { const im = document.images[i]; im.style.objectFit = 'fill'; im.style.transform = 'none'; im.src = n; return im.decode().catch(() => {}); })).then(() => 1)`);
+    };
+    await layout(); await crop(); await photos(true); say('Vkladám fotky do PDF…', 0.6);
+    let pdf = await one();
+    // poistka: skutočná veľkosť PDF nad limitom → fotky (súbory) sa podľa nej zmenšia
+    for (let k = 0; job && job.lim && pdf.length > job.lim && k < 3; k++) {
+      say('PDF je veľké, zmenšujem fotky…', 0.7 + 0.07 * k);
+      const f = Math.min(0.85, Math.sqrt(job.lim / pdf.length) * 0.92); let n = 0;
+      for (const name of fs.readdirSync(job.dir).filter((x) => /^img-\d+\.jpg$/.test(x))) try {
+        const file = path.join(job.dir, name), im = nativeImage.createFromPath(file), { width, height } = im.getSize(), max = Math.max(width, height); if (max <= 300) continue;
+        const z = Math.max(f, 300 / max); fs.writeFileSync(file, im.resize({ width: Math.max(1, Math.round(width * z)), height: Math.max(1, Math.round(height * z)), quality: 'best' }).toJPEG(72)); n++;
+      } catch (e) { log.warn('pdf', 'fotka sa nedá zmenšiť: ' + e.message); }
+      if (!n) break;
+      const loaded = new Promise((r) => pw.webContents.once('did-finish-load', r)); pw.webContents.reloadIgnoringCache(); await loaded; await new Promise((r) => setTimeout(r, 300));
+      await layout(); await crop(); pdf = await one();
+    }
+    say('Dopĺňam čísla strán a dni…', 0.93); pdf = await dayFooters(pdf); say('Hotovo', 1); return pdf;
+  };
+  try { return await Promise.race([work(), dead]); }
+  finally { if (!pw.isDestroyed()) pw.destroy(); fs.unlink(tmp, () => {}); }
 }
 // počet strán úvodu a každého dňa (podľa neviditeľných odkazov v hlavičkách dní)
 async function sectionPages(pdf) {
@@ -506,11 +574,11 @@ ipcMain.handle('rd:heicConvert', async (e, { base64, max }) => {
     return fs.readFileSync(out).toString('base64');
   } finally { try { fs.rmSync(dir, { recursive: true, force: true }); } catch (_) {} }
 });
-ipcMain.handle('rd:renderPdf', async (e, { html, watermark, footer, maxMB, slides, plan }) => Buffer.from(await makePdf(html, watermark, footer, maxMB, slides, plan)).toString('base64'));
-ipcMain.handle('rd:exportPdf', async (e, { html, name, watermark, footer, maxMB, slides, plan, to }) => {
+ipcMain.handle('rd:renderPdf', async (e, { html, watermark, footer, maxMB, slides, plan, job }) => Buffer.from(await makePdf(html, watermark, footer, maxMB, slides, plan, job)).toString('base64'));
+ipcMain.handle('rd:exportPdf', async (e, { html, name, watermark, footer, maxMB, slides, plan, to, job }) => {
   const st = stOf(e);
   {
-    const pdf = await makePdf(html, watermark, footer, maxMB, slides, plan);
+    const pdf = await makePdf(html, watermark, footer, maxMB, slides, plan, job);
     const r = await exportTarget(st, name, slides ? castingDirOf(st) : exportDirOf(st), to, { title: 'Uložiť PDF', filters: [{ name: 'PDF', extensions: ['pdf'] }] });
     if (r.canceled || !r.filePath) return false;
     fs.mkdirSync(path.dirname(r.filePath), { recursive: true });
@@ -563,8 +631,6 @@ function totpCode(spec, now) {   // spec = base32 kľúč alebo otpauth://totp/.
   const o = h[h.length - 1] & 15, n = ((h[o] & 0x7f) << 24) | (h[o + 1] << 16) | (h[o + 2] << 8) | h[o + 3];
   return String(n % 10 ** digits).padStart(digits, '0');
 }
-ipcMain.handle('rd:ghTokenGet', () => ({ custom: !!prefs.ghToken, exp: prefs.ghExp || '' }));
-ipcMain.handle('rd:ghTokenSet', (e, { token }) => { const t = String(token || '').trim(); if (t) prefs.ghToken = t; else delete prefs.ghToken; delete prefs.ghExp; savePrefs(); tokenWarned = false; updateAsked = ''; setTimeout(() => checkUpdate(true), 200); return true; });
 ipcMain.handle('rd:checkUpdate', () => { checkUpdate(true); return true; });
 ipcMain.handle('rd:talentTotpTest', (e, { totp }) => totpCode(totp));
 // vyplní prihlasovací formulár / pole na kód v okne stránky (každý krok najviac 3× za 3 minúty, aby sa pri chybnom hesle nezamklo konto)
@@ -1491,7 +1557,7 @@ function about() {
 }
 // ---------- updates (like TC Logger): check at start and every 6 h → ask → download with progress inside the app → restart ----------
 // the ZIP is downloaded by the app itself (no quarantine flag → no Gatekeeper warning), nothing opens in the browser
-let updating = false, updateAsked = '', tokenWarned = false;
+let updating = false, updateAsked = '';
 const autoUpdate = () => prefs.autoUpdate !== false;
 const mainWin = () => BrowserWindow.getFocusedWindow() || BrowserWindow.getAllWindows().find((w) => !w.isDestroyed()) || null;
 function sendStatus(text, pct) {
@@ -1516,7 +1582,6 @@ async function checkUpdate(manual) {
       try { const r2 = await net.fetch('https://raw.githubusercontent.com/s6f8ws6nmf-wq/Rundown-Companion/main/version.json?t=' + Date.now(), { cache: 'no-store' }); const j = await r2.json(); if (j.version === v.version) v.notes = j.notes || ''; } catch (_) {}
     }
     if (!v) {
-    try { const ex = rr.headers.get('github-authentication-token-expiration'); if (ex && prefs.ghExp !== ex) { prefs.ghExp = ex; savePrefs(); } } catch (_) {}
     const rel = await rr.json();
     const m = /^v?(\d+\.\d+\.\d+)/.exec(rel.tag_name || ''); if (!m) throw new Error('bez verzie');
     const asset = (rel.assets || []).find((a) => a.name === zipName());
@@ -1525,11 +1590,9 @@ async function checkUpdate(manual) {
     }
   } catch (e) {
     try { fs.appendFileSync(path.join(app.getPath('userData'), 'update.log'), `${new Date().toISOString()} kontrola zlyhala: ${e && e.message}\n`); } catch (_) {}
-    const authErr = /HTTP (401|403|404)/.test(String(e && e.message));
     const RELPAGE = 'https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest';
     const boxR = (o) => box(o).then((r) => { if (r && r.response === 0) shell.openExternal(RELPAGE); });
-    if (authErr) { if (manual || !tokenWarned) { tokenWarned = true; boxR({ type: 'warning', buttons: ['Otvoriť stránku s vydaniami', 'Zavrieť'], defaultId: 0, cancelId: 1, message: 'Aktualizácie nemajú prístup na GitHub.', detail: `Prístupový kľúč (token), ktorý aplikácia používa na čítanie súkromného repozitára, pravdepodobne vypršal (${e && e.message}).\n\nVytvorte na GitHube nový (Settings › Developer settings › Fine-grained tokens, repozitár Rundown-Companion, Contents: Read-only, bez dátumu vypršania) a vložte ho do Nastavenia › Všeobecné › Aktualizácie.` }); } }
-    else if (manual) boxR({ type: 'warning', buttons: ['Otvoriť stránku s vydaniami', 'Zavrieť'], defaultId: 0, cancelId: 1, message: 'Aktualizácie sa nepodarilo skontrolovať.', detail: `Skontrolujte pripojenie na internet a skúste to znova.\n\nPodrobnosti: ${e && e.message}` });
+    if (manual) boxR({ type: 'warning', buttons: ['Otvoriť stránku s vydaniami', 'Zavrieť'], defaultId: 0, cancelId: 1, message: 'Aktualizácie sa nepodarilo skontrolovať.', detail: `Skontrolujte pripojenie na internet a skúste to znova.\n\nPodrobnosti: ${e && e.message}` });
     return;
   }
   if (!isNewer(v.version, PKG.version)) { if (manual) box({ message: 'Máte najnovšiu verziu.', detail: `Rundown Companion ${PKG.version}` }); return; }

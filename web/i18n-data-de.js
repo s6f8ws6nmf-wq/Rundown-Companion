@@ -2,6 +2,20 @@
 (function (root) {
   'use strict';
   const DICT = {
+ "Preklad": "Übersetzung",
+ "Vkladám fotky do PDF…": "Fotos werden ins PDF eingefügt…",
+ "PDF je veľké, zmenšujem fotky…": "Das PDF ist groß, Fotos werden verkleinert…",
+ "Nové verzie ponúkne aplikácia sama.": "Neue Versionen bietet die App selbst an.",
+ "Export PowerPoint": "PowerPoint-Export",
+ "Export Word": "Word-Export",
+ "Pripravujem…": "Wird vorbereitet…",
+ "Ruším…": "Wird abgebrochen…",
+ "Export je zrušený.": "Export abgebrochen.",
+ "Zmenšujem fotky…": "Fotos werden verkleinert…",
+ "Kreslím snímky…": "Folien werden gezeichnet…",
+ "Pripravujem strany…": "Seiten werden vorbereitet…",
+ "Skladám strany…": "Seiten werden zusammengestellt…",
+ "Dopĺňam čísla strán a dni…": "Seitenzahlen und Tage werden ergänzt…",
     "Pokyn pre AI": "Anweisung für die KI",
     "Ďalší pokyn pre AI": "Weitere Anweisung für die KI",
     "Prerobiť návrh": "Vorschlag überarbeiten",
@@ -927,7 +941,6 @@
  "Názov kalendára": "Name des Kalenders",
  "Upratať knižnice": "Bibliotheken aufräumen",
  "Jedna epizóda na riadok, napr. „Reštaurácia u Lipy (Mesto)“. Scenár sa zaradí, keď jeho názov obsahuje názov podniku.": "Eine Folge pro Zeile, z. B. „Restaurant U Lipy (Stadt)“. Das Drehbuch wird eingeordnet, wenn sein Name den Namen des Betriebs enthält.",
- "Aktualizácie nemajú prístup na GitHub.": "Aktualisierungen haben keinen Zugriff auf GitHub.",
  "Scenár ešte nie je uložený.": "Das Drehbuch ist noch nicht gespeichert.",
  "– prezentácia": "– Präsentation",
  "– dispozícia": "– Disposition",
@@ -1032,8 +1045,6 @@
  "kaviareň Bratislava": "Café Bratislava",
  "Token skopírujte, vložte sem a kliknite Uložiť.": "Kopieren Sie das Token, fügen Sie es hier ein und klicken Sie auf Speichern.",
  "Modul (Casting, Scenár, Dispozície, Archív), ktorý bude po otvorení appky aktívny.": "Das Modul (Casting, Drehbuch, Dispositionen, Archiv), das beim Öffnen der App aktiv ist.",
- "Uložiť kľúč a skontrolovať": "Schlüssel speichern und prüfen",
- "Vrátiť pôvodný kľúč": "Ursprünglichen Schlüssel wiederherstellen",
  "Jazyk: čeština.": "Sprache: Tschechisch.",
  "Jazyk: slovenčina.": "Sprache: Slowakisch.",
  "Späť na predchádzajúcu stránku": "Zurück zur vorherigen Seite",
@@ -1466,9 +1477,6 @@
  "V aplikácii otvorte „Generate access token“, zvoľte Authenticated a zaškrtnite Public, Private, Create, Edit, Upload, Video Files.": "Öffnen Sie in der App „Generate access token“, wählen Sie Authenticated und haken Sie Public, Private, Create, Edit, Upload, Video Files an.",
  "AI z nastavenia vyššie (": "Die KI aus den obigen Einstellungen (",
  "Vyberte, ktorá AI preloží prezentáciu, scenár a dispozície pri exporte do iného jazyka a recenzie v prezentácii. Kľúče sa berú z nastavení Groq a Gemini.": "Wählen Sie, welche KI die Präsentation, das Drehbuch und die Dispositionen beim Export in eine andere Sprache sowie die Rezensionen in der Präsentation übersetzt. Die Schlüssel stammen aus den Einstellungen von Groq und Gemini.",
- "github_pat_… (nový prístupový kľúč)": "github_pat_… (neuer Zugriffsschlüssel)",
- "Aplikácia sa aktualizuje zo súkromného repozitára na GitHube pomocou prístupového kľúča (token, Contents: Read-only). Keď kľúč vyprší, aktualizácie prestanú fungovať – vložte tu nový (GitHub › Settings › Developer settings › Fine-grained tokens, bez dátumu vypršania).": "Die App aktualisiert sich aus einem privaten Repository auf GitHub mithilfe eines Zugriffsschlüssels (Token, Contents: Read-only). Läuft der Schlüssel ab, funktionieren Updates nicht mehr – fügen Sie hier einen neuen ein (GitHub › Settings › Developer settings › Fine-grained tokens, ohne Ablaufdatum).",
- "Kľúč je uložený, kontrolujem aktualizácie…": "Der Schlüssel ist gespeichert, Updates werden geprüft…",
  "Slovenčina": "Slowakisch",
  "Vypnutý modul sa nezobrazuje v hornej lište ani v prehliadači knižníc. Logger je predvolene zapnutý, iba ak je v počítači nainštalovaný Timecode Logger.": "Ein deaktiviertes Modul wird weder in der oberen Leiste noch im Bibliotheksbrowser angezeigt. Logger ist standardmäßig nur aktiviert, wenn der Timecode Logger auf dem Computer installiert ist.",
  "Zmena z prepojeného dokumentu („": "Eine Änderung aus dem verknüpften Dokument („",
@@ -1989,8 +1997,6 @@
  "Naposledy použitý": "Zuletzt verwendet",
  "Groq (predvolené, bezplatné)": "Groq (Standard, kostenlos)",
  "AI na preklady je nastavená.": "Die KI für Übersetzungen ist eingerichtet.",
- "Používa sa váš vlastný kľúč.": "Ihr eigener Schlüssel wird verwendet.",
- "Používa sa kľúč vložený v aplikácii.": "Der in der App hinterlegte Schlüssel wird verwendet.",
  "Aktualizácie": "Updates",
  "Vložte kľúč.": "Fügen Sie einen Schlüssel ein.",
  "Čeština": "Tschechisch",
@@ -3433,6 +3439,14 @@
  "Pondelok": "Montag"
 };
   const RULES = [
+    [/^Pridať dispozíciu k scenáru „([\s\S]+)“$/, "Disposition zum Drehbuch „$1“ hinzufügen"],
+    [/^Dispozícia sa nevytvorila: ([\s\S]+)$/, "Die Disposition wurde nicht erstellt: $1"],
+
+    [/^Fotky (\d+) z (\d+)…$/, "Fotos $1 von $2…"],
+    [/^Snímka (\d+) z (\d+)…$/, "Folie $1 von $2…"],
+    [/^Šetrím papier – skúšam rozloženie (\d+) z (\d+)…$/, "Papier sparen – Layout $1 von $2 wird getestet…"],
+    [/^Náhľad sa nepodaril: ([\s\S]+)$/, "Vorschau fehlgeschlagen: $1"],
+
  ["^Použiť vybrané \\((\\d+)\\)$", "Auswahl übernehmen ($1)"],
  ["^Vybrané (\\d+) z (\\d+)$", "$1 von $2 ausgewählt"],
  ["^Konflikty: (\\d+) – menené v appke aj v novej verzii\\. Vyberte, čo platí\\.$", "Konflikte: $1 – in der App und in der neuen Version geändert. Wählen Sie, was gilt."],

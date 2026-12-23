@@ -1269,7 +1269,7 @@
   async function musterExport(kind) {
     const M = musterOf(), title = musterName(), name = RD.fileBase ? RD.fileBase({ ...doc, title }) : title.replace(/[^\w\- ]+/g, '').trim();
     try {
-      if (kind === 'pdf') { await xPdf('muster', { html: RDMuster.html(M, { title, sub: doc.show || '', color: RD.themeColor ? RD.themeColor(doc) : '#3B4D6B' }), name: name + '.pdf', footer: title }); toast('Mustra je uložená (PDF).'); }
+      if (kind === 'pdf') { if (await xPdf('muster', { html: RDMuster.html(M, { title, sub: doc.show || '', color: RD.themeColor ? RD.themeColor(doc) : '#3B4D6B' }), name: name + '.pdf', footer: title })) toast('Mustra je uložená (PDF).'); }
       else if (kind === 'xlsx') { await xFile('muster', 'xlsx', { name: name + '.xlsx', base64: Host.b64(RDMuster.xlsx(M, { title })), mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }); toast('Mustra je uložená (Excel).'); }
       else { await xFile('muster', 'docx', { name: name + '.docx', base64: Host.b64(RDMuster.docx(M, { title })), mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }); toast('Mustra je uložená (Word / Pages).'); }
     } catch (e) { toast('Export zlyhal: ' + e.message); }
@@ -1472,40 +1472,33 @@
   const pcommit = () => { doc.pres.m = Date.now(); commit(doc, { side: false }); };
   const presName = () => RD.fileBase(doc) + '_prezentacia';
   function presPreview(only, pdoc) {
-    const html = RDPres.html(pdoc || doc, { only });
     const wrap = h('div', { class: 'pv-wrap' });
     dialog(only ? 'Náhľad snímky' : 'Náhľad prezentácie', h('div', {}, h('div', { class: 'pv-bar' }, h('button', { onclick: () => { closeDialog(); presExport(); } }, ico('export', 'Uložiť PDF'))), wrap), true); icons($('dlgBody'));
-    (async () => {
-      if (Host.renderPdf && Host.kind === 'mac') {
-        try {
-          const b64 = await Host.renderPdf({ html, slides: true, maxMB: 0 });
-          const bin = atob(b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
-          wrap.innerHTML = ''; wrap.append(h('p', { class: 'note-s' }, `PDF ${(u.length / 1048576).toFixed(1)} MB`), h('iframe', { class: 'pv-frame', src: URL.createObjectURL(new Blob([u], { type: 'application/pdf' })) })); return;
-        } catch (_) {}
-      }
-      wrap.innerHTML = ''; const fr = h('iframe', { class: 'pv-frame pres' }); fr.onload = () => { try { fr.contentDocument.documentElement.style.setProperty('--z', String(Math.min(1, (fr.clientWidth - 20) / 1280))); } catch (_) {} }; fr.srcdoc = html; wrap.append(fr);
-    })();
+    pdfInto(wrap, pdoc || doc, (x) => RDPres.html(x, { only }), { slides: true, maxMB: 0 }, 'pv-frame' + (Host.renderPdf && Host.kind === 'mac' ? '' : ' pres')).then((fr) => {
+      if (fr) fr.onload = () => { try { fr.contentDocument.documentElement.style.setProperty('--z', String(Math.min(1, (fr.clientWidth - 20) / 1280))); } catch (_) {} };
+    });
   }
   let presLang = '';
   async function presExport() {
     const lang = presLang;
     try {
       const d = lang ? await translatedDoc(doc, lang, { pres: true }) : doc;
-      await xPdf('pres', { html: RDPres.html(d), name: presName() + (lang ? langSuf(lang) : '') + '.pdf', slides: true, maxMB: 0 }); toast('Prezentácia je uložená (PDF).'); }
+      if (await xPdf('pres', { doc: d, make: (x) => RDPres.html(x), name: presName() + (lang ? langSuf(lang) : '') + '.pdf', slides: true, maxMB: 0 })) toast('Prezentácia je uložená (PDF).'); }
     catch (e) { toast('Export zlyhal: ' + e.message); }
   }
   // PowerPoint (.pptx; Keynote ho otvorí): snímky sa vykreslia z PDF (pdf.js) na obrázky, odkazy z PDF ostanú klikateľné
   async function presExportPptx() {
     if (!Host.renderPdf) { toast('Export PowerPoint je v tejto verzii nedostupný.'); return; }
-    const lang = presLang;
+    const lang = presLang; let ui = null;
     try {
-      toast('Pripravujem PowerPoint…');
+      ui = expBox('Export PowerPoint'); ui.nostop(); await tickUi();
       const d = lang ? await translatedDoc(doc, lang, { pres: true }) : doc;
-      const b64 = await Host.renderPdf({ html: RDPres.html(d), slides: true, maxMB: 0 });
+      const b64 = await Host.renderPdf(Object.assign({ slides: true, maxMB: 0 }, await pdfPrep(d, (x) => RDPres.html(x), 0, ui))); ui.set('Kreslím snímky…', null);
       const bin = atob(b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
       const lib = await window.RDImport.loadPdfjs(); const pdf = await lib.getDocument({ data: u, isEvalSupported: false }).promise;
       const pages = [];
       for (let n = 1; n <= pdf.numPages; n++) {
+        ui.set(`Snímka ${n} z ${pdf.numPages}…`, n / pdf.numPages);
         const pg = await pdf.getPage(n), v0 = pg.getViewport({ scale: 1 }), vp = pg.getViewport({ scale: 1920 / v0.width });
         const cv = document.createElement('canvas'); cv.width = Math.round(vp.width); cv.height = Math.round(vp.height);
         const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height);
@@ -1522,7 +1515,7 @@
       const out = RDPptx.build(pages, RDDocx.zip, doc.title);
       await xFile('pres', 'pptx', { name: presName() + (lang ? langSuf(lang) : '') + '.pptx', base64: Host.b64(out), mime: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' });
       toast('PowerPoint je uložený (.pptx) – Keynote ho otvorí, uložiť ako .key: Súbor › Exportovať.');
-    } catch (e) { toast('Export PowerPoint zlyhal: ' + e.message); }
+    } catch (e) { toast('Export PowerPoint zlyhal: ' + e.message); } finally { if (ui) ui.end(); }
   }
   // Extra › Načítať z webstránky: zadáte adresu, appka stránku prezrie a ponúkne, čo z nej načítať (menu, fotky, text, dokumenty/odkazy);
   // každá vybraná vec dostane svoju snímku (prvá vyplní túto prázdnu stránku Extra, ďalšie sa vložia za ňu)
@@ -3657,17 +3650,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     return page;
   }
   // PDF-like preview of a project: a real PDF on the Mac, the print HTML elsewhere
-  async function previewInto(wrap, html, footer) {
-    wrap.innerHTML = ''; wrap.append(h('p', { class: 'hint' }, 'Pripravujem náhľad…'));
-    if (Host.renderPdf && Host.kind === 'mac') {
-      try {
-        const b64 = await Host.renderPdf({ html, watermark: doc.watermark || '', footer: footer || '' });
-        const bin = atob(b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
-        wrap.innerHTML = ''; wrap.append(h('iframe', { class: 'pv-frame sm', src: URL.createObjectURL(new Blob([u], { type: 'application/pdf' })) })); return;
-      } catch (_) {}
-    }
-    wrap.innerHTML = ''; const fr = h('iframe', { class: 'pv-frame sm' }); fr.srcdoc = html; wrap.append(fr);
-  }
+  const previewInto = (wrap, d, o, footer) => pdfInto(wrap, d, (x) => window.RDPrint.html(x, o), { watermark: doc.watermark || '', footer: footer || '' }, 'pv-frame sm');
   async function openAiCreate() {
     const A = prefs.ai || {}, prov = A.provider || 'gemini';
     const body = h('div', {});
@@ -3701,7 +3684,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
           h('button', { onclick: async () => { await Host.copy({ text: last }); toast('Text návrhu je v schránke.'); } }, ico('copy', 'Kopírovať text')),
           h('button', { onclick: closeDialog }, 'Zahodiť')));
       icons(body);
-      previewInto(wrap, window.RDPrint.html(r.project, {}), RD.footerText(r.project, RD.fileBase(r.project)));
+      previewInto(wrap, r.project, {}, RD.footerText(r.project, RD.fileBase(r.project)));
     };
     icons(body);
   }
@@ -3820,10 +3803,10 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
       const wrap = h('div', {});
       const base = RD.fileBase(lite) + '_LITE';
       body.append(wrap, h('div', { class: 'btns' },
-        h('button', { class: 'pri', onclick: async () => { try { await xPdf('scen', { html: window.RDPrint.html(lite, { lite: true }), name: base + '.pdf', watermark: lite.watermark || '', footer: RD.footerText(lite, base) }); closeDialog(); } catch (e) { toast('PDF zlyhalo: ' + e.message); } } }, ico('export', 'Exportovať PDF lite')),
+        h('button', { class: 'pri', onclick: async () => { try { await xPdf('scen', { doc: lite, make: (x) => window.RDPrint.html(x, { lite: true }), name: base + '.pdf', watermark: lite.watermark || '', footer: RD.footerText(lite, base) }); closeDialog(); } catch (e) { toast('PDF zlyhalo: ' + e.message); } } }, ico('export', 'Exportovať PDF lite')),
         h('button', { onclick: closeDialog }, 'Zavrieť')));
       icons(body);
-      previewInto(wrap, window.RDPrint.html(lite, { lite: true }), RD.footerText(lite, base));
+      previewInto(wrap, lite, { lite: true }, RD.footerText(lite, base));
     };
   }
   function renderMain() {
@@ -5911,7 +5894,7 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
     };
     page.append(h('div', { class: 'card' }, h('div', { class: 'lsth' }, h('h2', {}, 'Výpisy po dňoch'), h('span', { class: 'mbtns' },
       h('button', { title: 'Skopírovať výpis ako text', onclick: () => Host.copy({ text: text() }).then(() => toast('Výpis skopírovaný.')) }, ico('copy', 'Kopírovať')),
-      h('button', { title: 'Uložiť iba výpisy ako PDF', onclick: async () => { toast('Pripravujem PDF…'); try { await xPdf(doc.kind === 'dispo' ? 'dispo' : 'scen', { html: RDPrint.listsHtml(doc, only()), name: RD.fileBase(doc) + '_VYPISY.pdf', watermark: doc.watermark || '', footer: RD.footerText(doc, RD.fileBase(doc)) }); } catch (e) { toast('PDF zlyhalo: ' + e.message); } } }, ico('export', 'PDF')))),
+      h('button', { title: 'Uložiť iba výpisy ako PDF', onclick: async () => { toast('Pripravujem PDF…'); try { await xPdf(doc.kind === 'dispo' ? 'dispo' : 'scen', { doc, make: (x) => RDPrint.listsHtml(x, only()), name: RD.fileBase(doc) + '_VYPISY.pdf', watermark: doc.watermark || '', footer: RD.footerText(doc, RD.fileBase(doc)) }); } catch (e) { toast('PDF zlyhalo: ' + e.message); } } }, ico('export', 'PDF')))),
       h('p', { class: 'note-s' }, 'Pre každý blok/deň: technika (kamery a zvuk zo scén a štábov), postavy so scénami pod sebou, PP a rekvizity z polí v scéne. Klik na scénu vás do nej prenesie. Výpisy aj s poznámkami sú na konci PDF a Wordu scenára.'), seg));
     if (!DL.length) page.append(h('div', { class: 'card' }, h('p', { class: 'note-s' }, 'V scénach zatiaľ nie sú vybrané postavy, technika, PP ani rekvizity.')));
     const scenes = (it) => it.uses.map((u) => h('a', { href: '#', class: 'lsu', onclick: (e) => { e.preventDefault(); go(u.dayId, u.id); } }, h('b', {}, u.time || ''), h('span', {}, u.title)));
@@ -6043,7 +6026,7 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
     const doc0 = doc, lang = expLang; expLang = '';
     toast('Pripravujem dispozície (PDF)…');
     const base = RDDisp.fileBase(doc0) + (lang ? langSuf(lang) : '') + (o && o.lists === 'only' ? '_VYPISY' : '');
-    try { const doc = lang ? await translatedDoc(doc0, lang) : doc0; await xPdf('dispo', { html: RDDisp.html(doc, o), name: base + '.pdf', watermark: doc.watermark || '', footer: (doc.footer || '').trim() || base }); }
+    try { const doc = lang ? await translatedDoc(doc0, lang) : doc0; await xPdf('dispo', { doc, make: (x) => RDDisp.html(x, o), name: base + '.pdf', watermark: doc.watermark || '', footer: (doc.footer || '').trim() || base }); }
     catch (e) { toast('PDF zlyhalo: ' + e.message); }
   }
   // adresár knižnice: štáb a lokácie (úprava, „všade“, mazanie)
@@ -8547,7 +8530,7 @@ Vráť CELÝ návrh znova v rovnakom formáte – aj scény z predošlého návr
               h('div', { class: 'arc-m' }, `${(x.p.dispo && x.p.dispo.days || []).length} dní · ${(x.p.dispo && x.p.dispo.crew || []).length} ľudí v štábe`, h('small', {}, 'archivované ' + new Date(x.at).toLocaleDateString('sk-SK')))),
             h('div', { class: 'btns arc-acts' },
               h('button', { onclick: () => { const fr = h('iframe', { class: 'darc-view' }); fr.srcdoc = RDDisp.html(p()); dialog('Dispozície – ' + (x.title || ''), h('div', {}, h('button', { onclick: openDispoArc }, ico('up', 'Späť')), fr), true); icons($('dlgBody')); } }, ico('eye', 'Zobraziť')),
-              h('button', { onclick: async () => { const pp = p(), base = RDDisp.fileBase(pp); toast('Pripravujem PDF…'); try { await xPdf('dispo', { html: RDDisp.html(pp), name: base + '.pdf', watermark: pp.watermark || '', footer: base }); } catch (e) { toast('PDF zlyhalo: ' + e.message); } } }, ico('export', 'PDF')),
+              h('button', { onclick: async () => { const pp = p(), base = RDDisp.fileBase(pp); toast('Pripravujem PDF…'); try { await xPdf('dispo', { doc: pp, make: (x) => RDDisp.html(x), name: base + '.pdf', watermark: pp.watermark || '', footer: base }); } catch (e) { toast('PDF zlyhalo: ' + e.message); } } }, ico('export', 'PDF')),
               h('button', { title: 'Doplní do dispozícií otvoreného scenára štáb, autá, ubytovanie a kontakty z týchto dispozícií (čo tam ešte nie je)', onclick: () => {
                 const src = p().dispo, D = doc.dispo || (doc.dispo = RD.normDispo({})); let n = 0;
                 const add = (k, same) => { for (const c of src[k] || []) if (!D[k].some((o) => same(o, c))) { D[k].push(Object.assign({}, c)); n++; } };
@@ -8805,6 +8788,8 @@ Vráť CELÝ návrh znova v rovnakom formáte – aj scény z predošlého návr
         const P = items.filter(sections[0][2]), S = items.filter(sections[1][2]), D = items.filter(sections[2][2]), G = items.filter((x) => x.kind === 'log');
         const sP = modOn('cast'), sD = modOn('prod'), sG = modOn('log');
         const cell = (list, k, jl, jr, logs) => h('div', { class: 'pr-cell k-' + k + (jl ? ' jl' : '') + (jr ? ' jr' : '') }, list.length ? list.map((it) => cardOf(it, lib, arc, logs)) : h('div', { class: 'pr-none' }, '—'));
+        // scenár bez dispozície: „+“ ju rovno vytvorí a prepojí
+        const addDispo = (sc) => h('div', { class: 'pr-cell k-dispo' }, h('button', { class: 'pr-add', title: `Pridať dispozíciu k scenáru „${sc.title || sc.name}“`, onclick: async (e) => { const b = e.currentTarget; b.disabled = true; try { await newDispoLinked(sc, lib && lib.name); } catch (er) { b.disabled = false; toast('Dispozícia sa nevytvorila: ' + er.message); } } }, ico('plus')));
         const hd = (k, t, n, mk) => h('div', { class: 'proj-sec' }, h('h4', {}, kindIc(k), t, h('small', {}, String(n))),
           h('span', { class: 'proj-sec-b' }, h('button', { class: 'ib prio' + (rowPrio.includes(k) ? ' on' : ''), title: rowPrio.includes(k) ? 'Riadky s týmto druhom sú hore (zapnuté) – kliknutím vypnete' : 'Zoradiť riadky: najprv tie, ktoré majú tento druh dokumentu', onclick: () => { rowPrio = rowPrio.includes(k) ? rowPrio.filter((x) => x !== k) : [...rowPrio, k]; try { localStorage.setItem('rd.rowPrio', JSON.stringify(rowPrio)); } catch (_) {} drawFiles(); } }, ico('up')),
             ...(!arc && mk ? [h('button', { class: 'ib', title: 'Nový', onclick: mk }, ico('plus'))] : [])));
@@ -8824,7 +8809,7 @@ Vráť CELÝ návrh znova v rovnakom formáte – aj scény z predošlého návr
           const lp = P.filter((x) => x.link === sc.id), ld = D.filter((x) => x.link === sc.id), lg = G.filter((x) => x.link === sc.id);
           [...lp, ...ld, ...lg].forEach((x) => used.add(x));
           defs.push({ has: { pres: lp.length > 0, scen: true, dispo: ld.length > 0 }, work: !![sc, ...lp, ...ld, ...lg].some((x) => x.work),
-            mk: () => dropRow(h('div', { class: 'pr-row' + (lp.length || ld.length || lg.length ? ' linked' : ''), style: rst }, sP ? cell(lp, 'pres', false, lp.length > 0) : null, cell([sc], 'scen', sP && lp.length > 0, sD && ld.length > 0, sG ? lg : null), sD ? cell(ld, 'dispo', ld.length > 0, false) : null), sc) });
+            mk: () => dropRow(h('div', { class: 'pr-row' + (lp.length || ld.length || lg.length ? ' linked' : ''), style: rst }, sP ? cell(lp, 'pres', false, lp.length > 0) : null, cell([sc], 'scen', sP && lp.length > 0, sD && ld.length > 0, sG ? lg : null), sD ? (ld.length || arc ? cell(ld, 'dispo', ld.length > 0, false) : addDispo(sc)) : null), sc) });
         }
         for (const x of items.filter((y) => !used.has(y) && ((y.kind === 'pres' && sP) || (y.kind === 'dispo' && sD) || (y.kind === 'log' && sG))))
           defs.push({ has: { pres: x.kind === 'pres', scen: x.kind === 'log', dispo: x.kind === 'dispo' }, work: !!x.work,
@@ -8939,9 +8924,10 @@ Vráť CELÝ návrh znova v rovnakom formáte – aj scény z predošlého návr
       choice('plus', 'Vlastná dispozícia', lib ? `Nový prázdny scenár v knižnici ${lib} iba na dispozície – dni a program si pridáte sami.` : 'Najprv vyberte knižnicu hore.', () => newDispo(lib), !lib),
       choice('copy', 'Z iného scenára', 'Skopíruje dispozície (dni, štáb, autá, ubytovanie) existujúceho scenára do nového.', () => newDispoFrom(lib), !lib)));
   }
-  async function newDispoLinked() {      // samostatná dispozícia z otvoreného scenára (kópia dní a scén, odkaz na scenár)
+  // samostatná dispozícia zo scenára (kópia dní a scén, odkaz na scenár): z otvoreného, alebo z karty v prehliadači knižníc (it, knižnica)
+  async function newDispoLinked(it, inLib) {
     clearTimeout(saveT); if (dirty) await save();
-    const src = doc, n = dispoOnly(src), lib = src.show;
+    const src = it && it.id !== doc.id ? RD.normalize(await Host.archiveRead({ path: it.path })) : doc, n = dispoOnly(src), lib = inLib || src.show;
     n.id = RD.newProject().id; n.title = src.title || 'Scenár'; n.m = Date.now(); n.kind = 'dispo'; n.link = { id: src.id, title: src.title || '' };
     if (n.dispo) { n.dispo.online = null; n.dispo.imported = null; }
     if (Host.newHere) await Host.newHere();
@@ -9248,7 +9234,82 @@ Vráť CELÝ návrh znova v rovnakom formáte – aj scény z predošlého návr
   const expNames = (m) => EXP_MOD.find((x) => x[0] === m)[3].filter((f) => expOn(m).includes(f[0])).map((f) => f[1].replace(/ \(.*/, '')).join(' + ');
   let expRun = null;      // beží hromadný export → [uložené súbory]
   const expSave = async (fn, m, f, a) => { const dir = expCfg().dir[m + '.' + f] || '', r = await Host[fn](Object.assign({}, a, { to: { dir, auto: !!expRun } })); if (expRun && r) expRun.push({ r, lost: dir && typeof r === 'string' && !r.startsWith(dir) }); return r; };
-  const xPdf = (m, a) => expSave('exportPdf', m, 'pdf', a), xFile = (m, f, a) => expSave('exportFile', m, f, a);
+  // ---- PDF s priebehom. Fotky idú do main procesu po jednej ako súbory (v HTML sú iba mená img-N) a vopred zmenšené, aby PDF malo do 15 MB –
+  // predtým sa celé PDF skladalo znova a znova, kým nebolo dosť malé, a pri veľa fotkách text HTML prekročil limit 512 MB.
+  const PDF_Q = [[1600, 0.74], [1200, 0.66], [900, 0.58], [650, 0.5], [480, 0.45]];
+  async function pdfShrink(src, [max, q]) {
+    const im = new Image(); im.src = src; await im.decode();
+    const k = Math.min(1, max / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.naturalWidth * k)); c.height = Math.max(1, Math.round(im.naturalHeight * k));
+    const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height);
+    return new Promise((ok) => c.toBlob(ok, 'image/jpeg', q));
+  }
+  // src = dokument, make(dokument) = HTML; ui = {set(text, 0–1), stop()} → parametre pre Host.renderPdf / exportPdf
+  async function pdfPrep(src, make, maxMB, ui) {
+    if (!Host.pdfJob) return { html: make(src) };
+    const job = await Host.pdfJob(), stop = () => { if (ui.stop()) throw new Error('Zrušené.'); };
+    ui.job = job; pdfUi.set(job, ui);
+    try {
+      const imgs = new Map(), keep = new Set([src.logo]), ppl = new Set(maxMB === 0 ? [] : (src.people || []).map((q) => q.photo));      // portréty sú v PDF malé (≈ 2 cm) → stačí 480 px
+      const copy = (o) => {      // kópia dokumentu, kde je namiesto fotky meno súboru
+        if (typeof o === 'string') { const t = o.length > 4000 && /^data:image\/(jpeg|jpg|png|webp|gif);base64,/.exec(o); if (!t) return o; let n = imgs.get(o); if (!n) imgs.set(o, n = `img-${imgs.size}.${t[1] === 'jpeg' ? 'jpg' : t[1]}`); return n; }
+        if (Array.isArray(o)) return o.map(copy);
+        if (o && typeof o === 'object') { const r = {}; for (const k in o) if (k !== 'file') r[k] = copy(o[k]); return r; }
+        return o;
+      };
+      const html = make(copy(src)), list = [...imgs].filter(([, n]) => html.includes(n)), size = (t) => t.length * 0.75;
+      const lim = maxMB === 0 ? Infinity : (maxMB || 15) * 1048576 * 0.86, big = list.filter(([t]) => !keep.has(t));
+      let Q = null;
+      if (big.reduce((a, [t]) => a + size(t), 0) > lim) {      // kvalita sa odhadne z 8 fotiek, potom sa zmenšia všetky raz
+        ui.set('Zmenšujem fotky…', null);
+        const smp = big.filter((_, i) => i % Math.ceil(big.length / 8) === 0);
+        for (Q of PDF_Q) { let sum = 0; for (const [t] of smp) { stop(); try { sum += Math.min(size(t), (await pdfShrink(t, ppl.has(t) ? [Math.min(480, Q[0]), 0.74] : Q)).size); } catch (_) { sum += size(t); } } if (sum / smp.length * big.length <= lim) break; }
+      }
+      for (const [i, [t, name]] of list.entries()) {
+        stop(); ui.set(`Fotky ${i + 1} z ${list.length}…`, 0.4 * i / list.length);
+        let data = t.slice(t.indexOf(',') + 1);
+        const q = ppl.has(t) ? [Math.min(480, Q ? Q[0] : 480), 0.74] : Q;
+        if (q && !keep.has(t)) try { const b = await pdfShrink(t, q); if (b && b.size < size(t)) data = new Uint8Array(await b.arrayBuffer()); } catch (_) {}      // poškodená fotka ide pôvodná
+        await Host.pdfImg({ job, name, data });
+      }
+      stop(); ui.base = list.length ? 0.4 : 0;
+      return { html, job };
+    } catch (e) { pdfUi.delete(job); Host.pdfCancel({ job }).catch(() => {}); throw e; }
+  }
+  const pdfUi = new Map();
+  if (Host.on) Host.on('pdfProg', (d) => { const u = d && pdfUi.get(d.job); if (u) u.set(d.t, (u.base || 0) + (1 - (u.base || 0)) * d.p); });
+  // malé okno s priebehom exportu (vpravo dole) a tlačidlom Zrušiť
+  let boxNow = null;
+  function expBox(title) {
+    let off = false; const pr = progress(title), ui = { set: (t, f) => pr.set(t, f), stop: () => off };
+    const x = h('button', { onclick: () => { off = true; x.disabled = true; pr.set('Ruším…', null); if (ui.job) Host.pdfCancel({ job: ui.job }).catch(() => {}); } }, 'Zrušiť');
+    const el = h('div', { class: 'expbox' }, h('b', {}, title), pr.el, x); pr.set('Pripravujem…', null); $('toast').hidden = true; document.body.append(el);
+    ui.nostop = () => x.remove(); ui.end = () => { el.remove(); if (ui.job) pdfUi.delete(ui.job); }; return (boxNow = ui);
+  }
+  const tickUi = () => new Promise((ok) => setTimeout(ok, 30));      // nech sa okno s priebehom stihne nakresliť
+  // a = {doc, make, name, …} alebo {html, name, …}; vráti cestu, alebo false (zrušené)
+  async function xPdf(m, a) {
+    if (!Host.pdfJob) return expSave('exportPdf', m, 'pdf', Object.assign({}, a, a.make ? { html: a.make(a.doc), make: null, doc: null } : {}));
+    const ui = expBox('Export PDF');
+    try {
+      await tickUi(); const { doc: d, make, html, ...rest } = a, p = await pdfPrep(make ? d : {}, make || (() => html), a.maxMB, ui);
+      return await expSave('exportPdf', m, 'pdf', Object.assign(rest, p));
+    } catch (e) { if (ui.stop()) { toast('Export je zrušený.'); return false; } throw e; } finally { ui.end(); }
+  }
+  // náhľad PDF v okne: priebeh, potom skutočné PDF; zavretie okna prípravu zruší
+  async function pdfInto(wrap, d, make, args, cls) {
+    const pr = progress('Pripravujem náhľad…'), key = wrap._pdf = {}, gone = () => wrap._pdf !== key || !wrap.isConnected || $('dlg').hidden, ui = { set: (t, f) => pr.set(t, f), stop: gone };
+    wrap.innerHTML = ''; pr.set('Pripravujem náhľad…', null); wrap.append(pr.el);
+    if (!Host.renderPdf || Host.kind !== 'mac') { const fr = h('iframe', { class: cls }); fr.srcdoc = make(d); wrap.innerHTML = ''; wrap.append(fr); return fr; }
+    const wd = setInterval(() => { if (gone()) { clearInterval(wd); if (ui.job) Host.pdfCancel({ job: ui.job }).catch(() => {}); } }, 400);
+    try {
+      await tickUi(); const p = await pdfPrep(d, make, args.maxMB, ui), b64 = await Host.renderPdf(Object.assign({}, args, p)); if (gone()) return null;
+      const u = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+      wrap.innerHTML = ''; wrap.append(h('iframe', { class: cls, src: URL.createObjectURL(new Blob([u], { type: 'application/pdf' })) }), h('small', { class: 'hint' }, `${(u.length / 1048576).toFixed(1).replace('.', ',')} MB`));
+    } catch (e) { if (!gone()) { wrap.innerHTML = ''; wrap.append(h('p', { class: 'err' }, 'Náhľad sa nepodaril: ' + e.message), h('div', { class: 'btns' }, h('button', { onclick: () => pdfInto(wrap, d, make, args, cls) }, ico('refresh', 'Skúsiť znova')))); icons(wrap); } }
+    finally { clearInterval(wd); if (ui.job) pdfUi.delete(ui.job); }
+    return null;
+  }
+  const xFile = (m, f, a) => expSave('exportFile', m, f, a);
   // všetky predvolené formáty modulu naraz, bez otázok; fns = {formát: funkcia}
   async function expAll(m, fns) {
     const fs = expOn(m).filter((f) => fns[f]), lang = expLang; if (!fs.length) { toast('V Nastavenia › Export nie je pre tento modul zakliknutý žiadny formát.'); return; }
@@ -9266,7 +9327,7 @@ Vráť CELÝ návrh znova v rovnakom formáte – aj scény z predošlého návr
   const EXP_LANG = [['English', 'Angličtina', 'en'], ['Czech', 'Čeština', 'cs'], ['German', 'Nemčina', 'de'], ['Hungarian', 'Maďarčina', 'hu'], ['Polish', 'Poľština', 'pl'], ['French', 'Francúzština'], ['Spanish', 'Španielčina'], ['Italian', 'Taliančina'], ['Portuguese', 'Portugalčina'], ['Dutch', 'Holandčina'],
     ['Ukrainian', 'Ukrajinčina'], ['Russian', 'Ruština'], ['Romanian', 'Rumunčina'], ['Bulgarian', 'Bulharčina'], ['Croatian', 'Chorvátčina'], ['Serbian', 'Srbčina'], ['Slovenian', 'Slovinčina'], ['Greek', 'Gréčtina'], ['Turkish', 'Turečtina'], ['Swedish', 'Švédčina'], ['Danish', 'Dánčina'], ['Norwegian', 'Nórčina'], ['Finnish', 'Fínčina'], ['Slovak', 'Slovenčina']];
   const EXP_LANGS = EXP_LANG.map((x) => x[0]);
-  const LANG_SUF = { Slovak: 'SK', Slovenian: 'SL', Czech: 'CZ', German: 'DE', Spanish: 'ES', Croatian: 'HR', Ukrainian: 'UA', Swedish: 'SE', Greek: 'GR', Serbian: 'RS', Danish: 'DK' };
+  const LANG_SUF = { Slovak: 'SK', Slovenian: 'SL', Czech: 'CZ', German: 'DE', Spanish: 'ES', Croatian: 'HR', Ukrainian: 'UA', Swedish: 'SE', Greek: 'GR', Serbian: 'RS', Danish: 'DK', Polish: 'PL', Portuguese: 'PT', Dutch: 'NL', Turkish: 'TR', Bulgarian: 'BG' };      // ostatné = prvé dve písmená anglického názvu
   const langSuf = (l) => '_' + (LANG_SUF[l] || String(l).slice(0, 2).toUpperCase());
   function langField(get, set) {
     return h('select', { style: 'width:100%', onchange: (e) => set(e.target.value) }, h('option', { value: '', selected: !get() }, 'Pôvodný jazyk (bez prekladu)'), EXP_LANG.map(([v, n]) => h('option', { value: v, selected: get() === v }, n)));
@@ -9300,12 +9361,14 @@ Vráť CELÝ návrh znova v rovnakom formáte – aj scény z predošlého návr
     copy.tl = tl; const tl0 = Object.keys(tl);
     const name = lang, uniq = [...new Set(slots.map(([o, k]) => o[k]))].filter((t) => !trMemo.has(lang + '|' + t));
     const SYS = `You translate texts of a TV production script (reality show) into ${name}. You get a JSON array of strings; return ONLY a JSON array of the same length with the same order, each item translated. Keep HTML tags, line breaks, numbers, times, URLs, e-mails, phone numbers and proper names (people, places, companies, show titles) unchanged. Keep abbreviations common in TV production (TMZ, PP, MODERÁTOR → translate role names naturally). Keep placeholders such as {0} unchanged. Texts are Slovak or Czech; translate every item completely, also short headings, labels and button texts in CAPITALS (keep the capitals). Do not add explanations.`;
+    const own = !document.querySelector('.expbox'), bx = own ? expBox('Preklad') : boxNow; if (own) bx.nostop();
+    try {
     const batches = []; let bad = 0; let cur = [], len = 0;
     for (const t of uniq) { if (cur.length && (len + t.length > 3000 || cur.length >= 40)) { batches.push(cur); cur = []; len = 0; } cur.push(t); len += t.length; }
     if (cur.length) batches.push(cur);
     const parseArr = (r) => { const m = /\[[\s\S]*\]/.exec(String(r).replace(/^```[a-z]*\s*|```\s*$/gim, '')); if (!m) return null; try { const a = JSON.parse(m[0]); return Array.isArray(a) ? a : null; } catch (_) { return null; } };
     for (let i = 0; i < batches.length; i++) {
-      toast(`Prekladám: ${I18N.t((EXP_LANG.find((x) => x[0] === lang) || [0, lang])[1])}… ${i + 1} / ${batches.length}`);
+      bx.set(`Prekladám: ${I18N.t((EXP_LANG.find((x) => x[0] === lang) || [0, lang])[1])}… ${i + 1} / ${batches.length}`, i / batches.length);
       const b = batches[i];
       let out = parseArr(await aiCall(SYS, JSON.stringify(b), opt));
       if (!out || out.length !== b.length) {            // answer does not fit → one by one
@@ -9318,6 +9381,7 @@ Vráť CELÝ návrh znova v rovnakom formáte – aj scény z predošlého návr
     for (const k of tl0) if (k === k.toUpperCase()) tl[k] = String(tl[k]).toUpperCase();
     if (bad) toast(`Texty, ktoré sa nepodarilo preložiť: ${bad}`);
     return copy;
+    } finally { if (own) bx.end(); }
   }
   const hasLogs = () => doc.days.some((d) => d.blocks.some((b) => (b.log && b.log.length) || b.prod));
   // export: first what (scenár / jeden deň / dispozície / kópia), then the format
@@ -9494,30 +9558,20 @@ Vráť CELÝ návrh znova v rovnakom formáte – aj scény z predošlého návr
   async function openPreview() {
     if (mod === 'cast' || view === 'pres') { presOf(); return presPreview(); }      // modul Casting = prezentácia, Produkcia = dispozície, Scenár = scenár
     const dispo = (mod === 'prod' || view === 'dispo') && window.RDDisp;
-    const html = dispo ? RDDisp.html(doc) : window.RDPrint.html(doc, {});
     const base = dispo ? RDDisp.fileBase(doc) : RD.fileBase(doc);
     const wrap = h('div', { class: 'pv-wrap' }, h('p', { class: 'hint' }, 'Pripravujem náhľad…'));
     const dk = dispo ? 'dispDesign' : 'pdfDesign', seg = h('div', { class: 'seg', title: dispo ? 'Dizajn PDF dispozícií' : 'Dizajn PDF scenára' });      // rovnaká voľba ako v Nastaveniach
     for (const [k, n] of dispo ? [['standard', 'Štandard'], ['modern', 'Moderný']] : [['classic', 'Klasický'], ['standard', 'Štandard'], ['modern', 'Moderný']]) seg.append(h('button', { class: (prefs[dk] || 'modern') === k ? 'on' : '', onclick: () => { if ((prefs[dk] || 'modern') === k) return; setPdfDesign(dk, k); openPreview(); } }, n));
     const bar = h('div', { class: 'pv-bar' }, seg, h('button', { onclick: () => { closeDialog(); openExport(dispo ? 'dispo' : undefined); } }, ico('export', 'Exportovať…')));
     dialog(dispo ? 'Náhľad dispozícií' : 'Náhľad scenára', h('div', {}, bar, wrap), true); icons($('dlgBody'));
-    const asHtml = () => { wrap.innerHTML = ''; const fr = h('iframe', { class: 'pv-frame' }); fr.srcdoc = html; wrap.append(fr); };
-    if (Host.renderPdf && Host.kind === 'mac') {
-      try {
-        const b64 = await Host.renderPdf({ html, watermark: doc.watermark || '', footer: dispo ? ((doc.footer || '').trim() || base) : RD.footerText(doc, base) });
-        const bin = atob(b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
-        const url = URL.createObjectURL(new Blob([u], { type: 'application/pdf' }));
-        wrap.innerHTML = ''; wrap.append(h('iframe', { class: 'pv-frame', src: url }), h('small', { class: 'hint' }, `${(u.length / 1048576).toFixed(1).replace('.', ',')} MB`));
-        return;
-      } catch (_) {}
-    }
-    asHtml();
+    const d0 = doc;
+    pdfInto(wrap, d0, (x) => (dispo ? RDDisp.html(x) : window.RDPrint.html(x, {})), { watermark: d0.watermark || '', footer: dispo ? ((d0.footer || '').trim() || base) : RD.footerText(d0, base) }, 'pv-frame');
   }
   async function exportPdf(opts) {
     const doc0 = doc, lang = expLang; expLang = '';
     toast('Pripravujem PDF…');
     const base = RD.fileBase(doc0) + (lang ? langSuf(lang) : '');
-    try { const doc = lang ? await translatedDoc(doc0, lang) : doc0; await xPdf((opts && opts.mod) || 'scen', { html: window.RDPrint.html(doc, opts || {}), name: base + '.pdf', watermark: doc.watermark || '', footer: RD.footerText(doc, base) }); }
+    try { const doc = lang ? await translatedDoc(doc0, lang) : doc0; await xPdf((opts && opts.mod) || 'scen', { doc, make: (x) => window.RDPrint.html(x, opts || {}), name: base + '.pdf', watermark: doc.watermark || '', footer: RD.footerText(doc, base) }); }
     catch (e) { toast('PDF zlyhalo: ' + e.message); }
   }
   // kópia scenára (.rundown / .txt) bez Konceptu (sú to iba poznámky autora); voliteľne preložená
@@ -9531,10 +9585,11 @@ Vráť CELÝ návrh znova v rovnakom formáte – aj scény z predošlého návr
   }
   async function exportDocx(opts) {
     const doc0 = doc, lang = expLang; expLang = '';
-    toast('Pripravujem Word…');
+    const ui = expBox('Export Word'); ui.nostop(); await tickUi();
     const base = RD.fileBase(doc0) + (lang ? langSuf(lang) : '');
     try { const doc = lang ? await translatedDoc(doc0, lang) : doc0; const u8 = await window.RDDocx.build(doc, Object.assign({ footer: RD.footerText(doc, base) }, opts || {})); await xFile('scen', 'docx', { name: base + '.docx', base64: Host.b64(u8), mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }); }
     catch (e) { console.error(e); toast('Word zlyhal: ' + e.message); }
+    finally { ui.end(); }
   }
 
   // ---------- settings ----------
@@ -10250,17 +10305,8 @@ Vráť CELÝ návrh znova v rovnakom formáte – aj scény z predošlého návr
     const about = h('div', { class: 'card' }, h('h3', {}, 'O aplikácii'), h('p', { class: 'note-s' }, `Rundown Companion${window.RD_APP ? ' ' + window.RD_APP.version + ' (build ' + window.RD_APP.build + ')' : ''} · formát ${RD.FORMAT} v${RD.VERSION} · ${Host.kind === 'mac' ? (WIN ? 'Windows' : 'Mac') : Host.kind === 'ios' ? 'iPhone/iPad' : 'prehliadač'}`),
         h('p', { class: 'note-s' }, 'Vývojár: ', h('b', {}, 'CREATIVISION s.r.o.'), ' · ', h('a', { href: 'mailto:domansky@creativision.sk', onclick: (e) => { e.preventDefault(); Host.openUrl({ url: 'mailto:domansky@creativision.sk?subject=' + encodeURIComponent('Rundown Companion' + (window.RD_APP ? ' ' + window.RD_APP.version : '')) }); } }, 'domansky@creativision.sk')),
         Host.kind === 'ios' ? h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: (e) => { e.currentTarget.disabled = true; iosCheckUpdate(true).finally(() => { e.currentTarget && (e.currentTarget.disabled = false); }); } }, ico('import', 'Skontrolovať aktualizácie'))) : null);
-    const updCard = Host.ghTokenGet ? (() => {
-      const info = h('p', { class: 'note-s' }), inp = h('input', { type: 'password', placeholder: 'github_pat_… (nový prístupový kľúč)', style: 'width:100%', autocomplete: 'off' });
-      const draw = async () => { const g = await Host.ghTokenGet().catch(() => ({})); let t = g.custom ? 'Používa sa váš vlastný kľúč.' : 'Používa sa kľúč vložený v aplikácii.'; if (g.exp) { const d = new Date(g.exp.replace(' UTC', 'Z').replace(' ', 'T')); if (isFinite(d)) t += ` Platí do ${d.toLocaleString('sk-SK')}${d - Date.now() < 7 * 864e5 ? ' – čoskoro vyprší, vložte nový!' : '.'}`; } info.textContent = t; };
-      draw();
-      return h('div', { class: 'card' }, h('h3', {}, 'Aktualizácie'),
-        h('p', { class: 'note-s' }, 'Aplikácia sa aktualizuje zo súkromného repozitára na GitHube pomocou prístupového kľúča (token, Contents: Read-only). Keď kľúč vyprší, aktualizácie prestanú fungovať – vložte tu nový (GitHub › Settings › Developer settings › Fine-grained tokens, bez dátumu vypršania).'),
-        info, inp, h('div', { class: 'btns' },
-          h('button', { class: 'pri', onclick: async () => { if (!inp.value.trim()) { toast('Vložte kľúč.'); return; } await Host.ghTokenSet({ token: inp.value.trim() }); inp.value = ''; draw(); toast('Kľúč je uložený, kontrolujem aktualizácie…'); } }, 'Uložiť kľúč a skontrolovať'),
-          h('button', { onclick: () => Host.checkUpdate() }, 'Skontrolovať aktualizácie'),
-          h('button', { onclick: async () => { await Host.ghTokenSet({ token: '' }); draw(); } }, 'Vrátiť pôvodný kľúč')));
-    })() : null;
+    const updCard = Host.checkUpdate && Host.kind === 'mac' ? h('div', { class: 'card' }, h('h3', {}, 'Aktualizácie'),
+      h('p', { class: 'note-s' }, 'Nové verzie ponúkne aplikácia sama.'), h('div', { class: 'btns' }, h('button', { onclick: () => Host.checkUpdate() }, 'Skontrolovať aktualizácie'))) : null;
     const langCard = (() => {
       const box = h('div', { class: 'seg' });
       const draw = () => { box.innerHTML = ''; for (const [k, n] of [['sk', 'Slovenčina'], ['en', 'English'], ['cs', 'Čeština'], ['de', 'Deutsch'], ['hu', 'Magyar'], ['pl', 'Polski']]) box.append(h('button', { type: 'button', class: (window.I18N && window.I18N.lang) === k ? 'on' : '', onclick: () => { if (window.I18N) { window.I18N.setLang(k); draw(); toast({ en: 'Language: English.', cs: 'Jazyk: čeština.', de: 'Sprache: Deutsch.', hu: 'Nyelv: magyar.', pl: 'Język: polski.' }[k] || 'Jazyk: slovenčina.'); } } }, n)); };

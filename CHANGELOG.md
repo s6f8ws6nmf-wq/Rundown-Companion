@@ -1,6 +1,12 @@
 # Zmeny (Mac a Windows)
 
 ## 1.7.8
+- Export s prekladom: názov súboru sa končí skratkou jazyka (…_EN, _CZ, _PL); opravené skratky pre poľštinu, portugalčinu, holandčinu, turečtinu a bulharčinu. Priebeh prekladu je vidieť.
+- Prehliadač knižníc: scenár bez dispozície má vedľa seba „+“ – vytvorí dispozíciu s dňami a scénami zo scenára a hneď ich prepojí.
+- Oprava: čierny pás v hlavičke Dispozícií v tmavom režime.
+- Nastavenia › Všeobecné: kľúč pre aktualizácie je preč, netreba ho – ostalo iba tlačidlo „Skontrolovať aktualizácie“.
+- **Oprava: export a náhľad dlhého scenára.** Fotky postáv sa do PDF vkladali znova pri každej scéne, takže dlhší scenár s viacerými postavami prekročil limit a PDF nevzniklo. Teraz sa každá fotka použije raz a veľké fotky sa zmenšia iba jeden raz. Aj Word je pri mnohých postavách rýchlejší a menší.
+- **Priebeh** pri náhľade aj exporte (PDF, Word, PowerPoint): čo sa práve deje a koľko je hotové. Export PDF sa dá zrušiť. Keď náhľad zlyhá, ukáže sa dôvod a tlačidlo „Skúsiť znova“.
 - Dotáčanie: malé okno má text „DOTOČIŤ!“ (predtým „Dotočené“) – v appke, PDF aj Worde.
 
 ## 1.7.7

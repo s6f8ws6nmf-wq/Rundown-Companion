@@ -2,6 +2,20 @@
 (function (root) {
   'use strict';
   const DICT = {
+ "Preklad": "Tłumaczenie",
+ "Vkladám fotky do PDF…": "Wstawianie zdjęć do PDF…",
+ "PDF je veľké, zmenšujem fotky…": "PDF jest duży, zmniejszanie zdjęć…",
+ "Nové verzie ponúkne aplikácia sama.": "Nowe wersje aplikacja zaproponuje sama.",
+ "Export PowerPoint": "Eksport PowerPoint",
+ "Export Word": "Eksport Word",
+ "Pripravujem…": "Przygotowywanie…",
+ "Ruším…": "Anulowanie…",
+ "Export je zrušený.": "Eksport anulowany.",
+ "Zmenšujem fotky…": "Zmniejszanie zdjęć…",
+ "Kreslím snímky…": "Rysowanie slajdów…",
+ "Pripravujem strany…": "Przygotowywanie stron…",
+ "Skladám strany…": "Składanie stron…",
+ "Dopĺňam čísla strán a dni…": "Dodawanie numerów stron i dni…",
     "Pokyn pre AI": "Polecenie dla AI",
     "Ďalší pokyn pre AI": "Kolejne polecenie dla AI",
     "Prerobiť návrh": "Popraw propozycję",
@@ -932,7 +946,6 @@
  "Text zo stránky je dlhý (": "Tekst ze strony jest długi (",
  "Text recenzie – označte slová a použite lištu: tučné, kurzíva, podčiarknuté…": "Tekst recenzji – zaznacz słowa i użyj paska: pogrubienie, kursywa, podkreślenie…",
  "Text vedľa mapy (nepovinné)": "Tekst obok mapy (opcjonalnie)",
- "Aktualizácie nemajú prístup na GitHub.": "Aktualizacje nie mają dostępu do GitHuba.",
  "Scenár ešte nie je uložený.": "Scenariusz nie jest jeszcze zapisany.",
  "– prezentácia": "– prezentacja",
  "– dispozícia": "– dyspozycja",
@@ -1034,8 +1047,6 @@
  "V „Poverenia“ vytvorte API kľúč, v obmedzeniach ho nechajte iba pre Places API (New), a skopírujte ho.": "W „Dane uwierzytelniające“ utwórz klucz API, w ograniczeniach zostaw go tylko dla Places API (New) i skopiuj go.",
  "Token skopírujte, vložte sem a kliknite Uložiť.": "Skopiuj token, wklej go tutaj i kliknij Zapisz.",
  "Modul (Casting, Scenár, Dispozície, Archív), ktorý bude po otvorení appky aktívny.": "Moduł (Casting, Scenariusz, Dyspozycje, Archiwum), który będzie aktywny po otwarciu aplikacji.",
- "Uložiť kľúč a skontrolovať": "Zapisz klucz i sprawdź",
- "Vrátiť pôvodný kľúč": "Przywróć pierwotny klucz",
  "Jazyk: čeština.": "Język: czeski.",
  "Jazyk: slovenčina.": "Język: słowacki.",
  "Späť na predchádzajúcu stránku": "Wróć do poprzedniej strony",
@@ -1458,9 +1469,6 @@
  "V aplikácii otvorte „Generate access token“, zvoľte Authenticated a zaškrtnite Public, Private, Create, Edit, Upload, Video Files.": "W aplikacji otwórz „Generate access token“, wybierz Authenticated i zaznacz Public, Private, Create, Edit, Upload, Video Files.",
  "AI z nastavenia vyššie (": "AI z ustawień powyżej (",
  "Vyberte, ktorá AI preloží prezentáciu, scenár a dispozície pri exporte do iného jazyka a recenzie v prezentácii. Kľúče sa berú z nastavení Groq a Gemini.": "Wybierz, która AI tłumaczy prezentację, scenariusz i dyspozycje przy eksporcie na inny język oraz recenzje w prezentacji. Klucze są pobierane z ustawień Groq i Gemini.",
- "github_pat_… (nový prístupový kľúč)": "github_pat_… (nowy klucz dostępu)",
- "Aplikácia sa aktualizuje zo súkromného repozitára na GitHube pomocou prístupového kľúča (token, Contents: Read-only). Keď kľúč vyprší, aktualizácie prestanú fungovať – vložte tu nový (GitHub › Settings › Developer settings › Fine-grained tokens, bez dátumu vypršania).": "Aplikacja aktualizuje się z prywatnego repozytorium na GitHubie za pomocą klucza dostępu (token, Contents: Read-only). Gdy klucz wygaśnie, aktualizacje przestaną działać – wklej tutaj nowy (GitHub › Settings › Developer settings › Fine-grained tokens, bez daty wygaśnięcia).",
- "Kľúč je uložený, kontrolujem aktualizácie…": "Klucz został zapisany, sprawdzam aktualizacje…",
  "Slovenčina": "Słowacki",
  "Vypnutý modul sa nezobrazuje v hornej lište ani v prehliadači knižníc. Logger je predvolene zapnutý, iba ak je v počítači nainštalovaný Timecode Logger.": "Wyłączony moduł nie jest wyświetlany na górnym pasku ani w przeglądarce bibliotek. Logger jest domyślnie włączony tylko wtedy, gdy na komputerze zainstalowano Timecode Logger.",
  "Zmena z prepojeného dokumentu („": "Zmiana z powiązanego dokumentu („",
@@ -1985,8 +1993,6 @@
  "Naposledy použitý": "Ostatnio używany",
  "Groq (predvolené, bezplatné)": "Groq (domyślne, bezpłatne)",
  "AI na preklady je nastavená.": "AI do tłumaczeń została ustawiona.",
- "Používa sa váš vlastný kľúč.": "Używany jest Twój własny klucz.",
- "Používa sa kľúč vložený v aplikácii.": "Używany jest klucz wbudowany w aplikacji.",
  "Aktualizácie": "Aktualizacje",
  "Vložte kľúč.": "Wklej klucz.",
  "Čeština": "Czeski",
@@ -3430,6 +3436,14 @@
  "Pondelok": "Poniedziałek"
 };
   const RULES = [
+    [/^Pridať dispozíciu k scenáru „([\s\S]+)“$/, "Dodaj dyspozycję do scenariusza „$1”"],
+    [/^Dispozícia sa nevytvorila: ([\s\S]+)$/, "Dyspozycja nie została utworzona: $1"],
+
+    [/^Fotky (\d+) z (\d+)…$/, "Zdjęcia $1 z $2…"],
+    [/^Snímka (\d+) z (\d+)…$/, "Slajd $1 z $2…"],
+    [/^Šetrím papier – skúšam rozloženie (\d+) z (\d+)…$/, "Oszczędzanie papieru – układ $1 z $2…"],
+    [/^Náhľad sa nepodaril: ([\s\S]+)$/, "Podgląd nie powiódł się: $1"],
+
  ["^Použiť vybrané \\((\\d+)\\)$", "Użyj zaznaczonych ($1)"],
  ["^Vybrané (\\d+) z (\\d+)$", "Zaznaczono $1 z $2"],
  ["^Konflikty: (\\d+) – menené v appke aj v novej verzii\\. Vyberte, čo platí\\.$", "Konflikty: $1 – zmienione w aplikacji i w nowej wersji. Wybierz, co obowiązuje."],

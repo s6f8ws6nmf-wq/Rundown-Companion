@@ -1,6 +1,6 @@
 {
   "version": "1.7.8",
-  "notes": "Dotáčanie: malé okno má text „DOTOČIŤ!“ v appke, PDF aj Worde.",
+  "notes": "Oprava exportu a náhľadu dlhého scenára. Pri náhľade aj exporte vidíte priebeh a export PDF sa dá zrušiť. Dispozíciu pridáte k scenáru cez „+“ priamo v prehliadači knižníc. Dotáčanie: malé okno má text „DOTOČIŤ!“ v appke, PDF aj Worde.",
   "ios": {
     "version": "1.8.7",
     "build": 262,

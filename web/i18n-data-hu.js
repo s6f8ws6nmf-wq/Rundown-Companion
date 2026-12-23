@@ -2,6 +2,20 @@
 (function (root) {
   'use strict';
   const DICT = {
+ "Preklad": "Fordítás",
+ "Vkladám fotky do PDF…": "Fotók beillesztése a PDF-be…",
+ "PDF je veľké, zmenšujem fotky…": "A PDF nagy, fotók kicsinyítése…",
+ "Nové verzie ponúkne aplikácia sama.": "Az új verziókat az alkalmazás magától felajánlja.",
+ "Export PowerPoint": "PowerPoint exportálása",
+ "Export Word": "Word exportálása",
+ "Pripravujem…": "Előkészítés…",
+ "Ruším…": "Megszakítás…",
+ "Export je zrušený.": "Az exportálás megszakítva.",
+ "Zmenšujem fotky…": "Fotók kicsinyítése…",
+ "Kreslím snímky…": "Diák rajzolása…",
+ "Pripravujem strany…": "Oldalak előkészítése…",
+ "Skladám strany…": "Oldalak összeállítása…",
+ "Dopĺňam čísla strán a dni…": "Oldalszámok és napok hozzáadása…",
     "Pokyn pre AI": "Utasítás az MI-nek",
     "Ďalší pokyn pre AI": "További utasítás az MI-nek",
     "Prerobiť návrh": "Javaslat átdolgozása",
@@ -823,7 +837,6 @@
     "Október": "Október",
     "Všetky súbory": "Minden fájl",
     "Pomoc – popis funkcií": "Súgó – a funkciók leírása",
-    "Aktualizácie nemajú prístup na GitHub.": "A frissítéseknek nincs hozzáférésük a GitHubhoz.",
     "Priečinok RUNDOWN APPS synchronizujú naraz dve aplikácie": "A RUNDOWN APPS mappát egyszerre két alkalmazás szinkronizálja",
  "Pridať obrázok": "Kép feltöltése",
  "Malé okno": "Kis ablak",
@@ -1084,8 +1097,6 @@
  "Obľúbené priečinky pridáte hviezdičkou v prehliadači cloudu (napr. priečinok každého scenára).": "Kedvenc mappákat a felhőböngészőben a csillaggal adhat hozzá (pl. minden forgatókönyv mappáját).",
  "Token skopírujte, vložte sem a kliknite Uložiť.": "Másolja ki a tokent, illessze be ide, és kattintson a Mentés gombra.",
  "Modul (Casting, Scenár, Dispozície, Archív), ktorý bude po otvorení appky aktívny.": "Az a modul (Casting, Forgatókönyv, Diszpozíciók, Archívum), amely az alkalmazás megnyitásakor aktív lesz.",
- "Uložiť kľúč a skontrolovať": "Kulcs mentése és ellenőrzése",
- "Vrátiť pôvodný kľúč": "Eredeti kulcs visszaállítása",
  "Jazyk: čeština.": "Nyelv: cseh.",
  "Jazyk: slovenčina.": "Nyelv: szlovák.",
  "Kontrola scenára – nájde chyby: delenie štábu bez zlúčenia, rovnaká kamera/zvuk/človek v dvoch štáboch naraz, zlé poradie časov, postava, ktorá neúčinkuje, a nevyplnené DOPLNIŤ/OVERIŤ. Voliteľne aj kontrola textu cez Groq (AI).": "A forgatókönyv ellenőrzése – megtalálja a hibákat: stáb szétválasztása egyesítés nélkül, ugyanaz a kamera/hang/személy egyszerre két stábban, rossz időrend, egy nem szereplő szereplő, és a kitöltetlen DOPLNIŤ/OVERIŤ. Opcionálisan szövegellenőrzés is a Groqon keresztül (MI).",
@@ -1455,9 +1466,6 @@
  "V aplikácii otvorte „Generate access token“, zvoľte Authenticated a zaškrtnite Public, Private, Create, Edit, Upload, Video Files.": "Az alkalmazásban nyissa meg a „Generate access token“ részt, válassza az Authenticated lehetőséget, és jelölje be a Public, Private, Create, Edit, Upload, Video Files opciókat.",
  "AI z nastavenia vyššie (": "A fenti beállításokból származó MI (",
  "Vyberte, ktorá AI preloží prezentáciu, scenár a dispozície pri exporte do iného jazyka a recenzie v prezentácii. Kľúče sa berú z nastavení Groq a Gemini.": "Válassza ki, melyik MI fordítsa le a prezentációt, a forgatókönyvet és a diszpozíciókat más nyelvre exportáláskor, valamint a prezentáció véleményeit. A kulcsok a Groq és Gemini beállításaiból származnak.",
- "github_pat_… (nový prístupový kľúč)": "github_pat_… (új hozzáférési kulcs)",
- "Aplikácia sa aktualizuje zo súkromného repozitára na GitHube pomocou prístupového kľúča (token, Contents: Read-only). Keď kľúč vyprší, aktualizácie prestanú fungovať – vložte tu nový (GitHub › Settings › Developer settings › Fine-grained tokens, bez dátumu vypršania).": "Az alkalmazás egy privát GitHub-tárolóból frissül hozzáférési kulccsal (token, Contents: Read-only). Ha a kulcs lejár, a frissítések leállnak – ide illesszen be újat (GitHub › Settings › Developer settings › Fine-grained tokens, lejárati dátum nélkül).",
- "Kľúč je uložený, kontrolujem aktualizácie…": "A kulcs mentve, frissítések keresése…",
  "Slovenčina": "Szlovák",
  "Vypnutý modul sa nezobrazuje v hornej lište ani v prehliadači knižníc. Logger je predvolene zapnutý, iba ak je v počítači nainštalovaný Timecode Logger.": "A kikapcsolt modul nem jelenik meg a felső sávban és a könyvtárböngészőben sem. A Logger alapértelmezés szerint csak akkor van bekapcsolva, ha a számítógépen telepítve van a Timecode Logger.",
  "Zmena z prepojeného dokumentu („": "A hivatkozott dokumentum módosítása („",
@@ -1974,8 +1982,6 @@
  "Naposledy použitý": "Legutóbb használt",
  "Groq (predvolené, bezplatné)": "Groq (alapértelmezett, ingyenes)",
  "AI na preklady je nastavená.": "A fordításhoz használt MI beállítva.",
- "Používa sa váš vlastný kľúč.": "A saját kulcsát használja.",
- "Používa sa kľúč vložený v aplikácii.": "Az alkalmazásba beépített kulcs van használatban.",
  "Aktualizácie": "Frissítések",
  "Vložte kľúč.": "Illesszen be egy kulcsot.",
  "Čeština": "Cseh",
@@ -3420,6 +3426,14 @@
  "Pondelok": "Hétfő"
 };
   const RULES = [
+    [/^Pridať dispozíciu k scenáru „([\s\S]+)“$/, "Diszpozíció hozzáadása a(z) „$1” forgatókönyvhöz"],
+    [/^Dispozícia sa nevytvorila: ([\s\S]+)$/, "A diszpozíció nem jött létre: $1"],
+
+    [/^Fotky (\d+) z (\d+)…$/, "Fotók: $1 / $2…"],
+    [/^Snímka (\d+) z (\d+)…$/, "Dia: $1 / $2…"],
+    [/^Šetrím papier – skúšam rozloženie (\d+) z (\d+)…$/, "Papírtakarékosság – elrendezés: $1 / $2…"],
+    [/^Náhľad sa nepodaril: ([\s\S]+)$/, "Az előnézet nem sikerült: $1"],
+
  ["^Použiť vybrané \\((\\d+)\\)$", "Kijelöltek alkalmazása ($1)"],
  ["^Vybrané (\\d+) z (\\d+)$", "$1 / $2 kijelölve"],
  ["^Konflikty: (\\d+) – menené v appke aj v novej verzii\\. Vyberte, čo platí\\.$", "Ütközések: $1 – az appban és az új verzióban is módosult. Válassza ki, melyik érvényes."],

@@ -2,6 +2,20 @@
 (function (root) {
   'use strict';
   const DICT = {
+ "Preklad": "Překlad",
+ "Vkladám fotky do PDF…": "Vkládám fotky do PDF…",
+ "PDF je veľké, zmenšujem fotky…": "PDF je velké, zmenšuji fotky…",
+ "Nové verzie ponúkne aplikácia sama.": "Nové verze nabídne aplikace sama.",
+ "Export PowerPoint": "Export PowerPoint",
+ "Export Word": "Export Word",
+ "Pripravujem…": "Připravuji…",
+ "Ruším…": "Ruším…",
+ "Export je zrušený.": "Export je zrušen.",
+ "Zmenšujem fotky…": "Zmenšuji fotky…",
+ "Kreslím snímky…": "Kreslím snímky…",
+ "Pripravujem strany…": "Připravuji strany…",
+ "Skladám strany…": "Skládám strany…",
+ "Dopĺňam čísla strán a dni…": "Doplňuji čísla stran a dny…",
     "Pokyn pre AI": "Pokyn pro AI",
     "Ďalší pokyn pre AI": "Další pokyn pro AI",
     "Prerobiť návrh": "Přepracovat návrh",
@@ -964,7 +978,6 @@
     "Všetky súbory": "Všechny soubory",
     "Súbor .rundownlog sa nedá otvoriť": "Soubor .rundownlog nelze otevřít",
     "Pomoc – popis funkcií": "Nápověda – popis funkcí",
-    "Aktualizácie nemajú prístup na GitHub.": "Aktualizace nemají přístup na GitHub.",
     "Scenár ešte nie je uložený.": "Scénář ještě není uložený.",
     "Priečinok RUNDOWN APPS synchronizujú naraz dve aplikácie": "Složku RUNDOWN APPS synchronizují najednou dvě aplikace",
     "Skopírovať doterajšie scenáre do priečinka aplikácie Nextcloud?": "Zkopírovat dosavadní scénáře do složky aplikace Nextcloud?",
@@ -1178,8 +1191,6 @@
  "Všeobecné údaje a Prezentácia – castingové snímky 16:9 a PDF bez limitu veľkosti. Import hotovej prezentácie z PDF: strany sa rozsekajú na snímky, fotky a texty sa vyrežú a uložia do domovského priečinka v cloude.": "Obecné údaje a Prezentace – castingové snímky 16:9 a PDF bez limitu velikosti. Import hotové prezentace z PDF: strany se rozřežou na snímky, fotky a texty se vyříznou a uloží do domovské složky v cloudu.",
  "Dispozície – odchody, zraz a príchod podľa trasy (Mapy.com / OpenStreetMap), štáb, autá, ubytovanie, vlastné riadky; PDF a Excel, online verzia cez cloud. Import starých dispozícií z .xlsx alebo PDF.": "Dispozice – odjezdy, sraz a příjezd podle trasy (Mapy.com / OpenStreetMap), štáb, auta, ubytování, vlastní řádky; PDF a Excel, online verze přes cloud. Import starých dispozic z .xlsx nebo PDF.",
  "Archív relácií – archivované scenáre podľa sérií, hľadanie v celom texte aj cez AI, náhľad, „Vrátiť do knižnice“.": "Archiv relací – archivované scénáře podle sérií, hledání v celém textu i přes AI, náhled, „Vrátit do knihovny“.",
- "Uložiť kľúč a skontrolovať": "Uložit klíč a zkontrolovat",
- "Vrátiť pôvodný kľúč": "Vrátit původní klíč",
  "Náhľad – podľa zvoleného modulu: Scenár = scenár, Dispozície = dispozície, Casting = prezentácia": "Náhled – podle zvoleného modulu: Scénář = scénář, Dispozice = dispozice, Casting = prezentace",
  "Január": "Leden",
  "Február": "Únor",
@@ -1439,9 +1450,6 @@
  "V aplikácii otvorte „Generate access token“, zvoľte Authenticated a zaškrtnite Public, Private, Create, Edit, Upload, Video Files.": "V aplikaci otevřete „Generate access token“, zvolte Authenticated a zaškrtněte Public, Private, Create, Edit, Upload, Video Files.",
  "AI z nastavenia vyššie (": "AI z nastavení výše (",
  "Vyberte, ktorá AI preloží prezentáciu, scenár a dispozície pri exporte do iného jazyka a recenzie v prezentácii. Kľúče sa berú z nastavení Groq a Gemini.": "Vyberte, která AI přeloží prezentaci, scénář a dispozice při exportu do jiného jazyka a recenze v prezentaci. Klíče se berou z nastavení Groq a Gemini.",
- "github_pat_… (nový prístupový kľúč)": "github_pat_… (nový přístupový klíč)",
- "Aplikácia sa aktualizuje zo súkromného repozitára na GitHube pomocou prístupového kľúča (token, Contents: Read-only). Keď kľúč vyprší, aktualizácie prestanú fungovať – vložte tu nový (GitHub › Settings › Developer settings › Fine-grained tokens, bez dátumu vypršania).": "Aplikace se aktualizuje ze soukromého repozitáře na GitHubu pomocí přístupového klíče (token, Contents: Read-only). Když klíč vyprší, aktualizace přestanou fungovat – vložte sem nový (GitHub › Settings › Developer settings › Fine-grained tokens, bez data vypršení).",
- "Kľúč je uložený, kontrolujem aktualizácie…": "Klíč je uložen, kontroluji aktualizace…",
  "Slovenčina": "Slovenština",
  "Vypnutý modul sa nezobrazuje v hornej lište ani v prehliadači knižníc. Logger je predvolene zapnutý, iba ak je v počítači nainštalovaný Timecode Logger.": "Vypnutý modul se nezobrazuje v horní liště ani v prohlížeči knihoven. Logger je ve výchozím stavu zapnutý, jen pokud je v počítači nainstalovaný Timecode Logger.",
  "Zmena z prepojeného dokumentu („": "Změna z propojeného dokumentu („",
@@ -1958,8 +1966,6 @@
  "Prvý aktívny modul": "První aktivní modul",
  "Groq (predvolené, bezplatné)": "Groq (výchozí, bezplatné)",
  "AI na preklady je nastavená.": "AI na překlady je nastavena.",
- "Používa sa váš vlastný kľúč.": "Používá se váš vlastní klíč.",
- "Používa sa kľúč vložený v aplikácii.": "Používá se klíč vložený v aplikaci.",
  "Aktualizácie": "Aktualizace",
  "Vložte kľúč.": "Vložte klíč.",
  "Jazyk: slovenčina.": "Jazyk: slovenština.",
@@ -3402,6 +3408,14 @@
  "Pondelok": "Pondělí"
 };
   const RULES = [
+    [/^Pridať dispozíciu k scenáru „([\s\S]+)“$/, "Přidat dispozici ke scénáři „$1“"],
+    [/^Dispozícia sa nevytvorila: ([\s\S]+)$/, "Dispozice se nevytvořila: $1"],
+
+    [/^Fotky (\d+) z (\d+)…$/, "Fotky $1 z $2…"],
+    [/^Snímka (\d+) z (\d+)…$/, "Snímek $1 z $2…"],
+    [/^Šetrím papier – skúšam rozloženie (\d+) z (\d+)…$/, "Šetřím papír – zkouším rozložení $1 z $2…"],
+    [/^Náhľad sa nepodaril: ([\s\S]+)$/, "Náhled se nezdařil: $1"],
+
  ["^Použiť vybrané \\((\\d+)\\)$", "Použít vybrané ($1)"],
  ["^Vybrané (\\d+) z (\\d+)$", "Vybráno $1 z $2"],
  ["^Konflikty: (\\d+) – menené v appke aj v novej verzii\\. Vyberte, čo platí\\.$", "Konflikty: $1 – změněno v aplikaci i v nové verzi. Vyberte, co platí."],
