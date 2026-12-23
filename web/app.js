@@ -329,6 +329,26 @@
     span.after(typed); if (tail.textContent) last.after(tail); if (!span.textContent) span.remove();
     s.collapse(last, last.nodeType === 3 ? last.length : last.childNodes.length);
   };
+  // úryvok zo scény vložený do komentára sa v poli scény sám vyznačí (nezáleží na medzerách, riadkoch ani na tučnom písme)
+  function hlFind(root, quote) {
+    const want = String(quote || '').replace(/^[\s„“”"'…]+|[\s„“”"'…]+$/g, '').replace(/\s+/g, ' ').toLowerCase(); if (!root || want.length < 3) return false;
+    for (const el of root.querySelectorAll('.L .rt')) {
+      let flat = ''; const at = [], tw = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); let n;
+      while ((n = tw.nextNode())) {
+        if (flat && !flat.endsWith(' ') && n.parentNode !== el && n === n.parentNode.firstChild && /^(DIV|LI|P)$/.test(n.parentNode.tagName)) { flat += ' '; at.push(null); }      // nový riadok = medzera
+        for (let i = 0; i < n.data.length; i++) { const c = /\s/.test(n.data[i]) ? ' ' : n.data[i].toLowerCase()[0]; if (c === ' ' && flat.endsWith(' ')) continue; flat += c; at.push([n, i]); }
+      }
+      const i = flat.indexOf(want); if (i < 0) continue;
+      const parts = new Map(); for (const p of at.slice(i, i + want.length)) if (p) { const x = parts.get(p[0]); if (x) x[1] = p[1] + 1; else parts.set(p[0], [p[1], p[1] + 1]); }
+      for (const [node, [from, to]] of parts) {
+        if (hlOf(node, el)) continue;
+        const r = document.createRange(), s = document.createElement('span'); r.setStart(node, from); r.setEnd(node, to); s.style.backgroundColor = HL; r.surroundContents(s);
+      }
+      el.dispatchEvent(new Event('input'));
+      return true;
+    }
+    return false;
+  }
   const hlSet = () => { document.execCommand('styleWithCSS', false, true); document.execCommand('hiliteColor', false, HL); document.execCommand('styleWithCSS', false, false); };
   const hlType = () => { const el = hlHere(), s = window.getSelection(); if (el && s.rangeCount && el.contains(s.anchorNode) && !hlOf(s.anchorNode, el)) hlSet(); };      // nastaví farbu pre to, čo sa ide napísať
   document.addEventListener('keydown', (e) => { if (!e.metaKey && !e.ctrlKey && (e.key.length === 1 || e.key === 'Dead')) hlType(); }, true);
@@ -3795,7 +3815,7 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
     const signed = (c, key) => { const k = key === 'note' ? 'noteBy' : key === 'why' ? 'stBy' : ''; if (k && AUTHOR) c[k] = AUTHOR; };      // kto robil zmenu (meno z nastavení)
     const who = (c, k) => (c[k] ? h('div', { class: 'cm-sig ' + (k === 'noteBy' ? 'n' : '') }, (k === 'noteBy' ? 'Poznámka' : c.state === 'ok' ? 'Vyriešené' : 'Nedá sa') + ' · ' + c[k]) : null);
     const area = (c, key, cls, ph) => {
-      const t = h('textarea', { class: cls, rows: '1', placeholder: ph, spellcheck: 'true', oninput: () => { c[key] = t.value; signed(c, key); save(c); grow(t); } });
+      const t = h('textarea', { class: cls, rows: '1', placeholder: ph, spellcheck: 'true', onpaste: (e) => { hlFind(document.querySelector(`#main .blk[data-id="${CSS.escape(c.at)}"]`) || (box.classList.contains('cm-day') && box.closest('.page')), e.clipboardData.getData('text/plain')); }, oninput: () => { c[key] = t.value; signed(c, key); save(c); grow(t); } });
       t.value = c[key] || ''; setTimeout(() => grow(t), 0);
       return t;
     };
