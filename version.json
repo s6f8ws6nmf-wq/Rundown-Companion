@@ -2,9 +2,9 @@
   "version": "1.7.2",
   "notes": "WhatsApp do konceptu: načítanie exportu chatu (.zip/.txt) aj zo skupiny cez WhatsApp Web, správy po blokoch s fotkami a odkazmi. Koncept: bloky fotka + text a poradie najstaršie/najnovšie prvé. AI z WhatsAppu použije iba to, čo sa týka obsahu, a vynechá mená odosielateľov.",
   "ios": {
-    "version": "1.8.2",
-    "build": 257,
+    "version": "1.8.3",
+    "build": 258,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "• Nová záložka Koncept: poznámky, fotky do cloudu, prezentácia, správy z WhatsAppu (WhatsApp Web na skúšku), scenár cez Claude\n• Kalendár: podržaním pridáte výrobu, veľké sklenené (+)\n• Mazanie a archivovanie scenárov"
+    "notes": "• Koncept: bloky fotka + text, poradie najstaršie alebo najnovšie prvé\n• WhatsApp: správy po blokoch, spoľahlivejšie fotky, celé dlhé správy a odkazy\n• AI z WhatsAppu použije iba obsah a vynechá mená odosielateľov\n• Fotky bez obmedzenia počtu"
   }
 }
