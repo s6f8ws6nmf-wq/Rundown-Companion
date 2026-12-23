@@ -178,13 +178,13 @@
   }
   // pevné texty exportu; pri exporte do iného jazyka ich preklad dodá appka v p.tl
   const LABELS = ['Trvanie', ...(root.RDWeather ? root.RDWeather.LABELS : []), 'prezentácia', 'DOPLŇUJÚCE INFORMÁCIE', 'POSTAVY', 'VEDĽAJŠIE POSTAVY', 'NEÚČINKUJE', 'NEBUDE ÚČINKOVAŤ', 'POZNÁMKA', 'POTREBUJEME POČUŤ', 'DELENIE ŠTÁBU', 'ZLÚČENIE ŠTÁBU', 'SYNCHRÓNY', 'KLAPKA', 'ZRUŠENÁ', 'REKVIZITY', 'PP', 'CIEĽ',
-    'Súbor', 'Dĺžka', 'SCÉNA', 'PRODUKCIA', 'LOG Z VÝROBY', 'NAKRÚTENÉ', 'Z VÝROBY', 'PREDTÁČANIE', 'DOTÁČANIE', 'PREDTOČENÉ', 'DOTOČENÉ', 'vložené', 'na začiatku', 'Spolu', 'vzdušnou čiarou', 'ŠTÁB', 'DEŇ', 'VÝROBA', 'VÝPISY PO DŇOCH', 'KAMERY', 'ZVUK', 'CLIFFHANGER', '(scéna bez názvu)', '(bez mena)', 'STRANA', 'z',
+    'Súbor', 'Dĺžka', 'SCÉNA', 'PRODUKCIA', 'LOG Z VÝROBY', 'NAKRÚTENÉ', 'Z VÝROBY', 'PREDTÁČANIE', 'DOTÁČANIE', 'PREDTOČENÉ', 'DOTOČIŤ', 'vložené', 'na začiatku', 'Spolu', 'vzdušnou čiarou', 'ŠTÁB', 'DEŇ', 'VÝROBA', 'VÝPISY PO DŇOCH', 'KAMERY', 'ZVUK', 'CLIFFHANGER', '(scéna bez názvu)', '(bez mena)', 'STRANA', 'z',
     'nedeľa', 'pondelok', 'utorok', 'streda', 'štvrtok', 'piatok', 'sobota'];
   let curTL = {}; const T = (k) => curTL[k] || k;
   // texty zložené v modeli (dátum, ŠTÁB A, vložené: …) – preloží sa iba známe slovo
   const TW = (s, ...ks) => { s = String(s || ''); if (curTL.STRANA) for (const k of ks) s = s.replace(new RegExp('(?<![\\p{L}])' + k.replace(/[()]/g, '\\$&') + '(?![\\p{L}])', 'gu'), () => T(k)); return s; };
   const DN = ['nedeľa', 'pondelok', 'utorok', 'streda', 'štvrtok', 'piatok', 'sobota'];
-  const crewL = (id) => TW(RD.crewLabel(id), 'ŠTÁB'), dateL = (d) => TW(RD.fmtDate(d), ...DN), bandT = (p, b) => TW(RD.bandText(p, b), 'PREDTOČENÉ', 'DOTOČENÉ', 'vložené', 'na začiatku');
+  const crewL = (id) => TW(RD.crewLabel(id), 'ŠTÁB'), dateL = (d) => TW(RD.fmtDate(d), ...DN), bandT = (p, b) => TW(RD.bandText(p, b), 'PREDTOČENÉ', 'DOTOČIŤ', 'vložené', 'na začiatku');
   const imgSrc = (m) => (m && (m.thumb || m.url)) || '';
   const linkify = (s) => esc(s).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1">$1</a>');
   const cellVal = (v) => (/<[a-z]/i.test(v) ? v : RD.mdToHtml(v).replace(/^<div>|<\/div>$/g, '').replace(/<\/div><div>/g, '<br>'));

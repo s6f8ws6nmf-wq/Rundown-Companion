@@ -4274,7 +4274,7 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
       el.classList.add('twin');
       const still = (e) => { e.preventDefault(); e.stopPropagation(); };      // stlačenie nesmie zavrieť rozpísanú scénu – obrazovka by sa posunula a klik by sa stratil
       el.append(h('div', { class: 'twinbar' },
-        h('span', { class: 'tw-t' }, (b.color === 'dot' ? 'DOTOČENÉ' : 'PREDTOČENÉ') + (main ? ': ' + (main.title || '…') : ' – hlavné okno sa nenašlo')),
+        h('span', { class: 'tw-t' }, (b.color === 'dot' ? 'DOTOČIŤ!' : 'PREDTOČENÉ') + (main ? (b.color === 'dot' ? ' ' : ': ') + (main.title || '…') : ' – hlavné okno sa nenašlo')),
         main ? h('span', { class: 'tw-w' }, (o.ord > o.me ? '↓ ' : '↑ ') + (o.d.label || '') + (main.time ? ' · ' + main.time : '')) : null,
         ...(main ? [h('button', { onmousedown: still, onclick: () => go(o.d.id, main.id) }, ico('eye', 'Prejsť na hlavné')), h('button', { onmousedown: still, onclick: () => twinPlace(main) }, ico('move', 'Zmeniť miesto…'))] : [])));
       return el;
@@ -4555,7 +4555,7 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
     const fill = () => { psel.innerHTML = ''; const l = slots.filter((o) => o.d === dd); for (const o of l) psel.append(h('option', { value: String(slots.indexOf(o)) }, o.label)); psel.value = String(slots.indexOf(l.includes(cur) ? cur : l[0])); };
     fill();
     dialog(main.color === 'dot' ? 'Malé okno DOTÁČANIA – kam patrí' : 'Malé okno PREDTÁČANIA – kam patrí', h('div', {},
-      h('p', { class: 'note-s' }, main.color === 'dot' ? 'Malé okno ukáže, kde v scenári sa dotočené použije – kdekoľvek, aj v inom dni.' : 'Malé okno ukáže, kde v scenári sa predtočené použije – kdekoľvek, aj v inom dni.'),
+      h('p', { class: 'note-s' }, main.color === 'dot' ? 'Malé okno ukáže, kde v scenári treba scénu dotočiť – môže byť kdekoľvek, aj v inom dni.' : 'Malé okno ukáže, kde v scenári sa predtočené použije – kdekoľvek, aj v inom dni.'),
       h('label', {}, 'Blok/Deň'), dsel, h('label', { style: 'margin-top:8px;display:block' }, 'Miesto v dni'), psel,
       h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: () => {
         const o = slots[+psel.value]; if (!o) return;

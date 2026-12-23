@@ -588,8 +588,8 @@
   const blockWhere = (p, o) => { const prev = o.bi > 0 ? o.d.blocks.slice(0, o.bi).reverse().find((x) => x.type === 'scene' || x.type === 'tmz') : null; return (o.d.label || 'DEŇ') + (prev ? ' · za „' + (prev.title || 'scéna') + '“' : ' · na začiatku'); };
   // text pásu: malé okno ukazuje hlavné („PREDTOČENÉ: názov ← DEŇ 1“), hlavné okno ukáže, kam je vložené
   function bandText(p, b) {
-    const o = twinOf(p, b), kind = b.color === 'dot' ? 'DOTOČENÉ' : 'PREDTOČENÉ';
-    if (b.of) return o ? `${kind}: ${o.b.title || '…'}   ${o.ord > o.me ? '↓' : '↑'} ${o.d.label || ''}` : (b.title || bandLabel(b));
+    const o = twinOf(p, b), kind = b.color === 'dot' ? 'DOTOČIŤ!' : 'PREDTOČENÉ:';
+    if (b.of) return o ? `${kind} ${o.b.title || '…'}   ${o.ord > o.me ? '↓' : '↑'} ${o.d.label || ''}` : (b.title || bandLabel(b));
     if (b.twin && o) return `${b.title}   ${o.ord > o.me ? '↓' : '↑'} vložené: ${blockWhere(p, o)}`;
     return b.title;
   }

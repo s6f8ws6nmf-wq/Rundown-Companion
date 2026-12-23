@@ -305,7 +305,7 @@
         }
         if (b.type === 'band') {
           const twMain = !!(b.twin && RD.sceneLike(b) && RD.BAND_KINDS[b.color]);
-          if (!twMain) rows.push(row([cell(W, para(run(TW(RD.bandText(p, b), 'PREDTOČENÉ', 'DOTOČENÉ', 'vložené', 'na začiatku'), { b: true, color: 'FFFFFF', sz: 19 }), { align: 'center', after: 0 }), { span: 2, fill: RD.bandColor(b).slice(1) })]));
+          if (!twMain) rows.push(row([cell(W, para(run(TW(RD.bandText(p, b), 'PREDTOČENÉ', 'DOTOČIŤ', 'vložené', 'na začiatku'), { b: true, color: 'FFFFFF', sz: 19 }), { align: 'center', after: 0 }), { span: 2, fill: RD.bandColor(b).slice(1) })]));
           const ph = b.media.filter((m) => m.kind === 'photo');
           if (!RD.sceneLike(b)) {
             if (ph.length) rows.push(row([cell(W, (await picRow(ph, W - 200, true)) + para('', { after: 0, line: 20 }), { span: 2 })]));

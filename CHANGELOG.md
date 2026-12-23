@@ -1,5 +1,8 @@
 # Zmeny (Mac a Windows)
 
+## 1.7.8
+- Dotáčanie: malé okno má text „DOTOČIŤ!“ (predtým „Dotočené“) – v appke, PDF aj Worde.
+
 ## 1.7.7
 - **Import › Aktualizovať tento scenár z textu / z .rundown:** upravený scenár sa porovná s otvoreným a ukáže sa náhľad – pridané, zmenené, presunuté a zmazané scény, zmeny hlavičky a postáv. Prepíšu sa iba zaškrtnuté zmeny, všetko ostatné ostáva.
 - Scéna, ktorú ste po exporte upravili aj v appke, sa ukáže ako konflikt a vyberiete, čo platí. Pred zmenou sa uloží záloha do Verzií, „Späť“ všetko vráti.
