@@ -6,6 +6,7 @@
 
   // ---------- icons (monochrome SVG, no emoji) ----------
   const P = {
+    chevr: 'M9 6l6 6-6 6', chevd: 'M6 9l6 6 6-6',
     chat: 'M4 5h16v11H10l-6 4z',
     side: 'M3 5h18M3 12h18M3 19h18', share: 'M18 8a3 3 0 100-6 3 3 0 000 6zM6 15a3 3 0 100-6 3 3 0 000 6zM18 22a3 3 0 100-6 3 3 0 000 6zM8.6 13.5l6.8 4M15.4 6.5l-6.8 4', star: 'M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z', check: 'M4 12l5 5L20 6', spark: 'M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6',
     export: 'M12 3v12M7 8l5-5 5 5M5 15v4h14v-4', gear: 'M3 6h10M17 6h4M3 12h4M11 12h10M3 18h12M19 18h2M15 4a2 2 0 110 4 2 2 0 010-4zM9 10a2 2 0 110 4 2 2 0 010-4zM17 16a2 2 0 110 4 2 2 0 010-4z',
@@ -3759,15 +3760,15 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
       box.innerHTML = '';
       for (const c of cmList(at)) {
         const head = c.state === 'ok' ? 'Vyriešené' : c.state === 'no' ? 'Nedá sa vyriešiť' : 'Komentár';
-        if (!cmOpen.has(c.id)) {
-          box.append(h('button', { class: 'cm cm-min' + (c.state ? ' ' + c.state : ''), 'data-cm': c.id, title: 'Rozbaliť komentár', onclick: () => { cmOpen.add(c.id); draw(); } },
-            h('span', { class: 'cm-who' }, [head, c.by].filter(Boolean).join(' · ')), h('span', { class: 'cm-snip' }, c.text.replace(/\s+/g, ' ')), c.note ? h('i', { class: 'cm-dot' }) : null));
+        if (!cmOpen.has(c.id)) {      // zbalený = iba šípka a farebná čiara (farba podľa stavu)
+          box.append(h('button', { class: 'cm-min' + (c.state ? ' ' + c.state : ''), 'data-cm': c.id, title: 'Rozbaliť – ' + [head, c.by].filter(Boolean).join(' · ') + (c.text ? ': ' + c.text : ''), onclick: () => { cmOpen.add(c.id); draw(); } }, ico('chevr'), h('span', { class: 'cm-line' })));
           continue;
         }
         const set = (st) => { c.state = c.state === st ? '' : st; save(c); draw(st === 'no' && c.state ? '.cm-why' : ''); };
         box.append(h('div', { class: 'cm' + (c.state ? ' ' + c.state : ''), 'data-cm': c.id },
           h('div', { class: 'cm-h' },
-            h('span', { class: 'cm-who', role: 'button', title: 'Zbaliť komentár', onclick: () => { cmOpen.delete(c.id); draw(); } }, ['▾ ' + head, c.by, c.created ? new Date(c.created).toLocaleString('sk-SK', { dateStyle: 'short', timeStyle: 'short' }) : ''].filter(Boolean).join(' · ')),
+            h('button', { class: 'cm-b cm-fold', title: 'Zbaliť komentár', onclick: () => { cmOpen.delete(c.id); draw(); } }, ico('chevd')),
+            h('span', { class: 'cm-who' }, [head, c.by, c.created ? new Date(c.created).toLocaleString('sk-SK', { dateStyle: 'short', timeStyle: 'short' }) : ''].filter(Boolean).join(' · ')),
             h('button', { class: 'cm-b cm-ok', title: 'Vyriešené', onclick: () => set('ok') }, ico('check')),
             h('button', { class: 'cm-b cm-no', title: 'Nedá sa vyriešiť', onclick: () => set('no') }, ico('x')),
             h('button', { class: 'cm-b cm-nt', title: 'Poznámka – čo sa dá a čo nie', onclick: () => { if (c.note == null) { c.note = ''; save(c); } draw('.cm-note'); } }, ico('edit')),
