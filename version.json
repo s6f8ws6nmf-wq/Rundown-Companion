@@ -1,6 +1,6 @@
 {
-  "version": "1.7.4",
-  "notes": "Komentáre k scenáru a dispozíciám (vyriešené, nedá sa, poznámka), zvýraznenie textu ku komentáru, hlavička dňa ostáva pri rolovaní hore.",
+  "version": "1.7.5",
+  "notes": "GFX – vložený blok s grafikou priamo v texte scény (aj v PDF a Worde). Koncept: priečinok v cloude, scenár iba s konceptom sa otvorí rovno v Koncepte. Archív je v bočnom menu vždy posledný.",
   "ios": {
     "version": "1.8.4",
     "build": 259,

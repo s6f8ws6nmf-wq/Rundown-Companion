@@ -28,49 +28,48 @@ jobs:
           NOTES=$(node -p "require('./version.json').notes")
           gh release delete "$TAG" --yes --cleanup-tag 2>/dev/null || true
           gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "Rundown Companion $VER (${GITHUB_SHA::7})" --notes "$NOTES"
+          # iPhone sa zostavuje dlhšie (macOS stroj) – dovtedy je vo vydaní posledná hotová .ipa, job ios ju potom vymení
+          gh release download --pattern Rundown-Companion.ipa --dir "$RUNNER_TEMP" && gh release upload "$TAG" "$RUNNER_TEMP/Rundown-Companion.ipa" --clobber || echo "::warning::staršia .ipa sa neskopírovala"
+  # Mac sa zostavuje na Linuxe (podpis rcodesign, DMG xorriso) – macOS stroje GitHub 23. 12. 2026 neprideľoval
   mac:
     needs: [draft]
-    runs-on: macos-26-intel      # macos-15 GitHub 22.–23. 12. nepridelil
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      matrix:
+        include: [{ a: x64, s: amd64, n: Intel }, { a: arm64, s: arm64, n: AppleSilicon }]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 20 }
       - run: npm install --no-audit --no-fund
-      - name: cloudflared (zdieľanie cez internet)
+      - name: Zostaviť, podpísať (ad-hoc), DMG + ZIP
         run: |
-          set -e
+          set -eo pipefail
+          sudo apt-get update -q && sudo apt-get install -y -q xorriso
+          curl -fsSL --retry 5 -o "$RUNNER_TEMP/rcs.tgz" "https://github.com/indygreg/apple-platform-rs/releases/download/apple-codesign%2F0.29.0/apple-codesign-0.29.0-x86_64-unknown-linux-musl.tar.gz"
+          echo "dbe85cedd8ee4217b64e9a0e4c2aef92ab8bcaaa41f20bde99781ff02e600002  $RUNNER_TEMP/rcs.tgz" | sha256sum -c
+          tar xzf "$RUNNER_TEMP/rcs.tgz" -C "$RUNNER_TEMP"
+          # cloudflared (zdieľanie cez internet)
           mkdir -p vendor/cloudflared
-          for pair in "amd64:x64" "arm64:arm64"; do
-            s=${pair%%:*}; d=${pair##*:}
-            curl -fsSL -o cf.tgz "https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-darwin-$s.tgz"
-            tar xzf cf.tgz && mv cloudflared "vendor/cloudflared/cloudflared-$d" && chmod +x "vendor/cloudflared/cloudflared-$d"
-          done
-          file vendor/cloudflared/*
-      - run: node scripts/pack.js x64,arm64
-      - name: Sign (ad-hoc), DMG + ZIP
-        run: |
-          set -e
-          mkdir -p out
-          for pair in "arm64:AppleSilicon" "x64:Intel"; do
-            a=${pair%%:*}; n=${pair##*:}
-            app="dist/Rundown Companion-darwin-$a/Rundown Companion.app"
-            codesign --force --deep -s - "$app"
-            st="stage-$a"; rm -rf "$st"; mkdir "$st"; cp -R "$app" "$st/"; ln -s /Applications "$st/Applications"
-            VER=$(node -p "require('./package.json').version"); BLD=$(node -p "require('./version.json').ios.build")
-            for t in 1 2 3 4; do   # hdiutil občas zlyhá s „Resource busy“ – pokus zopakujeme
-              hdiutil create -volname "Rundown Companion" -srcfolder "$st" -ov -format UDZO "out/Rundown-Companion-$n-v$VER-b$BLD.dmg" && break
-              echo "hdiutil pokus $t zlyhal"; [ "$t" = 4 ] && exit 1; sleep 15; hdiutil detach -all -force >/dev/null 2>&1 || true
-            done
-            ditto -c -k --keepParent "$app" "out/Rundown-Companion-$n.zip"
-          done
-          ls -la out
+          curl -fsSL --retry 5 "https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-darwin-${{ matrix.s }}.tgz" | tar xz -C "$RUNNER_TEMP"
+          mv "$RUNNER_TEMP/cloudflared" "vendor/cloudflared/cloudflared-${{ matrix.a }}"; chmod +x vendor/cloudflared/*
+          node scripts/pack.js ${{ matrix.a }}
+          D="dist/Rundown Companion-darwin-${{ matrix.a }}"; APP="Rundown Companion.app"
+          "$(find "$RUNNER_TEMP" -name rcodesign -type f)" sign "$D/$APP"
+          test -f "$D/$APP/Contents/_CodeSignature/CodeResources"
+          VER=$(node -p "require('./package.json').version"); BLD=$(node -p "require('./version.json').ios.build")
+          OUT="$RUNNER_TEMP/out"; ST="$RUNNER_TEMP/st"; mkdir -p "$OUT" "$ST"
+          (cd "$D" && zip -qry "$OUT/Rundown-Companion-${{ matrix.n }}.zip" "$APP")
+          cp -a "$D/$APP" "$ST/"; ln -s /Applications "$ST/Applications"
+          xorriso -as mkisofs -quiet -V "Rundown Companion" -hfsplus -R -J -joliet-long -D -o "$OUT/Rundown-Companion-${{ matrix.n }}-v$VER-b$BLD.dmg" "$ST"
+          ls -la "$OUT"
       - name: Nahrať do vydania
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           VER=$(node -p "require('./package.json').version")
-          TAG="v$VER-${GITHUB_SHA::7}"
-          gh release upload "$TAG" out/* --clobber
+          gh release upload "v$VER-${GITHUB_SHA::7}" "$RUNNER_TEMP"/out/* --clobber
 
   windows:
     needs: [draft]
@@ -164,8 +163,8 @@ jobs:
           gh release upload "$TAG" Rundown-Companion.ipa --clobber
 
   release:
-    needs: [mac, windows, ios]
-    if: ${{ !cancelled() && needs.mac.result == 'success' && needs.windows.result == 'success' && needs.ios.result == 'success' }}
+    needs: [mac, windows]      # na iPhone sa nečaká
+    if: ${{ !cancelled() && needs.mac.result == 'success' && needs.windows.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
