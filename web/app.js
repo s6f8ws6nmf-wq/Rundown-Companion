@@ -313,9 +313,17 @@
   }
 
   // ---------- rich text ----------
+  // oranžové vyznačenie (komentáre zapnuté): označený text tlačidlom, novo napísaný text v poli scény automaticky
+  const HL = 'rgb(255, 214, 153)';
+  const hlHere = () => { const a = document.activeElement; return cmOn && a && a.classList && a.classList.contains('rt') && a.closest('.blk .L') ? a : null; };
+  const hlOf = (n, root) => { while (n && n !== root) { if (n.nodeType === 1 && (n.style.backgroundColor === HL || n.classList.contains('hl'))) return n; n = n.parentNode; } return null; };
+  const hlSet = () => { document.execCommand('styleWithCSS', false, true); document.execCommand('hiliteColor', false, HL); document.execCommand('styleWithCSS', false, false); };
+  const hlType = () => { const el = hlHere(), s = window.getSelection(); if (el && s.rangeCount && el.contains(s.anchorNode) && !hlOf(s.anchorNode, el)) hlSet(); };      // nastaví farbu pre to, čo sa ide napísať
+  document.addEventListener('keydown', (e) => { if (!e.metaKey && !e.ctrlKey && (e.key.length === 1 || e.key === 'Dead')) hlType(); }, true);
   function rt(html, onChange, ph, cls) {
     const el = h('div', { class: 'rt ' + (cls || ''), contenteditable: 'true', 'data-ph': ph || '' });
     el.innerHTML = html || '';
+    for (const s of el.querySelectorAll('span.hl')) { s.classList.remove('hl'); if (!s.className) s.removeAttribute('class'); s.style.backgroundColor = HL; }
     el.addEventListener('input', () => { onChange(RD.cleanHtml(el.innerHTML).replace(/^(<div><br><\/div>)+$/, '')); });
     return el;
   }
@@ -325,7 +333,8 @@
     e.preventDefault();
     const html = e.clipboardData.getData('text/html');
     const text = e.clipboardData.getData('text/plain');
-    const ins = html ? RD.cleanHtml(html) : RD.esc(text).replace(/\n/g, '<br>');
+    let ins = html ? RD.cleanHtml(html) : RD.esc(text).replace(/\n/g, '<br>');
+    if (hlHere()) ins = `<span style="background-color:${HL}">${ins.replace(/<span class="hl">/g, '<span>')}</span>`;
     document.execCommand('insertHTML', false, ins);
   });
   // formatting bar
@@ -333,6 +342,7 @@
   document.addEventListener('focusin', (e) => {
     const el = e.target.closest && e.target.closest('.rt');
     fmtEl = el || null;
+    { const b = $('fmt').querySelector('[data-c="hl"]'); if (b) b.hidden = !(cmOn && el); }      // zvýrazňovačka: v ľubovoľnom texte
     $('fmt').hidden = !el; document.body.classList.toggle('fmt-on', !!el);
     placeFmt();
     const blk = e.target.closest && e.target.closest('.blk');
@@ -345,7 +355,7 @@
   // the B I U S bar sits on the bottom edge of the text you write in (right); long text → bottom of the window
   function placeFmt() {
     const f = $('fmt'); if (!fmtEl || f.hidden) return;
-    const r = fmtEl.getBoundingClientRect(), top0 = $('top').getBoundingClientRect().bottom + 6;
+    const r = fmtEl.getBoundingClientRect(), dh = fmtEl.closest('.page') && fmtEl.closest('.page').querySelector('.dayhead'), top0 = Math.max($('top').getBoundingClientRect().bottom, dh ? dh.getBoundingClientRect().bottom : 0) + 6;
     const blk = innerWidth > 760 ? fmtEl.closest('.blk') : null;
     if (blk) {      // lišta písania je pripnutá hore v bloku, vľavo od lišty scény (nie je s ňou spojená); pri dlhom bloku ostáva dole pod hornou lištou
       const br = blk.getBoundingClientRect(), tl = blk.querySelector('.tools'), tr = tl && tl.offsetParent ? tl.getBoundingClientRect() : null;
@@ -391,6 +401,7 @@
     const sel = window.getSelection(), inEd = !!(fmtEl && sel.rangeCount && fmtEl.contains(sel.anchorNode));
     for (const x of document.querySelectorAll('#fmt button[data-c]')) {
       const c = x.dataset.c; if (c === 'red' || c === 'removeFormat') continue;
+      if (c === 'hl') { x.classList.toggle('on', inEd && !!hlOf(sel.anchorNode, fmtEl)); continue; }
       let on = false;
       if (inEd) {
         if (c === 'link') { let n = sel.anchorNode; while (n && n !== fmtEl) { if (n.nodeType === 1 && n.tagName === 'A') { on = true; break; } n = n.parentNode; } }
@@ -405,7 +416,13 @@
     const c = b.dataset.c;
     fmtEl.focus();
     document.execCommand('styleWithCSS', false, false);
-    if (c === 'red') {
+    if (c === 'hl') {      // vyznačenie zapne na označenom texte; na už vyznačenom ho zruší
+      const sel = window.getSelection(), r = sel.rangeCount ? sel.getRangeAt(0) : null; if (!r) return;
+      const marked = [...fmtEl.querySelectorAll('span')].filter((s) => (s.style.backgroundColor === HL || s.classList.contains('hl')) && r.intersectsNode(s));
+      if (marked.length) for (const s of marked) { s.style.backgroundColor = ''; s.classList.remove('hl'); if (!s.getAttribute('style')) s.replaceWith(...s.childNodes); }
+      else if (!sel.isCollapsed) { hlSet(); }
+      else toast('Označte text, ktorého sa komentár týka.');
+    } else if (c === 'red') {
       // červená sa prepína podľa rovnakého stavu ako tlačidlo „A“: červený text → vráti sa čierna, inak sa zafarbí na červenú (tučne)
       redNormalize();
       const ns0 = selTextNodes(), sel1 = window.getSelection(), collapsed = sel1.isCollapsed, selTxt = sel1.toString();
@@ -3683,6 +3700,7 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
     };
   }
   function renderMain() {
+    document.body.classList.toggle('cm-on', !!cmOn);
     const m = $('main'); m.innerHTML = '';
     if (view === 'head') m.append(viewHead());
     else if (view === 'people') m.append(viewPeople());

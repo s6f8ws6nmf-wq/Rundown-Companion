@@ -2,6 +2,8 @@
 (function (root) {
   'use strict';
   const DICT = {
+    "Vyznačiť oranžovou – text, ktorého sa týka komentár": "Zvýraznit oranžově – text, kterého se komentář týká",
+    "Označte text, ktorého sa komentár týka.": "Označte text, kterého se komentář týká.",
     "Komentáre": "Komentáře",
     "Komentár": "Komentář",
     "+ Komentár": "+ Komentář",

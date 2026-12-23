@@ -79,6 +79,8 @@
     const c = ((el.getAttribute && (el.getAttribute('color') || '')) + ' ' + ((el.style && el.style.color) || '') + ' ' + (el.className || '')).toLowerCase();
     return /\bred\b|#b01c1c|#c00|#f00|#ff0000|rgb\(\s*(1[5-9]\d|2\d\d)\s*,\s*([0-6]?\d)\s*,\s*([0-6]?\d)\s*\)|\br\b/.test(c);
   };
+  // oranžové vyznačenie textu ku komentáru: v editore je to farba pozadia, v súbore span.hl
+  const isHl = (el) => /(^|\s)hl(\s|$)/.test(el.className || '') || /rgb\(\s*255,\s*214,\s*153\s*\)|#ffd699/i.test((el.style && el.style.backgroundColor) || '');
   // DOM based (browser). Node callers keep the stored HTML as it is.
   function cleanHtml(html) {
     if (typeof document === 'undefined') return S(html);
@@ -94,7 +96,7 @@
         if (!tag) { out += /^(SCRIPT|STYLE|META|TITLE|HEAD)$/.test(n.tagName) ? '' : inner; continue; }
         if (tag === 'br') { out += '<br>'; continue; }
         if (tag === 'a') { const h = n.getAttribute('href') || ''; out += /^(https?:|mailto:)/i.test(h) ? `<a href="${esc(h)}">${inner}</a>` : inner; continue; }
-        if (tag === 'span') { out += isRed(n) ? `<span class="r">${inner}</span>` : inner; continue; }
+        if (tag === 'span') { const red = isRed(n) ? `<span class="r">${inner}</span>` : inner; out += isHl(n) && inner ? `<span class="hl">${red}</span>` : red; continue; }
         let wrapped = `<${tag}>${inner}</${tag}>`;
         if (n.style && /bold|[6-9]00/.test(n.style.fontWeight || '') && tag !== 'b') wrapped = `<b>${wrapped}</b>`;
         out += wrapped;

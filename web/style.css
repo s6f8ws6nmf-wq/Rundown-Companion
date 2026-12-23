@@ -1675,3 +1675,25 @@ body.rdone input,body.rdone textarea,body.rdone select,body.rdone [contenteditab
 .cm-name:hover,.cm-name:focus,.cm-name:placeholder-shown{border-color:var(--line3);background:var(--surface)}
 .cm-when{flex:1;font-size:11px;color:var(--mut);white-space:nowrap;overflow:hidden}
 .cm-sig{font-size:11px;font-weight:600;color:var(--mut);padding:0 0 2px}
+/* text vyznačený ku komentáru – vidno ho iba pri zapnutých komentároch */
+.rt .hl{background:rgb(255,214,153);border-radius:2px}
+body:not(.cm-on) .rt .hl,body:not(.cm-on) .rt span[style*="background-color"]{background:transparent!important}
+.hlA{background:rgb(255,214,153);border-radius:3px;padding:0 4px;font-weight:700;color:#15181d}
+#fmt button[hidden]{display:none}
+@media (prefers-color-scheme:dark){.rt .hl,.rt span[style*="background-color"]{color:#15181d}}
+/* hlavička dňa (deň, názov, dátum, prepínač komentárov) ostáva pri rolovaní hore – v zobrazení všetkých dní ju vystrieda ďalší deň */
+#main{scroll-padding-top:130px}
+.dayhead{position:sticky;top:-26px;z-index:6;background-color:var(--bg);margin-top:-26px;padding:24px 0 8px;margin-bottom:10px}
+.dayhead .ddw>.cm-sw{top:3px;bottom:auto;margin:0}
+.dbar{position:sticky;top:-26px;z-index:6;background-color:var(--bg);padding-top:6px;padding-bottom:6px}
+.card.dday>.dbar{position:static;background-color:transparent}
+@media (max-width:760px){.dayhead{top:-14px;margin-top:-14px;padding-top:22px}.dbar{top:-14px}}
+/* nízka hlavička dňa – čo najmenej uberá zo scenára */
+.dayhead{gap:2px 10px;padding:18px 0 4px;margin-bottom:12px}
+.dayhead .dt{font-size:19px;padding:1px 8px}
+.dayhead .dl{padding:2px 10px}.dayhead .dd{height:26px;min-height:0;padding-top:1px;padding-bottom:1px}
+.dayhead button.ib{height:26px;min-height:0}
+.dayhead .datetxt{font-size:11.5px;line-height:1.3}.dayhead .datetxt:empty{display:none}
+.dayhead .ddw>.cm-sw{top:0}
+#main{scroll-padding-top:90px}
+@media (max-width:760px){.dayhead{padding-top:18px}}

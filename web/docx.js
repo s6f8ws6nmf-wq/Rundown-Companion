@@ -90,6 +90,7 @@
       if (color) pr += `<w:color w:val="${color}"/>`;
       if (f.sz) pr += `<w:sz w:val="${f.sz}"/><w:szCs w:val="${f.sz}"/>`;
       if (f.u || f.link) pr += '<w:u w:val="single"/>';
+      if (f.hl) pr += '<w:shd w:val="clear" w:color="auto" w:fill="FFD699"/>';
       if (f.chip) pr += '<w:bdr w:val="single" w:sz="4" w:space="0" w:color="B9C0CC"/><w:shd w:val="clear" w:color="auto" w:fill="FFFFFF"/>';
       const pieces = String(text).split('\n');
       return pieces.map((t, k) => `<w:r>${pr ? `<w:rPr>${pr}</w:rPr>` : ''}${k ? '<w:br/>' : ''}<w:t xml:space="preserve">${x(t)}</w:t></w:r>`).join('');
@@ -123,7 +124,7 @@
           if (tag === 'LI') { if (cur.length) flush(); bullet = true; cur.push(run('•\t', f)); walk(n, f); flush(); bullet = false; continue; }
           const g = Object.assign({}, f);
           if (tag === 'B' || tag === 'STRONG') g.b = true; else if (tag === 'I' || tag === 'EM') g.i = true; else if (tag === 'U') g.u = true; else if (tag === 'S') g.s = true;
-          else if (tag === 'SPAN' && n.classList.contains('r')) { g.red = true; g.b = true; } else if (tag === 'A') g.href = n.getAttribute('href');
+          else if (tag === 'SPAN' && (n.classList.contains('r') || n.classList.contains('hl'))) { if (n.classList.contains('r')) { g.red = true; g.b = true; } if (n.classList.contains('hl') && opts.comments) g.hl = true; } else if (tag === 'A') g.href = n.getAttribute('href');
           walk(n, g);
         }
       };
