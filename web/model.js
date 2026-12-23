@@ -578,20 +578,19 @@
   // a block other than a scene that has scene things filled in (time, notes, technique, people…) is drawn like a scene
 
   // PREDTÁČANIE / DOTÁČANIE: hlavné okno (celá scéna, `twin` = id malého okna) a malé okno (pás, `of` = id hlavného).
-  // PREDTÁČANIE: malé okno je v scenári ZA hlavným (kde sa predtočené použije); DOTÁČANIE: malé okno je PRED hlavným.
+  // Malé okno ukazuje, kde sa materiál použije – môže byť pred aj za hlavným oknom (o.ord = poradie druhého okna, o.me = tohto).
   function twinOf(p, b) {
     const id = b && (b.twin || b.of); if (!id) return null;
     let n = 0, me = -1, o = null;
     (p.days || []).forEach((d, di) => (d.blocks || []).forEach((x, bi) => { if (x.id === b.id) me = n; if (x.id === id) o = { d, b: x, di, bi, ord: n }; n++; }));
     if (!o) return null; o.me = me; return o;
   }
-  const twinOk = (p, main, mark) => { const m = twinOf(p, main); if (!m || m.b.id !== mark.id) return true; return main.color === 'dot' ? m.ord < m.me : m.ord > m.me; };
   const blockWhere = (p, o) => { const prev = o.bi > 0 ? o.d.blocks.slice(0, o.bi).reverse().find((x) => x.type === 'scene' || x.type === 'tmz') : null; return (o.d.label || 'DEŇ') + (prev ? ' · za „' + (prev.title || 'scéna') + '“' : ' · na začiatku'); };
   // text pásu: malé okno ukazuje hlavné („PREDTOČENÉ: názov ← DEŇ 1“), hlavné okno ukáže, kam je vložené
   function bandText(p, b) {
     const o = twinOf(p, b), kind = b.color === 'dot' ? 'DOTOČENÉ' : 'PREDTOČENÉ';
-    if (b.of) return o ? `${kind}: ${o.b.title || '…'}   ${b.color === 'dot' ? '↓' : '↑'} ${o.d.label || ''}` : (b.title || bandLabel(b));
-    if (b.twin && o) return `${b.title}   ${b.color === 'dot' ? '↑' : '↓'} vložené: ${blockWhere(p, o)}`;
+    if (b.of) return o ? `${kind}: ${o.b.title || '…'}   ${o.ord > o.me ? '↓' : '↑'} ${o.d.label || ''}` : (b.title || bandLabel(b));
+    if (b.twin && o) return `${b.title}   ${o.ord > o.me ? '↓' : '↑'} vložené: ${blockWhere(p, o)}`;
     return b.title;
   }
   // trasa na mape v scéne: body A, B, C… (s názvami) a dĺžky úsekov + celková dĺžka (pod mapou v appke, PDF aj Worde)
@@ -1224,5 +1223,5 @@
   }
 
   return { epCode, newCrew, peopleNames, FORMAT, VERSION, BLOCK_TYPES, CREW_COLORS, DEFAULT_LISTS, rid, esc, newBlock, newDay, newProject, normalize, serialize, merge, mergeComments, commentsOf, commentLines, linkSync, crewMap, crewLabel,
-    techSummary, syncItems, cropOf, cropRect, AUTO_RATIO, themeColor, tint, checks, toText, fromText, patchDiff, patchApply, stateAt, cleanHtml, htmlToText, htmlToMd, mdToHtml, fileBase, footerText, fmtDate, headerRows, prodText, BLOCK_COLORS, setBlockColors, blockColor, BAND_KINDS, bandColor, bandLabel, twinOf, twinOk, blockWhere, bandText, mapInfo, durOf, sceneLike, newDispo, normDispo, propsList, sceneLists, dayLists, lnoteKey, usesText, noteItems, AVATAR, photoOf };
+    techSummary, syncItems, cropOf, cropRect, AUTO_RATIO, themeColor, tint, checks, toText, fromText, patchDiff, patchApply, stateAt, cleanHtml, htmlToText, htmlToMd, mdToHtml, fileBase, footerText, fmtDate, headerRows, prodText, BLOCK_COLORS, setBlockColors, blockColor, BAND_KINDS, bandColor, bandLabel, twinOf, blockWhere, bandText, mapInfo, durOf, sceneLike, newDispo, normDispo, propsList, sceneLists, dayLists, lnoteKey, usesText, noteItems, AVATAR, photoOf };
 });

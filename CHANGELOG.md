@@ -5,6 +5,7 @@
 - Scéna, ktorú ste po exporte upravili aj v appke, sa ukáže ako konflikt a vyberiete, čo platí. Pred zmenou sa uloží záloha do Verzií, „Späť“ všetko vráti.
 - **Aktualizovať cez AI:** tlačidlo vedľa Komentárov. AI pripraví zmeny podľa otvorených komentárov a poznámok, vy ich potvrdíte. Do textového okna napíšete vlastný pokyn (aj bez komentárov) a v náhľade ďalším pokynom necháte návrh prerobiť.
 - **Duplikovať** v knižnici: scenár, prezentácia, dispozícia, kalendár, celý riadok alebo viac vybraných naraz.
+- Predtáčanie a dotáčanie: malé okno môže byť kdekoľvek – pred aj za hlavným oknom, v ktoromkoľvek dni.
 - Oprava: scéna presunutá do iného dňa sa po zlúčení so staršou kópiou už neobjaví dvakrát.
 - Úprava scenára cez AI (modul AI) mení iba scény, ktoré sa naozaj zmenili.
 - Skill „rundown-scenar“: `build --base --patch` zmení iba to, čo sa zmenilo v texte, a nič nezahodí; nový príkaz `diff`.

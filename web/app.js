@@ -4066,12 +4066,6 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
       let j = td.blocks.findIndex((x) => x.id === tid); if (j < 0) { d.blocks.splice(k, 0, b); return; }
       if (!target.before) j++;
       td.blocks.splice(j, 0, b);
-      // malé okno PREDTÁČANIA musí byť za hlavným, DOTÁČANIA pred ním (aj hlavné okno sa nesmie presunúť za/pred malé)
-      const all = doc.days.flatMap((x) => x.blocks), main = b.of ? all.find((x) => x.id === b.of) : b.twin ? b : null, mark = b.of ? b : b.twin ? all.find((x) => x.id === b.twin) : null;
-      if (main && mark && !RD.twinOk(doc, main, mark)) {
-        td.blocks.splice(td.blocks.indexOf(b), 1); d.blocks.splice(k, 0, b);
-        toast(main.color === 'dot' ? 'Malé okno DOTÁČANIA musí byť PRED hlavným oknom.' : 'Malé okno PREDTÁČANIA musí byť ZA hlavným oknom.'); return;
-      }
       if (td !== d && b.crew) b.crew = '';
       if (td !== d || j !== k) { commit(b); renderMain(); }
     };
@@ -4261,13 +4255,13 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
     } });
 
     if (b.type === 'band' && b.of) {      // malé okno PREDTÁČANIA / DOTÁČANIA – pás spojený s hlavným oknom
-      const o = RD.twinOf(doc, b), main = o && o.b, bad = main && !RD.twinOk(doc, main, b);
+      const o = RD.twinOf(doc, b), main = o && o.b;
       el.classList.add('twin');
-      el.append(h('div', { class: 'twinbar' + (bad ? ' bad' : '') },
+      const still = (e) => { e.preventDefault(); e.stopPropagation(); };      // stlačenie nesmie zavrieť rozpísanú scénu – obrazovka by sa posunula a klik by sa stratil
+      el.append(h('div', { class: 'twinbar' },
         h('span', { class: 'tw-t' }, (b.color === 'dot' ? 'DOTOČENÉ' : 'PREDTOČENÉ') + (main ? ': ' + (main.title || '…') : ' – hlavné okno sa nenašlo')),
-        main ? h('span', { class: 'tw-w' }, (b.color === 'dot' ? '↓ ' : '↑ ') + (o.d.label || '') + (main.time ? ' · ' + main.time : '')) : null,
-        bad ? h('span', { class: 'tw-e' }, b.color === 'dot' ? 'musí byť pred hlavným oknom' : 'musí byť za hlavným oknom') : null,
-        ...(main ? [h('button', { onclick: () => go(o.d.id, main.id) }, ico('eye', 'Prejsť na hlavné')), h('button', { onclick: () => twinPlace(main) }, ico('move', 'Zmeniť miesto…'))] : [])));
+        main ? h('span', { class: 'tw-w' }, (o.ord > o.me ? '↓ ' : '↑ ') + (o.d.label || '') + (main.time ? ' · ' + main.time : '')) : null,
+        ...(main ? [h('button', { onmousedown: still, onclick: () => go(o.d.id, main.id) }, ico('eye', 'Prejsť na hlavné')), h('button', { onmousedown: still, onclick: () => twinPlace(main) }, ico('move', 'Zmeniť miesto…'))] : [])));
       return el;
     }
     if (b.type === 'split') { el.append(splitEl(d, b)); return el; }
@@ -4525,30 +4519,28 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
       } }, ico('trash')));
     return box;
   }
-  // PREDTÁČANIE / DOTÁČANIE: malé okno (pás `of`) sa dá vložiť kamkoľvek (aj do iného dňa) – pri PREDTÁČANÍ až ZA hlavné okno, pri DOTÁČANÍ PRED ním
-  function twinSlots(main, skip) {
-    const out = []; let n = 0, mainOrd = -1;
-    for (const d of doc.days) for (const x of d.blocks) { if (x.id === skip) continue; if (x.id === main.id) mainOrd = n; n++; }
-    n = 0;
+  // PREDTÁČANIE / DOTÁČANIE: malé okno (pás `of`) sa dá vložiť kamkoľvek (pred aj za hlavné okno, aj do iného dňa; podmienka poradia zrušená v 1.7.7 na želanie)
+  function twinSlots(skip) {
+    const out = [];
     for (const d of doc.days) {
       const items = d.blocks.filter((x) => x.id !== skip);
-      out.push({ d, at: 0, key: n - 0.5, label: 'na začiatku dňa' });
-      items.forEach((x, k) => { out.push({ d, at: k + 1, key: n + 0.5, label: 'za: ' + (x.type === 'split' || x.type === 'merge' ? RD.BLOCK_TYPES[x.type].short : (x.time ? x.time + ' ' : '') + (x.title || RD.BLOCK_TYPES[x.type].short)) }); n++; });
+      out.push({ d, at: 0, label: 'na začiatku dňa' });
+      items.forEach((x, k) => { out.push({ d, at: k + 1, label: 'za: ' + (x.type === 'split' || x.type === 'merge' ? RD.BLOCK_TYPES[x.type].short : (x.time ? x.time + ' ' : '') + (x.title || RD.BLOCK_TYPES[x.type].short)) }); });
     }
-    return out.filter((o) => (main.color === 'dot' ? o.key < mainOrd : o.key > mainOrd));
+    return out;
   }
   function twinPlace(main) {
     const mk = main.twin ? doc.days.flatMap((d) => d.blocks).find((x) => x.id === main.twin) : null;
-    const slots = twinSlots(main, mk && mk.id), days = doc.days.filter((d) => slots.some((o) => o.d === d));
-    if (!slots.length) { toast(main.color === 'dot' ? 'Pred dotáčaním nie je kam malé okno vložiť.' : 'Za predtáčaním nie je kam malé okno vložiť.'); return; }
-    const first = mk ? (RD.twinOf(doc, main) || {}).d : null;
-    let dd = days.includes(first) ? first : days[0];
+    const slots = twinSlots(mk && mk.id), days = doc.days;
+    // predvolené miesto: tam, kde malé okno je; nové hneď pri hlavnom okne
+    const md = doc.days.find((d) => d.blocks.includes(mk || main)), mi = md ? md.blocks.indexOf(mk || main) : 0, cur = slots.find((o) => o.d === md && o.at === (mk || main.color === 'dot' ? mi : mi + 1)) || slots[0];
+    let dd = cur.d;
     const dsel = h('select', { onchange: (e) => { dd = doc.days.find((x) => x.id === e.target.value); fill(); } }, days.map((d) => h('option', { value: d.id, selected: d === dd }, d.label + (d.title ? ' – ' + d.title : ''))));
     const psel = h('select', { style: 'width:100%' });
-    const fill = () => { psel.innerHTML = ''; const l = slots.filter((o) => o.d === dd); for (const o of l) psel.append(h('option', { value: String(slots.indexOf(o)) }, o.label)); psel.value = String(slots.indexOf(main.color === 'dot' ? l[l.length - 1] : l[0])); };
+    const fill = () => { psel.innerHTML = ''; const l = slots.filter((o) => o.d === dd); for (const o of l) psel.append(h('option', { value: String(slots.indexOf(o)) }, o.label)); psel.value = String(slots.indexOf(l.includes(cur) ? cur : l[0])); };
     fill();
     dialog(main.color === 'dot' ? 'Malé okno DOTÁČANIA – kam patrí' : 'Malé okno PREDTÁČANIA – kam patrí', h('div', {},
-      h('p', { class: 'note-s' }, main.color === 'dot' ? 'Malé okno ukáže, kde v scenári sa dotočené použije – musí byť PRED hlavným oknom (aj v inom dni).' : 'Malé okno ukáže, kde v scenári sa predtočené použije – musí byť ZA hlavným oknom (aj v inom dni).'),
+      h('p', { class: 'note-s' }, main.color === 'dot' ? 'Malé okno ukáže, kde v scenári sa dotočené použije – kdekoľvek, aj v inom dni.' : 'Malé okno ukáže, kde v scenári sa predtočené použije – kdekoľvek, aj v inom dni.'),
       h('label', {}, 'Blok/Deň'), dsel, h('label', { style: 'margin-top:8px;display:block' }, 'Miesto v dni'), psel,
       h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: () => {
         const o = slots[+psel.value]; if (!o) return;

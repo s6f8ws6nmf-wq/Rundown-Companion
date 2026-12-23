@@ -8,12 +8,12 @@ const file = path.join(lib, 'Penzión Skúška', 'test.rundown'), dfile = path.j
 const put = (f, p) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, RD.serialize(p)); };
 const wait = async (fn, what) => { for (let i = 0; i < 100; i++) { try { if (await fn()) return; } catch (_) {} await new Promise((r) => setTimeout(r, 100)); } throw new Error('Nedočkal som sa: ' + what); };
 const block = (p, t) => p.days.flatMap((d) => d.blocks).find((b) => b.title === t), ok = (t) => console.log('✓ ' + t);
-let app;
+let app; const errs = [];
 (async () => {
   const base = fixture(); put(file, base);
   put(dfile, RD.normalize({ format: RD.FORMAT, version: 1, id: 'r-dispo', m: T, kind: 'dispo', show: base.show, title: base.title, link: { id: base.id, title: base.title }, dispo: { m: T, client: 'X' }, days: [{ id: 'd1', label: 'DEŇ 1', blocks: [] }] }));
   app = await _electron.launch({ executablePath: path.join(repo, 'node_modules/.bin/electron'), args: [repo, '--no-sandbox', '--user-data-dir=' + path.join(dir, 'ud')], env: { ...process.env, RDC_DIR: proj, RDC_EXPORT_DIR: dir } });
-  const p = await app.firstWindow(), errs = []; p.on('pageerror', (e) => errs.push(e.message)); await p.setViewportSize({ width: 1280, height: 860 });
+  const p = await app.firstWindow(); p.setDefaultTimeout(8000); p.on('pageerror', (e) => errs.push(e.message)); await p.setViewportSize({ width: 1280, height: 860 });
   await p.evaluate(async () => { localStorage.setItem('rd.lib', 'TESTOVACIA RELÁCIA'); localStorage.setItem('rd.cm', '1'); for (const [key, value] of [['author', 'Test'], ['welcome', 1], ['welcome2', 1]]) await window.rdHost.prefSet({ key, value }); });
   await p.reload(); await p.waitForTimeout(2000); await p.evaluate(() => { document.getElementById('dlg').hidden = true; });
   const shot = async (n) => { if (process.env.SHOTS) await p.screenshot({ path: path.join(process.env.SHOTS, n + '.png') }); };
@@ -50,10 +50,24 @@ let app;
   assert.match(await app.evaluate(() => global.asked), /Skrátiť\./); await p.locator('.pch-end .pri').click(); await wait(() => /Kratšia/.test(block(read(file), 'OBHLIADKA').text), 'AI');
   const ai = read(file), c1 = ai.comments.find((c) => c.id === 'c1'), c2 = ai.comments.find((c) => c.id === 'c2'), ob = block(ai, 'OBHLIADKA'); assert.equal(c1.state, 'ok'); assert.equal(c2.state, ''); assert.match(c2.note, /nie je jasné/); assert.equal(ob.log.length, 1); assert.equal(ob.media.length, 1); assert.match(ob.cliff, /dverami/); assert.equal(ai.days.flatMap((d) => d.blocks).length, 8); ok('AI upraví iba scénu z komentára, komentár označí, zvyšok nemení');
 
+  // predtáčanie / dotáčanie: malé okno môže byť pred aj za hlavným (dialóg aj ťahanie)
+  for (const [name, title] of [['Predtáčanie', 'PRED TEST'], ['Dotáčanie', 'DOT TEST']]) {
+    await p.locator('#main .ins').nth(1).evaluate((e, n) => [...e.querySelectorAll('button')].find((b) => b.textContent.includes(n)).click(), name); await p.waitForTimeout(400);
+    await p.evaluate((t) => { const e = document.activeElement.closest('.blk') || document.querySelector('.blk.sel'); const i = e.querySelector('input.title'); i.value = t; i.dispatchEvent(new Event('input', { bubbles: true })); }, title);
+  }
+  const all = () => read(file).days.flatMap((d) => d.blocks), pos = (t) => { const L = all(), m = L.find((b) => b.title === t); return [L.indexOf(m), L.findIndex((b) => b.of === m.id)]; };
+  await wait(() => pos('PRED TEST')[1] >= 0 && pos('DOT TEST')[1] >= 0, 'okná');
+  const place = async (t, day, at) => { const L = all(), mk = L.find((b) => b.of === L.find((x) => x.title === t).id).id; await p.waitForTimeout(900); await p.locator(`.blk[data-id="${mk}"] .twinbar button`, { hasText: 'Zmeniť miesto' }).click(); await p.locator('#dlg select').first().selectOption(day); await p.locator('#dlg select').nth(1).selectOption({ index: at }); await p.locator('#dlg button', { hasText: 'Vložiť' }).click(); await p.waitForTimeout(300); };
+  await place('PRED TEST', 'd1', 0); await place('DOT TEST', 'd3', 1); await wait(() => { const a = pos('PRED TEST'), b = pos('DOT TEST'); return a[1] < a[0] && b[1] > b[0]; }, 'opačné poradie');
+  const nd = RD.normalize(read(file)), mb = nd.days.flatMap((d) => d.blocks); assert.match(RD.bandText(nd, mb.find((b) => b.title === 'PRED TEST')), /↑ vložené/); assert.match(RD.bandText(nd, mb.find((b) => b.title === 'DOT TEST')), /↓ vložené/);
+  const mid = mb.find((b) => b.of === mb.find((x) => x.title === 'DOT TEST').id).id, was = pos('PRED TEST')[1]; assert.equal(await p.locator('.tw-e').count(), 0); await p.locator('#main').evaluate((m) => { m.scrollTop = 0; }); await p.waitForTimeout(500); await shot('okna');
+  const pid = mb.find((b) => b.of === mb.find((x) => x.title === 'PRED TEST').id).id, bl = p.locator(`.blk[data-id="${pid}"]`); await bl.locator(".tw-t").click(); await p.waitForTimeout(600); const g = await bl.locator('.grip').first().boundingBox(), to = await p.locator('.blk[data-id]').nth(1).boundingBox();
+  await p.mouse.move(g.x + g.width / 2, g.y + g.height / 2); await p.mouse.down(); await p.mouse.move(to.x + 60, to.y + to.height * 0.8, { steps: 6 }); await p.mouse.up(); await wait(() => pos('PRED TEST')[1] !== was, 'ťahanie'); assert.ok(mid); ok('malé okno predtáčania / dotáčania môže byť pred aj za hlavným');
+
   // duplikovanie celého riadku
   await lib0(); await p.waitForTimeout(500); await p.locator('.proj-card.kc-scen').first().hover(); await shot('kniznica'); await p.locator('.proj-card.kc-scen button[title^="Duplikovať"]').first().click(); await p.locator('#dlg button', { hasText: 'Duplikovať celý riadok' }).click();
   await p.waitForFunction(() => document.querySelectorAll('.proj-card.kc-scen').length === 2 && document.querySelectorAll('.proj-card.kc-dispo').length === 2, null, { timeout: 10000 }); await shot('kopia');
   const k = fs.readdirSync(lib).filter((n) => /kópia/.test(n.normalize('NFC'))).map((n) => read(path.join(lib, n, fs.readdirSync(path.join(lib, n)).find((x) => x.endsWith('.rundown'))))), ks = k.find((x) => x.kind === 'scen'), kd = k.find((x) => x.kind === 'dispo');
   const src = read(file); assert.notEqual(ks.id, src.id); assert.equal(kd.link.id, ks.id); assert.equal(ks.title, 'Penzión Skúška (kópia)'); for (const x of ['people', 'pres', 'comments', 'days', 'venue']) assert.deepEqual(ks[x], src[x]); assert.equal(read(dfile).link.id, src.id); ok('duplikovanie: úplná kópia, prepojenie ide na kópiu');
   assert.deepEqual(errs, []); console.log('Hotovo.'); await app.close(); fs.rmSync(dir, { recursive: true, force: true }); process.exit(0);
-})().catch(async (e) => { console.error(e); try { const w = await app.firstWindow(); if (process.env.SHOTS) await w.screenshot({ path: path.join(process.env.SHOTS, 'chyba.png') }); await app.close(); } catch (_) {} process.exit(1); });
+})().catch(async (e) => { console.error(e); console.error('Chyby v okne:', errs); try { const w = await app.firstWindow(); if (process.env.SHOTS) await w.screenshot({ path: path.join(process.env.SHOTS, 'chyba.png') }); await app.close(); } catch (_) {} process.exit(1); });
