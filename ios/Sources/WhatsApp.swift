@@ -10,12 +10,14 @@ struct WAMsg: Identifiable, Hashable {
     var date: Date?
     var text: String
     var media: [String] = []          // názvy priložených súborov v exporte
+    var key = ""                      // id správy vo WhatsApp Web (aby sa nepridala dvakrát)
 }
 
 struct WAChat: Identifiable {
     let id = UUID()
     var messages: [WAMsg]
     var files: [String: Data] = [:]   // fotky zo zipu
+    var missing = 0                   // fotky, ktoré sa nestihli stiahnuť
 }
 
 enum WhatsApp {

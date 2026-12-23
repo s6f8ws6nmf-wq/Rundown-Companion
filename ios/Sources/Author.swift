@@ -132,6 +132,9 @@ struct ConceptEditor: View {
             var sections: [[String: Any]] = []
             for s in secs {
                 if !s.kind.isEmpty { sections.append(s.raw); continue }
+                // nezmenené pole ostane presne tak (odrážky nesú spojenie textu s fotkou zo záložky Koncept)
+                let was = ((s.raw["items"] as? [[String: Any]]) ?? []).map { String(repeating: "  ", count: max(0, min(3, $0["lvl"] as? Int ?? 0))) + plain($0["text"] as? String ?? "") }.joined(separator: "\n")
+                if s.text == was && s.title == (s.raw["title"] as? String ?? "") && s.raw["items"] != nil { sections.append(s.raw); continue }
                 var items: [[String: Any]] = []
                 for line in s.text.components(separatedBy: "\n") {
                     var t = line.trimmingCharacters(in: .whitespaces)

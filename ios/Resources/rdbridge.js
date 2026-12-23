@@ -8,7 +8,12 @@ function rdConceptText(p) {
   return p.concept.sections.map(function (s) {
     if (s.kind === 'links') { var u = (s.urls || []).filter(function (x) { return x.url; }); return u.length ? '## ' + (s.title || 'ODKAZY') + '\n' + u.map(function (x) { return '- ' + (x.title ? x.title + ': ' : '') + x.url; }).join('\n') : ''; }
     if (s.kind === 'pres') return s.link ? '## ' + (s.title || 'PREZENTÁCIA') + '\n(prepojená prezentácia: ' + s.link.title + ')' : '';
-    var its = (s.items || []).filter(function (i) { return i.text && i.text.trim(); }).map(function (i) { return '  '.repeat(i.lvl || 0) + '- ' + RD.htmlToText(i.text).trim(); });
+    var key = function (id) { var m = /^(b\d{13}x[0-9a-z]+)\./.exec(id || ''); return m ? m[1] : ''; }, pic = {}, prev = null;
+    (s.photos || []).forEach(function (m) { var k = key(m.id); if (k) pic[k] = 1; });
+    var its = (s.items || []).filter(function (i) { return i.text && i.text.trim(); }).map(function (i) {
+      var k = key(i.id), mark = k && k !== prev && pic[k] ? '[k fotke] ' : ''; prev = k;
+      return '  '.repeat(i.lvl || 0) + '- ' + mark + RD.htmlToText(i.text).trim();
+    });
     return its.length ? '## ' + (s.title || 'Pole') + '\n' + its.join('\n') : '';
   }).filter(Boolean).join('\n\n');
 }
@@ -32,6 +37,7 @@ function rdPrompt(inp) {
   var on = function (k) { return A[k] !== false; };
   var days = p.days.map(function (d) { return d.label + (d.title ? ' – ' + d.title : '') + (d.date ? ' | ' + d.date : ''); }).join('\n');
   var task = (A.task || RD_DEFAULT_TASK) + '\nRelácia „' + (p.show || '') + '“, scenár „' + (p.title || '') + '“. Výstup: kompletný scenár vo formáte RUNDOWN COMPANION (všetky dni, scény s textom a produkčnými poznámkami, delenie a zlúčenie štábu, kamery, zvuk, lokácie). Čo v podkladoch nie je, označ DOPLNIŤ / OVERIŤ.';
+  if (on('concept') && p.concept && p.concept.sections.some(function (s) { return /whatsapp/i.test(s.title || ''); })) task += '\n' + RDAI.WHATSAPP_RULE;
   var more = '';
   if (on('arch') && o.archive && o.archive.length) {
     var out = [], n = 0, lim = 200000;

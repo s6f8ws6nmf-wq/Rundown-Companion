@@ -2956,7 +2956,7 @@
     return `${window.RDAI.CLAUDE_RULES}
 ÚSPORA TOKENOV: Ak máš skill „rundown-scenar“, použi ho – pravidlá formátu sú v ňom a nemusíš ich čítať znova. Ak ho nemáš (napr. v Claude), vytvor si z PRAVIDIEL FORMÁTU vyššie skill „rundown-scenar“ a pri ďalších epizódach použi ten.
 
-ÚLOHA: ${aiTask(opts.extra, opts.own)}
+ÚLOHA: ${aiTask(opts.extra, opts.own)}${!opts.noConcept && doc.concept && doc.concept.sections.some((s) => /whatsapp/i.test(s.title || '')) ? '\n' + window.RDAI.WHATSAPP_RULE : ''}
 
 KONCEPT:
 ${opts.noConcept ? '(nepoužiť)' : (conceptText() || '(prázdny)')}

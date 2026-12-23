@@ -27,17 +27,21 @@ struct WAWebRows: View {
     @State private var group = ""
     @State private var open = false
     @State private var result: WAChat?
+    @State private var again = false
     var body: some View {
         Group {
             TextField("Názov WhatsApp skupiny (skúška)", text: $group).autocorrectionDisabled().onChange(of: group) { WAWeb.bind(doc, $0) }
-            Button { result = nil; open = true } label: { Label(group.isEmpty ? "Otvoriť WhatsApp Web" : "Načítať nové správy zo skupiny", systemImage: "globe") }
-                .fullScreenCover(isPresented: $open, onDismiss: { if let r = result { result = nil; done(r) } }) { WAWebScreen(doc: doc, group: WAWeb.group(doc)) { result = $0; open = false } }
+            Button { again = false; result = nil; open = true } label: { Label(group.isEmpty ? "Otvoriť WhatsApp Web" : "Načítať nové správy zo skupiny", systemImage: "globe") }
+                .fullScreenCover(isPresented: $open, onDismiss: { if let r = result { result = nil; done(r) } }) { WAWebScreen(doc: doc, group: WAWeb.group(doc), again: again) { result = $0; open = false } }
+            if !group.isEmpty && WAWeb.last(doc) != nil {
+                Button { again = true; result = nil; open = true } label: { Label("Načítať znova 14 dní (doplní chýbajúce fotky)", systemImage: "arrow.clockwise") }
+            }
             if !group.isEmpty { Toggle("Načítať po otvorení konceptu", isOn: $auto) }
         }
         .onAppear {
             group = WAWeb.group(doc)
             // až po prvom úspešnom načítaní (vtedy je prihlásenie hotové), najviac raz za 10 minút
-            if auto, !open, !group.isEmpty, let l = WAWeb.last(doc), Date().timeIntervalSince(l) > 600 { WAWeb.remember(doc, []); open = true }
+            if auto, !open, !group.isEmpty, let l = WAWeb.last(doc), Date().timeIntervalSince(l) > 600 { WAWeb.remember(doc, []); again = false; open = true }
         }
     }
 }
@@ -45,10 +49,12 @@ struct WAWebRows: View {
 private struct WAWebScreen: View {
     let doc: String
     let group: String
+    let again: Bool                      // znova celé obdobie, aj to, čo už koncept má
     let done: (WAChat?) -> Void
     @State private var state = ""
-    @State private var stable = 0
-    @State private var before = -1
+    @State private var stuck = 0                 // koľkokrát sa už nedalo posunúť vyššie
+    @State private var waited = 0                // ako dlho čakáme na fotky
+    @State private var bottomed = false
     @State private var finished = false
     @State private var since: Date?
     @StateObject private var web = WAWebModel()
@@ -87,19 +93,28 @@ private extension WAWebScreen {
     func step() {
         if group.isEmpty { web.refresh(); return }
         if finished || help { return }
-        if since == nil { since = WAWeb.last(doc).flatMap { _ in WAWeb.seen(doc).isEmpty ? nil : Date.distantPast } ?? Date().addingTimeInterval(-14 * 86400) }
+        if since == nil {
+            let first = Date().addingTimeInterval(-14 * 86400)
+            since = again || WAWeb.last(doc) == nil || WAWeb.seen(doc).isEmpty ? first : Date.distantPast
+        }
         web.open(group) { opened in
-            guard opened else { web.count = 0; stable = 0; return }
+            guard opened else { web.count = 0; bottomed = false; return }
             web.refresh()
             guard web.count > 0 else { return }
-            if web.count == before { stable += 1 } else { stable = 0; before = web.count }
-            state = "Čítam skupinu… \(web.count)"
-            web.list { list in
-                if finished || stable < 1 { return }
-                let seen = WAWeb.seen(doc)
-                let old = list.first.flatMap { WAWebModel.parse($0["pre"] ?? "").date }.map { $0 < (since ?? Date()) } ?? false
-                if list.contains(where: { seen.contains($0["id"] ?? "") }) || old || stable >= 6 || web.count > 1500 { finish() }
-                else { web.scrollUp() }
+            // chat sa môže otvoriť pri neprečítaných – najprv úplne dole, potom po kúskoch hore
+            if !bottomed { bottomed = true; web.scrollDown(); return }
+            web.pending { loading in
+                if finished { return }
+                if loading > 0 && waited < 8 { waited += 1; state = "Čakám na fotky… (\(loading))"; return }
+                waited = 0
+                state = "Čítam skupinu… \(web.count)"
+                web.list { list in
+                    if finished { return }
+                    let seen = again ? [] : WAWeb.seen(doc)
+                    let old = list.first.flatMap { WAWebModel.parse($0["pre"] ?? "").date }.map { $0 < (since ?? Date()) } ?? false
+                    if list.contains(where: { seen.contains($0["id"] ?? "") }) || old || stuck >= 6 || web.count > 1500 { finish() }
+                    else { web.scrollUp { moved in if moved { stuck = 0 } else { stuck += 1 } } }
+                }
             }
         }
     }
@@ -108,15 +123,19 @@ private extension WAWebScreen {
         if finished { return }
         finished = true
         web.list { list in
-            let seen = WAWeb.seen(doc), from = since ?? .distantPast
+            let seen = again ? [] : WAWeb.seen(doc), from = since ?? Date().addingTimeInterval(-14 * 86400)
             var chat = WAChat(messages: [])
             let ids = list.compactMap { $0["id"] }.filter { !seen.contains($0) }      // aj preskočené, nech sa nabudúce nepridajú
+            var last: Date?
             for m in list {
                 let id = m["id"] ?? "", p = WAWebModel.parse(m["pre"] ?? "")
-                if seen.contains(id) || (!group.isEmpty && (p.date ?? .distantFuture) < from) { continue }
-                var x = WAMsg(id: chat.messages.count, who: p.who, date: p.date, text: m["text"] ?? "")
-                if let img = m["img"], let c = img.firstIndex(of: ","), let d = Data(base64Encoded: String(img[img.index(after: c)...])) {
-                    let name = "web_\(x.id).jpg"; chat.files[name] = d; x.media = [name]
+                last = p.date ?? last                     // fotka bez textu nemá čas – berie ho od správy pred ňou
+                if seen.contains(id) || (!group.isEmpty && (last ?? .distantFuture) < from) { continue }
+                var x = WAMsg(id: chat.messages.count, who: p.who, date: last, text: m["text"] ?? "", key: id)
+                if m["miss"] == "1" && (m["img"] ?? "").isEmpty { chat.missing += 1 }
+                for (n, img) in (m["img"] ?? "").split(separator: "|").enumerated() {
+                    guard let c = img.firstIndex(of: ","), let d = Data(base64Encoded: String(img[img.index(after: c)...])) else { continue }
+                    let name = "web_\(x.id)_\(n).jpg"; chat.files[name] = d; x.media.append(name)
                 }
                 chat.messages.append(x)
             }
@@ -163,7 +182,9 @@ private final class WAWebModel: NSObject, ObservableObject, WKNavigationDelegate
         let arg = (try? String(decoding: JSONSerialization.data(withJSONObject: [name]), as: UTF8.self)) ?? "[\"\"]"
         view.evaluateJavaScript("window.rdwa ? rdwa.open(\(arg)[0]) : false") { r, _ in done(r as? Bool ?? false) }
     }
-    func scrollUp() { view.evaluateJavaScript("window.rdwa && rdwa.up()", completionHandler: nil) }
+    func scrollUp(_ done: @escaping (Bool) -> Void) { view.evaluateJavaScript("window.rdwa ? rdwa.up() : false") { r, _ in done(r as? Bool ?? false) } }
+    func scrollDown() { view.evaluateJavaScript("window.rdwa && rdwa.down()", completionHandler: nil) }
+    func pending(_ done: @escaping (Int) -> Void) { view.evaluateJavaScript("window.rdwa ? rdwa.pending() : 0") { r, _ in done(r as? Int ?? 0) } }
     func list(_ done: @escaping ([[String: String]]) -> Void) {
         view.evaluateJavaScript("window.rdwa ? rdwa.take() : '[]'") { r, _ in
             done((try? JSONSerialization.jsonObject(with: Data((r as? String ?? "[]").utf8))) as? [[String: String]] ?? [])
@@ -214,16 +235,47 @@ private final class WAWebModel: NSObject, ObservableObject, WKNavigationDelegate
         return s;
       }
       function photo(row) {
-        var imgs = row.querySelectorAll('img[src^="blob:"]');
+        var imgs = row.querySelectorAll('img[src^="blob:"]'), out = [], used = {};
         for (var i = 0; i < imgs.length; i++) {
-          var g = imgs[i]; if (!g.complete || g.naturalWidth < 200) continue;
+          var g = imgs[i]; if (!g.complete || Math.max(g.naturalWidth, g.naturalHeight) < 200 || used[g.src]) continue;
+          used[g.src] = 1;
           try {
             var k = Math.min(1, 1600 / Math.max(g.naturalWidth, g.naturalHeight)), c = document.createElement('canvas');
             c.width = g.naturalWidth * k; c.height = g.naturalHeight * k; c.getContext('2d').drawImage(g, 0, 0, c.width, c.height);
-            return c.toDataURL('image/jpeg', 0.88);
+            out.push(c.toDataURL('image/jpeg', 0.88));
           } catch (e) {}
         }
-        return '';
+        return out.join('|');
+      }
+      // fotka v správe, ktorá ešte nie je stiahnutá alebo dokreslená
+      function missing(row) {
+        var icon = row.querySelector('[data-icon="media-download"], [data-icon="audio-download"]');
+        if (icon && icon.getAttribute('data-icon') === 'media-download') return icon;
+        var imgs = row.querySelectorAll('img[src^="blob:"]');
+        for (var i = 0; i < imgs.length; i++) if (!imgs[i].complete || !imgs[i].naturalWidth) return imgs[i];
+        if (!imgs.length) {          // zatiaľ iba rozmazaný náhľad
+          var prev = row.querySelectorAll('img[src^="data:image"]');
+          for (var j = 0; j < prev.length; j++) if (prev[j].clientWidth >= 150) return prev[j];
+        }
+        return null;
+      }
+      function scroller() {
+        var n = document.querySelector('#main [data-pre-plain-text], #main div[data-id]');
+        while (n && !(n.scrollHeight > n.clientHeight + 20 && /(auto|scroll)/.test(getComputedStyle(n).overflowY))) n = n.parentElement;
+        return n;
+      }
+      // koľko fotiek na obrazovke sa ešte sťahuje; nestiahnuté ťukne (iba stiahnutie, nič sa neposiela)
+      function pending() {
+        var box = scroller(), view = box ? box.getBoundingClientRect() : { top: 0, bottom: innerHeight }, n = 0;
+        var rows = document.querySelectorAll('#main div[data-id]');
+        for (var i = 0; i < rows.length; i++) {
+          var r = rows[i].getBoundingClientRect(); if (r.bottom < view.top || r.top > view.bottom) continue;
+          var m = missing(rows[i]); if (!m) continue;
+          n++;
+          if (m.nodeName !== 'IMG' && !m.rdTried) { m.rdTried = 1; m.dispatchEvent(new MouseEvent('click', { bubbles: true })); }
+        }
+        scan();
+        return n;
       }
       function scan() {
         var main = document.querySelector('#main'); if (!main) return order.length;
@@ -237,11 +289,11 @@ private final class WAWebModel: NSObject, ObservableObject, WKNavigationDelegate
           var box = row.hasAttribute('data-pre-plain-text') ? row : row.querySelector('[data-pre-plain-text]');
           var pre = box ? box.getAttribute('data-pre-plain-text') : '', text = '';
           if (box) { var t = box.querySelectorAll('span.selectable-text, [data-testid="selectable-text"]'); if (t.length) text = txt(t[t.length - 1]).trim(); }
-          var img = photo(row), id = row.getAttribute('data-id') || pre + text;
-          if (!text && !img) continue;
+          var img = photo(row), miss = missing(row) ? '1' : '', id = row.getAttribute('data-id') || pre + text;
+          if (!text && !img && !miss) continue;
           var k = order.indexOf(id);
-          if (k >= 0) { at = k; if (img) by[id].img = img; if (text.length > by[id].text.length) by[id].text = text; }
-          else { order.splice(++at, 0, id); by[id] = { id: id, pre: pre, text: text, img: img }; }
+          if (k >= 0) { at = k; if (img.length > by[id].img.length) by[id].img = img; if (img) by[id].miss = ''; else if (miss) by[id].miss = miss; if (text.length > by[id].text.length) by[id].text = text; }
+          else { order.splice(++at, 0, id); by[id] = { id: id, pre: pre, text: text, img: img, miss: miss }; }
         }
         return order.length;
       }
@@ -257,12 +309,14 @@ private final class WAWebModel: NSObject, ObservableObject, WKNavigationDelegate
         }
         return false;
       }
+      // o kus vyššie (aby sa fotky stihli zobraziť); false = vyššie sa už nedá
       function up() {
-        var n = document.querySelector('#main [data-pre-plain-text]');
-        while (n && !(n.scrollHeight > n.clientHeight + 20 && /(auto|scroll)/.test(getComputedStyle(n).overflowY))) n = n.parentElement;
-        if (n) n.scrollTop = 0;
+        var n = scroller(); if (!n || n.scrollTop <= 0) return false;
+        n.scrollTop = Math.max(0, n.scrollTop - n.clientHeight * 0.7);
+        return true;
       }
-      window.rdwa = { scan: scan, open: open, up: up, take: function () { scan(); return JSON.stringify(order.map(function (id) { return by[id]; })); } };
+      function down() { var n = scroller(); if (n) n.scrollTop = n.scrollHeight; }
+      window.rdwa = { scan: scan, open: open, up: up, down: down, pending: pending, take: function () { scan(); return JSON.stringify(order.map(function (id) { return by[id]; })); } };
     })();
     """#
 }

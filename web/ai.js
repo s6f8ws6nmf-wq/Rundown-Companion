@@ -242,5 +242,8 @@ Dostaneš časť dokumentu (scenár, podklady alebo poznámky). Prepíš ju do f
     const out = jsonOf(await groqText(key, model, sys, `OTÁZKA: ${query}\n\nEPIZÓDY:\n\n${list}`, { max: 1200, onWait: opts && opts.onWait }));
     return (out.hits || []).filter((x) => x && items[Number(x.n)]).map((x) => ({ item: items[Number(x.n)], why: String(x.why || '') }));
   }
-  root.RDAI = { groqAnnotate, groqArcSearch, CLAUDE_RULES, claudePrompt, importPrompt, refText, outline, groqCheck, groqCheckDispo, groqModels, groqText, groqConvert, groqAdapt, setBackend, DEFAULT_MODEL };
+  // pole WhatsApp v koncepte sú surové správy zo skupiny štábu
+  const WHATSAPP_RULE = 'Pole WhatsApp v koncepte sú surové správy zo skupiny štábu: prečítaj všetky, do scenára použi iba to, čo sa týka obsahu tejto epizódy; pozdravy, organizačné a nesúvisiace správy ignoruj. Mená autorov správ do scenára nedávaj (mená postáv relácie ponechaj).';
+
+  root.RDAI = { groqAnnotate, groqArcSearch, CLAUDE_RULES, WHATSAPP_RULE, claudePrompt, importPrompt, refText, outline, groqCheck, groqCheckDispo, groqModels, groqText, groqConvert, groqAdapt, setBackend, DEFAULT_MODEL };
 })(typeof self !== 'undefined' ? self : this);
