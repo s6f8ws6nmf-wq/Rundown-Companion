@@ -1655,12 +1655,17 @@ body.rdone input,body.rdone textarea,body.rdone select,body.rdone [contenteditab
 .dtab tr.cmtr .cms{margin:0}
 .dtab tr.cmtr .cms:not(.open){margin:-1px 0 0}
 @media (hover:none){.cms:not(.open)>.cm-add{opacity:.7;pointer-events:auto}}
-.blk.has-cm{border-color:#F08C00;box-shadow:0 0 0 1px #F08C00,var(--shadow)}.blk.has-cm .L{background-color:rgba(240,140,0,.07);border-radius:var(--r) 0 0 var(--r)}
-.dayhead.has-cm{border-bottom:2px solid #F08C00}.card.dday.has-cm{border-color:#F08C00;box-shadow:0 0 0 1px #F08C00}
-.dtab tr.has-cm>td{background:rgba(240,140,0,.1)}.dtab tr.has-cm>td:first-child{box-shadow:inset 3px 0 0 #F08C00}
+.has-cm{--cmc:#F08C00;--cmt:rgba(240,140,0,.08)}.has-cm.cm-ok-a{--cmc:#16A34A;--cmt:rgba(22,163,74,.08)}.has-cm.cm-no-a{--cmc:#DC2626;--cmt:rgba(220,38,38,.07)}
+.blk.has-cm{border-color:var(--cmc);box-shadow:0 0 0 1px var(--cmc),var(--shadow)}.blk.has-cm .L{background-color:var(--cmt);border-radius:var(--r) 0 0 var(--r)}
+.dayhead.has-cm{border-bottom:2px solid var(--cmc)}.card.dday.has-cm{border-color:var(--cmc);box-shadow:0 0 0 1px var(--cmc)}
+.dtab tr.has-cm>td{background:var(--cmt)}.dtab tr.has-cm>td:first-child{box-shadow:inset 3px 0 0 var(--cmc)}
 .ddw{position:relative;display:flex}
 .cm-sw{display:inline-flex;align-items:center;gap:6px;border:0!important;background:none!important;box-shadow:none!important;padding:0!important;min-height:0;height:18px;font-size:11px;font-weight:600;color:var(--mut);cursor:pointer;white-space:nowrap}
 .ddw>.cm-sw{position:absolute;left:0;bottom:100%;margin-bottom:4px}
 .cm-knob{position:relative;width:24px;height:14px;border-radius:7px;background:var(--line3);flex:none}.cm-knob:after{content:'';position:absolute;top:2px;left:2px;width:10px;height:10px;border-radius:50%;background:#fff;transition:left .15s}
 .cm-sw.on{color:#D97706}.cm-sw.on .cm-knob{background:#F08C00}.cm-sw.on .cm-knob:after{left:12px}
 .cm-n{min-width:15px;height:15px;line-height:15px;border-radius:8px;background:#F08C00;color:#fff;font-size:10px;text-align:center;padding:0 4px}
+.has-cm.cm-note-a{--cmc:#2563EB;--cmt:rgba(37,99,235,.07)}
+.cm.nt{border-color:#2563EB;background:rgba(37,99,235,.07)}.cm.nt .cm-who{color:#2563EB}.cm-min.nt{color:#2563EB}
+.dayhead{position:relative}.ddw{position:static}.ddw>.cm-sw{left:auto;right:0}
+.dayhead .cm-sw{border:0!important}

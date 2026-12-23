@@ -3765,11 +3765,11 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
       for (const c of cmList(at)) {
         const head = c.state === 'ok' ? 'Vyriešené' : c.state === 'no' ? 'Nedá sa vyriešiť' : 'Komentár';
         if (!cmOpen.has(c.id)) {      // zbalený = iba šípka a farebná čiara (farba podľa stavu)
-          box.append(h('button', { class: 'cm-min' + (c.state ? ' ' + c.state : ''), 'data-cm': c.id, title: 'Rozbaliť – ' + [head, c.by].filter(Boolean).join(' · ') + (c.text ? ': ' + c.text : ''), onclick: () => { cmOpen.add(c.id); draw(); } }, ico('chevr'), h('span', { class: 'cm-line' })));
+          box.append(h('button', { class: 'cm-min' + (c.state ? ' ' + c.state : c.note ? ' nt' : ''), 'data-cm': c.id, title: 'Rozbaliť – ' + [head, c.by].filter(Boolean).join(' · ') + (c.text ? ': ' + c.text : ''), onclick: () => { cmOpen.add(c.id); draw(); } }, ico('chevr'), h('span', { class: 'cm-line' })));
           continue;
         }
         const set = (st) => { c.state = c.state === st ? '' : st; save(c); draw(st === 'no' && c.state ? '.cm-why' : ''); };
-        box.append(h('div', { class: 'cm' + (c.state ? ' ' + c.state : ''), 'data-cm': c.id },
+        box.append(h('div', { class: 'cm' + (c.state ? ' ' + c.state : c.note ? ' nt' : ''), 'data-cm': c.id },
           h('div', { class: 'cm-h' },
             h('button', { class: 'cm-b cm-fold', title: 'Zbaliť komentár', onclick: () => { cmOpen.delete(c.id); draw(); } }, ico('chevd')),
             h('span', { class: 'cm-who' }, [head, c.by, c.created ? new Date(c.created).toLocaleString('sk-SK', { dateStyle: 'short', timeStyle: 'short' }) : ''].filter(Boolean).join(' · ')),
@@ -3788,7 +3788,9 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
       setTimeout(() => {      // pole, ku ktorému patrí komentár, dostane oranžový akcent
         const tr = box.closest('tr.cmtr');
         const t = tr ? tr.previousElementSibling : !box.parentElement ? null : box.parentElement.classList.contains('blocks') ? box.previousElementSibling : box.classList.contains('cm-day') ? box.parentElement.querySelector('.dayhead') : box.closest('.dday');
-        if (t) t.classList.toggle('has-cm', cmList(at).length > 0);
+        if (!t) return;
+        const L = cmList(at), open = L.filter((c) => !c.state), st = open.length ? (open.every((c) => c.note) ? 'note' : '') : L.some((c) => c.state === 'no') ? 'no' : 'ok';      // farba podľa stavu: otvorený (s poznámkou modrý) > nedá sa > vyriešené
+        t.classList.toggle('has-cm', L.length > 0); t.classList.toggle('cm-no-a', L.length > 0 && st === 'no'); t.classList.toggle('cm-ok-a', L.length > 0 && st === 'ok'); t.classList.toggle('cm-note-a', L.length > 0 && st === 'note');
       }, 0);
       box.classList.toggle('open', !!box.querySelector('div.cm'));      // bez rozbaleného komentára nezaberá žiadne miesto
       icons(box);
