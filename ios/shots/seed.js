@@ -10,6 +10,8 @@ put('Penzión Vzor', { id: 's1', kind: 'scen', title: 'Penzión Vzor', work: tru
 put('Penzión Vzor – prezentácia', { id: 'p1', kind: 'pres', title: 'Penzión Vzor', link: { id: 's1', title: 'Penzión Vzor' } });
 put('Penzión Vzor – dispozícia', { id: 'x1', kind: 'dispo', title: 'Penzión Vzor', link: { id: 's1', title: 'Penzión Vzor' }, days });
 put('Reštaurácia Príklad', { id: 's2', kind: 'scen', title: 'Reštaurácia Príklad', days });
+put('Hotel Skúška', { id: 's3', kind: 'scen', title: 'Hotel Skúška', final: true, days });
+put('Bistro Nápad', { id: 's4', kind: 'scen', title: 'Bistro Nápad', concept: { blocks: [], text: 'Poznámky k podniku.' } });
 const P = [['a', 'Penzión Vzor', '#5B5BD6', 0], ['b', 'Reštaurácia Príklad', '#E0793F', 6], ['c', 'Hotel Skúška', '#12A9A0', 12]], e = [];
 for (const [id, , , s] of P) for (let i = 0; i < 4; i++) e.push([iso(s - 8 + i), id, i ? 'D' + i : 'D0']);
 const f = path.join(L, 'Kalendár'); fs.mkdirSync(f, { recursive: true });

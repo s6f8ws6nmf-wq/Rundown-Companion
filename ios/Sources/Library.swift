@@ -5,7 +5,7 @@ struct DocInfo: Identifiable, Hashable, Codable {
     let folder: DavItem
     let file: DavItem?
     var kind: String
-    var work: Bool
+    var work: Bool             // pripnuté hore (ako na Macu)
     var name = ""            // názov z dokumentu
     var docId = ""
     var link = ""            // id scenára, s ktorým je prepojený
@@ -13,9 +13,14 @@ struct DocInfo: Identifiable, Hashable, Codable {
     var scenes = 0
     var concept: Bool? = nil      // scenár má zatiaľ iba koncept (voliteľné – staršia uložená knižnica ho nemá)
     var final = false
+    var written: Bool? = nil   // má aspoň jeden rozpísaný deň (staršia uložená knižnica to nemá)
     var workAt = 0.0
     var ep = ""              // S03E05
     var id: String { folder.path }
+    /// stav scenára ako na Macu: FINAL / WORK / KONCEPT; ostatné dokumenty ho nemajú
+    var state: String? { kind != "scen" ? nil : final ? "FINAL" : written == true ? "WORK" : "KONCEPT" }
+    /// poradie: pripnuté, potom WORK, potom ostatné
+    var rank: Int { work ? 2 : state == "WORK" ? 1 : 0 }
     var title: String { name.isEmpty ? folder.name : name }
     var modified: Date? { file?.modified ?? folder.modified }
 }
@@ -143,10 +148,10 @@ final class LibStore: ObservableObject {
     nonisolated static func info(_ dav: Dav, _ f: DavItem, _ old: DocInfo?) async -> DocInfo? {
         guard let items = try? await dav.list(f.path) else { return old }
         guard let file = items.first(where: { !$0.isDir && $0.name.lowercased().hasSuffix(".rundown") }) else { return nil }
-        if let o = old, o.concept != nil, let of = o.file, of.path == file.path, !file.etag.isEmpty, of.etag == file.etag {
+        if let o = old, o.concept != nil, o.written != nil, let of = o.file, of.path == file.path, !file.etag.isEmpty, of.etag == file.etag {
             var same = DocInfo(folder: f, file: file, kind: o.kind, work: o.work)
             same.name = o.name; same.docId = o.docId; same.link = o.link; same.days = o.days; same.scenes = o.scenes; same.concept = o.concept
-            same.final = o.final; same.workAt = o.workAt; same.ep = o.ep
+            same.final = o.final; same.written = o.written; same.workAt = o.workAt; same.ep = o.ep
             return same
         }
         guard let d = try? await dav.get(file) else { return old ?? DocInfo(folder: f, file: file, kind: "scen", work: false) }
@@ -164,6 +169,7 @@ final class LibStore: ObservableObject {
         r.workAt = (o["workAt"] as? NSNumber)?.doubleValue ?? 0
         let days = (o["days"] as? [[String: Any]]) ?? []
         r.days = days.count
+        r.written = days.contains { ($0["unassigned"] as? Bool) != true && !(($0["blocks"] as? [Any]) ?? []).isEmpty }
         for d in days { r.scenes += ((d["blocks"] as? [[String: Any]]) ?? []).filter { ["scene", "tmz"].contains($0["type"] as? String ?? "") }.count }
         // iba koncept: zatiaľ žiadny blok a najviac jeden deň (rovnako ako na Macu)
         r.concept = o["concept"] != nil && r.kind == "scen" && days.count <= 1 && !days.contains { !(($0["blocks"] as? [Any]) ?? []).isEmpty }
@@ -231,13 +237,23 @@ final class LibStore: ObservableObject {
         } catch { say(error.localizedDescription) }
     }
 
-    func toggleWork(_ d: DocInfo) async {
+    func togglePin(_ d: DocInfo) async {
         let on = !d.work
-        _ = await patch(d) { o in
+        let ok = await patch(d) { o in
             o["work"] = on
             o["workAt"] = on ? Int64(Date().timeIntervalSince1970 * 1000) : 0
-            if on { o["final"] = false }
         }
+        if ok { say(on ? "Pripnuté hore." : "Odopnuté.") }
+    }
+
+    /// WORK ↔ FINAL (pri návrate na WORK si scenár pamätá, že ho nemá sám označiť ako FINAL)
+    func toggleFinal(_ d: DocInfo) async {
+        let on = !d.final
+        let ok = await patch(d) { o in
+            o["final"] = on
+            if on { o.removeValue(forKey: "finalOff") } else { o["finalOff"] = true }
+        }
+        if ok { say(on ? "Scenár je FINAL." : "Scenár je znova WORK.") }
     }
 }
 

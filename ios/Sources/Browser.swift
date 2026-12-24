@@ -87,7 +87,7 @@ enum Route: Hashable {
     case doc(DocInfo), cast(DavItem), edit(DocInfo)
 }
 
-/// Karta dokumentu – ikona a názov, počet dní a scén, WORK / FINAL, prepojenie.
+/// Karta dokumentu – ikona a názov, počet dní a scén, KONCEPT / WORK / FINAL, pripnutie hore, prepojenie.
 struct DocCard: View {
     @EnvironmentObject var lib: LibStore
     let doc: DocInfo
@@ -100,7 +100,7 @@ struct DocCard: View {
     private static let day: DateFormatter = { let f = DateFormatter(); f.locale = Locale(identifier: "sk_SK"); f.dateFormat = "d. M. yyyy"; return f }()
     private static let tag: DateFormatter = { let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyyMMdd_HHmm"; return f }()
     private var kc: Color { Kind.color(doc.kind) }
-    private var concept: Bool { doc.concept == true }
+    private var concept: Bool { doc.state == "KONCEPT" && doc.scenes == 0 }
     private var meta: String {
         var a: [String] = concept ? [] : ["\(doc.days) dní", "\(doc.scenes) scén"]
         if let m = doc.modified { a.append(DocCard.day.string(from: m)) }
@@ -123,13 +123,14 @@ struct DocCard: View {
                 Text(meta).font(.caption).foregroundColor(.rdMut).lineLimit(1).minimumScaleFactor(0.8)
                 if doc.work { Text(workTag).font(.caption2.weight(.bold)).foregroundColor(kc).lineLimit(1).minimumScaleFactor(0.7) }
                 Spacer(minLength: 0)
-                if concept { chip("KONCEPT", Color(red: 0.82, green: 0.6, blue: 0), filled: false) }
+                stateChip
                 if let l = logs.first {
                     Menu { ForEach(logs) { x in Button(x.title) { open(.doc(x)) } } } label: { chip("LOG", Kind.color("log"), filled: false) } primaryAction: { open(.doc(l)) }
                 }
             }
             HStack(spacing: 8) {
-                Button { Task { await lib.toggleWork(doc) } } label: { chip(doc.final ? "FINAL" : "WORK", doc.work ? kc : .rdMut, filled: doc.work) }
+                Button { Task { await lib.togglePin(doc) } } label: { icon(doc.work ? "pin.fill" : "pin", doc.work ? kc : .rdMut) }
+                    .accessibilityLabel(doc.work ? "Odopnúť" : "Pripnúť hore")
                 Button { link(doc) } label: { icon("link", doc.link.isEmpty ? .rdMut : kc) }
                 if doc.kind == "scen" { Button { open(.edit(doc)) } label: { icon("square.and.pencil", .rdMut) } }
                 Spacer(minLength: 0)
@@ -148,6 +149,18 @@ struct DocCard: View {
         .accessibilityElement(children: .contain)
         .draggable(doc.id)
         .removeDialog(doc, $removing, lib)
+    }
+
+    /// KONCEPT sa neprepína, WORK ↔ FINAL ťuknutím
+    @ViewBuilder private var stateChip: some View {
+        if let st = doc.state {
+            if st == "KONCEPT" { chip(st, Color(red: 0.82, green: 0.6, blue: 0), filled: false) }
+            else {
+                let c = st == "FINAL" ? Color(red: 0.12, green: 0.54, blue: 0.30) : Color(red: 0.23, green: 0.42, blue: 0.84)
+                Button { Task { await lib.toggleFinal(doc) } } label: { chip(st, c, filled: false) }
+                    .buttonStyle(.plain).accessibilityHint(st == "FINAL" ? "Vrátiť na WORK" : "Označiť ako FINAL")
+            }
+        }
     }
 
     private func chip(_ t: String, _ c: Color, filled: Bool) -> some View {
@@ -171,7 +184,7 @@ struct DocRow: Identifiable {
     var logs: [DocInfo] = []
     var id: String { (scen ?? pres.first ?? dispo.first ?? logs.first)?.id ?? "" }
     var all: [DocInfo] { pres + [scen].compactMap { $0 } + dispo }
-    var work: Bool { (all + logs).contains { $0.work } }
+    var rank: Int { (all + logs).map { $0.rank }.max() ?? 0 }
     var date: Date { (all + logs).compactMap { $0.modified }.max() ?? .distantPast }
 
     static func build(_ docs: [DocInfo]) -> [DocRow] {
@@ -186,7 +199,7 @@ struct DocRow: Identifiable {
             if d.kind == "dispo" { rows.append(DocRow(dispo: [d])) }
             if d.kind == "log" { rows.append(DocRow(scen: d)) }
         }
-        return rows.sorted { $0.work != $1.work ? $0.work : $0.date > $1.date }
+        return rows.sorted { $0.rank != $1.rank ? $0.rank > $1.rank : $0.date > $1.date }
     }
 }
 
@@ -343,7 +356,7 @@ struct BrowserTab: View {
             ForEach(rows) { r in RowView(row: r, wide: wide, open: { path.append($0) }, link: { linkDoc = $0 }) }
             if lib.docs.contains(where: { !$0.link.isEmpty }) { unlink }
         } else {
-            let list = lib.docs(view).filter { hit($0) }.sorted { $0.work != $1.work ? $0.work : ($0.modified ?? .distantPast) > ($1.modified ?? .distantPast) }
+            let list = lib.docs(view).filter { hit($0) }.sorted { $0.rank != $1.rank ? $0.rank > $1.rank : ($0.modified ?? .distantPast) > ($1.modified ?? .distantPast) }
             if list.isEmpty && !(view == "pres" && !castOnly.isEmpty) { Empty(text: query.isEmpty ? "V tejto knižnici nič nie je." : "Nič sa nenašlo.") }
             ForEach(list) { d in DocCard(doc: d, open: { path.append($0) }, link: { linkDoc = $0 }) }
         }
