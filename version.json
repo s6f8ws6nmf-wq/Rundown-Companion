@@ -1,6 +1,6 @@
 {
-  "version": "1.7.12",
-  "notes": "Klávesové skratky v knižnici aj v scenári, Znova (⇧⌘Z) a prehľad skratiek (F1).",
+  "version": "1.7.13",
+  "notes": "• PDF už nemá limit veľkosti – fotky ostávajú čitateľné aj po priblížení",
   "ios": {
     "version": "1.8.8",
     "build": 263,

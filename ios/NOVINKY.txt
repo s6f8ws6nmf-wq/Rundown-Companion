@@ -1,3 +1,8 @@
+Verzia 1.8.9 (build 264)
+• Štítky KONCEPT / WORK / FINAL (ťuknutím prepnete WORK a FINAL) a pripnutie scenára hore
+• Poradie: pripnuté, potom WORK, potom ostatné
+• Export › Scenár lite (PDF) priamo z otvoreného scenára
+
 Verzia 1.8.8 (build 263)
 • Dotáčanie: malé okno má text „DOTOČIŤ!“
 • Scéna presunutá do iného dňa sa po zlúčení so staršou kópiou neobjaví dvakrát
