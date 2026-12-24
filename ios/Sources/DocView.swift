@@ -14,6 +14,7 @@ struct DocView: View {
     @AppStorage("docDesign.dispo") private var dispo = "modern"
     @StateObject private var store = EditStore()
     @State private var drawn = false
+    @State private var lite = false
     @State private var err = ""
 
     var body: some View {
@@ -39,6 +40,17 @@ struct DocView: View {
                 if edit { NavigationLink { DocEditorScreen(dav: dav, path: path, title: title) } label: { Image(systemName: "square.and.pencil") }.accessibilityLabel("Celý editor") }
             }
             ToolbarItem(placement: .navigationBarTrailing) { if let t = tools { t } }
+            ToolbarItem(placement: .navigationBarTrailing) {
+                if edit && kind == "scen" && !path.isEmpty {
+                    Menu { Button { lite = true } label: { Label("Scenár lite (PDF)", systemImage: "list.bullet.rectangle") } }
+                    label: { Image(systemName: "square.and.arrow.up") }.accessibilityLabel("Export")
+                }
+            }
+        }
+        .sheet(isPresented: $lite) {
+            NavigationView {
+                DocEditorScreen(dav: dav, path: path, title: "Scenár lite", tools: AnyView(Button("Hotovo") { lite = false }), action: "lite")
+            }.navigationViewStyle(.stack)
         }
         .task(id: path) { await store.load(dav, path) }
     }

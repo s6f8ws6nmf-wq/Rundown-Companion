@@ -391,7 +391,7 @@ ipcMain.handle('rd:toNumbers', async (e, { name, base64, to }) => {
   return out;
 });
 // A4 PDF from print HTML (header text red on top, footer text + STRANA x z y at the bottom)
-// PDFs stay under the limit (15 MB; casting presentation: no limit): when bigger, the photos are re-sampled smaller and the PDF is made again
+// PDF sa nezmenšuje podľa veľkosti súboru: fotky musia ostať čitateľné.
 // PDF s priebehom: editor pošle fotky po jednej ako súbory (`rd:pdfImg`, v HTML sú iba mená img-N) – jeden dlhý text so všetkými fotkami narazil na limit 512 MB.
 // Priebeh ide udalosťou `pdfProg` {job, t, p}; `rd:pdfCancel` zavrie tlačové okno.
 const pdfJobs = new Map();
@@ -408,18 +408,15 @@ ipcMain.handle('rd:pdfImg', (e, { job, name, data }) => {
   fs.writeFileSync(path.join(j.dir, name), typeof data === 'string' ? Buffer.from(data, 'base64') : Buffer.from(data)); return true;
 });
 ipcMain.handle('rd:pdfCancel', (e, { job }) => { const j = pdfJobs.get(job); if (!j) return false; j.stop = true; if (j.pw && !j.pw.isDestroyed()) j.pw.destroy(); if (!j.busy) jobEnd(job); return true; });
-async function makePdf(html, watermark, footer, maxMB, slides, plan, job) {
+async function makePdf(html, watermark, footer, slides, plan, job) {
   const j = job ? pdfJobs.get(job) : null; if (job && !j) throw new Error('Zrušené.');
-  if (j) {      // fotky už zmenšil editor → stačí jedno skladanie
-    j.busy = true; j.lim = maxMB === 0 || slides || plan ? 0 : (maxMB || 15) * 1048576;
-    try { return await makePdfOnce(html, watermark, footer, null, slides, plan, j); } catch (e) { throw j.stop ? new Error('Zrušené.') : e; } finally { jobEnd(job); }
+  if (j) {      // fotky už pripravil editor → jedno skladanie
+    j.busy = true;
+    try { return await makePdfOnce(html, watermark, footer, slides, plan, j); } catch (e) { throw j.stop ? new Error('Zrušené.') : e; } finally { jobEnd(job); }
   }
-  const lim = maxMB === 0 ? Infinity : (maxMB || 15) * 1048576;   // maxMB 0 = bez limitu (prezentácia)
-  let pdf = await makePdfOnce(html, watermark, footer, null, slides, plan);
-  for (const q of [[1600, 0.74], [1200, 0.66], [900, 0.58], [650, 0.5], [480, 0.45]]) { if (pdf.length <= lim) break; pdf = await makePdfOnce(html, watermark, footer, q, slides, plan); }
-  return pdf;
+  return makePdfOnce(html, watermark, footer, slides, plan);
 }
-async function makePdfOnce(html, watermark, footer, shrink, slides, plan, job) {
+async function makePdfOnce(html, watermark, footer, slides, plan, job) {
   const tmp = path.join(job ? job.dir : os.tmpdir(), 'rdc-print-' + Date.now() + '-' + Math.random().toString(36).slice(2) + '.html');
   fs.writeFileSync(tmp, html);
   const pw = new BrowserWindow({ show: false, webPreferences: { offscreen: false } });
@@ -432,11 +429,6 @@ async function makePdfOnce(html, watermark, footer, shrink, slides, plan, job) {
   const work = async () => {
     say('Pripravujem strany…', 0.05); await pw.loadFile(tmp);
     await new Promise((r) => setTimeout(r, 400));
-    if (shrink) await pw.webContents.executeJavaScript(`(async () => { const [max, q] = ${JSON.stringify(shrink)};
-      for (const im of [...document.images]) { try { if (!im.complete) await new Promise((r) => { im.onload = im.onerror = r; });
-        const s = Math.min(1, max / Math.max(im.naturalWidth, im.naturalHeight)); if (!im.naturalWidth) continue;
-        const c = document.createElement('canvas'); c.width = Math.round(im.naturalWidth * s); c.height = Math.round(im.naturalHeight * s);
-        c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); im.src = c.toDataURL('image/jpeg', q); await new Promise((r) => { if (im.complete) r(); else im.onload = r; }); } catch (_) {} } })()`);
     const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;');
     // presentation slides 16:9 (casting): page size from CSS, no header/footer
     if (plan) return await pw.webContents.printToPDF({ printBackground: true, preferCSSPageSize: true, landscape: true, margins: { top: 0, bottom: 0, left: 0, right: 0 } });      // harmonogram: strana z CSS (@page A4 na šírku)
@@ -474,9 +466,9 @@ async function makePdfOnce(html, watermark, footer, shrink, slides, plan, job) {
       } catch (e) { log.warn('pdf', 'zmenšenie dní zlyhalo: ' + e.message); if (z) z = z.map(() => 1); }
       if (z) layout = () => zoom(z);
     }
-    // fotka orezaná cez CSS (object-fit: cover, priblíženie) by v PDF bola bez kompresie → oreže sa vopred ako súbor (najviac ~300 dpi) a vloží sa ako JPEG
+    // fotka orezaná cez CSS (object-fit: cover, priblíženie) by v PDF bola bez kompresie → oreže sa vopred ako súbor (najviac 1600 px na šírku) a vloží sa ako JPEG
     const crop = async () => {
-      if (!job || !job.lim) return;
+      if (!job) return;
       const L = await js(`[...document.images].map((im, i) => { const c = getComputedStyle(im), m = /(img-\\d+\\.jpg)$/.exec(im.src); if (!m || c.objectFit !== 'cover' || !im.naturalWidth) return null;
         const p = c.objectPosition.split(' ').map(parseFloat), t = c.transform === 'none' ? 1 : new DOMMatrix(c.transform).a; return { i, f: m[1], w: im.clientWidth, h: im.clientHeight, x: p[0] / 100, y: p[1] / 100, z: t, W: im.naturalWidth, H: im.naturalHeight }; }).filter((x) => x && x.w && x.h && /%/.test(getComputedStyle(document.images[x.i]).objectPosition))`);
       const done = new Map(), src = new Map(), set = [];
@@ -487,8 +479,8 @@ async function makePdfOnce(html, watermark, footer, shrink, slides, plan, job) {
           const im = src.get(o.f), S = im.getSize(), a = o.w / o.h; if (im.isEmpty() || S.width !== o.W) continue;      // otočená fotka (EXIF) ostane, ako je
           let w = Math.min(S.width, S.height * a), h = w / a; w /= o.z; h /= o.z;
           const R = { x: Math.round((S.width - w) * o.x), y: Math.round((S.height - h) * o.y), width: Math.max(1, Math.floor(w)), height: Math.max(1, Math.floor(h)) };
-          let c = im.crop(R); const mx = Math.round(o.w * 3.2); if (R.width > mx) c = c.resize({ width: mx, height: Math.max(1, Math.round(mx / a)), quality: 'best' });
-          const n = `img-c${done.size}.jpg`; fs.writeFileSync(path.join(job.dir, n), c.toJPEG(80)); done.set(k, n);
+          let c = im.crop(R); const mx = 1600;      // rozlíšenie ostáva, aby sa po priblížení dal prečítať aj text na fotke if (R.width > mx) c = c.resize({ width: mx, height: Math.max(1, Math.round(mx / a)), quality: 'best' });
+          const n = `img-c${done.size}.jpg`; fs.writeFileSync(path.join(job.dir, n), c.toJPEG(90)); done.set(k, n);
         }
         set.push([o.i, done.get(k)]);
       } catch (e) { log.warn('pdf', 'fotka sa nedá orezať: ' + e.message); }
@@ -496,18 +488,6 @@ async function makePdfOnce(html, watermark, footer, shrink, slides, plan, job) {
     };
     await layout(); await crop(); await photos(true); say('Vkladám fotky do PDF…', 0.6);
     let pdf = await one();
-    // poistka: skutočná veľkosť PDF nad limitom → fotky (súbory) sa podľa nej zmenšia
-    for (let k = 0; job && job.lim && pdf.length > job.lim && k < 3; k++) {
-      say('PDF je veľké, zmenšujem fotky…', 0.7 + 0.07 * k);
-      const f = Math.min(0.85, Math.sqrt(job.lim / pdf.length) * 0.92); let n = 0;
-      for (const name of fs.readdirSync(job.dir).filter((x) => /^img-\d+\.jpg$/.test(x))) try {
-        const file = path.join(job.dir, name), im = nativeImage.createFromPath(file), { width, height } = im.getSize(), max = Math.max(width, height); if (max <= 300) continue;
-        const z = Math.max(f, 300 / max); fs.writeFileSync(file, im.resize({ width: Math.max(1, Math.round(width * z)), height: Math.max(1, Math.round(height * z)), quality: 'best' }).toJPEG(72)); n++;
-      } catch (e) { log.warn('pdf', 'fotka sa nedá zmenšiť: ' + e.message); }
-      if (!n) break;
-      const loaded = new Promise((r) => pw.webContents.once('did-finish-load', r)); pw.webContents.reloadIgnoringCache(); await loaded; await new Promise((r) => setTimeout(r, 300));
-      await layout(); await crop(); pdf = await one();
-    }
     say('Dopĺňam čísla strán a dni…', 0.93); pdf = await dayFooters(pdf); say('Hotovo', 1); return pdf;
   };
   try { return await Promise.race([work(), dead]); }
@@ -579,11 +559,11 @@ ipcMain.handle('rd:heicConvert', async (e, { base64, max }) => {
     return fs.readFileSync(out).toString('base64');
   } finally { try { fs.rmSync(dir, { recursive: true, force: true }); } catch (_) {} }
 });
-ipcMain.handle('rd:renderPdf', async (e, { html, watermark, footer, maxMB, slides, plan, job }) => Buffer.from(await makePdf(html, watermark, footer, maxMB, slides, plan, job)).toString('base64'));
+ipcMain.handle('rd:renderPdf', async (e, { html, watermark, footer, maxMB, slides, plan, job }) => Buffer.from(await makePdf(html, watermark, footer, slides, plan, job)).toString('base64'));
 ipcMain.handle('rd:exportPdf', async (e, { html, name, watermark, footer, maxMB, slides, plan, to, job }) => {
   const st = stOf(e);
   {
-    const pdf = await makePdf(html, watermark, footer, maxMB, slides, plan, job);
+    const pdf = await makePdf(html, watermark, footer, slides, plan, job);
     const r = await exportTarget(st, name, slides ? castingDirOf(st) : exportDirOf(st), to, { title: 'Uložiť PDF', filters: [{ name: 'PDF', extensions: ['pdf'] }] });
     if (r.canceled || !r.filePath) return false;
     fs.mkdirSync(path.dirname(r.filePath), { recursive: true });

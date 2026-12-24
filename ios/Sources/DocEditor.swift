@@ -9,13 +9,14 @@ struct DocEditorScreen: View {
     let path: String
     let title: String
     var tools: AnyView? = nil
+    var action: String? = nil       // „lite“ = po otvorení rovno Scenár lite
     @State private var err = ""
 
     var body: some View {
         Group {
             if path.isEmpty { Text("Dokument nemá súbor .rundown.").foregroundColor(.secondary).padding() }
             else if !err.isEmpty { Text(err).foregroundColor(.red).multilineTextAlignment(.center).padding() }
-            else { EditorWeb(dav: dav, path: path, failed: { err = $0 }).ignoresSafeArea(.container, edges: .bottom) }
+            else { EditorWeb(dav: dav, path: path, action: action, failed: { err = $0 }).ignoresSafeArea(.container, edges: .bottom) }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .navigationTitle(title)
@@ -28,9 +29,10 @@ struct DocEditorScreen: View {
 struct EditorWeb: UIViewRepresentable {
     let dav: Dav
     let path: String
+    var action: String? = nil
     let failed: (String) -> Void
 
-    func makeCoordinator() -> Bridge { Bridge(dav: dav, path: path) }
+    func makeCoordinator() -> Bridge { let b = Bridge(dav: dav, path: path); b.action = action; return b }
 
     func makeUIView(context: Context) -> WKWebView {
         let c = context.coordinator
@@ -68,6 +70,7 @@ extension EditorWeb {
     final class Bridge: NSObject, WKNavigationDelegate, WKUIDelegate {
         let dav: Dav
         let path: String
+        var action: String?
         var web: WKWebView?
         private var away: NSObjectProtocol?
         private var makers: [PDFMaker] = []
@@ -128,6 +131,7 @@ extension EditorWeb {
                 catch { guard let c = dav.cached(path) else { throw error }; data = c }
                 var out = ["text": try text(data), "name": (path as NSString).lastPathComponent, "path": path]
                 if let d = UserDefaults.standard.string(forKey: draftKey) { out["draft"] = d }
+                if let a = action { out["action"] = a; action = nil }
                 return out
             case "read":
                 return try text(try await dav.get(path))

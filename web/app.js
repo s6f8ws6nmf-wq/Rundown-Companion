@@ -9402,9 +9402,9 @@ Vráť CELÝ návrh znova v rovnakom formáte – aj scény z predošlého návr
   const expNames = (m) => EXP_MOD.find((x) => x[0] === m)[3].filter((f) => expOn(m).includes(f[0])).map((f) => f[1].replace(/ \(.*/, '')).join(' + ');
   let expRun = null;      // beží hromadný export → [uložené súbory]
   const expSave = async (fn, m, f, a) => { const dir = expCfg().dir[m + '.' + f] || '', r = await Host[fn](Object.assign({}, a, { to: { dir, auto: !!expRun } })); if (expRun && r) expRun.push({ r, lost: dir && typeof r === 'string' && !r.startsWith(dir) }); return r; };
-  // ---- PDF s priebehom. Fotky idú do main procesu po jednej ako súbory (v HTML sú iba mená img-N) a vopred zmenšené, aby PDF malo do 15 MB –
-  // predtým sa celé PDF skladalo znova a znova, kým nebolo dosť malé, a pri veľa fotkách text HTML prekročil limit 512 MB.
-  const PDF_Q = [[1600, 0.74], [1200, 0.66], [900, 0.58], [650, 0.5], [480, 0.45]];
+  // ---- PDF s priebehom. Fotky idú do main procesu po jednej ako súbory (v HTML sú iba mená img-N).
+  // Veľkosť PDF sa neobmedzuje (menšie limity robili z fotiek nečitateľné škvrny): zmenší sa iba to, čo je väčšie než treba na tlač.
+  const PDF_Q = [2000, 0.85];
   async function pdfShrink(src, [max, q]) {
     const im = new Image(); im.src = src; await im.decode();
     const k = Math.min(1, max / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.naturalWidth * k)); c.height = Math.max(1, Math.round(im.naturalHeight * k));
@@ -9417,7 +9417,7 @@ Vráť CELÝ návrh znova v rovnakom formáte – aj scény z predošlého návr
     const job = await Host.pdfJob(), stop = () => { if (ui.stop()) throw new Error('Zrušené.'); };
     ui.job = job; pdfUi.set(job, ui);
     try {
-      const imgs = new Map(), keep = new Set([src.logo]), ppl = new Set(maxMB === 0 ? [] : (src.people || []).map((q) => q.photo));      // portréty sú v PDF malé (≈ 2 cm) → stačí 480 px
+      const imgs = new Map(), keep = new Set([src.logo]);
       const copy = (o) => {      // kópia dokumentu, kde je namiesto fotky meno súboru
         if (typeof o === 'string') { const t = o.length > 4000 && /^data:image\/(jpeg|jpg|png|webp|gif);base64,/.exec(o); if (!t) return o; let n = imgs.get(o); if (!n) imgs.set(o, n = `img-${imgs.size}.${t[1] === 'jpeg' ? 'jpg' : t[1]}`); return n; }
         if (Array.isArray(o)) return o.map(copy);
@@ -9425,18 +9425,10 @@ Vráť CELÝ návrh znova v rovnakom formáte – aj scény z predošlého návr
         return o;
       };
       const html = make(copy(src)), list = [...imgs].filter(([, n]) => html.includes(n)), size = (t) => t.length * 0.75;
-      const lim = maxMB === 0 ? Infinity : (maxMB || 15) * 1048576 * 0.86, big = list.filter(([t]) => !keep.has(t));
-      let Q = null;
-      if (big.reduce((a, [t]) => a + size(t), 0) > lim) {      // kvalita sa odhadne z 8 fotiek, potom sa zmenšia všetky raz
-        ui.set('Zmenšujem fotky…', null);
-        const smp = big.filter((_, i) => i % Math.ceil(big.length / 8) === 0);
-        for (Q of PDF_Q) { let sum = 0; for (const [t] of smp) { stop(); try { sum += Math.min(size(t), (await pdfShrink(t, ppl.has(t) ? [Math.min(480, Q[0]), 0.74] : Q)).size); } catch (_) { sum += size(t); } } if (sum / smp.length * big.length <= lim) break; }
-      }
       for (const [i, [t, name]] of list.entries()) {
         stop(); ui.set(`Fotky ${i + 1} z ${list.length}…`, 0.4 * i / list.length);
         let data = t.slice(t.indexOf(',') + 1);
-        const q = ppl.has(t) ? [Math.min(480, Q ? Q[0] : 480), 0.74] : Q;
-        if (q && !keep.has(t)) try { const b = await pdfShrink(t, q); if (b && b.size < size(t)) data = new Uint8Array(await b.arrayBuffer()); } catch (_) {}      // poškodená fotka ide pôvodná
+        if (maxMB !== 0 && !keep.has(t)) try { const b = await pdfShrink(t, PDF_Q); if (b && b.size < size(t)) data = new Uint8Array(await b.arrayBuffer()); } catch (_) {}      // poškodená fotka ide pôvodná; maxMB 0 = fotky bez zmeny
         await Host.pdfImg({ job, name, data });
       }
       stop(); ui.base = list.length ? 0.4 : 0;
@@ -10737,7 +10729,8 @@ Vráť CELÝ návrh znova v rovnakom formáte – aj scény z predošlého návr
     let data = null;
     try { data = await Host.load(); } catch (e) { toast('Načítanie zlyhalo: ' + e.message); }
     start(data);
-    setTimeout(() => nameSplash().then(() => (Host.storageSet ? firstRunWizard() : welcomeSplash())), 1200);
+    setTimeout(() => nameSplash().then(() => { if (data && data.action === 'lite') return openLite();      // iPhone: Export › Scenár lite
+      return Host.storageSet ? firstRunWizard() : welcomeSplash(); }), 1200);
     if ($('sbWho')) $('sbWho').addEventListener('click', () => { if (AUTHOR) { presenceBeat(true).then(openWho); } });
     if (Host.sharedWrite) { setTimeout(() => presenceBeat(true), 3000); setInterval(() => presenceBeat(false), 30000); }
     if (Host.libTree) { setTimeout(() => notifRun().catch(() => {}), 9000); setInterval(() => notifRun().catch(() => {}), 3 * 3600 * 1000); }
