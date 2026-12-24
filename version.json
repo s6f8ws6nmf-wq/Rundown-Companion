@@ -2,9 +2,9 @@
   "version": "1.7.12",
   "notes": "Klávesové skratky v knižnici aj v scenári, Znova (⇧⌘Z) a prehľad skratiek (F1).",
   "ios": {
-    "version": "1.8.7",
-    "build": 262,
+    "version": "1.8.8",
+    "build": 263,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "• WhatsApp: konverzáciu vyberiete zo zoznamu (rozbaľovacia ponuka, hľadanie), názov už netreba prepisovať\n• Fotky z WhatsAppu: po načítaní vás appka posunie priamo na ne, nestratia sa ani pri výpadku cloudu a nestiahnuté sa nabudúce skúsia znova\n• GFX – vložený blok s grafikou v texte scény (v editore cez ceruzku)\n• Koncept: priečinok v cloude, kam sa všetko nahráva; scenár iba s konceptom sa otvorí rovno v Koncepte"
+    "notes": "• Dotáčanie: malé okno má text „DOTOČIŤ!“\n• Scéna presunutá do iného dňa sa po zlúčení so staršou kópiou neobjaví dvakrát\n• WhatsApp: otvorenie skupiny podľa názvu je spoľahlivejšie\n• Úpravy z Macu v editore dokumentov"
   }
 }
