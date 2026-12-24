@@ -1,6 +1,13 @@
 import SwiftUI
 import WebKit
 
+/// Export scenára z ponuky: robí ho editor (web/app.js) podľa `action`, rovnako ako na Macu.
+enum ExportAct: String, Identifiable {
+    case pdf, docx, lite
+    var id: String { rawValue }
+    var title: String { self == .pdf ? "Export PDF" : self == .docx ? "Export Word" : "Scenár lite" }
+}
+
 /// Dokument sa číta PRIAMO zo súboru .rundown (nie z exportovaných PDF) a kreslí sa rovnakým kódom ako PDF na Macu (Resources/doc.html).
 /// Najprv sa ukáže verzia uložená v telefóne, na pozadí sa stiahne nová.
 struct DocView: View {
@@ -14,7 +21,7 @@ struct DocView: View {
     @AppStorage("docDesign.dispo") private var dispo = "modern"
     @StateObject private var store = EditStore()
     @State private var drawn = false
-    @State private var lite = false
+    @State private var export: ExportAct?
     @State private var err = ""
 
     var body: some View {
@@ -42,14 +49,18 @@ struct DocView: View {
             ToolbarItem(placement: .navigationBarTrailing) { if let t = tools { t } }
             ToolbarItem(placement: .navigationBarTrailing) {
                 if edit && kind == "scen" && !path.isEmpty {
-                    Menu { Button { lite = true } label: { Label("Scenár lite (PDF)", systemImage: "list.bullet.rectangle") } }
+                    Menu {
+                        Button { export = .pdf } label: { Label("PDF", systemImage: "doc.richtext") }
+                        Button { export = .docx } label: { Label("Word (.docx) / Pages", systemImage: "doc.text") }
+                        Button { export = .lite } label: { Label("Scenár lite (PDF)", systemImage: "list.bullet.rectangle") }
+                    }
                     label: { Image(systemName: "square.and.arrow.up") }.accessibilityLabel("Export")
                 }
             }
         }
-        .sheet(isPresented: $lite) {
+        .sheet(item: $export) { act in
             NavigationView {
-                DocEditorScreen(dav: dav, path: path, title: "Scenár lite", tools: AnyView(Button("Hotovo") { lite = false }), action: "lite")
+                DocEditorScreen(dav: dav, path: path, title: act.title, tools: AnyView(Button("Hotovo") { export = nil }), action: act.rawValue)
             }.navigationViewStyle(.stack)
         }
         .task(id: path) { await store.load(dav, path) }

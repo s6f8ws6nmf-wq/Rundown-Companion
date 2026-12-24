@@ -10729,7 +10729,10 @@ Vráť CELÝ návrh znova v rovnakom formáte – aj scény z predošlého návr
     let data = null;
     try { data = await Host.load(); } catch (e) { toast('Načítanie zlyhalo: ' + e.message); }
     start(data);
-    setTimeout(() => nameSplash().then(() => { if (data && data.action === 'lite') return openLite();      // iPhone: Export › Scenár lite
+    setTimeout(() => nameSplash().then(() => { const act = data && data.action;      // iPhone: ponuka Export v zobrazení scenára
+      if (act === 'pdf') return exportPdf({ logs: hasLogs() });
+      if (act === 'docx') return exportDocx({ logs: hasLogs() });
+      if (act === 'lite') return openLite();
       return Host.storageSet ? firstRunWizard() : welcomeSplash(); }), 1200);
     if ($('sbWho')) $('sbWho').addEventListener('click', () => { if (AUTHOR) { presenceBeat(true).then(openWho); } });
     if (Host.sharedWrite) { setTimeout(() => presenceBeat(true), 3000); setInterval(() => presenceBeat(false), 30000); }
