@@ -1129,7 +1129,7 @@
   }
   // fotka do bloku: náhľad v scenári + originál do cloudu (každá pod vlastným menom)
   async function blockPhoto(file, hint) {
-    const { data, w, hgt } = await shrink(file, 1400);
+    const { data, w, hgt } = await shrink(file, 2200);      // náhľad v dobrej kvalite (originál ide do cloudu)
     const m = { id: RD.rid('m'), kind: 'photo', url: '', title: '', thumb: data, w, h: hgt };
     let cloud = true;
     if (ncUserMode() || doc.nextcloud.url) { try { m.url = await ncUpload(file, hint + '_' + m.id); } catch (_) { cloud = false; } }
@@ -3709,7 +3709,9 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     icons(body);
   }
   // ---------- Scenár lite: z textu scény súhrn + dôležité body (tučné a červené). Názov, čas, pravý stĺpec, odkazy, fotky, poznámky, hlavička aj postavy ostávajú. ----------
-  const liteScenes = (p) => p.days.flatMap((d) => d.blocks.filter((b) => b.type === 'scene' || b.type === 'tmz' || ((b.type === 'band' || b.type === 'note') && (b.type === 'note' || RD.sceneLike(b)))).map((b) => ({ d, b })));
+  // blok s recenziami (vložený z prezentácie: názov RECENZIE…, hviezdičky v texte) sa v lite nikdy neskracuje – ostane presne tak, ako je
+  const liteIsReviews = (b) => /recenz|review/i.test(b.title || '') || /[★☆]{5}/.test(RD.htmlToText(b.text || '')) || /recenzií na Google/i.test(RD.htmlToText(b.text || ''));
+  const liteScenes = (p) => p.days.flatMap((d) => d.blocks.filter((b) => !liteIsReviews(b) && (b.type === 'scene' || b.type === 'tmz' || ((b.type === 'band' || b.type === 'note') && (b.type === 'note' || RD.sceneLike(b))))).map((b) => ({ d, b })));
   // text scény → vety s označením (b = tučné, r = červené, a = odkaz)
   function liteParse(html) {
     const tpl = document.createElement('template'); tpl.innerHTML = String(html || '');
@@ -3755,6 +3757,46 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
   }
   const gfxOf = (html) => (String(html || '').match(/<div class="gfx">[\s\S]*?<\/div>/g) || []).join('');
   const noGfx = (html) => String(html || '').replace(/<div class="gfx">[\s\S]*?<\/div>/g, '');
+  // Spätná oprava fotiek: náhľady zo starších importov sú malé a silno komprimované (1400 px, q 0,86); z originálu v Nextcloude sa znova vytvoria (2400 px, q 0,92)
+  function photoRefs() {
+    const out = [], add = (m) => { if (m && m.kind === 'photo' && m.url) out.push(m); };
+    for (const d of doc.days) for (const b of d.blocks) (b.media || []).forEach(add);
+    try { const P = doc.pres; if (P && Array.isArray(P.slides)) for (const s of P.slides) (s.photos || []).forEach(add); } catch (_) {}
+    return out;
+  }
+  const photoSrc = (m) => {
+    try {
+      if (ncUserMode()) { const f = /\/f\/(\d+)/.exec(m.url); return f && m.url.startsWith(ncServer()) ? { url: `${ncServer()}/index.php/core/preview?fileId=${f[1]}&x=2400&y=2400&a=1`, hdr: { Authorization: ncAuth() } } : null; }
+      const u = new URL(m.url), t = /\/s\/([^/]+)\/download/.exec(u.pathname), { base, token } = ncParts();
+      if (!t || t[1] !== token) return null;
+      const dir = (u.searchParams.get('path') || '/').replace(/\/$/, ''), file = dir + '/' + (u.searchParams.get('files') || '');
+      return { url: `${base}/index.php/apps/files_sharing/publicpreview/${token}?file=${encodeURIComponent(file)}&x=2400&y=2400&a=1`, hdr: doc.nextcloud.password ? { Authorization: ncAuth() } : {} };
+    } catch (_) { return null; }
+  };
+  async function photosFix(onProg) {
+    const list = photoRefs().filter((m) => Math.max(m.w || 0, m.h || 0) < 2000);
+    let ok = 0, fail = 0;
+    for (let i = 0; i < list.length; i++) {
+      const m = list[i]; if (onProg) onProg(i, list.length);
+      const s = photoSrc(m); if (!s) { fail++; continue; }
+      try {
+        const r = await Host.http({ url: s.url, headers: s.hdr });
+        if (r.status !== 200 || !/^image\//.test(r.type || '')) { fail++; continue; }
+        const n = await shrink(b64ToBlob(r.base64, r.type.split(';')[0]), 2400, 0.92);
+        if (Math.max(n.w, n.hgt) <= Math.max(m.w || 0, m.h || 0)) { m.w = n.w; m.h = n.hgt; continue; }      // originál nie je väčší – nič sa nezhoršuje
+        m.thumb = n.data; m.w = n.w; m.h = n.hgt; ok++;
+      } catch (_) { fail++; }
+    }
+    if (ok) commit(doc);
+    return { total: list.length, ok, fail };
+  }
+  const photoCard = () => h('div', { class: 'card' }, h('h3', {}, 'Kvalita fotiek'),
+    h('p', { class: 'note-s' }, 'Nové fotky sa importujú v lepšej kvalite (až 2200 px). Staršie fotky v otvorenom scenári, ktoré boli príliš skomprimované, sa dajú znova načítať z originálu v Nextcloude (až 2400 px). Funguje pre fotky, ktoré majú originál v cloude; ostatné ostanú, ako sú.'),
+    h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: async (e) => {
+      if (!doc) { toast('Najprv otvorte scenár.'); return; }
+      const b = e.currentTarget; b.disabled = true; const pr = progress('Opravujem fotky…'); b.parentNode.append(pr.el);
+      try { const r = await photosFix((k, n) => pr.set(`Opravujem fotky… ${k + 1}/${n}`, (k + 0.5) / n)); pr.el.remove(); toast(r.total ? `Fotky: opravených ${r.ok} z ${r.total}${r.fail ? ', bez originálu v cloude: ' + r.fail : ''}.` : 'Žiadne fotky na opravu.'); if (r.ok) renderMain(); }
+      catch (err) { pr.el.remove(); toast('Oprava fotiek zlyhala: ' + err.message); } b.disabled = false; } }, 'Opraviť fotky v otvorenom scenári')));
   const liteShort = (b) => RD.htmlToText(b.text || '').trim().length <= 240;      // krátky text sa neskracuje
   // bez AI: vyberú sa celé vety (nikdy sa nerežú) – úvod scény, vety s tučným/červeným textom a najvýznamnejšie zo zvyšku
   function liteQuick(b) {
@@ -3806,7 +3848,7 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
     const seg = h('div', { class: 'seg' });
     const drawSeg = () => { seg.innerHTML = ''; for (const [k, n] of [['ai', 'Zhrnúť cez AI'], ['quick', 'Rýchlo bez AI']]) seg.append(h('button', { type: 'button', class: how === k ? 'on' : '', disabled: k === 'ai' && !canAi ? true : null, onclick: () => { how = k; drawSeg(); } }, n)); };
     drawSeg();
-    body.append(h('p', { class: 'note-s' }, 'Text každej scény sa nahradí súhrnom s dôležitými bodmi (tučné a červené veci ostanú). Názov, čas, pravý stĺpec, poznámky, odkazy, fotky, hlavička a postavy sa nemenia. PDF má na každej strane označenie LITE a tlmené farby; pôvodný scenár sa nemení.'),
+    body.append(h('p', { class: 'note-s' }, 'Text každej scény sa nahradí súhrnom s dôležitými bodmi (tučné a červené veci ostanú). Názov, čas, pravý stĺpec, poznámky, odkazy, fotky (v pôvodnej kvalite), recenzie, hlavička a postavy sa nemenia. PDF má na každej strane označenie LITE a tlmené farby; pôvodný scenár sa nemení.'),
       h('p', { class: 'note-s' }, `Scény na skrátenie: ${items.length}`), ...(canAi ? [h('p', { class: 'note-s' }, 'AI na súhrn: ' + ({ auto: 'automaticky', gemini: 'Google Gemini', groq: 'Groq', ai: (AI_PROV[A.provider] || {}).name || 'AI z nastavení' })[lm] + ' (Nastavenia › AI › Scenár lite)')] : [h('p', { class: 'note-s' }, 'Súhrn cez AI potrebuje kľúč v Nastaveniach › AI.')]),
       seg, h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: () => run() }, ico('list', 'Vytvoriť lite'))));
     icons(body);
@@ -4818,7 +4860,7 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
     heicQ = run.catch(() => {});
     return run;
   }
-  function shrink(file, max) {
+  function shrink(file, max, q) {
     const load = (f) => new Promise((resolve, reject) => {
       const url = URL.createObjectURL(f);
       const img = new Image();
@@ -4827,7 +4869,7 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
         const c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * s); c.height = Math.round(img.naturalHeight * s);
         { const g = c.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(img, 0, 0, c.width, c.height); }
         URL.revokeObjectURL(url);
-        resolve({ data: c.toDataURL('image/jpeg', 0.86), w: c.width, hgt: c.height });
+        resolve({ data: c.toDataURL('image/jpeg', q || 0.92), w: c.width, hgt: c.height });
       };
       img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('neznámy formát obrázka')); };
       img.src = url;
@@ -5229,10 +5271,10 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
       addPhotos.disabled = true; const out = [];
       for (let i = 0; i < list.length; i++) {
         const it = list[i]; status.textContent = `Pripravujem fotku ${i + 1} z ${list.length}…`;
-        let thumb = '';
-        try { const r = await ncReq(it.path, 'GET'); if (r.status === 200) thumb = (await shrink(b64ToBlob(r.base64, it.type || r.type), 1400)).data; } catch (_) {}
-        if (!thumb) thumb = await ncPreview(it, 1024).catch(() => '');      // e.g. HEIC – Nextcloud's preview
-        out.push({ id: RD.rid('m'), kind: 'photo', url: ncLink(it, true), title: it.name.replace(/\.[^.]+$/, ''), thumb });
+        let thumb = '', wh = [0, 0];
+        try { const r = await ncReq(it.path, 'GET'); if (r.status === 200) { const s = await shrink(b64ToBlob(r.base64, it.type || r.type), 2200); thumb = s.data; wh = [s.w, s.hgt]; } } catch (_) {}
+        if (!thumb) thumb = await ncPreview(it, 1600).catch(() => '');      // e.g. HEIC – Nextcloud's preview
+        out.push({ id: RD.rid('m'), kind: 'photo', url: ncLink(it, true), title: it.name.replace(/\.[^.]+$/, ''), thumb, w: wh[0], h: wh[1] });
       }
       status.textContent = ''; closeDialog(); opts.onPhotos(out);
       toast(`Pridané ${out.length} ${out.length === 1 ? 'fotka' : out.length < 5 ? 'fotky' : 'fotiek'} z cloudu.`);
@@ -10519,7 +10561,7 @@ Vráť CELÝ návrh znova v rovnakom formáte – aj scény z predošlého návr
     const TABS = [
       ['gen', 'Všeobecné', () => [nameCard(), langCard, updCard, looks, modulesCard(), Host.libTree ? startCard : null, about]],
       ['lib', 'Knižnica', () => [libCard()]],
-      ['files', 'Súbory a cloud', () => [storageCard(), projDirCard(), ncSyncCard(), ncCard, ...(Host.kind === 'ios' ? [] : [iphoneCard()])]],
+      ['files', 'Súbory a cloud', () => [storageCard(), projDirCard(), ncSyncCard(), ncCard, photoCard(), ...(Host.kind === 'ios' ? [] : [iphoneCard()])]],
       ['ai', 'AI', () => aiCards],
       ['notif', 'Oznámenia', () => [notifCard()]],
       ['cast', 'Casting', () => [vimeoCard, serpCard, googleCard]],
