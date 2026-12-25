@@ -98,7 +98,7 @@ enum WhatsApp {
 }
 
 /// Najnutnejšie čítanie zipu (uložené a deflate položky).
-private enum Zip {
+enum Zip {
     struct Entry { let name: String; let method: Int; let size: Int; let full: Int; let offset: Int }
 
     private static func num(_ d: Data, _ at: Int, _ n: Int) -> Int {

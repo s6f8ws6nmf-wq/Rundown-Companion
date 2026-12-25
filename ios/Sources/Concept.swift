@@ -112,7 +112,7 @@ struct KonceptTab: View {
         do {
             guard let text = RDJS.shared.call("rdNewScenario", [l.name, n]),
                   var o = (try? JSONSerialization.jsonObject(with: Data(text.utf8))) as? [String: Any] else { throw rdError("Nový koncept sa nepodarilo vytvoriť. \(RDJS.shared.lastError)") }
-            let secs: [[String: Any]] = ["Obsahový koncept", "Prestavba", "Nápady na scény"].map { ["id": newId("k"), "title": $0, "items": [Any](), "photos": [Any]()] }
+            let secs: Any = (try? JSONSerialization.jsonObject(with: Data((RDJS.shared.call("rdShape", ["[]"]) ?? "[]").utf8))) ?? [Any]()
             o["concept"] = ["m": nowMs(), "sections": secs]
             o["season"] = form.season; o["episode"] = form.episode
             let folder = l.path + "/" + n
@@ -263,132 +263,46 @@ struct ConceptPhoto: Identifiable {
     }
 }
 
-/// Blok = fotky a text, ktorý k nim patrí. Do súboru ide ako obyčajné odrážky a fotky poľa (Mac ich pozná);
-/// spolupatričnosť nesie začiatok `id` („b<čas>x…“), ktorý Mac ani TC Logger pri ukladaní nemenia.
-struct ConceptBlock: Identifiable {
-    var id: String
-    var text = ""
-    var who = ""                 // autor správy z WhatsAppu (do zadania pre AI nejde)
-    var photos: [ConceptPhoto] = []
-    var newTime: Int64?          // ručne prepísaný dátum (do id sa zapíše pri uložení)
+private struct Target { var wa: Bool }
 
-    var time: Int64 { Int64(id.dropFirst().prefix(13)) ?? 0 }
-    var date: Date? { let t = newTime ?? time; return t > 0 ? Date(timeIntervalSince1970: Double(t) / 1000) : nil }
-    var savedID: String { newTime.map { "b" + String(format: "%013lld", max(0, $0)) + String(id.dropFirst(14)) } ?? id }
-
-    static func new(_ ms: Int64) -> String { "b" + String(format: "%013lld", ms) + "x" + String(UUID().uuidString.prefix(6)).lowercased() }
-    /// Rovnaká správa z WhatsAppu dostane vždy rovnaké id (FNV-1a).
-    static func stableID(_ ms: Int64, message: String) -> String {
-        var h: UInt64 = 14695981039346656037
-        for b in message.utf8 { h = (h ^ UInt64(b)) &* 1099511628211 }
-        return "b" + String(format: "%013lld", ms) + "xw" + String(h, radix: 36)
-    }
-    static func key(_ id: String) -> String? {
-        guard let r = id.range(of: #"^b\d{13}x[0-9a-z]+(?=\.)"#, options: .regularExpression) else { return nil }
-        return String(id[r])
-    }
-
-    /// Odrážky a fotky poľa → bloky. V poli WhatsApp je staršia odrážka bez bloku samostatná správa.
-    static func read(_ s: [String: Any], whatsapp: Bool) -> [ConceptBlock] {
-        var out: [ConceptBlock] = []
-        func at(_ key: String) -> Int {
-            if let i = out.firstIndex(where: { $0.id == key }) { return i }
-            out.append(ConceptBlock(id: key))
-            return out.count - 1
-        }
-        var last: String?
-        var legacy: String?
-        for it in (s["items"] as? [[String: Any]]) ?? [] {
-            let line = String(repeating: "  ", count: max(0, min(3, it["lvl"] as? Int ?? 0))) + plain(it["text"] as? String ?? "")
-            if line.trimmingCharacters(in: .whitespaces).isEmpty { continue }
-            var key = ConceptBlock.key(it["id"] as? String ?? "")
-            if key == nil && !whatsapp {          // riadok dopísaný na Macu patrí k bloku nad ním
-                if last == nil { legacy = legacy ?? new(0) }
-                key = last ?? legacy
-            }
-            let k = key ?? new(0)
-            let i = at(k)
-            out[i].text += (out[i].text.isEmpty ? "" : "\n") + line
-            if let w = it["who"] as? String { out[i].who = w }
-            last = k
-        }
-        for p in (s["photos"] as? [[String: Any]]) ?? [] {
-            var key = ConceptBlock.key(p["id"] as? String ?? "")
-            if key == nil { legacy = legacy ?? new(0); key = legacy }
-            let i = at(key ?? new(0))
-            out[i].photos.append(ConceptPhoto(p))
-            if out[i].who.isEmpty, let w = p["who"] as? String { out[i].who = w }
-        }
-        return sorted(out)
-    }
-
-    /// Od najstaršieho; bloky s rovnakým časom ostávajú v poradí, v akom vznikli.
-    static func sorted(_ b: [ConceptBlock]) -> [ConceptBlock] {
-        b.enumerated().sorted { ($0.element.time, $0.offset) < ($1.element.time, $1.offset) }.map(\.element)
-    }
-
-    static func write(_ blocks: [ConceptBlock]) -> (items: [[String: Any]], photos: [[String: Any]]) {
-        var items: [[String: Any]] = [], photos: [[String: Any]] = []
-        for b in sorted(blocks) {
-            var n = 0
-            for line in b.text.components(separatedBy: "\n") {
-                var t = line.trimmingCharacters(in: .whitespaces)
-                if t.isEmpty { continue }
-                var lead = 0
-                for ch in line { if ch == " " { lead += 1 } else if ch == "\t" { lead += 2 } else { break } }
-                if t.hasPrefix("- ") || t.hasPrefix("• ") { t = String(t.dropFirst(2)) }
-                var it: [String: Any] = ["id": "\(b.savedID).i\(n)", "text": t, "lvl": min(3, lead / 2)]
-                if !b.who.isEmpty { it["who"] = b.who }
-                items.append(it); n += 1
-            }
-            for (i, p) in b.photos.enumerated() {
-                var r = p.raw; r["id"] = "\(b.savedID).m\(i)"
-                if b.who.isEmpty { r["who"] = nil } else { r["who"] = b.who }
-                photos.append(r)
-            }
-        }
-        return (items, photos)
-    }
-}
-
-struct ConceptField: Identifiable {
-    var id: String
-    var title: String
-    var kind: String
-    var blocks: [ConceptBlock]
-    var changed = false          // nezmenené pole ostane v súbore presne tak, ako bolo
-    var raw: [String: Any]
-    var isWhatsApp: Bool { title.lowercased().contains("whatsapp") }
-}
-
-private struct Target { var field: String; var block: String? }
-
+/// Koncept v rovnakom tvare ako na Macu (web/ai.js `shape`): blok textu s fotkami, WhatsApp v jednom texte,
+/// priložené súbory, priložené prezentácie a prepisy videí z prezentácie.
 struct ConceptView: View {
-    @State private var message: WAMessage?
-    @State private var newLinks: [String] = []
     let dav: Dav
     let doc: DocInfo
     var chat: WAChat? = nil
     var used: () -> Void = {}
     @EnvironmentObject var lib: LibStore
-    @AppStorage("concept.newestFirst") private var newestFirst = false
-    @State private var fields: [ConceptField] = []
+
+    @State private var mainRaw: [String: Any] = [:]
+    @State private var waRaw: [String: Any] = [:]
+    @State private var filesRaw: [String: Any] = [:]
+    @State private var presRaw: [[String: Any]] = []
+    @State private var mainText = ""
+    @State private var waText = ""
+    @State private var mainPhotos: [ConceptPhoto] = []
+    @State private var waPhotos: [ConceptPhoto] = []
+    @State private var files: [[String: Any]] = []
+    @State private var videos: [[String: String]] = []
+
+    @State private var message: WAMessage?
     @State private var loaded = false
     @State private var dirty = false
     @State private var status = ""
     @State private var working = false
     @State private var err = ""
-    @State private var target = Target(field: "", block: nil)          // kam idú fotky (bez bloku = každá fotka nový blok)
+    @State private var target = Target(wa: false)          // kam idú fotky
     @State private var library = false
     @State private var camera = false
     @State private var picks: [PhotosPickerItem] = []
     @State private var sheet: WAChat?
-    @State private var file = false
+    @State private var importing = false
+    @State private var importChat = false                  // import: export chatu (inak priložené súbory)
+    @State private var shared: SharedFile?
     @State private var ai = false
     @State private var ncDir = ""
     @State private var folder = false
-    @State private var jump = ""              // pole, na ktoré sa má zoznam posunúť
-    @State private var waNote = ""            // výsledok načítania, ukáže sa priamo pri správach
+    @State private var waNote = ""
     private var uploadDir: String { ncDir.isEmpty ? "/" + doc.folder.path + "/PODKLADY" : ncDir }
 
     private var pres: [DocInfo] { lib.docs("pres").filter { !doc.docId.isEmpty && $0.link == doc.docId } }
@@ -397,19 +311,11 @@ struct ConceptView: View {
         Group {
             if !err.isEmpty { Text(err).foregroundColor(.red).padding() }
             else if !loaded { ProgressView("Načítavam…") }
-            else { list }
+            else { rows }
         }
         .navigationTitle(doc.title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .navigationBarTrailing) {
-                Menu {
-                    Picker("Poradie textov", selection: $newestFirst) {
-                        Text("Najstaršie prvé").tag(false)
-                        Text("Najnovšie prvé").tag(true)
-                    }
-                } label: { Image(systemName: "arrow.up.arrow.down") }.accessibilityLabel("Poradie textov")
-            }
             ToolbarItem(placement: .navigationBarTrailing) { Button("Uložiť") { Task { await save() } }.disabled(!dirty || working) }
         }
         .task { if !loaded { await load() } }
@@ -418,22 +324,16 @@ struct ConceptView: View {
         .photosPicker(isPresented: $library, selection: $picks, maxSelectionCount: nil, selectionBehavior: .ordered, matching: .images)
         .onChange(of: picks) { p in if !p.isEmpty { picks = []; Task { await addPicked(p) } } }
         .fullScreenCover(isPresented: $camera) { CameraShot { img in camera = false; if let i = img { Task { await addShot(i) } } }.ignoresSafeArea() }
-        .fileImporter(isPresented: $file, allowedContentTypes: [.zip, .plainText]) { r in
-            do { sheet = try WhatsApp.open(try r.get()) } catch { status = error.localizedDescription }
+        .fileImporter(isPresented: $importing, allowedContentTypes: importChat ? [.zip, .plainText] : [.item], allowsMultipleSelection: !importChat) { r in
+            guard let urls = try? r.get() else { return }
+            if importChat {
+                do { if let u = urls.first { sheet = try WhatsApp.open(u) } } catch { status = error.localizedDescription }
+            } else { Task { await addFiles(urls) } }
         }
-        .sheet(item: $sheet) { c in WAPick(chat: c) { picked in Task { await add(picked) } } }
+        .sheet(item: $sheet) { c in WAPick(chat: c) { picked in Task { await addAll([picked]) } } }
         .sheet(item: $message) { m in WASend(text: m.text) }
+        .sheet(item: $shared) { f in ShareSheet(url: f.url) }
         .sheet(isPresented: $folder) { CloudFolderPicker(dav: dav, start: uploadDir) { p in ncDir = p; dirty = true; Task { await save() } } }
-    }
-
-    private var list: some View {
-        ScrollViewReader { at in
-            rows.onChange(of: jump) { j in
-                if j.isEmpty { return }
-                jump = ""
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { withAnimation { at.scrollTo(j, anchor: .top) } }
-            }
-        }
     }
 
     private var rows: some View {
@@ -441,49 +341,68 @@ struct ConceptView: View {
             if !status.isEmpty {
                 Section { HStack(spacing: 10) { if working { ProgressView() }; Text(status).font(.footnote) } }
             }
-            Section(header: Text("Priečinok v cloude"), footer: Text("Sem sa nahrávajú všetky fotky a súbory konceptu.")) {
-                Text(uploadDir).font(.footnote)
-                Button { folder = true } label: { Label("Zmeniť priečinok", systemImage: "folder") }.disabled(working)
+            Section(header: Text("Koncept"), footer: Text("Všetko tu dostane AI ako podklad. Ak sa WhatsApp rozchádza s konceptom, platí koncept.")) {
+                TextField("Sem píšte nápady a podklady k epizóde…", text: edited($mainText), axis: .vertical).lineLimit(6...60)
+                if !mainPhotos.isEmpty { grid($mainPhotos) }
+                photoRow(wa: false)
             }
-            Section(header: Text("Z WhatsAppu"), footer: Text("Vo WhatsAppe označte správy a dajte Kopírovať, alebo „Exportovať chat“ a pošlite ho do Rundownu. Potom si vyberiete, ktoré správy vložiť.")) {
+            Section(header: Text("WhatsApp")) {
+                WAWebRows(doc: doc.docId) { list in Task { await addAll(list) } }
                 Button {
                     guard let s = UIPasteboard.general.string, !s.isEmpty else { status = "Schránka je prázdna."; return }
                     sheet = WhatsApp.pasted(s)
                 } label: { Label("Vložiť skopírované správy", systemImage: "doc.on.clipboard") }
-                Button { file = true } label: { Label("Otvoriť export chatu", systemImage: "square.and.arrow.down") }
+                Button { importChat = true; importing = true } label: { Label("Otvoriť export chatu", systemImage: "square.and.arrow.down") }
                 Button { message = WAMessage(text: "") } label: { Label("Napísať do skupiny", systemImage: "paperplane") }
-                WAWebRows(doc: doc.docId) { list in Task { await addAll(list) } }
-            }
-            ForEach(fields.filter { $0.kind.isEmpty }) { f in
-                if f.isWhatsApp {          // jedna konverzácia = jedno súvislé okno
-                    Section {
-                        TextField("Názov poľa", text: title(f.id)).font(.title3.bold()).id("f-" + f.id)
-                        if !waNote.isEmpty { Text(waNote).font(.footnote).foregroundColor(.secondary) }
-                        if newestFirst { addRow(f.id) }
-                        ForEach(ordered(f.blocks)) { b in
-                            VStack(alignment: .leading, spacing: 8) { block(f.id, b) }
-                        }
-                        if !newestFirst { addRow(f.id) }
-                    }
-                } else {
-                    Section {
-                        TextField("Názov poľa", text: title(f.id)).font(.title3.bold()).id("f-" + f.id)
-                        if newestFirst { addRow(f.id) }
-                    }
-                    ForEach(ordered(f.blocks)) { b in
-                        Section { block(f.id, b) }
-                    }
-                    if !newestFirst { Section { addRow(f.id) } }
+                if !waNote.isEmpty { Text(waNote).font(.footnote).foregroundColor(.secondary) }
+                TextField("Sem sa natiahnu správy z vybraných konverzácií.", text: edited($waText), axis: .vertical).lineLimit(6...60)
+                if !waPhotos.isEmpty { grid($waPhotos) }
+                photoRow(wa: true)
+                if !waText.isEmpty || !waPhotos.isEmpty {
+                    Button(role: .destructive) { clearWhatsApp() } label: { Label("Vymazať správy (načítajú sa odznova)", systemImage: "arrow.clockwise") }
                 }
             }
-            Section {
-                Button { fields.append(ConceptField(id: newId("k"), title: "", kind: "", blocks: [], changed: true, raw: [:])); dirty = true } label: { Label("Pridať pole", systemImage: "plus.rectangle") }
+            Section(header: Text("Priložené súbory")) {
+                ForEach(files.indices, id: \.self) { i in
+                    if i < files.count {
+                        HStack {
+                            Button { open(files[i]) } label: { Label(files[i]["name"] as? String ?? "súbor", systemImage: "doc") }.buttonStyle(.borderless)
+                            Spacer()
+                            Button(role: .destructive) { files.remove(at: i); dirty = true } label: { Image(systemName: "trash") }.buttonStyle(.borderless).accessibilityLabel("Odstrániť súbor")
+                        }
+                    }
+                }
+                Button { importChat = false; importing = true } label: { Label("Pridať súbory", systemImage: "paperclip") }.disabled(working)
             }
-            Section("Prezentácia") {
+            Section(header: Text("Priložené prezentácie")) {
                 ForEach(pres) { p in
                     NavigationLink { DocView(dav: dav, path: p.file?.path ?? "", title: p.title, kind: "pres", edit: true) } label: { Label(p.title, systemImage: "rectangle.on.rectangle") }
                 }
+                ForEach(presRaw.indices, id: \.self) { i in
+                    if let f = presRaw[i]["file"] as? [String: Any] {
+                        Button { open(f) } label: { Label(f["name"] as? String ?? "prezentácia", systemImage: "doc.richtext") }
+                    } else if pres.isEmpty, let l = presRaw[i]["link"] as? [String: Any] {
+                        Label(l["title"] as? String ?? "Prezentácia", systemImage: "link")
+                    }
+                }
                 NavigationLink { LinkView(doc: doc) } label: { Label(pres.isEmpty ? "Spárovať prezentáciu" : "Zmeniť spárovanie", systemImage: "link") }
+            }
+            Section(header: Text("Prepisy videí z prezentácie")) {
+                if videos.isEmpty { Text("V pripojenej prezentácii nie sú žiadne videá.").font(.footnote).foregroundColor(.secondary) }
+                ForEach(videos.indices, id: \.self) { i in
+                    if i < videos.count {
+                        let v = videos[i]
+                        if let t = v["tr"], !t.isEmpty {
+                            DisclosureGroup(v["name"] ?? "video") { Text(t).font(.footnote).textSelection(.enabled) }
+                        } else {
+                            VStack(alignment: .leading) { Text(v["name"] ?? "video"); Text(v["note"] ?? "načítavam…").font(.caption).foregroundColor(.secondary) }
+                        }
+                    }
+                }
+            }
+            Section(header: Text("Priečinok v cloude"), footer: Text("Sem sa nahrávajú všetky fotky a súbory konceptu.")) {
+                Text(uploadDir).font(.footnote)
+                Button { folder = true } label: { Label("Zmeniť priečinok", systemImage: "folder") }.disabled(working)
             }
             Section(header: Text("Scenár"), footer: Text("Koncept je uložený ako scenár v knižnici – na Macu ho otvoríte a dopracujete.")) {
                 Button { Task { if await save() { ai = true } } } label: { Label("Vytvoriť scenár cez Claude", systemImage: "sparkles") }.disabled(working)
@@ -491,97 +410,86 @@ struct ConceptView: View {
             }
         }
         .scrollDismissesKeyboard(.interactively)
+        .task(id: pres.map(\.id)) { await loadVideos() }
     }
 
-    private func ordered(_ b: [ConceptBlock]) -> [ConceptBlock] {
-        let s = ConceptBlock.sorted(b)
-        return newestFirst ? Array(s.reversed()) : s
+    /// Zmena textu z klávesnice označí koncept na uloženie.
+    private func edited(_ text: Binding<String>) -> Binding<String> {
+        Binding(get: { text.wrappedValue }, set: { v in if v != text.wrappedValue { text.wrappedValue = v; dirty = true } })
     }
 
-    /// Pridanie do poľa: fotka (každá so svojím textom), odfotenie, samotný text.
-    private func addRow(_ field: String) -> some View {
-        HStack(spacing: 18) {
-            Button { target = Target(field: field, block: nil); library = true } label: { Label("Fotky", systemImage: "photo.on.rectangle") }
-            if UIImagePickerController.isSourceTypeAvailable(.camera) { Button { target = Target(field: field, block: nil); camera = true } label: { Label("Odfotiť", systemImage: "camera") } }
-            Button { change(field) { $0.blocks.append(ConceptBlock(id: ConceptBlock.new(nowMs()))) } } label: { Label("Text", systemImage: "text.badge.plus") }
-            Spacer(minLength: 0)
-            Button(role: .destructive) { fields.removeAll { $0.id == field }; dirty = true } label: { Image(systemName: "trash") }.accessibilityLabel("Odstrániť pole")
-        }
-        .buttonStyle(.borderless).disabled(working)
-    }
-
-    @ViewBuilder private func block(_ field: String, _ b: ConceptBlock) -> some View {
-        HStack(spacing: 16) {
-            VStack(alignment: .leading, spacing: 2) {
-                TextField("Meno", text: who(field, b.id)).font(.footnote.bold()).foregroundColor(.rdAcc)
-                if b.date != nil { DatePicker("Dátum", selection: when(field, b.id), displayedComponents: [.date, .hourAndMinute]).labelsHidden().controlSize(.small) }
-            }
-            Spacer(minLength: 0)
-            if !b.text.isEmpty { Button { message = WAMessage(text: b.text) } label: { Image(systemName: "paperplane") }.accessibilityLabel("Poslať tento text do WhatsAppu") }
-            Button { target = Target(field: field, block: b.id); library = true } label: { Image(systemName: "photo.badge.plus") }.accessibilityLabel("Pridať fotku k tomuto textu")
-            Button(role: .destructive) { change(field) { $0.blocks.removeAll { $0.id == b.id } } } label: { Image(systemName: "minus.circle") }.accessibilityLabel("Odstrániť blok")
-        }
-        .buttonStyle(.borderless).disabled(working)
-        ForEach(b.photos) { p in
-            ZStack(alignment: .topTrailing) {
-                if let i = p.image { Image(uiImage: i).resizable().scaledToFit().frame(maxWidth: .infinity, maxHeight: 260).clipShape(RoundedRectangle(cornerRadius: 10)) }
-                else { Label("Fotka v cloude", systemImage: "photo").frame(maxWidth: .infinity, minHeight: 80) }
-                Button { change(field) { f in if let i = f.blocks.firstIndex(where: { $0.id == b.id }) { f.blocks[i].photos.removeAll { $0.id == p.id } } } } label: {
-                    Image(systemName: "xmark.circle.fill").font(.title3).foregroundStyle(.white, .black.opacity(0.6))
+    private func grid(_ photos: Binding<[ConceptPhoto]>) -> some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 100), spacing: 8)], spacing: 8) {
+            ForEach(photos.wrappedValue) { p in
+                ZStack(alignment: .topTrailing) {
+                    Group {
+                        if let i = p.image { Image(uiImage: i).resizable().scaledToFill() }
+                        else { Image(systemName: "photo").frame(maxWidth: .infinity, maxHeight: .infinity) }
+                    }
+                    .frame(height: 100).frame(maxWidth: .infinity).clipShape(RoundedRectangle(cornerRadius: 10))
+                    Button { photos.wrappedValue.removeAll { $0.id == p.id }; dirty = true } label: {
+                        Image(systemName: "xmark.circle.fill").font(.title3).foregroundStyle(.white, .black.opacity(0.6))
+                    }
+                    .buttonStyle(.borderless).padding(4).accessibilityLabel("Odobrať fotku")
                 }
-                .buttonStyle(.borderless).padding(6).accessibilityLabel("Odobrať fotku")
             }
         }
-        TextField(b.photos.isEmpty ? "Text" : "Text k fotke", text: text(field, b.id), axis: .vertical).lineLimit(1...40)
     }
 
-    private func change(_ field: String, _ edit: (inout ConceptField) -> Void) {
-        guard let i = fields.firstIndex(where: { $0.id == field }) else { return }
-        edit(&fields[i]); fields[i].changed = true; dirty = true
+    private func photoRow(wa: Bool) -> some View {
+        HStack(spacing: 18) {
+            Button { target = Target(wa: wa); library = true } label: { Label("Pridať fotky", systemImage: "photo.on.rectangle") }
+            if UIImagePickerController.isSourceTypeAvailable(.camera) { Button { target = Target(wa: wa); camera = true } label: { Label("Odfotiť", systemImage: "camera") } }
+            Spacer(minLength: 0)
+        }
+        .buttonStyle(.borderless).disabled(working)
     }
 
-    private func title(_ field: String) -> Binding<String> {
-        Binding(get: { fields.first { $0.id == field }?.title ?? "" }, set: { v in
-            if fields.first(where: { $0.id == field })?.title != v { change(field) { $0.title = v } }
-        })
-    }
-
-    private func text(_ field: String, _ block: String) -> Binding<String> {
-        Binding(get: { fields.first { $0.id == field }?.blocks.first { $0.id == block }?.text ?? "" }, set: { v in
-            guard let old = fields.first(where: { $0.id == field })?.blocks.first(where: { $0.id == block })?.text, old != v else { return }
-            change(field) { f in if let i = f.blocks.firstIndex(where: { $0.id == block }) { f.blocks[i].text = v } }
-        })
-    }
-
-    private func who(_ field: String, _ block: String) -> Binding<String> {
-        Binding(get: { fields.first { $0.id == field }?.blocks.first { $0.id == block }?.who ?? "" }, set: { v in
-            guard let old = fields.first(where: { $0.id == field })?.blocks.first(where: { $0.id == block })?.who, old != v else { return }
-            change(field) { f in if let i = f.blocks.firstIndex(where: { $0.id == block }) { f.blocks[i].who = v } }
-        })
-    }
-
-    private func when(_ field: String, _ block: String) -> Binding<Date> {
-        Binding(get: { fields.first { $0.id == field }?.blocks.first { $0.id == block }?.date ?? Date() }, set: { v in
-            change(field) { f in if let i = f.blocks.firstIndex(where: { $0.id == block }) { f.blocks[i].newTime = Int64(v.timeIntervalSince1970 * 1000) } }
-        })
+    private func clearWhatsApp() {
+        waText = ""; waPhotos = []; waNote = ""
+        waRaw["seen"] = [String](); waRaw["miss"] = [String](); waRaw["items"] = [Any](); waRaw["photos"] = [Any]()
+        for g in WAWeb.groups(doc.docId) { UserDefaults.standard.removeObject(forKey: "waweb.seen." + WAWeb.slot(doc.docId, g)); UserDefaults.standard.removeObject(forKey: "waweb.last." + WAWeb.slot(doc.docId, g)) }
+        dirty = true
     }
 
     // MARK: načítanie a zápis
+
+    private func json(_ o: Any) -> String { String(decoding: (try? JSONSerialization.data(withJSONObject: o)) ?? Data("null".utf8), as: UTF8.self) }
+    private func parsed(_ s: String?) -> Any? { s.flatMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) } }
+
+    /// Časť konceptu s aktuálnym textom a fotkami – tak, ako sa uloží.
+    private func section(_ raw: [String: Any], _ text: String, _ photos: [ConceptPhoto]) throws -> [String: Any] {
+        var r = raw
+        if (RDJS.shared.call("rdBoxText", [json(raw)]) ?? "") != text {
+            guard let s = parsed(RDJS.shared.call("rdSetBoxText", [json(raw), text])) as? [String: Any] else { throw rdError("Koncept sa nepodarilo spracovať. \(RDJS.shared.lastError)") }
+            r = s
+        }
+        r["photos"] = photos.map(\.raw)
+        return r
+    }
+
+    private func take(_ sections: [[String: Any]]) {
+        mainRaw = sections.first { ($0["kind"] as? String ?? "").isEmpty } ?? [:]
+        waRaw = sections.first { $0["kind"] as? String == "wa" } ?? [:]
+        filesRaw = sections.first { $0["kind"] as? String == "files" } ?? [:]
+        presRaw = sections.filter { $0["kind"] as? String == "pres" }
+        mainText = RDJS.shared.call("rdBoxText", [json(mainRaw)]) ?? ""
+        waText = RDJS.shared.call("rdBoxText", [json(waRaw)]) ?? ""
+        mainPhotos = ((mainRaw["photos"] as? [[String: Any]]) ?? []).map(ConceptPhoto.init)
+        waPhotos = ((waRaw["photos"] as? [[String: Any]]) ?? []).map(ConceptPhoto.init)
+        files = (filesRaw["files"] as? [[String: Any]]) ?? []
+    }
 
     private func load() async {
         do {
             guard let f = doc.file else { throw DavError.parse }
             let o = try await DocIO.dict(dav, f.path)
             let list = ((o["concept"] as? [String: Any])?["sections"] as? [[String: Any]]) ?? []
-            fields = list.map { s -> ConceptField in
-                var x = ConceptField(id: s["id"] as? String ?? newId("k"), title: s["title"] as? String ?? "", kind: s["kind"] as? String ?? "", blocks: [], raw: s)
-                if x.kind.isEmpty { x.blocks = ConceptBlock.read(s, whatsapp: x.isWhatsApp) }
-                return x
-            }
-            if !fields.contains(where: { $0.kind.isEmpty }) { fields.insert(ConceptField(id: newId("k"), title: "Obsahový koncept", kind: "", blocks: [], changed: true, raw: [:]), at: 0) }
+            guard let shaped = parsed(RDJS.shared.call("rdShape", [json(list)])) as? [[String: Any]] else { throw rdError("Koncept sa nepodarilo načítať. \(RDJS.shared.lastError)") }
+            take(shaped)
             ncDir = (o["nextcloud"] as? [String: Any])?["dir"] as? String ?? ""
             loaded = true
-            if let c = chat { used(); sheet = nil; await add(c) }
+            if let c = chat { used(); sheet = nil; await addAll([c]) }
         } catch { err = error.localizedDescription }
     }
 
@@ -590,34 +498,17 @@ struct ConceptView: View {
         do {
             guard let f = doc.file else { throw DavError.parse }
             var o = try await DocIO.dict(dav, f.path)           // najnovší súbor – prepíše sa iba koncept
-            var sections = fields.map { s -> [String: Any] in
-                var n = s.raw
-                if !s.kind.isEmpty || !s.changed { return n }
-                let w = ConceptBlock.write(s.blocks)
-                n["id"] = s.id; n["title"] = s.title; n["items"] = w.items; n["photos"] = w.photos
-                return n
-            }
-            if !newLinks.isEmpty {          // odkazy zo správ aj do poľa ODKAZY
-                var i = sections.firstIndex { $0["kind"] as? String == "links" }
-                if i == nil {
-                    let sec: [String: Any] = ["id": newId("k"), "title": "ODKAZY", "kind": "links", "items": [Any](), "photos": [Any](), "urls": [Any]()]
-                    sections.append(sec); fields.append(ConceptField(id: sec["id"] as? String ?? "", title: "ODKAZY", kind: "links", blocks: [], raw: sec)); i = sections.count - 1
-                }
-                if let i = i {
-                    var urls = (sections[i]["urls"] as? [[String: Any]]) ?? []
-                    for u in newLinks where !urls.contains(where: { $0["url"] as? String == u }) { urls.append(["id": newId("u"), "title": "", "url": u]) }
-                    sections[i]["urls"] = urls; fields[i].raw = sections[i]
-                }
-                newLinks = []
-            }
+            let main = try section(mainRaw, mainText, mainPhotos), wa = try section(waRaw, waText, waPhotos)
+            var fil = filesRaw; fil["files"] = files
             var c = (o["concept"] as? [String: Any]) ?? [:]
-            c["sections"] = sections; c["m"] = nowMs()
+            c["sections"] = [main, wa, fil] + presRaw; c["m"] = nowMs()
+            c["linksAdded"] = true; c["presAdded"] = true
             o["concept"] = c
             var nc = (o["nextcloud"] as? [String: Any]) ?? [:]
             if !ncDir.isEmpty { nc["dir"] = ncDir; o["nextcloud"] = nc }
-            else if (nc["dir"] as? String ?? "").isEmpty && fields.contains(where: { $0.blocks.contains { !$0.photos.isEmpty } }) { nc["dir"] = uploadDir; o["nextcloud"] = nc }
+            else if (nc["dir"] as? String ?? "").isEmpty && !(mainPhotos.isEmpty && waPhotos.isEmpty && files.isEmpty) { nc["dir"] = uploadDir; o["nextcloud"] = nc }
             try await DocIO.save(dav, f.path, o)
-            for i in fields.indices where fields[i].kind.isEmpty { fields[i].raw = sections[i] }
+            mainRaw = main; waRaw = wa; filesRaw = fil
             dirty = false
             if !working { status = "Koncept je uložený." }
             return true
@@ -640,16 +531,12 @@ struct ConceptView: View {
         defer { working = false }
         var sent = 0
         do {
-            let time = nowMs()
             for (n, load) in imgs.enumerated() {
                 status = "Nahrávam fotku \(n + 1) z \(imgs.count)…"
                 guard let img = await load() else { continue }
-                let photo = try await send(img, fields.first { $0.id == t.field }?.title ?? "")
-                change(t.field) { f in
-                    if let b = t.block, let i = f.blocks.firstIndex(where: { $0.id == b }) { f.blocks[i].photos.append(photo) }
-                    else { f.blocks.append(ConceptBlock(id: ConceptBlock.new(time), photos: [photo])) }
-                }
-                sent += 1
+                let photo = try await send(img, t.wa ? "WhatsApp" : "Koncept")
+                if t.wa { waPhotos.append(photo) } else { mainPhotos.append(photo) }
+                dirty = true; sent += 1
             }
             if await save() { status = sent == imgs.count ? "Fotky sú v cloude (\(sent)) a v koncepte." : "Nahraté fotky: \(sent) z \(imgs.count)." }
         } catch {
@@ -658,90 +545,143 @@ struct ConceptView: View {
         }
     }
 
-    /// Nahrá fotku do priečinka konceptu v cloude (predvolene PODKLADY); vráti záznam s náhľadom ako na Macu.
-    private func send(_ img: UIImage, _ field: String, keep: Bool = false) async throws -> ConceptPhoto {
+    private func upload(_ name: String, _ data: Data) async throws -> String {
         let dir = uploadDir.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
-        guard let jpg = img.jpegData(compressionQuality: 0.9), let small = img.scaled(1400).jpegData(compressionQuality: 0.86) else { throw rdError("Fotku sa nepodarilo spracovať.") }
         do { try await dav.mkcol(dir) } catch {          // chýbajú aj nadradené priečinky – vytvoria sa postupne
             var cur = ""
             for seg in dir.split(separator: "/") { cur += (cur.isEmpty ? "" : "/") + String(seg); try? await dav.mkcol(cur) }
         }
-        let base = String(("Koncept_" + field).folding(options: .diacriticInsensitive, locale: nil).map { $0.isASCII && ($0.isLetter || $0.isNumber) ? $0 : "_" }.prefix(60))
+        try await dav.upload(dir + "/" + name, data)
+        return await dav.link(dir + "/" + name)
+    }
+
+    private func stamped(_ base: String, _ ext: String) -> String {
+        let safe = String(base.folding(options: .diacriticInsensitive, locale: nil).map { $0.isASCII && ($0.isLetter || $0.isNumber) ? $0 : "_" }.prefix(60))
         let df = DateFormatter(); df.locale = Locale(identifier: "en_US_POSIX"); df.dateFormat = "yyyyMMddHHmmss"
-        let name = "\(base)_\(df.string(from: Date()))_\(newId("")).jpg"
+        return "\(safe)_\(df.string(from: Date()))_\(newId("")).\(ext)"
+    }
+
+    /// Nahrá fotku do priečinka konceptu v cloude (predvolene PODKLADY); vráti záznam s náhľadom ako na Macu.
+    private func send(_ img: UIImage, _ field: String, keep: Bool = false) async throws -> ConceptPhoto {
+        guard let jpg = img.jpegData(compressionQuality: 0.9), let small = img.scaled(1400).jpegData(compressionQuality: 0.86) else { throw rdError("Fotku sa nepodarilo spracovať.") }
         var url = ""
-        do { try await dav.upload(dir + "/" + name, jpg); url = await dav.link(dir + "/" + name) }
+        do { url = try await upload(stamped("Koncept_" + field, "jpg"), jpg) }
         catch { if !keep { throw error } }          // `keep`: keď cloud nejde, fotka ostane aspoň v koncepte
         return ConceptPhoto(["id": newId("m"), "kind": "photo", "url": url, "title": "", "thumb": "data:image/jpeg;base64," + small.base64EncodedString()])
     }
 
-    // MARK: správy z WhatsAppu
+    // MARK: priložené súbory
 
-    /// Každá správa je samostatný blok: čas, autor, fotky a text. Už vložená správa sa nezdvojí, iba sa jej doplnia chýbajúce fotky.
-    private func links(_ text: String) -> [String] {
-        guard let re = try? NSRegularExpression(pattern: #"https?://[^\s<>"]+"#) else { return [] }
-        let ns = text as NSString
-        return re.matches(in: text, range: NSRange(location: 0, length: ns.length)).map { ns.substring(with: $0.range) }
-    }
-
-    private func addAll(_ list: [WAChat]) async {
-        var notes: [String] = []
-        for c in list.reversed() {          // nové polia idú hore – od konca, nech ostane poradie výberu
-            await add(c, many: list.count > 1)
-            notes.insert((list.count > 1 && !c.group.isEmpty ? c.group + ": " : "") + status, at: 0)
+    private func text(of data: Data, _ name: String) -> String {
+        let ext = (name as NSString).pathExtension.lowercased()
+        if ["txt", "csv", "md", "json", "srt", "vtt"].contains(ext) { return String(String(decoding: data, as: UTF8.self).prefix(100_000)) }
+        if ext == "docx", let e = Zip.entries(data).first(where: { $0.name == "document.xml" }), let x = Zip.read(data, e) {
+            return String((RDJS.shared.call("rdDocxText", [String(decoding: x, as: UTF8.self)]) ?? "").prefix(100_000))
         }
-        if list.count > 1 { waNote = notes.joined(separator: "\n"); status = waNote }
+        return ""
     }
 
-    /// Jedna konverzácia → pole „WhatsApp“, viac konverzácií → „WhatsApp – názov“ (ako na Macu).
-    private func add(_ c: WAChat, many: Bool = false) async {
-        let title = c.group.isEmpty ? "WhatsApp" : String("WhatsApp – \(c.group)".prefix(120))
-        let was = fields.filter { $0.kind.isEmpty && $0.isWhatsApp }
-        let field: String
-        if let f = was.first(where: { $0.title == title }) ?? (many ? nil : was.first(where: { $0.title == "WhatsApp" })) { field = f.id }
-        else { field = newId("k"); fields.insert(ConceptField(id: field, title: many || !was.isEmpty ? title : "WhatsApp", kind: "", blocks: [], changed: true, raw: [:]), at: 0) }
+    private func addFiles(_ urls: [URL]) async {
         working = true
         defer { working = false }
-        var time = nowMs(), lost = 0, local = 0, added = 0, photos = 0
-        for (n, m) in c.messages.enumerated() {
-            if let d = m.date { time = Int64(d.timeIntervalSince1970 * 1000) }
-            let id = ConceptBlock.stableID(time, message: m.key.isEmpty ? m.who + "|" + m.text + "|" + m.media.joined(separator: ",") : m.key)
-            // tá istá správa (aj keby sa čas určil inak) – v ktoromkoľvek poli WhatsApp
-            let at = fields.first { f in f.kind.isEmpty && f.isWhatsApp && f.blocks.contains { $0.id.dropFirst(14) == id.dropFirst(14) } }?.id ?? field
-            let old = fields.first { $0.id == at }?.blocks.first { $0.id.dropFirst(14) == id.dropFirst(14) }
-            if let old = old, !old.photos.isEmpty { continue }
-            var got: [ConceptPhoto] = []
-            for data in m.media.compactMap({ c.files[$0] }) {
-                status = "Nahrávam fotky zo správ (\(n + 1) z \(c.messages.count))…"
-                guard let img = UIImage(data: data) else { lost += 1; continue }
-                guard let photo = try? await send(img, "WhatsApp", keep: true) else { lost += 1; continue }
-                if (photo.raw["url"] as? String ?? "").isEmpty { local += 1 }
-                got.append(photo)
+        for u in urls {
+            let access = u.startAccessingSecurityScopedResource()
+            let data = try? Data(contentsOf: u)
+            if access { u.stopAccessingSecurityScopedResource() }
+            let name = u.lastPathComponent
+            guard let d = data else { status = "Súbor \(name) sa nepodarilo prečítať."; continue }
+            status = "Pridávam súbor \(name)…"
+            let url = (try? await upload(stamped("subor_" + (name as NSString).deletingPathExtension, (name as NSString).pathExtension), d)) ?? ""
+            let pdf = (name as NSString).pathExtension.lowercased() == "pdf"
+            let keep = (pdf && d.count <= 10 * 1_048_576) || (url.isEmpty && d.count <= 5 * 1_048_576)
+            if url.isEmpty && !keep { status = "\(name): súbor sa nenahral do cloudu a na vloženie je priveľký."; continue }
+            files.append(["id": newId("f"), "name": name, "type": pdf ? "application/pdf" : "", "size": d.count, "url": url, "text": text(of: d, name), "data": keep ? d.base64EncodedString() : ""])
+            dirty = true
+        }
+        if dirty { await save() }
+    }
+
+    /// Súbor z cloudu sa otvorí v prehliadači, vložený sa ponúkne na uloženie / otvorenie.
+    private func open(_ f: [String: Any]) {
+        if let s = f["url"] as? String, !s.isEmpty, let u = URL(string: s) { UIApplication.shared.open(u); return }
+        guard let b = f["data"] as? String, let d = Data(base64Encoded: b) else { status = "Súbor nie je dostupný."; return }
+        let u = FileManager.default.temporaryDirectory.appendingPathComponent(f["name"] as? String ?? "subor")
+        do { try d.write(to: u, options: .atomic); shared = SharedFile(url: u) } catch { status = error.localizedDescription }
+    }
+
+    // MARK: prepisy videí z prezentácie
+
+    private func loadVideos() async {
+        var raws: [String] = []
+        for p in pres { if let f = p.file, let t = try? await dav.get(f.path) { raws.append(String(decoding: t, as: UTF8.self)) } }
+        let list = { (tr: [String: String]) -> [[String: String]] in (parsed(RDJS.shared.call("rdPresVideos", [json(raws), json(tr)])) as? [[String: String]]) ?? [] }
+        videos = list(Transcripts.cache)
+        let missing = videos.filter { ($0["tr"] ?? "").isEmpty }
+        if missing.isEmpty { return }
+        let errors = await Transcripts.fill(missing) { _ in }
+        videos = list(Transcripts.cache).map { v in
+            var v = v
+            if (v["tr"] ?? "").isEmpty {
+                v["note"] = (v["id"] ?? "").isEmpty ? "prepis sa dá načítať iba z Vimea" : errors.first { $0.hasPrefix((v["name"] ?? "") + ":") } ?? "prepis sa nepodarilo načítať"
             }
-            photos += got.count
-            if old != nil {
-                if !got.isEmpty, let same = old?.id { change(at) { f in if let i = f.blocks.firstIndex(where: { $0.id == same }) { f.blocks[i].photos = got } } }
-                continue
+            return v
+        }
+    }
+
+    // MARK: správy z WhatsAppu
+
+    private func addAll(_ list: [WAChat]) async {
+        var added = 0, photos = 0, lost = 0, local = 0, missing = 0, hidden = 0
+        working = true
+        defer { working = false }
+        for c in list {
+            var msgs: [[String: Any]] = c.messages.map { m in
+                let key = m.key.isEmpty ? m.who + "|" + m.text + "|" + m.media.joined(separator: ",") : m.key
+                return ["key": key, "date": Int64((m.date ?? Date()).timeIntervalSince1970 * 1000), "who": m.who, "text": m.text, "imgs": m.media.filter { c.files[$0] != nil }.count, "miss": c.missed.contains(m.key)]
             }
-            let b = ConceptBlock(id: id, text: m.text, who: m.who, photos: got)
-            if b.text.isEmpty && b.photos.isEmpty { continue }
-            // riadok zo staršej verzie („Meno: text“) nahradí nový blok
-            let line = (m.who.isEmpty ? "" : m.who + ": ") + m.text.replacingOccurrences(of: "\n", with: " ")
-            change(field) { f in f.blocks.removeAll { $0.time == 0 && $0.photos.isEmpty && !m.text.isEmpty && $0.text == line }; f.blocks.append(b) }
-            added += 1
-            newLinks += links(m.text)
+            do {
+                let sec = try section(waRaw, waText, waPhotos)
+                guard let fresh = parsed(RDJS.shared.call("rdWaFresh", [json(sec), json(msgs)])) as? [Int] else { throw rdError("Správy sa nepodarilo spracovať. \(RDJS.shared.lastError)") }
+                for (n, i) in fresh.enumerated() {
+                    var got: [[String: Any]] = []
+                    for data in c.messages[i].media.compactMap({ c.files[$0] }) {
+                        status = "Nahrávam fotky zo správ (\(n + 1) z \(fresh.count))…"
+                        guard let img = UIImage(data: data), let photo = try? await send(img, "WhatsApp", keep: true) else { lost += 1; continue }
+                        if (photo.raw["url"] as? String ?? "").isEmpty { local += 1 }
+                        got.append(photo.raw)
+                    }
+                    msgs[i]["photos"] = got
+                }
+                // text sa mohol medzitým zmeniť – pripája sa k aktuálnemu
+                let now = try section(waRaw, waText, waPhotos)
+                guard let out = parsed(RDJS.shared.call("rdWaAppend", [json(now), json(fresh.map { msgs[$0] }), list.count > 1 ? c.group : ""])) as? [String: Any],
+                      let new = out["sec"] as? [String: Any] else { throw rdError("Správy sa nepodarilo vložiť. \(RDJS.shared.lastError)") }
+                waRaw = new
+                waText = RDJS.shared.call("rdBoxText", [json(new)]) ?? waText
+                waPhotos = ((new["photos"] as? [[String: Any]]) ?? []).map(ConceptPhoto.init)
+                added += out["added"] as? Int ?? 0; photos += out["photos"] as? Int ?? 0
+                missing += c.missing; hidden += c.hidden
+                dirty = true
+            } catch { status = error.localizedDescription; return }
         }
         if await save() {
-            if !c.seen.isEmpty || !c.missed.isEmpty { WAWeb.saved(doc.docId, c) }
+            for c in list where !c.seen.isEmpty || !c.missed.isEmpty { WAWeb.saved(doc.docId, c) }
             status = "Z WhatsAppu pridané správy: \(added), fotky: \(photos)."
             if local > 0 { status += " Do cloudu sa nenahralo: \(local) (v koncepte sú)." }
             if lost > 0 { status += " Nepodarilo sa spracovať: \(lost)." }
-            if c.missing > 0 { status += " WhatsApp nestiahol fotky: \(c.missing) – nabudúce sa skúsia znova." }
-            if c.hidden > 0 { status += " V albumoch ostalo skrytých fotiek: \(c.hidden) – použite export chatu." }
+            if missing > 0 { status += " WhatsApp nestiahol fotky: \(missing) – nabudúce sa skúsia znova." }
+            if hidden > 0 { status += " V albumoch ostalo skrytých fotiek: \(hidden) – použite export chatu." }
             waNote = status
-            jump = "f-" + field
         }
     }
+}
+
+private struct SharedFile: Identifiable { let id = UUID(); let url: URL }
+
+private struct ShareSheet: UIViewControllerRepresentable {
+    let url: URL
+    func makeUIViewController(context: Context) -> UIActivityViewController { UIActivityViewController(activityItems: [url], applicationActivities: nil) }
+    func updateUIViewController(_ c: UIActivityViewController, context: Context) {}
 }
 
 /// Výber správ z WhatsAppu pred vložením.

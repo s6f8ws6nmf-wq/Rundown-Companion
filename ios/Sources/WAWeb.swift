@@ -49,6 +49,7 @@ enum WAWeb {
 /// Výber konverzácií (aj viacerých): zoznam s hľadaním, názvy načítané z WhatsAppu.
 struct WAChatPicker: View {
     @Binding var names: [String]
+    var closed: () -> Void = {}          // zoznam sa zavrel – výber je hotový
     @State private var list: [String] = WAWeb.chats
     @State private var loading = false
     @State private var loaded = false
@@ -64,7 +65,7 @@ struct WAChatPicker: View {
                 loading = false
             }
         }
-        .sheet(isPresented: $all, onDismiss: { if reload { reload = false; loading = true } }) { WAChatList(all: list, names: $names) { reload = true; all = false } }
+        .sheet(isPresented: $all, onDismiss: { if reload { reload = false; loading = true } else { closed() } }) { WAChatList(all: list, names: $names) { reload = true; all = false } }
         .onAppear { list = WAWeb.chats }
     }
     private var row: some View {
@@ -163,12 +164,16 @@ struct WAWebRows: View {
     let done: ([WAChat]) -> Void
     @AppStorage("waweb.auto") private var auto = true
     @State private var groups: [String] = []
+    @State private var picked: [String] = []          // výber, pre ktorý sa už čítalo
     @State private var open = false
     @State private var result: [WAChat]?
     @State private var again = false
     var body: some View {
         Group {
-            WAChatPicker(names: $groups).onChange(of: groups) { WAWeb.bind(doc, $0) }
+            // po výbere konverzácií sa správy natiahnu samy
+            WAChatPicker(names: $groups, closed: {
+                if !groups.isEmpty && groups != picked { picked = groups; again = false; result = nil; DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { open = true } }
+            }).onChange(of: groups) { WAWeb.bind(doc, $0) }
             Button { again = false; result = nil; open = true } label: { Label(groups.isEmpty ? "Otvoriť WhatsApp Web" : "Načítať nové správy", systemImage: "globe") }
                 .fullScreenCover(isPresented: $open, onDismiss: { if let r = result { result = nil; done(r) } }) { WAWebScreen(doc: doc, groups: WAWeb.groups(doc), again: again) { result = $0; open = false } }
             if groups.contains(where: { WAWeb.last(doc, $0) != nil }) {
@@ -177,7 +182,7 @@ struct WAWebRows: View {
             if !groups.isEmpty { Toggle("Načítať po otvorení konceptu", isOn: $auto) }
         }
         .onAppear {
-            groups = WAWeb.groups(doc)
+            groups = WAWeb.groups(doc); picked = groups
             // až po prvom úspešnom načítaní (vtedy je prihlásenie hotové), najviac raz za 10 minút
             let read = groups.compactMap { WAWeb.last(doc, $0) }
             if auto, !open, let l = read.max(), Date().timeIntervalSince(l) > 600 {

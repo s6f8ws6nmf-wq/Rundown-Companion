@@ -11,6 +11,18 @@ function rdSetBoxText(j, text) { var s = JSON.parse(j); RDAI.setBoxText(s, text)
 function rdWaFresh(secJ, msgsJ) { return JSON.stringify(RDAI.waFresh(JSON.parse(secJ), JSON.parse(msgsJ))); }
 function rdWaAppend(secJ, msgsJ, name) { var s = JSON.parse(secJ), r = RDAI.waAppend(s, JSON.parse(msgsJ), name); return JSON.stringify({ sec: s, added: r.added, photos: r.photos }); }
 function rdDocxText(xml) { return RDAI.docxText(xml); }
+// videá z pripojených prezentácií s prepisom (ak je) → [{name, url, id, tr}]
+function rdPresVideos(rawsJ, transJ) {
+  var T = {}, out = [], seen = {};
+  try { T = JSON.parse(transJ) || {}; } catch (e) {}
+  JSON.parse(rawsJ).forEach(function (raw) {
+    var o; try { o = JSON.parse(raw); } catch (e) { return; }
+    var add = function (name, v) { if (!v || !v.url || seen[v.url]) return; seen[v.url] = 1; var t = v.title || v.cap; out.push({ name: String(name || 'video') + (t ? ' – ' + t : ''), url: String(v.url), id: RDTr.vimeoId(v.url), tr: String(v.tr || T[v.url] || '') }); };
+    ((o.pres && o.pres.slides) || []).forEach(function (x) { (x.vids || []).forEach(function (v) { add(x.title || 'Prezentácia', v); }); });
+    (o.people || []).forEach(function (q) { (q.videos || []).forEach(function (v) { add(q.name, v); }); });
+  });
+  return JSON.stringify(out);
+}
 function rdCastingText(p) {
   return p.people.filter(function (q) { return q.name; }).map(function (q) {
     return '- ' + q.name + (q.age ? ', ' + q.age : '') + (q.role ? ' – ' + q.role : '') + (q.host ? ' (moderátor)' : '') + (q.minor ? ' (vedľajšia)' : '') + (q.absent ? ' – NEÚČINKUJE' : '') +
