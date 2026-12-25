@@ -54,8 +54,10 @@ function rdPrompt(inp) {
     var mt = o.mustra.sections.map(function (x) { var its = (x.items || []).filter(function (i) { return i.text && i.text.trim(); }).map(function (i) { return '  '.repeat(i.lvl || 0) + '- ' + RD.htmlToText(i.text).trim(); }); return its.length ? '## ' + (x.title || 'Pole') + '\n' + its.join('\n') : ''; }).filter(Boolean).join('\n\n');
     if (mt) more += '\n\nMUSTRA – základný vzor výroby tejto knižnice (všeobecný scenár; drž sa jeho štruktúry a pravidiel):\n' + mt.slice(0, 30000);
   }
-  var pres = o.pres || (p.pres && p.pres.slides && p.pres.slides.length ? rdPresText(JSON.stringify({ pres: p.pres })) : '');
+  var pres = o.pres || (p.pres && p.pres.slides && p.pres.slides.length ? rdPresText(JSON.stringify({ pres: p.pres }), JSON.stringify(o.trans || {})) : '');
   if (on('pres') && pres) more += '\n\nPREZENTÁCIA:\n' + String(pres).slice(0, 60000);
+  var T = o.trans || {};
+  p.people.forEach(function (q) { (q.videos || []).forEach(function (v) { if (!v.tr && T[v.url]) v.tr = T[v.url]; }); });
   if (on('trans')) more += rdTransText(p, 90000, 15000);
   if (on('concept') && o.pages) more += RDAI.webText(o.pages, 60000).text;
   var sk = (A.skills || []).filter(function (x) { return x.on && x.text; });
@@ -63,6 +65,20 @@ function rdPrompt(inp) {
   return RDAI.CLAUDE_RULES + '\n\nÚLOHA: ' + task + '\n\nKONCEPT:\n' + (on('concept') ? (rdConceptText(p) || '(prázdny)') : '(nepoužiť)') +
     '\n\nPOSTAVY (casting):\n' + (on('people') ? (rdCastingText(p) || '(zatiaľ žiadne)') : '(nepoužiť)') +
     '\n\nDNI VÝROBY (zachovaj označenia a dátumy):\n' + days + '\n\nZOZNAMY V APLIKÁCII:\nKAMERY: ' + p.lists.cameras.join(', ') + '\nZVUK: ' + p.lists.sound.join(', ') + more;
+}
+// prepisy videí: titulky / odpoveď Groq → text so značkami ako na Macu
+function rdSrt(t) { return RDTr.srtToText(t); }
+function rdSeg(j) { var o; try { o = JSON.parse(j); } catch (e) { return ''; } return o.segments && o.segments.length ? RDTr.segToText(o.segments) : String(o.text || '').trim(); }
+// videá postáv a prezentácie bez prepisu (iba Vimeo) → [{name, url, id}]
+function rdMissingTr(projText, presRaw, ai) {
+  var A = {}; try { A = JSON.parse(ai) || {}; } catch (e) {}
+  if (A.trans === false) return '[]';
+  var p = RD.normalize(projText), o = {}, out = [], seen = {};
+  try { o = JSON.parse(presRaw) || {}; } catch (e) {}
+  var add = function (name, v) { var id = v && !v.tr ? RDTr.vimeoId(v.url) : ''; if (!id || seen[v.url]) return; seen[v.url] = 1; out.push({ name: String(name || 'video'), url: String(v.url), id: id }); };
+  p.people.concat(o.people || []).forEach(function (q) { (q.videos || []).forEach(function (v) { add(q.name, v); }); });
+  [o.pres, p.pres].forEach(function (pr) { ((pr && pr.slides) || []).forEach(function (x) { (x.vids || []).forEach(function (v) { add(x.title || 'Prezentácia', v); }); }); });
+  return JSON.stringify(out);
 }
 // odkazy z konceptu, ktoré má appka stiahnuť
 function rdLinks(inp) {
@@ -87,13 +103,15 @@ function rdApply(answer, projText) {
 }
 function rdPresSlides(j) { try { var o = JSON.parse(j); var sl = (o.pres && o.pres.slides) || []; return sl.map(function (x) { return [x.title, RD.htmlToText(x.text || '')].filter(function (t) { return t && t.trim(); }).join(': '); }).filter(Boolean).join('\n'); } catch (e) { return ''; } }
 // text snímok a prepisy videí z prezentácie (snímky „Videá“ a jej postavy)
-function rdPresText(j) {
-  var text = rdPresSlides(j), o;
+function rdPresText(j, trans) {
+  var text = rdPresSlides(j), o, T = {};
+  try { T = JSON.parse(trans || '{}') || {}; } catch (e) {}
   try { o = JSON.parse(j); } catch (e) { return text; }
   var out = [], n = 0, seen = {};
   var add = function (name, v) {
-    if (!v || !v.tr || seen[v.url]) return; seen[v.url] = 1;
-    var t = String(v.tr).replace(/^\[\d+:\d{2}(?::\d{2})?\]\s*/gm, '').slice(0, 15000); if (n + t.length > 40000) return; n += t.length;
+    var tr = v && (v.tr || T[v.url]);
+    if (!tr || seen[v.url]) return; seen[v.url] = 1;
+    var t = String(tr).replace(/^\[\d+:\d{2}(?::\d{2})?\]\s*/gm, '').slice(0, 15000); if (n + t.length > 40000) return; n += t.length;
     out.push('### ' + name + (v.title || v.cap ? ' – ' + (v.title || v.cap) : '') + '\n' + t);
   };
   ((o.pres && o.pres.slides) || []).forEach(function (x) { (x.vids || []).forEach(function (v) { add(x.title || 'Prezentácia', v); }); });

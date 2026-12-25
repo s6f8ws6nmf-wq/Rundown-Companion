@@ -206,8 +206,9 @@ struct AIGenView: View {
     @State private var scenId = ""
     @State private var task = ""
     @State private var confirmPaste = false
+    @State private var trNote = ""
 
-    private struct Prep { let prompt: String; let proj: String; let file: String; let files: String }
+    private struct Prep { let prompt: String; let proj: String; let file: String; let files: String; let missing: [[String: String]] }
 
     var body: some View {
         GlassList {
@@ -228,6 +229,7 @@ struct AIGenView: View {
             Section {
                 Button { Task { await ask() } } label: { Label("Vygenerovať scenár", systemImage: "sparkles") }.disabled(running || !hasKey)
                 if running { ProgressView(status) } else if !status.isEmpty { Text(status).font(.footnote) }
+                if !trNote.isEmpty { Text(trNote).font(.footnote).foregroundColor(.secondary) }
             }
             Section(header: Text("Poslať do Claude appky"), footer: Text("Bez API kľúča: zadanie pošlite do appky Claude (alebo inej AI), odpoveď tam skopírujte a tu ju vložte.")) {
                 if task.isEmpty { Text("Pripravujem zadanie…").foregroundColor(.secondary) }
@@ -273,17 +275,22 @@ struct AIGenView: View {
                 if let f2 = d.file, let t = try? await dav.get(f2.path) { archive.append(String(decoding: t, as: UTF8.self)) }
             }
         }
-        var pres = ""
+        var pres = "", presRaw = ""
         if (ai["pres"] as? Bool) != false && !scenId.isEmpty {
             for p in lib.docs("pres") {
                 guard let pf = p.file, let t = try? await dav.get(pf.path),
                       let o = (try? JSONSerialization.jsonObject(with: t)) as? [String: Any],
                       ((o["link"] as? [String: Any])?["id"] as? String) == scenId else { continue }
-                pres = RDJS.shared.call("rdPresText", [String(decoding: t, as: UTF8.self)]) ?? ""
+                presRaw = String(decoding: t, as: UTF8.self)
                 break
             }
         }
-        var inp: [String: Any] = ["proj": proj, "ai": ai, "archive": archive, "pres": pres]
+        let trans = Transcripts.cache
+        if !presRaw.isEmpty { pres = RDJS.shared.call("rdPresText", [presRaw, String(decoding: try JSONSerialization.data(withJSONObject: trans), as: UTF8.self)]) ?? "" }
+        let aiText = String(decoding: (try? JSONSerialization.data(withJSONObject: ai)) ?? Data("{}".utf8), as: UTF8.self)
+        let missingText = RDJS.shared.call("rdMissingTr", [proj, presRaw, aiText]) ?? "[]"
+        let missing = ((try? JSONSerialization.jsonObject(with: Data(missingText.utf8))) as? [[String: String]] ?? []).filter { trans[$0["url"] ?? ""] == nil }
+        var inp: [String: Any] = ["proj": proj, "ai": ai, "archive": archive, "pres": pres, "trans": trans]
         if let m = mustra { inp["mustra"] = m }
         let links = RDJS.shared.call("rdLinks", [String(decoding: try JSONSerialization.data(withJSONObject: inp), as: UTF8.self)])
         let urls = (links.flatMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) }) as? [String] ?? []
@@ -291,7 +298,7 @@ struct AIGenView: View {
         let data = try JSONSerialization.data(withJSONObject: inp)
         guard let prompt = RDJS.shared.call("rdPrompt", [String(decoding: data, as: UTF8.self)]) else { throw rdError("Zadanie sa nepodarilo zostaviť. \(RDJS.shared.lastError)") }
         let files = RDJS.shared.call("rdFiles", [String(decoding: data, as: UTF8.self)]) ?? ""
-        return Prep(prompt: prompt, proj: proj, file: f.path, files: files)
+        return Prep(prompt: prompt, proj: proj, file: f.path, files: files, missing: missing)
     }
 
     /// Fotky (zmenšené na 1024 px) a PDF z konceptu ako časti správy pre Claude.
@@ -310,9 +317,21 @@ struct AIGenView: View {
         return out
     }
 
+    /// Zadanie so všetkými podkladmi; chýbajúce prepisy videí sa najprv načítajú.
+    private func prepared() async throws -> Prep {
+        let p = try await prepare()
+        if p.missing.isEmpty { return p }
+        let errors = await Transcripts.fill(p.missing) { status = $0 }
+        trNote = errors.isEmpty ? "" : "Bez prepisu: " + errors.joined(separator: "; ")
+        return try await prepare()
+    }
+
     private func estimate() async {
         do {
-            let p = try await prepare()
+            running = true
+            defer { running = false }
+            let p = try await prepared()
+            status = ""
             task = p.prompt
             let inp = Int(Double(p.prompt.count) / 2.6) + blocks(p.files).filter { $0["type"] as? String == "image" }.count * 1100
             est = ClaudeAI.models.map { "\($0.name.components(separatedBy: " – ")[0]): ≈ " + ClaudeAI.money(ClaudeAI.price(model: $0.id, inp: inp, out: 12000)) }
@@ -351,7 +370,7 @@ struct AIGenView: View {
         defer { running = false }
         do {
             status = "Pripravujem podklady…"
-            let p = try await prepare()
+            let p = try await prepared()
             status = "Claude píše scenár… (môže to trvať aj niekoľko minút, nechajte appku otvorenú)"
             let r = try await ClaudeAI.call(system: "Si scenárista reality TV. Odpovedáš IBA textom vo formáte RUNDOWN COMPANION, bez úvodu a bez vysvetlenia.", user: p.prompt, model: model, files: blocks(p.files))
             guard let out = RDJS.shared.call("rdApply", [r.text, p.proj]),
