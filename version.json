@@ -2,9 +2,9 @@
   "version": "1.7.14",
   "notes": "• Scenár lite: recenzie ostávajú doslovne",
   "ios": {
-    "version": "1.8.10",
-    "build": 265,
+    "version": "1.8.11",
+    "build": 266,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "• Export otvoreného scenára: PDF, Word (.docx) / Pages aj Scenár lite"
+    "notes": "• Scenár lite: recenzie ostávajú doslovne"
   }
 }
