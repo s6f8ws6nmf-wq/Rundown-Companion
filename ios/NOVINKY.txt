@@ -1,3 +1,6 @@
+Verzia 1.8.10 (build 265)
+• Export otvoreného scenára: PDF, Word (.docx) / Pages aj Scenár lite
+
 Verzia 1.8.9 (build 264)
 • Štítky KONCEPT / WORK / FINAL (ťuknutím prepnete WORK a FINAL) a pripnutie scenára hore
 • Poradie: pripnuté, potom WORK, potom ostatné
