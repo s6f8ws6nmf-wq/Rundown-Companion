@@ -12,6 +12,15 @@ put('Penzión Vzor – dispozícia', { id: 'x1', kind: 'dispo', title: 'Penzión
 put('Reštaurácia Príklad', { id: 's2', kind: 'scen', title: 'Reštaurácia Príklad', days });
 put('Hotel Skúška', { id: 's3', kind: 'scen', title: 'Hotel Skúška', final: true, days });
 put('Bistro Nápad', { id: 's4', kind: 'scen', title: 'Bistro Nápad', concept: { blocks: [], text: 'Poznámky k podniku.' } });
+// koncept v novom tvare: text, WhatsApp, súbor, prezentácia s prepisom
+const px = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABwAAAAOCAIAAACzcetTAAAAI0lEQVR4nGN48eIN1RHDqKFwpKSkQTYaNXSoGzp00umgNhQAtuAajqIc8EEAAAAASUVORK5CYII=';
+const lines = (t) => t.split('\n').map((text, i) => ({ id: 'i' + i, text, lvl: 0 }));
+put('Penzión Koncept', { id: 's5', kind: 'scen', title: 'Penzión Koncept', concept: { sections: [
+  { id: 'k1', title: 'Koncept', kind: '', items: lines('Penzión funguje tretí rok, majiteľ chce prerobiť jedáleň.\nNápad: začať ranným zhonom v kuchyni.'), photos: [{ id: 'f1', kind: 'photo', thumb: px }, { id: 'f2', kind: 'photo', thumb: px }] },
+  { id: 'k2', title: 'WhatsApp', kind: 'wa', items: lines('— Štáb epizóda —\n[25. 12. 2026 10:00] Réžia: Zraz o 8:00 pred penziónom.\n[25. 12. 2026 10:02] Produkcia: Menu: https://priklad.sk/menu'), photos: [], seen: [] },
+  { id: 'k3', title: 'Priložené súbory', kind: 'files', items: [], photos: [], files: [{ id: 'f', name: 'Menu penziónu.txt', size: 14, text: 'Sviečková 9,90', data: 'U3ZpZcSNa292w6E=' }] },
+  { id: 'k4', title: 'PREZENTÁCIA', kind: 'pres', items: [], photos: [] }] } });
+put('Penzión Koncept – prezentácia', { id: 'p5', kind: 'pres', title: 'Penzión Koncept', link: { id: 's5', title: 'Penzión Koncept' }, pres: { m: 1, sub: '', slides: [{ id: 'sl', kind: 'videos', title: 'Rozhovor s majiteľom', vids: [{ id: 'v', url: 'https://vimeo.com/123456789', cap: 'úvod', tr: '[00:01] Penzión sme otvorili pred tromi rokmi.' }] }] } });
 const P = [['a', 'Penzión Vzor', '#5B5BD6', 0], ['b', 'Reštaurácia Príklad', '#E0793F', 6], ['c', 'Hotel Skúška', '#12A9A0', 12]], e = [];
 for (const [id, , , s] of P) for (let i = 0; i < 4; i++) e.push([iso(s - 8 + i), id, i ? 'D' + i : 'D0']);
 const f = path.join(L, 'Kalendár'); fs.mkdirSync(f, { recursive: true });

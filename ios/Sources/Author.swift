@@ -30,7 +30,7 @@ struct ScenarioHub: View {
                 NavigationLink { DocView(dav: dav, path: doc.file?.path ?? "", title: doc.title, kind: "scen", edit: true) } label: { Label("Otvoriť scenár", systemImage: "film") }
             }
             Section("Písanie") {
-                NavigationLink { ConceptEditor(dav: dav, doc: doc) } label: { Label("Koncept", systemImage: "lightbulb") }
+                NavigationLink { ConceptView(dav: dav, doc: doc) } label: { Label("Koncept", systemImage: "lightbulb") }
                 NavigationLink { LinkView(doc: doc) } label: { Label("Prepojené dokumenty", systemImage: "link") }
                 NavigationLink { AIGenView(dav: dav, doc: doc) } label: { Label("Vytvoriť scenár cez Claude", systemImage: "sparkles") }
             }
@@ -45,119 +45,7 @@ struct ScenarioHub: View {
 
 // MARK: - Koncept
 
-struct ConceptSec: Identifiable {
-    var id: String
-    var title: String
-    var text: String
-    var kind: String
-    var raw: [String: Any]
-}
 
-struct ConceptEditor: View {
-    let dav: Dav
-    let doc: DocInfo
-    @State private var secs: [ConceptSec] = []
-    @State private var loaded = false
-    @State private var busy = false
-    @State private var msg = ""
-    @State private var err = ""
-
-    var body: some View {
-        Group {
-            if !err.isEmpty { Text(err).foregroundColor(.red).padding() }
-            else if !loaded { ProgressView("Načítavam…") }
-            else {
-                GlassList {
-                    ForEach($secs) { $s in
-                        Section {
-                            if s.kind.isEmpty {
-                                TextField("Názov poľa", text: $s.title).font(.headline)
-                                TextEditor(text: $s.text).frame(minHeight: 140)
-                            } else {
-                                Text(s.title.isEmpty ? s.kind : s.title).font(.headline)
-                                Text("Toto pole sa upravuje v appke na Macu.").font(.footnote).foregroundColor(.secondary)
-                            }
-                        } footer: {
-                            if s.kind.isEmpty { Text("Každý riadok je odrážka, odsadenie dvoma medzerami vytvorí podbodku.") }
-                        }
-                    }
-                    .onDelete { at in removeSecs(at) }
-                    Section {
-                        Button { secs.append(ConceptSec(id: "k" + String(UUID().uuidString.prefix(8)).lowercased(), title: "", text: "", kind: "", raw: [:])) } label: { Label("Pridať pole", systemImage: "plus") }
-                        if !msg.isEmpty { Text(msg).font(.footnote).foregroundColor(.secondary) }
-                    }
-                }
-            }
-        }
-        .navigationTitle("Koncept")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .navigationBarTrailing) {
-                Button(busy ? "Ukladám…" : "Uložiť") { Task { await save() } }.disabled(busy || !loaded)
-            }
-        }
-        .task { await load() }
-    }
-
-    private func removeSecs(_ at: IndexSet) {
-        var ok = IndexSet()
-        for i in at where secs[i].kind.isEmpty { ok.insert(i) }
-        secs.remove(atOffsets: ok)
-    }
-
-    private func load() async {
-        do {
-            guard let f = doc.file else { throw DavError.parse }
-            let o = try await DocIO.dict(dav, f.path)
-            let c = o["concept"] as? [String: Any]
-            let list = (c?["sections"] as? [[String: Any]]) ?? []
-            secs = list.map { (s: [String: Any]) -> ConceptSec in
-                let items = (s["items"] as? [[String: Any]]) ?? []
-                let lines = items.map { (i: [String: Any]) -> String in
-                    let lvl = max(0, min(3, i["lvl"] as? Int ?? 0))
-                    return String(repeating: "  ", count: lvl) + plain(i["text"] as? String ?? "")
-                }
-                return ConceptSec(id: s["id"] as? String ?? UUID().uuidString, title: s["title"] as? String ?? "", text: lines.joined(separator: "\n"), kind: s["kind"] as? String ?? "", raw: s)
-            }
-            loaded = true
-        } catch { err = error.localizedDescription }
-    }
-
-    private func save() async {
-        busy = true; msg = ""
-        defer { busy = false }
-        do {
-            guard let f = doc.file else { throw DavError.parse }
-            var o = try await DocIO.dict(dav, f.path)           // najnovší súbor – prepíše sa iba koncept
-            var sections: [[String: Any]] = []
-            for s in secs {
-                if !s.kind.isEmpty { sections.append(s.raw); continue }
-                // nezmenené pole ostane presne tak (odrážky nesú spojenie textu s fotkou zo záložky Koncept)
-                let was = ((s.raw["items"] as? [[String: Any]]) ?? []).map { String(repeating: "  ", count: max(0, min(3, $0["lvl"] as? Int ?? 0))) + plain($0["text"] as? String ?? "") }.joined(separator: "\n")
-                if s.text == was && s.title == (s.raw["title"] as? String ?? "") && s.raw["items"] != nil { sections.append(s.raw); continue }
-                var items: [[String: Any]] = []
-                for line in s.text.components(separatedBy: "\n") {
-                    var t = line.trimmingCharacters(in: .whitespaces)
-                    if t.isEmpty { continue }
-                    var lead = 0
-                    for ch in line { if ch == " " { lead += 1 } else if ch == "\t" { lead += 2 } else { break } }
-                    if t.hasPrefix("- ") || t.hasPrefix("• ") { t = String(t.dropFirst(2)) }
-                    items.append(["id": "i" + String(UUID().uuidString.prefix(8)).lowercased(), "text": t, "lvl": min(3, lead / 2)])
-                }
-                var n = s.raw
-                n["id"] = s.id; n["title"] = s.title; n["items"] = items
-                if n["photos"] == nil { n["photos"] = [Any]() }
-                sections.append(n)
-            }
-            var c = (o["concept"] as? [String: Any]) ?? [:]
-            c["sections"] = sections
-            c["m"] = Int64(Date().timeIntervalSince1970 * 1000)
-            o["concept"] = c
-            try await DocIO.save(dav, f.path, o)
-            msg = "Koncept je uložený."
-        } catch { msg = error.localizedDescription }
-    }
-}
 
 // MARK: - Scenár cez Claude
 
