@@ -3752,7 +3752,9 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
   }
   const gfxOf = (html) => (String(html || '').match(/<div class="gfx">[\s\S]*?<\/div>/g) || []).join('');
   const noGfx = (html) => String(html || '').replace(/<div class="gfx">[\s\S]*?<\/div>/g, '');
-  const liteShort = (b) => RD.htmlToText(b.text || '').trim().length <= 240;      // krátky text sa neskracuje
+  // recenzie hostí ostávajú v lite doslovne: blok s recenziami v názve, hviezdičky v texte alebo samostatný nadpis „Recenzie“
+  const liteReviews = (b) => /recenzi|review/i.test(b.title || '') || /[★☆]/.test(b.text || '') || RD.htmlToText(b.text || '').split('\n').some((l) => /^\s*(recenzie|recenzia|reviews?)\b[^.!?]{0,40}:?\s*$/i.test(l));
+  const liteShort = (b) => liteReviews(b) || RD.htmlToText(b.text || '').trim().length <= 240;      // krátky text a recenzie sa neskracujú
   // bez AI: vyberú sa celé vety (nikdy sa nerežú) – úvod scény, vety s tučným/červeným textom a najvýznamnejšie zo zvyšku
   function liteQuick(b) {
     const S0 = liteParse(b.text); if (S0.length < 4) return b.text;
@@ -3803,7 +3805,7 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
     const seg = h('div', { class: 'seg' });
     const drawSeg = () => { seg.innerHTML = ''; for (const [k, n] of [['ai', 'Zhrnúť cez AI'], ['quick', 'Rýchlo bez AI']]) seg.append(h('button', { type: 'button', class: how === k ? 'on' : '', disabled: k === 'ai' && !canAi ? true : null, onclick: () => { how = k; drawSeg(); } }, n)); };
     drawSeg();
-    body.append(h('p', { class: 'note-s' }, 'Text každej scény sa nahradí súhrnom s dôležitými bodmi (tučné a červené veci ostanú). Názov, čas, pravý stĺpec, poznámky, odkazy, fotky, hlavička a postavy sa nemenia. PDF má na každej strane označenie LITE a tlmené farby; pôvodný scenár sa nemení.'),
+    body.append(h('p', { class: 'note-s' }, 'Text každej scény sa nahradí súhrnom s dôležitými bodmi (tučné a červené veci ostanú). Recenzie ostanú doslovne. Názov, čas, pravý stĺpec, poznámky, odkazy, fotky, hlavička a postavy sa nemenia. PDF má na každej strane označenie LITE a tlmené farby; pôvodný scenár sa nemení.'),
       h('p', { class: 'note-s' }, `Scény na skrátenie: ${items.length}`), ...(canAi ? [] : [h('p', { class: 'note-s' }, 'Súhrn cez AI potrebuje kľúč v Nastaveniach › AI.')]),
       seg, h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: () => run() }, ico('list', 'Vytvoriť lite'))));
     icons(body);
