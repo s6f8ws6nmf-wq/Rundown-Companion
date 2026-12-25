@@ -57,11 +57,18 @@ function rdPrompt(inp) {
   var pres = o.pres || (p.pres && p.pres.slides && p.pres.slides.length ? rdPresText(JSON.stringify({ pres: p.pres })) : '');
   if (on('pres') && pres) more += '\n\nPREZENTÁCIA:\n' + String(pres).slice(0, 60000);
   if (on('trans')) more += rdTransText(p, 90000, 15000);
+  if (on('concept') && o.pages) more += RDAI.webText(o.pages, 60000).text;
   var sk = (A.skills || []).filter(function (x) { return x.on && x.text; });
   if (sk.length) more += '\n\nSKILLY (pravidlá a postupy, ktoré musíš dodržať):\n' + sk.map(function (x) { return '### ' + x.name + (x.desc ? ' – ' + x.desc : '') + '\n' + x.text; }).join('\n\n');
   return RDAI.CLAUDE_RULES + '\n\nÚLOHA: ' + task + '\n\nKONCEPT:\n' + (on('concept') ? (rdConceptText(p) || '(prázdny)') : '(nepoužiť)') +
     '\n\nPOSTAVY (casting):\n' + (on('people') ? (rdCastingText(p) || '(zatiaľ žiadne)') : '(nepoužiť)') +
     '\n\nDNI VÝROBY (zachovaj označenia a dátumy):\n' + days + '\n\nZOZNAMY V APLIKÁCII:\nKAMERY: ' + p.lists.cameras.join(', ') + '\nZVUK: ' + p.lists.sound.join(', ') + more;
+}
+// odkazy z konceptu, ktoré má appka stiahnuť
+function rdLinks(inp) {
+  var o = JSON.parse(inp);
+  if ((o.ai || {}).concept === false) return JSON.stringify([]);
+  return JSON.stringify(RDAI.webLinks(RD.normalize(o.proj)).read);
 }
 // fotky konceptu a vložené PDF, ktoré idú s textom zadania (inp ako pre rdPrompt)
 function rdFiles(inp) {

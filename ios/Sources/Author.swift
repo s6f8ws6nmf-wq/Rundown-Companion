@@ -161,6 +161,36 @@ struct ConceptEditor: View {
 
 // MARK: - Scenár cez Claude
 
+/// Stránky z odkazov v koncepte (podklad pre AI). Raz stiahnutá sa 10 minút nesťahuje znova.
+@MainActor
+enum WebPages {
+    private static var cache: [String: (at: Date, html: String)] = [:]
+
+    static func load(_ urls: [String]) async -> [[String: String]] {
+        var out: [[String: String]] = []
+        for u in urls {
+            if let c = cache[u], Date().timeIntervalSince(c.at) < 600 { out.append(["url": u, "html": c.html]); continue }
+            guard let url = URL(string: u) ?? u.addingPercentEncoding(withAllowedCharacters: .urlFragmentAllowed).flatMap(URL.init(string:)) else { out.append(["url": u, "html": ""]); continue }
+            var r = URLRequest(url: url, timeoutInterval: 15)
+            r.setValue("text/html,text/plain", forHTTPHeaderField: "Accept")
+            var html = ""
+            if let (d, resp) = try? await URLSession.shared.data(for: r), let h = resp as? HTTPURLResponse, h.statusCode == 200,
+               (h.mimeType ?? "text/html").hasPrefix("text/") || (h.mimeType ?? "").contains("xhtml") {
+                var enc = String.Encoding.utf8
+                if let n = h.textEncodingName {
+                    let cf = CFStringConvertIANACharSetNameToEncoding(n as CFString)
+                    if cf != kCFStringEncodingInvalidId { enc = String.Encoding(rawValue: CFStringConvertEncodingToNSStringEncoding(cf)) }
+                }
+                html = String(data: d, encoding: enc) ?? String(data: d, encoding: .windowsCP1250) ?? ""
+                if h.mimeType == "text/plain" { html = html.replacingOccurrences(of: "<", with: "&lt;") }
+            }
+            if !html.isEmpty { cache[u] = (Date(), html) }
+            out.append(["url": u, "html": html])          // prázdne = neprečítané
+        }
+        return out
+    }
+}
+
 struct AIGenView: View {
     let dav: Dav
     let doc: DocInfo
@@ -255,6 +285,9 @@ struct AIGenView: View {
         }
         var inp: [String: Any] = ["proj": proj, "ai": ai, "archive": archive, "pres": pres]
         if let m = mustra { inp["mustra"] = m }
+        let links = RDJS.shared.call("rdLinks", [String(decoding: try JSONSerialization.data(withJSONObject: inp), as: UTF8.self)])
+        let urls = (links.flatMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) }) as? [String] ?? []
+        inp["pages"] = await WebPages.load(urls)
         let data = try JSONSerialization.data(withJSONObject: inp)
         guard let prompt = RDJS.shared.call("rdPrompt", [String(decoding: data, as: UTF8.self)]) else { throw rdError("Zadanie sa nepodarilo zostaviť. \(RDJS.shared.lastError)") }
         let files = RDJS.shared.call("rdFiles", [String(decoding: data, as: UTF8.self)]) ?? ""

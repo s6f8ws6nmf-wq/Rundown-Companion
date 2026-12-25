@@ -3337,6 +3337,7 @@
     opts = opts || {};
     // koncept („Vytvoriť cez AI“, „Skopírovať pre AI“) dostane aj prezentáciu a prepisy rozhovorov z videí; modul AI ich pridáva podľa zaškrtnutí
     if (!opts.own && opts.more == null) opts.more = await aiPresText() + aiTransText(90000, 15000);
+    if (!opts.noConcept) opts.more = (opts.more || '') + await aiWebText((prefs.ai || {}).provider === 'groq' ? 6000 : 60000);
     const days = doc.days.map((d) => `${d.label}${d.title ? ' – ' + d.title : ''}${d.date ? ' | ' + d.date : ''}`).join('\n');
     return `${window.RDAI.CLAUDE_RULES}
 ÚSPORA TOKENOV: Ak máš skill „rundown-scenar“, použi ho – pravidlá formátu sú v ňom a nemusíš ich čítať znova. Ak ho nemáš (napr. v Claude), vytvor si z PRAVIDIEL FORMÁTU vyššie skill „rundown-scenar“ a pri ďalších epizódach použi ten.
@@ -3381,6 +3382,33 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
   const AI_PRICE = { 'claude-haiku-5-5': { n: 'Haiku', p: (i) => (i > 100000 ? [0.5, 2.5] : [0.1, 0.5]) }, 'claude-sonnet-5-5': { n: 'Sonnet', p: () => [2, 10] } };
   const aiCost = (model, inp, out) => { const m = AI_PRICE[model]; if (!m) return null; const [a, b] = m.p(inp); return (inp * a + out * b) / 1e6; };
   const money = (usd) => { const d = usd < 0.1 ? 3 : 2, f = (v) => v.toFixed(d).replace('.', ','); return `${f(usd)} USD (≈ ${f(usd * 0.93)} €)`; };
+  // obsah stránok z odkazov v koncepte (stiahne ich appka); raz stiahnutá stránka sa 10 minút nesťahuje znova
+  const webCache = new Map();
+  let webNote = '';
+  async function aiWebText(max) {
+    const { read, skip } = window.RDAI.webLinks(doc), pages = [], failed = [...skip];
+    await Promise.all(read.map(async (url, i) => {
+      let c = webCache.get(url);
+      if (!c || Date.now() - c.at > 600000) {
+        try {
+          const r = await Promise.race([Host.http({ url, headers: { Accept: 'text/html,text/plain' } }), new Promise((_, no) => setTimeout(() => no(new Error('čas vypršal')), 20000))]);
+          if (r.status !== 200 || !/text\/(html|plain)|xhtml/i.test(r.type || 'text/html')) throw new Error(String(r.status));
+          let html = r.text;
+          const cs = (/charset=["']?\s*([\w-]+)/i.exec(r.type || '') || /<meta[^>]+charset=["']?\s*([\w-]+)/i.exec(html.slice(0, 4000)) || [])[1];
+          if (cs && !/^utf-?8$/i.test(cs) && r.base64) { try { html = new TextDecoder(cs).decode(Uint8Array.from(atob(r.base64), (x) => x.charCodeAt(0))); } catch (_) {} }
+          c = { at: Date.now(), html: /text\/plain/i.test(r.type || '') ? html.replace(/</g, '&lt;') : html };
+          webCache.set(url, c);
+        } catch (_) { c = null; }
+      }
+      if (c) pages[i] = { url, html: c.html }; else failed.push(url);
+    }));
+    const w = window.RDAI.webText(pages.filter(Boolean), max);
+    failed.push(...w.failed);
+    const note = failed.join(', ');
+    if (note && note !== webNote) toast(`Tieto odkazy sa neprečítali (AI dostane iba adresu): ${note}`);
+    webNote = note;
+    return w.text;
+  }
   // fotky konceptu zmenšené na 1024 px – AI ich prečíta a stoja menej
   async function aiFiles(on) {
     if (!on) return null;
