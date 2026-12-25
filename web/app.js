@@ -3292,6 +3292,9 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
   // opt.groq = výslovne Groq (preklady prezentácie a recenzií), nech sa nepoužije Gemini
   // AI na preklady (Nastavenia › AI › Preklady): 'groq' (predvolené) | 'gemini' | 'ai' = AI z nastavení
   const transOpt = () => ({ via: (prefs.trans && prefs.trans.provider) || 'groq' });
+  // AI na Scenár lite (Nastavenia › AI › Scenár lite): 'auto' (predvolené: Gemini so zabudovaným kľúčom, ak je kľúč Claude iba na scenáre) | 'gemini' | 'groq' | 'ai' = AI z nastavení (aj Claude)
+  const liteMode = () => (prefs.lite && prefs.lite.provider) || 'auto';
+  const liteOpt = () => { const m = liteMode(); return m === 'gemini' ? { via: 'gemini' } : m === 'groq' ? { via: 'groq' } : m === 'ai' ? { scen: true } : undefined; };
   // približná cena (USD za 1 mil. tokenov; Haiku je drahší pri vstupe nad 100 tisíc tokenov) – iba orientačne
   let aiLastUsage = null;
   // spotreba Claude na jeden scenár (iba lokálne, localStorage) a odhad ceny ďalšieho odoslania – ukazuje ich dolná lišta
@@ -3782,7 +3785,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
 - "s": 1–3 plynulé celé vety: čo sa v scéne deje, kto v nej je, ako sa vyvíja a čím končí.
 - "p": 1–6 dôležitých bodov (celé, zrozumiteľné vety alebo heslá). Dôležité je hlavne to, čo je v texte tučné <b>…</b> alebo červené <r>…</r> – také veci NESMÚ chýbať; značky <b> a <r> pri nich ponechaj. Potom otázky a repliky, bez ktorých scéna nefunguje.
 - Zachovaj fakty, mená, čísla a jazyk textu. Nič nevymýšľaj, neopakuj názov scény, nepíš to isté v "s" aj v "p".
-Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"]}}\n\nSCÉNY:\n${bt.join('\n\n')}`);
+Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"]}}\n\nSCÉNY:\n${bt.join('\n\n')}`, liteOpt());
         let j = null; try { j = JSON.parse(txt.replace(/^```(json)?\s*|```\s*$/g, '').trim()); } catch (_) { const m = /\{[\s\S]*\}/.exec(txt); if (m) try { j = JSON.parse(m[0]); } catch (_) {} }
         if (j) Object.assign(out, j);
       } catch (e) { err = e.message; }
@@ -3797,14 +3800,14 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
   }
   async function openLite() {
     const items = liteScenes(doc).filter(({ b }) => !liteShort(b));
-    const A = prefs.ai || {}, canAi = !!(A.key || prefs.groqKey);
+    const A = prefs.ai || {}, lm = liteMode(), canAi = lm === 'gemini' || lm === 'groq' ? true : lm === 'ai' ? !!A.key : !!(A.key || prefs.groqKey);
     const body = h('div', {}); dialog('Scenár lite – súhrn scén', body, true);
     let how = canAi ? 'ai' : 'quick';
     const seg = h('div', { class: 'seg' });
     const drawSeg = () => { seg.innerHTML = ''; for (const [k, n] of [['ai', 'Zhrnúť cez AI'], ['quick', 'Rýchlo bez AI']]) seg.append(h('button', { type: 'button', class: how === k ? 'on' : '', disabled: k === 'ai' && !canAi ? true : null, onclick: () => { how = k; drawSeg(); } }, n)); };
     drawSeg();
     body.append(h('p', { class: 'note-s' }, 'Text každej scény sa nahradí súhrnom s dôležitými bodmi (tučné a červené veci ostanú). Názov, čas, pravý stĺpec, poznámky, odkazy, fotky, hlavička a postavy sa nemenia. PDF má na každej strane označenie LITE a tlmené farby; pôvodný scenár sa nemení.'),
-      h('p', { class: 'note-s' }, `Scény na skrátenie: ${items.length}`), ...(canAi ? [] : [h('p', { class: 'note-s' }, 'Súhrn cez AI potrebuje kľúč v Nastaveniach › AI.')]),
+      h('p', { class: 'note-s' }, `Scény na skrátenie: ${items.length}`), ...(canAi ? [h('p', { class: 'note-s' }, 'AI na súhrn: ' + ({ auto: 'automaticky', gemini: 'Google Gemini', groq: 'Groq', ai: (AI_PROV[A.provider] || {}).name || 'AI z nastavení' })[lm] + ' (Nastavenia › AI › Scenár lite)')] : [h('p', { class: 'note-s' }, 'Súhrn cez AI potrebuje kľúč v Nastaveniach › AI.')]),
       seg, h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: () => run() }, ico('list', 'Vytvoriť lite'))));
     icons(body);
     const run = async () => {
@@ -10481,8 +10484,17 @@ Vráť CELÝ návrh znova v rovnakom formáte – aj scény z predošlého návr
         h('div', { class: 'grid2' }, h('label', {}, 'Preklady cez'), sel),
         h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: async () => { prefs.trans = { provider: sel.value }; await Host.prefSet({ key: 'trans', value: prefs.trans }); toast('AI na preklady je nastavená.'); } }, 'Uložiť')));
     })();
+    // AI na Scenár lite: ktorá AI zhrnie text scén (predvolene automaticky = Gemini, ak je Claude iba na scenáre)
+    const liteCard = (() => {
+      const cur = liteMode();
+      const sel = h('select', { style: 'width:100%' }, [['auto', 'Automaticky (predvolené)'], ['gemini', 'Google Gemini'], ['groq', 'Groq (bezplatné)'], ['ai', 'AI z nastavenia vyššie (' + ((AI_PROV[(prefs.ai && prefs.ai.provider) || 'gemini'] || {}).name || 'Gemini') + ')']].map(([v, n]) => h('option', { value: v, selected: v === cur }, n)));
+      return h('div', { class: 'card' }, h('h3', {}, 'AI na Scenár lite'),
+        h('p', { class: 'note-s' }, 'Vyberte, ktorá AI zhrnie text scén v Scenári lite. Automaticky: ak je v nastavení vyššie kľúč Claude iba na scenáre, ide to cez Google Gemini (zabudovaný kľúč), inak cez AI z nastavenia alebo Groq. „AI z nastavenia vyššie“ použije vybranú AI (aj Claude) bez ohľadu na voľbu „iba na generovanie scenárov“.'),
+        h('div', { class: 'grid2' }, h('label', {}, 'Scenár lite cez'), sel),
+        h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: async () => { prefs.lite = { provider: sel.value }; await Host.prefSet({ key: 'lite', value: prefs.lite }); toast('AI na Scenár lite je nastavená.'); } }, 'Uložiť')));
+    })();
     const aiCards = [
-      aiCard, transCard,
+      aiCard, transCard, liteCard,
       h('div', { class: 'card' }, h('h3', {}, 'Groq – kontrola scenára a AI vyhľadávanie v archíve'),
         h('p', { class: 'note-s' }, 'Bezplatný kľúč získate na console.groq.com › API Keys. Kľúč ostáva iba v tomto zariadení.'),
         h('div', { class: 'grid2' }, h('label', {}, 'API kľúč'), key, h('label', {}, 'Model'), model),
@@ -10702,6 +10714,7 @@ Vráť CELÝ návrh znova v rovnakom formáte – aj scény z predošlého návr
     try { if (Host.loggerInstalled) loggerInstalled = !!(await Host.loggerInstalled()); } catch (_) {}
     drawMods(); if (!modOn(mod)) { const f = MODS.find((x) => modOn(x[0])); if (f) setMod(f[0]); } else renderSide();
     try { const g = await Host.prefGet({ key: 'trans' }); if (g) prefs.trans = g; } catch (_) {}
+    try { const g = await Host.prefGet({ key: 'lite' }); if (g) prefs.lite = g; } catch (_) {}
     try { const g = await Host.prefGet({ key: 'groq' }); if (g) { prefs.groqKey = g.key || ''; prefs.groqModel = g.model || prefs.groqModel; } } catch (_) {}
     if (!prefs.groqKey) prefs.groqKey = GROQ_KEY;
     if (!prefs.ai || !prefs.ai.key) prefs.ai = { provider: 'gemini', key: GEMINI_KEY, model: '', url: '' };
