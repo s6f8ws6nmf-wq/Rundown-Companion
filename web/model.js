@@ -238,7 +238,9 @@
     if (x.concept && Array.isArray(x.concept.sections)) p.concept = { m: Number(x.concept.m) || 0, presAdded: !!x.concept.presAdded, linksAdded: !!x.concept.linksAdded, sections: x.concept.sections.filter((o) => o && typeof o === 'object').map((sec) => ({
       id: S(sec.id, 64) || rid('k'), title: S(sec.title, 120), photos: arr(sec.photos).map((m) => { const n = normMedia(m); if (n && m.who) n.who = S(m.who, 80); return n; }).filter(Boolean),
       // pole PREZENTÁCIA: kind 'pres', link = prepojenie na prezentáciu v Rundown Companion {path, show, title, own}, file = vložený súbor {name, type, size, data (base64)}
-      kind: sec.kind === 'pres' ? 'pres' : sec.kind === 'links' ? 'links' : '',
+      kind: ['pres', 'links', 'wa', 'files'].includes(sec.kind) ? sec.kind : '',
+      seen: sec.kind === 'wa' ? arr(sec.seen).filter((v) => typeof v === 'string').slice(-5000).map((v) => S(v, 80)) : undefined,
+      files: sec.kind === 'files' ? arr(sec.files).filter((f) => f && typeof f === 'object').slice(0, 100).map((f) => ({ id: S(f.id, 64) || rid('f'), name: S(f.name, 200), type: S(f.type, 100), size: Number(f.size) || 0, url: S(f.url, 2000), text: S(f.text, 100000), data: typeof f.data === 'string' && f.data.length < 14e6 ? f.data : '' })) : undefined,
       urls: sec.kind === 'links' ? arr(sec.urls).filter((u) => u && typeof u === 'object').slice(0, 200).map((u) => ({ id: S(u.id, 64) || rid('u'), title: S(u.title, 200), url: S(u.url, 2000) })) : undefined,
       link: sec.link && typeof sec.link === 'object' ? { path: S(sec.link.path, 600), show: S(sec.link.show, 120), title: S(sec.link.title, 200), own: !!sec.link.own } : null,
       file: sec.file && typeof sec.file === 'object' && typeof sec.file.data === 'string' ? { name: S(sec.file.name, 200), type: S(sec.file.type, 100), size: Number(sec.file.size) || 0, data: sec.file.data } : null,

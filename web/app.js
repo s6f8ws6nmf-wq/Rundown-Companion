@@ -1003,22 +1003,149 @@
         h('button', { onclick: () => openDir('places') }, ico('home', 'Adresár lokácií')))),
       h('div', { class: 'card' }, h('h3', {}, 'Dispozície knižnice'), list));
   }
-  // ---------- Koncept (module Scenár): ideas in bullet points + photos, in fields of your own; the base for AI ----------
-  const CONCEPT_DEF = ['Obsahový koncept', 'Prestavba', 'Nápady na scény'];
+  // ---------- Koncept (module Scenár): blok textu s fotkami, správy z WhatsAppu, súbory, prezentácie, prepisy videí – základ pre AI ----------
   const newItem = (text, lvl) => ({ id: RD.rid('i'), text: text || '', lvl: lvl || 0 });
   function conceptOf() {
-    if (!doc.concept) doc.concept = { m: 0, sections: CONCEPT_DEF.map((t) => ({ id: RD.rid('k'), title: t, items: [newItem()], photos: [] })) };
-    if (!doc.concept.sections.some((x) => x.kind === 'links') && !doc.concept.linksAdded) { doc.concept.linksAdded = true; doc.concept.sections.push({ id: RD.rid('k'), title: 'ODKAZY', kind: 'links', items: [], photos: [], urls: [] }); }
-    if (!doc.concept.sections.some((x) => x.kind === 'pres') && !doc.concept.presAdded) { doc.concept.presAdded = true; doc.concept.sections.push({ id: RD.rid('k'), title: 'PREZENTÁCIA', kind: 'pres', items: [], photos: [], link: null, file: null }); }      // nové pole sa pridá raz každému konceptu
-    return doc.concept;
+    if (!doc.concept) doc.concept = { m: 0, sections: [] };
+    const C = doc.concept, shaped = window.RDAI.shape(C.sections);          // staršie polia sa prenesú do nového tvaru
+    if (shaped.length !== C.sections.length || shaped.some((x, i) => x !== C.sections[i])) C.sections = shaped;
+    C.linksAdded = true; C.presAdded = true;
+    return C;
   }
   const ccommit0 = () => { doc.concept.m = Date.now(); commit(doc, { side: false }); };
   const ccommit = ccommit0;
+  const growBox = (ta) => { ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 2 + 'px'; };
+  function conceptText0(sec, placeholder) {
+    const ta = h('textarea', { class: 'cbox', placeholder, oninput: () => { window.RDAI.setBoxText(sec, ta.value); growBox(ta); ccommit(); } });
+    ta.value = window.RDAI.boxText(sec);
+    setTimeout(() => growBox(ta), 0);
+    return ta;
+  }
+  function conceptPhotos(sec) {
+    return sec.photos.length ? h('div', { class: 'cphotos' }, ...sec.photos.map((p) => h('div', { class: 'cphoto' },
+      h('img', { src: p.thumb || p.url, alt: '', title: p.url ? 'Otvoriť originál' : '', onclick: () => { if (p.url) Host.openUrl({ url: p.url }); } }),
+      h('button', { class: 'ib', title: 'Odstrániť fotku', onclick: () => { snapshot(); sec.photos.splice(sec.photos.indexOf(p), 1); ccommit(); renderMain(); toast('Fotka je odstránená.', { label: 'Vrátiť', fn: undo }); } }, ico('x'))))) : null;
+  }
+  async function conceptAddPhotos(secId, files) {
+    const id = doc.id;
+    for (const [k, f] of files.entries()) {
+      toast(`Nahrávam fotku ${k + 1}/${files.length}…`);
+      try {
+        const { m } = await blockPhoto(f, 'Koncept');
+        if (doc.id !== id) return;
+        const sec = conceptOf().sections.find((x) => x.id === secId); if (!sec) return;
+        sec.photos.push(m); ccommit();
+      } catch (e) { toast('Fotku sa nepodarilo načítať: ' + e.message); }
+    }
+    renderMain();
+  }
+  function photoButton(sec) {
+    const pick = h('input', { type: 'file', accept: 'image/*', multiple: true, hidden: true, onchange: () => { const f = [...pick.files]; pick.value = ''; conceptAddPhotos(sec.id, f); } });
+    return h('span', {}, h('button', { onclick: () => pick.click() }, ico('photo', 'Pridať fotky')), pick);
+  }
+  // fotky sa dajú na kartu aj pretiahnuť alebo vložiť zo schránky
+  function photoDrop(card, sec) {
+    const images = (l) => [...(l || [])].filter((f) => /^image\//.test(f.type));
+    card.addEventListener('dragover', (e) => { if ([...e.dataTransfer.types].includes('Files')) { e.preventDefault(); e.stopPropagation(); } });
+    card.addEventListener('drop', (e) => { const f = images(e.dataTransfer.files); if (f.length) { e.preventDefault(); e.stopPropagation(); conceptAddPhotos(sec.id, f); } });
+    card.addEventListener('paste', (e) => { const f = images(e.clipboardData && e.clipboardData.files); if (f.length) { e.preventDefault(); conceptAddPhotos(sec.id, f); } });
+    return card;
+  }
+  // ---------- priložené súbory ----------
+  async function fileText(f, buf) {
+    if (/\.(txt|csv|md|json|srt|vtt)$/i.test(f.name)) return new TextDecoder().decode(buf).slice(0, 100000);
+    if (/\.docx$/i.test(f.name)) {
+      const x = (await RDWA.unzip(buf)).find((e) => e.name === 'document.xml');
+      return x ? window.RDAI.docxText(new TextDecoder().decode(await x.read())).slice(0, 100000) : '';
+    }
+    return '';
+  }
+  async function conceptAddFiles(files) {
+    const id = doc.id;
+    for (const f of files) {
+      toast(`Pridávam súbor ${f.name}…`);
+      try {
+        const buf = new Uint8Array(await f.arrayBuffer()), pdf = /\.pdf$/i.test(f.name);
+        const rec = { id: RD.rid('f'), name: f.name, type: f.type || '', size: f.size, url: '', text: '', data: '' };
+        try { rec.text = await fileText(f, buf); } catch (_) {}
+        if (ncUserMode() || doc.nextcloud.url) { try { rec.url = await ncUpload(f, 'subor_' + f.name.replace(/\.[^.]+$/, '')); } catch (e) { toast('Do cloudu sa nenahralo: ' + e.message); } }
+        if ((pdf && f.size <= 10 * 1048576) || (!rec.url && f.size <= 5 * 1048576)) rec.data = Host.b64(buf);
+        if (!rec.url && !rec.data) { toast(`${f.name}: súbor je priveľký – nastavte cloud, alebo vložte menší.`); continue; }
+        if (doc.id !== id) return;
+        conceptOf().sections.find((x) => x.kind === 'files').files.push(rec); ccommit();
+      } catch (e) { toast(`${f.name}: ${e.message}`); }
+    }
+    renderMain();
+  }
+  function filesCard(sec) {
+    if (!sec.files) sec.files = [];
+    const pick = h('input', { type: 'file', multiple: true, hidden: true, onchange: () => { const f = [...pick.files]; pick.value = ''; conceptAddFiles(f); } });
+    const card = h('div', { class: 'card csec' }, h('h3', {}, 'Priložené súbory'),
+      ...sec.files.map((f) => h('div', { class: 'cfile' }, ico('copy'), h('b', {}, f.name), h('small', {}, `${f.size > 1048576 ? (f.size / 1048576).toFixed(1) + ' MB' : Math.ceil(f.size / 1024) + ' kB'}${f.text || /pdf$/i.test(f.name) && f.data ? ' · AI prečíta obsah' : ' · AI dostane iba názov'}`), h('span', { class: 'sp' }),
+        h('button', { onclick: async () => { try { if (f.url) await Host.openUrl({ url: f.url }); else await Host.exportFile({ name: f.name, base64: f.data, mime: f.type || 'application/octet-stream' }); } catch (e) { toast(e.message); } } }, f.url ? 'Otvoriť' : 'Uložiť do počítača'),
+        h('button', { class: 'ib', title: 'Odstrániť súbor', onclick: () => { snapshot(); sec.files.splice(sec.files.indexOf(f), 1); ccommit(); renderMain(); toast('Súbor je odstránený.', { label: 'Vrátiť', fn: undo }); } }, ico('trash')))),
+      h('div', { class: 'btns' }, h('button', { onclick: () => pick.click() }, ico('import', 'Pridať súbory'))), pick);
+    card.addEventListener('dragover', (e) => { if ([...e.dataTransfer.types].includes('Files')) { e.preventDefault(); e.stopPropagation(); } });
+    card.addEventListener('drop', (e) => { if (e.dataTransfer.files.length) { e.preventDefault(); e.stopPropagation(); conceptAddFiles([...e.dataTransfer.files]); } });
+    return card;
+  }
+  // ---------- prepisy videí z prezentácie (načítavajú sa samy) ----------
+  const trKey = 'rd.tr.';
+  const trGet = (url) => { try { return localStorage.getItem(trKey + url) || ''; } catch (_) { return ''; } };
+  const trPut = (url, t) => { try { localStorage.setItem(trKey + url, t); } catch (_) {} };
+  // prezentácie pripojené ku konceptu: [{title, pres, people (iba z cudzej prezentácie)}]
+  async function presList() {
+    const out = [], secs = ((doc.concept && doc.concept.sections) || []).filter((x) => x.kind === 'pres' && x.link);
+    for (const s of secs) {
+      try {
+        if (s.link.own) out.push({ title: s.link.title || '', pres: doc.pres, people: [] });
+        else { const j = JSON.parse(await Host.castingRead({ path: s.link.path })); out.push({ title: s.link.title || '', pres: j.pres, people: Array.isArray(j.people) ? j.people : [] }); }
+      } catch (_) {}
+    }
+    if (!secs.length && doc.pres && doc.pres.slides && doc.pres.slides.length) out.push({ title: '', pres: doc.pres, people: [] });
+    return out.filter((x) => x.pres && (x.pres.slides || []).length);
+  }
+  function presVideos(list) {
+    const seen = new Set(), out = [];
+    for (const { pres, people } of list) for (const { name, v } of [...(pres.slides || []).flatMap((x) => (x.vids || []).map((v) => ({ name: x.title || 'Prezentácia', v }))), ...people.flatMap((q) => (q.videos || []).map((v) => ({ name: q.name, v })))]) {
+      if (v && v.url && !seen.has(v.url)) { seen.add(v.url); out.push({ name: name + (v.title || v.cap ? ' – ' + (v.title || v.cap) : ''), v }); }
+    }
+    return out;
+  }
+  const trRunning = new Map();
+  function trLoad(v) {          // jeden prepis sa sťahuje iba raz, aj keď ho naraz chce karta aj AI
+    if (v.tr || trGet(v.url)) return Promise.resolve(v.tr || trGet(v.url));
+    if (!trRunning.has(v.url)) trRunning.set(v.url, getTranscript(Object.assign({}, v)).then((t) => { trPut(v.url, t); return t; }).finally(() => trRunning.delete(v.url)));
+    return trRunning.get(v.url);
+  }
+  function transCard() {
+    const body = h('div', {}, h('p', { class: 'note-s' }, 'Hľadám videá v prezentácii…'));
+    const card = h('div', { class: 'card csec ctrans' }, h('h3', {}, 'Prepisy videí z prezentácie'), body);
+    (async () => {
+      const vids = presVideos(await presList());
+      body.innerHTML = '';
+      if (!vids.length) { body.append(h('p', { class: 'note-s' }, 'V pripojenej prezentácii nie sú žiadne videá. Keď ich tam pridáte, prepisy sa sem načítajú samy.')); return; }
+      const rows = vids.map(({ name, v }) => {
+        const state = h('small', {}, 'čaká…'), text = h('div', {});
+        body.append(h('div', { class: 'ctr' }, h('div', { class: 'cfile' }, h('a', { class: 'play sm', href: v.url, onclick: openLink, title: v.url }, playSvg()), h('b', {}, name), h('span', { class: 'sp' }), state), text));
+        return { v, state, text };
+      });
+      for (const { v, state, text } of rows) {
+        const show = (t) => { state.textContent = `${window.RDTr.stripTc(t).split(/\s+/).length} slov`; text.append(h('details', {}, h('summary', {}, 'Zobraziť prepis'), h('div', { class: 'ctr-t' }, t))); };
+        const have = v.tr || trGet(v.url);
+        if (have) { show(have); continue; }
+        if (!window.RDTr.vimeoId(v.url)) { state.textContent = 'prepis sa dá načítať iba z Vimea'; continue; }
+        state.textContent = 'načítavam…';
+        try { show(await trLoad(v)); } catch (e) { state.textContent = e.message; }
+      }
+    })();
+    return card;
+  }
   function viewConcept() {
-    const C = conceptOf();
+    const C = conceptOf(), main = C.sections[0], wa = C.sections[1], files = C.sections[2];
     const page = h('div', { class: 'page concept' });
     page.append(h('div', { class: 'card cbar' },
-      h('div', { class: 'cbar-t' }, h('h3', {}, 'Koncept'), h('p', { class: 'note-s' }, 'Nápady v odrážkach – z nich sa dá postaviť scenár (aj cez AI). Enter = nová odrážka, Tab = odsadiť, ⇧Tab = späť, Backspace v prázdnej odrážke ju zmaže.')),
+      h('div', { class: 'cbar-t' }, h('h3', {}, 'Koncept'), h('p', { class: 'note-s' }, 'Všetko, čo tu je, dostane AI ako podklad k scenáru. Ak sa WhatsApp rozchádza s konceptom, platí koncept.')),
       h('div', { class: 'btns' },
         h('button', { title: 'Skopíruje koncept, postavy a vzory zo starých scenárov s pokynmi – vložíte do Clauda alebo inej AI, odpoveď vložíte späť', onclick: () => openAiCopy() }, ico('copy', 'Skopírovať pre AI')),
         h('button', { class: 'pri', title: 'AI priamo v aplikácii (API kľúč v Nastaveniach › AI) – postaví scenár, ukáže náhľad, schválite alebo dáte prerobiť', onclick: () => openAiCreate() }, ico('spark', 'Vytvoriť cez AI')))));
@@ -1034,18 +1161,14 @@
     const onCopy = (e) => { if (!allSel || !page.isConnected) return; e.preventDefault(); e.clipboardData.setData('text/plain', conceptPlain()); toast('Celý koncept je v schránke.'); };
     const onDown = () => { if (allSel) clearAll(); };
     document.addEventListener('keydown', onKey, true); document.addEventListener('copy', onCopy, true); document.addEventListener('mousedown', onDown, true);
-    page.append(waCard());
+    const top = h('div', { class: 'card csec' }, h('h3', {}, 'Koncept'), conceptText0(main, 'Sem píšte nápady a podklady k epizóde…'), conceptPhotos(main), h('div', { class: 'btns' }, photoButton(main)));
+    page.append(photoDrop(top, main), waCard(wa), filesCard(files));
+    for (const sec of C.sections.filter((x) => x.kind === 'pres')) page.append(presSection(sec));
+    page.append(h('button', { class: 'sadd', onclick: () => { C.sections.push({ id: RD.rid('k'), title: 'PREZENTÁCIA', kind: 'pres', items: [], photos: [], link: null, file: null }); ccommit(); renderMain(); } }, ico('plus', 'Pridať prezentáciu')));
+    page.append(transCard());
     if (ncUserMode()) page.append(h('div', { class: 'card cfold' },      // kam sa nahráva všetko z konceptu
       ico('folder'), h('div', { class: 'cfold-t' }, h('b', {}, 'Priečinok v cloude'), h('code', {}, doc.nextcloud.dir || ncDefDir()), h('span', { class: 'note-s' }, 'Sem sa nahrávajú všetky fotky a súbory konceptu.')),
       h('button', { onclick: async () => { const d = await ncPickFolder('Priečinok v cloude', doc.nextcloud.dir || ncRoot || '/'); if (!d) return; try { await ncMkdirs(d); } catch (e) { toast('Vlastný cloud: ' + e.message); return; } doc.nextcloud.dir = d; commit(doc); renderMain(); toast('Priečinok projektu: ' + d); } }, 'Zmeniť…')));
-    for (const sec of C.sections) page.append(!sec.kind && RDWA.blocky(sec) ? blockSection(sec) : conceptSection(sec));
-    page.append(h('button', { class: 'sadd', onclick: async () => {
-      const r = await ask('Nové pole konceptu', [{ label: 'Názov', ph: 'napr. Prestavba, Menu, Kampaň' }]); if (!r || !r[0].trim()) return;
-      C.sections.push({ id: RD.rid('k'), title: r[0].trim(), items: [newItem()], photos: [] }); ccommit(); renderMain();
-      setTimeout(() => { const l = $('main').querySelectorAll('.csec'); const t = l[l.length - 1] && l[l.length - 1].querySelector('textarea'); if (t) t.focus(); }, 30);
-    } }, ico('plus', 'Pridať pole')));
-    if (!C.sections.some((x) => x.kind === 'pres')) page.append(h('button', { class: 'sadd', onclick: () => { C.sections.push({ id: RD.rid('k'), title: 'PREZENTÁCIA', kind: 'pres', items: [], photos: [], link: null, file: null }); ccommit(); renderMain(); } }, ico('plus', 'Pridať pole Prezentácia')));
-    if (!C.sections.some((x) => x.kind === 'links')) page.append(h('button', { class: 'sadd', onclick: () => { C.sections.push({ id: RD.rid('k'), title: 'ODKAZY', kind: 'links', items: [], photos: [], urls: [] }); ccommit(); renderMain(); } }, ico('plus', 'Pridať pole Odkazy')));
     return page;
   }
   // ---------- WhatsApp do konceptu a bloky „fotka + text“ (web/wa.js; rovnaké ako záložka Koncept v iPhone) ----------
@@ -1075,12 +1198,13 @@
     try { const a = JSON.parse(waPref('groups.' + id) || 'null'); if (Array.isArray(a)) return a; } catch (_) {}
     const one = waPref('group.' + id); return one ? [one] : [];
   }
-  function waPickMany(id) {
+  function waPickMany(id, done) {
     const list = () => { try { return JSON.parse(waPref('chats') || '[]'); } catch (_) { return []; } };
     const btn = h('button', { class: 'wa-many' });
     const label = () => { const g = waGroups(id); btn.textContent = !g.length ? 'Vybrať konverzácie…' : g.length === 1 ? g[0] : `Konverzácie: ${g.length} (${g.join(', ')})`; btn.title = g.join('\n'); };
     const save = (g) => { waPref('groups.' + id, JSON.stringify(g)); waPref('group.' + id, g[0] || ''); label(); };
     const open = () => {
+      const before = waGroups(id).join('\n');
       const box = h('div', { class: 'wa-list' }), find = h('input', { placeholder: 'Hľadať konverzáciu', oninput: () => draw() });
       const draw = () => {
         const on = waGroups(id), all = list(), q = find.value.trim().toLowerCase();
@@ -1102,14 +1226,15 @@
         h('div', { class: 'btns wa-row' },
           h('button', { onclick: load }, ico('refresh', 'Načítať z WhatsAppu')),
           h('button', { onclick: () => { save([]); draw(); } }, 'Zrušiť výber'),
-          h('button', { class: 'pri', onclick: () => closeDialog() }, 'Hotovo'))));
+          h('button', { class: 'pri', onclick: () => { closeDialog(); if (done && waGroups(id).join('\n') !== before) done(); } }, 'Hotovo'))));
     };
     btn.onclick = open; label();
     return h('div', { class: 'wa-group' }, btn);
   }
-  function waCard() {
+  function waCard(sec) {
     const id = doc.id;
-    const group = waPickMany(id);
+    let read = null;
+    const group = waPickMany(id, () => read());          // po výbere konverzácií sa správy natiahnu samy
     const days = h('select', { onchange: (e) => { waDays = e.target.value; } }, ...[['1', 'Dnes'], ['7', '7 dní'], ['14', '14 dní'], ['30', '30 dní'], ['90', '90 dní'], ['0', 'Všetko']].map(([v, n]) => h('option', { value: v }, n)));
     days.value = waDays;
     const file = h('input', { type: 'file', accept: '.zip,.txt', hidden: true, onchange: async () => {
@@ -1121,7 +1246,7 @@
         await waAddAll([{ name, msgs: msgs.map((m) => Object.assign(m, { imgs: m.imgs.map((i) => new File([i.data], i.name, { type: /png$/i.test(i.name) ? 'image/png' : /hei[cf]$/i.test(i.name) ? 'image/heic' : /webp$/i.test(i.name) ? 'image/webp' : 'image/jpeg' })) })) }], false);
       } catch (e) { toast('Export sa nepodarilo načítať: ' + e.message); }
     } });
-    const read = async () => {
+    read = async () => {
       const d = new Date(); d.setHours(0, 0, 0, 0);
       const since = +waDays ? d.getTime() - (+waDays - 1) * 864e5 : 0;
       const toFile = (u, n) => { const b = atob(u.slice(u.indexOf(',') + 1)), x = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) x[i] = b.charCodeAt(i); return new File([x], `wa_${n}.jpg`, { type: 'image/jpeg' }); };
@@ -1136,17 +1261,21 @@
       if (chats.length) await waAddAll(chats, groups.length > 1);
       if (failed.length) toast(failed.join(' '));
     };
-    return h('div', { class: 'card wa-card' },
-      h('div', { class: 'cbar-t' }, h('h4', {}, 'WhatsApp'), h('p', { class: 'note-s' }, 'Najpresnejšie: v telefóne „Exportovať chat“ (s médiami) a súbor sem vložte. WhatsApp Web číta to, čo stránka ukáže – po načítaní si správy skontrolujte.')),
+    const card = h('div', { class: 'card wa-card' },
+      h('div', { class: 'cbar-t' }, h('h3', {}, 'WhatsApp'), h('p', { class: 'note-s' }, 'Najpresnejšie: v telefóne „Exportovať chat“ (s médiami) a súbor sem vložte. WhatsApp Web číta to, čo stránka ukáže – po načítaní si správy skontrolujte.')),
       h('div', { class: 'btns wa-row' },
         h('span', { class: 'note-s' }, 'Obdobie'), days,
         h('button', { onclick: () => file.click() }, ico('import', 'Načítať export chatu')), file),
       Host.waOpen ? h('div', { class: 'btns wa-row' }, group,
         h('button', { onclick: () => Host.waOpen() }, ico('open', 'Otvoriť WhatsApp')),
-        h('button', { class: 'pri', onclick: read }, ico('import', 'Načítať správy')),
+        h('button', { class: 'pri', onclick: () => read() }, ico('import', 'Načítať správy')),
         h('button', { onmousedown: (e) => e.preventDefault(), onclick: () => waSend(selectedText()) }, ico('share', 'Napísať do skupiny')),
         h('button', { class: 'ib', title: 'Odhlásiť WhatsApp a vymazať jeho údaje z počítača', onclick: async () => { await Host.waForget(); waPref('chats', ''); renderMain(); toast('WhatsApp je odhlásený.'); } }, ico('x'))) : null,
-      waStatus ? h('div', { class: 'note-s wa-status' }, waStatus) : null);
+      waStatus ? h('div', { class: 'note-s wa-status' }, waStatus) : null,
+      conceptText0(sec, 'Sem sa natiahnu správy z vybraných konverzácií. Text môžete upravovať.'), conceptPhotos(sec),
+      h('div', { class: 'btns' }, photoButton(sec),
+        Host.waOpen && (sec.items.length || sec.photos.length) ? h('button', { onclick: () => { if (!confirm('Text a fotky z WhatsAppu sa vymažú a načítajú znova. Vaše úpravy v tomto poli sa stratia (Cmd+Z ich vráti). Pokračovať?')) return; snapshot(); sec.items = []; sec.photos = []; sec.seen = []; sec.miss = []; ccommit(); renderMain(); read(); } }, ico('refresh', 'Načítať odznova')) : null));
+    return photoDrop(card, sec);
   }
   // text späť do skupiny: appka ho iba pripraví vo WhatsApp Web, odošle ho používateľ
   function selectedText() {
@@ -1178,121 +1307,28 @@
     if (ncUserMode() || doc.nextcloud.url) { try { m.url = await ncUpload(file, hint + '_' + m.id); } catch (_) { cloud = false; } }
     return { m, cloud };
   }
-  // správy → samostatné bloky; už vložená sa nezdvojí, iba dostane chýbajúce fotky
-  // Pole: jedna konverzácia → „WhatsApp“, viac konverzácií → „WhatsApp – názov“ (každá zvlášť)
+  // správy → text do jedného poľa; čo už bolo vložené, sa nezdvojí (ani po vašich úpravách textu)
   async function waAddAll(chats, many) {
-    const id = doc.id, sum = { added: 0, photos: 0, links: 0, noCloud: 0, bad: 0, miss: 0, more: 0 };
-    const total = chats.reduce((n, c) => n + c.msgs.length, 0);
-    if (!total) { toast('V tomto období nie sú žiadne správy.'); return; }
-    for (const chat of chats.slice().reverse()) {          // nové polia idú hore – od konca, nech ostane poradie výberu
-      if (chat.msgs.length && !await waAdd(chat, many, sum)) return;
-    }
-    if (doc.id !== id) return;
-    ccommit();
-    waStatus = `Pridané správy: ${sum.added}, fotky: ${sum.photos}, odkazy: ${sum.links}.` + (sum.miss ? ` Nestiahnuté fotky: ${sum.miss} – otvorte ich vo WhatsAppe a načítajte znova.` : '') + (sum.more ? ` V albumoch ostalo skrytých fotiek: ${sum.more} – použite export chatu.` : '') + (sum.noCloud ? ` Do cloudu sa nenahralo: ${sum.noCloud} (v koncepte sú).` : '') + (sum.bad ? ` Nepodarilo sa spracovať: ${sum.bad}.` : '');
-    renderMain(); toast(waStatus);
-  }
-  async function waAdd({ name, msgs }, many, sum) {
-    const id = doc.id, C = conceptOf();
-    const was = C.sections.filter((s) => !s.kind && RDWA.isWhatsApp(s)), title = name ? `WhatsApp – ${name}`.slice(0, 120) : 'WhatsApp';
-    let sec = was.find((s) => s.title === title) || (many ? null : was.find((s) => s.title === 'WhatsApp'));
-    if (!sec) { sec = { id: RD.rid('k'), title: many || was.length ? title : 'WhatsApp', items: [], photos: [] }; C.sections.unshift(sec); }
-    const lists = new Map([...was, sec].map((s) => [s, RDWA.blocks(s)])), list = lists.get(sec), changed = new Set([sec]);
-    for (const [n, m] of msgs.entries()) {
-      const key = RDWA.stableKey(m.date || Date.now(), m.key);
-      let old = null, at = null;          // tá istá správa (aj keby sa čas určil inak) – v ktoromkoľvek poli WhatsApp
-      for (const [s2, l] of lists) { const o = l.find((b) => b.key.slice(14) === key.slice(14)); if (o) { old = o; at = s2; break; } }
-      if (old && (old.photos.length || !m.imgs.length)) continue;
-      const got = [];
-      for (const f of m.imgs) {
-        toast(`Spracúvam fotky (správa ${n + 1} z ${msgs.length})…`);
-        try { const r = await blockPhoto(f, 'Koncept_WhatsApp'); if (m.who) r.m.who = m.who; got.push(r.m); if (!r.cloud) sum.noCloud++; } catch (_) { sum.bad++; }
-      }
-      if (doc.id !== id) { toast('Medzitým ste otvorili iný dokument – správy sa nevložili.'); return false; }
-      sum.photos += got.length;
-      if (old) { old.photos = got; changed.add(at); continue; }
-      const items = String(m.text).split('\n').filter((t) => t.trim()).map((t) => Object.assign(newItem(t.trim(), 0), m.who ? { who: m.who } : {}));
-      if (items.length || got.length) { list.push({ key, items, photos: got }); sum.added++; sum.links += waLinks(m.text); }
-    }
-    for (const s2 of changed) RDWA.store(s2, lists.get(s2).sort((a, b) => RDWA.timeOf(a.key) - RDWA.timeOf(b.key)));
-    sum.miss += msgs.filter((m) => m.miss).length; sum.more += msgs.reduce((t, m) => t + (m.more || 0), 0);
-    return true;
-  }
-  // odkazy zo správ aj do poľa ODKAZY (v texte správy ostávajú); vracia počet nových
-  function waLinks(text) {
-    const found = String(text).match(/https?:\/\/[^\s<>"]+/g) || [];
-    if (!found.length) return 0;
-    const C = conceptOf();
-    let sec = C.sections.find((s) => s.kind === 'links');
-    if (!sec) { sec = { id: RD.rid('k'), title: 'ODKAZY', kind: 'links', items: [], photos: [], urls: [] }; C.sections.push(sec); }
-    if (!Array.isArray(sec.urls)) sec.urls = [];
-    let n = 0;
-    for (const u of found) if (!sec.urls.some((x) => x.url === u)) { sec.urls.push({ id: RD.rid('u'), title: '', url: u }); n++; }
-    return n;
-  }
-  function blockSection(sec) {
-    const list = RDWA.blocks(sec), newest = waPref('newest') === '1';
-    const save = () => { RDWA.store(sec, list); ccommit(); };
-    const redraw = () => { save(); renderMain(); };
-    const grow = (ta) => { ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 'px'; };
-    const addPhotos = (block) => {
-      const pick = h('input', { type: 'file', accept: 'image/*', multiple: true, onchange: async () => {
-        const id = doc.id, t = Date.now();
-        for (const [k, f] of [...pick.files].entries()) {
-          toast(`Nahrávam fotku ${k + 1}/${pick.files.length}…`);
-          try {
-            const { m } = await blockPhoto(f, 'Koncept_' + sec.title);
-            if (doc.id !== id) return;
-            if (block) block.photos.push(m); else list.push({ key: RDWA.newKey(t), items: [], photos: [m] });      // každá nová fotka má svoj text
-          } catch (e) { toast('Fotku sa nepodarilo načítať: ' + e.message); }
+    const id = doc.id, sum = { added: 0, photos: 0, noCloud: 0, bad: 0, miss: 0, more: 0 };
+    if (!chats.some((c) => c.msgs.length)) { toast('V tomto období nie sú žiadne správy.'); return; }
+    for (const chat of chats) {
+      const box = () => conceptOf().sections.find((x) => x.kind === 'wa');
+      const msgs = chat.msgs.map((m) => ({ key: m.key, date: m.date || Date.now(), who: m.who, text: m.text, imgs: m.imgs.length, miss: !!m.miss, files: m.imgs, photos: [] }));
+      const fresh = window.RDAI.waFresh(box(), msgs).map((i) => msgs[i]);
+      for (const [n, m] of fresh.entries()) {
+        for (const f of m.files) {
+          toast(`Spracúvam fotky (správa ${n + 1} z ${fresh.length})…`);
+          try { const r = await blockPhoto(f, 'Koncept_WhatsApp'); m.photos.push(r.m); if (!r.cloud) sum.noCloud++; } catch (_) { sum.bad++; }
         }
-        redraw();
-      } });
-      pick.click();
-    };
-    const card = (b) => {
-      let who = (b.items.find((i) => i.who) || b.photos.find((p) => p.who) || {}).who || '';
-      const t = RDWA.timeOf(b.key), local = (ms) => new Date(ms - new Date(ms).getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
-      const whoIn = h('input', { class: 'wa-who', value: who, placeholder: 'Meno', title: 'Kto to napísal – do AI sa neposiela', oninput: (e) => {
-        who = e.target.value.slice(0, 80);
-        for (const x of [...b.items, ...b.photos]) { if (who) x.who = who; else delete x.who; }
-        save();
-      } });
-      const when = h('input', { class: 'wa-when', type: 'datetime-local', title: 'Dátum a čas správy – do AI sa neposiela', onchange: (e) => {
-        const ms = e.target.value ? new Date(e.target.value).getTime() : 0;
-        b.key = 'b' + String(Math.max(0, ms)).padStart(13, '0') + b.key.slice(14); redraw();
-      } });
-      if (t) when.value = local(t);
-      const links = h('div', { class: 'wa-links' });
-      const drawLinks = (v) => { links.innerHTML = ''; for (const u of v.match(/https?:\/\/[^\s<>"]+/g) || []) links.append(h('button', { class: 'wa-link', title: u, onclick: () => Host.openUrl({ url: u }) }, u)); };
-      const ta = h('textarea', { rows: '1', placeholder: b.photos.length ? 'Text k fotke' : 'Text' });
-      ta.value = b.items.map((i) => '  '.repeat(i.lvl || 0) + i.text).join('\n');
-      ta.addEventListener('input', () => {
-        b.items = ta.value.split('\n').filter((l) => l.trim()).map((l) => Object.assign(newItem(l.trim(), Math.min(3, Math.floor((/^ */.exec(l)[0].length) / 2))), who ? { who } : {}));
-        grow(ta); drawLinks(ta.value); save();
-      });
-      drawLinks(ta.value); setTimeout(() => grow(ta), 0);
-      return h('div', { class: 'wa-block' },
-        h('div', { class: 'wa-head' }, whoIn, when, h('span', { class: 'sp' }),
-          Host.waCompose ? h('button', { class: 'ib', title: 'Napísať tento text do WhatsApp skupiny', onmousedown: (e) => e.preventDefault(), onclick: () => waSend(selectedText() || ta.value) }, ico('share')) : null,
-          h('button', { class: 'ib', title: 'Pridať fotku k tomuto textu', onclick: () => addPhotos(b) }, ico('photo')),
-          h('button', { class: 'ib', title: 'Odstrániť blok', onclick: () => { snapshot(); list.splice(list.indexOf(b), 1); redraw(); toast('Blok je odstránený.', { label: 'Vrátiť', fn: undo }); } }, ico('trash'))),
-        b.photos.length ? h('div', { class: 'wa-photos' }, ...b.photos.map((p) => h('div', { class: 'wa-photo' }, h('img', { src: p.thumb || p.url, alt: '' }),
-          h('button', { class: 'ib', title: 'Odstrániť fotku', onclick: () => { b.photos.splice(b.photos.indexOf(p), 1); redraw(); } }, ico('x'))))) : null,
-        ta, links);
-    };
-    const title = h('input', { class: 'ctitle', value: sec.title, placeholder: 'Názov poľa', oninput: (e) => { sec.title = e.target.value; ccommit(); } });
-    const tools = h('div', { class: 'btns' },
-      h('button', { onclick: () => addPhotos(null) }, ico('photo', 'Fotky')),
-      h('button', { onclick: () => { list.push({ key: RDWA.newKey(Date.now()), items: [newItem()], photos: [] }); redraw(); } }, ico('plus', 'Text')));
-    const shown = newest ? [...list].reverse() : list;
-    const box = h('div', { class: 'card csec wa-conv' },
-      h('div', { class: 'csec-h' }, title,
-        h('button', { class: 'wa-order', onclick: () => { waPref('newest', newest ? '0' : '1'); renderMain(); } }, newest ? 'Najnovšie prvé' : 'Najstaršie prvé'),
-        h('button', { class: 'ib', title: 'Odstrániť pole', onclick: () => { const C = doc.concept, i = C.sections.indexOf(sec); snapshot(); C.sections.splice(i, 1); ccommit(); renderMain(); toast(`Pole „${sec.title || 'bez názvu'}“ je odstránené.`, { label: 'Vrátiť', fn: undo }); } }, ico('trash'))),
-      newest ? tools : null, ...shown.map(card), newest ? null : tools);
-    icons(box);
-    return box;
+        if (doc.id !== id) { toast('Medzitým ste otvorili iný dokument – správy sa nevložili.'); return; }
+      }
+      const r = window.RDAI.waAppend(box(), fresh, many ? chat.name : '');
+      sum.added += r.added; sum.photos += r.photos;
+      sum.miss += chat.msgs.filter((m) => m.miss).length; sum.more += chat.msgs.reduce((t, m) => t + (m.more || 0), 0);
+      ccommit();
+    }
+    waStatus = `Pridané správy: ${sum.added}, fotky: ${sum.photos}.` + (sum.miss ? ` Nestiahnuté fotky: ${sum.miss} – otvorte ich vo WhatsAppe a načítajte znova.` : '') + (sum.more ? ` V albumoch ostalo skrytých fotiek: ${sum.more} – použite export chatu.` : '') + (sum.noCloud ? ` Do cloudu sa nenahralo: ${sum.noCloud} (v koncepte sú).` : '') + (sum.bad ? ` Nepodarilo sa spracovať: ${sum.bad}.` : '');
+    renderMain(); toast(waStatus);
   }
   // ---------- Mustra (modul Scenár): základný vzor výroby – všeobecný scenár v poliach s odrážkami; import, úpravy, export PDF / Excel / Word ----------
   // Mustra je spoločná pre knižnicu: <knižnica>/mustra.json (01 LIBRARY), nie v scenári
@@ -3310,13 +3346,7 @@
     return page;
   }
   // ---------- AI: Skopírovať pre AI (clipboard) / Vytvoriť cez AI (API in the app) ----------
-  const conceptText = () => (doc.concept ? doc.concept.sections.map((s) => {
-    if (s.kind === 'links') { const u = (s.urls || []).filter((x) => x.url); return u.length ? `## ${s.title || 'ODKAZY'}\n` + u.map((x) => `- ${x.title ? x.title + ': ' : ''}${x.url} (${svcOf(x.url)})`).join('\n') : ''; }
-    if (s.kind === 'pres') return s.link ? `## ${s.title || 'PREZENTÁCIA'}\n(prepojená prezentácia: ${s.link.title})` : s.file ? `## ${s.title || 'PREZENTÁCIA'}\n(vložený súbor: ${s.file.name})` : '';
-    const bare = (t) => t.trim().replace(/^\[[^\]\n]*\d{1,2}:\d{2}[^\]\n]*\]\s*[^:\n]{1,60}:\s*/, '');      // „[14:03, 22. 12. 2026] Meno: “
-    const its = s.items.filter((i) => bare(i.text)).map((i) => '  '.repeat(i.lvl) + '- ' + bare(i.text));
-    return its.length || s.photos.length ? `## ${s.title || 'Pole'}\n${its.join('\n')}${s.photos.length ? `\n(fotky: ${s.photos.length}${s.photos.filter((m) => m.url).map((m) => ' ' + m.url).join('')})` : ''}` : '';
-  }).filter(Boolean).join('\n\n') : '');
+  const conceptText = () => window.RDAI.conceptText(doc.concept);
   // celý koncept ako čistý text: názov poľa a pod ním odrážky (všetky polia, aj Nápady na scény)
   const conceptPlain = () => conceptText().replace(/^## /gm, '').trim();
   const castingText = () => doc.people.filter((q) => q.name).map((q) => `- ${q.name}${q.age ? ', ' + q.age : ''}${q.role ? ' – ' + q.role : ''}${q.host ? ' (moderátor)' : ''}${q.minor ? ' (vedľajšia)' : ''}${q.absent ? ' – NEÚČINKUJE' : ''}${q.desc ? '\n  ' + RD.htmlToText(q.desc).replace(/\n+/g, ' ') : ''}${q.limits ? '\n  Obmedzenia: ' + q.limits : ''}${q.story ? '\n  Príbeh: ' + RD.htmlToText(q.story).replace(/\n+/g, ' ') : ''}`).join('\n');
@@ -3342,7 +3372,7 @@
     return `${window.RDAI.CLAUDE_RULES}
 ÚSPORA TOKENOV: Ak máš skill „rundown-scenar“, použi ho – pravidlá formátu sú v ňom a nemusíš ich čítať znova. Ak ho nemáš (napr. v Claude), vytvor si z PRAVIDIEL FORMÁTU vyššie skill „rundown-scenar“ a pri ďalších epizódach použi ten.
 
-ÚLOHA: ${aiTask(opts.extra, opts.own)}${!opts.noConcept && doc.concept && doc.concept.sections.some((s) => /whatsapp/i.test(s.title || '')) ? '\n' + window.RDAI.WHATSAPP_RULE : ''}
+ÚLOHA: ${aiTask(opts.extra, opts.own)}${!opts.noConcept && doc.concept && doc.concept.sections.some((s) => s.kind === 'wa' && s.items.length) ? '\n' + window.RDAI.WHATSAPP_RULE : ''}
 
 KONCEPT:
 ${opts.noConcept ? '(nepoužiť)' : (conceptText() || '(prázdny)')}
@@ -3635,30 +3665,19 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     return '\n\nSKILLY (pravidlá a postupy, ktoré musíš dodržať):\n' + on.map((x) => `### ${x.name}${x.desc ? ' – ' + x.desc : ''}\n${x.text}`).join('\n\n');
   }
   async function aiPresText() {
-    const sec = doc.concept && doc.concept.sections.find((x) => x.kind === 'pres' && x.link);
-    let pres = null, people = [];
-    try {
-      if (sec && sec.link.own) { pres = doc.pres; people = doc.people; }
-      else if (sec) { const j = JSON.parse(await Host.castingRead({ path: sec.link.path })); pres = j.pres; people = Array.isArray(j.people) ? j.people : []; }
-      else if (doc.pres && doc.pres.slides && doc.pres.slides.length) { pres = doc.pres; people = doc.people; }
-    } catch (_) {}
-    if (!pres || !(pres.slides || []).length) return '';
-    const sl = pres.slides.map((x) => [x.title, RD.htmlToText(x.text || '')].filter((t) => t && t.trim()).join(': ')).filter(Boolean).join('\n');
-    const text = sl ? `\n\nPREZENTÁCIA${sec && sec.link ? ' – ' + (sec.link.title || '') : ''}:\n${sl.slice(0, 20000)}` : '';
-    return text + await aiPresTrans(pres, people === doc.people ? [] : people);
+    const list = await presList();
+    const text = list.map((x) => { const t = (x.pres.slides || []).map((y) => [y.title, RD.htmlToText(y.text || '')].filter((v) => v && v.trim()).join(': ')).filter(Boolean).join('\n'); return t ? `\n\nPREZENTÁCIA${x.title ? ' – ' + x.title : ''}:\n${t.slice(0, 20000)}` : ''; }).join('');
+    return text + await aiPresTrans(list);
   }
-  // prepisy videí z prezentácie (snímky „Videá“ a postavy prepojenej prezentácie); chýbajúce z Vimea sa načítajú samy
-  const trCache = new Map();
-  async function aiPresTrans(pres, people) {
+  async function aiPresTrans(list) {
     if (AIS && AIS.trans === false) return '';
-    const list = [...(pres.slides || []).flatMap((x) => (x.kind === 'videos' || x.kind === 'title' ? (x.vids || []) : []).map((v) => ({ name: x.title || 'Prezentácia', v }))), ...people.flatMap((q) => (q.videos || []).map((v) => ({ name: q.name, v })))];
     const out = []; let n = 0;
-    for (const { name, v } of list) {
-      let tr = v.tr || trCache.get(v.url);
-      if (!tr && window.RDTr.vimeoId(v.url)) { try { tr = await getTranscript(v); trCache.set(v.url, tr); } catch (e) { toast(`Prepis (${name}): ${e.message}`); } }
+    for (const { name, v } of presVideos(list)) {
+      let tr = v.tr || trGet(v.url);
+      if (!tr && window.RDTr.vimeoId(v.url)) { try { tr = await trLoad(v); } catch (e) { toast(`Prepis (${name}): ${e.message}`); } }
       if (!tr) continue;
       const t = window.RDTr.stripTc(tr).slice(0, 15000); if (n + t.length > 90000) break; n += t.length;
-      out.push(`### ${name}${v.title || v.cap ? ' – ' + (v.title || v.cap) : ''}\n${t}`);
+      out.push(`### ${name}\n${t}`);
     }
     return out.length ? `\n\nPREPISY VIDEÍ Z PREZENTÁCIE (čo ľudia hovoria):\n${out.join('\n\n')}` : '';
   }

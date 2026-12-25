@@ -3,21 +3,14 @@
 var RD_DEFAULT_TASK = 'Vytvor scenár epizódy podľa mustry, konceptu, prezentácie postáv, prepisov videí postáv a všetkých scenárov z archívu. Drž sa štýlu, štruktúry a rytmu vzorových scenárov. Z prepisov videí použi to, čo postavy skutočne hovoria (situácie, vzťahy, konflikty), nič nevymýšľaj.';
 function rdNewScenario(show, title) { return RD.serialize(RD.newProject({ show: show, title: title, kind: 'scen' })); }
 function rdEmpty(projText) { var p = RD.normalize(projText); return !p.days.some(function (d) { return d.blocks.length; }); }
-function rdConceptText(p) {
-  if (!p.concept) return '';
-  return p.concept.sections.map(function (s) {
-    if (s.kind === 'links') { var u = (s.urls || []).filter(function (x) { return x.url; }); return u.length ? '## ' + (s.title || 'ODKAZY') + '\n' + u.map(function (x) { return '- ' + (x.title ? x.title + ': ' : '') + x.url; }).join('\n') : ''; }
-    if (s.kind === 'pres') return s.link ? '## ' + (s.title || 'PREZENTÁCIA') + '\n(prepojená prezentácia: ' + s.link.title + ')' : '';
-    var key = function (id) { var m = /^(b\d{13}x[0-9a-z]+)\./.exec(id || ''); return m ? m[1] : ''; }, pic = {}, prev = null;
-    (s.photos || []).forEach(function (m) { var k = key(m.id); if (k) pic[k] = 1; });
-    var bare = function (t) { return t.replace(/^\s*\[[^\]\n]*\d{1,2}:\d{2}[^\]\n]*\]\s*[^:\n]{1,60}:\s*/, ''); };
-    var its = (s.items || []).filter(function (i) { return i.text && bare(i.text).trim(); }).map(function (i) {
-      var k = key(i.id), mark = k && k !== prev && pic[k] ? '[k fotke] ' : ''; prev = k;
-      return '  '.repeat(i.lvl || 0) + '- ' + mark + RD.htmlToText(bare(i.text)).trim();
-    });
-    return its.length ? '## ' + (s.title || 'Pole') + '\n' + its.join('\n') : '';
-  }).filter(Boolean).join('\n\n');
-}
+function rdConceptText(p) { return p.concept ? RDAI.conceptText(p.concept, RD.htmlToText) : ''; }
+// koncept v iPhone: rovnaký tvar ako na Macu (vstup aj výstup JSON polí)
+function rdShape(j) { return JSON.stringify(RDAI.shape(JSON.parse(j))); }
+function rdBoxText(j) { return RDAI.boxText(JSON.parse(j)); }
+function rdSetBoxText(j, text) { var s = JSON.parse(j); RDAI.setBoxText(s, text); return JSON.stringify(s); }
+function rdWaFresh(secJ, msgsJ) { return JSON.stringify(RDAI.waFresh(JSON.parse(secJ), JSON.parse(msgsJ))); }
+function rdWaAppend(secJ, msgsJ, name) { var s = JSON.parse(secJ), r = RDAI.waAppend(s, JSON.parse(msgsJ), name); return JSON.stringify({ sec: s, added: r.added, photos: r.photos }); }
+function rdDocxText(xml) { return RDAI.docxText(xml); }
 function rdCastingText(p) {
   return p.people.filter(function (q) { return q.name; }).map(function (q) {
     return '- ' + q.name + (q.age ? ', ' + q.age : '') + (q.role ? ' – ' + q.role : '') + (q.host ? ' (moderátor)' : '') + (q.minor ? ' (vedľajšia)' : '') + (q.absent ? ' – NEÚČINKUJE' : '') +

@@ -1780,10 +1780,9 @@ button.pc-pin.on{color:var(--kc,var(--acc));background:color-mix(in srgb,var(--k
 .wa-many{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}.wa-list{max-height:48vh;overflow:auto;margin-top:8px}.wa-item{display:flex;gap:10px;align-items:center;padding:6px 2px;border-bottom:1px solid var(--line,#8884)}.wa-item input{width:auto;flex:none}.dlg-box .wa-list+.wa-row{margin-top:10px}
 .wa-head input.wa-who{width:14em;min-width:0;flex:0 1 auto;font-weight:700;border:0;background:transparent;padding:2px 4px}.wa-head input.wa-when{width:auto;flex:none;border:0;background:transparent;padding:2px 4px;opacity:.7;font-size:12px}
 .wa-card .wa-group{flex:1 0 100%}
-/* jedna konverzácia = jedno súvislé okno */
-.wa-conv .wa-block{border:0;border-top:1px solid var(--line,#8883);border-radius:0;padding:8px 2px 6px;margin:0;background:none;box-shadow:none}
-.wa-conv .wa-block textarea{border:0;background:transparent;padding:2px 4px;min-height:0}
-.wa-conv .wa-head button.ib{opacity:0;width:28px;height:28px;min-height:0}
-.wa-conv .wa-block:hover .wa-head button.ib,.wa-conv .wa-block:focus-within .wa-head button.ib{opacity:1}
-@media (hover:none){.wa-conv .wa-head button.ib{opacity:1}}
-.wa-conv .wa-photos .wa-photo{max-width:180px}.wa-conv .wa-photos img{max-height:140px;width:auto;max-width:100%}
+/* Koncept: bloky textu, fotky, súbory, prepisy */
+textarea.cbox{display:block;width:100%;min-height:190px;resize:none;overflow:hidden;font:inherit;line-height:1.55;padding:12px 14px;margin:10px 0;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.cphotos{display:flex;flex-wrap:wrap;gap:10px;margin:4px 0 10px}.cphoto{position:relative}.cphoto img{display:block;height:130px;max-width:240px;object-fit:cover;border-radius:10px;border:1px solid var(--line);cursor:pointer}
+.cphoto .ib{position:absolute;top:4px;right:4px;background:rgba(0,0,0,.55);color:#fff;border:0;width:24px;height:24px;min-height:0;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:50%}
+.cfile{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}.cfile b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cfile small{opacity:.65;white-space:nowrap}.cfile .sp{flex:1}
+.ctr-t{white-space:pre-wrap;max-height:320px;overflow:auto;font-size:13px;line-height:1.5;padding:8px 0}.ctr summary{cursor:pointer;opacity:.75;padding:4px 0}
