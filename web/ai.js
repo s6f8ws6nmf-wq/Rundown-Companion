@@ -256,7 +256,7 @@ Dostaneš časť dokumentu (scenár, podklady alebo poznámky). Prepíš ju do f
       for (const m of s.photos || []) {
         if (!/^data:image\/[a-z]+;base64,/.test(m.thumb || '')) continue;
         if (images.length >= 60) { left++; continue; }
-        const k = key(m.id), text = (s.items || []).filter((i) => k && key(i.id) === k).map((i) => String(i.text || '')).join(' ').trim() || m.title || '';
+        const k = key(m.id), text = (s.items || []).filter((i) => k && key(i.id) === k).map((i) => bare(i.text)).join(' ').trim() || m.title || '';
         images.push({ label: `Fotka ${images.length + 1} – pole „${s.title || 'koncept'}“${text ? ': ' + text.slice(0, 300) : ''}`, data: m.thumb });
       }
       for (const f of s.kind === 'pres' ? [s.file] : s.kind === 'files' ? s.files || [] : []) {
