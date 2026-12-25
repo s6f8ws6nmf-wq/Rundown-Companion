@@ -123,7 +123,7 @@ struct KonceptTab: View {
             try await lib.dav.put(folder + "/" + n + ".rundown", try JSONSerialization.data(withJSONObject: o))
             await lib.reload(force: false)
             if let d = lib.docs.first(where: { $0.folder.path == folder }) {
-                WAWeb.bind(d.docId, form.group)
+                WAWeb.bind(d.docId, form.groups)
                 if let p = lib.docs.first(where: { $0.id == form.pres }) { await lib.setLink(p, to: d) }
                 open(d)
             }
@@ -131,7 +131,7 @@ struct KonceptTab: View {
     }
 }
 
-struct NewConceptForm { var title = "", season = "", episode = "", pres = "", group = "", dir = "" }
+struct NewConceptForm { var title = "", season = "", episode = "", pres = "", groups: [String] = [], dir = "" }
 
 /// Výber priečinka v cloude (prechádzanie, nový priečinok). Vráti cestu so začiatočnou lomkou, ako ju ukladá Mac.
 struct CloudFolderPicker: View {
@@ -235,7 +235,7 @@ struct NewConcept: View {
                     }
                 }
                 Section(header: Text("WhatsApp (skúška)"), footer: Text("Zoznam sa načíta z WhatsApp Web, vyberiete si z neho.")) {
-                    WAChatPicker(name: $f.group)
+                    WAChatPicker(names: $f.groups)
                 }
             }
             .navigationTitle("Nový koncept")
@@ -270,9 +270,11 @@ struct ConceptBlock: Identifiable {
     var text = ""
     var who = ""                 // autor správy z WhatsAppu (do zadania pre AI nejde)
     var photos: [ConceptPhoto] = []
+    var newTime: Int64?          // ručne prepísaný dátum (do id sa zapíše pri uložení)
 
     var time: Int64 { Int64(id.dropFirst().prefix(13)) ?? 0 }
-    var date: Date? { time > 0 ? Date(timeIntervalSince1970: Double(time) / 1000) : nil }
+    var date: Date? { let t = newTime ?? time; return t > 0 ? Date(timeIntervalSince1970: Double(t) / 1000) : nil }
+    var savedID: String { newTime.map { "b" + String(format: "%013lld", max(0, $0)) + String(id.dropFirst(14)) } ?? id }
 
     static func new(_ ms: Int64) -> String { "b" + String(format: "%013lld", ms) + "x" + String(UUID().uuidString.prefix(6)).lowercased() }
     /// Rovnaká správa z WhatsAppu dostane vždy rovnaké id (FNV-1a).
@@ -313,7 +315,9 @@ struct ConceptBlock: Identifiable {
         for p in (s["photos"] as? [[String: Any]]) ?? [] {
             var key = ConceptBlock.key(p["id"] as? String ?? "")
             if key == nil { legacy = legacy ?? new(0); key = legacy }
-            out[at(key ?? new(0))].photos.append(ConceptPhoto(p))
+            let i = at(key ?? new(0))
+            out[i].photos.append(ConceptPhoto(p))
+            if out[i].who.isEmpty, let w = p["who"] as? String { out[i].who = w }
         }
         return sorted(out)
     }
@@ -333,12 +337,13 @@ struct ConceptBlock: Identifiable {
                 var lead = 0
                 for ch in line { if ch == " " { lead += 1 } else if ch == "\t" { lead += 2 } else { break } }
                 if t.hasPrefix("- ") || t.hasPrefix("• ") { t = String(t.dropFirst(2)) }
-                var it: [String: Any] = ["id": "\(b.id).i\(n)", "text": t, "lvl": min(3, lead / 2)]
+                var it: [String: Any] = ["id": "\(b.savedID).i\(n)", "text": t, "lvl": min(3, lead / 2)]
                 if !b.who.isEmpty { it["who"] = b.who }
                 items.append(it); n += 1
             }
             for (i, p) in b.photos.enumerated() {
-                var r = p.raw; r["id"] = "\(b.id).m\(i)"
+                var r = p.raw; r["id"] = "\(b.savedID).m\(i)"
+                if b.who.isEmpty { r["who"] = nil } else { r["who"] = b.who }
                 photos.append(r)
             }
         }
@@ -360,6 +365,7 @@ private struct Target { var field: String; var block: String? }
 
 struct ConceptView: View {
     @State private var message: WAMessage?
+    @State private var newLinks: [String] = []
     let dav: Dav
     let doc: DocInfo
     var chat: WAChat? = nil
@@ -446,18 +452,29 @@ struct ConceptView: View {
                 } label: { Label("Vložiť skopírované správy", systemImage: "doc.on.clipboard") }
                 Button { file = true } label: { Label("Otvoriť export chatu", systemImage: "square.and.arrow.down") }
                 Button { message = WAMessage(text: "") } label: { Label("Napísať do skupiny", systemImage: "paperplane") }
-                WAWebRows(doc: doc.docId) { c in Task { await add(c) } }
+                WAWebRows(doc: doc.docId) { list in Task { await addAll(list) } }
             }
             ForEach(fields.filter { $0.kind.isEmpty }) { f in
-                Section {
-                    TextField("Názov poľa", text: title(f.id)).font(.title3.bold()).id("f-" + f.id)
-                    if f.isWhatsApp && !waNote.isEmpty { Text(waNote).font(.footnote).foregroundColor(.secondary) }
-                    if newestFirst { addRow(f.id) }
+                if f.isWhatsApp {          // jedna konverzácia = jedno súvislé okno
+                    Section {
+                        TextField("Názov poľa", text: title(f.id)).font(.title3.bold()).id("f-" + f.id)
+                        if !waNote.isEmpty { Text(waNote).font(.footnote).foregroundColor(.secondary) }
+                        if newestFirst { addRow(f.id) }
+                        ForEach(ordered(f.blocks)) { b in
+                            VStack(alignment: .leading, spacing: 8) { block(f.id, b) }
+                        }
+                        if !newestFirst { addRow(f.id) }
+                    }
+                } else {
+                    Section {
+                        TextField("Názov poľa", text: title(f.id)).font(.title3.bold()).id("f-" + f.id)
+                        if newestFirst { addRow(f.id) }
+                    }
+                    ForEach(ordered(f.blocks)) { b in
+                        Section { block(f.id, b) }
+                    }
+                    if !newestFirst { Section { addRow(f.id) } }
                 }
-                ForEach(ordered(f.blocks)) { b in
-                    Section { block(f.id, b) }
-                }
-                if !newestFirst { Section { addRow(f.id) } }
             }
             Section {
                 Button { fields.append(ConceptField(id: newId("k"), title: "", kind: "", blocks: [], changed: true, raw: [:])); dirty = true } label: { Label("Pridať pole", systemImage: "plus.rectangle") }
@@ -495,9 +512,9 @@ struct ConceptView: View {
 
     @ViewBuilder private func block(_ field: String, _ b: ConceptBlock) -> some View {
         HStack(spacing: 16) {
-            VStack(alignment: .leading, spacing: 1) {
-                if !b.who.isEmpty { Text(b.who).font(.footnote.bold()).foregroundColor(.rdAcc) }
-                if let d = b.date { Text(d.formatted(date: .numeric, time: .shortened)).font(.caption).foregroundColor(.secondary) }
+            VStack(alignment: .leading, spacing: 2) {
+                TextField("Meno", text: who(field, b.id)).font(.footnote.bold()).foregroundColor(.rdAcc)
+                if b.date != nil { DatePicker("Dátum", selection: when(field, b.id), displayedComponents: [.date, .hourAndMinute]).labelsHidden().controlSize(.small) }
             }
             Spacer(minLength: 0)
             if !b.text.isEmpty { Button { message = WAMessage(text: b.text) } label: { Image(systemName: "paperplane") }.accessibilityLabel("Poslať tento text do WhatsAppu") }
@@ -536,6 +553,19 @@ struct ConceptView: View {
         })
     }
 
+    private func who(_ field: String, _ block: String) -> Binding<String> {
+        Binding(get: { fields.first { $0.id == field }?.blocks.first { $0.id == block }?.who ?? "" }, set: { v in
+            guard let old = fields.first(where: { $0.id == field })?.blocks.first(where: { $0.id == block })?.who, old != v else { return }
+            change(field) { f in if let i = f.blocks.firstIndex(where: { $0.id == block }) { f.blocks[i].who = v } }
+        })
+    }
+
+    private func when(_ field: String, _ block: String) -> Binding<Date> {
+        Binding(get: { fields.first { $0.id == field }?.blocks.first { $0.id == block }?.date ?? Date() }, set: { v in
+            change(field) { f in if let i = f.blocks.firstIndex(where: { $0.id == block }) { f.blocks[i].newTime = Int64(v.timeIntervalSince1970 * 1000) } }
+        })
+    }
+
     // MARK: načítanie a zápis
 
     private func load() async {
@@ -560,12 +590,25 @@ struct ConceptView: View {
         do {
             guard let f = doc.file else { throw DavError.parse }
             var o = try await DocIO.dict(dav, f.path)           // najnovší súbor – prepíše sa iba koncept
-            let sections = fields.map { s -> [String: Any] in
+            var sections = fields.map { s -> [String: Any] in
                 var n = s.raw
                 if !s.kind.isEmpty || !s.changed { return n }
                 let w = ConceptBlock.write(s.blocks)
                 n["id"] = s.id; n["title"] = s.title; n["items"] = w.items; n["photos"] = w.photos
                 return n
+            }
+            if !newLinks.isEmpty {          // odkazy zo správ aj do poľa ODKAZY
+                var i = sections.firstIndex { $0["kind"] as? String == "links" }
+                if i == nil {
+                    let sec: [String: Any] = ["id": newId("k"), "title": "ODKAZY", "kind": "links", "items": [Any](), "photos": [Any](), "urls": [Any]()]
+                    sections.append(sec); fields.append(ConceptField(id: sec["id"] as? String ?? "", title: "ODKAZY", kind: "links", blocks: [], raw: sec)); i = sections.count - 1
+                }
+                if let i = i {
+                    var urls = (sections[i]["urls"] as? [[String: Any]]) ?? []
+                    for u in newLinks where !urls.contains(where: { $0["url"] as? String == u }) { urls.append(["id": newId("u"), "title": "", "url": u]) }
+                    sections[i]["urls"] = urls; fields[i].raw = sections[i]
+                }
+                newLinks = []
             }
             var c = (o["concept"] as? [String: Any]) ?? [:]
             c["sections"] = sections; c["m"] = nowMs()
@@ -635,17 +678,37 @@ struct ConceptView: View {
     // MARK: správy z WhatsAppu
 
     /// Každá správa je samostatný blok: čas, autor, fotky a text. Už vložená správa sa nezdvojí, iba sa jej doplnia chýbajúce fotky.
-    private func add(_ c: WAChat) async {
+    private func links(_ text: String) -> [String] {
+        guard let re = try? NSRegularExpression(pattern: #"https?://[^\s<>"]+"#) else { return [] }
+        let ns = text as NSString
+        return re.matches(in: text, range: NSRange(location: 0, length: ns.length)).map { ns.substring(with: $0.range) }
+    }
+
+    private func addAll(_ list: [WAChat]) async {
+        var notes: [String] = []
+        for c in list.reversed() {          // nové polia idú hore – od konca, nech ostane poradie výberu
+            await add(c, many: list.count > 1)
+            notes.insert((list.count > 1 && !c.group.isEmpty ? c.group + ": " : "") + status, at: 0)
+        }
+        if list.count > 1 { waNote = notes.joined(separator: "\n"); status = waNote }
+    }
+
+    /// Jedna konverzácia → pole „WhatsApp“, viac konverzácií → „WhatsApp – názov“ (ako na Macu).
+    private func add(_ c: WAChat, many: Bool = false) async {
+        let title = c.group.isEmpty ? "WhatsApp" : String("WhatsApp – \(c.group)".prefix(120))
+        let was = fields.filter { $0.kind.isEmpty && $0.isWhatsApp }
         let field: String
-        if let f = fields.first(where: { $0.kind.isEmpty && $0.isWhatsApp }) { field = f.id }
-        else { field = newId("k"); fields.insert(ConceptField(id: field, title: "WhatsApp", kind: "", blocks: [], changed: true, raw: [:]), at: 0) }          // hore, nech ho hneď vidno (ako na Macu)
+        if let f = was.first(where: { $0.title == title }) ?? (many ? nil : was.first(where: { $0.title == "WhatsApp" })) { field = f.id }
+        else { field = newId("k"); fields.insert(ConceptField(id: field, title: many || !was.isEmpty ? title : "WhatsApp", kind: "", blocks: [], changed: true, raw: [:]), at: 0) }
         working = true
         defer { working = false }
         var time = nowMs(), lost = 0, local = 0, added = 0, photos = 0
         for (n, m) in c.messages.enumerated() {
             if let d = m.date { time = Int64(d.timeIntervalSince1970 * 1000) }
             let id = ConceptBlock.stableID(time, message: m.key.isEmpty ? m.who + "|" + m.text + "|" + m.media.joined(separator: ",") : m.key)
-            let old = fields.first { $0.id == field }?.blocks.first { $0.id.dropFirst(14) == id.dropFirst(14) }      // tá istá správa (aj keby sa čas určil inak)
+            // tá istá správa (aj keby sa čas určil inak) – v ktoromkoľvek poli WhatsApp
+            let at = fields.first { f in f.kind.isEmpty && f.isWhatsApp && f.blocks.contains { $0.id.dropFirst(14) == id.dropFirst(14) } }?.id ?? field
+            let old = fields.first { $0.id == at }?.blocks.first { $0.id.dropFirst(14) == id.dropFirst(14) }
             if let old = old, !old.photos.isEmpty { continue }
             var got: [ConceptPhoto] = []
             for data in m.media.compactMap({ c.files[$0] }) {
@@ -657,7 +720,7 @@ struct ConceptView: View {
             }
             photos += got.count
             if old != nil {
-                if !got.isEmpty, let same = old?.id { change(field) { f in if let i = f.blocks.firstIndex(where: { $0.id == same }) { f.blocks[i].photos = got } } }
+                if !got.isEmpty, let same = old?.id { change(at) { f in if let i = f.blocks.firstIndex(where: { $0.id == same }) { f.blocks[i].photos = got } } }
                 continue
             }
             let b = ConceptBlock(id: id, text: m.text, who: m.who, photos: got)
@@ -666,6 +729,7 @@ struct ConceptView: View {
             let line = (m.who.isEmpty ? "" : m.who + ": ") + m.text.replacingOccurrences(of: "\n", with: " ")
             change(field) { f in f.blocks.removeAll { $0.time == 0 && $0.photos.isEmpty && !m.text.isEmpty && $0.text == line }; f.blocks.append(b) }
             added += 1
+            newLinks += links(m.text)
         }
         if await save() {
             if !c.seen.isEmpty || !c.missed.isEmpty { WAWeb.saved(doc.docId, c) }

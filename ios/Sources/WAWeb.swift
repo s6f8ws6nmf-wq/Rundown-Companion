@@ -9,104 +9,111 @@ import WebKit
 
 /// Priradenie skupiny ku konceptu (uložené v iPhone).
 enum WAWeb {
-    static func group(_ doc: String) -> String { UserDefaults.standard.string(forKey: "waweb.group." + doc) ?? "" }
-    static func bind(_ doc: String, _ name: String) {
-        if doc.isEmpty || name == group(doc) { return }
-        UserDefaults.standard.set(name, forKey: "waweb.group." + doc)
-        // iná konverzácia = číta sa od začiatku (už vložené správy pozná koncept podľa id bloku)
-        UserDefaults.standard.removeObject(forKey: "waweb.seen." + doc)
-        UserDefaults.standard.removeObject(forKey: "waweb.last." + doc)
-        UserDefaults.standard.removeObject(forKey: "waweb.miss." + doc)
+    /// Konverzácie priradené ku konceptu (môže ich byť viac).
+    static func groups(_ doc: String) -> [String] {
+        let d = UserDefaults.standard
+        if let a = d.stringArray(forKey: "waweb.groups." + doc) { return a }
+        let one = d.string(forKey: "waweb.group." + doc) ?? ""
+        if one.isEmpty { return [] }
+        d.set([one], forKey: "waweb.groups." + doc)          // staršia verzia: jedna skupina – zapamätané čítanie ostáva
+        for k in ["waweb.seen.", "waweb.last.", "waweb.miss."] { if let v = d.object(forKey: k + doc) { d.set(v, forKey: k + slot(doc, one)); d.removeObject(forKey: k + doc) } }
+        return [one]
     }
+    static func bind(_ doc: String, _ names: [String]) {
+        if doc.isEmpty || names == groups(doc) { return }
+        UserDefaults.standard.set(names, forKey: "waweb.groups." + doc)
+    }
+    /// Čo je už prečítané, si appka pamätá pre každú konverzáciu zvlášť.
+    static func slot(_ doc: String, _ group: String) -> String { doc + "|" + group }
     /// Názvy konverzácií z posledného načítania (iba v tomto iPhone), najnovšie hore ako vo WhatsAppe.
     static var chats: [String] {
         get { UserDefaults.standard.stringArray(forKey: "waweb.chats") ?? [] }
         set { UserDefaults.standard.set(newValue, forKey: "waweb.chats") }
     }
     static let login = "Na stránke zvoľte prihlásenie telefónnym číslom a zadajte svoje číslo. Ukáže sa kód. Vo WhatsAppe: Nastavenia › Prepojené zariadenia › Prepojiť zariadenie › Prepojiť číslom a kód zadajte. Potom sa vráťte sem.\n\nStránku zväčšíte dvoma prstami."
-    static func seen(_ doc: String) -> Set<String> { Set(UserDefaults.standard.stringArray(forKey: "waweb.seen." + doc) ?? []) }
-    static func last(_ doc: String) -> Date? { UserDefaults.standard.object(forKey: "waweb.last." + doc) as? Date }
-    static func missed(_ doc: String) -> Set<String> { Set(UserDefaults.standard.stringArray(forKey: "waweb.miss." + doc) ?? []) }
+    static func seen(_ doc: String, _ g: String) -> Set<String> { Set(UserDefaults.standard.stringArray(forKey: "waweb.seen." + slot(doc, g)) ?? []) }
+    static func last(_ doc: String, _ g: String) -> Date? { UserDefaults.standard.object(forKey: "waweb.last." + slot(doc, g)) as? Date }
+    static func missed(_ doc: String, _ g: String) -> Set<String> { Set(UserDefaults.standard.stringArray(forKey: "waweb.miss." + slot(doc, g)) ?? []) }
     /// Volá sa, až keď sú správy naozaj uložené v koncepte.
     static func saved(_ doc: String, _ c: WAChat) {
-        remember(doc, c.seen)
-        UserDefaults.standard.set(c.missed, forKey: "waweb.miss." + doc)
+        remember(doc, c.group, c.seen)
+        UserDefaults.standard.set(c.missed, forKey: "waweb.miss." + slot(doc, c.group))
     }
-    static func remember(_ doc: String, _ ids: [String]) {
-        UserDefaults.standard.set(Array(((UserDefaults.standard.stringArray(forKey: "waweb.seen." + doc) ?? []) + ids).suffix(3000)), forKey: "waweb.seen." + doc)
-        UserDefaults.standard.set(Date(), forKey: "waweb.last." + doc)
+    static func remember(_ doc: String, _ g: String, _ ids: [String]) {
+        let k = "waweb.seen." + slot(doc, g)
+        UserDefaults.standard.set(Array(((UserDefaults.standard.stringArray(forKey: k) ?? []) + ids).suffix(3000)), forKey: k)
+        UserDefaults.standard.set(Date(), forKey: "waweb.last." + slot(doc, g))
     }
 }
 
-/// Výber konverzácie: rozbaľovacia ponuka s názvami načítanými z WhatsAppu, celý zoznam s hľadaním.
+/// Výber konverzácií (aj viacerých): zoznam s hľadaním, názvy načítané z WhatsAppu.
 struct WAChatPicker: View {
-    @Binding var name: String
+    @Binding var names: [String]
     @State private var list: [String] = WAWeb.chats
     @State private var loading = false
     @State private var loaded = false
+    @State private var reload = false
     @State private var all = false
     var body: some View {
         ZStack {          // stály obal – okná nesmú zmiznúť, keď sa po načítaní zmení obsah riadka
-            if list.isEmpty {
-                Button { loading = true } label: { row }
-            } else {
-                Menu {
-                    ForEach(Array(list.prefix(30)), id: \.self) { n in
-                        Button { name = n } label: { if n == name { Label(n, systemImage: "checkmark") } else { Text(n) } }
-                    }
-                    Divider()
-                    Button { all = true } label: { Label("Všetky konverzácie (\(list.count))…", systemImage: "magnifyingglass") }
-                    Button { loading = true } label: { Label("Obnoviť zoznam z WhatsAppu", systemImage: "arrow.clockwise") }
-                    if !name.isEmpty { Button(role: .destructive) { name = "" } label: { Label("Zrušiť výber", systemImage: "xmark") } }
-                } label: { row }
-            }
+            Button { if list.isEmpty && names.isEmpty { loading = true } else { all = true } } label: { row }
         }
         .fullScreenCover(isPresented: $loading, onDismiss: { if loaded { loaded = false; list = WAWeb.chats; all = true } }) {
-            WAChatsScreen { names in
-                if !names.isEmpty { WAWeb.chats = names; loaded = true }
+            WAChatsScreen { found in
+                if !found.isEmpty { WAWeb.chats = found; loaded = true }
                 loading = false
             }
         }
-        .sheet(isPresented: $all) { WAChatList(names: list, name: $name) }
+        .sheet(isPresented: $all, onDismiss: { if reload { reload = false; loading = true } }) { WAChatList(all: list, names: $names) { reload = true; all = false } }
         .onAppear { list = WAWeb.chats }
     }
     private var row: some View {
         HStack {
-            Text("Konverzácia").foregroundColor(.primary)
+            Text("Konverzácie").foregroundColor(.primary)
             Spacer()
-            Text(name.isEmpty ? (list.isEmpty ? "Načítať z WhatsAppu" : "Vybrať") : name).lineLimit(1)
+            Text(names.isEmpty ? (list.isEmpty ? "Načítať z WhatsAppu" : "Vybrať") : names.count == 1 ? names[0] : "Vybraté: \(names.count)").lineLimit(1)
             Image(systemName: "chevron.up.chevron.down").font(.footnote)
         }
         .contentShape(Rectangle())
     }
 }
 
-/// Celý zoznam konverzácií s hľadaním (bez ohľadu na diakritiku).
+/// Celý zoznam konverzácií s hľadaním (bez ohľadu na diakritiku); dá sa označiť viac.
 private struct WAChatList: View {
-    let names: [String]
-    @Binding var name: String
+    let all: [String]
+    @Binding var names: [String]
+    let refresh: () -> Void
     @State private var find = ""
     @Environment(\.dismiss) private var dismiss
-    private var shown: [String] { find.isEmpty ? names : names.filter { $0.localizedStandardContains(find) } }
+    private var shown: [String] {
+        let l = names.filter { !all.contains($0) } + all
+        return find.isEmpty ? l : l.filter { $0.localizedStandardContains(find) }
+    }
     var body: some View {
         NavigationStack {
             List {
-                ForEach(shown, id: \.self) { n in
-                    Button { name = n; dismiss() } label: {
-                        HStack {
-                            Text(n).foregroundColor(.primary)
-                            Spacer()
-                            if n == name { Image(systemName: "checkmark") }
-                        }
-                        .contentShape(Rectangle())
-                    }
+                Section {
+                    Button { refresh() } label: { Label("Obnoviť zoznam z WhatsAppu", systemImage: "arrow.clockwise") }
+                    if !names.isEmpty { Button(role: .destructive) { names = [] } label: { Label("Zrušiť výber", systemImage: "xmark") } }
                 }
-                if shown.isEmpty { Text("Nič sa nenašlo.").foregroundColor(.secondary) }
+                Section {
+                    ForEach(shown, id: \.self) { n in
+                        Button { if let i = names.firstIndex(of: n) { names.remove(at: i) } else { names.append(n) } } label: {
+                            HStack(spacing: 10) {
+                                Image(systemName: names.contains(n) ? "checkmark.circle.fill" : "circle").foregroundColor(names.contains(n) ? .rdAcc : .secondary)
+                                Text(n).foregroundColor(.primary)
+                                Spacer()
+                            }
+                            .contentShape(Rectangle())
+                        }
+                    }
+                    if shown.isEmpty { Text("Nič sa nenašlo.").foregroundColor(.secondary) }
+                }
             }
             .searchable(text: $find, placement: .navigationBarDrawer(displayMode: .always), prompt: "Hľadať konverzáciu")
-            .navigationTitle("Vyberte konverzáciu")
+            .navigationTitle("Vyberte konverzácie")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Zavrieť") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Hotovo") { dismiss() } } }
         }
     }
 }
@@ -153,35 +160,43 @@ private struct WAChatsScreen: View {
 /// Riadky v koncepte: skupina, načítanie nových správ, automatika po otvorení.
 struct WAWebRows: View {
     let doc: String
-    let done: (WAChat) -> Void
+    let done: ([WAChat]) -> Void
     @AppStorage("waweb.auto") private var auto = true
-    @State private var group = ""
+    @State private var groups: [String] = []
     @State private var open = false
-    @State private var result: WAChat?
+    @State private var result: [WAChat]?
     @State private var again = false
     var body: some View {
         Group {
-            WAChatPicker(name: $group).onChange(of: group) { WAWeb.bind(doc, $0) }
-            Button { again = false; result = nil; open = true } label: { Label(group.isEmpty ? "Otvoriť WhatsApp Web" : "Načítať nové správy", systemImage: "globe") }
-                .fullScreenCover(isPresented: $open, onDismiss: { if let r = result { result = nil; done(r) } }) { WAWebScreen(doc: doc, group: WAWeb.group(doc), again: again) { result = $0; open = false } }
-            if !group.isEmpty && WAWeb.last(doc) != nil {
+            WAChatPicker(names: $groups).onChange(of: groups) { WAWeb.bind(doc, $0) }
+            Button { again = false; result = nil; open = true } label: { Label(groups.isEmpty ? "Otvoriť WhatsApp Web" : "Načítať nové správy", systemImage: "globe") }
+                .fullScreenCover(isPresented: $open, onDismiss: { if let r = result { result = nil; done(r) } }) { WAWebScreen(doc: doc, groups: WAWeb.groups(doc), again: again) { result = $0; open = false } }
+            if groups.contains(where: { WAWeb.last(doc, $0) != nil }) {
                 Button { again = true; result = nil; open = true } label: { Label("Načítať znova 14 dní (doplní chýbajúce fotky)", systemImage: "arrow.clockwise") }
             }
-            if !group.isEmpty { Toggle("Načítať po otvorení konceptu", isOn: $auto) }
+            if !groups.isEmpty { Toggle("Načítať po otvorení konceptu", isOn: $auto) }
         }
         .onAppear {
-            group = WAWeb.group(doc)
+            groups = WAWeb.groups(doc)
             // až po prvom úspešnom načítaní (vtedy je prihlásenie hotové), najviac raz za 10 minút
-            if auto, !open, !group.isEmpty, let l = WAWeb.last(doc), Date().timeIntervalSince(l) > 600 { WAWeb.remember(doc, []); again = false; open = true }
+            let read = groups.compactMap { WAWeb.last(doc, $0) }
+            if auto, !open, let l = read.max(), Date().timeIntervalSince(l) > 600 {
+                for g in groups { WAWeb.remember(doc, g, []) }
+                again = false; open = true
+            }
         }
     }
 }
 
 private struct WAWebScreen: View {
     let doc: String
-    let group: String
+    let groups: [String]                 // prázdne = konverzáciu otvorí používateľ sám
     let again: Bool                      // znova celé obdobie, aj to, čo už koncept má
-    let done: (WAChat?) -> Void
+    let done: ([WAChat]) -> Void
+    @State private var index = 0
+    @State private var chats: [WAChat] = []
+    @State private var ready = false             // vybraná konverzácia je otvorená
+    private var group: String { index < groups.count ? groups[index] : "" }
     @State private var state = ""
     @State private var stuck = 0                 // koľkokrát sa už nedalo posunúť vyššie
     @State private var waited = 0                // ako dlho čakáme na fotky
@@ -198,7 +213,7 @@ private struct WAWebScreen: View {
                 .navigationTitle("WhatsApp Web")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
-                    ToolbarItem(placement: .cancellationAction) { Button("Zavrieť") { done(nil) } }
+                    ToolbarItem(placement: .cancellationAction) { Button("Zavrieť") { done(chats) } }
                     ToolbarItem(placement: .primaryAction) {
                         Menu {
                             Button { help = true } label: { Label("Ako sa prihlásiť", systemImage: "questionmark.circle") }
@@ -207,7 +222,9 @@ private struct WAWebScreen: View {
                         } label: { Image(systemName: "ellipsis.circle") }
                     }
                     ToolbarItem(placement: .bottomBar) {
-                        Button { finish() } label: { Text(web.count == 0 ? (group.isEmpty ? "Otvorte chat" : "Hľadám „\(group)“…") : state.isEmpty ? "Prevziať správy (\(web.count))" : state).bold().lineLimit(1).minimumScaleFactor(0.7) }.disabled(web.count == 0)
+                        Button { if !group.isEmpty && !ready { next() } else { finish() } } label: {
+                            Text((groups.count > 1 ? "\(index + 1)/\(groups.count) · " : "") + (group.isEmpty ? (web.count == 0 ? "Otvorte chat" : "Prevziať správy (\(web.count))") : !ready ? "Hľadám „\(group)“… (preskočiť)" : state.isEmpty ? "Prevziať správy (\(web.count))" : state)).bold().lineLimit(1).minimumScaleFactor(0.7)
+                        }.disabled(group.isEmpty && web.count == 0)
                     }
                 }
                 .onReceive(tick) { _ in step() }
@@ -226,10 +243,12 @@ private extension WAWebScreen {
         if finished || help { return }
         if since == nil {
             let first = Date().addingTimeInterval(-14 * 86400)
-            since = again || WAWeb.last(doc) == nil || WAWeb.seen(doc).isEmpty || !WAWeb.missed(doc).isEmpty ? first : Date.distantPast
+            since = again || WAWeb.last(doc, group) == nil || WAWeb.seen(doc, group).isEmpty || !WAWeb.missed(doc, group).isEmpty ? first : Date.distantPast
         }
         web.open(group) { opened in
-            guard opened else { web.count = 0; bottomed = false; return }
+            if finished { return }
+            guard opened else { web.count = 0; bottomed = false; ready = false; return }
+            ready = true
             web.refresh()
             guard web.count > 0 else { return }
             // chat sa môže otvoriť pri neprečítaných – najprv úplne dole, potom po kúskoch hore
@@ -241,9 +260,9 @@ private extension WAWebScreen {
                 state = "Čítam správy… \(web.count)"
                 web.list { list in
                     if finished { return }
-                    let seen = again ? [] : WAWeb.seen(doc)
+                    let seen = again ? [] : WAWeb.seen(doc, group)
                     let old = list.first.flatMap { WAWebModel.parse($0["pre"] ?? "").date }.map { $0 < (since ?? Date()) } ?? false
-                    let waiting = WAWeb.missed(doc).subtracting(list.compactMap { $0["id"] })          // chýbajúce fotky sú ešte vyššie
+                    let waiting = WAWeb.missed(doc, group).subtracting(list.compactMap { $0["id"] })          // chýbajúce fotky sú ešte vyššie
                     if (list.contains(where: { seen.contains($0["id"] ?? "") }) && waiting.isEmpty) || old || stuck >= 6 || web.count > 1500 { finish() }
                     else { web.scrollUp { moved in if moved { stuck = 0 } else { stuck += 1 } } }
                 }
@@ -259,8 +278,9 @@ private extension WAWebScreen {
 
     /// Správy bez fotiek sú už prečítané; fotky sa preberajú po jednej správe (naraz by to boli stovky MB).
     func collect(_ list: [[String: String]]) async {
-        let seen = again ? [] : WAWeb.seen(doc), from = since ?? Date().addingTimeInterval(-14 * 86400)
+        let seen = again ? [] : WAWeb.seen(doc, group), from = since ?? Date().addingTimeInterval(-14 * 86400)
         var chat = WAChat(messages: [])
+        chat.group = group
         var last = list.lazy.compactMap { WAWebModel.parse($0["pre"] ?? "").date }.first
         let total = list.filter { !seen.contains($0["id"] ?? "") && $0["n"] != "0" }.count
         var got = 0
@@ -283,7 +303,15 @@ private extension WAWebScreen {
             else { chat.seen.append(id) }
             if !x.text.isEmpty || !x.media.isEmpty { chat.messages.append(x) }
         }
-        if chat.messages.isEmpty { WAWeb.saved(doc, chat); done(chat.missing > 0 ? chat : nil) } else { done(chat) }
+        if chat.messages.isEmpty && chat.missing == 0 { WAWeb.saved(doc, chat) } else { chats.append(chat) }
+        next()
+    }
+
+    /// Ďalšia vybraná konverzácia; po poslednej sa všetko odovzdá konceptu.
+    func next() {
+        if index + 1 >= groups.count { finished = true; done(chats); return }
+        stuck = 0; waited = 0; bottomed = false; since = nil; ready = false; state = ""; web.count = 0
+        index += 1; finished = false
     }
 }
 

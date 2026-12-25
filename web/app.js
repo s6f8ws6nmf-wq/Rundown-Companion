@@ -1070,9 +1070,46 @@
     draw();
     return h('div', { class: 'wa-group' }, sel, h('button', { class: 'ib', title: 'Načítať zoznam konverzácií z WhatsAppu', onclick: load }, ico('refresh')));
   }
+  // konverzácie, z ktorých sa do konceptu načítava (môže ich byť viac)
+  function waGroups(id) {
+    try { const a = JSON.parse(waPref('groups.' + id) || 'null'); if (Array.isArray(a)) return a; } catch (_) {}
+    const one = waPref('group.' + id); return one ? [one] : [];
+  }
+  function waPickMany(id) {
+    const list = () => { try { return JSON.parse(waPref('chats') || '[]'); } catch (_) { return []; } };
+    const btn = h('button', { class: 'wa-many' });
+    const label = () => { const g = waGroups(id); btn.textContent = !g.length ? 'Vybrať konverzácie…' : g.length === 1 ? g[0] : `Konverzácie: ${g.length} (${g.join(', ')})`; btn.title = g.join('\n'); };
+    const save = (g) => { waPref('groups.' + id, JSON.stringify(g)); waPref('group.' + id, g[0] || ''); label(); };
+    const open = () => {
+      const box = h('div', { class: 'wa-list' }), find = h('input', { placeholder: 'Hľadať konverzáciu', oninput: () => draw() });
+      const draw = () => {
+        const on = waGroups(id), all = list(), q = find.value.trim().toLowerCase();
+        const names = on.filter((n) => !all.includes(n)).concat(all).filter((n) => !q || n.toLowerCase().includes(q));
+        box.replaceChildren(...(names.length ? names.map((n) => {
+          const c = h('input', { type: 'checkbox', onchange: () => { const g = waGroups(id).filter((x) => x !== n); if (c.checked) g.push(n); save(g); } });
+          c.checked = on.includes(n);
+          return h('label', { class: 'wa-item' }, c, h('span', {}, n));
+        }) : [h('p', { class: 'note-s' }, all.length ? 'Nič sa nenašlo.' : 'Zoznam ešte nie je načítaný – stlačte „Načítať z WhatsAppu“.')]));
+      };
+      const load = async () => {
+        toast('Načítavam konverzácie – okno WhatsAppu nezatvárajte.');
+        const r = await Host.waChats();
+        if (!r || r.error) { toast((r && r.error) || 'Zoznam sa nepodarilo načítať.'); return; }
+        waPref('chats', JSON.stringify(r.names)); draw(); toast(`Konverzácie: ${r.names.length}. Označte, ktoré chcete.`);
+      };
+      draw();
+      dialog('Konverzácie z WhatsAppu', h('div', {}, find, box,
+        h('div', { class: 'btns wa-row' },
+          h('button', { onclick: load }, ico('refresh', 'Načítať z WhatsAppu')),
+          h('button', { onclick: () => { save([]); draw(); } }, 'Zrušiť výber'),
+          h('button', { class: 'pri', onclick: () => closeDialog() }, 'Hotovo'))));
+    };
+    btn.onclick = open; label();
+    return h('div', { class: 'wa-group' }, btn);
+  }
   function waCard() {
     const id = doc.id;
-    const group = waPick(id);
+    const group = waPickMany(id);
     const days = h('select', { onchange: (e) => { waDays = e.target.value; } }, ...[['1', 'Dnes'], ['7', '7 dní'], ['14', '14 dní'], ['30', '30 dní'], ['90', '90 dní'], ['0', 'Všetko']].map(([v, n]) => h('option', { value: v }, n)));
     days.value = waDays;
     const file = h('input', { type: 'file', accept: '.zip,.txt', hidden: true, onchange: async () => {
@@ -1080,18 +1117,24 @@
       try {
         let msgs = await RDWA.readExport(new Uint8Array(await f.arrayBuffer()));
         if (+waDays) { const d = new Date(); d.setHours(0, 0, 0, 0); msgs = msgs.filter((m) => m.date >= d.getTime() - (+waDays - 1) * 864e5); }
-        await waAdd(msgs.map((m) => Object.assign(m, { imgs: m.imgs.map((i) => new File([i.data], i.name, { type: /png$/i.test(i.name) ? 'image/png' : /hei[cf]$/i.test(i.name) ? 'image/heic' : /webp$/i.test(i.name) ? 'image/webp' : 'image/jpeg' })) })));
+        const name = (/(?:WhatsApp Chat (?:with|-) |Chat s |WhatsApp chat s )(.+?)\.(?:zip|txt)$/i.exec(f.name) || [])[1] || '';
+        await waAddAll([{ name, msgs: msgs.map((m) => Object.assign(m, { imgs: m.imgs.map((i) => new File([i.data], i.name, { type: /png$/i.test(i.name) ? 'image/png' : /hei[cf]$/i.test(i.name) ? 'image/heic' : /webp$/i.test(i.name) ? 'image/webp' : 'image/jpeg' })) })) }], false);
       } catch (e) { toast('Export sa nepodarilo načítať: ' + e.message); }
     } });
     const read = async () => {
       const d = new Date(); d.setHours(0, 0, 0, 0);
       const since = +waDays ? d.getTime() - (+waDays - 1) * 864e5 : 0;
-      toast('Čítam WhatsApp – okno nezatvárajte.');
-      const r = await Host.waRead({ group: waPref('group.' + id), since });
-      if (!r || r.error) { toast((r && r.error) || 'Čítanie zlyhalo.'); return; }
       const toFile = (u, n) => { const b = atob(u.slice(u.indexOf(',') + 1)), x = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) x[i] = b.charCodeAt(i); return new File([x], `wa_${n}.jpg`, { type: 'image/jpeg' }); };
-      const msgs = RDWA.fromWeb(r.messages, since);
-      await waAdd(msgs.map((m) => Object.assign(m, { imgs: m.imgs.map(toFile) })));
+      const picked = waGroups(id), groups = picked.length ? picked : [''], chats = [], failed = [];
+      for (const [i, g] of groups.entries()) {
+        toast(groups.length > 1 ? `Čítam WhatsApp (${i + 1} z ${groups.length}): ${g} – okno nezatvárajte.` : 'Čítam WhatsApp – okno nezatvárajte.');
+        const r = await Host.waRead({ group: g, since });
+        if (!r || r.error) { failed.push((r && r.error) || 'Čítanie zlyhalo.'); continue; }
+        chats.push({ name: g || r.chat || '', msgs: RDWA.fromWeb(r.messages, since).map((m) => Object.assign(m, { imgs: m.imgs.map(toFile) })) });
+      }
+      if (doc.id !== id) { toast('Medzitým ste otvorili iný dokument – správy sa nevložili.'); return; }
+      if (chats.length) await waAddAll(chats, groups.length > 1);
+      if (failed.length) toast(failed.join(' '));
     };
     return h('div', { class: 'card wa-card' },
       h('div', { class: 'cbar-t' }, h('h4', {}, 'WhatsApp'), h('p', { class: 'note-s' }, 'Najpresnejšie: v telefóne „Exportovať chat“ (s médiami) a súbor sem vložte. WhatsApp Web číta to, čo stránka ukáže – po načítaní si správy skontrolujte.')),
@@ -1136,34 +1179,56 @@
     return { m, cloud };
   }
   // správy → samostatné bloky; už vložená sa nezdvojí, iba dostane chýbajúce fotky
-  async function waAdd(msgs) {
-    const id = doc.id;
-    if (!msgs.length) { toast('V tomto období nie sú žiadne správy.'); return; }
-    const C = conceptOf();
-    let sec = C.sections.find((s) => !s.kind && RDWA.isWhatsApp(s));
-    if (!sec) { sec = { id: RD.rid('k'), title: 'WhatsApp', items: [], photos: [] }; C.sections.unshift(sec); }
-    const list = RDWA.blocks(sec);
-    let added = 0, photos = 0, noCloud = 0, bad = 0;
+  // Pole: jedna konverzácia → „WhatsApp“, viac konverzácií → „WhatsApp – názov“ (každá zvlášť)
+  async function waAddAll(chats, many) {
+    const id = doc.id, sum = { added: 0, photos: 0, links: 0, noCloud: 0, bad: 0, miss: 0, more: 0 };
+    const total = chats.reduce((n, c) => n + c.msgs.length, 0);
+    if (!total) { toast('V tomto období nie sú žiadne správy.'); return; }
+    for (const chat of chats.slice().reverse()) {          // nové polia idú hore – od konca, nech ostane poradie výberu
+      if (chat.msgs.length && !await waAdd(chat, many, sum)) return;
+    }
+    if (doc.id !== id) return;
+    ccommit();
+    waStatus = `Pridané správy: ${sum.added}, fotky: ${sum.photos}, odkazy: ${sum.links}.` + (sum.miss ? ` Nestiahnuté fotky: ${sum.miss} – otvorte ich vo WhatsAppe a načítajte znova.` : '') + (sum.more ? ` V albumoch ostalo skrytých fotiek: ${sum.more} – použite export chatu.` : '') + (sum.noCloud ? ` Do cloudu sa nenahralo: ${sum.noCloud} (v koncepte sú).` : '') + (sum.bad ? ` Nepodarilo sa spracovať: ${sum.bad}.` : '');
+    renderMain(); toast(waStatus);
+  }
+  async function waAdd({ name, msgs }, many, sum) {
+    const id = doc.id, C = conceptOf();
+    const was = C.sections.filter((s) => !s.kind && RDWA.isWhatsApp(s)), title = name ? `WhatsApp – ${name}`.slice(0, 120) : 'WhatsApp';
+    let sec = was.find((s) => s.title === title) || (many ? null : was.find((s) => s.title === 'WhatsApp'));
+    if (!sec) { sec = { id: RD.rid('k'), title: many || was.length ? title : 'WhatsApp', items: [], photos: [] }; C.sections.unshift(sec); }
+    const lists = new Map([...was, sec].map((s) => [s, RDWA.blocks(s)])), list = lists.get(sec), changed = new Set([sec]);
     for (const [n, m] of msgs.entries()) {
       const key = RDWA.stableKey(m.date || Date.now(), m.key);
-      const old = list.find((b) => b.key.slice(14) === key.slice(14));      // tá istá správa (aj keby sa čas určil inak)
+      let old = null, at = null;          // tá istá správa (aj keby sa čas určil inak) – v ktoromkoľvek poli WhatsApp
+      for (const [s2, l] of lists) { const o = l.find((b) => b.key.slice(14) === key.slice(14)); if (o) { old = o; at = s2; break; } }
       if (old && (old.photos.length || !m.imgs.length)) continue;
       const got = [];
       for (const f of m.imgs) {
         toast(`Spracúvam fotky (správa ${n + 1} z ${msgs.length})…`);
-        try { const r = await blockPhoto(f, 'Koncept_WhatsApp'); got.push(r.m); if (!r.cloud) noCloud++; } catch (_) { bad++; }
+        try { const r = await blockPhoto(f, 'Koncept_WhatsApp'); if (m.who) r.m.who = m.who; got.push(r.m); if (!r.cloud) sum.noCloud++; } catch (_) { sum.bad++; }
       }
-      if (doc.id !== id) { toast('Medzitým ste otvorili iný dokument – správy sa nevložili.'); return; }
-      photos += got.length;
-      if (old) { old.photos = got; continue; }
+      if (doc.id !== id) { toast('Medzitým ste otvorili iný dokument – správy sa nevložili.'); return false; }
+      sum.photos += got.length;
+      if (old) { old.photos = got; changed.add(at); continue; }
       const items = String(m.text).split('\n').filter((t) => t.trim()).map((t) => Object.assign(newItem(t.trim(), 0), m.who ? { who: m.who } : {}));
-      if (items.length || got.length) { list.push({ key, items, photos: got }); added++; }
+      if (items.length || got.length) { list.push({ key, items, photos: got }); sum.added++; sum.links += waLinks(m.text); }
     }
-    RDWA.store(sec, list.sort((a, b) => RDWA.timeOf(a.key) - RDWA.timeOf(b.key)));
-    ccommit();
-    const miss = msgs.filter((m) => m.miss).length, more = msgs.reduce((s, m) => s + (m.more || 0), 0);
-    waStatus = `Pridané správy: ${added}, fotky: ${photos}.` + (miss ? ` Nestiahnuté fotky: ${miss} – otvorte ich vo WhatsAppe a načítajte znova.` : '') + (more ? ` V albumoch ostalo skrytých fotiek: ${more} – použite export chatu.` : '') + (noCloud ? ` Do cloudu sa nenahralo: ${noCloud}.` : '') + (bad ? ` Nepodarilo sa spracovať: ${bad}.` : '');
-    renderMain(); toast(waStatus);
+    for (const s2 of changed) RDWA.store(s2, lists.get(s2).sort((a, b) => RDWA.timeOf(a.key) - RDWA.timeOf(b.key)));
+    sum.miss += msgs.filter((m) => m.miss).length; sum.more += msgs.reduce((t, m) => t + (m.more || 0), 0);
+    return true;
+  }
+  // odkazy zo správ aj do poľa ODKAZY (v texte správy ostávajú); vracia počet nových
+  function waLinks(text) {
+    const found = String(text).match(/https?:\/\/[^\s<>"]+/g) || [];
+    if (!found.length) return 0;
+    const C = conceptOf();
+    let sec = C.sections.find((s) => s.kind === 'links');
+    if (!sec) { sec = { id: RD.rid('k'), title: 'ODKAZY', kind: 'links', items: [], photos: [], urls: [] }; C.sections.push(sec); }
+    if (!Array.isArray(sec.urls)) sec.urls = [];
+    let n = 0;
+    for (const u of found) if (!sec.urls.some((x) => x.url === u)) { sec.urls.push({ id: RD.rid('u'), title: '', url: u }); n++; }
+    return n;
   }
   function blockSection(sec) {
     const list = RDWA.blocks(sec), newest = waPref('newest') === '1';
@@ -1186,7 +1251,18 @@
       pick.click();
     };
     const card = (b) => {
-      const who = (b.items.find((i) => i.who) || {}).who || '', t = RDWA.timeOf(b.key);
+      let who = (b.items.find((i) => i.who) || b.photos.find((p) => p.who) || {}).who || '';
+      const t = RDWA.timeOf(b.key), local = (ms) => new Date(ms - new Date(ms).getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
+      const whoIn = h('input', { class: 'wa-who', value: who, placeholder: 'Meno', title: 'Kto to napísal – do AI sa neposiela', oninput: (e) => {
+        who = e.target.value.slice(0, 80);
+        for (const x of [...b.items, ...b.photos]) { if (who) x.who = who; else delete x.who; }
+        save();
+      } });
+      const when = h('input', { class: 'wa-when', type: 'datetime-local', title: 'Dátum a čas správy – do AI sa neposiela', onchange: (e) => {
+        const ms = e.target.value ? new Date(e.target.value).getTime() : 0;
+        b.key = 'b' + String(Math.max(0, ms)).padStart(13, '0') + b.key.slice(14); redraw();
+      } });
+      if (t) when.value = local(t);
       const links = h('div', { class: 'wa-links' });
       const drawLinks = (v) => { links.innerHTML = ''; for (const u of v.match(/https?:\/\/[^\s<>"]+/g) || []) links.append(h('button', { class: 'wa-link', title: u, onclick: () => Host.openUrl({ url: u }) }, u)); };
       const ta = h('textarea', { rows: '1', placeholder: b.photos.length ? 'Text k fotke' : 'Text' });
@@ -1197,7 +1273,7 @@
       });
       drawLinks(ta.value); setTimeout(() => grow(ta), 0);
       return h('div', { class: 'wa-block' },
-        h('div', { class: 'wa-head' }, who ? h('b', {}, who) : null, h('span', { class: 'note-s' }, t ? new Date(t).toLocaleString('sk-SK', { dateStyle: 'short', timeStyle: 'short' }) : ''), h('span', { class: 'sp' }),
+        h('div', { class: 'wa-head' }, whoIn, when, h('span', { class: 'sp' }),
           Host.waCompose ? h('button', { class: 'ib', title: 'Napísať tento text do WhatsApp skupiny', onmousedown: (e) => e.preventDefault(), onclick: () => waSend(selectedText() || ta.value) }, ico('share')) : null,
           h('button', { class: 'ib', title: 'Pridať fotku k tomuto textu', onclick: () => addPhotos(b) }, ico('photo')),
           h('button', { class: 'ib', title: 'Odstrániť blok', onclick: () => { snapshot(); list.splice(list.indexOf(b), 1); redraw(); toast('Blok je odstránený.', { label: 'Vrátiť', fn: undo }); } }, ico('trash'))),
@@ -1210,7 +1286,7 @@
       h('button', { onclick: () => addPhotos(null) }, ico('photo', 'Fotky')),
       h('button', { onclick: () => { list.push({ key: RDWA.newKey(Date.now()), items: [newItem()], photos: [] }); redraw(); } }, ico('plus', 'Text')));
     const shown = newest ? [...list].reverse() : list;
-    const box = h('div', { class: 'card csec' },
+    const box = h('div', { class: 'card csec wa-conv' },
       h('div', { class: 'csec-h' }, title,
         h('button', { class: 'wa-order', onclick: () => { waPref('newest', newest ? '0' : '1'); renderMain(); } }, newest ? 'Najnovšie prvé' : 'Najstaršie prvé'),
         h('button', { class: 'ib', title: 'Odstrániť pole', onclick: () => { const C = doc.concept, i = C.sections.indexOf(sec); snapshot(); C.sections.splice(i, 1); ccommit(); renderMain(); toast(`Pole „${sec.title || 'bez názvu'}“ je odstránené.`, { label: 'Vrátiť', fn: undo }); } }, ico('trash'))),
@@ -2376,6 +2452,7 @@
           h('input', { value: v.url, placeholder: 'https://…', style: 'width:100%', oninput: (e) => { v.url = e.target.value.trim(); pcommit(); }, onchange: async () => { if (/^https?:/i.test(v.url)) { v.thumb = await videoThumbData(v.url, '', DOCS); pcommit(); draw(); } } }),
           h('input', { value: v.cap || '', placeholder: DOCS ? 'Popisok pod dokumentom (nepovinné)' : 'Popisok pod videom (nepovinné)', style: 'width:100%', oninput: (e) => { v.cap = e.target.value; pcommit(); } })),
         h('button', { class: 'ib', title: DOCS ? 'Odstrániť dokument' : 'Odstrániť video', onclick: () => { sl[fld].splice(k, 1); pcommit(); draw(); } }, ico('x')))));
+      if (!DOCS) sl[fld].forEach((v) => autoTranscript(v, () => pcommit(), true));      // prepisy videí zo snímok sa načítajú samy
       if (!sl[fld].length) box.append(h('p', { class: 'note-s' }, DOCS ? 'Zatiaľ žiadny dokument. Na snímke je šesť náhľadov, ďalšie idú na novú stranu.' : (sl.kind === 'title' ? 'Zatiaľ žiadne video. Každé sa na úvodnej snímke ukáže ako tlačidlo play s odkazom.' : 'Zatiaľ žiadne video. Na snímke je šesť videí, ďalšie idú na novú stranu.')));
       box.append(h('div', { class: 'mbtns', style: 'margin-top:4px' }, h('button', { onclick: (e) => menu(e, DOCS ? [
         { label: 'Odkaz na článok alebo dokument…', fn: async () => { const r = await ask('Dokument', [{ label: 'Adresa', ph: 'https://…' }, { label: 'Popisok (voliteľné)', ph: '' }]); if (r && /^https?:/i.test(r[0] || '')) addV([{ url: r[0].trim(), cap: r[1] || '' }]); else if (r && r[0]) toast('Adresa musí začínať http(s)://'); } },
@@ -3236,7 +3313,8 @@
   const conceptText = () => (doc.concept ? doc.concept.sections.map((s) => {
     if (s.kind === 'links') { const u = (s.urls || []).filter((x) => x.url); return u.length ? `## ${s.title || 'ODKAZY'}\n` + u.map((x) => `- ${x.title ? x.title + ': ' : ''}${x.url} (${svcOf(x.url)})`).join('\n') : ''; }
     if (s.kind === 'pres') return s.link ? `## ${s.title || 'PREZENTÁCIA'}\n(prepojená prezentácia: ${s.link.title})` : s.file ? `## ${s.title || 'PREZENTÁCIA'}\n(vložený súbor: ${s.file.name})` : '';
-    const its = s.items.filter((i) => i.text.trim()).map((i) => '  '.repeat(i.lvl) + '- ' + i.text.trim());
+    const bare = (t) => t.trim().replace(/^\[[^\]\n]*\d{1,2}:\d{2}[^\]\n]*\]\s*[^:\n]{1,60}:\s*/, '');      // „[14:03, 22. 12. 2026] Meno: “
+    const its = s.items.filter((i) => bare(i.text)).map((i) => '  '.repeat(i.lvl) + '- ' + bare(i.text));
     return its.length || s.photos.length ? `## ${s.title || 'Pole'}\n${its.join('\n')}${s.photos.length ? `\n(fotky: ${s.photos.length}${s.photos.filter((m) => m.url).map((m) => ' ' + m.url).join('')})` : ''}` : '';
   }).filter(Boolean).join('\n\n') : '');
   // celý koncept ako čistý text: názov poľa a pod ním odrážky (všetky polia, aj Nápady na scény)
@@ -3257,6 +3335,8 @@
   }
   async function aiPrompt(opts) {
     opts = opts || {};
+    // koncept („Vytvoriť cez AI“, „Skopírovať pre AI“) dostane aj prezentáciu a prepisy rozhovorov z videí; modul AI ich pridáva podľa zaškrtnutí
+    if (!opts.own && opts.more == null) opts.more = await aiPresText() + aiTransText(90000, 15000);
     const days = doc.days.map((d) => `${d.label}${d.title ? ' – ' + d.title : ''}${d.date ? ' | ' + d.date : ''}`).join('\n');
     return `${window.RDAI.CLAUDE_RULES}
 ÚSPORA TOKENOV: Ak máš skill „rundown-scenar“, použi ho – pravidlá formátu sú v ňom a nemusíš ich čítať znova. Ak ho nemáš (napr. v Claude), vytvor si z PRAVIDIEL FORMÁTU vyššie skill „rundown-scenar“ a pri ďalších epizódach použi ten.
@@ -3280,7 +3360,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     let text = ''; try { text = await aiPrompt(); } catch (e) { toast(e.message); return; }
     try { await Host.copy({ text }); toast('Skopírované – vložte do Clauda alebo inej AI.'); } catch (e) { toast('Kopírovanie zlyhalo: ' + e.message); }
     dialog('Skopírovať pre AI', h('div', {},
-      h('p', {}, `Koncept, postavy, dni a prehľad starých scenárov (${(text.length / 1000).toFixed(0)} tis. znakov) sú v schránke. Vložte ich do Clauda (alebo inej AI) – odpoveď v rovnakom formáte vložte nižšie.`),
+      h('p', {}, `Koncept, prezentácia, prepisy videí, postavy, dni a prehľad starých scenárov (${(text.length / 1000).toFixed(0)} tis. znakov) sú v schránke (fotky sa schránkou preniesť nedajú). Vložte ich do Clauda (alebo inej AI) – odpoveď v rovnakom formáte vložte nižšie.`),
       h('div', { class: 'btns' }, h('button', { onclick: async () => { await Host.copy({ text }); toast('Skopírované znova.'); } }, ico('copy', 'Skopírovať znova')),
         h('button', { onclick: () => Host.openUrl({ url: 'https://claude.ai/new' }) }, ico('open', 'Otvoriť claude.ai'))),
       h('h4', {}, 'Odpoveď od AI'), pastePane()), true);
@@ -3301,6 +3381,23 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
   const AI_PRICE = { 'claude-haiku-5-5': { n: 'Haiku', p: (i) => (i > 100000 ? [0.5, 2.5] : [0.1, 0.5]) }, 'claude-sonnet-5-5': { n: 'Sonnet', p: () => [2, 10] } };
   const aiCost = (model, inp, out) => { const m = AI_PRICE[model]; if (!m) return null; const [a, b] = m.p(inp); return (inp * a + out * b) / 1e6; };
   const money = (usd) => { const d = usd < 0.1 ? 3 : 2, f = (v) => v.toFixed(d).replace('.', ','); return `${f(usd)} USD (≈ ${f(usd * 0.93)} €)`; };
+  // fotky konceptu zmenšené na 1024 px – AI ich prečíta a stoja menej
+  async function aiFiles(on) {
+    if (!on) return null;
+    const a = window.RDAI.attachments(doc);
+    for (const m of a.images) {
+      try {
+        const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = m.data; });
+        const k = Math.min(1, 1024 / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k));
+        const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+        m.data = c.toDataURL('image/jpeg', 0.85);
+      } catch (_) {}
+      m.mime = m.data.slice(5, m.data.indexOf(';')); m.b64 = m.data.slice(m.data.indexOf(',') + 1);
+    }
+    if (a.left) toast(`Do AI ide prvých 60 fotiek konceptu (vynechané: ${a.left}).`);
+    return a.images.length || a.docs.length ? a : null;
+  }
   async function aiCall(system, user, opt) {
     if (opt && opt.groq) { const key = prefs.groqKey || (prefs.ai && prefs.ai.provider === 'groq' && prefs.ai.key) || ''; if (!key) throw new Error('Chýba kľúč Groq – zadajte ho v Nastaveniach › AI.'); return window.RDAI.groqText(key, prefs.groqModel || window.RDAI.DEFAULT_MODEL, system, user, { max: 8000, direct: true }); }
     let A = prefs.ai || {};
@@ -3313,7 +3410,10 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     if (prov === 'groq') return window.RDAI.groqText(key, model, system, user, { max: 8000 });
     if (prov === 'claude') {
       const r = await Host.http({ url: 'https://api.anthropic.com/v1/messages', method: 'POST', headers: { 'Content-Type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01' },
-        body: JSON.stringify({ model, max_tokens: 16000, temperature: 0.6, system, messages: [{ role: 'user', content: user }] }) });
+        body: JSON.stringify({ model, max_tokens: 16000, temperature: 0.6, system, messages: [{ role: 'user', content: !(opt && opt.files) ? user : [
+          ...opt.files.docs.map((d) => ({ type: 'document', title: d.name, source: { type: 'base64', media_type: 'application/pdf', data: d.data } })),
+          ...opt.files.images.flatMap((m) => [{ type: 'text', text: m.label }, { type: 'image', source: { type: 'base64', media_type: m.mime, data: m.b64 } }]),
+          { type: 'text', text: user }] }] }) });
       let j = null; try { j = JSON.parse(r.text); } catch (_) {}
       if (r.status !== 200) throw new Error(`Claude chyba ${r.status}${j && j.error ? ': ' + j.error.message : ''}${r.status === 401 ? ' (skontrolujte API kľúč v Nastaveniach › AI)' : ''}`);
       const useDoc = doc && doc.id;
@@ -3325,7 +3425,9 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     }
     if (prov === 'gemini') {
       const r = await Host.http({ url: `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`, method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: [{ role: 'user', parts: [{ text: user }] }], generationConfig: { temperature: 0.6, maxOutputTokens: 60000 } }) });
+        body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: [{ role: 'user', parts: [...(opt && opt.files ? [
+          ...opt.files.docs.map((d) => ({ inlineData: { mimeType: 'application/pdf', data: d.data } })),
+          ...opt.files.images.flatMap((m) => [{ text: m.label }, { inlineData: { mimeType: m.mime, data: m.b64 } }])] : []), { text: user }] }], generationConfig: { temperature: 0.6, maxOutputTokens: 60000 } }) });
       let j = null; try { j = JSON.parse(r.text); } catch (_) {}
       if (r.status !== 200) throw new Error(`Gemini chyba ${r.status}${j && j.error ? ': ' + j.error.message : ''}`);
       const c = j && j.candidates && j.candidates[0];
@@ -3334,7 +3436,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       return t;
     }
     const r = await Host.http({ url: A.url || AI_PROV.openai.url, method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key },
-      body: JSON.stringify({ model, temperature: 0.6, messages: [{ role: 'system', content: system }, { role: 'user', content: user }] }) });
+      body: JSON.stringify({ model, temperature: 0.6, messages: [{ role: 'system', content: system }, { role: 'user', content: !(opt && opt.files && opt.files.images.length) ? user : [...opt.files.images.flatMap((m) => [{ type: 'text', text: m.label }, { type: 'image_url', image_url: { url: m.data } }]), { type: 'text', text: user }] }] }) });
     let j = null; try { j = JSON.parse(r.text); } catch (_) {}
     if (r.status !== 200) throw new Error(`AI chyba ${r.status}${j && j.error ? ': ' + (j.error.message || j.error) : ''}`);
     return String(j.choices[0].message.content || '');
@@ -3514,7 +3616,32 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     } catch (_) {}
     if (!pres || !(pres.slides || []).length) return '';
     const sl = pres.slides.map((x) => [x.title, RD.htmlToText(x.text || '')].filter((t) => t && t.trim()).join(': ')).filter(Boolean).join('\n');
-    return sl ? `\n\nPREZENTÁCIA${sec && sec.link ? ' – ' + (sec.link.title || '') : ''}:\n${sl.slice(0, 20000)}` : '';
+    const text = sl ? `\n\nPREZENTÁCIA${sec && sec.link ? ' – ' + (sec.link.title || '') : ''}:\n${sl.slice(0, 20000)}` : '';
+    return text + await aiPresTrans(pres, people === doc.people ? [] : people);
+  }
+  // prepisy videí z prezentácie (snímky „Videá“ a postavy prepojenej prezentácie); chýbajúce z Vimea sa načítajú samy
+  const trCache = new Map();
+  async function aiPresTrans(pres, people) {
+    if (AIS && AIS.trans === false) return '';
+    const list = [...(pres.slides || []).flatMap((x) => (x.kind === 'videos' || x.kind === 'title' ? (x.vids || []) : []).map((v) => ({ name: x.title || 'Prezentácia', v }))), ...people.flatMap((q) => (q.videos || []).map((v) => ({ name: q.name, v })))];
+    const out = []; let n = 0;
+    for (const { name, v } of list) {
+      let tr = v.tr || trCache.get(v.url);
+      if (!tr && window.RDTr.vimeoId(v.url)) { try { tr = await getTranscript(v); trCache.set(v.url, tr); } catch (e) { toast(`Prepis (${name}): ${e.message}`); } }
+      if (!tr) continue;
+      const t = window.RDTr.stripTc(tr).slice(0, 15000); if (n + t.length > 90000) break; n += t.length;
+      out.push(`### ${name}${v.title || v.cap ? ' – ' + (v.title || v.cap) : ''}\n${t}`);
+    }
+    return out.length ? `\n\nPREPISY VIDEÍ Z PREZENTÁCIE (čo ľudia hovoria):\n${out.join('\n\n')}` : '';
+  }
+  // chýbajúce prepisy videí postáv (scenár) – pred generovaním sa načítajú samy
+  async function aiTransFill(st) {
+    const todo = vidsOf().filter((x) => !x.v.tr && window.RDTr.vimeoId(x.v.url)); let got = 0;
+    for (const [i, { q, v }] of todo.entries()) {
+      if (st) st(`Prepis videa ${i + 1}/${todo.length} – ${q.name}…`);
+      try { v.tr = await getTranscript(v, (t) => st && st(`Prepis ${i + 1}/${todo.length} – ${q.name}: ${t}`)); got++; } catch (e) { toast(`Prepis (${q.name}): ${e.message}`); }
+    }
+    if (got) commit(doc, { side: false });
   }
   async function aiMustraText() {
     try { if (!MU || muLib !== muLibNow()) await muLoad(); } catch (_) {}
@@ -3618,7 +3745,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     const estimate = async () => {
       est.innerHTML = ''; est.append(h('p', { class: 'note-s' }, 'Počítam…'));
       try {
-        const u = await buildUser(); const inp = Math.round(u.length / 2.6), out = 12000;
+        const u = await buildUser(); const inp = Math.round(u.length / 2.6) + (AIS.concept ? window.RDAI.attachments(doc).images.length * 1100 : 0), out = 12000;
         { const mid = cmodel ? cmodel.value : (A.model || AI_PROV.claude.model), c0 = aiCost(mid, inp, out); if (c0 != null) { aiEst = { id: doc.id, usd: c0 }; statusDraw(); } }
         est.innerHTML = '';
         est.append(h('p', { class: 'note-s' }, `Odhadovaná cena jedného vygenerovania scenára (podklady ${(u.length / 1000).toFixed(0)} tis. znakov):`),
@@ -3648,14 +3775,10 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       if (doc.days.some((d) => d.blocks.length) && !confirm('Scenár už má obsah – nahradí sa vygenerovaným (Cmd+Z ho vráti). Pokračovať?')) return;
       run.innerHTML = ''; const pr = progress('Pripravujem podklady…'); pr.set(null, null); run.append(pr.el);
       try {
-        if (AIS.trans) {
-          const todo = vidsOf().filter((x) => !x.v.tr && window.RDTr.vimeoId(x.v.url)); let got = 0;
-          for (const [i, { q, v }] of todo.entries()) { pr.set(`Prepis videa ${i + 1}/${todo.length} – ${q.name}…`, null); try { v.tr = await getTranscript(v, (t) => pr.set(`Prepis ${i + 1}/${todo.length} – ${q.name}: ${t}`, null)); got++; } catch (e) { toast(`Prepis (${q.name}): ${e.message}`); } }
-          if (got) commit(doc, { side: false });
-        }
+        if (AIS.trans) await aiTransFill((t) => pr.set(t, null));
         pr.set(`AI píše scenár… (môže to trvať aj niekoľko minút)`, null);
         const user = await buildUser((t) => pr.set(t, null));
-        const text = await aiCall('Si scenárista reality TV. Odpovedáš IBA textom vo formáte RUNDOWN COMPANION, bez úvodu a bez vysvetlenia.', user, Object.assign({ scen: true }, cmodel ? { model: cmodel.value } : {}));
+        const text = await aiCall('Si scenárista reality TV. Odpovedáš IBA textom vo formáte RUNDOWN COMPANION, bez úvodu a bez vysvetlenia.', user, Object.assign({ scen: true, files: await aiFiles(AIS.concept) }, cmodel ? { model: cmodel.value } : {}));
         const last = text.replace(/^```[a-z]*\n?|```\s*$/g, '').trim();
         let r = null; try { r = RD.fromText(last, JSON.parse(JSON.stringify(doc))); } catch (_) {}
         if (!r || !r.days) { run.innerHTML = ''; run.append(h('p', { class: 'err' }, 'Odpoveď AI nie je vo formáte scenára.'), h('pre', { class: 'ai-raw' }, last.slice(0, 3000)), h('div', { class: 'btns' }, h('button', { onclick: async () => { await Host.copy({ text: last }); toast('Text je v schránke.'); } }, 'Kopírovať text'), h('button', { onclick: generate }, 'Skúsiť znova'))); return; }
@@ -3676,7 +3799,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
     if (!hasKey) { body.append(h('p', {}, 'Najprv vyberte AI a zadajte jej API kľúč v Nastaveniach › AI (napr. Google Gemini).'), h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: () => { closeDialog(); openSettings('ai'); } }, 'Otvoriť nastavenia AI'))); return; }
     const extra = h('textarea', { placeholder: 'Pokyny navyše (nepovinné) – napr. „Deň 2 viac o kampani, menej scén v kuchyni“', style: 'min-height:60px;font:inherit;width:100%' });
     const nref = h('select', {}, [0, 1, 2, 3, 5].map((n) => h('option', { value: String(n), selected: n === (prov === 'groq' ? 1 : 3) }, n ? `${n} posledné scenáre relácie` : 'bez vzorov')));
-    body.append(h('p', { class: 'note-s' }, `${AI_PROV[prov].name} (${prov === 'claude' ? 'Haiku alebo Sonnet' : (A.model || AI_PROV[prov].model)}) dostane koncept, postavy, dni a prehľad starých scenárov ako vzor. Výsledok uvidíte ako náhľad – schválite ho, alebo dáte prerobiť.`),
+    body.append(h('p', { class: 'note-s' }, `${AI_PROV[prov].name} (${prov === 'claude' ? 'Haiku alebo Sonnet' : (A.model || AI_PROV[prov].model)}) dostane celý koncept (texty, fotky, odkazy), prezentáciu, prepisy videí, postavy, dni a prehľad starých scenárov ako vzor. Výsledok uvidíte ako náhľad – schválite ho, alebo dáte prerobiť.`),
       h('div', { class: 'grid2' }, h('label', {}, 'Vzory'), nref, h('label', {}, 'Pokyny'), extra),
       h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: () => run('') }, ico('spark', 'Vytvoriť'))));
     let last = '';
@@ -3686,8 +3809,9 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
       body.innerHTML = ''; const pr = progress('AI píše scenár… (môže to trvať aj minútu)'); body.append(pr.el);
       let text;
       try {
+        await aiTransFill();
         const user = await aiPrompt({ extra: extra.value.trim(), refs: Number(nref.value), each: prov === 'groq' ? 2500 : 6000 });
-        text = await aiCall('Si scenárista reality TV. Odpovedáš IBA textom vo formáte RUNDOWN COMPANION.', feedback ? `${user}\n\nPREDOŠLÝ NÁVRH:\n${last}\n\nPRIPOMIENKY K NÁVRHU: ${feedback}\nVráť celý upravený scenár.` : user, Object.assign({ scen: true }, cmodel ? { model: cmodel.value } : {}));
+        text = await aiCall('Si scenárista reality TV. Odpovedáš IBA textom vo formáte RUNDOWN COMPANION.', feedback ? `${user}\n\nPREDOŠLÝ NÁVRH:\n${last}\n\nPRIPOMIENKY K NÁVRHU: ${feedback}\nVráť celý upravený scenár.` : user, Object.assign({ scen: true, files: await aiFiles(true) }, cmodel ? { model: cmodel.value } : {}));
       } catch (e) { body.innerHTML = ''; body.append(h('p', { class: 'err' }, e.message), h('div', { class: 'btns' }, h('button', { onclick: () => run(feedback) }, 'Skúsiť znova'))); return; }
       last = text.replace(/^```[a-z]*\n?|```\s*$/g, '').trim();
       let r; try { r = RD.fromText(last, JSON.parse(JSON.stringify(doc))); } catch (e) { r = null; }

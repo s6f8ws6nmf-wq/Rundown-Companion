@@ -244,7 +244,25 @@ Dostaneš časť dokumentu (scenár, podklady alebo poznámky). Prepíš ju do f
     return (out.hits || []).filter((x) => x && items[Number(x.n)]).map((x) => ({ item: items[Number(x.n)], why: String(x.why || '') }));
   }
   // pole WhatsApp v koncepte sú surové správy zo skupiny štábu
-  const WHATSAPP_RULE = 'Pole WhatsApp v koncepte sú surové správy zo skupiny štábu: prečítaj všetky, do scenára použi iba to, čo sa týka obsahu tejto epizódy; pozdravy, organizačné a nesúvisiace správy ignoruj. Mená autorov správ do scenára nedávaj (mená postáv relácie ponechaj).';
+  const WHATSAPP_RULE = 'Pole WhatsApp v koncepte sú surové správy zo skupiny štábu: prečítaj všetky, do scenára použi iba to, čo sa týka obsahu tejto epizódy; pozdravy, organizačné a nesúvisiace správy ignoruj. Mená autorov správ do scenára nedávaj (mená postáv relácie ponechaj). PREDNOSŤ MÁ KONCEPT: ak sa správy z WhatsAppu rozchádzajú s tým, čo je v ostatných poliach konceptu (písaných ručne), platí koncept a údaj z WhatsAppu nepoužívaj.';
 
-  root.RDAI = { groqAnnotate, groqArcSearch, CLAUDE_RULES, WHATSAPP_RULE, claudePrompt, importPrompt, refText, outline, groqCheck, groqCheckDispo, groqModels, groqText, groqConvert, groqAdapt, setBackend, DEFAULT_MODEL };
+  // Prílohy k zadaniu: fotky zo všetkých polí konceptu (s popisom, ku ktorému textu patria) a vložené PDF prezentácie.
+  // images: {label, data (data:image/…;base64)}, docs: {name, data (base64 PDF)} – rovnaké pre Mac aj iPhone.
+  function attachments(p) {
+    const images = [], docs = [];
+    let left = 0;
+    for (const s of (p && p.concept && p.concept.sections) || []) {
+      const key = (id) => (/^(b\d{13}x[0-9a-z]+)\./.exec(id || '') || [])[1] || '';
+      for (const m of s.photos || []) {
+        if (!/^data:image\/[a-z]+;base64,/.test(m.thumb || '')) continue;
+        if (images.length >= 60) { left++; continue; }
+        const k = key(m.id), text = (s.items || []).filter((i) => k && key(i.id) === k).map((i) => String(i.text || '').replace(/^\s*\[[^\]\n]*\d{1,2}:\d{2}[^\]\n]*\]\s*[^:\n]{1,60}:\s*/, '')).join(' ').trim() || m.title || '';
+        images.push({ label: `Fotka ${images.length + 1} – pole „${s.title || 'koncept'}“${text ? ': ' + text.slice(0, 300) : ''}`, data: m.thumb });
+      }
+      const f = s.kind === 'pres' && s.file;
+      if (f && f.data && /pdf$/i.test(f.type || f.name || '') && f.data.length < 14e6) docs.push({ name: f.name || 'prezentácia.pdf', data: String(f.data).replace(/^data:[^,]*,/, '') });
+    }
+    return { images, docs, left };
+  }
+  root.RDAI = { attachments, groqAnnotate, groqArcSearch, CLAUDE_RULES, WHATSAPP_RULE, claudePrompt, importPrompt, refText, outline, groqCheck, groqCheckDispo, groqModels, groqText, groqConvert, groqAdapt, setBackend, DEFAULT_MODEL };
 })(typeof self !== 'undefined' ? self : this);

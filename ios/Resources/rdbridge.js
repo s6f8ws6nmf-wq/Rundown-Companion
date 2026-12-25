@@ -10,9 +10,10 @@ function rdConceptText(p) {
     if (s.kind === 'pres') return s.link ? '## ' + (s.title || 'PREZENTÁCIA') + '\n(prepojená prezentácia: ' + s.link.title + ')' : '';
     var key = function (id) { var m = /^(b\d{13}x[0-9a-z]+)\./.exec(id || ''); return m ? m[1] : ''; }, pic = {}, prev = null;
     (s.photos || []).forEach(function (m) { var k = key(m.id); if (k) pic[k] = 1; });
-    var its = (s.items || []).filter(function (i) { return i.text && i.text.trim(); }).map(function (i) {
+    var bare = function (t) { return t.replace(/^\s*\[[^\]\n]*\d{1,2}:\d{2}[^\]\n]*\]\s*[^:\n]{1,60}:\s*/, ''); };
+    var its = (s.items || []).filter(function (i) { return i.text && bare(i.text).trim(); }).map(function (i) {
       var k = key(i.id), mark = k && k !== prev && pic[k] ? '[k fotke] ' : ''; prev = k;
-      return '  '.repeat(i.lvl || 0) + '- ' + mark + RD.htmlToText(i.text).trim();
+      return '  '.repeat(i.lvl || 0) + '- ' + mark + RD.htmlToText(bare(i.text)).trim();
     });
     return its.length ? '## ' + (s.title || 'Pole') + '\n' + its.join('\n') : '';
   }).filter(Boolean).join('\n\n');
@@ -53,13 +54,20 @@ function rdPrompt(inp) {
     var mt = o.mustra.sections.map(function (x) { var its = (x.items || []).filter(function (i) { return i.text && i.text.trim(); }).map(function (i) { return '  '.repeat(i.lvl || 0) + '- ' + RD.htmlToText(i.text).trim(); }); return its.length ? '## ' + (x.title || 'Pole') + '\n' + its.join('\n') : ''; }).filter(Boolean).join('\n\n');
     if (mt) more += '\n\nMUSTRA – základný vzor výroby tejto knižnice (všeobecný scenár; drž sa jeho štruktúry a pravidiel):\n' + mt.slice(0, 30000);
   }
-  if (on('pres') && o.pres) more += '\n\nPREZENTÁCIA:\n' + String(o.pres).slice(0, 20000);
+  var pres = o.pres || (p.pres && p.pres.slides && p.pres.slides.length ? rdPresText(JSON.stringify({ pres: p.pres })) : '');
+  if (on('pres') && pres) more += '\n\nPREZENTÁCIA:\n' + String(pres).slice(0, 60000);
   if (on('trans')) more += rdTransText(p, 90000, 15000);
   var sk = (A.skills || []).filter(function (x) { return x.on && x.text; });
   if (sk.length) more += '\n\nSKILLY (pravidlá a postupy, ktoré musíš dodržať):\n' + sk.map(function (x) { return '### ' + x.name + (x.desc ? ' – ' + x.desc : '') + '\n' + x.text; }).join('\n\n');
   return RDAI.CLAUDE_RULES + '\n\nÚLOHA: ' + task + '\n\nKONCEPT:\n' + (on('concept') ? (rdConceptText(p) || '(prázdny)') : '(nepoužiť)') +
     '\n\nPOSTAVY (casting):\n' + (on('people') ? (rdCastingText(p) || '(zatiaľ žiadne)') : '(nepoužiť)') +
     '\n\nDNI VÝROBY (zachovaj označenia a dátumy):\n' + days + '\n\nZOZNAMY V APLIKÁCII:\nKAMERY: ' + p.lists.cameras.join(', ') + '\nZVUK: ' + p.lists.sound.join(', ') + more;
+}
+// fotky konceptu a vložené PDF, ktoré idú s textom zadania (inp ako pre rdPrompt)
+function rdFiles(inp) {
+  var o = JSON.parse(inp);
+  if ((o.ai || {}).concept === false) return JSON.stringify({ images: [], docs: [] });
+  return JSON.stringify(RDAI.attachments(RD.normalize(o.proj)));
 }
 // odpoveď Claude → scenár; vráti JSON {text: nový súbor, days, blocks} alebo {error}
 function rdApply(answer, projText) {
@@ -70,7 +78,21 @@ function rdApply(answer, projText) {
     return JSON.stringify({ text: RD.serialize(r.project), days: r.days, blocks: r.blocks });
   } catch (e) { return JSON.stringify({ error: String(e && e.message || e) }); }
 }
-function rdPresText(j) { try { var o = JSON.parse(j); var sl = (o.pres && o.pres.slides) || []; return sl.map(function (x) { return [x.title, RD.htmlToText(x.text || '')].filter(function (t) { return t && t.trim(); }).join(': '); }).filter(Boolean).join('\n'); } catch (e) { return ''; } }
+function rdPresSlides(j) { try { var o = JSON.parse(j); var sl = (o.pres && o.pres.slides) || []; return sl.map(function (x) { return [x.title, RD.htmlToText(x.text || '')].filter(function (t) { return t && t.trim(); }).join(': '); }).filter(Boolean).join('\n'); } catch (e) { return ''; } }
+// text snímok a prepisy videí z prezentácie (snímky „Videá“ a jej postavy)
+function rdPresText(j) {
+  var text = rdPresSlides(j), o;
+  try { o = JSON.parse(j); } catch (e) { return text; }
+  var out = [], n = 0, seen = {};
+  var add = function (name, v) {
+    if (!v || !v.tr || seen[v.url]) return; seen[v.url] = 1;
+    var t = String(v.tr).replace(/^\[\d+:\d{2}(?::\d{2})?\]\s*/gm, '').slice(0, 15000); if (n + t.length > 40000) return; n += t.length;
+    out.push('### ' + name + (v.title || v.cap ? ' – ' + (v.title || v.cap) : '') + '\n' + t);
+  };
+  ((o.pres && o.pres.slides) || []).forEach(function (x) { (x.vids || []).forEach(function (v) { add(x.title || 'Prezentácia', v); }); });
+  (o.people || []).forEach(function (q) { (q.videos || []).forEach(function (v) { add(q.name, v); }); });
+  return text + (out.length ? '\n\nPREPISY VIDEÍ Z PREZENTÁCIE:\n' + out.join('\n\n') : '');
+}
 // ---- export kalendára (rovnaké rozloženie ako na Macu) ----
 if (typeof TextEncoder === 'undefined') { this.TextEncoder = function () {}; this.TextEncoder.prototype.encode = function (s) { var b = unescape(encodeURIComponent(s)), u = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; }; }
 function rdPlanOf(text) { var o = JSON.parse(text); return { p: RDPlan.norm(o.plan), t: o.title || 'Kalendár' }; }

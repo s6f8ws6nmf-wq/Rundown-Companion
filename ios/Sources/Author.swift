@@ -177,7 +177,7 @@ struct AIGenView: View {
     @State private var task = ""
     @State private var confirmPaste = false
 
-    private struct Prep { let prompt: String; let proj: String; let file: String }
+    private struct Prep { let prompt: String; let proj: String; let file: String; let files: String }
 
     var body: some View {
         GlassList {
@@ -257,14 +257,31 @@ struct AIGenView: View {
         if let m = mustra { inp["mustra"] = m }
         let data = try JSONSerialization.data(withJSONObject: inp)
         guard let prompt = RDJS.shared.call("rdPrompt", [String(decoding: data, as: UTF8.self)]) else { throw rdError("Zadanie sa nepodarilo zostaviť. \(RDJS.shared.lastError)") }
-        return Prep(prompt: prompt, proj: proj, file: f.path)
+        let files = RDJS.shared.call("rdFiles", [String(decoding: data, as: UTF8.self)]) ?? ""
+        return Prep(prompt: prompt, proj: proj, file: f.path, files: files)
+    }
+
+    /// Fotky (zmenšené na 1024 px) a PDF z konceptu ako časti správy pre Claude.
+    private func blocks(_ files: String) -> [[String: Any]] {
+        guard let o = (try? JSONSerialization.jsonObject(with: Data(files.utf8))) as? [String: Any] else { return [] }
+        var out: [[String: Any]] = []
+        for d in (o["docs"] as? [[String: Any]]) ?? [] {
+            out.append(["type": "document", "title": d["name"] as? String ?? "prezentácia", "source": ["type": "base64", "media_type": "application/pdf", "data": d["data"] as? String ?? ""]])
+        }
+        for m in (o["images"] as? [[String: Any]]) ?? [] {
+            guard let t = m["data"] as? String, let c = t.firstIndex(of: ","), let d = Data(base64Encoded: String(t[t.index(after: c)...])),
+                  let jpg = UIImage(data: d)?.scaled(1024).jpegData(compressionQuality: 0.85) else { continue }
+            out.append(["type": "text", "text": m["label"] as? String ?? "Fotka"])
+            out.append(["type": "image", "source": ["type": "base64", "media_type": "image/jpeg", "data": jpg.base64EncodedString()]])
+        }
+        return out
     }
 
     private func estimate() async {
         do {
             let p = try await prepare()
             task = p.prompt
-            let inp = Int(Double(p.prompt.count) / 2.6)
+            let inp = Int(Double(p.prompt.count) / 2.6) + blocks(p.files).filter { $0["type"] as? String == "image" }.count * 1100
             est = ClaudeAI.models.map { "\($0.name.components(separatedBy: " – ")[0]): ≈ " + ClaudeAI.money(ClaudeAI.price(model: $0.id, inp: inp, out: 12000)) }
         } catch { est = [error.localizedDescription] }
     }
@@ -303,7 +320,7 @@ struct AIGenView: View {
             status = "Pripravujem podklady…"
             let p = try await prepare()
             status = "Claude píše scenár… (môže to trvať aj niekoľko minút, nechajte appku otvorenú)"
-            let r = try await ClaudeAI.call(system: "Si scenárista reality TV. Odpovedáš IBA textom vo formáte RUNDOWN COMPANION, bez úvodu a bez vysvetlenia.", user: p.prompt, model: model)
+            let r = try await ClaudeAI.call(system: "Si scenárista reality TV. Odpovedáš IBA textom vo formáte RUNDOWN COMPANION, bez úvodu a bez vysvetlenia.", user: p.prompt, model: model, files: blocks(p.files))
             guard let out = RDJS.shared.call("rdApply", [r.text, p.proj]),
                   let o = (try? JSONSerialization.jsonObject(with: Data(out.utf8))) as? [String: Any] else { throw rdError("Odpoveď Claude sa nepodarilo spracovať.") }
             if let e = o["error"] as? String { throw rdError(e) }

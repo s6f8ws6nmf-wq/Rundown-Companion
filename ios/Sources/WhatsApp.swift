@@ -21,6 +21,7 @@ struct WAChat: Identifiable {
     var hidden = 0                    // fotky schované v albume za „+3“
     var seen: [String] = []           // prečítané správy – zapamätajú sa až po uložení konceptu
     var missed: [String] = []         // správy, ktorým chýba fotka – nabudúce sa skúsia znova
+    var group = ""                    // názov konverzácie
 }
 
 enum WhatsApp {
@@ -68,7 +69,9 @@ enum WhatsApp {
 
     /// Text zo schránky: správy z WhatsAppu, inak každý riadok ako poznámka.
     static func pasted(_ s: String) -> WAChat {
-        var m = parse(s)
+        // kopírované z WhatsAppu býva „[14:03, 22. 12. 2026] Meno: text“ – meno a čas nepatria do textu
+        let fixed = s.replacingOccurrences(of: #"(?m)^\[(\d{1,2}:\d{2}(?::\d{2})?), (\d{1,2}[./] ?\d{1,2}[./] ?\d{2,4})\] "#, with: "[$2, $1] ", options: .regularExpression)
+        var m = parse(fixed)
         if m.isEmpty {
             m = s.components(separatedBy: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
                 .enumerated().map { WAMsg(id: $0.offset, who: "", date: nil, text: $0.element) }

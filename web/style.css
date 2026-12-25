@@ -1776,3 +1776,14 @@ button.pc-pin.on{color:var(--kc,var(--acc));background:color-mix(in srgb,var(--k
 .keys{display:flex;flex-wrap:wrap;gap:18px}.keys section{flex:1 1 240px;min-width:0}.keys h4{margin:0 0 8px}
 .keys-r{display:flex;gap:10px;align-items:baseline;padding:3px 0;font-size:13px}
 .keys kbd{flex:none;min-width:96px;font:600 11.5px ui-monospace,monospace;background:var(--soft);border:1px solid var(--line);border-radius:5px;padding:2px 6px}
+
+.wa-many{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}.wa-list{max-height:48vh;overflow:auto;margin-top:8px}.wa-item{display:flex;gap:10px;align-items:center;padding:6px 2px;border-bottom:1px solid var(--line,#8884)}.wa-item input{width:auto;flex:none}.dlg-box .wa-list+.wa-row{margin-top:10px}
+.wa-head input.wa-who{width:14em;min-width:0;flex:0 1 auto;font-weight:700;border:0;background:transparent;padding:2px 4px}.wa-head input.wa-when{width:auto;flex:none;border:0;background:transparent;padding:2px 4px;opacity:.7;font-size:12px}
+.wa-card .wa-group{flex:1 0 100%}
+/* jedna konverzácia = jedno súvislé okno */
+.wa-conv .wa-block{border:0;border-top:1px solid var(--line,#8883);border-radius:0;padding:8px 2px 6px;margin:0;background:none;box-shadow:none}
+.wa-conv .wa-block textarea{border:0;background:transparent;padding:2px 4px;min-height:0}
+.wa-conv .wa-head button.ib{opacity:0;width:28px;height:28px;min-height:0}
+.wa-conv .wa-block:hover .wa-head button.ib,.wa-conv .wa-block:focus-within .wa-head button.ib{opacity:1}
+@media (hover:none){.wa-conv .wa-head button.ib{opacity:1}}
+.wa-conv .wa-photos .wa-photo{max-width:180px}.wa-conv .wa-photos img{max-height:140px;width:auto;max-width:100%}
