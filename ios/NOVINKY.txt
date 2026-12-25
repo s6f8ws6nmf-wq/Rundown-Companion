@@ -1,3 +1,6 @@
+Verzia 1.8.11 (build 266)
+• Scenár lite: recenzie ostávajú doslovne
+
 Verzia 1.8.10 (build 265)
 • Export otvoreného scenára: PDF, Word (.docx) / Pages aj Scenár lite
 
