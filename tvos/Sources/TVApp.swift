@@ -136,24 +136,24 @@ enum TVOver {
 /// Nastavenia vyzerajú ako v Apple TV: vľavo veľká ikona, vpravo zoznam riadkov, výber na podstránke.
 struct TVSettingsPage<Content: View>: View {
     let title: String
-    var icon = "slider.horizontal.3"
     var note = ""
     @ViewBuilder var content: () -> Content
 
     var body: some View {
         VStack(spacing: 30) {
             Text(title).font(.title2.bold())
-            HStack(alignment: .top, spacing: 60) {
-                VStack(spacing: 30) {
-                    Image(systemName: icon).font(.system(size: 190, weight: .light))
-                        .frame(width: 420, height: 420)
-                        .background(Color.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 90, style: .continuous))
-                    if !note.isEmpty { Text(note).font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center).frame(width: 560) }
+            HStack(alignment: .top, spacing: 40) {
+                VStack(spacing: 40) {
+                    Image("AppLogo").resizable().scaledToFit()
+                        .frame(width: 440, height: 440)
+                        .clipShape(RoundedRectangle(cornerRadius: 98, style: .continuous))
+                        .shadow(color: .black.opacity(0.35), radius: 30, y: 16)
+                    if !note.isEmpty { Text(note).font(.caption.weight(.semibold)).multilineTextAlignment(.center).frame(width: 620) }
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.top, 40)
                 ScrollView {
-                    VStack(spacing: 18) { content() }
+                    VStack(spacing: 8) { content() }
                         .buttonStyle(TVRowStyle())
                         .padding(.horizontal, 40).padding(.vertical, 20)       // miesto na zväčšený vybraný riadok
                 }
@@ -176,9 +176,10 @@ struct TVRowStyle: ButtonStyle {
         var body: some View {
             label
                 .foregroundStyle(focused ? Color.black : Color.white)
-                .padding(.horizontal, 30).padding(.vertical, 18)
-                .frame(maxWidth: .infinity, minHeight: 90)
-                .background(focused ? Color.white : Color.white.opacity(0.16), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                .font(.callout.weight(.semibold))
+                .padding(.horizontal, 34).padding(.vertical, 8)
+                .frame(maxWidth: .infinity, minHeight: 70)
+                .background(focused ? Color.white : Color.white.opacity(0.2), in: Capsule())
                 .scaleEffect(pressed ? 0.99 : focused ? 1.04 : 1)
                 .shadow(color: .black.opacity(focused ? 0.35 : 0), radius: 18, y: 10)
                 .animation(.easeOut(duration: 0.15), value: focused)
@@ -243,13 +244,13 @@ struct TVSettings: View {
         case "lib": TVLibPage(lib: lib)
         case "over": TVOverPage(lib: lib)
         case "account":
-            TVSettingsPage(title: "Účet", icon: "person.crop.circle") {
+            TVSettingsPage(title: "Účet") {
                 Button {} label: { TVRowLabel(name: "Používateľ", value: lib.dav.user) }
                 Button {} label: { TVRowLabel(name: "Server", value: lib.dav.server) }
                 Button(role: .destructive) { store.logout() } label: { TVRowLabel(name: "Odhlásiť", icon: "") }
             }
         default:
-            TVSettingsPage(title: "O aplikácii", icon: "info.circle") {
+            TVSettingsPage(title: "O aplikácii") {
                 Button {} label: { TVRowLabel(name: "Aplikácia", value: "Rundown Companion") }
                 Button {} label: { TVRowLabel(name: "Verzia", value: version) }
             }
@@ -260,7 +261,7 @@ struct TVSettings: View {
 struct TVLibPage: View {
     @ObservedObject var lib: LibStore
     var body: some View {
-        TVSettingsPage(title: "Knižnica", icon: "books.vertical") {
+        TVSettingsPage(title: "Knižnica") {
             ForEach(lib.libs, id: \.path) { l in
                 Button { Task { await lib.select(l) } } label: { TVRowLabel(name: l.name, icon: l.path == lib.lib?.path ? "checkmark" : "") }
             }
@@ -277,12 +278,12 @@ struct TVOverPage: View {
     private var others: [OverRef] { (plans ?? []).filter { !$0.path.hasPrefix(open + "/") } }     // kalendáre iných knižníc
 
     var body: some View {
-        TVSettingsPage(title: "Prekrytie kalendárov", icon: "square.stack.3d.up",
+        TVSettingsPage(title: "Prekrytie kalendárov",
                        note: "Vyberte, čo sa má prekryť v kalendári knižnice \(lib.lib?.name ?? ""). Výber sa pamätá pre každú knižnicu zvlášť.") {
             if plans == nil { Button {} label: { TVRowLabel(name: "Hľadám kalendáre…") } }
             else if others.isEmpty { Button {} label: { TVRowLabel(name: "V iných knižniciach nie je kalendár.") } }
             ForEach(others) { r in
-                Button { toggle(r) } label: { TVRowLabel(name: r.title, sub: r.lib, icon: over.contains(r.path) ? "checkmark" : "") }
+                Button { toggle(r) } label: { TVRowLabel(name: r.title, value: over.contains(r.path) ? "Zapnuté" : "Vypnuté", sub: r.lib) }
             }
         }
         .task {
