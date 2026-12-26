@@ -1,5 +1,7 @@
 # Rundown Companion – poznámky pre vývoj
 
+**Inštalácia iOS a tvOS (od 26. 12. 2026):** používateľ aktualizuje .ipa cez vlastnú aplikáciu **ipaLoader** (nie Sideloadly/SideStore) – platí pre iPhone aj Apple TV. Staršie zmienky o Sideloadly neplatia.
+
 Používateľ píše po slovensky; odpovedaj po slovensky. Producent reality TV (NA NOŽE, HOTEL SK). Aj Windows verzia (Electron win32 x64). Mac: 12" MacBook,
 macOS 11.7 Big Sur → Electron 32.3.3. iPhone/iPad iOS 16+, sideload cez Sideloadly. Pozri aj skill `.claude/skills/macos-ios-apps`.
 
