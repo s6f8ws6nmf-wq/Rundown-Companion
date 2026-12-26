@@ -15,10 +15,11 @@
     if (/pm|p\.\s?m|odp/.test(low)) { if (hour < 12) hour += 12; } else if (/am|a\.\s?m/.test(low) && hour === 12) hour = 0;
     return { who: m[2], date: new Date(year, month - 1, day, hour, t ? +t[2] : 0).getTime() };
   }
-  // konverzácia, v ktorej za zvolené obdobie nič nie je: rovnako dlhé obdobie sa berie po jej poslednú správu
-  function startOf(list, since) {
-    const newest = Math.max(0, ...(list || []).map((m) => parsePre(m.pre).date));
-    return since && newest && newest < since ? newest - (Date.now() - since) : since;
+  // obdobie sa počíta od poslednej správy v konverzácii, nie od dneška (days = 0: všetko)
+  function startOf(dates, days) {
+    if (!+days) return 0;
+    const d = new Date(Math.max(0, ...dates.filter(Boolean)) || Date.now()); d.setHours(0, 0, 0, 0);
+    return d.getTime() - (+days - 1) * 864e5;
   }
   // výstup zberača (web/wacollect.js) → správy od `since`
   function fromWeb(list, since) {

@@ -909,7 +909,7 @@ ipcMain.handle('rd:waChats', async () => {
   } catch (err) { log.warn('wa', err.message); return { error: err.message }; } finally { waBusy = false; }
 });
 // otvorí skupinu (alebo nechá otvorený chat), ide od konca hore, čaká na fotky a dlhé texty; vracia správy tak, ako sú na stránke
-ipcMain.handle('rd:waRead', async (e, { group, since }) => {
+ipcMain.handle('rd:waRead', async (e, { group, days }) => {
   if (waBusy) return { error: 'Čítanie už beží.' };
   waBusy = true;
   const w = waWindow(), wc = w.webContents, sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -922,7 +922,8 @@ ipcMain.handle('rd:waRead', async (e, { group, since }) => {
     await sleep(1200); await run('window.rdwa.down()'); await sleep(800);
     let stuck = 0, waited = 0, count = 0;
     const { parsePre: olderThan, startOf } = require('./web/wa.js');
-    if (since) since = startOf(JSON.parse(await run('window.rdwa.take(true)')), since);
+    const newest = JSON.parse(await run('window.rdwa.take(true)')).map((m) => olderThan(m.pre).date);
+    const since = startOf(newest, days);
     for (let i = 0; i < 4000; i++) {
       const loading = await run('window.rdwa.pending()');
       if (loading > 0 && waited < 12) { waited++; await sleep(600); continue; }

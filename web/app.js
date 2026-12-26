@@ -1237,27 +1237,25 @@
     const id = doc.id;
     let read = null;
     const group = waPickMany(id, () => read());          // po výbere konverzácií sa správy natiahnu samy
-    const days = h('select', { onchange: (e) => { waDays = e.target.value; } }, ...[['1', 'Dnes'], ['7', '7 dní'], ['14', '14 dní'], ['30', '30 dní'], ['90', '90 dní'], ['0', 'Všetko']].map(([v, n]) => h('option', { value: v }, n)));
+    const days = h('select', { onchange: (e) => { waDays = e.target.value; } }, ...[['1', 'Posledný deň'], ['7', '7 dní'], ['14', '14 dní'], ['30', '30 dní'], ['90', '90 dní'], ['0', 'Všetko']].map(([v, n]) => h('option', { value: v }, n)));
     days.value = waDays;
     const file = h('input', { type: 'file', accept: '.zip,.txt', hidden: true, onchange: async () => {
       const f = file.files[0]; file.value = ''; if (!f) return;
       try {
         let msgs = await RDWA.readExport(new Uint8Array(await f.arrayBuffer()));
-        if (+waDays) { const d = new Date(); d.setHours(0, 0, 0, 0); msgs = msgs.filter((m) => m.date >= d.getTime() - (+waDays - 1) * 864e5); }
+        const from = RDWA.startOf(msgs.map((m) => m.date), waDays); msgs = msgs.filter((m) => m.date >= from);
         const name = (/(?:WhatsApp Chat (?:with|-) |Chat s |WhatsApp chat s )(.+?)\.(?:zip|txt)$/i.exec(f.name) || [])[1] || '';
         await waAddAll([{ name, msgs: msgs.map((m) => Object.assign(m, { imgs: m.imgs.map((i) => new File([i.data], i.name, { type: /png$/i.test(i.name) ? 'image/png' : /hei[cf]$/i.test(i.name) ? 'image/heic' : /webp$/i.test(i.name) ? 'image/webp' : 'image/jpeg' })) })) }], false);
       } catch (e) { toast('Export sa nepodarilo načítať: ' + e.message); }
     } });
     read = async () => {
-      const d = new Date(); d.setHours(0, 0, 0, 0);
-      const since = +waDays ? d.getTime() - (+waDays - 1) * 864e5 : 0;
       const toFile = (u, n) => { const b = atob(u.slice(u.indexOf(',') + 1)), x = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) x[i] = b.charCodeAt(i); return new File([x], `wa_${n}.jpg`, { type: 'image/jpeg' }); };
       const picked = waGroups(id), groups = picked.length ? picked : [''], chats = [], failed = [];
       for (const [i, g] of groups.entries()) {
         toast(groups.length > 1 ? `Čítam WhatsApp (${i + 1} z ${groups.length}): ${g} – okno nezatvárajte.` : 'Čítam WhatsApp – okno nezatvárajte.');
-        const r = await Host.waRead({ group: g, since });
+        const r = await Host.waRead({ group: g, days: +waDays });
         if (!r || r.error) { failed.push((r && r.error) || 'Čítanie zlyhalo.'); continue; }
-        chats.push({ name: g || r.chat || '', msgs: RDWA.fromWeb(r.messages, r.since === undefined ? since : r.since).map((m) => Object.assign(m, { imgs: m.imgs.map(toFile) })) });
+        chats.push({ name: g || r.chat || '', msgs: RDWA.fromWeb(r.messages, r.since).map((m) => Object.assign(m, { imgs: m.imgs.map(toFile) })) });
       }
       if (doc.id !== id) { toast('Medzitým ste otvorili iný dokument – správy sa nevložili.'); return; }
       if (chats.length) await waAddAll(chats, groups.length > 1);

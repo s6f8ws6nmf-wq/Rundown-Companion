@@ -253,7 +253,7 @@ private struct WAWebScreen: View {
 }
 
 private extension WAWebScreen {
-    /// Sám otvorí skupinu a posúva sa hore, kým nenarazí na to, čo koncept už má (prvý raz 30 dní dozadu).
+    /// Sám otvorí skupinu a posúva sa hore, kým nenarazí na to, čo koncept už má (prvý raz 30 dní od poslednej správy).
     func step() {
         ticks += 1
         if ticks == 3 || ticks % 10 == 0 && !finished { web.diag("krok \(ticks) konverzácia \(index + 1)/\(max(groups.count, 1)) otvorená=\(ready) správ=\(web.count):") }
@@ -289,10 +289,10 @@ private extension WAWebScreen {
         }
     }
 
-    /// Od kedy sa berú správy. Keď v poslednom období žiadne nie sú, berie sa rovnako dlhé obdobie po poslednú správu konverzácie.
+    /// Od kedy sa berú správy: 30 dní od poslednej správy v konverzácii (nie od dneška).
     func start(_ list: [[String: String]]) -> Date {
         let length: TimeInterval = 30 * 86400, from = since ?? Date().addingTimeInterval(-length)
-        guard from != .distantPast, let newest = list.compactMap({ WAWebModel.parse($0["pre"] ?? "").date }).max(), newest < from else { return from }
+        guard from != .distantPast, let newest = list.compactMap({ WAWebModel.parse($0["pre"] ?? "").date }).max() else { return from }
         return newest.addingTimeInterval(-length)
     }
 
