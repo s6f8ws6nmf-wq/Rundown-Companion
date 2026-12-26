@@ -221,8 +221,15 @@
     if (!taken) add.split('\n').forEach(function (line, i) { if (i) document.execCommand('insertLineBreak'); if (line) document.execCommand('insertText', false, line); });
     return true;
   }
+  // pre diagnostiku: iba počty a áno/nie – žiadne texty, mená ani názvy
+  function diag() {
+    var q = function (s) { return document.querySelectorAll(s).length; }, m = document.querySelector('#main'), b = scroller();
+    return JSON.stringify({ qr: q('canvas[aria-label], [data-ref] canvas, [data-testid="qrcode"]'), pane: q('#pane-side'), paneRows: paneRows().length, main: q('#main'), header: headName() ? 1 : 0,
+      dataId: m ? m.querySelectorAll('div[data-id]').length : 0, pre: q('#main [data-pre-plain-text]'), text: q('#main span.selectable-text, #main [data-testid="selectable-text"]'),
+      blob: q('#main img[src^="blob:"]'), visible: visible().length, taken: order.length, scroll: b ? Math.round(b.scrollTop) + '/' + b.scrollHeight + '/' + b.clientHeight : 'nie', lang: document.documentElement.lang || '', w: innerWidth, h: innerHeight });
+  }
   window.rdwa = {
-    paste: paste, composed: composed,
+    diag: diag, paste: paste, composed: composed,
     scan: scan, open: open, chats: chats, up: up, down: down, pending: pending,
     title: function () { return chat; },
     oldest: function () { for (var i = 0; i < order.length; i++) if (by[order[i]].pre) return by[order[i]].pre; return ''; },

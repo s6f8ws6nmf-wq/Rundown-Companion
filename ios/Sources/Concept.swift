@@ -638,6 +638,7 @@ struct ConceptView: View {
         var added = 0, photos = 0, lost = 0, local = 0, missing = 0, hidden = 0
         working = true
         defer { working = false }
+        Diag.log("do konceptu: konverzácií \(list.count), správ \(list.map(\.messages.count).reduce(0, +))")
         for c in list {
             var msgs: [[String: Any]] = c.messages.map { m in
                 let key = m.key.isEmpty ? m.who + "|" + m.text + "|" + m.media.joined(separator: ",") : m.key
@@ -666,9 +667,11 @@ struct ConceptView: View {
                 added += out["added"] as? Int ?? 0; photos += out["photos"] as? Int ?? 0
                 missing += c.missing; hidden += c.hidden
                 dirty = true
-            } catch { status = error.localizedDescription; return }
+            } catch { status = error.localizedDescription; Diag.log("vloženie zlyhalo: \(error.localizedDescription)"); return }
         }
-        if await save() {
+        let ok = await save()
+        Diag.log("vložené správy \(added), fotky \(photos), uloženie \(ok ? "v poriadku" : "zlyhalo: " + status)")
+        if ok {
             for c in list where !c.seen.isEmpty || !c.missed.isEmpty { WAWeb.saved(doc.docId, c) }
             status = "Z WhatsAppu pridané správy: \(added), fotky: \(photos)."
             if local > 0 { status += " Do cloudu sa nenahralo: \(local) (v koncepte sú)." }

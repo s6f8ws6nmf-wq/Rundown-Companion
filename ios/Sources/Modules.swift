@@ -122,6 +122,7 @@ struct SettingsView: View {
     @AppStorage("planView") private var planView = 0
     @AppStorage("planMonth") private var planMonth = "cards"
     @AppStorage("theme") private var theme = "auto"
+    @State private var taps = 0          // diagnostika sa ukáže po 5 ťuknutiach na verziu
     var body: some View {
         NavigationStack {
             GlassList {
@@ -158,6 +159,8 @@ struct SettingsView: View {
                 Section {
                     Text("Pokročilé úpravy sa robia v appke na Macu.").font(.footnote).foregroundColor(.secondary)
                     Text("Verzia " + (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")).font(.footnote).foregroundColor(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle()).onTapGesture { taps += 1 }
+                    if taps >= 5 { NavigationLink("Diagnostika") { DiagView() }.font(.footnote) }
                 }
             }
             .task { size = DiskCache.size() }

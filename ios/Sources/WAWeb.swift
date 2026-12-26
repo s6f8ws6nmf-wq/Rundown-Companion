@@ -218,6 +218,7 @@ private struct WAWebScreen: View {
     @State private var bottomed = false
     @State private var finished = false
     @State private var since: Date?
+    @State private var ticks = 0
     @StateObject private var web = WAWebModel()
     @State private var help = false
     private let tick = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
@@ -228,7 +229,7 @@ private struct WAWebScreen: View {
                 .navigationTitle("WhatsApp Web")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
-                    ToolbarItem(placement: .cancellationAction) { Button("Zavrieť") { done(chats) } }
+                    ToolbarItem(placement: .cancellationAction) { Button("Zavrieť") { web.diag("zavreté používateľom:"); done(chats) } }
                     ToolbarItem(placement: .primaryAction) {
                         Menu {
                             Button { help = true } label: { Label("Ako sa prihlásiť", systemImage: "questionmark.circle") }
@@ -254,11 +255,14 @@ private struct WAWebScreen: View {
 private extension WAWebScreen {
     /// Sám otvorí skupinu a posúva sa hore, kým nenarazí na to, čo koncept už má (prvý raz 14 dní dozadu).
     func step() {
+        ticks += 1
+        if ticks == 3 || ticks % 10 == 0 && !finished { web.diag("krok \(ticks) konverzácia \(index + 1)/\(max(groups.count, 1)) otvorená=\(ready) správ=\(web.count):") }
         if group.isEmpty { web.refresh(); return }
         if finished || help { return }
         if since == nil {
             let first = Date().addingTimeInterval(-14 * 86400)
             since = again || WAWeb.last(doc, group) == nil || WAWeb.seen(doc, group).isEmpty || !WAWeb.missed(doc, group).isEmpty ? first : Date.distantPast
+            Diag.log("čítanie: konverzácie=\(groups.count) odznova=\(again) zapamätané=\(WAWeb.seen(doc, group).count) chýbajúce fotky=\(WAWeb.missed(doc, group).count) obdobie=\(since == first ? "14 dní" : "po poslednú známu")")
         }
         web.open(group) { opened in
             if finished { return }
@@ -288,6 +292,7 @@ private extension WAWebScreen {
     func finish() {
         if finished { return }
         finished = true
+        web.diag("koniec čítania, posunutia bez pohybu=\(stuck):")
         web.list { list in Task { await collect(list) } }
     }
 
@@ -318,12 +323,15 @@ private extension WAWebScreen {
             else { chat.seen.append(id) }
             if !x.text.isEmpty || !x.media.isEmpty { chat.messages.append(x) }
         }
+        let dated = list.filter { WAWebModel.parse($0["pre"] ?? "").date != nil }.count
+        Diag.log("zo stránky \(list.count) správ (s dátumom \(dated)), už známych \(list.filter { seen.contains($0["id"] ?? "") }.count), na prevzatie \(chat.messages.count), fotky \(chat.files.count), chýbajú \(chat.missing)")
         if chat.messages.isEmpty && chat.missing == 0 { WAWeb.saved(doc, chat) } else { chats.append(chat) }
         next()
     }
 
     /// Ďalšia vybraná konverzácia; po poslednej sa všetko odovzdá konceptu.
     func next() {
+        Diag.log("konverzácia \(index + 1) hotová alebo preskočená (otvorená=\(ready))")
         if index + 1 >= groups.count { finished = true; done(chats); return }
         stuck = 0; waited = 0; bottomed = false; since = nil; ready = false; state = ""; web.count = 0
         index += 1; finished = false
@@ -340,6 +348,14 @@ private struct WAWebHost: UIViewRepresentable {
 private final class WAWebModel: NSObject, ObservableObject, WKNavigationDelegate {
     @Published var count = 0
     let view: WKWebView
+
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { Diag.log("stránka načítaná: \(webView.url?.host ?? "miestna")") }
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) { Diag.log("chyba stránky: \((error as NSError).domain) \((error as NSError).code)") }
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) { Diag.log("stránka sa nenačítala: \((error as NSError).domain) \((error as NSError).code)") }
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { Diag.log("stránka spadla (nedostatok pamäte?)") }
+    func diag(_ note: String) {
+        view.evaluateJavaScript("window.rdwa && rdwa.diag ? rdwa.diag() : 'zber nie je v stránke'") { r, e in Diag.log(note + " " + (r as? String ?? e.map { "chyba JS \(($0 as NSError).code)" } ?? "?")) }
+    }
 
     override init() {
         let c = WKWebViewConfiguration()
