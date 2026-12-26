@@ -1,3 +1,6 @@
+Verzia 1.8.17 (build 272)
+• Apple TV: prihlásenie naskenovaním QR kódu z televízora (kód otvorte v Rundown Companion a potvrďte)
+
 Verzia 1.8.16 (build 271)
 • WhatsApp: viac trpezlivosti pri staršej histórii, ručné posúvanie, žiadne dve čítania naraz
 
