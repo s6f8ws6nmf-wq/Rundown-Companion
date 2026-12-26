@@ -110,7 +110,7 @@ struct TVRoot: View {
         TabView(selection: $tab) {
             TVLibrary().tvBackdrop().tabItem { Label("Knižnica", systemImage: "books.vertical") }.tag(0)
             TVPlan().tvBackdrop().tabItem { Label("Kalendár", systemImage: "calendar") }.tag(1)
-            TVSettings().tvBackdrop().tabItem { Label("Nastavenia", systemImage: "gearshape") }.tag(2)
+            TVSettings().tvBackdrop().tabItem { Label("Nastavenia", systemImage: "slider.horizontal.3") }.tag(2)
         }
         .environmentObject(lib)
         .task {
@@ -119,7 +119,7 @@ struct TVRoot: View {
             let shot = UserDefaults.standard.string(forKey: "shot")
             if shot == "plan" || shot == "over" || shot == "month" { tab = 1 }
             UserDefaults.standard.set(shot == "month" ? 1 : 0, forKey: "tvCalMode")
-            if shot == "settings" { tab = 2 }
+            if shot?.hasPrefix("settings") == true { tab = 2 }
             #endif
         }
         .onChange(of: phase) { _, p in if p == .active { Task { await lib.wake() } } }
@@ -133,71 +133,155 @@ enum TVOver {
     static func save(_ v: [OverRef], _ lib: String) { UserDefaults.standard.set(try? JSONEncoder().encode(v), forKey: key(lib)) }
 }
 
+/// Nastavenia vyzerajú ako v Apple TV: vľavo veľká ikona, vpravo zoznam riadkov, výber na podstránke.
+struct TVSettingsPage<Content: View>: View {
+    let title: String
+    var icon = "slider.horizontal.3"
+    var note = ""
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        VStack(spacing: 30) {
+            Text(title).font(.title2.bold())
+            HStack(alignment: .top, spacing: 60) {
+                VStack(spacing: 30) {
+                    Image(systemName: icon).font(.system(size: 190, weight: .light))
+                        .frame(width: 420, height: 420)
+                        .background(Color.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 90, style: .continuous))
+                    if !note.isEmpty { Text(note).font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center).frame(width: 560) }
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.top, 40)
+                List { content() }
+                    .frame(maxWidth: .infinity)
+                    .focusSection()
+            }
+            .padding(.horizontal, 60)
+        }
+        .tvBackdrop()
+    }
+}
+
+/// Riadok nastavení: názov vľavo, hodnota a šípka vpravo.
+struct TVRowLabel: View {
+    let name: String
+    var value = ""
+    var sub = ""
+    var icon = "chevron.right"
+    var body: some View {
+        HStack(spacing: 20) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(name)
+                if !sub.isEmpty { Text(sub).font(.caption2).opacity(0.6) }
+            }
+            Spacer(minLength: 20)
+            if !value.isEmpty { Text(value).opacity(0.6).lineLimit(1) }
+            if !icon.isEmpty { Image(systemName: icon).font(.caption).opacity(0.6) }
+        }
+    }
+}
+
 struct TVSettings: View {
     @EnvironmentObject var store: Store
     @EnvironmentObject var lib: LibStore
+    @State private var path: [String] = []
+    @State private var overCount = 0
+    private var open: String { lib.lib?.path ?? "" }
+
+    var body: some View {
+        NavigationStack(path: $path) {
+            TVSettingsPage(title: "Nastavenia") {
+                NavigationLink(value: "lib") { TVRowLabel(name: "Knižnica", value: lib.lib?.name ?? "") }
+                NavigationLink(value: "over") { TVRowLabel(name: "Prekrytie kalendárov", value: overCount == 0 ? "Vypnuté" : "\(overCount)") }
+                Button { Task { await lib.reload() } } label: { TVRowLabel(name: "Obnoviť z cloudu", value: lib.loading ? "Obnovujem…" : "", icon: "") }
+                NavigationLink(value: "account") { TVRowLabel(name: "Účet", value: lib.dav.user) }
+                NavigationLink(value: "about") { TVRowLabel(name: "O aplikácii", value: version) }
+            }
+            .onAppear { overCount = TVOver.saved(open).count }
+            .navigationDestination(for: String.self) { page($0) }
+        }
+        #if targetEnvironment(simulator)
+        .task {                                          // snímky: zapnúť prekrytie cudzieho kalendára
+            guard UserDefaults.standard.string(forKey: "shot")?.hasPrefix("settings") == true else { return }
+            for _ in 0..<60 where lib.libs.count < 2 { try? await Task.sleep(nanoseconds: 1_000_000_000) }
+            let all = await TVOverPage.find(lib)
+            if TVOver.saved(open).isEmpty, let r = all.first(where: { !$0.path.hasPrefix(open + "/") }) { TVOver.save([r], open) }
+            overCount = TVOver.saved(open).count
+            if UserDefaults.standard.string(forKey: "shot") == "settings2" { path = ["over"] }
+        }
+        #endif
+    }
+
+    private var version: String { Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "" }
+
+    @ViewBuilder private func page(_ p: String) -> some View {
+        switch p {
+        case "lib": TVLibPage(lib: lib)
+        case "over": TVOverPage(lib: lib)
+        case "account":
+            TVSettingsPage(title: "Účet", icon: "person.crop.circle") {
+                TVRowLabel(name: "Používateľ", value: lib.dav.user, icon: "").focusable()
+                TVRowLabel(name: "Server", value: lib.dav.server, icon: "").focusable()
+                Button(role: .destructive) { store.logout() } label: { TVRowLabel(name: "Odhlásiť", icon: "") }
+            }
+        default:
+            TVSettingsPage(title: "O aplikácii", icon: "info.circle") {
+                TVRowLabel(name: "Aplikácia", value: "Rundown Companion", icon: "").focusable()
+                TVRowLabel(name: "Verzia", value: version, icon: "").focusable()
+            }
+        }
+    }
+}
+
+struct TVLibPage: View {
+    @ObservedObject var lib: LibStore
+    var body: some View {
+        TVSettingsPage(title: "Knižnica", icon: "books.vertical") {
+            ForEach(lib.libs, id: \.path) { l in
+                Button { Task { await lib.select(l) } } label: { TVRowLabel(name: l.name, icon: l.path == lib.lib?.path ? "checkmark" : "") }
+            }
+        }
+    }
+}
+
+struct TVOverPage: View {
+    @ObservedObject var lib: LibStore
     @State private var plans: [OverRef]?
     @State private var over: Set<String> = []
+    @AppStorage("tvOverStamp") private var overStamp = 0
     private var open: String { lib.lib?.path ?? "" }
     private var others: [OverRef] { (plans ?? []).filter { !$0.path.hasPrefix(open + "/") } }     // kalendáre iných knižníc
-    @AppStorage("tvOverStamp") private var overStamp = 0
+
+    var body: some View {
+        TVSettingsPage(title: "Prekrytie kalendárov", icon: "square.stack.3d.up",
+                       note: "Vyberte, čo sa má prekryť v kalendári knižnice \(lib.lib?.name ?? ""). Výber sa pamätá pre každú knižnicu zvlášť.") {
+            if plans == nil { TVRowLabel(name: "Hľadám kalendáre…", icon: "").focusable() }
+            else if others.isEmpty { TVRowLabel(name: "V iných knižniciach nie je kalendár.", icon: "").focusable() }
+            ForEach(others) { r in
+                Button { toggle(r) } label: { TVRowLabel(name: r.title, sub: r.lib, icon: over.contains(r.path) ? "checkmark" : "") }
+            }
+        }
+        .task {
+            over = Set(TVOver.saved(open).map { $0.path })
+            plans = lib.dav.cache.json("plans", [OverRef].self)
+            plans = await TVOverPage.find(lib)
+        }
+    }
+
+    /// Kalendáre zo všetkých knižníc (bez spojenia uložený zoznam).
+    @MainActor static func find(_ lib: LibStore) async -> [OverRef] {
+        var all: [OverRef] = [], bad = false
+        for l in lib.libs {
+            do { all += try await PlanOver.plans(lib.dav, l) } catch { bad = true }
+        }
+        if !bad { lib.dav.cache.putJSON("plans", all) }
+        return bad && all.isEmpty ? (lib.dav.cache.json("plans", [OverRef].self) ?? []) : all
+    }
 
     private func toggle(_ r: OverRef) {
         if over.contains(r.path) { over.remove(r.path) } else { over.insert(r.path) }
         let missing = TVOver.saved(open).filter { s in over.contains(s.path) && !(plans ?? []).contains { $0.path == s.path } }   // teraz nenájdené
         TVOver.save(missing + (plans ?? []).filter { over.contains($0.path) }, open)
         overStamp += 1
-    }
-
-    private func find() async {
-        if plans == nil { plans = lib.dav.cache.json("plans", [OverRef].self) }
-        var all: [OverRef] = [], bad = false
-        for l in lib.libs {
-            do { all += try await PlanOver.plans(lib.dav, l) } catch { bad = true }
-        }
-        if Task.isCancelled { return }
-        if !bad { lib.dav.cache.putJSON("plans", all) }
-        if !bad || !all.isEmpty || plans == nil { plans = all }
-    }
-    var body: some View {
-        List {
-            Section("Knižnica") {
-                ForEach(lib.libs) { l in
-                    Button { Task { await lib.select(l) } } label: {
-                        HStack { Text(l.name); Spacer(); if l.path == lib.lib?.path { Image(systemName: "checkmark") } }
-                    }
-                }
-                Button("Obnoviť z cloudu") { Task { await lib.reload() } }
-            }
-            Section("Prekrytie kalendárov v knižnici \(lib.lib?.name ?? "")") {
-                if plans == nil { HStack(spacing: 16) { ProgressView(); Text("Hľadám kalendáre v knižniciach…").foregroundStyle(.secondary) } }
-                else if others.isEmpty { Text("V iných knižniciach nie je kalendár.").foregroundStyle(.secondary) }
-                ForEach(others) { r in
-                    Button { toggle(r) } label: {
-                        HStack {
-                            VStack(alignment: .leading) { Text(r.title); Text(r.lib).font(.caption).foregroundStyle(.secondary) }
-                            Spacer()
-                            Image(systemName: over.contains(r.path) ? "checkmark.circle.fill" : "circle")
-                        }
-                    }
-                }
-                Text("Výber sa pamätá pre každú knižnicu zvlášť. Inú nastavíte, keď ju vyššie otvoríte. Prekryté výroby sú priesvitné, s prerušovaným okrajom.").font(.caption).foregroundStyle(.secondary)
-            }
-            Section("Účet") {
-                Text("\(lib.dav.user) · \(lib.dav.server)")
-                Button("Odhlásiť", role: .destructive) { store.logout() }
-            }
-            Section("Appka") { Text("Verzia \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")") }
-        }
-        .frame(maxWidth: 1200)
-        .padding(30)
-        .tvGlass(40)
-        .task(id: lib.libs.count) { await find() }
-        .task(id: open) { over = Set(TVOver.saved(open).map { $0.path }) }
-        #if targetEnvironment(simulator)
-        .onChange(of: plans) { _, p in   // snímky: zapnúť prekrytie cudzieho kalendára
-            if UserDefaults.standard.string(forKey: "shot") == "settings", over.isEmpty, let r = p?.first(where: { !$0.path.hasPrefix(open + "/") }) { toggle(r) }
-        }
-        #endif
     }
 }
