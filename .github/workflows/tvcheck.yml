@@ -39,7 +39,7 @@ jobs:
           mkdir -p /tmp/shots
           xcrun simctl launch "$ID" sk.creativision.rundown.tv; sleep 25; xcrun simctl io "$ID" screenshot /tmp/shots/1-prihlasenie.png
           n=2
-          for s in lib scen block pres dispo plan settings; do
+          for s in lib scen block pres dispo plan settings over; do
             xcrun simctl terminate "$ID" sk.creativision.rundown.tv || true
             xcrun simctl launch "$ID" sk.creativision.rundown.tv -shotServer http://127.0.0.1:8899 -shot $s
             sleep 30; xcrun simctl io "$ID" screenshot /tmp/shots/$n-$s.png; n=$((n+1))
@@ -52,7 +52,7 @@ jobs:
           rm -f /tmp/rd-pair.txt
           xcrun simctl launch "$ID" sk.creativision.rundown.tv; sleep 25
           echo "SHOTS QR odkaz: $(cut -c1-30 /tmp/rd-pair.txt)…"
-          node shots/pair.js /tmp/rd-pair.txt; sleep 25; xcrun simctl io "$ID" screenshot /tmp/shots/9-po-qr.png
+          node shots/pair.js /tmp/rd-pair.txt; sleep 25; xcrun simctl io "$ID" screenshot /tmp/shots/99-po-qr.png
       - name: Print
         if: always()
         run: |

@@ -18,6 +18,7 @@ targets:
       - path: ../ios/Sources/Library.swift
       - path: ../ios/Sources/DocIO.swift
       - path: ../ios/Sources/PlanData.swift
+      - path: ../ios/Sources/PlanOver.swift
       - path: ../ios/Sources/RDJS.swift
       - path: ../web
         includes: ["model.js", "disp.js"]

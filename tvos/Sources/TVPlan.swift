@@ -4,12 +4,13 @@ import SwiftUI
 struct TVPlan: View {
     @EnvironmentObject var lib: LibStore
     @State private var data: PlanData?
-    @State private var chosen = ""                  // id dokumentu kalendára
+    @AppStorage("tvPlan") private var chosen = ""  // id dokumentu kalendára (pamätá sa)
+    @AppStorage("tvOverStamp") private var overStamp = 0     // zmena výberu v Nastaveniach
     @State private var month = TVPlan.now
     @FocusState private var day: Int?
     static var now: Int { let c = Cal.ymd(Cal.today); return c.y * 12 + c.m - 1 }
     private var plans: [DocInfo] { lib.docs("plan").filter { $0.file != nil } }
-    private var key: String { plans.map { $0.id + ($0.file?.etag ?? "") }.joined() + chosen }
+    private var key: String { plans.map { $0.id + ($0.file?.etag ?? "") }.joined() + chosen + "\(overStamp)" }
 
     var body: some View {
         let y = month / 12, m = month % 12 + 1
@@ -52,6 +53,9 @@ struct TVPlan: View {
                     .padding(.horizontal, 6).frame(maxWidth: .infinity, alignment: .leading)
                     .background(Color(hex: p?.color ?? "#999999"), in: RoundedRectangle(cornerRadius: 5))
                     .foregroundStyle(Color.textOn(p?.color ?? "#999999"))
+                    // prekrytý kalendár = priesvitne, prerušovaný okraj
+                    .overlay(RoundedRectangle(cornerRadius: 5).stroke(Color.white.opacity(p?.over.isEmpty == false ? 0.9 : 0), style: StrokeStyle(lineWidth: 2, dash: [6, 4])))
+                    .opacity(p?.over.isEmpty == false ? 0.6 : 1)
             }
             if list.count > 3 { Text("+\(list.count - 3)").font(.system(size: 18)) }
             Spacer(minLength: 0)
@@ -71,13 +75,20 @@ struct TVPlan: View {
         let iso = Cal.iso(n)
         var out = [prettyDate(iso)]
         if let h = d.hd[iso] { out.append(h) }
-        for e in d.byDate[iso] ?? [] { if let p = d.byId[e.prod] { out.append([p.name, e.lbl, p.place].filter { !$0.isEmpty }.joined(separator: " ")) } }
+        for e in d.byDate[iso] ?? [] { if let p = d.byId[e.prod] { out.append([p.name, e.lbl, p.place, p.over].filter { !$0.isEmpty }.joined(separator: " ")) } }
         out += d.marks.filter { $0.from <= iso && iso <= ($0.to.isEmpty ? $0.from : $0.to) }.map(\.text)
         return out.filter { !$0.isEmpty }.joined(separator: "  ·  ")
     }
 
     private func load() async {
         guard let doc = plans.first(where: { $0.id == chosen }) ?? plans.first, let f = doc.file else { data = nil; return }
-        if let d = try? await lib.dav.get(f) { data = parsePlan(d) }
+        guard let d = try? await lib.dav.get(f), var p = parsePlan(d) else { return }
+        var overs: [(ref: OverRef, text: String)] = []          // prekryté kalendáre z Nastavení
+        for r in OverRef.saved where r.path != f.path {
+            if let t = try? await lib.dav.get(r.path) { overs.append((r, String(decoding: t, as: UTF8.self))) }
+        }
+        PlanOver.merge(&p, overs)
+        p.index()
+        data = p
     }
 }
