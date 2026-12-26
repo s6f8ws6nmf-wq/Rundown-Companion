@@ -211,16 +211,33 @@ struct TVSettings: View {
     @EnvironmentObject var lib: LibStore
     @State private var path: [String] = []
     @State private var overCount = 0
+    @FocusState private var focus: String?
     private var open: String { lib.lib?.path ?? "" }
+
+    /// Krátky popis pod logom – podľa riadku, na ktorom stojíte.
+    private var help: String {
+        switch focus {
+        case "over": return "Zobrazí v kalendári aj výroby z kalendárov iných knižníc."
+        case "reload": return "Znova načíta knižnice a dokumenty z cloudu."
+        case "account": return "Ukáže, kto je prihlásený, a umožní odhlásenie."
+        case "about": return "Názov a verzia aplikácie."
+        default: return "Vyberie knižnicu, z ktorej sa zobrazujú dokumenty a kalendár."
+        }
+    }
 
     var body: some View {
         NavigationStack(path: $path) {
-            TVSettingsPage(title: "Nastavenia") {
+            TVSettingsPage(title: "Nastavenia", note: help) {
                 NavigationLink(value: "lib") { TVRowLabel(name: "Knižnica", value: lib.lib?.name ?? "", icon: "chevron.right") }
+                    .focused($focus, equals: "lib")
                 NavigationLink(value: "over") { TVRowLabel(name: "Prekrytie kalendárov", value: overCount == 0 ? "Vypnuté" : "\(overCount)", icon: "chevron.right") }
+                    .focused($focus, equals: "over")
                 Button { Task { await lib.reload() } } label: { TVRowLabel(name: "Obnoviť z cloudu", value: lib.loading ? "Obnovujem…" : "", icon: "") }
+                    .focused($focus, equals: "reload")
                 NavigationLink(value: "account") { TVRowLabel(name: "Účet", value: lib.dav.user, icon: "chevron.right") }
+                    .focused($focus, equals: "account")
                 NavigationLink(value: "about") { TVRowLabel(name: "O aplikácii", value: version, icon: "chevron.right") }
+                    .focused($focus, equals: "about")
             }
             .onAppear { overCount = TVOver.saved(open).count }
             .navigationDestination(for: String.self) { page($0) }
@@ -244,13 +261,13 @@ struct TVSettings: View {
         case "lib": TVLibPage(lib: lib)
         case "over": TVOverPage(lib: lib)
         case "account":
-            TVSettingsPage(title: "Účet") {
+            TVSettingsPage(title: "Účet", note: "Prihlásenie do cloudu. Po odhlásení sa prihlásite znova QR kódom z iPhonu alebo ručne.") {
                 Button {} label: { TVRowLabel(name: "Používateľ", value: lib.dav.user) }
                 Button {} label: { TVRowLabel(name: "Server", value: lib.dav.server) }
                 Button(role: .destructive) { store.logout() } label: { TVRowLabel(name: "Odhlásiť", icon: "") }
             }
         default:
-            TVSettingsPage(title: "O aplikácii") {
+            TVSettingsPage(title: "O aplikácii", note: "Na Apple TV sa dokumenty iba zobrazujú, nič sa neupravuje.") {
                 Button {} label: { TVRowLabel(name: "Aplikácia", value: "Rundown Companion") }
                 Button {} label: { TVRowLabel(name: "Verzia", value: version) }
             }
@@ -261,7 +278,7 @@ struct TVSettings: View {
 struct TVLibPage: View {
     @ObservedObject var lib: LibStore
     var body: some View {
-        TVSettingsPage(title: "Knižnica") {
+        TVSettingsPage(title: "Knižnica", note: "Vybraná knižnica určuje, čo sa zobrazuje v dokumentoch a v kalendári.") {
             ForEach(lib.libs, id: \.path) { l in
                 Button { Task { await lib.select(l) } } label: { TVRowLabel(name: l.name, icon: l.path == lib.lib?.path ? "checkmark" : "") }
             }
