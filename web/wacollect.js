@@ -195,12 +195,19 @@
     if (b && since > 2500) b.scrollTop = paneEnd(b) ? 0 : b.scrollTop + b.clientHeight * 0.7;
     return false;
   }
+  // používateľ sa sám dotkol chatu → appka prestane posúvať a iba zbiera, čo sa ukáže
+  var touched = false, soon = 0;
+  ['touchstart', 'wheel'].forEach(function (type) {
+    document.addEventListener(type, function (e) { var m = document.querySelector('#main'); if (m && e.target && m.contains(e.target)) touched = true; }, { capture: true, passive: true });
+  });
+  document.addEventListener('scroll', function () { if (touched && !soon) soon = setTimeout(function () { soon = 0; scan(); }, 150); }, true);
   // o kus vyššie (aby sa fotky stihli zobraziť); false = vyššie sa už nedá
   function up() {
     var n = scroller(); if (!n) return false;
     if (n.scrollTop <= 0) {          // úplne hore: WhatsApp niekedy ponúka načítať staršie z telefónu
       var bs = document.querySelectorAll('#main button, #main [role="button"]');
       for (var i = 0; i < bs.length; i++) if (OLDER.test(bs[i].textContent || '') && !bs[i].rdTried) { bs[i].rdTried = 1; click(bs[i]); return true; }
+      n.scrollTop = 40; setTimeout(function () { n.scrollTop = 0; }, 100);          // znova „naraziť“ na vrch, nech WhatsApp dotiahne staršie
       return false;
     }
     n.scrollTop = Math.max(0, n.scrollTop - n.clientHeight * 0.7);
@@ -229,7 +236,7 @@
       blob: q('#main img[src^="blob:"]'), visible: visible().length, taken: order.length, scroll: b ? Math.round(b.scrollTop) + '/' + b.scrollHeight + '/' + b.clientHeight : 'nie', lang: document.documentElement.lang || '', w: innerWidth, h: innerHeight });
   }
   window.rdwa = {
-    diag: diag, paste: paste, composed: composed,
+    diag: diag, touched: function () { return touched; }, forget: function () { touched = false; }, paste: paste, composed: composed,
     scan: scan, open: open, chats: chats, up: up, down: down, pending: pending,
     title: function () { return chat; },
     oldest: function () { for (var i = 0; i < order.length; i++) if (by[order[i]].pre) return by[order[i]].pre; return ''; },

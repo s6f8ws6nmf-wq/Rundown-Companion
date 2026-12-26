@@ -162,6 +162,7 @@ private struct WAChatsScreen: View {
 struct WAWebRows<Extra: View>: View {
     let doc: String
     var empty = false          // pole WhatsApp v koncepte je prázdne → prevezme sa celé obdobie znova
+    var busy = false           // správy z predošlého čítania sa ešte vkladajú
     let done: ([WAChat]) -> Void
     @ViewBuilder var extra: () -> Extra          // ďalšie voľby do ponuky
     @AppStorage("waweb.auto") private var auto = true
@@ -174,10 +175,11 @@ struct WAWebRows<Extra: View>: View {
         Group {
             // po výbere konverzácií sa správy natiahnu samy
             WAChatPicker(names: $groups, closed: {
-                if !groups.isEmpty && groups != picked { picked = groups; again = empty; result = nil; DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { open = true } }
+                if !busy && !groups.isEmpty && groups != picked { picked = groups; again = empty; result = nil; DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { open = true } }
             }).onChange(of: groups) { WAWeb.bind(doc, $0) }
             HStack {
-                Button { again = empty; result = nil; open = true } label: { Label(groups.isEmpty ? "Otvoriť WhatsApp Web" : "Načítať nové správy", systemImage: "arrow.clockwise") }
+                Button { again = empty; result = nil; open = true } label: { Label(busy ? "Vkladám správy…" : groups.isEmpty ? "Otvoriť WhatsApp Web" : "Načítať nové správy", systemImage: "arrow.clockwise") }
+                    .disabled(busy)
                     .fullScreenCover(isPresented: $open, onDismiss: { if let r = result { result = nil; done(r) } }) { WAWebScreen(doc: doc, groups: WAWeb.groups(doc), again: again) { result = $0; open = false } }
                 Spacer(minLength: 8)
                 Menu {
@@ -187,6 +189,7 @@ struct WAWebRows<Extra: View>: View {
                     extra()
                     if !groups.isEmpty { Toggle("Načítať po otvorení konceptu", isOn: $auto) }
                 } label: { Image(systemName: "ellipsis.circle").font(.title3).frame(minWidth: 36, minHeight: 30) }
+                .disabled(busy)
                 .accessibilityLabel("Ďalšie možnosti")
             }
             .buttonStyle(.borderless)
@@ -195,7 +198,7 @@ struct WAWebRows<Extra: View>: View {
             groups = WAWeb.groups(doc); picked = groups
             // až po prvom úspešnom načítaní (vtedy je prihlásenie hotové), najviac raz za 10 minút
             let read = groups.compactMap { WAWeb.last(doc, $0) }
-            if auto, !open, let l = read.max(), Date().timeIntervalSince(l) > 600 {
+            if auto, !open, !busy, let l = read.max(), Date().timeIntervalSince(l) > 600 {
                 for g in groups { WAWeb.remember(doc, g, []) }
                 again = empty; open = true
             }
@@ -219,6 +222,7 @@ private struct WAWebScreen: View {
     @State private var finished = false
     @State private var since: Date?
     @State private var ticks = 0
+    @State private var manual = false            // používateľ posúva chat sám
     @StateObject private var web = WAWebModel()
     @State private var help = false
     private let tick = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
@@ -259,6 +263,12 @@ private extension WAWebScreen {
         if ticks == 3 || ticks % 10 == 0 && !finished { web.diag("krok \(ticks) konverzácia \(index + 1)/\(max(groups.count, 1)) otvorená=\(ready) správ=\(web.count):") }
         if group.isEmpty { web.refresh(); return }
         if finished || help { return }
+        if manual {
+            state = "Posúvate sami – na konci ťuknite na Prevziať správy"
+            web.pending { _ in web.refresh() }
+            return
+        }
+        if ready { web.touched { yes in if yes && !manual && !finished { manual = true; since = .distantPast; Diag.log("ručné posúvanie, správ=\(web.count)") } } }
         if since == nil {
             let first = Date().addingTimeInterval(-30 * 86400)
             since = again || WAWeb.last(doc, group) == nil || WAWeb.seen(doc, group).isEmpty || !WAWeb.missed(doc, group).isEmpty ? first : Date.distantPast
@@ -282,8 +292,8 @@ private extension WAWebScreen {
                     let seen = again ? [] : WAWeb.seen(doc, group)
                     let old = list.first.flatMap { WAWebModel.parse($0["pre"] ?? "").date }.map { $0 < start(list) } ?? false
                     let waiting = WAWeb.missed(doc, group).subtracting(list.compactMap { $0["id"] })          // chýbajúce fotky sú ešte vyššie
-                    if (list.contains(where: { seen.contains($0["id"] ?? "") }) && waiting.isEmpty) || old || stuck >= 6 || web.count > 3000 { finish() }
-                    else { web.scrollUp { moved in if moved { stuck = 0 } else { stuck += 1 } } }
+                    if (list.contains(where: { seen.contains($0["id"] ?? "") }) && waiting.isEmpty) || old || stuck >= 25 || web.count > 3000 { if !manual { finish() } }
+                    else if !manual { web.scrollUp { moved in if moved { stuck = 0 } else { stuck += 1 } } }
                 }
             }
         }
@@ -305,7 +315,7 @@ private extension WAWebScreen {
 
     /// Správy bez fotiek sú už prečítané; fotky sa preberajú po jednej správe (naraz by to boli stovky MB).
     func collect(_ list: [[String: String]]) async {
-        let seen = again ? [] : WAWeb.seen(doc, group), from = start(list)
+        let seen = again || manual ? [] : WAWeb.seen(doc, group), from = start(list)          // pri ručnom berie všetko, čo ste prešli (dvojité odfiltruje koncept)
         var chat = WAChat(messages: [])
         chat.group = group
         var last = list.lazy.compactMap { WAWebModel.parse($0["pre"] ?? "").date }.first
@@ -346,6 +356,7 @@ private extension WAWebScreen {
         Diag.log("konverzácia \(index + 1) hotová alebo preskočená (otvorená=\(ready))")
         if index + 1 >= groups.count { finished = true; done(chats); return }
         stuck = 0; waited = 0; bottomed = false; since = nil; ready = false; state = ""; web.count = 0
+        manual = false; web.forgetTouch()
         index += 1; finished = false
     }
 }
@@ -405,6 +416,8 @@ private final class WAWebModel: NSObject, ObservableObject, WKNavigationDelegate
         }
     }
     func scrollUp(_ done: @escaping (Bool) -> Void) { view.evaluateJavaScript("window.rdwa ? rdwa.up() : false") { r, _ in done(r as? Bool ?? false) } }
+    func touched(_ done: @escaping (Bool) -> Void) { view.evaluateJavaScript("window.rdwa ? rdwa.touched() : false") { r, _ in done(r as? Bool ?? false) } }
+    func forgetTouch() { view.evaluateJavaScript("window.rdwa && rdwa.forget()", completionHandler: nil) }
     func scrollDown() { view.evaluateJavaScript("window.rdwa && rdwa.down()", completionHandler: nil) }
     func pending(_ done: @escaping (Int) -> Void) { view.evaluateJavaScript("window.rdwa ? rdwa.pending() : 0") { r, _ in done(r as? Int ?? 0) } }
     func list(_ done: @escaping ([[String: String]]) -> Void) {

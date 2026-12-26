@@ -931,7 +931,7 @@ ipcMain.handle('rd:waRead', async (e, { group, days }) => {
       count = await run('window.rdwa.scan()');
       w.setTitle(`WhatsApp – čítam… ${count} správ`);
       const oldest = olderThan(await run('window.rdwa.oldest()')).date;
-      if ((since && oldest && oldest < since) || stuck >= 8 || count > 5000) break;
+      if ((since && oldest && oldest < since) || stuck >= 20 || count > 5000) break;
       stuck = (await run('window.rdwa.up()')) ? 0 : stuck + 1;
       await sleep(stuck ? 1500 : 700);
     }
