@@ -117,7 +117,8 @@ struct TVRoot: View {
             await lib.start()
             #if targetEnvironment(simulator)
             let shot = UserDefaults.standard.string(forKey: "shot")
-            if shot == "plan" || shot == "over" { tab = 1 }
+            if shot == "plan" || shot == "over" || shot == "month" { tab = 1 }
+            UserDefaults.standard.set(shot == "month" ? 1 : 0, forKey: "tvCalMode")
             if shot == "settings" { tab = 2 }
             #endif
         }
