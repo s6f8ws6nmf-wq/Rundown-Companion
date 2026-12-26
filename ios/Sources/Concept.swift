@@ -422,11 +422,14 @@ struct ConceptView: View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 100), spacing: 8)], spacing: 8) {
             ForEach(photos.wrappedValue) { p in
                 ZStack(alignment: .topTrailing) {
-                    Group {
-                        if let i = p.image { Image(uiImage: i).resizable().scaledToFill() }
-                        else { Image(systemName: "photo").frame(maxWidth: .infinity, maxHeight: .infinity) }
-                    }
-                    .frame(height: 100).frame(maxWidth: .infinity).clipShape(RoundedRectangle(cornerRadius: 10))
+                    Color.secondary.opacity(0.12)          // pevná bunka – široká fotka sa oreže, neprečnieva
+                        .frame(height: 100).frame(maxWidth: .infinity)
+                        .overlay {
+                            if let i = p.image { Image(uiImage: i).resizable().scaledToFill() }
+                            else { Image(systemName: "photo") }
+                        }
+                        .clipShape(RoundedRectangle(cornerRadius: 10))
+                        .contentShape(Rectangle())
                     Button { photos.wrappedValue.removeAll { $0.id == p.id }; dirty = true } label: {
                         Image(systemName: "xmark.circle.fill").font(.title3).foregroundStyle(.white, .black.opacity(0.6))
                     }
