@@ -921,7 +921,8 @@ ipcMain.handle('rd:waRead', async (e, { group, since }) => {
     if (!opened) return { error: group ? `Skupinu „${group}“ sa nepodarilo otvoriť. Prihláste sa v okne WhatsAppu, kliknite na skupinu a skúste znova.` : 'V okne WhatsAppu sa prihláste, otvorte chat a skúste znova.' };
     await sleep(1200); await run('window.rdwa.down()'); await sleep(800);
     let stuck = 0, waited = 0, count = 0;
-    const olderThan = require('./web/wa.js').parsePre;
+    const { parsePre: olderThan, startOf } = require('./web/wa.js');
+    if (since) since = startOf(JSON.parse(await run('window.rdwa.take(true)')), since);
     for (let i = 0; i < 4000; i++) {
       const loading = await run('window.rdwa.pending()');
       if (loading > 0 && waited < 12) { waited++; await sleep(600); continue; }
@@ -938,7 +939,7 @@ ipcMain.handle('rd:waRead', async (e, { group, since }) => {
     for (const m of messages) { m.img = +m.n ? await run(`window.rdwa.image(${JSON.stringify(m.id)})`) : ''; m.more = +m.more || 0; }
     w.setTitle('WhatsApp');
     log.info('wa', `prečítané správy: ${messages.length}`);
-    return { chat, messages };
+    return { chat, messages, since };
   } catch (err) { log.warn('wa', err.message); return { error: err.message }; } finally { waBusy = false; }
 });
 // text do poľa na písanie v skupine; správu odošle až používateľ tlačidlom vo WhatsAppe

@@ -10,10 +10,15 @@
     const t = /(\d{1,2}):(\d{2})/.exec(m[1]), d = /(\d{1,4})[./-]\s?(\d{1,2})[./-]\s?(\d{2,4})/.exec(m[1]);
     if (!d) return { who: m[2], date: 0 };
     let a = +d[1], b = +d[2], c = +d[3], year, month, day;
-    if (d[1].length === 4) { year = a; month = b; day = c; } else { day = a; month = b; year = c < 100 ? c + 2000 : c; if (month > 12) { day = b; month = a; } }
+    if (d[1].length === 4) { year = a; month = b; day = c; } else { day = a; month = b; year = c < 100 ? c + 2000 : c; if (month > 12 || (b <= 12 && m[1].includes('/') && /[ap]\.?\s?m/i.test(m[1]))) { day = b; month = a; } }
     let hour = t ? +t[1] : 0; const low = m[1].toLowerCase();
     if (/pm|p\.\s?m|odp/.test(low)) { if (hour < 12) hour += 12; } else if (/am|a\.\s?m/.test(low) && hour === 12) hour = 0;
     return { who: m[2], date: new Date(year, month - 1, day, hour, t ? +t[2] : 0).getTime() };
+  }
+  // konverzácia, v ktorej za zvolené obdobie nič nie je: rovnako dlhé obdobie sa berie po jej poslednú správu
+  function startOf(list, since) {
+    const newest = Math.max(0, ...(list || []).map((m) => parsePre(m.pre).date));
+    return since && newest && newest < since ? newest - (Date.now() - since) : since;
   }
   // výstup zberača (web/wacollect.js) → správy od `since`
   function fromWeb(list, since) {
@@ -121,6 +126,6 @@
       b.photos.forEach((p, i) => { p.id = b.key + '.m' + i; sec.photos.push(p); });
     }
   }
-  const api = { parsePre, fromWeb, parseText, unzip, readExport, keyOf, newKey, stableKey, timeOf, isWhatsApp, blocky, blocks, store };
+  const api = { parsePre, startOf, fromWeb, parseText, unzip, readExport, keyOf, newKey, stableKey, timeOf, isWhatsApp, blocky, blocks, store };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.RDWA = api;
 })(typeof window !== 'undefined' ? window : this);

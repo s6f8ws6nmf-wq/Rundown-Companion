@@ -673,7 +673,7 @@ struct ConceptView: View {
         Diag.log("vložené správy \(added), fotky \(photos), uloženie \(ok ? "v poriadku" : "zlyhalo: " + status)")
         if ok {
             for c in list where !c.seen.isEmpty || !c.missed.isEmpty { WAWeb.saved(doc.docId, c) }
-            status = "Z WhatsAppu pridané správy: \(added), fotky: \(photos)."
+            status = added == 0 && photos == 0 ? "Vo vybraných konverzáciách nie sú nové správy." : "Z WhatsAppu pridané správy: \(added), fotky: \(photos)."
             if local > 0 { status += " Do cloudu sa nenahralo: \(local) (v koncepte sú)." }
             if lost > 0 { status += " Nepodarilo sa spracovať: \(lost)." }
             if missing > 0 { status += " WhatsApp nestiahol fotky: \(missing) – nabudúce sa skúsia znova." }

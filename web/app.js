@@ -1174,7 +1174,7 @@
   }
   // ---------- WhatsApp do konceptu a bloky „fotka + text“ (web/wa.js; rovnaké ako záložka Koncept v iPhone) ----------
   const waPref = (k, v) => { const key = 'rd.wa.' + k; if (v === undefined) return localStorage.getItem(key) || ''; localStorage.setItem(key, v); return v; };
-  let waDays = '14', waStatus = '';
+  let waDays = '30', waStatus = '';
   // výber konverzácie zo zoznamu načítaného z WhatsAppu (názvy ostávajú iba v tomto počítači)
   function waPick(id) {
     const list = () => { try { return JSON.parse(waPref('chats') || '[]'); } catch (_) { return []; } };
@@ -1257,7 +1257,7 @@
         toast(groups.length > 1 ? `Čítam WhatsApp (${i + 1} z ${groups.length}): ${g} – okno nezatvárajte.` : 'Čítam WhatsApp – okno nezatvárajte.');
         const r = await Host.waRead({ group: g, since });
         if (!r || r.error) { failed.push((r && r.error) || 'Čítanie zlyhalo.'); continue; }
-        chats.push({ name: g || r.chat || '', msgs: RDWA.fromWeb(r.messages, since).map((m) => Object.assign(m, { imgs: m.imgs.map(toFile) })) });
+        chats.push({ name: g || r.chat || '', msgs: RDWA.fromWeb(r.messages, r.since === undefined ? since : r.since).map((m) => Object.assign(m, { imgs: m.imgs.map(toFile) })) });
       }
       if (doc.id !== id) { toast('Medzitým ste otvorili iný dokument – správy sa nevložili.'); return; }
       if (chats.length) await waAddAll(chats, groups.length > 1);

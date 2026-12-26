@@ -182,7 +182,7 @@ struct WAWebRows<Extra: View>: View {
                 Spacer(minLength: 8)
                 Menu {
                     if groups.contains(where: { WAWeb.last(doc, $0) != nil }) {
-                        Button { again = true; result = nil; open = true } label: { Label("Načítať znova 14 dní", systemImage: "clock.arrow.circlepath") }
+                        Button { again = true; result = nil; open = true } label: { Label("Načítať znova 30 dní", systemImage: "clock.arrow.circlepath") }
                     }
                     extra()
                     if !groups.isEmpty { Toggle("Načítať po otvorení konceptu", isOn: $auto) }
@@ -253,16 +253,16 @@ private struct WAWebScreen: View {
 }
 
 private extension WAWebScreen {
-    /// Sám otvorí skupinu a posúva sa hore, kým nenarazí na to, čo koncept už má (prvý raz 14 dní dozadu).
+    /// Sám otvorí skupinu a posúva sa hore, kým nenarazí na to, čo koncept už má (prvý raz 30 dní dozadu).
     func step() {
         ticks += 1
         if ticks == 3 || ticks % 10 == 0 && !finished { web.diag("krok \(ticks) konverzácia \(index + 1)/\(max(groups.count, 1)) otvorená=\(ready) správ=\(web.count):") }
         if group.isEmpty { web.refresh(); return }
         if finished || help { return }
         if since == nil {
-            let first = Date().addingTimeInterval(-14 * 86400)
+            let first = Date().addingTimeInterval(-30 * 86400)
             since = again || WAWeb.last(doc, group) == nil || WAWeb.seen(doc, group).isEmpty || !WAWeb.missed(doc, group).isEmpty ? first : Date.distantPast
-            Diag.log("čítanie: konverzácie=\(groups.count) odznova=\(again) zapamätané=\(WAWeb.seen(doc, group).count) chýbajúce fotky=\(WAWeb.missed(doc, group).count) obdobie=\(since == first ? "14 dní" : "po poslednú známu")")
+            Diag.log("čítanie: konverzácie=\(groups.count) odznova=\(again) zapamätané=\(WAWeb.seen(doc, group).count) chýbajúce fotky=\(WAWeb.missed(doc, group).count) obdobie=\(since == first ? "30 dní" : "po poslednú známu")")
         }
         web.open(group) { opened in
             if finished { return }
@@ -280,13 +280,20 @@ private extension WAWebScreen {
                 web.list { list in
                     if finished { return }
                     let seen = again ? [] : WAWeb.seen(doc, group)
-                    let old = list.first.flatMap { WAWebModel.parse($0["pre"] ?? "").date }.map { $0 < (since ?? Date()) } ?? false
+                    let old = list.first.flatMap { WAWebModel.parse($0["pre"] ?? "").date }.map { $0 < start(list) } ?? false
                     let waiting = WAWeb.missed(doc, group).subtracting(list.compactMap { $0["id"] })          // chýbajúce fotky sú ešte vyššie
-                    if (list.contains(where: { seen.contains($0["id"] ?? "") }) && waiting.isEmpty) || old || stuck >= 6 || web.count > 1500 { finish() }
+                    if (list.contains(where: { seen.contains($0["id"] ?? "") }) && waiting.isEmpty) || old || stuck >= 6 || web.count > 3000 { finish() }
                     else { web.scrollUp { moved in if moved { stuck = 0 } else { stuck += 1 } } }
                 }
             }
         }
+    }
+
+    /// Od kedy sa berú správy. Keď v poslednom období žiadne nie sú, berie sa rovnako dlhé obdobie po poslednú správu konverzácie.
+    func start(_ list: [[String: String]]) -> Date {
+        let length: TimeInterval = 30 * 86400, from = since ?? Date().addingTimeInterval(-length)
+        guard from != .distantPast, let newest = list.compactMap({ WAWebModel.parse($0["pre"] ?? "").date }).max(), newest < from else { return from }
+        return newest.addingTimeInterval(-length)
     }
 
     func finish() {
@@ -298,7 +305,7 @@ private extension WAWebScreen {
 
     /// Správy bez fotiek sú už prečítané; fotky sa preberajú po jednej správe (naraz by to boli stovky MB).
     func collect(_ list: [[String: String]]) async {
-        let seen = again ? [] : WAWeb.seen(doc, group), from = since ?? Date().addingTimeInterval(-14 * 86400)
+        let seen = again ? [] : WAWeb.seen(doc, group), from = start(list)
         var chat = WAChat(messages: [])
         chat.group = group
         var last = list.lazy.compactMap { WAWebModel.parse($0["pre"] ?? "").date }.first
@@ -325,6 +332,11 @@ private extension WAWebScreen {
         }
         let dated = list.filter { WAWebModel.parse($0["pre"] ?? "").date != nil }.count
         Diag.log("zo stránky \(list.count) správ (s dátumom \(dated)), už známych \(list.filter { seen.contains($0["id"] ?? "") }.count), na prevzatie \(chat.messages.count), fotky \(chat.files.count), chýbajú \(chat.missing)")
+        // iba dátumy a čas (bez mien a textov) – podľa nich vidno, či sa správne čítajú
+        let dates = list.compactMap { WAWebModel.parse($0["pre"] ?? "").date }, df = DateFormatter()
+        df.locale = Locale(identifier: "en_US_POSIX"); df.dateFormat = "d.M.yyyy HH:mm"
+        let sample = list.last(where: { !($0["pre"] ?? "").isEmpty }).map { String(($0["pre"] ?? "").prefix { $0 != "]" }.prefix(30)) } ?? "-"
+        Diag.log("dátumy \(dates.min().map(df.string) ?? "-") až \(dates.max().map(df.string) ?? "-"), berie sa od \(from == .distantPast ? "začiatku" : df.string(from: from)), zápis „\(sample)“")
         if chat.messages.isEmpty && chat.missing == 0 { WAWeb.saved(doc, chat) } else { chats.append(chat) }
         next()
     }
@@ -415,7 +427,8 @@ private final class WAWebModel: NSObject, ObservableObject, WKNavigationDelegate
         let t = nums(#"\d{1,2}:\d{2}"#), d = nums(#"\d{1,2}[./]\s?\d{1,2}[./]\s?\d{4}"#)
         guard d.count == 3 else { return (who, nil) }
         var day = d[0], month = d[1]
-        if month > 12 { swap(&day, &month) }
+        let slashUS = head.contains("/") && day <= 12 && head.range(of: #"[apAP]\.?\s?[mM]"#, options: .regularExpression) != nil          // americký zápis mesiac/deň
+        if month > 12 || slashUS { swap(&day, &month) }
         var hour = t.first ?? 0
         let low = head.lowercased()
         if low.contains("pm") || low.contains("p.m") || low.contains("odp") { if hour < 12 { hour += 12 } }
