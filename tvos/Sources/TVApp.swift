@@ -53,9 +53,9 @@ struct TVLogin: View {
             }
             .frame(width: 520, height: 520)
             VStack(alignment: .leading, spacing: 26) {
-                Text("Rundown").font(.largeTitle.bold())
-                Text("1. V iPhone musíte byť prihlásený v appke Rundown.").font(.title3)
-                Text("2. Naskenujte kód fotoaparátom iPhonu a otvorte ho v appke Rundown.").font(.title3)
+                Text("Rundown Companion").font(.largeTitle.bold())
+                Text("1. V iPhone musíte byť prihlásený v appke Rundown Companion.").font(.title3)
+                Text("2. Naskenujte kód fotoaparátom iPhonu a otvorte ho v appke Rundown Companion.").font(.title3)
                 Text("3. Potvrďte „Prihlásiť Apple TV“.").font(.title3)
                 Text("iPhone aj Apple TV musia byť v tej istej sieti.").font(.callout).foregroundStyle(.secondary)
                 if busy { ProgressView("Overujem…") }
