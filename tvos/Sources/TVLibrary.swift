@@ -16,7 +16,8 @@ struct TVLibrary: View {
                 VStack(spacing: 30) {
                     HStack(spacing: 24) {
                         ForEach([("scen", "Scenáre"), ("pres", "Prezentácie"), ("dispo", "Dispozície")], id: \.0) { k, n in
-                            Button { kind = k } label: { Text(n).opacity(kind == k ? 1 : 0.55) }
+                            Button { kind = k } label: { Text(n).font(.headline).opacity(kind == k ? 1 : 0.55).padding(.horizontal, 34).padding(.vertical, 16) }
+                                .buttonStyle(TVGlassCard(radius: 40))
                         }
                     }
                     Text((lib.lib?.name ?? "") + (lib.offline ? " · bez spojenia, uložený stav" : "")).font(.caption).foregroundStyle(.secondary)
@@ -24,7 +25,7 @@ struct TVLibrary: View {
                     if docs.isEmpty { Text(lib.loading ? "Načítavam…" : "Nič tu nie je.").foregroundStyle(.secondary) }
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 40), count: 4), spacing: 40) {
                         ForEach(docs) { d in
-                            NavigationLink(value: d) { card(d) }.buttonStyle(.card)
+                            NavigationLink(value: d) { card(d) }.buttonStyle(TVGlassCard())
                         }
                     }
                 }

@@ -64,6 +64,7 @@ struct TVLogin: View {
             .frame(maxWidth: 900, alignment: .leading)
         }
         .padding(60)
+        .tvGlass(44)
     }
 
     private var manualForm: some View {
@@ -80,6 +81,8 @@ struct TVLogin: View {
             if !err.isEmpty { Text(err).foregroundStyle(.red) }
         }
         .frame(maxWidth: 900)
+        .padding(60)
+        .tvGlass(44)
     }
 
     private func login() async {
@@ -110,7 +113,9 @@ struct TVRoot: View {
         .task {
             await lib.start()
             #if targetEnvironment(simulator)
-            if UserDefaults.standard.string(forKey: "shot") == "plan" { tab = 1 }
+            let shot = UserDefaults.standard.string(forKey: "shot")
+            if shot == "plan" { tab = 1 }
+            if shot == "settings" { tab = 2 }
             #endif
         }
         .onChange(of: phase) { _, p in if p == .active { Task { await lib.wake() } } }
@@ -137,5 +142,7 @@ struct TVSettings: View {
             Section("Appka") { Text("Verzia \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")") }
         }
         .frame(maxWidth: 1200)
+        .padding(30)
+        .tvGlass(40)
     }
 }

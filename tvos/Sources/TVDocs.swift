@@ -39,14 +39,16 @@ struct TVImage: View {
 
 /// Blok, ktorý sa dá označiť ovládačom – tak sa na TV posúva dlhý text.
 struct TVFocusText<Content: View>: View {
+    var flat = false            // vnútri skleneného panela: bez vlastného skla
     @ViewBuilder var content: () -> Content
     @FocusState private var on: Bool
     var body: some View {
-        content()
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(20)
-            .background(on ? Color.primary.opacity(0.10) : Color.clear, in: RoundedRectangle(cornerRadius: 16))
-            .focusable().focused($on)
+        let box = content().frame(maxWidth: .infinity, alignment: .leading).padding(flat ? 20 : 24)
+        Group {
+            if flat { box.background(Color.white.opacity(on ? 0.14 : 0), in: RoundedRectangle(cornerRadius: 18, style: .continuous)) }
+            else { box.tvGlass(22, focused: on) }
+        }
+        .focusable().focused($on)
     }
 }
 
@@ -110,10 +112,13 @@ struct TVScenario: View {
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .opacity(!cast && day == i ? 1 : 0.6)
+                            .padding(.horizontal, 26).padding(.vertical, 18)
                         }
+                        .buttonStyle(TVGlassCard(radius: 22))
                     }
                     if !doc.people.isEmpty {
-                        Button { cast = true } label: { Label("Postavy", systemImage: "person.2").frame(maxWidth: .infinity, alignment: .leading).opacity(cast ? 1 : 0.6) }
+                        Button { cast = true } label: { Label("Postavy", systemImage: "person.2").frame(maxWidth: .infinity, alignment: .leading).opacity(cast ? 1 : 0.6).padding(.horizontal, 26).padding(.vertical, 18) }
+                            .buttonStyle(TVGlassCard(radius: 22))
                     }
                 }.padding(16)
             }
@@ -124,7 +129,7 @@ struct TVScenario: View {
                 else if day < doc.days.count {
                     LazyVStack(spacing: 20) {
                         ForEach(doc.days[day].blocks) { b in
-                            Button { open = b } label: { TVBlockRow(b: b) }.buttonStyle(.card)
+                            Button { open = b } label: { TVBlockRow(b: b) }.buttonStyle(TVGlassCard())
                         }
                         if doc.days[day].blocks.isEmpty { Text("Tento deň zatiaľ nemá žiadne scény.").foregroundStyle(.secondary) }
                     }.padding(30)
@@ -250,16 +255,16 @@ struct TVBlockDetail: View {
     private var panel: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text("PRE PRODUKCIU").font(.headline).padding(.horizontal, 20).padding(.bottom, 6)
-            if !b.cast.isEmpty { TVFocusText { TVCastList(cast: b.cast) } }
+            if !b.cast.isEmpty { TVFocusText(flat: true) { TVCastList(cast: b.cast) } }
             ForEach(Array(b.side.enumerated()), id: \.offset) { _, p in
                 ForEach(Array(tvChunks(p.text).enumerated()), id: \.offset) { _, t in
-                    TVFocusText { TVSideItem(p: TVPart(label: p.label, text: t)) }
+                    TVFocusText(flat: true) { TVSideItem(p: TVPart(label: p.label, text: t)) }
                 }
             }
-            if !b.map.isEmpty { TVFocusText { TVImage(src: b.map, fill: false).frame(height: 320) } }
+            if !b.map.isEmpty { TVFocusText(flat: true) { TVImage(src: b.map, fill: false).frame(height: 320) } }
         }
         .padding(.vertical, 20)
-        .background(Color.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 22))
+        .tvGlass(30)
     }
 }
 

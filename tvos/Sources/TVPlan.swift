@@ -30,7 +30,7 @@ struct TVPlan: View {
                     }
                 }
                 .focusSection()
-                Text(detail(d)).font(.caption).lineLimit(2).frame(height: 70)
+                Text(detail(d)).font(.caption).lineLimit(2).padding(.horizontal, 30).frame(maxWidth: .infinity, minHeight: 70).tvGlass(22)
             } else {
                 Spacer()
                 Text(lib.loading ? "Načítavam…" : "V tejto knižnici nie je kalendár.").foregroundStyle(.secondary)
@@ -58,8 +58,10 @@ struct TVPlan: View {
         }
         .padding(8)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(Color.primary.opacity(day == n ? 0.22 : d.hd[iso] != nil ? 0.12 : 0.06), in: RoundedRectangle(cornerRadius: 10))
-        .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.primary, lineWidth: day == n ? 4 : 0))
+        // políčok je veľa – sklo bez rozostrenia (lesk a hrana), nech kalendár ostane svižný
+        .background(LinearGradient(colors: [Color.white.opacity(day == n ? 0.28 : d.hd[iso] != nil ? 0.20 : 0.11), Color.white.opacity(day == n ? 0.16 : d.hd[iso] != nil ? 0.08 : 0.03)], startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 12))
+        .overlay(RoundedRectangle(cornerRadius: 12).stroke(LinearGradient(colors: [Color.white.opacity(0.28), Color.white.opacity(0.06)], startPoint: .top, endPoint: .bottom), lineWidth: 1.5))
+        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.primary, lineWidth: day == n ? 4 : 0))
         .opacity(c.m == m ? 1 : 0.35)
         .focusable().focused($day, equals: n)
     }
