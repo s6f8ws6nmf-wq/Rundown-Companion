@@ -1572,6 +1572,7 @@ function about() {
 let updating = false, updateAsked = '';
 // stav aktualizácie ukazuje stavový riadok okna (ponuka → sťahovanie → „Reštartovať“ / chyba), žiadne vyskakovacie okná
 let updState = null, updPending = null, updFinish = null;
+let updStaged = '', restartWhenReady = false;      // stiahnutá verzia čakajúca na reštart
 const autoUpdate = () => prefs.autoUpdate !== false;
 const mainWin = () => BrowserWindow.getFocusedWindow() || BrowserWindow.getAllWindows().find((w) => !w.isDestroyed()) || null;
 // „Automatické aktualizácie“: po chvíli sa verzia stiahne sama a po chvíli nečinnosti sa appka sama reštartuje; „Neskôr“ to zastaví
@@ -1593,10 +1594,32 @@ function updAct(act) {
   if (act === 'wait') return updState && setUpd({ ...updState, auto: 0 });
   if (act === 'later') return setUpd(null);
   if (act === 'retry') { updateAsked = ''; setUpd(null); return checkUpdate(true); }
-  if (act === 'restart') { const f = updFinish; updFinish = null; return f && f(); }
+  if (act === 'restart') return restartNewest();
   if (act !== 'now' || updating || !updPending) return;
   updating = true; sendStatus(`Sťahujem verziu ${updPending.version}…`, 0);
-  installUpdate(updPending).catch((e) => { updating = false; log.warn('update', String(e && e.message || e)); setUpd({ state: 'error', text: String(e && e.message || e) }); });
+  startInstall();
+}
+// sťahuje sa vždy tá najnovšia, aj keď medzi ponukou a stiahnutím vyšla ďalšia – medziverzie sa preskočia
+async function startInstall() {
+  try {
+    const v = await latestRelease().catch(() => null);
+    if (v && isNewer(v.version, updPending.version)) { v.log = await changesOf(v); updPending = v; updateAsked = v.version; sendStatus(`Sťahujem verziu ${v.version}…`, 0); }
+    await installUpdate(updPending);
+  } catch (e) { updating = false; restartWhenReady = false; log.warn('update', String(e && e.message || e)); setUpd({ state: 'error', text: String(e && e.message || e) }); }
+}
+// pred reštartom: ak medzitým vyšla novšia než stiahnutá, stiahne sa rovno tá
+let restarting = false;
+async function restartNewest() {
+  if (restarting || !updFinish) return;
+  restarting = true;
+  try {
+    const v = await latestRelease().catch(() => null);
+    if (v && isNewer(v.version, updStaged)) {
+      updFinish = null; v.log = await changesOf(v); updPending = v; updateAsked = v.version; restartWhenReady = true;
+      sendStatus(`Vyšla novšia verzia, sťahujem ${v.version}…`, 0); startInstall(); return;
+    }
+    const f = updFinish; updFinish = null; if (f) await f();
+  } finally { restarting = false; }
 }
 ipcMain.handle('rd:updState', () => updState);
 ipcMain.handle('rd:updAct', (e, { act }) => { updAct(act); return true; });
@@ -1609,10 +1632,9 @@ async function restartInto(to, run) {
 }
 const isNewer = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let k = 0; k < Math.max(x.length, y.length); k++) { if ((x[k] || 0) !== (y[k] || 0)) return (x[k] || 0) > (y[k] || 0); } return false; };
 const box = (o) => { const w = mainWin(); return w ? dialog.showMessageBox(w, o) : dialog.showMessageBox(o); };
-async function checkUpdate(manual) {
-  if (updating) { if (manual) setUpd(updState); return; }
+// najnovšie vydané vydanie (vyhodí chybu, keď sa nedá zistiť)
+async function latestRelease() {
   let v;
-  try {
     // the version offered = the version of the published release (its ZIP exists), not version.json alone:
     // version.json changes on push, the release is built minutes later → otherwise the old ZIP gets installed again
     let rr = null; try { rr = await ghFetch(RELEASE_API + '?t=' + Date.now()); } catch (_) {}
@@ -1629,12 +1651,24 @@ async function checkUpdate(manual) {
     v = { version: m[1], url: '', api: asset ? asset.url : '', notes: '' };
     try { const r = await ghFetch(UPDATE_URL + '&t=' + Date.now(), 'application/vnd.github.raw+json'); const j = await r.json(); if (j.version === v.version) v.notes = j.notes || ''; } catch (_) {}
     }
+  return v;
+}
+async function checkUpdate(manual) {
+  if (updating && !updFinish) { if (manual) setUpd(updState); return; }
+  let v;
+  try {
+    v = await latestRelease();
   } catch (e) {
     try { fs.appendFileSync(path.join(app.getPath('userData'), 'update.log'), `${new Date().toISOString()} kontrola zlyhala: ${e && e.message}\n`); } catch (_) {}
     const RELPAGE = 'https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest';
     const boxR = (o) => box(o).then((r) => { if (r && r.response === 0) shell.openExternal(RELPAGE); });
     if (manual) boxR({ type: 'warning', buttons: ['Otvoriť stránku s vydaniami', 'Zavrieť'], defaultId: 0, cancelId: 1, message: 'Aktualizácie sa nepodarilo skontrolovať.', detail: `Skontrolujte pripojenie na internet a skúste to znova.\n\nPodrobnosti: ${e && e.message}` });
     return;
+  }
+  // stiahnutá verzia čaká na reštart: novšia ju nahradí, inak sa ukáže tá stiahnutá
+  if (updFinish) {
+    if (!isNewer(v.version, updStaged)) { if (manual) setUpd({ state: 'ready', version: updStaged, log: (updPending || {}).log, auto: 0 }); return; }
+    updFinish = null; updating = false;
   }
   if (!isNewer(v.version, PKG.version)) { if (manual) box({ message: 'Máte najnovšiu verziu.', detail: `Rundown Companion ${PKG.version}` }); return; }
   if (!manual && (!autoUpdate() || updateAsked === v.version)) return;
@@ -1657,6 +1691,8 @@ async function changesOf(v) {
 // stiahnuté a pripravené: pri automatických aktualizáciách reštart, keď sa chvíľu nič nedeje (klávesnica, myš, export)
 function updReady(v) {
   autoStop();
+  updStaged = v.version;
+  if (restartWhenReady) { restartWhenReady = false; const f = updFinish; updFinish = null; if (f) { f(); return; } }
   const auto = autoUpdate() ? UPD_WAIT : 0;
   setUpd({ state: 'ready', version: v.version, log: v.log, auto });
   if (auto) updTimer = setInterval(() => { if (autoUpdate() && !updBusy && powerMonitor.getSystemIdleTime() >= UPD_WAIT) updAct('restart'); }, Math.min(5, UPD_WAIT) * 1000);

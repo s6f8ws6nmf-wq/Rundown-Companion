@@ -1,6 +1,6 @@
 {
-  "version": "1.7.18",
-  "notes": "• WhatsApp: berie sa 30 dní od poslednej správy v konverzácii (nie od dneška), staršie konverzácie sa už nepreskočia",
+  "version": "1.7.19",
+  "notes": "• Aktualizácia ide vždy rovno na najnovšiu verziu, medziverzie sa preskočia\n• WhatsApp: viac trpezlivosti pri staršej histórii, ručné posúvanie v iPhone, žiadne dve čítania naraz",
   "ios": {
     "version": "1.8.15",
     "build": 270,
