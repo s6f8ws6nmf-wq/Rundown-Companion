@@ -2,9 +2,9 @@
   "version": "1.7.16",
   "notes": "• Nový Koncept: blok textu s fotkami, WhatsApp v jednom textovom poli, priložené súbory, prezentácie a prepisy videí\n• Správy z vybraných konverzácií sa natiahnu samy a nezdvoja sa\n• Obsah starších konceptov sa prenesie do nového rozloženia\n• Aktualizujte Mac aj iPhone naraz",
   "ios": {
-    "version": "1.8.12",
-    "build": 267,
+    "version": "1.8.13",
+    "build": 268,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "• WhatsApp: viac konverzácií naraz, meno a dátum sa dajú upraviť, odkazy idú aj do poľa ODKAZY\n• AI dostáva fotky z konceptu, prezentáciu, prepisy videí aj obsah stránok z odkazov\n• Ručne písaný koncept má prednosť pred WhatsAppom\n• iPhone si prepisy videí načíta sám"
+    "notes": "• Nový Koncept: blok textu s fotkami, WhatsApp v jednom textovom poli, priložené súbory, prezentácie a prepisy videí\n• Správy z vybraných konverzácií sa natiahnu samy a nezdvoja sa\n• Obsah starších konceptov sa prenesie do nového rozloženia\n• Aktualizujte Mac aj iPhone naraz"
   }
 }
