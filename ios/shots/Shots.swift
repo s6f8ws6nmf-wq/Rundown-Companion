@@ -14,9 +14,7 @@ final class Shots: XCTestCase {
     }
     func type(_ e: XCUIElement, _ s: String) { if tap(e) { e.typeText(s) } }
 
-    func testShots() {
-        XCUIDevice.shared.appearance = .light
-        app.launch()
+    func pair() {
         if app.buttons["Prihlásiť ručne"].waitForExistence(timeout: 20) {
             shot("1-parovanie")
             tap(app.buttons["Prihlásiť ručne"])
@@ -25,6 +23,12 @@ final class Shots: XCTestCase {
             type(app.secureTextFields.firstMatch, "pw\n")
             tap(app.buttons["Prihlásiť"])
         }
+    }
+
+    func testShots() {
+        XCUIDevice.shared.appearance = .light
+        app.launch()
+        pair()
         _ = app.staticTexts["Reštaurácia Príklad"].waitForExistence(timeout: 25)
         sleep(2)
         shot("2-kniznica-svetla")
@@ -90,6 +94,7 @@ final class Shots: XCTestCase {
     func testWA() {
         app.launchArguments = ["-shotWA", "http://127.0.0.1:8899/wa", "-waweb.help", "YES", "-waweb.groups.s5", "(\"Štáb epizóda\", \"Penzión – majiteľ\")"]
         app.launch()
+        pair()
         tap(app.tabBars.buttons["Koncept"], 30); sleep(2)
         guard tap(app.staticTexts["Penzión Koncept"].firstMatch, 30) else { return }
         sleep(5)
