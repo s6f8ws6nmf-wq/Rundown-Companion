@@ -6,7 +6,7 @@ struct TVLibrary: View {
     @State private var path: [DocInfo] = []
 
     private var docs: [DocInfo] {
-        lib.docs(kind).filter { $0.file != nil && !(kind == "scen" && $0.concept == true) }          // iba koncepty sa na TV neukazujú
+        lib.docs(kind).filter { $0.file != nil && !(kind == "scen" && ($0.concept == true || $0.state == "KONCEPT")) }          // koncepty sa na TV neukazujú
             .sorted { ($0.rank, $1.title) > ($1.rank, $0.title) }
     }
 

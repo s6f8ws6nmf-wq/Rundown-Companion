@@ -142,7 +142,7 @@ struct TVBlockRow: View {
     let b: TVBlock
     var body: some View {
         HStack(alignment: .top, spacing: 24) {
-            Text(b.time).font(.title3.monospacedDigit().bold()).frame(width: 130, alignment: .leading)
+            Text(b.time).font(.title3.monospacedDigit().bold()).lineLimit(1).minimumScaleFactor(0.6).frame(width: 170, alignment: .leading)
             VStack(alignment: .leading, spacing: 6) {
                 Text(b.title).font(.headline)
                 let info = [b.kind == "scene" ? "" : b.name, b.crew.isEmpty ? "" : "štáb " + b.crew, b.location, b.tech].filter { !$0.isEmpty }.joined(separator: " · ")
