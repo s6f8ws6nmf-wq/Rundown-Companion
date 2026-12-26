@@ -12,6 +12,7 @@ struct TVPlan: View {
     private var plans: [DocInfo] { lib.docs("plan").filter { $0.file != nil } }
     private var key: String { plans.map { $0.id + ($0.file?.etag ?? "") }.joined() + chosen + (lib.lib?.path ?? "") + "\(overStamp)" }
 
+    @State private var toToday = 0
     @AppStorage("tvCalMode") private var mode = 0          // 0 = tri mesiace, 1 = mesiac (mriežka)
     @State private var logos: [String: UIImage] = [:]        // logá knižníc (logo.png / logo.jpg)
 
@@ -23,7 +24,7 @@ struct TVPlan: View {
         VStack(spacing: 14) {
             HStack(spacing: 24) {
                 Button { month -= 1 } label: { Image(systemName: "chevron.left") }
-                Button("Dnes") { month = TVPlan.now }
+                Button("Dnes") { month = TVPlan.now; toToday += 1 }
                 Button { month += 1 } label: { Image(systemName: "chevron.right") }
                 ForEach([(0, "3 mesiace"), (1, "Mesiac")], id: \.0) { m, n in
                     Button { mode = m; day = nil } label: { Text(n).opacity(mode == m ? 1 : 0.5) }
@@ -38,14 +39,7 @@ struct TVPlan: View {
             if let d = data, mode == 1 {
                 grid(d)
             } else if let d = data {
-                GeometryReader { g in
-                    let months = [month, month + 1, month + 2]
-                    let units = months.map { units(d, $0) }.max() ?? 31
-                    let unit = min(34, (g.size.height - 50) / CGFloat(units))        // všetky dni sa musia zmestiť na obrazovku
-                    HStack(alignment: .top, spacing: 18) {
-                        ForEach(months, id: \.self) { column(d, $0, unit).focusSection() }
-                    }
-                }
+                columns(d)
             } else {
                 Spacer()
                 Text(lib.loading ? "Načítavam…" : "V tejto knižnici nie je kalendár.").foregroundStyle(.secondary)
@@ -101,13 +95,34 @@ struct TVPlan: View {
         return a..<(a + Cal.daysIn(i / 12, i % 12 + 1))
     }
 
-    /// Výška mesiaca v riadkoch (deň s viacerými výrobami je vyšší).
-    private func units(_ d: PlanData, _ i: Int) -> Int { days(i).reduce(0) { $0 + max(1, d.byDate[Cal.iso($1)]?.count ?? 0) } }
+    /// Tri mesiace v stĺpcoch, spoločne sa posúvajú; pri otvorení je vidno dnešok.
+    private func columns(_ d: PlanData) -> some View {
+        let months = [month, month + 1, month + 2]
+        return VStack(spacing: 10) {
+            HStack(spacing: 18) {
+                ForEach(months, id: \.self) { i in
+                    Text("\(monthNames[i % 12]) \(String(i / 12))").font(.system(size: 30, weight: .bold)).frame(maxWidth: .infinity).frame(height: 56)
+                        .background(blue, in: RoundedRectangle(cornerRadius: 16))
+                }
+            }
+            ScrollViewReader { sc in
+                ScrollView {
+                    HStack(alignment: .top, spacing: 18) {
+                        ForEach(months, id: \.self) { column(d, $0, 44).focusSection() }
+                    }
+                }
+                .clipped()
+                .task(id: "\(month)-\(toToday)") {
+                    try? await Task.sleep(nanoseconds: 200_000_000)           // až po rozložení riadkov
+                    sc.scrollTo(month == TVPlan.now ? "d\(Cal.today)" : "d\(days(month).lowerBound)", anchor: month == TVPlan.now ? .center : .top)
+                }
+            }
+        }
+    }
 
     private func column(_ d: PlanData, _ i: Int, _ unit: CGFloat) -> some View {
         VStack(spacing: 0) {
-            Text("\(monthNames[i % 12]) \(String(i / 12))").font(.system(size: 28, weight: .bold)).frame(maxWidth: .infinity).frame(height: 50).background(blue)
-            ForEach(Array(days(i)), id: \.self) { row(d, $0, unit) }
+            ForEach(Array(days(i)), id: \.self) { row(d, $0, unit).id("d\($0)") }
         }
         .frame(maxWidth: .infinity)
         .clipShape(RoundedRectangle(cornerRadius: 18))
@@ -117,18 +132,18 @@ struct TVPlan: View {
     private func row(_ d: PlanData, _ n: Int, _ unit: CGFloat) -> some View {
         let c = Cal.ymd(n), iso = Cal.iso(n), list = d.byDate[iso] ?? [], k = Cal.wd(n), today = n == Cal.today
         let mk = d.marks.first { $0.from <= iso && iso <= $0.to && !$0.from.isEmpty }
-        let hol = d.hd[iso] ?? "", size = min(21, unit * 0.68)
+        let hol = d.hd[iso] ?? "", size = min(22, unit * 0.52)
         let tint: Color = !hol.isEmpty ? red : .white.opacity(today ? 1 : 0.8)
         let h = unit * CGFloat(max(1, list.count))
         return HStack(spacing: 8) {
-            Text(wdNames[k]).font(.system(size: size, weight: today ? .bold : .medium)).foregroundStyle(tint).frame(width: 30, alignment: .leading)
-            Text(String(format: "%02d.%02d.", c.d, c.m)).font(.system(size: size, weight: today ? .bold : .medium).monospacedDigit()).foregroundStyle(tint).frame(width: 74, alignment: .leading)
+            Text(wdNames[k]).font(.system(size: size, weight: today ? .bold : .medium)).foregroundStyle(tint).frame(width: 32, alignment: .leading)
+            Text(String(format: "%02d.%02d.", c.d, c.m)).font(.system(size: size, weight: today ? .bold : .medium).monospacedDigit()).foregroundStyle(tint).frame(width: 80, alignment: .leading)
             if list.isEmpty {
                 Text([mk?.text ?? "", hol].filter { !$0.isEmpty }.joined(separator: " · ")).font(.system(size: size * 0.9).italic()).lineLimit(1).foregroundStyle(tint)
                 Spacer(minLength: 0)
             } else {
                 VStack(spacing: 2) {
-                    ForEach(list) { e in if let q = d.byId[e.prod] { bar(d, e, q, size).frame(height: max(8, unit - 3)) } }
+                    ForEach(list) { e in if let q = d.byId[e.prod] { bar(d, e, q, size).frame(height: unit - 6) } }
                 }
             }
         }
