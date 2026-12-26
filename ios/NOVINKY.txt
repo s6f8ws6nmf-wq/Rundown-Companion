@@ -1,3 +1,7 @@
+Verzia 1.8.14 (build 269)
+• WhatsApp: po vymazaní textu sa správy dajú prevziať znova
+• iPhone: skrytá diagnostika čítania z WhatsAppu (iba počty a stavy)
+
 Verzia 1.8.13 (build 268)
 • Nový Koncept: blok textu s fotkami, WhatsApp v jednom textovom poli, priložené súbory, prezentácie a prepisy videí
 • Správy z vybraných konverzácií sa natiahnu samy a nezdvoja sa

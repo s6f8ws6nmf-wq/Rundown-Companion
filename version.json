@@ -1,6 +1,6 @@
 {
-  "version": "1.7.16",
-  "notes": "• Nový Koncept: blok textu s fotkami, WhatsApp v jednom textovom poli, priložené súbory, prezentácie a prepisy videí\n• Správy z vybraných konverzácií sa natiahnu samy a nezdvoja sa\n• Obsah starších konceptov sa prenesie do nového rozloženia\n• Aktualizujte Mac aj iPhone naraz",
+  "version": "1.7.17",
+  "notes": "• WhatsApp: po vymazaní textu sa správy dajú prevziať znova\n• iPhone: skrytá diagnostika čítania z WhatsAppu (iba počty a stavy)",
   "ios": {
     "version": "1.8.13",
     "build": 268,
