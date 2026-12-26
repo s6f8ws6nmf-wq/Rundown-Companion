@@ -2,6 +2,10 @@ name: iOS kontrola
 
 on:
   workflow_dispatch:
+    inputs:
+      test:
+        description: 'iba jedna skúška v simulátore, napr. testWA (prázdne = všetky)'
+        required: false
   push:
     branches-ignore: [main, ios-release]
     paths: ['ios/**', 'web/**', '.github/workflows/ioscheck.yml']
@@ -54,6 +58,8 @@ jobs:
           node ios/shots/seed.js "$RUNNER_TEMP/dav"
           nohup node ios/shots/dav.js "$RUNNER_TEMP/dav" > /tmp/dav.log 2>&1 &
       - name: Simulator
+        env:
+          ONLY: ${{ inputs.test }}
         timeout-minutes: 35      # potom sa vypíšu snímky, ktoré stihol urobiť
         run: |
           cd ios
@@ -61,7 +67,7 @@ jobs:
           echo "SHOTS simulátor $ID"; xcrun simctl list runtimes
           xcrun simctl boot "$ID" || true
           xcrun simctl bootstatus "$ID" -b | tail -n 2
-          for t in 1 2; do xcodebuild test -project Shots.xcodeproj -scheme Shots -destination "id=$ID" -derivedDataPath build CODE_SIGNING_ALLOWED=NO 2>&1 | grep -E "error:|SHOTS|TEST |failed|passed" | tail -n 60 || true; ls /tmp/shots/*.png >/dev/null 2>\&1 && break; done
+          for t in 1 2; do xcodebuild test -project Shots.xcodeproj -scheme Shots -destination "id=$ID" ${ONLY:+-only-testing:Shots/Shots/$ONLY} -derivedDataPath build CODE_SIGNING_ALLOWED=NO 2>&1 | grep --line-buffered -E "error:|SHOTS|TEST |failed|passed" || true; ls /tmp/shots/*.png >/dev/null 2>\&1 && break; done
       - name: Print
         if: always()
         run: |
