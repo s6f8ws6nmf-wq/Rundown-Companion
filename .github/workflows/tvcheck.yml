@@ -1,0 +1,51 @@
+name: Apple TV kontrola
+
+on:
+  workflow_dispatch:
+  push:
+    branches-ignore: [main, ios-release]
+    paths: ['tvos/**', '.github/workflows/tvcheck.yml']
+
+jobs:
+  tv:
+    runs-on: macos-26-intel
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate Xcode project
+        run: |
+          for i in 1 2 3 4; do curl -fsSL --retry 5 --retry-all-errors -o "$RUNNER_TEMP/xg.zip" https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip && unzip -qo "$RUNNER_TEMP/xg.zip" -d "$RUNNER_TEMP/xg" && break; sleep 15; done
+          cd tvos && "$RUNNER_TEMP/xg/xcodegen/bin/xcodegen" generate
+      - name: Build (unsigned, Apple TV)
+        run: |
+          cd tvos
+          xcodebuild -downloadPlatform tvOS 2>&1 | tail -n 3 || true
+          set -o pipefail
+          xcodebuild -project RundownTV.xcodeproj -scheme RundownTV -configuration Release \
+            -sdk appletvos -destination 'generic/platform=tvOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build 2>&1 | grep -E "error:|warning: .*tvOS|BUILD " | tail -n 60
+      - name: Simulator
+        timeout-minutes: 30
+        run: |
+          node ios/shots/seed.js "$RUNNER_TEMP/dav"; node tvos/shots/seed.js "$RUNNER_TEMP/dav"
+          nohup node ios/shots/dav.js "$RUNNER_TEMP/dav" > /tmp/dav.log 2>&1 &
+          cd tvos
+          ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print([x['udid'] for k in sorted(d) if 'tvOS' in k for x in d[k]][-1])")
+          xcodebuild -project RundownTV.xcodeproj -scheme RundownTV -sdk appletvsimulator -destination "id=$ID" -derivedDataPath sim CODE_SIGNING_ALLOWED=NO build 2>&1 | grep -E "error:|BUILD " | tail -n 20
+          xcrun simctl boot "$ID" || true
+          xcrun simctl bootstatus "$ID" -b | tail -n 2
+          xcrun simctl install "$ID" sim/Build/Products/Debug-appletvsimulator/RundownTV.app
+          mkdir -p /tmp/shots
+          xcrun simctl launch "$ID" sk.creativision.rundown.tv; sleep 25; xcrun simctl io "$ID" screenshot /tmp/shots/1-prihlasenie.png
+          n=2
+          for s in lib scen block pres dispo plan; do
+            xcrun simctl terminate "$ID" sk.creativision.rundown.tv || true
+            xcrun simctl launch "$ID" sk.creativision.rundown.tv -shotServer http://127.0.0.1:8899 -shot $s
+            sleep 30; xcrun simctl io "$ID" screenshot /tmp/shots/$n-$s.png; n=$((n+1))
+          done
+      - name: Print
+        if: always()
+        run: |
+          cd /tmp/shots
+          for f in *.png; do sips -Z 1600 -s format jpeg -s formatOptions 60 "$f" --out s.jpg > /dev/null; echo "@@SHOT tv-${f%.png}"; base64 -i s.jpg | fold -w 4000; echo "@@END"; done

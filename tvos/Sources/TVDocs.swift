@@ -1,0 +1,296 @@
+import SwiftUI
+import UIKit
+
+// Údaje z tv.js
+struct TVPic: Codable, Hashable { let thumb: String; let url: String; let cap: String }
+struct TVPart: Codable, Hashable { let label: String; let text: String }
+struct TVBlock: Codable, Hashable, Identifiable { let id, kind, name, title, time, location, tech, crew, cliff: String; let parts: [TVPart]; let photos: [TVPic] }
+struct TVDay: Codable, Hashable, Identifiable { let id, label, title, date: String; let blocks: [TVBlock] }
+struct TVPerson: Codable, Hashable, Identifiable { let id, name, role, age, desc, photo: String; let host: Bool }
+struct TVSlide: Codable, Hashable, Identifiable { let id, title, text: String; let photos: [TVPic]; let people: [TVPerson] }
+struct TVRow: Codable, Hashable, Identifiable { let id, time, text, sub, who: String }
+struct TVDispoDay: Codable, Hashable, Identifiable { let id, label, title, date: String; let rows: [TVRow] }
+struct TVDocData: Codable { let title, show, tagline: String; let days: [TVDay]; let people: [TVPerson]; let slides: [TVSlide]; let dispo: [TVDispoDay] }
+
+enum TVImages {
+    private static let cache = NSCache<NSString, UIImage>()
+    static func data(_ s: String) -> UIImage? {
+        guard s.hasPrefix("data:"), let c = s.firstIndex(of: ",") else { return nil }
+        let key = "\(s.hashValue)" as NSString
+        if let i = cache.object(forKey: key) { return i }
+        guard let d = Data(base64Encoded: String(s[s.index(after: c)...]), options: .ignoreUnknownCharacters), let i = UIImage(data: d) else { return nil }
+        cache.setObject(i, forKey: key)
+        return i
+    }
+}
+
+struct TVImage: View {
+    let src: String
+    var fill = true
+    var body: some View {
+        Color.gray.opacity(0.18).overlay {
+            if let i = TVImages.data(src) { Image(uiImage: i).resizable().aspectRatio(contentMode: fill ? .fill : .fit) }
+            else { Image(systemName: "photo").font(.largeTitle).foregroundStyle(.secondary) }
+        }
+        .clipped()
+    }
+}
+
+/// Blok, ktorý sa dá označiť ovládačom – tak sa na TV posúva dlhý text.
+struct TVFocusText<Content: View>: View {
+    @ViewBuilder var content: () -> Content
+    @FocusState private var on: Bool
+    var body: some View {
+        content()
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(20)
+            .background(on ? Color.primary.opacity(0.10) : Color.clear, in: RoundedRectangle(cornerRadius: 16))
+            .focusable().focused($on)
+    }
+}
+
+/// Dlhý text po častiach, aby sa dal posúvať.
+func tvChunks(_ s: String, _ max: Int = 420) -> [String] {
+    var out: [String] = [], cur = ""
+    for line in s.components(separatedBy: "\n") {
+        if !cur.isEmpty && cur.count + line.count > max { out.append(cur); cur = "" }
+        cur += (cur.isEmpty ? "" : "\n") + line
+    }
+    if !cur.isEmpty { out.append(cur) }
+    return out
+}
+
+struct TVDocScreen: View {
+    let dav: Dav
+    let doc: DocInfo
+    @State private var data: TVDocData?
+    @State private var err = ""
+
+    var body: some View {
+        Group {
+            if let d = data {
+                switch doc.kind {
+                case "pres": TVSlides(doc: d)
+                case "dispo": TVDispo(doc: d)
+                default: TVScenario(doc: d)
+                }
+            } else if !err.isEmpty { Text(err).foregroundStyle(.red) }
+            else { ProgressView("Načítavam…") }
+        }
+        .task { if data == nil { await load() } }
+    }
+
+    private func load() async {
+        do {
+            guard let f = doc.file else { throw DavError.parse }
+            let text = String(decoding: try await dav.get(f), as: UTF8.self)
+            guard let json = RDJS.shared.call("tvDoc", [text]) else { err = "Dokument sa nepodarilo spracovať. \(RDJS.shared.lastError)"; return }
+            data = try JSONDecoder().decode(TVDocData.self, from: Data(json.utf8))
+        } catch { err = error.localizedDescription }
+    }
+}
+
+struct TVScenario: View {
+    let doc: TVDocData
+    @State private var day = 0
+    @State private var cast = false
+    @State private var open: TVBlock?
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 40) {
+            ScrollView {
+                VStack(spacing: 14) {
+                    ForEach(Array(doc.days.enumerated()), id: \.element.id) { i, d in
+                        Button { day = i; cast = false } label: {
+                            VStack(alignment: .leading) {
+                                Text(d.label).font(.headline)
+                                if !d.title.isEmpty || !d.date.isEmpty { Text([d.title, d.date].filter { !$0.isEmpty }.joined(separator: " · ")).font(.caption).lineLimit(2) }
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .opacity(!cast && day == i ? 1 : 0.6)
+                        }
+                    }
+                    if !doc.people.isEmpty {
+                        Button { cast = true } label: { Label("Postavy", systemImage: "person.2").frame(maxWidth: .infinity, alignment: .leading).opacity(cast ? 1 : 0.6) }
+                    }
+                }.padding(16)
+            }
+            .frame(width: 420)
+            .focusSection()
+            ScrollView {
+                if cast { TVPeople(people: doc.people).padding(16) }
+                else if day < doc.days.count {
+                    LazyVStack(spacing: 20) {
+                        ForEach(doc.days[day].blocks) { b in
+                            Button { open = b } label: { TVBlockRow(b: b) }.buttonStyle(.card)
+                        }
+                        if doc.days[day].blocks.isEmpty { Text("Tento deň zatiaľ nemá žiadne scény.").foregroundStyle(.secondary) }
+                    }.padding(30)
+                }
+            }
+            .focusSection()
+        }
+        .navigationTitle(doc.title)
+        .fullScreenCover(item: $open) { TVBlockDetail(b: $0) }
+        #if targetEnvironment(simulator)
+        .task { if UserDefaults.standard.string(forKey: "shot") == "block" { open = doc.days.first?.blocks.first } }
+        #endif
+    }
+}
+
+struct TVBlockRow: View {
+    let b: TVBlock
+    var body: some View {
+        HStack(alignment: .top, spacing: 24) {
+            Text(b.time).font(.title3.monospacedDigit().bold()).frame(width: 130, alignment: .leading)
+            VStack(alignment: .leading, spacing: 6) {
+                Text(b.title).font(.headline)
+                let info = [b.kind == "scene" ? "" : b.name, b.crew.isEmpty ? "" : "štáb " + b.crew, b.location, b.tech].filter { !$0.isEmpty }.joined(separator: " · ")
+                if !info.isEmpty { Text(info).font(.caption).foregroundStyle(.secondary) }
+                if let p = b.parts.first { Text(p.text).font(.caption).lineLimit(2) }
+                if !b.cliff.isEmpty { Label(b.cliff, systemImage: "exclamationmark.triangle.fill").font(.caption).foregroundStyle(.orange).lineLimit(1) }
+            }
+            Spacer(minLength: 0)
+            if let m = b.photos.first { TVImage(src: m.thumb).frame(width: 190, height: 120).clipShape(RoundedRectangle(cornerRadius: 10)) }
+        }
+        .padding(26)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+struct TVBlockDetail: View {
+    let b: TVBlock
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                TVFocusText {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text([b.time, b.title].filter { !$0.isEmpty }.joined(separator: "  ")).font(.title2.bold())
+                        let info = [b.location, b.crew.isEmpty ? "" : "štáb " + b.crew, b.tech].filter { !$0.isEmpty }.joined(separator: " · ")
+                        if !info.isEmpty { Text(info).foregroundStyle(.secondary) }
+                        if !b.cliff.isEmpty { Text("CLIFFHANGER: " + b.cliff).foregroundStyle(.orange) }
+                    }
+                }
+                ForEach(Array(b.parts.enumerated()), id: \.offset) { _, p in
+                    ForEach(Array(tvChunks(p.text).enumerated()), id: \.offset) { i, t in
+                        TVFocusText {
+                            VStack(alignment: .leading, spacing: 6) {
+                                if i == 0 && !p.label.isEmpty { Text(p.label).font(.caption.bold()).foregroundStyle(.secondary) }
+                                Text(t)
+                            }
+                        }
+                    }
+                }
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 520), spacing: 30)], spacing: 30) {
+                    ForEach(Array(b.photos.enumerated()), id: \.offset) { _, m in
+                        TVFocusText { TVImage(src: m.thumb, fill: false).frame(height: 340) }
+                    }
+                }
+            }
+            .padding(80)
+        }
+        .background(.regularMaterial)
+    }
+}
+
+struct TVPeople: View {
+    let people: [TVPerson]
+    var body: some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 330), spacing: 30, alignment: .top)], spacing: 30) {
+            ForEach(people) { q in
+                TVFocusText {
+                    VStack(alignment: .leading, spacing: 8) {
+                        TVImage(src: q.photo).frame(height: 260).clipShape(RoundedRectangle(cornerRadius: 12))
+                        Text(q.name + (q.age.isEmpty ? "" : ", " + q.age)).font(.headline)
+                        if !q.role.isEmpty { Text(q.role).font(.caption) }
+                        if !q.desc.isEmpty { Text(q.desc).font(.caption2).foregroundStyle(.secondary).lineLimit(5) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Prezentácia na celú obrazovku – listuje sa doľava a doprava na ovládači.
+struct TVSlides: View {
+    let doc: TVDocData
+    @State private var i = 0
+    @FocusState private var on: Bool
+
+    var body: some View {
+        ZStack {
+            Color.black.ignoresSafeArea()
+            if doc.slides.isEmpty { Text("Prezentácia je prázdna.") }
+            else { slide(doc.slides[min(i, doc.slides.count - 1)]) }
+        }
+        .foregroundStyle(.white)
+        .toolbar(.hidden, for: .tabBar)
+        .focusable().focused($on)
+        .onAppear { on = true }
+        .onMoveCommand { d in
+            if d == .right { i = min(i + 1, max(doc.slides.count - 1, 0)) }
+            if d == .left { i = max(i - 1, 0) }
+        }
+    }
+
+    private func slide(_ s: TVSlide) -> some View {
+        VStack(alignment: .leading, spacing: 30) {
+            Text(s.title.isEmpty ? doc.title : s.title).font(.system(size: 64, weight: .heavy))
+            if !s.people.isEmpty {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 30), count: 4), spacing: 24) {
+                    ForEach(s.people.prefix(8)) { q in
+                        VStack(spacing: 6) {
+                            TVImage(src: q.photo).frame(height: 250).clipShape(RoundedRectangle(cornerRadius: 14))
+                            Text(q.name).font(.headline)
+                            Text(q.role).font(.caption).lineLimit(1)
+                        }
+                    }
+                }
+            }
+            HStack(alignment: .top, spacing: 40) {
+                if !s.text.isEmpty { Text(s.text).font(.system(size: 34)).minimumScaleFactor(0.45).frame(maxWidth: .infinity, alignment: .topLeading) }
+                if !s.photos.isEmpty {
+                    let shown = Array(s.photos.prefix(4))
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 20), count: shown.count > 1 ? 2 : 1), spacing: 20) {
+                        ForEach(Array(shown.enumerated()), id: \.offset) { _, m in
+                            TVImage(src: m.thumb).frame(height: shown.count > 2 ? 320 : 560).clipShape(RoundedRectangle(cornerRadius: 14))
+                        }
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+            }
+            Spacer(minLength: 0)
+            Text("\(min(i, doc.slides.count - 1) + 1) / \(doc.slides.count)").font(.caption).opacity(0.6).frame(maxWidth: .infinity, alignment: .trailing)
+        }
+        .padding(60)
+    }
+}
+
+struct TVDispo: View {
+    let doc: TVDocData
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 8) {
+                if doc.dispo.isEmpty { Text("Dispozície sú prázdne.").foregroundStyle(.secondary) }
+                ForEach(doc.dispo) { d in
+                    Text([d.label, d.title, d.date].filter { !$0.isEmpty }.joined(separator: " · ")).font(.title3.bold()).padding(.top, 30)
+                    ForEach(d.rows) { r in
+                        TVFocusText {
+                            HStack(alignment: .top, spacing: 30) {
+                                Text(r.time).font(.headline.monospacedDigit()).frame(width: 120, alignment: .leading)
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(r.text)
+                                    if !r.sub.isEmpty { Text(r.sub).font(.caption).foregroundStyle(.secondary) }
+                                }
+                                Spacer(minLength: 0)
+                                if !r.who.isEmpty { Text(r.who).font(.caption).frame(width: 420, alignment: .trailing) }
+                            }
+                        }
+                    }
+                }
+            }
+            .padding(60)
+        }
+        .navigationTitle(doc.title)
+    }
+}

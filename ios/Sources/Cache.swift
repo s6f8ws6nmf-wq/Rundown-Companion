@@ -5,7 +5,12 @@ import CryptoKit
 /// Na pozadí sa appka cloudu opýta (ETag), či sa niečo zmenilo, a stiahne iba zmeny.
 final class DiskCache {
     static var base: URL {
-        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("rd-cache", isDirectory: true)
+        #if os(tvOS)                     // Apple TV dovolí zapisovať iba do Caches
+        let where_: FileManager.SearchPathDirectory = .cachesDirectory
+        #else
+        let where_: FileManager.SearchPathDirectory = .applicationSupportDirectory
+        #endif
+        return FileManager.default.urls(for: where_, in: .userDomainMask)[0].appendingPathComponent("rd-cache", isDirectory: true)
     }
     private let dir: URL
 

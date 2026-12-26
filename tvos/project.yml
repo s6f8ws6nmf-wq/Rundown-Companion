@@ -1,0 +1,44 @@
+# Apple TV: iba zobrazovanie. Spoločný kód s iPhonom sa berie z ios/Sources a web/.
+name: RundownTV
+options:
+  bundleIdPrefix: sk.creativision
+  deploymentTarget:
+    tvOS: "17.0"
+targets:
+  RundownTV:
+    type: application
+    platform: tvOS
+    sources:
+      - Sources
+      - Resources
+      - path: ../ios/Sources/Dav.swift
+      - path: ../ios/Sources/Cache.swift
+      - path: ../ios/Sources/Keychain.swift
+      - path: ../ios/Sources/Store.swift
+      - path: ../ios/Sources/Library.swift
+      - path: ../ios/Sources/DocIO.swift
+      - path: ../ios/Sources/PlanData.swift
+      - path: ../ios/Sources/RDJS.swift
+      - path: ../web
+        includes: ["model.js", "disp.js"]
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: sk.creativision.rundown.tv
+        PRODUCT_NAME: RundownTV
+        MARKETING_VERSION: "1.0.0"
+        CURRENT_PROJECT_VERSION: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: "App Icon & Top Shelf Image"
+        SWIFT_VERSION: "5.0"
+        CODE_SIGNING_ALLOWED: "NO"
+        CODE_SIGNING_REQUIRED: "NO"
+        CODE_SIGN_IDENTITY: ""
+    info:
+      path: Sources/Info.plist
+      properties:
+        CFBundleDisplayName: Rundown
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        UILaunchScreen: {}
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: true
