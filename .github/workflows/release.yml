@@ -3,7 +3,7 @@ name: Build – Mac (DMG) + Windows (Setup) + iPhone/iPad (.ipa)
 on:
   push:
     branches: [main]
-    paths: ['web/**', 'ios/**', 'main.js', 'preload.js', 'share.js', 'sync.js', 'package.json', 'build/**', 'scripts/**', '.github/workflows/release.yml']
+    paths: ['web/**', 'ios/**', 'tvos/**', 'main.js', 'preload.js', 'share.js', 'sync.js', 'package.json', 'build/**', 'scripts/**', '.github/workflows/release.yml']
   workflow_dispatch:
 
 permissions:
@@ -30,6 +30,7 @@ jobs:
           gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "Rundown Companion $VER (${GITHUB_SHA::7})" --notes "$NOTES"
           # iPhone sa zostavuje dlhšie (macOS stroj) – dovtedy je vo vydaní posledná hotová .ipa, job ios ju potom vymení
           gh release download --pattern Rundown-Companion.ipa --dir "$RUNNER_TEMP" && gh release upload "$TAG" "$RUNNER_TEMP/Rundown-Companion.ipa" --clobber || echo "::warning::staršia .ipa sa neskopírovala"
+          gh release download --pattern Rundown-Companion-tvOS.ipa --dir "$RUNNER_TEMP" && gh release upload "$TAG" "$RUNNER_TEMP/Rundown-Companion-tvOS.ipa" --clobber || echo "::warning::staršia tvOS .ipa sa neskopírovala"
   # Mac sa zostavuje na Linuxe (podpis rcodesign, DMG xorriso) – macOS stroje GitHub 23. 12. 2026 neprideľoval
   mac:
     needs: [draft]
@@ -161,6 +162,40 @@ jobs:
           VER=$(node -p "require('./package.json').version")
           TAG="v$VER-${GITHUB_SHA::7}"
           gh release upload "$TAG" Rundown-Companion.ipa --clobber
+
+  # Apple TV (iba prehliadanie) – nepodpísaná .ipa v tom istom vydaní ako iPhone
+  tvos:
+    needs: [draft]
+    runs-on: macos-26-intel
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate Xcode project
+        run: |
+          for i in 1 2 3 4; do curl -fsSL --retry 5 --retry-all-errors -o "$RUNNER_TEMP/xg.zip" https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip && unzip -qo "$RUNNER_TEMP/xg.zip" -d "$RUNNER_TEMP/xg" && break; sleep 15; done
+          cd tvos && "$RUNNER_TEMP/xg/xcodegen/bin/xcodegen" generate
+      - name: Build (unsigned, Apple TV)
+        run: |
+          cd tvos
+          xcodebuild -downloadPlatform tvOS 2>&1 | tail -n 3 || true
+          set -o pipefail
+          xcodebuild -project RundownTV.xcodeproj -scheme RundownTV -configuration Release \
+            -sdk appletvos -destination 'generic/platform=tvOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build | tail -n 80
+      - name: Package .ipa
+        run: |
+          cd tvos
+          rm -rf Payload && mkdir Payload
+          cp -R build/Build/Products/Release-appletvos/RundownTV.app Payload/
+          zip -qry ../Rundown-Companion-tvOS.ipa Payload
+          ls -la ../Rundown-Companion-tvOS.ipa
+      - name: Nahrať do vydania
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VER=$(node -p "require('./package.json').version")
+          gh release upload "v$VER-${GITHUB_SHA::7}" Rundown-Companion-tvOS.ipa --clobber
 
   release:
     needs: [mac, windows]      # na iPhone sa nečaká
