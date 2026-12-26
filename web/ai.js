@@ -355,12 +355,15 @@ Dostaneš časť dokumentu (scenár, podklady alebo poznámky). Prepíš ju do f
   }
   // správy, ktoré v poli WhatsApp ešte nie sú (podľa odtlačku – text sa dá voľne upravovať); msgs: {key, date}
   const msgId = (m) => root.RDWA.stableKey(m.date || 0, m.key).slice(14);
-  function waFresh(sec, msgs) { const seen = new Set(sec.seen || []); return msgs.map((m, i) => i).filter((i) => !seen.has(msgId(msgs[i]))); }
+  // prázdne pole (používateľ text vymazal) = správy sa dajú prevziať znova
+  const waEmpty = (sec) => !(sec.items || []).length && !(sec.photos || []).length;
+  function waFresh(sec, msgs) { const seen = new Set(waEmpty(sec) ? [] : sec.seen || []); return msgs.map((m, i) => i).filter((i) => !seen.has(msgId(msgs[i]))); }
   // msgs: {key, date, who, text, photos[]} → pripojí iba nové na koniec; name = názov konverzácie (nadpis, keď ich je viac)
   function waAppend(sec, msgs, name) {
     const fresh = waFresh(sec, msgs).map((i) => msgs[i]).sort((a, b) => (a.date || 0) - (b.date || 0));
     const lines = [];
     let photos = 0;
+    if (waEmpty(sec)) sec.seen = [];
     for (const m of fresh) {
       (sec.seen = sec.seen || []).push(msgId(m));
       for (const p of m.photos || []) { sec.photos.push(p); photos++; }

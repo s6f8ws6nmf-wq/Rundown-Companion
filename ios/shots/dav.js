@@ -3,6 +3,7 @@ const http=require('http'),fs=require('fs'),path=require('path'),crypto=require(
 const ROOT=process.argv[2],PFX='/remote.php/dav/files/test';
 const et=(f)=>{try{return crypto.createHash('md5').update(fs.readFileSync(f)).digest('hex');}catch(_){return '';}};
 http.createServer((q,r)=>{
+ if(q.url==='/wa'){r.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});return r.end(fs.readFileSync(path.join(__dirname,'wa.html')));}   // napodobenina WhatsApp Web
  if(q.headers.authorization!=='Basic '+Buffer.from('test:pw').toString('base64')){r.writeHead(401);return r.end();}
  const u=decodeURIComponent(new URL(q.url,'http://x').pathname);
  if(!u.startsWith(PFX)){r.writeHead(404);return r.end();}

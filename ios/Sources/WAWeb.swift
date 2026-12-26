@@ -161,6 +161,7 @@ private struct WAChatsScreen: View {
 /// Riadky v koncepte: skupina, načítanie nových správ, automatika po otvorení.
 struct WAWebRows<Extra: View>: View {
     let doc: String
+    var empty = false          // pole WhatsApp v koncepte je prázdne → prevezme sa celé obdobie znova
     let done: ([WAChat]) -> Void
     @ViewBuilder var extra: () -> Extra          // ďalšie voľby do ponuky
     @AppStorage("waweb.auto") private var auto = true
@@ -173,10 +174,10 @@ struct WAWebRows<Extra: View>: View {
         Group {
             // po výbere konverzácií sa správy natiahnu samy
             WAChatPicker(names: $groups, closed: {
-                if !groups.isEmpty && groups != picked { picked = groups; again = false; result = nil; DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { open = true } }
+                if !groups.isEmpty && groups != picked { picked = groups; again = empty; result = nil; DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { open = true } }
             }).onChange(of: groups) { WAWeb.bind(doc, $0) }
             HStack {
-                Button { again = false; result = nil; open = true } label: { Label(groups.isEmpty ? "Otvoriť WhatsApp Web" : "Načítať nové správy", systemImage: "arrow.clockwise") }
+                Button { again = empty; result = nil; open = true } label: { Label(groups.isEmpty ? "Otvoriť WhatsApp Web" : "Načítať nové správy", systemImage: "arrow.clockwise") }
                     .fullScreenCover(isPresented: $open, onDismiss: { if let r = result { result = nil; done(r) } }) { WAWebScreen(doc: doc, groups: WAWeb.groups(doc), again: again) { result = $0; open = false } }
                 Spacer(minLength: 8)
                 Menu {
@@ -196,7 +197,7 @@ struct WAWebRows<Extra: View>: View {
             let read = groups.compactMap { WAWeb.last(doc, $0) }
             if auto, !open, let l = read.max(), Date().timeIntervalSince(l) > 600 {
                 for g in groups { WAWeb.remember(doc, g, []) }
-                again = false; open = true
+                again = empty; open = true
             }
         }
     }
@@ -348,6 +349,9 @@ private final class WAWebModel: NSObject, ObservableObject, WKNavigationDelegate
         view.customUserAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15"
         super.init()
         view.navigationDelegate = self
+        #if targetEnvironment(simulator)          // skúška v simulátore: napodobená stránka namiesto WhatsApp Web
+        if let s = UserDefaults.standard.string(forKey: "shotWA"), let u = URL(string: s), let html = try? String(contentsOf: u, encoding: .utf8) { view.loadHTMLString(html, baseURL: nil); return }
+        #endif
         if let u = URL(string: "https://web.whatsapp.com") { view.load(URLRequest(url: u)) }
     }
 

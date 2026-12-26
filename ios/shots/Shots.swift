@@ -85,4 +85,20 @@ final class Shots: XCTestCase {
         app.terminate(); app.launchArguments = ["-planMonth", "grid"]; app.launch()
         tap(app.tabBars.buttons["Kalendár"], 20); sleep(3); shot("9b-mesiac-kompaktny"); app.swipeLeft(); sleep(1); shot("9c-kompaktny-dalsi")
     }
+
+    /// Preberanie správ z (napodobeného) WhatsApp Web až do textu konceptu.
+    func testWA() {
+        app.launchArguments = ["-shotWA", "http://127.0.0.1:8899/wa", "-waweb.help", "YES", "-waweb.groups.s5", "(\"Štáb epizóda\", \"Penzión – majiteľ\")"]
+        app.launch()
+        tap(app.tabBars.buttons["Koncept"], 30); sleep(2)
+        guard tap(app.staticTexts["Penzión Koncept"].firstMatch, 30) else { return }
+        sleep(5)
+        tap(app.buttons["Načítať nové správy"].firstMatch); sleep(15); shot("w1-whatsapp-okno")
+        let done = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "pridané správy")).firstMatch
+        _ = done.waitForExistence(timeout: 90)
+        print("SHOTS WA stav: \(done.exists ? done.label : "bez stavu")")
+        let texts = app.textViews.allElementsBoundByIndex + app.textFields.allElementsBoundByIndex
+        print("SHOTS WA text: \(texts.compactMap { ($0.value as? String)?.replacingOccurrences(of: "\n", with: " / ") })")
+        shot("w2-whatsapp-hore"); app.swipeUp(); sleep(1); shot("w3-whatsapp-text")
+    }
 }

@@ -347,7 +347,7 @@ struct ConceptView: View {
                 photoRow(wa: false)
             }
             Section(header: Text("WhatsApp")) {
-                WAWebRows(doc: doc.docId, done: { list in Task { await addAll(list) } }) {
+                WAWebRows(doc: doc.docId, empty: waText.isEmpty && waPhotos.isEmpty, done: { list in Task { await addAll(list) } }) {
                     Button {
                         guard let s = UIPasteboard.general.string, !s.isEmpty else { status = "Schránka je prázdna."; return }
                         sheet = WhatsApp.pasted(s)
