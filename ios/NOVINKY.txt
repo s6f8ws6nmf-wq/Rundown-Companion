@@ -1,3 +1,7 @@
+Verzia 1.8.18 (build 273)
+• WhatsApp: otvorený chat sa už počas čítania nestratí a nezačne sa odznova; spozná aj chat, ktorý sa v hlavičke volá inak než v zozname
+• Prepisy videí: v Nastaveniach sa dá zadať vlastný Vimeo token, keď Vimeo vstavaný odmietne
+
 Verzia 1.8.17 (build 272)
 • Apple TV: prihlásenie naskenovaním QR kódu z televízora (kód otvorte v Rundown Companion a potvrďte)
 

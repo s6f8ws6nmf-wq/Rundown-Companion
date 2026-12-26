@@ -15,6 +15,13 @@ enum Transcripts {
         return String(s[r].dropFirst(name.count + 4).dropLast())
     }
 
+    /// Vlastný Vimeo token (iba v Kľúčenke); keď nie je zadaný, použije sa vstavaný.
+    static var ownVimeo: String { Keychain.load(account: "vimeo") ?? "" }
+    static func setVimeo(_ t: String) {
+        let v = t.trimmingCharacters(in: .whitespacesAndNewlines)
+        if v.isEmpty { Keychain.delete(account: "vimeo") } else { Keychain.save(v, account: "vimeo") }
+    }
+
     /// Načíta chýbajúce prepisy; vráti hlásenia o videách, ktoré sa nepodarili.
     static func fill(_ videos: [[String: String]], status: (String) -> Void) async -> [String] {
         var errors: [String] = []
@@ -44,7 +51,10 @@ enum Transcripts {
     }
 
     private static func vimeo(_ path: String) async throws -> [String: Any] {
-        let d = try await get("https://api.vimeo.com" + path, ["Authorization": "bearer " + key("VIMEO_TOKEN"), "Accept": "application/vnd.vimeo.*+json;version=3.4"])
+        let token = ownVimeo.isEmpty ? key("VIMEO_TOKEN") : ownVimeo
+        let d: Data
+        do { d = try await get("https://api.vimeo.com" + path, ["Authorization": "bearer " + token, "Accept": "application/vnd.vimeo.*+json;version=3.4"]) }
+        catch let e where e.localizedDescription.contains("HTTP 401") { throw rdError("Vimeo odmietlo token (HTTP 401). Zadajte platný v Nastaveniach › Prepisy videí.") }
         return (try JSONSerialization.jsonObject(with: d)) as? [String: Any] ?? [:]
     }
 

@@ -178,17 +178,22 @@
     return JSON.stringify({ names: names, end: still >= 3 });
   }
   // otvorí chat podľa názvu; keď ho v zozname vľavo nevidno, posúva zoznam, kým ho nenájde (volá sa opakovane); true = je otvorený
-  var clicked = 0, clickedHead = '';
+  var clicked = 0, clickedHead = '', clickedName = '', opened = null;
   function open(name) {
     var want = key(name), head = headName(), since = Date.now() - clicked;
     if (head && (!want || key(head) === want)) return true;
     if (!want) return false;
+    // raz otvorený chat sa už „nestratí“: hlavička môže mať iný zápis názvu a riadok v zozname sa nemusí kresliť
+    if (opened && opened.want === want && head && head === opened.head) return true;
+    var done = function () { opened = { want: want, head: head }; return true; };
+    // hlavička sa zmenila krátko po našom kliknutí na riadok = je to on, aj keď sa názov píše inak
+    if (clicked && clickedName === want && since > 1500 && since < 12000 && head && head !== clickedHead) return done();
     var hit = paneRows().filter(function (x) { return key(x.name) === want; })[0];
     if (hit) {
       // hlavička chatu môže mať iný zápis názvu ako zoznam – stačí, že je riadok vybraný a chat sa po kliknutí zmenil
       var sel = hit.row.querySelector('[aria-selected="true"]') || hit.row.closest('[aria-selected="true"]');
-      if (sel && clicked && since > 2500 && head && head !== clickedHead) return true;
-      if (since > 2500) { clicked = Date.now(); clickedHead = head; click(hit.el); }
+      if (sel && clickedName === want && since > 2500 && head && head !== clickedHead) return done();
+      if (since > 2500) { clicked = Date.now(); clickedHead = head; clickedName = want; click(hit.el); }
       return false;
     }
     var b = paneBox();

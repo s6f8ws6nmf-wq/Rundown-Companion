@@ -214,6 +214,7 @@ private struct WAWebScreen: View {
     @State private var index = 0
     @State private var chats: [WAChat] = []
     @State private var ready = false             // vybraná konverzácia je otvorená
+    @State private var lost = 0
     private var group: String { index < groups.count ? groups[index] : "" }
     @State private var state = ""
     @State private var stuck = 0                 // koľkokrát sa už nedalo posunúť vyššie
@@ -242,7 +243,7 @@ private struct WAWebScreen: View {
                         } label: { Image(systemName: "ellipsis.circle") }
                     }
                     ToolbarItem(placement: .bottomBar) {
-                        Button { if !group.isEmpty && !ready { next() } else { finish() } } label: {
+                        Button { if !group.isEmpty && !ready { next() } else { finish("ťuknutím") } } label: {
                             Text((groups.count > 1 ? "\(index + 1)/\(groups.count) · " : "") + (group.isEmpty ? (web.count == 0 ? "Otvorte chat" : "Prevziať správy (\(web.count))") : !ready ? "Hľadám „\(group)“… (preskočiť)" : state.isEmpty ? "Prevziať správy (\(web.count))" : state)).bold().lineLimit(1).minimumScaleFactor(0.7)
                         }.disabled(group.isEmpty && web.count == 0)
                     }
@@ -276,7 +277,9 @@ private extension WAWebScreen {
         }
         web.open(group) { opened in
             if finished { return }
-            guard opened else { web.count = 0; bottomed = false; ready = false; return }
+            // krátky výpadok už otvoreného chatu nesmie začať čítanie odznova (skočilo by sa na koniec chatu)
+            guard opened else { if ready { lost += 1; if lost < 20 { return } }; web.count = 0; bottomed = false; ready = false; lost = 0; return }
+            lost = 0
             ready = true
             web.refresh()
             guard web.count > 0 else { return }
@@ -292,7 +295,8 @@ private extension WAWebScreen {
                     let seen = again ? [] : WAWeb.seen(doc, group)
                     let old = list.first.flatMap { WAWebModel.parse($0["pre"] ?? "").date }.map { $0 < start(list) } ?? false
                     let waiting = WAWeb.missed(doc, group).subtracting(list.compactMap { $0["id"] })          // chýbajúce fotky sú ešte vyššie
-                    if (list.contains(where: { seen.contains($0["id"] ?? "") }) && waiting.isEmpty) || old || stuck >= 25 || web.count > 3000 { if !manual { finish() } }
+                    let known = list.contains(where: { seen.contains($0["id"] ?? "") }) && waiting.isEmpty
+                    if known || old || stuck >= 25 || web.count > 3000 { if !manual { finish(known ? "známa správa" : old ? "celé obdobie" : stuck >= 25 ? "vyššie sa nedá" : "limit správ") } }
                     else if !manual { web.scrollUp { moved in if moved { stuck = 0 } else { stuck += 1 } } }
                 }
             }
@@ -306,10 +310,10 @@ private extension WAWebScreen {
         return newest.addingTimeInterval(-length)
     }
 
-    func finish() {
+    func finish(_ why: String) {
         if finished { return }
         finished = true
-        web.diag("koniec čítania, posunutia bez pohybu=\(stuck):")
+        web.diag("koniec čítania (\(why)), posunutia bez pohybu=\(stuck):")
         web.list { list in Task { await collect(list) } }
     }
 
@@ -355,7 +359,7 @@ private extension WAWebScreen {
     func next() {
         Diag.log("konverzácia \(index + 1) hotová alebo preskočená (otvorená=\(ready))")
         if index + 1 >= groups.count { finished = true; done(chats); return }
-        stuck = 0; waited = 0; bottomed = false; since = nil; ready = false; state = ""; web.count = 0
+        stuck = 0; waited = 0; lost = 0; bottomed = false; since = nil; ready = false; state = ""; web.count = 0
         manual = false; web.forgetTouch()
         index += 1; finished = false
     }

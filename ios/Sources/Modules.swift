@@ -129,6 +129,8 @@ struct SettingsView: View {
     @AppStorage("planView") private var planView = 0
     @AppStorage("planMonth") private var planMonth = "cards"
     @AppStorage("theme") private var theme = "auto"
+    @State private var vimeo = ""
+    @State private var hasVimeo = !Transcripts.ownVimeo.isEmpty
     @State private var taps = 0          // diagnostika sa ukáže po 5 ťuknutiach na verziu
     var body: some View {
         NavigationStack {
@@ -158,6 +160,14 @@ struct SettingsView: View {
                 Section(header: Text("Pamäť telefónu"), footer: Text("Knižnice, dokumenty a PDF, ktoré ste otvorili, ostávajú v telefóne – ukážu sa hneď a fungujú aj bez internetu. Zmeny sa sťahujú na pozadí.")) {
                     HStack { Text("Stiahnuté"); Spacer(minLength: 0); Text(ByteCountFormatter.string(fromByteCount: Int64(size), countStyle: .file)).foregroundColor(.secondary) }
                     Button("Vymazať stiahnuté súbory", role: .destructive) { DiskCache.clearAll(); size = DiskCache.size() }
+                }
+                Section(header: Text("Prepisy videí"), footer: Text("Vimeo token (developer.vimeo.com, stačí právo Private). Uloží sa iba do Kľúčenky tohto iPhonu. Bez neho sa použije vstavaný.")) {
+                    if hasVimeo {
+                        Button("Zmazať môj Vimeo token", role: .destructive) { Transcripts.setVimeo(""); hasVimeo = false }
+                    } else {
+                        SecureField("Vimeo token", text: $vimeo).textInputAutocapitalization(.never).autocorrectionDisabled()
+                        Button("Uložiť token") { Transcripts.setVimeo(vimeo); vimeo = ""; hasVimeo = !Transcripts.ownVimeo.isEmpty }.disabled(vimeo.trimmingCharacters(in: .whitespaces).isEmpty)
+                    }
                 }
                 Section("Cloud") {
                     Text(store.dav?.server ?? "").font(.footnote).foregroundColor(.secondary)
