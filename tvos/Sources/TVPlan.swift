@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Harmonogram výroby po mesiacoch (iba na pozeranie).
+/// Harmonogram výroby: tri mesiace na obrazovke (iba na pozeranie).
 struct TVPlan: View {
     @EnvironmentObject var lib: LibStore
     @State private var data: PlanData?
@@ -12,62 +12,120 @@ struct TVPlan: View {
     private var plans: [DocInfo] { lib.docs("plan").filter { $0.file != nil } }
     private var key: String { plans.map { $0.id + ($0.file?.etag ?? "") }.joined() + chosen + (lib.lib?.path ?? "") + "\(overStamp)" }
 
+    @State private var logos: [String: UIImage] = [:]        // logá knižníc (logo.png / logo.jpg)
+
+    private let blue = Color(red: 0.28, green: 0.50, blue: 0.91)
+    private let red = Color(red: 1, green: 0.42, blue: 0.40)
+
+    /// Tri mesiace vedľa seba – riadky po dňoch ako v iPhone.
     var body: some View {
-        let y = month / 12, m = month % 12 + 1
-        let first = Cal.num(y, m, 1), start = first - Cal.wd(first), rows = (Cal.wd(first) + Cal.daysIn(y, m) + 6) / 7
-        VStack(spacing: 16) {
-            HStack(spacing: 30) {
+        VStack(spacing: 14) {
+            HStack(spacing: 24) {
                 Button { month -= 1 } label: { Image(systemName: "chevron.left") }
-                Text("\(monthNames[m - 1]) \(String(y))").font(.title2.bold()).frame(width: 520)
-                Button { month += 1 } label: { Image(systemName: "chevron.right") }
                 Button("Dnes") { month = TVPlan.now }
+                Button { month += 1 } label: { Image(systemName: "chevron.right") }
                 if plans.count > 1 { ForEach(plans) { p in Button(p.title) { chosen = p.id } } }
+                Spacer(minLength: 0)
+                if let d = data, day != nil { Text(detail(d)).font(.caption2).lineLimit(2).multilineTextAlignment(.trailing) }
             }
+            .frame(height: 70)
+            .focusSection()
             if let d = data {
-                HStack(spacing: 8) { ForEach(wdNames, id: \.self) { Text($0).font(.caption.bold()).frame(maxWidth: .infinity) } }
-                VStack(spacing: 8) {
-                    ForEach(0..<rows, id: \.self) { r in
-                        HStack(spacing: 8) { ForEach(0..<7, id: \.self) { c in cell(d, start + r * 7 + c, m) } }
+                GeometryReader { g in
+                    let months = [month, month + 1, month + 2]
+                    let units = months.map { units(d, $0) }.max() ?? 31
+                    let unit = min(34, (g.size.height - 50) / CGFloat(units))        // všetky dni sa musia zmestiť na obrazovku
+                    HStack(alignment: .top, spacing: 18) {
+                        ForEach(months, id: \.self) { column(d, $0, unit).focusSection() }
                     }
                 }
-                .focusSection()
-                Text(detail(d)).font(.caption).lineLimit(2).padding(.horizontal, 30).frame(maxWidth: .infinity, minHeight: 70).tvGlass(22)
             } else {
                 Spacer()
                 Text(lib.loading ? "Načítavam…" : "V tejto knižnici nie je kalendár.").foregroundStyle(.secondary)
                 Spacer()
             }
         }
-        .padding(.horizontal, 50)
+        .padding(.horizontal, 30)
         .task(id: key) { await load() }
     }
 
-    private func cell(_ d: PlanData, _ n: Int, _ m: Int) -> some View {
-        let c = Cal.ymd(n), iso = Cal.iso(n), list = d.byDate[iso] ?? []
-        return VStack(alignment: .leading, spacing: 3) {
-            Text("\(c.d)").font(.caption.bold()).foregroundStyle(n == Cal.today ? Color.accentColor : .primary)
-            ForEach(list.prefix(3)) { e in
-                let p = d.byId[e.prod]
-                Text([p?.code.isEmpty == false ? p!.code : p?.name ?? "", e.lbl].filter { !$0.isEmpty }.joined(separator: " "))
-                    .font(.system(size: 18, weight: .semibold)).lineLimit(1)
-                    .padding(.horizontal, 6).frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Color(hex: p?.color ?? "#999999"), in: RoundedRectangle(cornerRadius: 5))
-                    .foregroundStyle(Color.textOn(p?.color ?? "#999999"))
-                    // prekrytý kalendár = priesvitne, prerušovaný okraj
-                    .overlay(RoundedRectangle(cornerRadius: 5).stroke(Color.white.opacity(p?.over.isEmpty == false ? 0.9 : 0), style: StrokeStyle(lineWidth: 2, dash: [6, 4])))
-                    .opacity(p?.over.isEmpty == false ? 0.6 : 1)
-            }
-            if list.count > 3 { Text("+\(list.count - 3)").font(.system(size: 18)) }
-            Spacer(minLength: 0)
+    private func days(_ i: Int) -> Range<Int> {
+        let a = Cal.num(i / 12, i % 12 + 1, 1)
+        return a..<(a + Cal.daysIn(i / 12, i % 12 + 1))
+    }
+
+    /// Výška mesiaca v riadkoch (deň s viacerými výrobami je vyšší).
+    private func units(_ d: PlanData, _ i: Int) -> Int { days(i).reduce(0) { $0 + max(1, d.byDate[Cal.iso($1)]?.count ?? 0) } }
+
+    private func column(_ d: PlanData, _ i: Int, _ unit: CGFloat) -> some View {
+        VStack(spacing: 0) {
+            Text("\(monthNames[i % 12]) \(String(i / 12))").font(.system(size: 28, weight: .bold)).frame(maxWidth: .infinity).frame(height: 50).background(blue)
+            ForEach(Array(days(i)), id: \.self) { row(d, $0, unit) }
         }
-        .padding(8)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        // políčok je veľa – sklo bez rozostrenia (lesk a hrana), nech kalendár ostane svižný
-        .background(LinearGradient(colors: [Color.white.opacity(day == n ? 0.28 : d.hd[iso] != nil ? 0.20 : 0.11), Color.white.opacity(day == n ? 0.16 : d.hd[iso] != nil ? 0.08 : 0.03)], startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 12))
-        .overlay(RoundedRectangle(cornerRadius: 12).stroke(LinearGradient(colors: [Color.white.opacity(0.28), Color.white.opacity(0.06)], startPoint: .top, endPoint: .bottom), lineWidth: 1.5))
-        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.primary, lineWidth: day == n ? 4 : 0))
-        .opacity(c.m == m ? 1 : 0.35)
+        .frame(maxWidth: .infinity)
+        .clipShape(RoundedRectangle(cornerRadius: 18))
+        .tvGlass(18)
+    }
+
+    private func row(_ d: PlanData, _ n: Int, _ unit: CGFloat) -> some View {
+        let c = Cal.ymd(n), iso = Cal.iso(n), list = d.byDate[iso] ?? [], k = Cal.wd(n), today = n == Cal.today
+        let mk = d.marks.first { $0.from <= iso && iso <= $0.to && !$0.from.isEmpty }
+        let hol = d.hd[iso] ?? "", size = min(21, unit * 0.68)
+        let tint: Color = !hol.isEmpty ? red : .white.opacity(today ? 1 : 0.8)
+        let h = unit * CGFloat(max(1, list.count))
+        return HStack(spacing: 8) {
+            Text(wdNames[k]).font(.system(size: size, weight: today ? .bold : .medium)).foregroundStyle(tint).frame(width: 30, alignment: .leading)
+            Text(String(format: "%02d.%02d.", c.d, c.m)).font(.system(size: size, weight: today ? .bold : .medium).monospacedDigit()).foregroundStyle(tint).frame(width: 74, alignment: .leading)
+            if list.isEmpty {
+                Text([mk?.text ?? "", hol].filter { !$0.isEmpty }.joined(separator: " · ")).font(.system(size: size * 0.9).italic()).lineLimit(1).foregroundStyle(tint)
+                Spacer(minLength: 0)
+            } else {
+                VStack(spacing: 2) {
+                    ForEach(list) { e in if let q = d.byId[e.prod] { bar(d, e, q, size).frame(height: max(8, unit - 3)) } }
+                }
+            }
+        }
+        .padding(.horizontal, 8)
+        .frame(maxWidth: .infinity)
+        .frame(height: h)
+        .background(mk.map { Color(hex: $0.color).opacity(0.3) } ?? Color.black.opacity(k >= 5 ? 0.24 : 0))
+        .background(Color.white.opacity(day == n ? 0.3 : 0))
+        .overlay(alignment: .leading) { Rectangle().fill(mk.map { Color(hex: $0.color) } ?? (today ? Color.white : .clear)).frame(width: 5) }
+        .overlay(alignment: .top) { Rectangle().fill(Color.white.opacity(0.12)).frame(height: 1) }
         .focusable().focused($day, equals: n)
+    }
+
+    /// Pás výroby: tím, logo, názov a kód. Prekrytý kalendár je priesvitný s prerušovaným okrajom.
+    private func bar(_ d: PlanData, _ e: PlanEntry, _ q: PlanProd, _ size: CGFloat) -> some View {
+        let on = { (k: String, def: Bool) in d.show[k] ?? def }
+        let team = on("team", true) ? d.teams[q.team] ?? "" : ""
+        let code = on("code", true) && !q.code.isEmpty ? q.code + "/" + e.lbl : e.lbl
+        let over = !q.over.isEmpty
+        return HStack(spacing: 6) {
+            if !team.isEmpty { Text(team).font(.system(size: size * 0.9, weight: .medium)).lineLimit(1).fixedSize() }
+            ForEach(Array(libsOf(q).prefix(3)), id: \.self) { l in
+                if let im = logos[l] { Image(uiImage: im).resizable().scaledToFit().frame(maxWidth: size * 2.2, maxHeight: size).background(Color.white).clipShape(RoundedRectangle(cornerRadius: 2)) }
+            }
+            Text(q.name + (over ? " · " + q.over : "")).font(.system(size: size, weight: .semibold)).lineLimit(1)
+            Spacer(minLength: 2)
+            Text(code).font(.system(size: size, weight: .bold)).lineLimit(1).fixedSize()
+        }
+        .padding(.horizontal, 8).frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color(hex: q.color), in: RoundedRectangle(cornerRadius: 7))
+        .foregroundStyle(Color.textOn(q.color))
+        .overlay(RoundedRectangle(cornerRadius: 7).stroke(Color.white.opacity(over ? 0.9 : 0), style: StrokeStyle(lineWidth: 2, dash: [6, 4])))
+        .opacity(over ? 0.62 : 1)
+    }
+
+    private func libsOf(_ q: PlanProd) -> [String] { q.libs.isEmpty ? [lib.lib?.name ?? ""] : q.libs }
+
+    private func loadLogos(_ p: PlanData) async {
+        for n in Set(p.prods.flatMap { libsOf($0) }) where !n.isEmpty && logos[n] == nil {
+            guard let l = lib.libs.first(where: { $0.name == n }) else { continue }
+            for f in ["logo.png", "logo.jpg"] {
+                if let d = try? await lib.dav.get(l.path + "/" + f), let im = UIImage(data: d) { logos[n] = im; break }
+            }
+        }
     }
 
     private func detail(_ d: PlanData) -> String {
@@ -75,7 +133,7 @@ struct TVPlan: View {
         let iso = Cal.iso(n)
         var out = [prettyDate(iso)]
         if let h = d.hd[iso] { out.append(h) }
-        for e in d.byDate[iso] ?? [] { if let p = d.byId[e.prod] { out.append([p.name, e.lbl, p.place, p.over].filter { !$0.isEmpty }.joined(separator: " ")) } }
+        for e in d.byDate[iso] ?? [] { if let p = d.byId[e.prod] { out.append([p.name, p.code.isEmpty ? e.lbl : p.code + "/" + e.lbl, d.teams[p.team] ?? "", p.place, p.over].filter { !$0.isEmpty }.joined(separator: " ")) } }
         out += d.marks.filter { $0.from <= iso && iso <= ($0.to.isEmpty ? $0.from : $0.to) }.map(\.text)
         return out.filter { !$0.isEmpty }.joined(separator: "  ·  ")
     }
@@ -90,5 +148,6 @@ struct TVPlan: View {
         PlanOver.merge(&p, overs)
         p.index()
         data = p
+        await loadLogos(p)
     }
 }
