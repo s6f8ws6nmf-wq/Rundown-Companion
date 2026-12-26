@@ -152,13 +152,37 @@ struct TVSettingsPage<Content: View>: View {
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.top, 40)
-                List { content() }
-                    .frame(maxWidth: .infinity)
-                    .focusSection()
+                ScrollView {
+                    VStack(spacing: 18) { content() }
+                        .buttonStyle(TVRowStyle())
+                        .padding(.horizontal, 40).padding(.vertical, 20)       // miesto na zväčšený vybraný riadok
+                }
+                .frame(maxWidth: .infinity)
+                .focusSection()
             }
             .padding(.horizontal, 60)
         }
         .tvBackdrop()
+    }
+}
+
+/// Box riadku ako v nastaveniach Apple TV: priesvitný, vybraný sa rozsvieti nabielo a zväčší.
+struct TVRowStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View { Row(label: configuration.label, pressed: configuration.isPressed) }
+    private struct Row<L: View>: View {
+        let label: L
+        let pressed: Bool
+        @Environment(\.isFocused) private var focused
+        var body: some View {
+            label
+                .foregroundStyle(focused ? Color.black : Color.white)
+                .padding(.horizontal, 30).padding(.vertical, 18)
+                .frame(maxWidth: .infinity, minHeight: 90)
+                .background(focused ? Color.white : Color.white.opacity(0.16), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                .scaleEffect(pressed ? 0.99 : focused ? 1.04 : 1)
+                .shadow(color: .black.opacity(focused ? 0.35 : 0), radius: 18, y: 10)
+                .animation(.easeOut(duration: 0.15), value: focused)
+        }
     }
 }
 
@@ -191,11 +215,11 @@ struct TVSettings: View {
     var body: some View {
         NavigationStack(path: $path) {
             TVSettingsPage(title: "Nastavenia") {
-                NavigationLink(value: "lib") { TVRowLabel(name: "Knižnica", value: lib.lib?.name ?? "") }
-                NavigationLink(value: "over") { TVRowLabel(name: "Prekrytie kalendárov", value: overCount == 0 ? "Vypnuté" : "\(overCount)") }
+                NavigationLink(value: "lib") { TVRowLabel(name: "Knižnica", value: lib.lib?.name ?? "", icon: "chevron.right") }
+                NavigationLink(value: "over") { TVRowLabel(name: "Prekrytie kalendárov", value: overCount == 0 ? "Vypnuté" : "\(overCount)", icon: "chevron.right") }
                 Button { Task { await lib.reload() } } label: { TVRowLabel(name: "Obnoviť z cloudu", value: lib.loading ? "Obnovujem…" : "", icon: "") }
-                NavigationLink(value: "account") { TVRowLabel(name: "Účet", value: lib.dav.user) }
-                NavigationLink(value: "about") { TVRowLabel(name: "O aplikácii", value: version) }
+                NavigationLink(value: "account") { TVRowLabel(name: "Účet", value: lib.dav.user, icon: "chevron.right") }
+                NavigationLink(value: "about") { TVRowLabel(name: "O aplikácii", value: version, icon: "chevron.right") }
             }
             .onAppear { overCount = TVOver.saved(open).count }
             .navigationDestination(for: String.self) { page($0) }
@@ -220,14 +244,14 @@ struct TVSettings: View {
         case "over": TVOverPage(lib: lib)
         case "account":
             TVSettingsPage(title: "Účet", icon: "person.crop.circle") {
-                TVRowLabel(name: "Používateľ", value: lib.dav.user, icon: "").focusable()
-                TVRowLabel(name: "Server", value: lib.dav.server, icon: "").focusable()
+                Button {} label: { TVRowLabel(name: "Používateľ", value: lib.dav.user) }
+                Button {} label: { TVRowLabel(name: "Server", value: lib.dav.server) }
                 Button(role: .destructive) { store.logout() } label: { TVRowLabel(name: "Odhlásiť", icon: "") }
             }
         default:
             TVSettingsPage(title: "O aplikácii", icon: "info.circle") {
-                TVRowLabel(name: "Aplikácia", value: "Rundown Companion", icon: "").focusable()
-                TVRowLabel(name: "Verzia", value: version, icon: "").focusable()
+                Button {} label: { TVRowLabel(name: "Aplikácia", value: "Rundown Companion") }
+                Button {} label: { TVRowLabel(name: "Verzia", value: version) }
             }
         }
     }
@@ -255,8 +279,8 @@ struct TVOverPage: View {
     var body: some View {
         TVSettingsPage(title: "Prekrytie kalendárov", icon: "square.stack.3d.up",
                        note: "Vyberte, čo sa má prekryť v kalendári knižnice \(lib.lib?.name ?? ""). Výber sa pamätá pre každú knižnicu zvlášť.") {
-            if plans == nil { TVRowLabel(name: "Hľadám kalendáre…", icon: "").focusable() }
-            else if others.isEmpty { TVRowLabel(name: "V iných knižniciach nie je kalendár.", icon: "").focusable() }
+            if plans == nil { Button {} label: { TVRowLabel(name: "Hľadám kalendáre…") } }
+            else if others.isEmpty { Button {} label: { TVRowLabel(name: "V iných knižniciach nie je kalendár.") } }
             ForEach(others) { r in
                 Button { toggle(r) } label: { TVRowLabel(name: r.title, sub: r.lib, icon: over.contains(r.path) ? "checkmark" : "") }
             }
