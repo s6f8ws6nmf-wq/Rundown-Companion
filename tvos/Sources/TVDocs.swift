@@ -104,7 +104,8 @@ struct TVScenario: View {
                         Button { day = i; cast = false } label: {
                             VStack(alignment: .leading) {
                                 Text(d.label).font(.headline)
-                                if !d.title.isEmpty || !d.date.isEmpty { Text([d.title, d.date].filter { !$0.isEmpty }.joined(separator: " · ")).font(.caption).lineLimit(2) }
+                                if !d.title.isEmpty { Text(d.title).font(.caption).lineLimit(1).minimumScaleFactor(0.7) }
+                                if !d.date.isEmpty { Text(d.date).font(.caption).lineLimit(1).minimumScaleFactor(0.7) }
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .opacity(!cast && day == i ? 1 : 0.6)
