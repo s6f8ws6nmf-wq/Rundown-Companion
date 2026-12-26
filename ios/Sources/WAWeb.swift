@@ -159,9 +159,10 @@ private struct WAChatsScreen: View {
 }
 
 /// Riadky v koncepte: skupina, načítanie nových správ, automatika po otvorení.
-struct WAWebRows: View {
+struct WAWebRows<Extra: View>: View {
     let doc: String
     let done: ([WAChat]) -> Void
+    @ViewBuilder var extra: () -> Extra          // ďalšie voľby do ponuky
     @AppStorage("waweb.auto") private var auto = true
     @State private var groups: [String] = []
     @State private var picked: [String] = []          // výber, pre ktorý sa už čítalo
@@ -174,12 +175,20 @@ struct WAWebRows: View {
             WAChatPicker(names: $groups, closed: {
                 if !groups.isEmpty && groups != picked { picked = groups; again = false; result = nil; DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { open = true } }
             }).onChange(of: groups) { WAWeb.bind(doc, $0) }
-            Button { again = false; result = nil; open = true } label: { Label(groups.isEmpty ? "Otvoriť WhatsApp Web" : "Načítať nové správy", systemImage: "globe") }
-                .fullScreenCover(isPresented: $open, onDismiss: { if let r = result { result = nil; done(r) } }) { WAWebScreen(doc: doc, groups: WAWeb.groups(doc), again: again) { result = $0; open = false } }
-            if groups.contains(where: { WAWeb.last(doc, $0) != nil }) {
-                Button { again = true; result = nil; open = true } label: { Label("Načítať znova 14 dní (doplní chýbajúce fotky)", systemImage: "arrow.clockwise") }
+            HStack {
+                Button { again = false; result = nil; open = true } label: { Label(groups.isEmpty ? "Otvoriť WhatsApp Web" : "Načítať nové správy", systemImage: "arrow.clockwise") }
+                    .fullScreenCover(isPresented: $open, onDismiss: { if let r = result { result = nil; done(r) } }) { WAWebScreen(doc: doc, groups: WAWeb.groups(doc), again: again) { result = $0; open = false } }
+                Spacer(minLength: 8)
+                Menu {
+                    if groups.contains(where: { WAWeb.last(doc, $0) != nil }) {
+                        Button { again = true; result = nil; open = true } label: { Label("Načítať znova 14 dní", systemImage: "clock.arrow.circlepath") }
+                    }
+                    extra()
+                    if !groups.isEmpty { Toggle("Načítať po otvorení konceptu", isOn: $auto) }
+                } label: { Image(systemName: "ellipsis.circle").font(.title3).frame(minWidth: 36, minHeight: 30) }
+                .accessibilityLabel("Ďalšie možnosti")
             }
-            if !groups.isEmpty { Toggle("Načítať po otvorení konceptu", isOn: $auto) }
+            .buttonStyle(.borderless)
         }
         .onAppear {
             groups = WAWeb.groups(doc); picked = groups

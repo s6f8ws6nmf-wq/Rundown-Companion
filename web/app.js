@@ -1144,11 +1144,6 @@
   function viewConcept() {
     const C = conceptOf(), main = C.sections[0], wa = C.sections[1], files = C.sections[2];
     const page = h('div', { class: 'page concept' });
-    page.append(h('div', { class: 'card cbar' },
-      h('div', { class: 'cbar-t' }, h('h3', {}, 'Koncept'), h('p', { class: 'note-s' }, 'Všetko, čo tu je, dostane AI ako podklad k scenáru. Ak sa WhatsApp rozchádza s konceptom, platí koncept.')),
-      h('div', { class: 'btns' },
-        h('button', { title: 'Skopíruje koncept, postavy a vzory zo starých scenárov s pokynmi – vložíte do Clauda alebo inej AI, odpoveď vložíte späť', onclick: () => openAiCopy() }, ico('copy', 'Skopírovať pre AI')),
-        h('button', { class: 'pri', title: 'AI priamo v aplikácii (API kľúč v Nastaveniach › AI) – postaví scenár, ukáže náhľad, schválite alebo dáte prerobiť', onclick: () => openAiCreate() }, ico('spark', 'Vytvoriť cez AI')))));
     // ⌘A v koncepte označí VŠETKY polia (inak označí iba jedno textové pole), ⌘C potom skopíruje celý koncept
     let allSel = false;
     const clearAll = () => { allSel = false; page.classList.remove('allsel'); };
@@ -1163,9 +1158,15 @@
     document.addEventListener('keydown', onKey, true); document.addEventListener('copy', onCopy, true); document.addEventListener('mousedown', onDown, true);
     const top = h('div', { class: 'card csec' }, h('h3', {}, 'Koncept'), conceptText0(main, 'Sem píšte nápady a podklady k epizóde…'), conceptPhotos(main), h('div', { class: 'btns' }, photoButton(main)));
     page.append(photoDrop(top, main), waCard(wa), filesCard(files));
-    for (const sec of C.sections.filter((x) => x.kind === 'pres')) page.append(presSection(sec));
-    page.append(h('button', { class: 'sadd', onclick: () => { C.sections.push({ id: RD.rid('k'), title: 'PREZENTÁCIA', kind: 'pres', items: [], photos: [], link: null, file: null }); ccommit(); renderMain(); } }, ico('plus', 'Pridať prezentáciu')));
+    const pres = C.sections.filter((x) => x.kind === 'pres'), last = pres[pres.length - 1];
+    page.append(h('div', { class: 'card csec cpres-all' }, h('h3', {}, 'Priložené prezentácie'), ...pres.map(presSection),
+      last && (last.link || last.file) ? h('div', { class: 'btns' }, h('button', { onclick: () => { C.sections.push({ id: RD.rid('k'), title: 'PREZENTÁCIA', kind: 'pres', items: [], photos: [], link: null, file: null }); ccommit(); renderMain(); } }, ico('plus', 'Ďalšia prezentácia'))) : null));
     page.append(transCard());
+    page.append(h('div', { class: 'card cbar' },
+      h('div', { class: 'cbar-t' }, h('h3', {}, 'Scenár z konceptu'), h('p', { class: 'note-s' }, 'AI dostane všetko, čo je vyššie. Ak sa WhatsApp rozchádza s konceptom, platí koncept.')),
+      h('div', { class: 'btns' },
+        h('button', { title: 'Skopíruje koncept, postavy a vzory zo starých scenárov s pokynmi – vložíte do Clauda alebo inej AI, odpoveď vložíte späť', onclick: () => openAiCopy() }, ico('copy', 'Skopírovať pre AI')),
+        h('button', { class: 'pri', title: 'AI priamo v aplikácii (API kľúč v Nastaveniach › AI) – postaví scenár, ukáže náhľad, schválite alebo dáte prerobiť', onclick: () => openAiCreate() }, ico('spark', 'Vytvoriť cez AI')))));
     if (ncUserMode()) page.append(h('div', { class: 'card cfold' },      // kam sa nahráva všetko z konceptu
       ico('folder'), h('div', { class: 'cfold-t' }, h('b', {}, 'Priečinok v cloude'), h('code', {}, doc.nextcloud.dir || ncDefDir()), h('span', { class: 'note-s' }, 'Sem sa nahrávajú všetky fotky a súbory konceptu.')),
       h('button', { onclick: async () => { const d = await ncPickFolder('Priečinok v cloude', doc.nextcloud.dir || ncRoot || '/'); if (!d) return; try { await ncMkdirs(d); } catch (e) { toast('Vlastný cloud: ' + e.message); return; } doc.nextcloud.dir = d; commit(doc); renderMain(); toast('Priečinok projektu: ' + d); } }, 'Zmeniť…')));
@@ -1231,6 +1232,7 @@
     btn.onclick = open; label();
     return h('div', { class: 'wa-group' }, btn);
   }
+  let waMore = false;
   function waCard(sec) {
     const id = doc.id;
     let read = null;
@@ -1261,20 +1263,19 @@
       if (chats.length) await waAddAll(chats, groups.length > 1);
       if (failed.length) toast(failed.join(' '));
     };
-    const card = h('div', { class: 'card wa-card' },
-      h('div', { class: 'cbar-t' }, h('h3', {}, 'WhatsApp'), h('p', { class: 'note-s' }, 'Najpresnejšie: v telefóne „Exportovať chat“ (s médiami) a súbor sem vložte. WhatsApp Web číta to, čo stránka ukáže – po načítaní si správy skontrolujte.')),
-      h('div', { class: 'btns wa-row' },
-        h('span', { class: 'note-s' }, 'Obdobie'), days,
-        h('button', { onclick: () => file.click() }, ico('import', 'Načítať export chatu')), file),
-      Host.waOpen ? h('div', { class: 'btns wa-row' }, group,
-        h('button', { onclick: () => Host.waOpen() }, ico('open', 'Otvoriť WhatsApp')),
-        h('button', { class: 'pri', onclick: () => read() }, ico('import', 'Načítať správy')),
-        h('button', { onmousedown: (e) => e.preventDefault(), onclick: () => waSend(selectedText()) }, ico('share', 'Napísať do skupiny')),
-        h('button', { class: 'ib', title: 'Odhlásiť WhatsApp a vymazať jeho údaje z počítača', onclick: async () => { await Host.waForget(); waPref('chats', ''); renderMain(); toast('WhatsApp je odhlásený.'); } }, ico('x'))) : null,
+    const more = h('details', { class: 'wa-more', open: waMore, ontoggle: (e) => { waMore = e.target.open; } }, h('summary', {}, 'Ďalšie možnosti'),
+      h('div', { class: 'btns wa-row' }, h('span', { class: 'note-s' }, 'Obdobie'), days,
+        h('button', { onclick: () => file.click() }, ico('import', 'Načítať export chatu')),
+        Host.waOpen ? h('button', { onclick: () => Host.waOpen() }, ico('open', 'Otvoriť WhatsApp')) : null,
+        Host.waOpen ? h('button', { onmousedown: (e) => e.preventDefault(), onclick: () => waSend(selectedText()) }, ico('share', 'Napísať do skupiny')) : null,
+        Host.waOpen && (sec.items.length || sec.photos.length) ? h('button', { onclick: () => { if (!confirm('Text a fotky z WhatsAppu sa vymažú a načítajú znova. Vaše úpravy v tomto poli sa stratia (Cmd+Z ich vráti). Pokračovať?')) return; snapshot(); sec.items = []; sec.photos = []; sec.seen = []; sec.miss = []; ccommit(); renderMain(); read(); } }, ico('refresh', 'Načítať odznova')) : null,
+        Host.waOpen ? h('button', { title: 'Odhlásiť WhatsApp a vymazať jeho údaje z počítača', onclick: async () => { await Host.waForget(); waPref('chats', ''); renderMain(); toast('WhatsApp je odhlásený.'); } }, ico('x', 'Odhlásiť WhatsApp')) : null),
+      h('p', { class: 'note-s' }, 'Najpresnejšie je v telefóne zvoliť „Exportovať chat“ (s médiami) a súbor sem vložiť. WhatsApp Web číta iba to, čo stránka ukáže.'), file);
+    const card = h('div', { class: 'card csec wa-card' }, h('h3', {}, 'WhatsApp'),
+      Host.waOpen ? h('div', { class: 'btns wa-row' }, group, h('button', { class: 'pri', onclick: () => read() }, ico('refresh', 'Načítať správy'))) : null,
       waStatus ? h('div', { class: 'note-s wa-status' }, waStatus) : null,
       conceptText0(sec, 'Sem sa natiahnu správy z vybraných konverzácií. Text môžete upravovať.'), conceptPhotos(sec),
-      h('div', { class: 'btns' }, photoButton(sec),
-        Host.waOpen && (sec.items.length || sec.photos.length) ? h('button', { onclick: () => { if (!confirm('Text a fotky z WhatsAppu sa vymažú a načítajú znova. Vaše úpravy v tomto poli sa stratia (Cmd+Z ich vráti). Pokračovať?')) return; snapshot(); sec.items = []; sec.photos = []; sec.seen = []; sec.miss = []; ccommit(); renderMain(); read(); } }, ico('refresh', 'Načítať odznova')) : null));
+      h('div', { class: 'btns' }, photoButton(sec)), more);
     return photoDrop(card, sec);
   }
   // text späť do skupiny: appka ho iba pripraví vo WhatsApp Web, odošle ho používateľ
@@ -1466,11 +1467,7 @@
   const MAX_PRES_FILE = 20 * 1048576;
   const b64Blob = (b64, type) => { const bin = atob(b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new Blob([u], { type: type || 'application/octet-stream' }); };
   function presSection(sec) {
-    const C = doc.concept, box = h('div', { class: 'card csec cpres' }), body = h('div', {});
-    const title = h('input', { class: 'ctitle', value: sec.title, placeholder: 'Názov poľa', oninput: (e) => { sec.title = e.target.value; ccommit(); } });
-    const head = h('div', { class: 'csec-h' }, title,
-      h('button', { class: 'ib', title: 'Posunúť vyššie', onclick: () => { const i = C.sections.indexOf(sec); if (i > 0) { C.sections.splice(i, 1); C.sections.splice(i - 1, 0, sec); ccommit(); renderMain(); } } }, ico('up')),
-      h('button', { class: 'ib', title: 'Odstrániť pole', onclick: () => { const i = C.sections.indexOf(sec); snapshot(); C.sections.splice(i, 1); ccommit(); renderMain(); toast(`Pole „${sec.title || 'bez názvu'}“ je odstránené.`); } }, ico('trash')));
+    const box = h('div', { class: 'cpres' }), body = h('div', {});
     const pickFile = h('input', { type: 'file', accept: '.pdf,.ppt,.pptx,.key,.odp,application/pdf', hidden: true, onchange: () => {
       const f = pickFile.files[0]; pickFile.value = ''; if (!f) return;
       if (f.size > MAX_PRES_FILE) { toast(`Súbor má ${(f.size / 1048576).toFixed(1)} MB – vložiť sa dá najviac ${MAX_PRES_FILE / 1048576} MB (väčší radšej prepojte cez cloud odkaz).`); return; }
@@ -1518,12 +1515,12 @@
             !L.own ? h('button', { onclick: () => { presSel = L.show; setMod('cast'); go('presbrowser'); } }, ico('list', 'V prehliadači prezentácií')) : null,
             h('button', { onclick: linkDialog }, 'Zmeniť prepojenie…'), h('button', { class: 'dng', onclick: () => { sec.link = null; ccommit(); draw(); } }, 'Odpojiť'))));
       } else {
-        body.append(h('p', { class: 'note-s' }, 'K tomuto scenáru zatiaľ nie je pripojená žiadna prezentácia. Môžete vložiť hotový súbor, alebo prepojiť prezentáciu, ktorú ste urobili v Rundown Companion.'),
+        body.append(
           h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: () => pickFile.click() }, ico('import', 'Vložiť prezentáciu')), h('button', { onclick: linkDialog }, ico('link', 'Prepojiť s prezentáciou v Rundown Companion'))));
       }
       icons(body);
     };
-    box.append(head, body, pickFile); draw(); return box;
+    box.append(body, pickFile); draw(); return box;
   }
   function conceptSection(sec, root, cc0, noPhotos) {
     if (sec.kind === 'pres') return presSection(sec);

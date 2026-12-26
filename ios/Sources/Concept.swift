@@ -341,26 +341,27 @@ struct ConceptView: View {
             if !status.isEmpty {
                 Section { HStack(spacing: 10) { if working { ProgressView() }; Text(status).font(.footnote) } }
             }
-            Section(header: Text("Koncept"), footer: Text("Všetko tu dostane AI ako podklad. Ak sa WhatsApp rozchádza s konceptom, platí koncept.")) {
-                TextField("Sem píšte nápady a podklady k epizóde…", text: edited($mainText), axis: .vertical).lineLimit(6...60)
+            Section(header: Text("Koncept")) {
+                TextField("Sem píšte nápady a podklady k epizóde…", text: edited($mainText), axis: .vertical).lineLimit(4...60)
                 if !mainPhotos.isEmpty { grid($mainPhotos) }
                 photoRow(wa: false)
             }
             Section(header: Text("WhatsApp")) {
-                WAWebRows(doc: doc.docId) { list in Task { await addAll(list) } }
-                Button {
-                    guard let s = UIPasteboard.general.string, !s.isEmpty else { status = "Schránka je prázdna."; return }
-                    sheet = WhatsApp.pasted(s)
-                } label: { Label("Vložiť skopírované správy", systemImage: "doc.on.clipboard") }
-                Button { importChat = true; importing = true } label: { Label("Otvoriť export chatu", systemImage: "square.and.arrow.down") }
-                Button { message = WAMessage(text: "") } label: { Label("Napísať do skupiny", systemImage: "paperplane") }
+                WAWebRows(doc: doc.docId, done: { list in Task { await addAll(list) } }) {
+                    Button {
+                        guard let s = UIPasteboard.general.string, !s.isEmpty else { status = "Schránka je prázdna."; return }
+                        sheet = WhatsApp.pasted(s)
+                    } label: { Label("Vložiť skopírované správy", systemImage: "doc.on.clipboard") }
+                    Button { importChat = true; importing = true } label: { Label("Otvoriť export chatu", systemImage: "square.and.arrow.down") }
+                    Button { message = WAMessage(text: "") } label: { Label("Napísať do skupiny", systemImage: "paperplane") }
+                    if !waText.isEmpty || !waPhotos.isEmpty {
+                        Button(role: .destructive) { clearWhatsApp() } label: { Label("Vymazať správy", systemImage: "trash") }
+                    }
+                }
                 if !waNote.isEmpty { Text(waNote).font(.footnote).foregroundColor(.secondary) }
-                TextField("Sem sa natiahnu správy z vybraných konverzácií.", text: edited($waText), axis: .vertical).lineLimit(6...60)
+                TextField("Sem sa natiahnu správy z vybraných konverzácií.", text: edited($waText), axis: .vertical).lineLimit(4...60)
                 if !waPhotos.isEmpty { grid($waPhotos) }
                 photoRow(wa: true)
-                if !waText.isEmpty || !waPhotos.isEmpty {
-                    Button(role: .destructive) { clearWhatsApp() } label: { Label("Vymazať správy (načítajú sa odznova)", systemImage: "arrow.clockwise") }
-                }
             }
             Section(header: Text("Priložené súbory")) {
                 ForEach(files.indices, id: \.self) { i in
@@ -404,7 +405,7 @@ struct ConceptView: View {
                 Text(uploadDir).font(.footnote)
                 Button { folder = true } label: { Label("Zmeniť priečinok", systemImage: "folder") }.disabled(working)
             }
-            Section(header: Text("Scenár"), footer: Text("Koncept je uložený ako scenár v knižnici – na Macu ho otvoríte a dopracujete.")) {
+            Section(header: Text("Scenár z konceptu"), footer: Text("AI dostane všetko, čo je vyššie. Ak sa WhatsApp rozchádza s konceptom, platí koncept.")) {
                 Button { Task { if await save() { ai = true } } } label: { Label("Vytvoriť scenár cez Claude", systemImage: "sparkles") }.disabled(working)
                 NavigationLink { DocView(dav: dav, path: doc.file?.path ?? "", title: doc.title, kind: "scen", edit: true) } label: { Label("Otvoriť scenár", systemImage: "film") }
             }

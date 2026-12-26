@@ -1781,8 +1781,12 @@ button.pc-pin.on{color:var(--kc,var(--acc));background:color-mix(in srgb,var(--k
 .wa-head input.wa-who{width:14em;min-width:0;flex:0 1 auto;font-weight:700;border:0;background:transparent;padding:2px 4px}.wa-head input.wa-when{width:auto;flex:none;border:0;background:transparent;padding:2px 4px;opacity:.7;font-size:12px}
 .wa-card .wa-group{flex:1 0 100%}
 /* Koncept: bloky textu, fotky, súbory, prepisy */
-textarea.cbox{display:block;width:100%;min-height:190px;resize:none;overflow:hidden;font:inherit;line-height:1.55;padding:12px 14px;margin:10px 0;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+textarea.cbox{display:block;width:100%;min-height:130px;resize:none;overflow:hidden;font:inherit;line-height:1.55;padding:12px 14px;margin:10px 0;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
 .cphotos{display:flex;flex-wrap:wrap;gap:10px;margin:4px 0 10px}.cphoto{position:relative}.cphoto img{display:block;height:130px;max-width:240px;object-fit:cover;border-radius:10px;border:1px solid var(--line);cursor:pointer}
 .cphoto .ib{position:absolute;top:4px;right:4px;background:rgba(0,0,0,.55);color:#fff;border:0;width:24px;height:24px;min-height:0;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:50%}
 .cfile{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}.cfile b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cfile small{opacity:.65;white-space:nowrap}.cfile .sp{flex:1}
 .ctr-t{white-space:pre-wrap;max-height:320px;overflow:auto;font-size:13px;line-height:1.5;padding:8px 0}.ctr summary{cursor:pointer;opacity:.75;padding:4px 0}
+.wa-more{margin-top:10px}.wa-more summary{cursor:pointer;font-size:13px;opacity:.7}.wa-more .btns{margin-top:8px}
+.concept .wa-card .wa-row{flex-wrap:nowrap}.concept .wa-card .wa-row .wa-many{flex:1;min-width:0}.concept .wa-card .wa-more .wa-row{flex-wrap:wrap}
+.cpres-all .cpres+.cpres{margin-top:10px}.cpres-all .cpres{margin:8px 0}
+.concept .wa-card>.wa-row>.wa-group{flex:1 1 0;width:0;min-width:0}.concept .wa-card>.wa-row>.pri{flex:none}
