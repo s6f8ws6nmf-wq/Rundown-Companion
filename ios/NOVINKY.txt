@@ -1,3 +1,9 @@
+Verzia 1.8.13 (build 268)
+• Nový Koncept: blok textu s fotkami, WhatsApp v jednom textovom poli, priložené súbory, prezentácie a prepisy videí
+• Správy z vybraných konverzácií sa natiahnu samy a nezdvoja sa
+• Obsah starších konceptov sa prenesie do nového rozloženia
+• Aktualizujte Mac aj iPhone naraz
+
 Verzia 1.8.12 (build 267)
 • WhatsApp: viac konverzácií naraz, meno a dátum sa dajú upraviť, odkazy idú aj do poľa ODKAZY
 • AI dostáva fotky z konceptu, prezentáciu, prepisy videí aj obsah stránok z odkazov
