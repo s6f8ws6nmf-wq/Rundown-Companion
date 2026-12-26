@@ -10,7 +10,8 @@ struct TVDay: Codable, Hashable, Identifiable { let id, label, title, date: Stri
 struct TVPerson: Codable, Hashable, Identifiable { let id, name, role, age, desc, photo: String; let host: Bool }
 struct TVSlide: Codable, Hashable, Identifiable { let id, title, text: String; let photos: [TVPic]; let people: [TVPerson] }
 struct TVRow: Codable, Hashable, Identifiable { let id, time, text, sub, who: String }
-struct TVDispoDay: Codable, Hashable, Identifiable { let id, label, title, date: String; let rows: [TVRow] }
+struct TVMember: Codable, Hashable, Identifiable { let id, role, name, call: String }
+struct TVDispoDay: Codable, Hashable, Identifiable { let id, label, title, date: String; let rows: [TVRow]; let crew: [TVMember] }
 struct TVDocData: Codable { let title, show, tagline: String; let days: [TVDay]; let people: [TVPerson]; let slides: [TVSlide]; let dispo: [TVDispoDay] }
 
 enum TVImages {
@@ -346,27 +347,58 @@ struct TVDispo: View {
     let doc: TVDocData
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 40) {
                 if doc.dispo.isEmpty { Text("Dispozície sú prázdne.").foregroundStyle(.secondary) }
                 ForEach(doc.dispo) { d in
-                    Text([d.label, d.title, d.date].filter { !$0.isEmpty }.joined(separator: " · ")).font(.title3.bold()).padding(.top, 30)
-                    ForEach(d.rows) { r in
-                        TVFocusText {
-                            HStack(alignment: .top, spacing: 30) {
-                                Text(r.time).font(.headline.monospacedDigit()).frame(width: 120, alignment: .leading)
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text(r.text)
-                                    if !r.sub.isEmpty { Text(r.sub).font(.caption).foregroundStyle(.secondary) }
-                                }
-                                Spacer(minLength: 0)
-                                if !r.who.isEmpty { Text(r.who).font(.caption).frame(width: 420, alignment: .trailing) }
-                            }
-                        }
+                    HStack(alignment: .top, spacing: 40) {
+                        program(d)
+                        if !d.crew.isEmpty { crew(d).frame(width: 520).focusSection() }
                     }
                 }
             }
             .padding(60)
         }
         .navigationTitle(doc.title)
+    }
+
+    private func program(_ d: TVDispoDay) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text([d.label, d.title, d.date].filter { !$0.isEmpty }.joined(separator: " · ")).font(.title3.bold())
+            ForEach(d.rows) { r in
+                TVFocusText {
+                    HStack(alignment: .top, spacing: 30) {
+                        Text(r.time).font(.headline.monospacedDigit()).frame(width: 110, alignment: .leading)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(r.text)
+                            if !r.sub.isEmpty { Text(r.sub).font(.caption).foregroundStyle(.secondary) }
+                        }
+                        Spacer(minLength: 0)
+                        if !r.who.isEmpty { Text(r.who).font(.caption).frame(width: 300, alignment: .trailing) }
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .focusSection()
+    }
+
+    private func crew(_ d: TVDispoDay) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text("ŠTÁB").font(.headline).padding(.horizontal, 20).padding(.bottom, 8)
+            ForEach(d.crew) { c in
+                TVFocusText(flat: true) {
+                    HStack(spacing: 14) {
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text(c.name).font(.caption.bold())
+                            if !c.role.isEmpty { Text(c.role).font(.caption2).foregroundStyle(.secondary) }
+                        }
+                        Spacer(minLength: 0)
+                        if !c.call.isEmpty { Text(c.call).font(.caption.monospacedDigit()) }
+                    }
+                }
+            }
+        }
+        .padding(.vertical, 20)
+        .tvGlass(30)
     }
 }

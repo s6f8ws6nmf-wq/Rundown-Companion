@@ -27,4 +27,10 @@ put('Penzión Vzor – prezentácia', { id: 'p1', kind: 'pres', title: 'Penzión
   { id: 'sl1', kind: 'title', title: 'PENZIÓN VZOR', text: 'Rodinný penzión, ktorý funguje tretí rok.', photos: [ph(1)] },
   { id: 'sl2', kind: 'people', title: 'KTO JE KTO', photos: [] },
   { id: 'sl3', kind: 'photos', title: 'FOTOGALÉRIA', photos: [ph(0), ph(1), ph(2), ph(3)] }] } });
-put('Penzión Vzor – dispozícia', { id: 'x1', kind: 'dispo', title: 'Penzión Vzor', link: { id: 's1', title: 'Penzión Vzor' }, days });
+// dispozície so štábom (vymyslené mená)
+globalThis.RD = RD; require('vm').runInThisContext(fs.readFileSync(path.join(__dirname, '../../web/disp.js'), 'utf8'));
+const x1 = RD.normalize({ show: 'UKÁŽKA', id: 'x1', kind: 'dispo', title: 'Penzión Vzor', link: { id: 's1', title: 'Penzión Vzor' }, days });
+RDDisp.ensure(x1);
+x1.dispo.crew = [['Réžia', 'Adam Ukážka'], ['Kamera A', 'Beata Vzorová'], ['Kamera B', 'Cyril Skúšobný'], ['Zvuk', 'Dana Príkladová'], ['Produkcia', 'Emil Testovací']].map(([role, name], i) => ({ id: 'c' + i, role, name }));
+fs.mkdirSync(path.join(L, 'Penzión Vzor – dispozícia'), { recursive: true });
+fs.writeFileSync(path.join(L, 'Penzión Vzor – dispozícia', 'Penzión Vzor – dispozícia.rundown'), RD.serialize(x1));

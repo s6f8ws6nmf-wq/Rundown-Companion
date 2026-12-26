@@ -53,8 +53,18 @@ function tvDoc(text) {
   var dispo = [];
   if (p.kind === 'dispo' && !p.dispo) RDDisp.ensure(p);      // dispozície bez vlastných údajov – postavia sa zo scén
   if (p.dispo) {
+    var clock = function (m) { return m == null ? '' : Math.floor(m / 60) + ':' + ('0' + (m % 60)).slice(-2); };
     dispo = RDDisp.plan(p).map(function (d, i) {
+      var D = p.dispo;
+      // štáb na mieste v ten deň (rovnaké pravidlo ako v PDF dispozícií)
+      var crew = (D.crew || []).filter(function (c) {
+        return c.name && (!(c.days || []).filter(function (id) { return D.days.some(function (x) { return x.id === id; }); }).length || c.days.indexOf(d.x.id) >= 0);
+      }).map(function (c, j) {
+        var g = (d.departs || []).find(function (x) { return x.g.crew.indexOf(c.id) >= 0 && x.zraz != null; });
+        return { id: String(j), role: c.role || '', name: c.name, call: g ? clock(g.zraz) : '' };
+      });
       return {
+        crew: crew,
         id: String(d.x.id || i), label: d.label, title: d.title || '', date: d.date ? RD.fmtDate(d.date) : '',
         rows: d.rows.filter(function (r) { return !r.hidden; }).map(function (r, j) { return { id: String(j), time: r.time || '', text: plain(r.text), sub: r.sub || '', who: r.who || '' }; })
       };
