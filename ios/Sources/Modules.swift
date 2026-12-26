@@ -7,6 +7,8 @@ struct RootView: View {
     @Environment(\.scenePhase) private var phase
     @StateObject private var inbox = Inbox()
     @State private var tab = 0
+    @State private var tv: TVTarget?          // QR kód z Apple TV čaká na potvrdenie
+    @State private var tvNote = ""
     init(dav: Dav) { _lib = StateObject(wrappedValue: LibStore(dav: dav)) }
     var body: some View {
         TabView(selection: $tab) {
@@ -15,7 +17,12 @@ struct RootView: View {
             PlanTab().tabItem { Label("Kalendár", systemImage: "calendar") }.tag(2)
         }
         .environmentObject(inbox)
-        .onOpenURL { u in if u.isFileURL { tab = 1; inbox.take(u) } }
+        .onOpenURL { u in if u.isFileURL { tab = 1; inbox.take(u) } else if let t = TVTarget(u) { tv = t } }
+        .alert("Prihlásiť Apple TV?", isPresented: Binding(get: { tv != nil }, set: { if !$0 { tv = nil } }), presenting: tv) { t in
+            Button("Prihlásiť Apple TV") { Task { tvNote = await t.send() } }
+            Button("Zrušiť", role: .cancel) {}
+        } message: { t in Text("Zariadeniu na adrese \(t.ip) sa pošle prihlásenie do vášho cloudu. Potvrďte iba vtedy, keď ste kód naskenovali zo svojej televízie.") }
+        .alert(tvNote, isPresented: Binding(get: { !tvNote.isEmpty }, set: { if !$0 { tvNote = "" } })) { Button("OK", role: .cancel) {} }
         .tint(.rdAcc)
         .environmentObject(lib)
         .task { await lib.start() }

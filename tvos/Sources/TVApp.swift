@@ -23,23 +23,63 @@ struct TVLogin: View {
     @State private var busy = false
     @State private var err = ""
 
+    @StateObject private var pair = PairServer()
+    @State private var manual = false
+
     var body: some View {
-        VStack(spacing: 28) {
-            Text("Rundown").font(.largeTitle.bold())
-            Text("Prihláste sa do cloudu. Text môžete písať aj z iPhonu – telefón ponúkne klávesnicu sám.").foregroundStyle(.secondary).multilineTextAlignment(.center)
-            TextField("Server, napr. cloud.priklad.sk", text: $server).textContentType(.URL).autocorrectionDisabled().textInputAutocapitalization(.never)
-            TextField("Používateľ", text: $user).textContentType(.username).autocorrectionDisabled().textInputAutocapitalization(.never)
-            SecureField("Heslo aplikácie", text: $pass).textContentType(.password)
-            Button(busy ? "Overujem…" : "Prihlásiť") { Task { await login() } }.disabled(busy || server.isEmpty || user.isEmpty || pass.isEmpty)
-            if !err.isEmpty { Text(err).foregroundStyle(.red) }
+        Group {
+            if manual { manualForm } else { qrForm }
         }
-        .frame(maxWidth: 900)
+        .onAppear {
+            pair.onPair = { s, u, k in server = s; user = u; pass = k; Task { await login() } }
+            pair.start()
+        }
+        .onDisappear { pair.stop() }
         #if targetEnvironment(simulator)          // iba pre snímky obrazovky v simulátore
         .task {
             let d = UserDefaults.standard
             if let s = d.string(forKey: "shotServer") { server = s; user = "test"; pass = "pw"; await login() }
         }
         #endif
+    }
+
+    private var qrForm: some View {
+        HStack(spacing: 90) {
+            Group {
+                if let q = pair.qr {
+                    Image(uiImage: q).interpolation(.none).resizable().scaledToFit().padding(28).background(Color.white).clipShape(RoundedRectangle(cornerRadius: 24))
+                } else if pair.note.isEmpty { ProgressView() } else { Text(pair.note).foregroundStyle(.secondary) }
+            }
+            .frame(width: 520, height: 520)
+            VStack(alignment: .leading, spacing: 26) {
+                Text("Rundown").font(.largeTitle.bold())
+                Text("1. V iPhone musíte byť prihlásený v appke Rundown.").font(.title3)
+                Text("2. Naskenujte kód fotoaparátom iPhonu a otvorte ho v appke Rundown.").font(.title3)
+                Text("3. Potvrďte „Prihlásiť Apple TV“.").font(.title3)
+                Text("iPhone aj Apple TV musia byť v tej istej sieti.").font(.callout).foregroundStyle(.secondary)
+                if busy { ProgressView("Overujem…") }
+                if !err.isEmpty { Text(err).foregroundStyle(.red) }
+                Button("Prihlásiť ručne") { manual = true }
+            }
+            .frame(maxWidth: 900, alignment: .leading)
+        }
+        .padding(60)
+    }
+
+    private var manualForm: some View {
+        VStack(spacing: 28) {
+            Text("Prihlásenie do cloudu").font(.largeTitle.bold())
+            Text("Text môžete písať aj z iPhonu – telefón ponúkne klávesnicu sám.").foregroundStyle(.secondary).multilineTextAlignment(.center)
+            TextField("Server, napr. cloud.priklad.sk", text: $server).textContentType(.URL).autocorrectionDisabled().textInputAutocapitalization(.never)
+            TextField("Používateľ", text: $user).textContentType(.username).autocorrectionDisabled().textInputAutocapitalization(.never)
+            SecureField("Heslo aplikácie", text: $pass).textContentType(.password)
+            HStack(spacing: 40) {
+                Button(busy ? "Overujem…" : "Prihlásiť") { Task { await login() } }.disabled(busy || server.isEmpty || user.isEmpty || pass.isEmpty)
+                Button("Späť na QR kód") { err = ""; manual = false }
+            }
+            if !err.isEmpty { Text(err).foregroundStyle(.red) }
+        }
+        .frame(maxWidth: 900)
     }
 
     private func login() async {

@@ -41,6 +41,8 @@ targets:
         CFBundleURLTypes:
           - CFBundleURLName: sk.creativision.rundownapp
             CFBundleURLSchemes: [rundownapp]
+          - CFBundleURLName: sk.creativision.rundowntv
+            CFBundleURLSchemes: [rundowntv]
         LSApplicationQueriesSchemes: [tclogger]
         # export chatu z WhatsAppu sa dá poslať rovno do appky
         CFBundleDocumentTypes:
@@ -51,6 +53,7 @@ targets:
         NSPhotoLibraryUsageDescription: "Fotky, ktoré vyberiete, sa pridajú do konceptu a nahrajú do vášho cloudu."
         NSCalendarsFullAccessUsageDescription: "Appka zapíše dni výrob do vlastného kalendára v iPhone a ukáže vaše udalosti pri dňoch harmonogramu."
         NSCalendarsUsageDescription: "Appka zapíše dni výrob do vlastného kalendára v iPhone a ukáže vaše udalosti pri dňoch harmonogramu."
+        NSLocalNetworkUsageDescription: "Prihlásenie Apple TV v domácej sieti."
         NSCameraUsageDescription: "Kamera sa používa na naskenovanie QR kódu párovania z appky na Macu a na fotky do konceptu."
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true
