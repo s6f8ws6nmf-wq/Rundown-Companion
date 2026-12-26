@@ -67,7 +67,7 @@ jobs:
           echo "SHOTS simulátor $ID"; xcrun simctl list runtimes
           xcrun simctl boot "$ID" || true
           xcrun simctl bootstatus "$ID" -b | tail -n 2
-          for t in 1 2; do xcodebuild test -project Shots.xcodeproj -scheme Shots -destination "id=$ID" ${ONLY:+-only-testing:Shots/Shots/$ONLY} -derivedDataPath build CODE_SIGNING_ALLOWED=NO 2>&1 | grep --line-buffered -E "error:|SHOTS|TEST |failed|passed" || true; ls /tmp/shots/*.png >/dev/null 2>\&1 && break; done
+          for t in 1 2; do xcodebuild test -project Shots.xcodeproj -scheme Shots -destination "id=$ID" ${ONLY:+-only-testing:ShotsUI/Shots/$ONLY} -derivedDataPath build CODE_SIGNING_ALLOWED=NO 2>&1 | grep --line-buffered -E "error:|SHOTS|TEST |failed|passed" || true; ls /tmp/shots/*.png >/dev/null 2>\&1 && break; done
       - name: Print
         if: always()
         run: |
