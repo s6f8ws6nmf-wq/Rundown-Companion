@@ -1,6 +1,6 @@
 {
-  "version": "1.7.17",
-  "notes": "• WhatsApp: po vymazaní textu sa správy dajú prevziať znova\n• iPhone: skrytá diagnostika čítania z WhatsAppu (iba počty a stavy)",
+  "version": "1.7.18",
+  "notes": "• WhatsApp: berie sa 30 dní od poslednej správy v konverzácii (nie od dneška), staršie konverzácie sa už nepreskočia",
   "ios": {
     "version": "1.8.14",
     "build": 269,

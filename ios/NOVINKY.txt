@@ -1,3 +1,6 @@
+Verzia 1.8.15 (build 270)
+• WhatsApp: berie sa 30 dní od poslednej správy v konverzácii (nie od dneška), staršie konverzácie sa už nepreskočia
+
 Verzia 1.8.14 (build 269)
 • WhatsApp: po vymazaní textu sa správy dajú prevziať znova
 • iPhone: skrytá diagnostika čítania z WhatsAppu (iba počty a stavy)
