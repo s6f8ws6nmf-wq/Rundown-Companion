@@ -125,17 +125,26 @@ struct TVRoot: View {
     }
 }
 
+/// Prekrytie si appka pamätá zvlášť pre každú knižnicu.
+enum TVOver {
+    private static func key(_ lib: String) -> String { "tvOver:" + lib }
+    static func saved(_ lib: String) -> [OverRef] { UserDefaults.standard.data(forKey: key(lib)).flatMap { try? JSONDecoder().decode([OverRef].self, from: $0) } ?? [] }
+    static func save(_ v: [OverRef], _ lib: String) { UserDefaults.standard.set(try? JSONEncoder().encode(v), forKey: key(lib)) }
+}
+
 struct TVSettings: View {
     @EnvironmentObject var store: Store
     @EnvironmentObject var lib: LibStore
     @State private var plans: [OverRef]?
-    @State private var over = Set(OverRef.saved.map { $0.path })
+    @State private var over: Set<String> = []
+    private var open: String { lib.lib?.path ?? "" }
+    private var others: [OverRef] { (plans ?? []).filter { !$0.path.hasPrefix(open + "/") } }     // kalendáre iných knižníc
     @AppStorage("tvOverStamp") private var overStamp = 0
 
     private func toggle(_ r: OverRef) {
         if over.contains(r.path) { over.remove(r.path) } else { over.insert(r.path) }
-        let missing = OverRef.saved.filter { s in over.contains(s.path) && !(plans ?? []).contains { $0.path == s.path } }   // teraz nenájdené
-        OverRef.saved = missing + (plans ?? []).filter { over.contains($0.path) }
+        let missing = TVOver.saved(open).filter { s in over.contains(s.path) && !(plans ?? []).contains { $0.path == s.path } }   // teraz nenájdené
+        TVOver.save(missing + (plans ?? []).filter { over.contains($0.path) }, open)
         overStamp += 1
     }
 
@@ -159,10 +168,10 @@ struct TVSettings: View {
                 }
                 Button("Obnoviť z cloudu") { Task { await lib.reload() } }
             }
-            Section("Prekrytie kalendárov") {
+            Section("Prekrytie kalendárov v knižnici \(lib.lib?.name ?? "")") {
                 if plans == nil { HStack(spacing: 16) { ProgressView(); Text("Hľadám kalendáre v knižniciach…").foregroundStyle(.secondary) } }
-                else if plans!.isEmpty { Text("V knižniciach nie je kalendár.").foregroundStyle(.secondary) }
-                ForEach(plans ?? []) { r in
+                else if others.isEmpty { Text("V iných knižniciach nie je kalendár.").foregroundStyle(.secondary) }
+                ForEach(others) { r in
                     Button { toggle(r) } label: {
                         HStack {
                             VStack(alignment: .leading) { Text(r.title); Text(r.lib).font(.caption).foregroundStyle(.secondary) }
@@ -171,7 +180,7 @@ struct TVSettings: View {
                         }
                     }
                 }
-                Text("Vybrané kalendáre sa v Kalendári zobrazujú vždy – priesvitne, s prerušovaným okrajom.").font(.caption).foregroundStyle(.secondary)
+                Text("Výber sa pamätá pre každú knižnicu zvlášť. Inú nastavíte, keď ju vyššie otvoríte. Prekryté výroby sú priesvitné, s prerušovaným okrajom.").font(.caption).foregroundStyle(.secondary)
             }
             Section("Účet") {
                 Text("\(lib.dav.user) · \(lib.dav.server)")
@@ -183,9 +192,10 @@ struct TVSettings: View {
         .padding(30)
         .tvGlass(40)
         .task(id: lib.libs.count) { await find() }
+        .task(id: open) { over = Set(TVOver.saved(open).map { $0.path }) }
         #if targetEnvironment(simulator)
         .onChange(of: plans) { _, p in   // snímky: zapnúť prekrytie cudzieho kalendára
-            if UserDefaults.standard.string(forKey: "shot") == "settings", over.isEmpty, let r = p?.first(where: { $0.lib.contains("VZOR") }) { toggle(r) }
+            if UserDefaults.standard.string(forKey: "shot") == "settings", over.isEmpty, let r = p?.first(where: { !$0.path.hasPrefix(open + "/") }) { toggle(r) }
         }
         #endif
     }

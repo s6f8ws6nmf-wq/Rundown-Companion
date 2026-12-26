@@ -10,7 +10,7 @@ struct TVPlan: View {
     @FocusState private var day: Int?
     static var now: Int { let c = Cal.ymd(Cal.today); return c.y * 12 + c.m - 1 }
     private var plans: [DocInfo] { lib.docs("plan").filter { $0.file != nil } }
-    private var key: String { plans.map { $0.id + ($0.file?.etag ?? "") }.joined() + chosen + "\(overStamp)" }
+    private var key: String { plans.map { $0.id + ($0.file?.etag ?? "") }.joined() + chosen + (lib.lib?.path ?? "") + "\(overStamp)" }
 
     var body: some View {
         let y = month / 12, m = month % 12 + 1
@@ -84,7 +84,7 @@ struct TVPlan: View {
         guard let doc = plans.first(where: { $0.id == chosen }) ?? plans.first, let f = doc.file else { data = nil; return }
         guard let d = try? await lib.dav.get(f), var p = parsePlan(d) else { return }
         var overs: [(ref: OverRef, text: String)] = []          // prekryté kalendáre z Nastavení
-        for r in OverRef.saved where r.path != f.path {
+        for r in TVOver.saved(lib.lib?.path ?? "") where r.path != f.path {
             if let t = try? await lib.dav.get(r.path) { overs.append((r, String(decoding: t, as: UTF8.self))) }
         }
         PlanOver.merge(&p, overs)
