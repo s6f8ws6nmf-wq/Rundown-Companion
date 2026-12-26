@@ -18,7 +18,10 @@ function tvDoc(text) {
         var put = function (label, v) { var t = plain(v).trim(); if (t) side.push({ label: label, text: t }); };
         var names = function (ids) { return (ids || []).map(function (id) { return (p.people.find(function (q) { return q.id === id; }) || {}).name; }).filter(Boolean).join(', '); };
         var mi = RD.mapInfo(b.map);
-        put('LOKÁCIA', b.location); put('POSTAVY', names(b.people)); put('ŠTÁB', b.crew); put('TECHNIKA', RD.techSummary(b));
+        // účinkujúci scény s okrúhlymi fotkami
+        var cast = (b.people || []).map(function (id) { return p.people.find(function (q) { return q.id === id; }); }).filter(function (q) { return q && q.name; })
+          .map(function (q) { return { name: q.name, role: q.role || '', photo: q.photo || '' }; });
+        put('LOKÁCIA', b.location); put('ŠTÁB', b.crew); put('TECHNIKA', RD.techSummary(b));
         put('PRODUKČNÁ POZNÁMKA', b.notes); put('CIEĽ', b.goal);
         if (b.type === 'split') (b.crews || []).forEach(function (c) {
           add(crewName(c), c.who);
@@ -31,7 +34,7 @@ function tvDoc(text) {
         add('POZNÁMKA', b.note); add('REKVIZITY', b.props); add('PRODUCT PLACEMENT', b.pp);
         var kind = (RD.BLOCK_TYPES[b.type] || {}).short || '';
         return {
-          id: String(b.id || j), kind: b.type, name: kind, title: b.title || kind, time: b.time || '', side: side, map: (b.map && b.map.img) || '', cliff: plain(b.cliff).trim(), parts: parts, photos: photos(b.media)
+          id: String(b.id || j), kind: b.type, name: kind, title: b.title || kind, time: b.time || '', cast: cast, side: side, map: (b.map && b.map.img) || '', cliff: plain(b.cliff).trim(), parts: parts, photos: photos(b.media)
         };
       })
     };

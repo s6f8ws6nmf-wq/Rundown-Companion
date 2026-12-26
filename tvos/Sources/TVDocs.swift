@@ -4,7 +4,8 @@ import UIKit
 // Údaje z tv.js
 struct TVPic: Codable, Hashable { let thumb: String; let url: String; let cap: String }
 struct TVPart: Codable, Hashable { let label: String; let text: String }
-struct TVBlock: Codable, Hashable, Identifiable { let id, kind, name, title, time, map, cliff: String; let parts, side: [TVPart]; let photos: [TVPic] }
+struct TVCast: Codable, Hashable { let name, role, photo: String }
+struct TVBlock: Codable, Hashable, Identifiable { let id, kind, name, title, time, map, cliff: String; let parts, side: [TVPart]; let cast: [TVCast]; let photos: [TVPic] }
 struct TVDay: Codable, Hashable, Identifiable { let id, label, title, date: String; let blocks: [TVBlock] }
 struct TVPerson: Codable, Hashable, Identifiable { let id, name, role, age, desc, photo: String; let host: Bool }
 struct TVSlide: Codable, Hashable, Identifiable { let id, title, text: String; let photos: [TVPic]; let people: [TVPerson] }
@@ -152,15 +153,42 @@ struct TVBlockRow: View {
             }
             Spacer(minLength: 0)
             if let m = b.photos.first { TVImage(src: m.thumb).frame(width: 150, height: 100).clipShape(RoundedRectangle(cornerRadius: 10)) }
-            if !b.side.isEmpty {
+            if !b.side.isEmpty || !b.cast.isEmpty {
                 Divider()
                 VStack(alignment: .leading, spacing: 10) {
+                    if !b.cast.isEmpty { TVCastList(cast: b.cast, size: 46) }
                     ForEach(Array(b.side.enumerated()), id: \.offset) { _, p in TVSideItem(p: p, lines: 3) }
                 }
                 .frame(width: 370, alignment: .leading)
             }
         }
         .padding(26)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// Účinkujúci v pravom paneli – okrúhla fotka (bez fotky iniciály) a meno.
+struct TVCastList: View {
+    let cast: [TVCast]
+    var size: CGFloat = 70
+    var body: some View {
+        VStack(alignment: .leading, spacing: size / 5) {
+            Text("ÚČINKUJÚCI").font(.caption2.bold()).foregroundStyle(.secondary)
+            ForEach(Array(cast.enumerated()), id: \.offset) { _, q in
+                HStack(spacing: 16) {
+                    Group {
+                        if q.photo.isEmpty {
+                            Color.gray.opacity(0.35).overlay { Text(q.name.split(separator: " ").prefix(2).compactMap { $0.first }.map(String.init).joined()).font(.system(size: size * 0.36, weight: .bold)) }
+                        } else { TVImage(src: q.photo) }
+                    }
+                    .frame(width: size, height: size).clipShape(Circle())
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(q.name).font(.caption).lineLimit(1)
+                        if !q.role.isEmpty { Text(q.role).font(.caption2).foregroundStyle(.secondary).lineLimit(1) }
+                    }
+                }
+            }
+        }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
@@ -184,7 +212,7 @@ struct TVBlockDetail: View {
         ScrollView {
             HStack(alignment: .top, spacing: 40) {
                 text
-                if !b.side.isEmpty || !b.map.isEmpty { panel.frame(width: 560).focusSection() }
+                if !b.side.isEmpty || !b.cast.isEmpty || !b.map.isEmpty { panel.frame(width: 560).focusSection() }
             }
             .padding(70)
         }
@@ -222,6 +250,7 @@ struct TVBlockDetail: View {
     private var panel: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text("PRE PRODUKCIU").font(.headline).padding(.horizontal, 20).padding(.bottom, 6)
+            if !b.cast.isEmpty { TVFocusText { TVCastList(cast: b.cast) } }
             ForEach(Array(b.side.enumerated()), id: \.offset) { _, p in
                 ForEach(Array(tvChunks(p.text).enumerated()), id: \.offset) { _, t in
                     TVFocusText { TVSideItem(p: TVPart(label: p.label, text: t)) }
