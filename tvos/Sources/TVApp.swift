@@ -167,7 +167,7 @@ struct TVRowLabel: View {
     let name: String
     var value = ""
     var sub = ""
-    var icon = "chevron.right"
+    var icon = ""
     var body: some View {
         HStack(spacing: 20) {
             VStack(alignment: .leading, spacing: 2) {
