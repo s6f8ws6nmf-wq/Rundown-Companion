@@ -4,7 +4,7 @@ import UIKit
 // Údaje z tv.js
 struct TVPic: Codable, Hashable { let thumb: String; let url: String; let cap: String }
 struct TVPart: Codable, Hashable { let label: String; let text: String }
-struct TVBlock: Codable, Hashable, Identifiable { let id, kind, name, title, time, location, tech, crew, cliff: String; let parts: [TVPart]; let photos: [TVPic] }
+struct TVBlock: Codable, Hashable, Identifiable { let id, kind, name, title, time, map, cliff: String; let parts, side: [TVPart]; let photos: [TVPic] }
 struct TVDay: Codable, Hashable, Identifiable { let id, label, title, date: String; let blocks: [TVBlock] }
 struct TVPerson: Codable, Hashable, Identifiable { let id, name, role, age, desc, photo: String; let host: Bool }
 struct TVSlide: Codable, Hashable, Identifiable { let id, title, text: String; let photos: [TVPic]; let people: [TVPerson] }
@@ -146,15 +146,34 @@ struct TVBlockRow: View {
             Text(b.time).font(.title3.monospacedDigit().bold()).lineLimit(1).minimumScaleFactor(0.6).frame(width: 170, alignment: .leading)
             VStack(alignment: .leading, spacing: 6) {
                 Text(b.title).font(.headline)
-                let info = [b.kind == "scene" ? "" : b.name, b.crew.isEmpty ? "" : "štáb " + b.crew, b.location, b.tech].filter { !$0.isEmpty }.joined(separator: " · ")
-                if !info.isEmpty { Text(info).font(.caption).foregroundStyle(.secondary) }
-                if let p = b.parts.first { Text(p.text).font(.caption).lineLimit(2) }
+                if b.kind != "scene" && !b.name.isEmpty { Text(b.name).font(.caption).foregroundStyle(.secondary) }
+                if let p = b.parts.first { Text(p.text).font(.caption).lineLimit(4) }
                 if !b.cliff.isEmpty { Label(b.cliff, systemImage: "exclamationmark.triangle.fill").font(.caption).foregroundStyle(.orange).lineLimit(1) }
             }
             Spacer(minLength: 0)
-            if let m = b.photos.first { TVImage(src: m.thumb).frame(width: 190, height: 120).clipShape(RoundedRectangle(cornerRadius: 10)) }
+            if let m = b.photos.first { TVImage(src: m.thumb).frame(width: 150, height: 100).clipShape(RoundedRectangle(cornerRadius: 10)) }
+            if !b.side.isEmpty {
+                Divider()
+                VStack(alignment: .leading, spacing: 10) {
+                    ForEach(Array(b.side.enumerated()), id: \.offset) { _, p in TVSideItem(p: p, lines: 3) }
+                }
+                .frame(width: 370, alignment: .leading)
+            }
         }
         .padding(26)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// Jedna položka pravého panela pre produkciu.
+struct TVSideItem: View {
+    let p: TVPart
+    var lines: Int? = nil
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(p.label).font(.caption2.bold()).foregroundStyle(.secondary)
+            Text(p.text).font(.caption).lineLimit(lines).fixedSize(horizontal: false, vertical: true)
+        }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
@@ -163,34 +182,55 @@ struct TVBlockDetail: View {
     let b: TVBlock
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                TVFocusText {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text([b.time, b.title].filter { !$0.isEmpty }.joined(separator: "  ")).font(.title2.bold())
-                        let info = [b.location, b.crew.isEmpty ? "" : "štáb " + b.crew, b.tech].filter { !$0.isEmpty }.joined(separator: " · ")
-                        if !info.isEmpty { Text(info).foregroundStyle(.secondary) }
-                        if !b.cliff.isEmpty { Text("CLIFFHANGER: " + b.cliff).foregroundStyle(.orange) }
-                    }
+            HStack(alignment: .top, spacing: 40) {
+                text
+                if !b.side.isEmpty || !b.map.isEmpty { panel.frame(width: 560).focusSection() }
+            }
+            .padding(70)
+        }
+        .background(.regularMaterial)
+    }
+
+    private var text: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            TVFocusText {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text([b.time, b.title].filter { !$0.isEmpty }.joined(separator: "  ")).font(.title2.bold())
+                    if !b.cliff.isEmpty { Text("CLIFFHANGER: " + b.cliff).foregroundStyle(.orange) }
                 }
-                ForEach(Array(b.parts.enumerated()), id: \.offset) { _, p in
-                    ForEach(Array(tvChunks(p.text).enumerated()), id: \.offset) { i, t in
-                        TVFocusText {
-                            VStack(alignment: .leading, spacing: 6) {
-                                if i == 0 && !p.label.isEmpty { Text(p.label).font(.caption.bold()).foregroundStyle(.secondary) }
-                                Text(t)
-                            }
+            }
+            ForEach(Array(b.parts.enumerated()), id: \.offset) { _, p in
+                ForEach(Array(tvChunks(p.text).enumerated()), id: \.offset) { i, t in
+                    TVFocusText {
+                        VStack(alignment: .leading, spacing: 6) {
+                            if i == 0 && !p.label.isEmpty { Text(p.label).font(.caption.bold()).foregroundStyle(.secondary) }
+                            Text(t)
                         }
                     }
                 }
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 520), spacing: 30)], spacing: 30) {
-                    ForEach(Array(b.photos.enumerated()), id: \.offset) { _, m in
-                        TVFocusText { TVImage(src: m.thumb, fill: false).frame(height: 340) }
-                    }
+            }
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 480), spacing: 30)], spacing: 30) {
+                ForEach(Array(b.photos.enumerated()), id: \.offset) { _, m in
+                    TVFocusText { TVImage(src: m.thumb, fill: false).frame(height: 320) }
                 }
             }
-            .padding(80)
         }
-        .background(.regularMaterial)
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .focusSection()
+    }
+
+    private var panel: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("PRE PRODUKCIU").font(.headline).padding(.horizontal, 20).padding(.bottom, 6)
+            ForEach(Array(b.side.enumerated()), id: \.offset) { _, p in
+                ForEach(Array(tvChunks(p.text).enumerated()), id: \.offset) { _, t in
+                    TVFocusText { TVSideItem(p: TVPart(label: p.label, text: t)) }
+                }
+            }
+            if !b.map.isEmpty { TVFocusText { TVImage(src: b.map, fill: false).frame(height: 320) } }
+        }
+        .padding(.vertical, 20)
+        .background(Color.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 22))
     }
 }
 

@@ -13,7 +13,7 @@ function pic(a, b) {
 const P = [pic([224, 164, 110], [110, 90, 50]), pic([110, 190, 205], [50, 50, 120]), pic([205, 130, 190], [120, 50, 60]), pic([150, 200, 120], [40, 90, 80])];
 const ph = (i) => ({ id: 'ph' + i + Math.random().toString(36).slice(2, 6), kind: 'photo', thumb: P[i] });
 const people = [['Peter Vzorný', 'majiteľ', 0], ['Jana Vzorná', 'manažérka', 2], ['Marek Príklad', 'šéfkuchár', 1], ['Eva Skúšobná', 'čašníčka', 3]].map(([name, role, i], n) => ({ id: 'q' + n, name, role, age: String(30 + n * 7), desc: 'Krátky opis postavy.', photo: P[i] }));
-const sc = (id, time, title, text, extra) => Object.assign({ id, type: 'scene', time, title, text, note: 'Skontrolovať mikrofóny pred scénou.' }, extra);
+const sc = (id, time, title, text, extra) => Object.assign({ id, type: 'scene', time, title, text, note: 'Scéna sa nakrúca na jeden záber.', notes: 'Skontrolovať mikrofóny pred scénou. Majiteľa nepúšťať do kuchyne.', people: ['q0', 'q1'], cams: ['CAM A', 'CAM B'], sound: ['ZVUK A'] }, extra);
 const days = [
   { id: 'd1', label: 'DEŇ 1', title: 'DIAGNÓZA', date: '2027-01-12', blocks: [
     sc('b1', '8:00', 'PRÍCHOD', '<div>Moderátor prichádza do podniku a obzerá si vstupnú halu.</div><div>Majiteľ ho víta pri recepcii.</div>', { location: 'Recepcia', media: [ph(0), ph(1)], cliff: 'Majiteľ netuší, čo ho čaká.' }),

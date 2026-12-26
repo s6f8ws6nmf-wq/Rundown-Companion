@@ -12,14 +12,26 @@ function tvDoc(text) {
         var parts = [];
         var add = function (label, v) { var t = plain(v).trim(); if (t) parts.push({ label: label, text: t }); };
         add('', b.text);
-        if (b.type === 'split') (b.crews || []).forEach(function (c) { add('ŠTÁB ' + c.id + (c.name ? ' – ' + c.name : ''), c.who); });
+        var crewName = function (c) { return 'ŠTÁB ' + c.id + (c.name ? ' – ' + c.name : ''); };
+        // pravý panel pre produkciu – to isté, čo je v pravom stĺpci na Macu a v PDF
+        var side = [];
+        var put = function (label, v) { var t = plain(v).trim(); if (t) side.push({ label: label, text: t }); };
+        var names = function (ids) { return (ids || []).map(function (id) { return (p.people.find(function (q) { return q.id === id; }) || {}).name; }).filter(Boolean).join(', '); };
+        var mi = RD.mapInfo(b.map);
+        put('LOKÁCIA', b.location); put('POSTAVY', names(b.people)); put('ŠTÁB', b.crew); put('TECHNIKA', RD.techSummary(b));
+        put('PRODUKČNÁ POZNÁMKA', b.notes); put('CIEĽ', b.goal);
+        if (b.type === 'split') (b.crews || []).forEach(function (c) {
+          add(crewName(c), c.who);
+          put(crewName(c), [names(c.people), RD.techSummary({ cams: c.cams, sound: c.sound }), plain(c.notes).trim()].filter(Boolean).join('\n'));
+        });
+        if (mi) put('TRASA', mi.pts.map(function (q) { return q.l + '  ' + q.name; }).concat(mi.total.txt).join('\n'));
+        put('ODKAZY', (b.media || []).filter(function (m) { return m.kind === 'link'; }).map(function (m) { return m.title || m.url; }).join('\n'));
         if (b.type === 'sync') RD.syncItems(p, b).forEach(function (s) { add(s.name || 'Postava', s.text); });
         (b.fields || []).forEach(function (f) { add(f.label, f.text); });
-        add('CIEĽ', b.goal); add('POZNÁMKY', b.notes); add('PRODUKCIA', b.note); add('REKVIZITY', b.props); add('PRODUCT PLACEMENT', b.pp);
+        add('POZNÁMKA', b.note); add('REKVIZITY', b.props); add('PRODUCT PLACEMENT', b.pp);
         var kind = (RD.BLOCK_TYPES[b.type] || {}).short || '';
         return {
-          id: String(b.id || j), kind: b.type, name: kind, title: b.title || kind, time: b.time || '', location: b.location || '',
-          tech: RD.techSummary(b) || '', crew: b.crew || '', cliff: plain(b.cliff).trim(), parts: parts, photos: photos(b.media)
+          id: String(b.id || j), kind: b.type, name: kind, title: b.title || kind, time: b.time || '', side: side, map: (b.map && b.map.img) || '', cliff: plain(b.cliff).trim(), parts: parts, photos: photos(b.media)
         };
       })
     };
