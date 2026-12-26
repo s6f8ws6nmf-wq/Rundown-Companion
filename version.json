@@ -2,9 +2,9 @@
   "version": "1.7.17",
   "notes": "• WhatsApp: po vymazaní textu sa správy dajú prevziať znova\n• iPhone: skrytá diagnostika čítania z WhatsAppu (iba počty a stavy)",
   "ios": {
-    "version": "1.8.13",
-    "build": 268,
+    "version": "1.8.14",
+    "build": 269,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "• Nový Koncept: blok textu s fotkami, WhatsApp v jednom textovom poli, priložené súbory, prezentácie a prepisy videí\n• Správy z vybraných konverzácií sa natiahnu samy a nezdvoja sa\n• Obsah starších konceptov sa prenesie do nového rozloženia\n• Aktualizujte Mac aj iPhone naraz"
+    "notes": "• WhatsApp: po vymazaní textu sa správy dajú prevziať znova\n• iPhone: skrytá diagnostika čítania z WhatsAppu (iba počty a stavy)"
   }
 }
