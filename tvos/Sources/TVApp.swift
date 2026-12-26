@@ -10,6 +10,7 @@ struct RundownTVApp: App {
                 if let dav = store.dav { TVRoot(dav: dav).id(dav.user + dav.server) }
                 else { TVLogin() }
             }
+            .preferredColorScheme(.dark)          // biele písmo na fialovom pozadí
             .environmentObject(store)
         }
     }
@@ -65,6 +66,7 @@ struct TVLogin: View {
         }
         .padding(60)
         .tvGlass(44)
+        .tvBackdrop()
     }
 
     private var manualForm: some View {
@@ -83,6 +85,7 @@ struct TVLogin: View {
         .frame(maxWidth: 900)
         .padding(60)
         .tvGlass(44)
+        .tvBackdrop()
     }
 
     private func login() async {
@@ -105,9 +108,9 @@ struct TVRoot: View {
 
     var body: some View {
         TabView(selection: $tab) {
-            TVLibrary().tabItem { Label("Knižnica", systemImage: "books.vertical") }.tag(0)
-            TVPlan().tabItem { Label("Kalendár", systemImage: "calendar") }.tag(1)
-            TVSettings().tabItem { Label("Nastavenia", systemImage: "gearshape") }.tag(2)
+            TVLibrary().tvBackdrop().tabItem { Label("Knižnica", systemImage: "books.vertical") }.tag(0)
+            TVPlan().tvBackdrop().tabItem { Label("Kalendár", systemImage: "calendar") }.tag(1)
+            TVSettings().tvBackdrop().tabItem { Label("Nastavenia", systemImage: "gearshape") }.tag(2)
         }
         .environmentObject(lib)
         .task {

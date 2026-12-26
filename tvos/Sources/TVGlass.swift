@@ -47,3 +47,17 @@ struct TVGlassCard: ButtonStyle {
         }
     }
 }
+
+/// Pozadie celej appky: fialový prechod z ikony aplikácie.
+struct TVBackdrop: View {
+    private func c(_ r: Double, _ g: Double, _ b: Double) -> Color { Color(red: r / 255, green: g / 255, blue: b / 255) }
+    var body: some View {
+        LinearGradient(stops: [.init(color: c(167, 158, 251), location: 0), .init(color: c(151, 139, 243), location: 0.3), .init(color: c(92, 71, 217), location: 1)],
+                       startPoint: .topLeading, endPoint: .bottomTrailing)
+            .ignoresSafeArea()
+    }
+}
+
+extension View {
+    func tvBackdrop() -> some View { frame(maxWidth: .infinity, maxHeight: .infinity).background(TVBackdrop()) }
+}

@@ -80,6 +80,7 @@ struct TVDocScreen: View {
             } else if !err.isEmpty { Text(err).foregroundStyle(.red) }
             else { ProgressView("Načítavam…") }
         }
+        .tvBackdrop()
         .task { if data == nil { await load() } }
     }
 
@@ -221,7 +222,7 @@ struct TVBlockDetail: View {
             }
             .padding(70)
         }
-        .background(.regularMaterial)
+        .tvBackdrop()
     }
 
     private var text: some View {
@@ -294,7 +295,7 @@ struct TVSlides: View {
 
     var body: some View {
         ZStack {
-            Color.black.ignoresSafeArea()
+            TVBackdrop()
             if doc.slides.isEmpty { Text("Prezentácia je prázdna.") }
             else { slide(doc.slides[min(i, doc.slides.count - 1)]) }
         }
