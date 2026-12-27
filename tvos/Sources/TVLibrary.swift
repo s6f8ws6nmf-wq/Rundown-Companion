@@ -2,12 +2,15 @@ import SwiftUI
 
 struct TVLibrary: View {
     @EnvironmentObject var lib: LibStore
-    @State private var kind = "scen"
     @State private var path = NavigationPath()
 
-    private var docs: [DocInfo] {
-        lib.docs(kind).filter { $0.file != nil && !(kind == "scen" && ($0.concept == true || $0.state == "KONCEPT")) }          // koncepty sa na TV neukazujú
-            .sorted { ($0.rank, $1.title) > ($1.rank, $0.title) }
+    /// Riadky ako na Macu: prezentácia, scenár a dispozícia spolu. Koncepty sa na TV neukazujú.
+    private var rows: [DocRow] {
+        DocRow.build(lib.docs.filter { $0.file != nil }).compactMap { r in
+            var r = r
+            if let s = r.scen, s.kind == "scen", s.concept == true || s.state == "KONCEPT" { r.scen = nil }
+            return r.all.isEmpty && r.scen == nil ? nil : r
+        }
     }
 
     // Úvod appky: prehliadač knižníc. Po výbere knižnice jej dokumenty.
@@ -39,7 +42,7 @@ struct TVLibrary: View {
                 if let l = lib.libs.first(where: { $0.name.contains("UKÁŽKA") }) {
                     if path.isEmpty { path.append(l) }
                     if k.isEmpty { return }
-                    if let d = lib.docs(k).first(where: { $0.title.hasPrefix("Penzión Vzor") }) { kind = k; path.append(d); return }
+                    if let d = lib.docs(k).first(where: { $0.title.hasPrefix("Penzión Vzor") }) { path.append(d); return }
                 }
                 try? await Task.sleep(nanoseconds: 1_000_000_000)
             }
@@ -50,38 +53,94 @@ struct TVLibrary: View {
     private func documents(_ l: DavItem) -> some View {
         let ready = lib.lib?.path == l.path
         return ScrollView {
-            VStack(spacing: 30) {
+            VStack(spacing: 40) {
                 Text(l.name).font(.title.bold())
-                HStack(spacing: 24) {
-                    ForEach([("scen", "Scenáre"), ("pres", "Prezentácie"), ("dispo", "Dispozície")], id: \.0) { k, n in
-                        Button { kind = k } label: { Text(n).font(.headline).opacity(kind == k ? 1 : 0.55).padding(.horizontal, 34).padding(.vertical, 16) }
-                            .buttonStyle(TVGlassCard(radius: 40))
-                    }
-                }
-                if !ready || docs.isEmpty { Text(!ready || lib.loading ? "Načítavam…" : "Nič tu nie je.").foregroundStyle(.secondary) }
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 40), count: 4), spacing: 40) {
-                    ForEach(ready ? docs : []) { d in
-                        NavigationLink(value: d) { card(d) }.buttonStyle(TVGlassCard())
-                    }
+                if !ready || rows.isEmpty { Text(!ready || lib.loading ? "Načítavam…" : "Nič tu nie je.").foregroundStyle(.secondary) }
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 40, alignment: .top), count: 3), alignment: .center, spacing: 50) {
+                    ForEach(ready ? rows : []) { group($0) }
                 }
             }
             .padding(50)
         }
     }
 
-    private func card(_ d: DocInfo) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Image(systemName: d.kind == "pres" ? "rectangle.on.rectangle" : d.kind == "dispo" ? "list.bullet.rectangle" : "film").font(.title2)
-                Spacer()
-                if d.work { Image(systemName: "pin.fill") }
+    /// Prepojené dokumenty do seba zapadajú ako puzzle.
+    private func group(_ r: DocRow) -> some View {
+        let docs = r.all
+        return VStack(spacing: 0) {
+            ForEach(Array(docs.enumerated()), id: \.element.id) { i, d in
+                let shape = PuzzleShape(start: i == 0 ? .round : .joint, end: i == docs.count - 1 ? .round : .joint, vertical: true, r: 28, c: 26)
+                NavigationLink(value: d) { TVDocCard(doc: d, log: d.id == r.scen?.id && !r.logs.isEmpty, shape: shape) }
+                    .buttonStyle(TVPuzzleStyle(shape: shape))
+                    .zIndex(Double(docs.count - i))
             }
-            Spacer(minLength: 0)
-            Text(d.title).font(.headline).lineLimit(2)
-            Text([d.ep, d.state ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary)
         }
-        .padding(30)
-        .frame(maxWidth: .infinity, minHeight: 220, alignment: .leading)
+        .focusSection()
+    }
+}
+
+/// Karta dokumentu: ikona druhu, názov, séria, počet dní a scén, stav.
+struct TVDocCard: View {
+    let doc: DocInfo
+    let log: Bool
+    let shape: PuzzleShape
+    @Environment(\.isFocused) private var focused
+
+    private static let day: DateFormatter = { let f = DateFormatter(); f.locale = Locale(identifier: "sk_SK"); f.dateFormat = "d. M. yyyy"; return f }()
+    private var meta: String {
+        var a = ["\(doc.days) dní", "\(doc.scenes) scén"]
+        if let m = doc.modified { a.append(TVDocCard.day.string(from: m)) }
+        return a.joined(separator: " · ")
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 16) {
+                KindIcon(kind: doc.kind, size: 34)
+                Text(doc.title).font(.system(size: 30, weight: .bold)).lineLimit(1)
+                if !doc.ep.isEmpty { Text(doc.ep).font(.system(size: 22, weight: .bold)).opacity(0.6) }
+                Spacer(minLength: 0)
+                if doc.work { Image(systemName: "pin.fill").font(.system(size: 22)).foregroundStyle(Kind.color(doc.kind)) }
+            }
+            HStack(spacing: 12) {
+                Text(meta).font(.system(size: 22)).opacity(0.65).lineLimit(1)
+                Spacer(minLength: 0)
+                if doc.state == "FINAL" { chip("FINAL", Color(red: 0.25, green: 0.66, blue: 0.40)) }
+                if doc.state == "WORK" { chip("WORK", Color(red: 0.36, green: 0.55, blue: 0.95)) }
+                if log { chip("LOG", Kind.color("log")) }
+            }
+            .frame(height: 38)
+        }
+        .foregroundStyle(focused ? Color.black : Color.white)
+        .padding(.horizontal, 28).padding(.vertical, 26)
+        .padding(.top, shape.start == .joint ? 18 : 0)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func chip(_ t: String, _ c: Color) -> some View {
+        Text(t).font(.system(size: 19, weight: .heavy)).kerning(1).foregroundStyle(c)
+            .padding(.horizontal, 16).frame(height: 38)
+            .background(RoundedRectangle(cornerRadius: 10).fill(c.opacity(0.14)))
+            .overlay(RoundedRectangle(cornerRadius: 10).stroke(c.opacity(0.6), lineWidth: 2))
+    }
+}
+
+/// Vybraná karta sa rozsvieti nabielo a mierne zväčší.
+struct TVPuzzleStyle: ButtonStyle {
+    let shape: PuzzleShape
+    func makeBody(configuration: Configuration) -> some View { Look(configuration: configuration, shape: shape) }
+    private struct Look: View {
+        let configuration: Configuration
+        let shape: PuzzleShape
+        @Environment(\.isFocused) private var focused
+        var body: some View {
+            configuration.label
+                .background(shape.fill(focused ? Color.white : Color(red: 0.12, green: 0.11, blue: 0.20).opacity(0.82)))
+                .overlay(shape.stroke(Color.white.opacity(focused ? 0 : 0.22), lineWidth: 2))
+                .scaleEffect(focused ? 1.05 : 1)
+                .shadow(color: .black.opacity(focused ? 0.4 : 0), radius: 24, y: 14)
+                .animation(.easeOut(duration: 0.15), value: focused)
+        }
     }
 }
 

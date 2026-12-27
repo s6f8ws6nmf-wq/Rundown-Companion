@@ -22,7 +22,11 @@ const days = [
     sc('b4', '14:00', 'PORADA', '<div>Zhodnotenie prvého dňa s celou rodinou.</div>', { location: 'Salónik' })] },
   { id: 'd2', label: 'DEŇ 2', title: 'ZMENA', date: '2027-01-13', blocks: [sc('b5', '9:00', 'PREMENA JEDÁLNE', 'Začína sa prerábať.')] }];
 const put = (n, o) => { const s = RD.normalize(Object.assign({ show: 'UKÁŽKA' }, o)); fs.mkdirSync(path.join(L, n), { recursive: true }); fs.writeFileSync(path.join(L, n, n + '.rundown'), RD.serialize(s)); };
-put('Penzión Vzor', { id: 's1', kind: 'scen', title: 'Penzión Vzor', work: true, workAt: Date.now(), days, people });
+put('Penzión Vzor', { id: 's1', kind: 'scen', title: 'Penzión Vzor', work: true, workAt: Date.now(), final: true, season: '6', days, people });
+put('Penzión Vzor – log', { id: 'l1', kind: 'log', title: 'Penzión Vzor', link: { id: 's1', title: 'Penzión Vzor' }, days });
+put('Chata Príklad', { id: 's2', kind: 'scen', title: 'Chata Príklad', season: '6', days, people });
+put('Chata Príklad – prezentácia', { id: 'p2', kind: 'pres', title: 'Chata Príklad', link: { id: 's2', title: 'Chata Príklad' }, people });
+put('Hotel Ukážkový', { id: 's3', kind: 'scen', title: 'Hotel Ukážkový', days, people });
 put('Penzión Vzor – prezentácia', { id: 'p1', kind: 'pres', title: 'Penzión Vzor', link: { id: 's1', title: 'Penzión Vzor' }, people, pres: { m: 1, sub: '', slides: [
   { id: 'sl1', kind: 'title', title: 'PENZIÓN VZOR', text: 'Rodinný penzión, ktorý funguje tretí rok.', photos: [ph(1)] },
   { id: 'sl2', kind: 'people', title: 'KTO JE KTO', photos: [] },
