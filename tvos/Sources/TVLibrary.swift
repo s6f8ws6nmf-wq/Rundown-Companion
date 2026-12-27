@@ -56,7 +56,7 @@ struct TVLibrary: View {
             VStack(spacing: 40) {
                 Text(l.name).font(.title.bold())
                 if !ready || rows.isEmpty { Text(!ready || lib.loading ? "Načítavam…" : "Nič tu nie je.").foregroundStyle(.secondary) }
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 40, alignment: .top), count: 3), alignment: .center, spacing: 50) {
+                LazyVStack(spacing: 36) {
                     ForEach(ready ? rows : []) { group($0) }
                 }
             }
@@ -64,15 +64,23 @@ struct TVLibrary: View {
         }
     }
 
-    /// Prepojené dokumenty do seba zapadajú ako puzzle.
+    /// Jeden riadok: prezentácia vľavo, scenár v strede, dispozícia vpravo; prepojené do seba zapadajú ako puzzle.
     private func group(_ r: DocRow) -> some View {
-        let docs = r.all
-        return VStack(spacing: 0) {
-            ForEach(Array(docs.enumerated()), id: \.element.id) { i, d in
-                let shape = PuzzleShape(start: i == 0 ? .round : .joint, end: i == docs.count - 1 ? .round : .joint, vertical: true, r: 28, c: 26)
-                NavigationLink(value: d) { TVDocCard(doc: d, log: d.id == r.scen?.id && !r.logs.isEmpty, shape: shape) }
-                    .buttonStyle(TVPuzzleStyle(shape: shape))
-                    .zIndex(Double(docs.count - i))
+        let cols = [r.pres, r.scen.map { [$0] } ?? [], r.dispo]
+        return HStack(alignment: .top, spacing: 0) {
+            ForEach(0..<3, id: \.self) { i in
+                // so susedom sa spája; kde susedný dokument chýba, karta je zaoblená a ostane medzera
+                let left = i > 0 && !cols[i - 1].isEmpty, right = i < 2 && !cols[i + 1].isEmpty
+                VStack(spacing: 12) {
+                    ForEach(cols[i]) { d in
+                        let first = d.id == cols[i].first?.id
+                        let shape = PuzzleShape(start: left && first ? .joint : .round, end: right && first ? .joint : .round, r: 30, c: 26)
+                        NavigationLink(value: d) { TVDocCard(doc: d, log: d.id == r.scen?.id && !r.logs.isEmpty, shape: shape) }
+                            .buttonStyle(TVPuzzleStyle(shape: shape))
+                    }
+                }
+                .frame(maxWidth: .infinity)
+                .zIndex(Double(3 - i))
             }
         }
         .focusSection()
@@ -112,8 +120,8 @@ struct TVDocCard: View {
             .frame(height: 38)
         }
         .foregroundStyle(focused ? Color.black : Color.white)
-        .padding(.horizontal, 28).padding(.vertical, 26)
-        .padding(.top, shape.start == .joint ? 18 : 0)
+        .padding(.horizontal, 26).padding(.vertical, 26)
+        .padding(.leading, shape.start == .joint ? 26 : 0)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
