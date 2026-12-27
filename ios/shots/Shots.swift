@@ -90,6 +90,17 @@ final class Shots: XCTestCase {
         tap(app.tabBars.buttons["Kalendár"], 20); sleep(3); shot("9b-mesiac-kompaktny"); app.swipeLeft(); sleep(1); shot("9c-kompaktny-dalsi")
     }
 
+    /// Nastavenia posunuté na „Prepisy videí“.
+    func testPrepisy() {
+        XCUIDevice.shared.appearance = .light
+        app.launch()
+        pair()
+        tap(app.tabBars.buttons["Knižnica"], 30); sleep(1)
+        let b = app.navigationBars.buttons; b.element(boundBy: b.count - 1).tap(); sleep(2)
+        for _ in 0..<4 { if app.buttons["Uložiť token"].isHittable { break }; app.swipeUp(); sleep(1) }
+        app.swipeUp(velocity: .slow); sleep(1); shot("8b-prepisy")
+    }
+
     /// Preberanie správ z (napodobeného) WhatsApp Web až do textu konceptu.
     func testWA() {
         app.launchArguments = ["-shotWA", "http://127.0.0.1:8899/wa", "-waweb.help", "YES", "-waweb.groups.s5", "(\"Štáb epizóda\", \"Penzión – majiteľ\")"]
