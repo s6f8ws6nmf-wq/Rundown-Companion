@@ -2,9 +2,9 @@
   "version": "1.7.19",
   "notes": "• Aktualizácia ide vždy rovno na najnovšiu verziu, medziverzie sa preskočia\n• WhatsApp: viac trpezlivosti pri staršej histórii, ručné posúvanie v iPhone, žiadne dve čítania naraz",
   "ios": {
-    "version": "1.8.17",
-    "build": 272,
+    "version": "1.8.18",
+    "build": 273,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "• Apple TV: prihlásenie naskenovaním QR kódu z televízora"
+    "notes": "• WhatsApp: otvorený chat sa už počas čítania nestratí\n• Prepisy videí: dá sa zadať vlastný Vimeo token"
   }
 }
