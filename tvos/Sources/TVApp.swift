@@ -113,6 +113,13 @@ struct TVRoot: View {
             TVSettings().tvBackdrop().tabItem { Label("Nastavenia", systemImage: "slider.horizontal.3") }.tag(2)
         }
         .environmentObject(lib)
+        .modifier(TVNotices(lib: lib))
+        .task {                                          // kým je appka otvorená, sama sleduje zmeny v cloude
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 120_000_000_000)
+                if phase == .active { await lib.wake() }
+            }
+        }
         .task {
             await lib.start()
             #if targetEnvironment(simulator)
@@ -232,7 +239,7 @@ struct TVSettings: View {
                     .focused($focus, equals: "lib")
                 NavigationLink(value: "over") { TVRowLabel(name: "Prekrytie kalendárov", value: overCount == 0 ? "Vypnuté" : "\(overCount)", icon: "chevron.right") }
                     .focused($focus, equals: "over")
-                Button { Task { await lib.reload() } } label: { TVRowLabel(name: "Obnoviť z cloudu", value: lib.loading ? "Obnovujem…" : "", icon: "") }
+                Button { Task { await lib.reload(); if lib.err.isEmpty && !lib.offline { lib.say("Obnovené z cloudu.") } } } label: { TVRowLabel(name: "Obnoviť z cloudu", value: lib.loading ? "Obnovujem…" : "", icon: "") }
                     .focused($focus, equals: "reload")
                 NavigationLink(value: "account") { TVRowLabel(name: "Účet", value: lib.dav.user, icon: "chevron.right") }
                     .focused($focus, equals: "account")
@@ -327,5 +334,70 @@ struct TVOverPage: View {
         let missing = TVOver.saved(open).filter { s in over.contains(s.path) && !(plans ?? []).contains { $0.path == s.path } }   // teraz nenájdené
         TVOver.save(missing + (plans ?? []).filter { over.contains($0.path) }, open)
         overStamp += 1
+    }
+}
+
+/// Krátke hlásenia dole na obrazovke (ako na Macu a iPhone). Na ikone appky sa nič neukazuje.
+struct TVNotices: ViewModifier {
+    @ObservedObject var lib: LibStore
+    @State private var text = ""
+    @State private var icon = ""
+    @State private var seen: [String: String] = [:]        // dokument → verzia súboru
+    @State private var seenLib = ""
+    @State private var shown = 0
+
+    func body(content: Content) -> some View {
+        content
+            .overlay(alignment: .bottom) {
+                if !text.isEmpty {
+                    HStack(spacing: 18) {
+                        Image(systemName: icon).font(.system(size: 30, weight: .bold))
+                        Text(text).font(.callout.weight(.semibold)).lineLimit(2)
+                    }
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 40).padding(.vertical, 24)
+                    .background(Color(red: 0.19, green: 0.13, blue: 0.48).opacity(0.94), in: Capsule())
+                    .overlay(Capsule().strokeBorder(Color.white.opacity(0.45), lineWidth: 2))
+                    .shadow(color: .black.opacity(0.4), radius: 24, y: 12)
+                    .padding(.bottom, 40)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .allowsHitTesting(false)
+                }
+            }
+            .animation(.spring(response: 0.4, dampingFraction: 0.8), value: text)
+            .onChange(of: lib.offline) { _, off in show(off ? "Bez spojenia, zobrazuje sa uložený stav." : "Spojenie s cloudom je obnovené.", off ? "wifi.slash" : "wifi") }
+            .onChange(of: lib.err) { _, e in if !e.isEmpty { show(e, "exclamationmark.triangle.fill") } }
+            .onChange(of: lib.note) { _, n in if !n.isEmpty { show(n, "info.circle.fill") } }
+            .onChange(of: lib.loading) { _, on in if !on { changes() } }
+            #if targetEnvironment(simulator)
+            .task {
+                guard UserDefaults.standard.string(forKey: "shot") == "colors" else { return }
+                try? await Task.sleep(nanoseconds: 26_000_000_000)
+                show("Zmenený dokument: Penzión Vzor", "arrow.triangle.2.circlepath")
+            }
+            #endif
+    }
+
+    /// Po obnovení z cloudu povie, čo pribudlo alebo sa zmenilo (porovnáva v rámci tej istej knižnice).
+    private func changes() {
+        let path = lib.lib?.path ?? ""
+        var now: [String: String] = [:], fresh: [String] = [], changed: [String] = []
+        for d in lib.docs {
+            guard let f = d.file else { continue }
+            now[f.path] = f.etag
+            if path != seenLib || seen.isEmpty { continue }
+            if let old = seen[f.path] { if !old.isEmpty && !f.etag.isEmpty && old != f.etag { changed.append(d.title) } }
+            else { fresh.append(d.title) }
+        }
+        seen = now; seenLib = path
+        let list = { (a: [String]) in a.count > 2 ? "\(a[0]), \(a[1]) a ďalšie (\(a.count - 2))" : a.joined(separator: ", ") }
+        if !changed.isEmpty { show("Zmenený dokument: " + list(changed), "arrow.triangle.2.circlepath") }
+        else if !fresh.isEmpty { show("Nový dokument: " + list(fresh), "plus.circle.fill") }
+    }
+
+    private func show(_ s: String, _ i: String) {
+        text = s; icon = i; shown += 1
+        let my = shown
+        Task { try? await Task.sleep(nanoseconds: 6_000_000_000); if my == shown { text = "" } }
     }
 }

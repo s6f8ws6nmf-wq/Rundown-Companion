@@ -18,12 +18,15 @@ const days = [
   { id: 'd1', label: 'DEŇ 1', title: 'DIAGNÓZA', date: '2027-01-12', blocks: [
     sc('b1', '8:00', 'PRÍCHOD', '<div>Moderátor prichádza do podniku a obzerá si vstupnú halu.</div><div>Majiteľ ho víta pri recepcii.</div>', { location: 'Recepcia', media: [ph(0), ph(1)], cliff: 'Majiteľ netuší, čo ho čaká.' }),
     { id: 'b2', type: 'split', time: '9:30', crews: [{ id: 'A', who: 'réžia, kamera 1' }, { id: 'B', who: 'kamera 2, zvuk' }] },
+    sc('b3', '10:00', 'OCHUTNÁVKA', '<div>Šéfkuchár prinesie tri jedlá.</div>', { location: 'Jedáleň', media: [ph(2)] }),
+    sc('b4', '14:00', 'PORADA', '<div>Zhodnotenie prvého dňa s celou rodinou.</div>', { location: 'Salónik' })] },
+  { id: 'd2', label: 'DEŇ 2', title: 'ZMENA', date: '2027-01-13', blocks: [
     { id: 'b6', type: 'band', color: 'red', title: 'STOPTRIK' },
     { id: 'b7', type: 'note', title: 'POZNÁMKA', text: 'Obed pre štáb o 12:30.' },
     { id: 'b8', type: 'band', color: 'dot', title: 'Detaily kuchyne' },
-    sc('b3', '10:00', 'OCHUTNÁVKA', '<div>Šéfkuchár prinesie tri jedlá.</div>', { location: 'Jedáleň', media: [ph(2)] }),
-    sc('b4', '14:00', 'PORADA', '<div>Zhodnotenie prvého dňa s celou rodinou.</div>', { location: 'Salónik' })] },
-  { id: 'd2', label: 'DEŇ 2', title: 'ZMENA', date: '2027-01-13', blocks: [sc('b5', '9:00', 'PREMENA JEDÁLNE', 'Začína sa prerábať.')] }];
+    { id: 'b9', type: 'split', time: '9:30', crews: [{ id: 'A', who: 'réžia, kamera 1' }, { id: 'B', who: 'kamera 2, zvuk' }] },
+    Object.assign(sc('b10', '10:00', 'OCHUTNÁVKA V KUCHYNI', 'Šéfkuchár prinesie tri jedlá.'), { crew: 'A' }),
+    sc('b5', '11:00', 'PREMENA JEDÁLNE', 'Začína sa prerábať.')] }];
 const put = (n, o) => { const s = RD.normalize(Object.assign({ show: 'UKÁŽKA' }, o)); fs.mkdirSync(path.join(L, n), { recursive: true }); fs.writeFileSync(path.join(L, n, n + '.rundown'), RD.serialize(s)); };
 put('Penzión Vzor', { id: 's1', kind: 'scen', title: 'Penzión Vzor', work: true, workAt: Date.now(), final: true, season: '6', days, people });
 put('Penzión Vzor – log', { id: 'l1', kind: 'log', title: 'Penzión Vzor', link: { id: 's1', title: 'Penzión Vzor' }, days });

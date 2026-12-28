@@ -36,7 +36,7 @@ struct TVLibrary: View {
         #if targetEnvironment(simulator)
         .task {
             let shot = UserDefaults.standard.string(forKey: "shot") ?? ""
-            let want = ["docs": "", "scen": "scen", "block": "scen", "pres": "pres", "dispo": "dispo"][shot]
+            let want = ["docs": "", "scen": "scen", "block": "scen", "pres": "pres", "dispo": "dispo", "colors": "scen"][shot]
             guard let k = want else { return }
             for _ in 0..<60 {
                 if let l = lib.libs.first(where: { $0.name.contains("UKÁŽKA") }) {

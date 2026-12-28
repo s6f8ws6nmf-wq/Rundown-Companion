@@ -143,7 +143,8 @@ struct TVScenario: View {
         .toolbar(.hidden, for: .tabBar)
         .fullScreenCover(item: $open) { TVBlockDetail(b: $0) }
         #if targetEnvironment(simulator)
-        .task { if UserDefaults.standard.string(forKey: "shot") == "block" { open = doc.days.first?.blocks.first } }
+        .task { if UserDefaults.standard.string(forKey: "shot") == "block" { open = doc.days.first?.blocks.first }
+                if UserDefaults.standard.string(forKey: "shot") == "colors" { day = 1 } }
         #endif
     }
 
