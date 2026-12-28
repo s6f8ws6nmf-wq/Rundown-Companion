@@ -25,8 +25,8 @@ struct RootView: View {
         .alert(tvNote, isPresented: Binding(get: { !tvNote.isEmpty }, set: { if !$0 { tvNote = "" } })) { Button("OK", role: .cancel) {} }
         .tint(.rdAcc)
         .environmentObject(lib)
-        .task { await lib.start() }
-        .onChange(of: phase) { p in if p == .active { Task { await lib.wake() } } }
+        .task { CalLink.shared.dav = lib.dav; CalLink.shared.loadMine(); await lib.start() }
+        .onChange(of: phase) { p in if p == .active { CalLink.shared.loadMine(); Task { await lib.wake() } } }
     }
 }
 

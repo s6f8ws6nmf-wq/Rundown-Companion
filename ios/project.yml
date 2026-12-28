@@ -21,8 +21,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: sk.creativision.rundown
         PRODUCT_NAME: RundownCompanion
-        MARKETING_VERSION: "1.8.18"
-        CURRENT_PROJECT_VERSION: "273"
+        MARKETING_VERSION: "1.8.19"
+        CURRENT_PROJECT_VERSION: "274"
         TARGETED_DEVICE_FAMILY: "1,2"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         SWIFT_VERSION: "5.0"
@@ -51,8 +51,8 @@ targets:
             LSHandlerRank: Alternate
             LSItemContentTypes: [public.zip-archive, public.plain-text]
         NSPhotoLibraryUsageDescription: "Fotky, ktoré vyberiete, sa pridajú do konceptu a nahrajú do vášho cloudu."
-        NSCalendarsFullAccessUsageDescription: "Appka zapíše dni výrob do vlastného kalendára v iPhone a ukáže vaše udalosti pri dňoch harmonogramu."
-        NSCalendarsUsageDescription: "Appka zapíše dni výrob do vlastného kalendára v iPhone a ukáže vaše udalosti pri dňoch harmonogramu."
+        NSCalendarsFullAccessUsageDescription: "Appka zapíše dni výrob do vlastného kalendára v iPhone a ukáže vaše udalosti pri dňoch harmonogramu (ak to zapnete, aj na vašej Apple TV)."
+        NSCalendarsUsageDescription: "Appka zapíše dni výrob do vlastného kalendára v iPhone a ukáže vaše udalosti pri dňoch harmonogramu (ak to zapnete, aj na vašej Apple TV)."
         NSLocalNetworkUsageDescription: "Prihlásenie Apple TV v domácej sieti."
         NSCameraUsageDescription: "Kamera sa používa na naskenovanie QR kódu párovania z appky na Macu a na fotky do konceptu."
         NSAppTransportSecurity:

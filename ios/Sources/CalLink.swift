@@ -12,6 +12,7 @@ struct MyEvent: Identifiable {
     let title: String
     let time: String          // prázdne = celý deň
     let color: Color
+    let hex: String
 }
 
 struct PhoneCal: Identifiable {
@@ -33,6 +34,9 @@ final class CalLink: ObservableObject {
     @Published var on: Bool { didSet { set.set(on, forKey: "ekOn") } }
     @Published var marks: Bool { didSet { set.set(marks, forKey: "ekMarks") } }
     @Published var mineOn: Bool { didSet { set.set(mineOn, forKey: "ekMine"); loadMine() } }
+    @Published var tvOn: Bool { didSet { set.set(tvOn, forKey: "ekTV"); publishTV() } }
+    var dav: Dav?                             // kam sa ukladajú udalosti pre Apple TV
+    static let tvFile = "Rundown – môj kalendár.json"     // v koreni účtu, mimo spoločného priečinka RUNDOWN APPS
     @Published var hidden: Set<String> { didSet { set.set(Array(hidden), forKey: "ekHidden"); loadMine() } }
     @Published private(set) var mine: [String: [MyEvent]] = [:]
     @Published private(set) var cals: [PhoneCal] = []
@@ -43,6 +47,7 @@ final class CalLink: ObservableObject {
         on = set.bool(forKey: "ekOn")
         marks = set.object(forKey: "ekMarks") as? Bool ?? true
         mineOn = set.bool(forKey: "ekMine")
+        tvOn = set.bool(forKey: "ekTV")
         hidden = Set(set.stringArray(forKey: "ekHidden") ?? [])
         if Self.allowed {
             loadMine()
@@ -85,11 +90,11 @@ final class CalLink: ObservableObject {
     // MARK: moje udalosti → do appky
 
     func loadMine() {
-        guard Self.allowed else { mine = [:]; return }
+        guard Self.allowed else { mine = [:]; publishTV(); return }
         let all = store.calendars(for: .event).filter { !$0.title.hasPrefix(Self.prefix) }
         cals = all.map { PhoneCal(id: $0.calendarIdentifier, title: $0.title, color: Color(cgColor: $0.cgColor)) }.sorted { $0.title.localizedCompare($1.title) == .orderedAscending }
         let use = all.filter { !hidden.contains($0.calendarIdentifier) }
-        guard mineOn, !use.isEmpty else { mine = [:]; return }
+        guard mineOn, !use.isEmpty else { mine = [:]; publishTV(); return }
         let a = Self.date(Cal.today - 366), b = Self.date(Cal.today + 731), st = store
         Task {
             let r = await Task.detached(priority: .utility) { () -> [String: [MyEvent]] in
@@ -101,13 +106,37 @@ final class CalLink: ObservableObject {
                     guard let s = e.startDate, let z = e.endDate else { continue }
                     let first = CalLink.num(s, g), last = max(first, CalLink.num(z > s ? z.addingTimeInterval(-1) : z, g))
                     for n in first...min(last, first + 60) {
-                        let ev = MyEvent(id: "\(k)-\(n)", title: e.title ?? "", time: e.isAllDay ? "" : (n == first ? f.string(from: s) + (n == last ? "–" + f.string(from: z) : "") : ""), color: Color(cgColor: e.calendar.cgColor))
+                        let ev = MyEvent(id: "\(k)-\(n)", title: e.title ?? "", time: e.isAllDay ? "" : (n == first ? f.string(from: s) + (n == last ? "–" + f.string(from: z) : "") : ""), color: Color(cgColor: e.calendar.cgColor), hex: CalLink.hex(e.calendar.cgColor))
                         out[Cal.iso(n), default: []].append(ev)
                     }
                 }
                 return out
             }.value
-            if mineOn { mine = r }
+            if mineOn { mine = r; publishTV() }
+        }
+    }
+
+    nonisolated static func hex(_ c: CGColor) -> String {
+        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        UIColor(cgColor: c).getRed(&r, green: &g, blue: &b, alpha: &a)
+        let v = { (x: CGFloat) in Int((min(max(x, 0), 1) * 255).rounded()) }
+        return String(format: "#%02X%02X%02X", v(r), v(g), v(b))
+    }
+
+    /// Udalosti pre Apple TV (mesiac dozadu, rok dopredu). Po vypnutí sa v cloude nahradia prázdnym zoznamom.
+    func publishTV() {
+        guard let dav else { return }
+        var days: [String: [[String: String]]] = [:]
+        if tvOn && mineOn {
+            let a = Cal.iso(Cal.today - 31), b = Cal.iso(Cal.today + 366)
+            for (k, v) in mine where k >= a && k <= b { days[k] = v.map { ["t": $0.title, "h": $0.time, "c": $0.hex] } }
+        }
+        guard let data = try? JSONSerialization.data(withJSONObject: ["days": days], options: [.sortedKeys]) else { return }
+        let new = dav.user + "|" + String(decoding: data, as: UTF8.self), old = set.string(forKey: "ekTVSent") ?? ""
+        if new == old || (old.isEmpty && days.isEmpty) { return }
+        set.set(new, forKey: "ekTVSent")
+        Task {
+            do { try await dav.put(CalLink.tvFile, data) } catch { set.set(old, forKey: "ekTVSent") }      // nabudúce znova
         }
     }
 
@@ -228,11 +257,12 @@ struct CalLinkView: View {
                     if !link.note.isEmpty { Text(link.note).font(.footnote).foregroundColor(.secondary) }
                 }
             }
-            Section(footer: Text("Vaše udalosti uvidíte pri dňoch v appke. Ostávajú iba v tomto telefóne, nikam sa neposielajú.")) {
+            Section(footer: Text("Vaše udalosti uvidíte pri dňoch v appke. Ostávajú iba v tomto telefóne. Ak zapnete Apple TV, uložia sa do súboru vo vašom cloude (mimo priečinka RUNDOWN APPS), odkiaľ ich číta televízor – uvidí ich každý, kto sa prihlási vaším účtom. Aktualizujú sa, keď otvoríte appku v iPhone.")) {
                 Toggle("Moje udalosti v appke", isOn: Binding(get: { link.mineOn }, set: { v in
                     if v { Task { if await link.ask() { link.mineOn = true } } } else { link.mineOn = false }
                 }))
                 if link.mineOn {
+                    Toggle("Zobraziť aj na Apple TV", isOn: $link.tvOn)
                     ForEach(link.cals) { c in
                         Toggle(isOn: Binding(get: { !link.hidden.contains(c.id) }, set: { v in if v { link.hidden.remove(c.id) } else { link.hidden.insert(c.id) } })) {
                             HStack(spacing: 10) { Circle().fill(c.color).frame(width: 12, height: 12); Text(c.title) }

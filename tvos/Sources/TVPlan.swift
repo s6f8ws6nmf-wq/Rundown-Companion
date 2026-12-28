@@ -1,9 +1,16 @@
 import SwiftUI
 
+/// Udalosť z kalendára iPhonu (posiela ju iPhone appka do cloudu).
+struct TVMyEvent: Codable, Hashable { let t, h, c: String }
+private struct TVMyFile: Codable { let days: [String: [TVMyEvent]] }
+
 /// Harmonogram výroby: tri mesiace na obrazovke (iba na pozeranie).
 struct TVPlan: View {
     @EnvironmentObject var lib: LibStore
     @State private var data: PlanData?
+    @State private var myDays: [String: [TVMyEvent]] = [:]
+    @AppStorage("tvMine") private var showMine = true
+    private func my(_ iso: String) -> [TVMyEvent] { showMine ? myDays[iso] ?? [] : [] }
     @AppStorage("tvPlan") private var chosen = ""  // id dokumentu kalendára (pamätá sa)
     @AppStorage("tvOverStamp") private var overStamp = 0     // zmena výberu v Nastaveniach
     @State private var month = TVPlan.now
@@ -36,9 +43,9 @@ struct TVPlan: View {
             }
             .frame(height: 70)
             .focusSection()
-            if let d = data, mode == 1 {
+            if let d = data ?? (showMine && !myDays.isEmpty ? PlanData() : nil), mode == 1 {
                 grid(d)
-            } else if let d = data {
+            } else if let d = data ?? (showMine && !myDays.isEmpty ? PlanData() : nil) {
                 columns(d)
             } else {
                 Spacer()
@@ -48,6 +55,12 @@ struct TVPlan: View {
         }
         .padding(.horizontal, 30)
         .task(id: key) { await load() }
+        .task(id: showMine) {
+            while showMine && !Task.isCancelled {
+                if let d = try? await lib.dav.get("Rundown – môj kalendár.json"), let f = try? JSONDecoder().decode(TVMyFile.self, from: d) { myDays = f.days }
+                try? await Task.sleep(nanoseconds: 120_000_000_000)
+            }
+        }
     }
 
     private func grid(_ d: PlanData) -> some View {
@@ -78,6 +91,9 @@ struct TVPlan: View {
                     .opacity(p?.over.isEmpty == false ? 0.6 : 1)
             }
             if list.count > 3 { Text("+\(list.count - 3)").font(.system(size: 18)) }
+            ForEach(Array(my(iso).prefix(max(0, 3 - list.count)).enumerated()), id: \.offset) { _, e in
+                HStack(spacing: 5) { Circle().fill(Color(hex: e.c)).frame(width: 10, height: 10); Text(e.t).font(.system(size: 17)).lineLimit(1) }
+            }
             Spacer(minLength: 0)
         }
         .padding(8)
@@ -116,7 +132,7 @@ struct TVPlan: View {
                     ScrollView {
                         VStack(spacing: 4) {
                             ForEach(1...31, id: \.self) { dd in
-                                let h = 46 * CGFloat([month - 1, month, month + 1].map { max(1, d.byDate[Cal.iso(days($0).lowerBound + dd - 1)]?.count ?? 0) }.max() ?? 1)
+                                let h = 46 * CGFloat([month - 1, month, month + 1].map { i in let k = Cal.iso(days(i).lowerBound + dd - 1); return max(1, (d.byDate[k]?.count ?? 0) + min(my(k).count, 3)) }.max() ?? 1)
                                 HStack(spacing: gap) {
                                     ForEach(strip, id: \.self) { i in
                                         if dd <= days(i).count { cellRow(d, days(i).lowerBound + dd - 1, h, cursor: i == month && line == dd).frame(width: w) }
@@ -158,12 +174,13 @@ struct TVPlan: View {
         return HStack(spacing: 8) {
             Text(wdNames[k]).font(.system(size: size, weight: today ? .bold : .medium)).foregroundStyle(tint).frame(width: 32, alignment: .leading)
             Text(String(format: "%02d.%02d.", c.d, c.m)).font(.system(size: size, weight: today ? .bold : .medium).monospacedDigit()).foregroundStyle(tint).frame(width: 80, alignment: .leading)
-            if list.isEmpty {
+            if list.isEmpty && my(iso).isEmpty {
                 Text([mk?.text ?? "", hol].filter { !$0.isEmpty }.joined(separator: " · ")).font(.system(size: size * 0.9).italic()).lineLimit(1).foregroundStyle(tint)
                 Spacer(minLength: 0)
             } else {
                 VStack(spacing: 4) {
                     ForEach(list) { e in if let q = d.byId[e.prod] { bar(d, e, q, size).frame(height: 40) } }
+                    mineRows(my(iso))
                 }
             }
         }
@@ -173,6 +190,23 @@ struct TVPlan: View {
         .background(mk.map { Color(hex: $0.color).opacity(0.35) } ?? (k >= 5 ? Color.black.opacity(0.22) : Color.white.opacity(0.10)), in: shape)
         .background(Color.white.opacity(cursor ? 0.30 : today ? 0.18 : 0), in: shape)
         .overlay(shape.strokeBorder(Color.white.opacity(cursor ? 1 : today ? 0.6 : 0.08), lineWidth: cursor ? 3 : 1.5))
+    }
+
+    /// Moje udalosti z iPhonu – pod výrobami, najviac tri riadky.
+    @ViewBuilder private func mineRows(_ all: [TVMyEvent]) -> some View {
+        let shown = Array(all.prefix(all.count > 3 ? 2 : 3))
+        ForEach(Array(shown.enumerated()), id: \.offset) { _, e in
+            HStack(spacing: 8) {
+                Capsule().fill(Color(hex: e.c)).frame(width: 6, height: 26)
+                if !e.h.isEmpty { Text(e.h).font(.system(size: 18).monospacedDigit()).opacity(0.8).lineLimit(1) }
+                Text(e.t).font(.system(size: 20, weight: .medium)).lineLimit(1)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 8).frame(height: 40)
+            .background(Color(hex: e.c).opacity(0.28), in: RoundedRectangle(cornerRadius: 7))
+            .foregroundStyle(.white)
+        }
+        if all.count > shown.count { Text("+\(all.count - shown.count) ďalšie").font(.system(size: 18)).frame(maxWidth: .infinity, alignment: .leading).frame(height: 40) }
     }
 
     /// Pás výroby: tím, logo, názov a kód. Prekrytý kalendár je priesvitný s prerušovaným okrajom.
@@ -219,6 +253,7 @@ struct TVPlan: View {
         var out = [prettyDate(iso)]
         if let h = d.hd[iso] { out.append(h) }
         for e in d.byDate[iso] ?? [] { if let p = d.byId[e.prod] { out.append([p.name, p.code.isEmpty ? e.lbl : p.code + "/" + e.lbl, d.teams[p.team] ?? "", p.place, p.over].filter { !$0.isEmpty }.joined(separator: " ")) } }
+        out += my(iso).map { [$0.h, $0.t].filter { !$0.isEmpty }.joined(separator: " ") }
         out += d.marks.filter { $0.from <= iso && iso <= ($0.to.isEmpty ? $0.from : $0.to) }.map(\.text)
         return out.filter { !$0.isEmpty }.joined(separator: "  ·  ")
     }

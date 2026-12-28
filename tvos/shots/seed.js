@@ -48,3 +48,8 @@ fs.writeFileSync(path.join(L, 'Penzión Vzor – dispozícia', 'Penzión Vzor �
 const lib = (n, meta) => { const d = path.join(L, '..', n); fs.mkdirSync(d, { recursive: true }); if (meta) fs.writeFileSync(path.join(d, 'library.json'), JSON.stringify(meta)); return d; };
 lib('REŠTAURÁCIA NA KONCI SVETA CZ', {});
 fs.writeFileSync(path.join(lib('HOTEL S LOGOM', { logo: 'logo.png' }), 'logo.png'), Buffer.from(P[1].split(',')[1], 'base64'));
+// moje udalosti z iPhonu (vymyslené)
+const iso = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+fs.writeFileSync(path.join(process.argv[2], 'Rundown – môj kalendár.json'), JSON.stringify({ days: {
+  [iso(0)]: [{ t: 'Porada štábu', h: '9:00–10:00', c: '#34C759' }], [iso(1)]: [{ t: 'Zubár', h: '14:30–15:00', c: '#FF9500' }],
+  [iso(3)]: [{ t: 'Narodeniny', h: '', c: '#AF52DE' }], [iso(-6)]: [{ t: 'Obhliadka', h: '11:00–12:00', c: '#34C759' }] } }));

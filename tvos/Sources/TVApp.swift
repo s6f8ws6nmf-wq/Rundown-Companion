@@ -222,6 +222,7 @@ struct TVSettings: View {
     @EnvironmentObject var lib: LibStore
     @State private var path: [String] = []
     @State private var overCount = 0
+    @AppStorage("tvMine") private var showMine = true
     @State private var taps = 0          // diagnostika sa ukáže po 5 stlačeniach na verzii
     @FocusState private var focus: String?
     private var open: String { lib.lib?.path ?? "" }
@@ -230,6 +231,7 @@ struct TVSettings: View {
     private var help: String {
         switch focus {
         case "over": return "Zobrazí v kalendári aj výroby z kalendárov iných knižníc."
+        case "mine": return "Udalosti z kalendára iPhonu. V iPhone appke ich zapnite: Kalendár v iPhone › Zobraziť aj na Apple TV."
         case "reload": return "Znova načíta knižnice a dokumenty z cloudu."
         case "account": return "Ukáže, kto je prihlásený, a umožní odhlásenie."
         case "about": return "Verzia aplikácie a kontakt na vývojára."
@@ -244,6 +246,8 @@ struct TVSettings: View {
                     .focused($focus, equals: "lib")
                 NavigationLink(value: "over") { TVRowLabel(name: "Prekrytie kalendárov", value: overCount == 0 ? "Vypnuté" : "\(overCount)", icon: "chevron.right") }
                     .focused($focus, equals: "over")
+                Button { showMine.toggle() } label: { TVRowLabel(name: "Môj kalendár z iPhonu", value: showMine ? "Zapnutý" : "Vypnutý") }
+                    .focused($focus, equals: "mine")
                 Button { Task { await lib.reload(); if lib.err.isEmpty && !lib.offline { lib.say("Obnovené z cloudu.") } } } label: { TVRowLabel(name: "Obnoviť z cloudu", value: lib.loading ? "Obnovujem…" : "", icon: "") }
                     .focused($focus, equals: "reload")
                 NavigationLink(value: "account") { TVRowLabel(name: "Účet", value: lib.dav.user, icon: "chevron.right") }

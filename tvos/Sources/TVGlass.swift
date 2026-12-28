@@ -57,7 +57,7 @@ struct TVBackdrop: View {
     private func c(_ r: Double, _ g: Double, _ b: Double) -> Color { Color(red: r / 255, green: g / 255, blue: b / 255) }
     var body: some View {
         ZStack {
-            // fotka z nakrúcania a cez ňu fialový prechod s 96 % nepriehľadnosťou
+            // fotka z nakrúcania a cez ňu fialový prechod s 98 % nepriehľadnosťou
             Color.black.overlay { Image("Backdrop").resizable().scaledToFill() }.clipped()
             ZStack {
                     LinearGradient(stops: [.init(color: c(132, 112, 236), location: 0), .init(color: c(92, 71, 204), location: 0.45), .init(color: c(48, 34, 128), location: 1)],
@@ -68,7 +68,7 @@ struct TVBackdrop: View {
                     RadialGradient(colors: [c(190, 170, 255).opacity(0.45), .clear], center: .init(x: 0.3, y: 0.05), startRadius: 0, endRadius: 800)
             }
             .compositingGroup()
-            .opacity(0.96)
+            .opacity(0.98)
         }
         .ignoresSafeArea()
     }
