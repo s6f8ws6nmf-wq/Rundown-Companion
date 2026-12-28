@@ -52,17 +52,23 @@ struct TVGlassCard: ButtonStyle {
     }
 }
 
-/// Pozadie celej appky: fialový prechod z ikony aplikácie.
+/// Pozadie celej appky: fotka z nakrúcania pod fialovým prechodom.
 struct TVBackdrop: View {
     private func c(_ r: Double, _ g: Double, _ b: Double) -> Color { Color(red: r / 255, green: g / 255, blue: b / 255) }
     var body: some View {
         ZStack {
-            LinearGradient(stops: [.init(color: c(132, 112, 236), location: 0), .init(color: c(92, 71, 204), location: 0.45), .init(color: c(48, 34, 128), location: 1)],
-                           startPoint: .topLeading, endPoint: .bottomTrailing)
-            // farebné svetlá pod sklom – dávajú pozadiu hĺbku
-            RadialGradient(colors: [c(236, 120, 214).opacity(0.55), .clear], center: .init(x: 0.92, y: 0.08), startRadius: 0, endRadius: 900)
-            RadialGradient(colors: [c(70, 190, 255).opacity(0.40), .clear], center: .init(x: 0.05, y: 0.95), startRadius: 0, endRadius: 1000)
-            RadialGradient(colors: [c(190, 170, 255).opacity(0.45), .clear], center: .init(x: 0.3, y: 0.05), startRadius: 0, endRadius: 800)
+            // fotka z nakrúcania a cez ňu fialový prechod s 96 % nepriehľadnosťou
+            Color.black.overlay { Image("Backdrop").resizable().scaledToFill() }.clipped()
+            ZStack {
+                    LinearGradient(stops: [.init(color: c(132, 112, 236), location: 0), .init(color: c(92, 71, 204), location: 0.45), .init(color: c(48, 34, 128), location: 1)],
+                                   startPoint: .topLeading, endPoint: .bottomTrailing)
+                    // farebné svetlá pod sklom – dávajú pozadiu hĺbku
+                    RadialGradient(colors: [c(236, 120, 214).opacity(0.55), .clear], center: .init(x: 0.92, y: 0.08), startRadius: 0, endRadius: 900)
+                    RadialGradient(colors: [c(70, 190, 255).opacity(0.40), .clear], center: .init(x: 0.05, y: 0.95), startRadius: 0, endRadius: 1000)
+                    RadialGradient(colors: [c(190, 170, 255).opacity(0.45), .clear], center: .init(x: 0.3, y: 0.05), startRadius: 0, endRadius: 800)
+            }
+            .compositingGroup()
+            .opacity(0.96)
         }
         .ignoresSafeArea()
     }
