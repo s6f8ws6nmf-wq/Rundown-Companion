@@ -144,6 +144,8 @@ enum TVOver {
 struct TVSettingsPage<Content: View>: View {
     let title: String
     var note = ""
+    var qr = ""              // namiesto loga QR kód (celý na obrazovke, netreba k nemu posúvať)
+    var qrNote = ""
     @ViewBuilder var content: () -> Content
 
     var body: some View {
@@ -151,10 +153,12 @@ struct TVSettingsPage<Content: View>: View {
             Text(title).font(.title2.bold())
             HStack(alignment: .top, spacing: 40) {
                 VStack(spacing: 40) {
-                    Image("AppLogo").resizable().scaledToFit()
-                        .frame(width: 440, height: 440)
-                        .clipShape(RoundedRectangle(cornerRadius: 98, style: .continuous))
-                        .shadow(color: .black.opacity(0.35), radius: 30, y: 16)
+                    if !qr.isEmpty { TVQR(text: qr, caption: qrNote, size: 420) } else {
+                        Image("AppLogo").resizable().scaledToFit()
+                            .frame(width: 440, height: 440)
+                            .clipShape(RoundedRectangle(cornerRadius: 98, style: .continuous))
+                            .shadow(color: .black.opacity(0.35), radius: 30, y: 16)
+                    }
                     if !note.isEmpty { Text(note).font(.caption.weight(.semibold)).multilineTextAlignment(.center).frame(width: 620) }
                 }
                 .frame(maxWidth: .infinity)
@@ -296,10 +300,11 @@ enum TVContact { static let mail = "domansky@creativision.sk" }
 struct TVQR: View {
     let text: String
     let caption: String
+    var size: CGFloat = 280
     var body: some View {
         VStack(spacing: 14) {
             if let i = PairServer.makeQR(text) {
-                Image(uiImage: i).interpolation(.none).resizable().scaledToFit().frame(width: 280, height: 280)
+                Image(uiImage: i).interpolation(.none).resizable().scaledToFit().frame(width: size, height: size)
                     .padding(18).background(Color.white, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
             }
             Text(caption).font(.caption2.weight(.semibold)).multilineTextAlignment(.center)
@@ -331,9 +336,8 @@ struct TVDiagPage: View {
     }
 
     var body: some View {
-        TVSettingsPage(title: "Diagnostika", note: "Iba verzie, počty a stavy. Žiadne mená, adresy ani heslá.") {
+        TVSettingsPage(title: "Diagnostika", note: "Iba verzie, počty a stavy. Žiadne mená, adresy ani heslá.", qr: mail, qrNote: "Naskenujte iPhonom a pošlite diagnostiku vývojárovi") {
             ForEach(rows, id: \.0) { r in Button {} label: { TVRowLabel(name: r.0, value: r.1) } }
-            TVQR(text: mail, caption: "Naskenujte iPhonom a pošlite diagnostiku vývojárovi")
         }
         .task {
             let all = await TVOverPage.find(lib)

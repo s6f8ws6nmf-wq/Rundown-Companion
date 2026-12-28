@@ -197,6 +197,7 @@ struct TVBlockRow: View {
     private var band: some View {
         HStack(spacing: 20) {
             if !b.time.isEmpty { Text(b.time).font(.headline.monospacedDigit()) }
+            if !b.tag.isEmpty && b.tag != "PÁS" { TVTag(text: b.tag, color: b.color) }
             Text(b.title).font(.headline).multilineTextAlignment(.center)
         }
         .foregroundStyle(Color.textOn(b.color))
