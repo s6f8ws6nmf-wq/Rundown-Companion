@@ -3,9 +3,10 @@ import UIKit
 
 // Údaje z tv.js
 struct TVPic: Codable, Hashable { let thumb: String; let url: String; let cap: String }
-struct TVPart: Codable, Hashable { let label: String; let text: String }
+struct TVPart: Codable, Hashable { let label: String; let text: String; let color: String }
+struct TVCrew: Codable, Hashable { let label, color, text: String }
 struct TVCast: Codable, Hashable { let name, role, photo: String }
-struct TVBlock: Codable, Hashable, Identifiable { let id, kind, name, title, time, map, cliff: String; let parts, side: [TVPart]; let cast: [TVCast]; let photos: [TVPic] }
+struct TVBlock: Codable, Hashable, Identifiable { let id, kind, name, title, time, map, cliff: String; let color, tag: String; let solid: Bool; let crews: [TVCrew]; let parts, side: [TVPart]; let cast: [TVCast]; let photos: [TVPic] }
 struct TVDay: Codable, Hashable, Identifiable { let id, label, title, date: String; let blocks: [TVBlock] }
 struct TVPerson: Codable, Hashable, Identifiable { let id, name, role, age, desc, photo: String; let host: Bool }
 struct TVSlide: Codable, Hashable, Identifiable { let id, title, text: String; let photos: [TVPic]; let people: [TVPerson] }
@@ -102,75 +103,153 @@ struct TVScenario: View {
     @State private var open: TVBlock?
 
     var body: some View {
-        HStack(alignment: .top, spacing: 40) {
-            ScrollView {
-                VStack(spacing: 14) {
-                    ForEach(Array(doc.days.enumerated()), id: \.element.id) { i, d in
-                        Button { day = i; cast = false } label: {
-                            VStack(alignment: .leading) {
-                                Text(d.label).font(.headline)
-                                if !d.title.isEmpty { Text(d.title).font(.caption).lineLimit(1).minimumScaleFactor(0.7) }
-                                if !d.date.isEmpty { Text(d.date).font(.caption).lineLimit(1).minimumScaleFactor(0.7) }
+        VStack(spacing: 18) {
+            Text(doc.title).font(.title2.bold()).lineLimit(1)
+            HStack(alignment: .top, spacing: 40) {
+                ScrollView {
+                    VStack(spacing: 18) {
+                        ForEach(Array(doc.days.enumerated()), id: \.element.id) { i, d in
+                            Button { day = i; cast = false } label: { dayLabel(i, d) }
+                                .buttonStyle(TVGlassCard(radius: 30))
+                        }
+                        if !doc.people.isEmpty {
+                            Button { cast = true } label: {
+                                HStack(spacing: 20) {
+                                    TVBadge(on: cast) { Image(systemName: "person.2.fill") }
+                                    Text("Postavy").font(.headline)
+                                    Spacer(minLength: 0)
+                                }.padding(.horizontal, 22).padding(.vertical, 18)
                             }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .opacity(!cast && day == i ? 1 : 0.6)
-                            .padding(.horizontal, 26).padding(.vertical, 18)
+                            .buttonStyle(TVGlassCard(radius: 30))
                         }
-                        .buttonStyle(TVGlassCard(radius: 22))
-                    }
-                    if !doc.people.isEmpty {
-                        Button { cast = true } label: { Label("Postavy", systemImage: "person.2").frame(maxWidth: .infinity, alignment: .leading).opacity(cast ? 1 : 0.6).padding(.horizontal, 26).padding(.vertical, 18) }
-                            .buttonStyle(TVGlassCard(radius: 22))
-                    }
-                }.padding(16)
-            }
-            .frame(width: 420)
-            .focusSection()
-            ScrollView {
-                if cast { TVPeople(people: doc.people).padding(16) }
-                else if day < doc.days.count {
-                    LazyVStack(spacing: 20) {
-                        ForEach(doc.days[day].blocks) { b in
-                            Button { open = b } label: { TVBlockRow(b: b) }.buttonStyle(TVGlassCard())
-                        }
-                        if doc.days[day].blocks.isEmpty { Text("Tento deň zatiaľ nemá žiadne scény.").foregroundStyle(.secondary) }
-                    }.padding(30)
+                    }.padding(22)
                 }
+                .frame(width: 440)
+                .focusSection()
+                ScrollView {
+                    if cast { TVPeople(people: doc.people).padding(24) }
+                    else if day < doc.days.count {
+                        LazyVStack(spacing: 24) {
+                            ForEach(doc.days[day].blocks) { b in
+                                Button { open = b } label: { TVBlockRow(b: b) }.buttonStyle(TVGlassCard(radius: 32, tint: b.color, solid: b.solid))
+                            }
+                            if doc.days[day].blocks.isEmpty { Text("Tento deň zatiaľ nemá žiadne scény.").foregroundStyle(.secondary) }
+                        }.padding(36)
+                    }
+                }
+                .focusSection()
             }
-            .focusSection()
         }
-        .navigationTitle(doc.title)
+        .toolbar(.hidden, for: .tabBar)
         .fullScreenCover(item: $open) { TVBlockDetail(b: $0) }
         #if targetEnvironment(simulator)
         .task { if UserDefaults.standard.string(forKey: "shot") == "block" { open = doc.days.first?.blocks.first } }
         #endif
+    }
+
+    private func dayLabel(_ i: Int, _ d: TVDay) -> some View {
+        HStack(spacing: 20) {
+            TVBadge(on: !cast && day == i) { Text("\(i + 1)") }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(d.label).font(.headline).lineLimit(1).minimumScaleFactor(0.7)
+                if !d.title.isEmpty { Text(d.title).font(.caption).lineLimit(1).minimumScaleFactor(0.7) }
+                if !d.date.isEmpty { Text(d.date).font(.caption2).opacity(0.7).lineLimit(1) }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 22).padding(.vertical, 18)
+    }
+}
+
+/// Guľatý odznak (číslo dňa, ikona) – vybraný je biely.
+struct TVBadge<C: View>: View {
+    let on: Bool
+    @ViewBuilder var content: () -> C
+    var body: some View {
+        content().font(.system(size: 26, weight: .heavy, design: .rounded))
+            .foregroundStyle(on ? Color(red: 0.30, green: 0.22, blue: 0.72) : .white)
+            .frame(width: 58, height: 58)
+            .background(Circle().fill(Color.white.opacity(on ? 1 : 0.18)))
+    }
+}
+
+/// Farebný štítok (PÁS, DOTÁČANIE, POZNÁMKA, ŠTÁB A …).
+struct TVTag: View {
+    let text: String
+    let color: String
+    var body: some View {
+        Text(text.uppercased()).font(.system(size: 19, weight: .heavy)).kerning(1).lineLimit(1)
+            .foregroundStyle(Color.textOn(color.isEmpty ? "#4A4E57" : color))
+            .padding(.horizontal, 16).padding(.vertical, 7)
+            .background(Capsule().fill(Color(hex: color.isEmpty ? "#4A4E57" : color)))
+            .overlay(Capsule().stroke(Color.white.opacity(0.55), lineWidth: 1.5))
     }
 }
 
 struct TVBlockRow: View {
     let b: TVBlock
     var body: some View {
+        if b.solid { band } else { row }
+    }
+
+    /// Pás cez celú šírku vo svojej farbe.
+    private var band: some View {
+        HStack(spacing: 20) {
+            if !b.time.isEmpty { Text(b.time).font(.headline.monospacedDigit()) }
+            Text(b.title).font(.headline).multilineTextAlignment(.center)
+        }
+        .foregroundStyle(Color.textOn(b.color))
+        .padding(.horizontal, 30).padding(.vertical, 22)
+        .frame(maxWidth: .infinity)
+    }
+
+    private var row: some View {
         HStack(alignment: .top, spacing: 24) {
             Text(b.time).font(.title3.monospacedDigit().bold()).lineLimit(1).minimumScaleFactor(0.6).frame(width: 170, alignment: .leading)
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: 10) {
+                if !b.tag.isEmpty { TVTag(text: b.tag, color: b.color) }
                 Text(b.title).font(.headline)
-                if b.kind != "scene" && !b.name.isEmpty { Text(b.name).font(.caption).foregroundStyle(.secondary) }
-                if let p = b.parts.first { Text(p.text).font(.caption).lineLimit(4) }
+                if b.crews.isEmpty {
+                    if let p = b.parts.first { Text(p.text).font(.caption).lineLimit(4) }
+                } else {
+                    TVCrewColumns(crews: b.crews)
+                }
                 if !b.cliff.isEmpty { Label(b.cliff, systemImage: "exclamationmark.triangle.fill").font(.caption).foregroundStyle(.orange).lineLimit(1) }
             }
             Spacer(minLength: 0)
-            if let m = b.photos.first { TVImage(src: m.thumb).frame(width: 150, height: 100).clipShape(RoundedRectangle(cornerRadius: 10)) }
-            if !b.side.isEmpty || !b.cast.isEmpty {
-                Divider()
+            if let m = b.photos.first { TVImage(src: m.thumb).frame(width: 150, height: 100).clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous)) }
+            if b.crews.isEmpty && (!b.side.isEmpty || !b.cast.isEmpty) {
                 VStack(alignment: .leading, spacing: 10) {
                     if !b.cast.isEmpty { TVCastList(cast: b.cast, size: 46) }
                     ForEach(Array(b.side.enumerated()), id: \.offset) { _, p in TVSideItem(p: p, lines: 3) }
                 }
-                .frame(width: 370, alignment: .leading)
+                .padding(20)
+                .frame(width: 390, alignment: .leading)
+                .background(Color.black.opacity(0.14), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
             }
         }
-        .padding(26)
+        .padding(28)
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// Delenie štábu – stĺpce vo farbách štábov.
+struct TVCrewColumns: View {
+    let crews: [TVCrew]
+    var body: some View {
+        HStack(alignment: .top, spacing: 18) {
+            ForEach(Array(crews.enumerated()), id: \.offset) { _, c in
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(c.label).font(.system(size: 22, weight: .heavy)).foregroundStyle(Color.textOn(c.color)).lineLimit(1)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 18).padding(.vertical, 10)
+                        .background(Color(hex: c.color))
+                    Text(c.text).font(.caption2).lineLimit(6).frame(maxWidth: .infinity, alignment: .leading).padding(18)
+                }
+                .background(Color(hex: c.color).opacity(0.28))
+                .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+            }
+        }
     }
 }
 
@@ -206,7 +285,8 @@ struct TVSideItem: View {
     var lines: Int? = nil
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(p.label).font(.caption2.bold()).foregroundStyle(.secondary)
+            if p.color.isEmpty { Text(p.label).font(.caption2.bold()).foregroundStyle(.secondary) }
+            else { TVTag(text: p.label, color: p.color) }
             Text(p.text).font(.caption).lineLimit(lines).fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -230,10 +310,12 @@ struct TVBlockDetail: View {
         VStack(alignment: .leading, spacing: 14) {
             TVFocusText {
                 VStack(alignment: .leading, spacing: 8) {
+                    if !b.tag.isEmpty { TVTag(text: b.tag, color: b.color) }
                     Text([b.time, b.title].filter { !$0.isEmpty }.joined(separator: "  ")).font(.title2.bold())
                     if !b.cliff.isEmpty { Text("CLIFFHANGER: " + b.cliff).foregroundStyle(.orange) }
                 }
             }
+            if !b.crews.isEmpty { TVFocusText { TVCrewColumns(crews: b.crews) } }
             ForEach(Array(b.parts.enumerated()), id: \.offset) { _, p in
                 ForEach(Array(tvChunks(p.text).enumerated()), id: \.offset) { i, t in
                     TVFocusText {
@@ -260,7 +342,7 @@ struct TVBlockDetail: View {
             if !b.cast.isEmpty { TVFocusText(flat: true) { TVCastList(cast: b.cast) } }
             ForEach(Array(b.side.enumerated()), id: \.offset) { _, p in
                 ForEach(Array(tvChunks(p.text).enumerated()), id: \.offset) { _, t in
-                    TVFocusText(flat: true) { TVSideItem(p: TVPart(label: p.label, text: t)) }
+                    TVFocusText(flat: true) { TVSideItem(p: TVPart(label: p.label, text: t, color: p.color)) }
                 }
             }
             if !b.map.isEmpty { TVFocusText(flat: true) { TVImage(src: b.map, fill: false).frame(height: 320) } }
@@ -348,6 +430,7 @@ struct TVDispo: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 40) {
+                Text(doc.title).font(.title2.bold()).frame(maxWidth: .infinity)
                 if doc.dispo.isEmpty { Text("Dispozície sú prázdne.").foregroundStyle(.secondary) }
                 ForEach(doc.dispo) { d in
                     HStack(alignment: .top, spacing: 40) {
@@ -358,7 +441,7 @@ struct TVDispo: View {
             }
             .padding(60)
         }
-        .navigationTitle(doc.title)
+        .toolbar(.hidden, for: .tabBar)
     }
 
     private func program(_ d: TVDispoDay) -> some View {

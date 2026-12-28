@@ -6,16 +6,17 @@ function tvDoc(text) {
   var pic = function (m) { return { thumb: m.thumb || '', url: m.url || '', cap: m.cap || m.title || '' }; };
   var photos = function (list) { return (list || []).filter(function (m) { return m.kind === 'photo'; }).map(pic).filter(function (m) { return m.thumb || m.url; }); };
   var days = p.days.map(function (d, i) {
+    var cm = RD.crewMap(d);
     return {
       id: String(d.id || i), label: d.label || ('DEŇ ' + (i + 1)), title: d.title || '', date: d.date ? RD.fmtDate(d.date) : '',
       blocks: d.blocks.map(function (b, j) {
         var parts = [];
-        var add = function (label, v) { var t = plain(v).trim(); if (t) parts.push({ label: label, text: t }); };
-        add('', b.text);
+        var add = function (label, v) { var t = plain(v).trim(); if (t) parts.push({ label: label, text: t, color: '' }); };
+        if (b.type !== 'split') add('', b.text);
         var crewName = function (c) { return 'ŠTÁB ' + c.id + (c.name ? ' – ' + c.name : ''); };
         // pravý panel pre produkciu – to isté, čo je v pravom stĺpci na Macu a v PDF
         var side = [];
-        var put = function (label, v) { var t = plain(v).trim(); if (t) side.push({ label: label, text: t }); };
+        var put = function (label, v, c) { var t = plain(v).trim(); if (t) side.push({ label: label, text: t, color: c || '' }); };
         var names = function (ids) { return (ids || []).map(function (id) { return (p.people.find(function (q) { return q.id === id; }) || {}).name; }).filter(Boolean).join(', '); };
         var mi = RD.mapInfo(b.map);
         // účinkujúci scény s okrúhlymi fotkami
@@ -25,7 +26,7 @@ function tvDoc(text) {
         put('PRODUKČNÁ POZNÁMKA', b.notes); put('CIEĽ', b.goal);
         if (b.type === 'split') (b.crews || []).forEach(function (c) {
           add(crewName(c), c.who);
-          put(crewName(c), [names(c.people), RD.techSummary({ cams: c.cams, sound: c.sound }), plain(c.notes).trim()].filter(Boolean).join('\n'));
+          put(crewName(c), [names(c.people), RD.techSummary({ cams: c.cams, sound: c.sound }), plain(c.notes).trim()].filter(Boolean).join('\n'), RD.CREW_COLORS[c.id]);
         });
         if (mi) put('TRASA', mi.pts.map(function (q) { return q.l + '  ' + q.name; }).concat(mi.total.txt).join('\n'));
         put('ODKAZY', (b.media || []).filter(function (m) { return m.kind === 'link'; }).map(function (m) { return m.title || m.url; }).join('\n'));
@@ -33,8 +34,19 @@ function tvDoc(text) {
         (b.fields || []).forEach(function (f) { add(f.label, f.text); });
         add('POZNÁMKA', b.note); add('REKVIZITY', b.props); add('PRODUCT PLACEMENT', b.pp);
         var kind = (RD.BLOCK_TYPES[b.type] || {}).short || '';
+        // farby ako na Macu: pás (aj DOTÁČANIE / PREDTÁČANIE), playout, poznámka, klapka, štáby
+        var color = '', tag = '', solid = false, title = b.title || kind;
+        var inCrew = (cm.get(b.id) || {}).inside && b.crew && RD.CREW_COLORS[b.crew];
+        if (b.type === 'band') {
+          color = RD.bandColor(b); title = RD.bandText(p, b) || kind; solid = !RD.sceneLike(b); tag = RD.bandLabel(b);
+        } else if (b.type === 'tmz' || b.type === 'note' || b.type === 'slate') { color = RD.blockColor(b.type); tag = kind; }
+        if (inCrew) { color = RD.CREW_COLORS[b.crew]; tag = 'ŠTÁB ' + b.crew; }
+        if (b.status === 'cut') tag = 'ZRUŠENÁ';
+        var crews = b.type !== 'split' ? [] : (b.crews || []).filter(function (c) { return c.who || c.name || c.cams.length || c.sound.length || c.people.length || c.notes; })
+          .map(function (c) { return { label: crewName(c), color: RD.CREW_COLORS[c.id] || '#DDDDDD', text: [c.who, names(c.people), RD.techSummary({ cams: c.cams, sound: c.sound }), plain(c.notes).trim()].filter(Boolean).join('\n') }; });
         return {
-          id: String(b.id || j), kind: b.type, name: kind, title: b.title || kind, time: b.time || '', cast: cast, side: side, map: (b.map && b.map.img) || '', cliff: plain(b.cliff).trim(), parts: parts, photos: photos(b.media)
+          color: color, tag: tag, solid: solid, crews: crews,
+          id: String(b.id || j), kind: b.type, name: kind, title: title, time: b.time || '', cast: cast, side: side, map: (b.map && b.map.img) || '', cliff: plain(b.cliff).trim(), parts: parts, photos: photos(b.media)
         };
       })
     };

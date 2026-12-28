@@ -17,16 +17,15 @@ struct TVPlan: View {
     @AppStorage("tvCalMode") private var mode = 0          // 0 = tri mesiace, 1 = mesiac (mriežka)
     @State private var logos: [String: UIImage] = [:]        // logá knižníc (logo.png / logo.jpg)
 
-    private let blue = Color(red: 0.28, green: 0.50, blue: 0.91)
     private let red = Color(red: 1, green: 0.42, blue: 0.40)
 
-    /// Tri mesiace vedľa seba (riadky po dňoch ako v iPhone) alebo jeden mesiac v mriežke.
+    /// Tri mesiace vedľa seba (vybraný v strede, riadky po dňoch ako v iPhone) alebo jeden mesiac v mriežke.
     var body: some View {
         VStack(spacing: 14) {
             HStack(spacing: 24) {
-                Button { month -= 1 } label: { Image(systemName: "chevron.left") }
-                Button("Dnes") { month = TVPlan.now; toToday += 1 }
-                Button { month += 1 } label: { Image(systemName: "chevron.right") }
+                Button { step(-1) } label: { Image(systemName: "chevron.left") }
+                Button("Dnes") { withAnimation(.easeInOut(duration: 0.45)) { month = TVPlan.now }; toToday += 1 }
+                Button { step(1) } label: { Image(systemName: "chevron.right") }
                 ForEach([(0, "3 mesiace"), (1, "Mesiac")], id: \.0) { m, n in
                     Button { mode = m; day = nil } label: { Text(n).opacity(mode == m ? 1 : 0.5) }
                 }
@@ -96,53 +95,66 @@ struct TVPlan: View {
         return a..<(a + Cal.daysIn(i / 12, i % 12 + 1))
     }
 
-    /// Tri mesiace v stĺpcoch. Ovládač: hore/dole = dni (kurzor je v ľavom mesiaci), doľava/doprava = o mesiac späť/dopredu.
+    /// Tri mesiace v stĺpcoch, vybraný je v strede. Ovládač: hore/dole = dni, doľava/doprava = plynulý posun o mesiac.
     private func columns(_ d: PlanData) -> some View {
-        let months = [month, month + 1, month + 2]
+        let strip = Array((month - 2)...(month + 2))          // po jednom mesiaci navyše mimo obrazovky, aby posun bol plynulý
         let today = Cal.ymd(Cal.today).d
-        return VStack(spacing: 10) {
-            HStack(spacing: 18) {
-                ForEach(months, id: \.self) { i in
-                    Text("\(monthNames[i % 12]) \(String(i / 12))").font(.system(size: 30, weight: .bold)).frame(maxWidth: .infinity).frame(height: 56)
-                        .background(blue, in: RoundedRectangle(cornerRadius: 16))
-                }
-            }
-            ScrollViewReader { sc in
-                ScrollView {
-                    VStack(spacing: 0) {
-                        ForEach(1...31, id: \.self) { dd in
-                            let h = 44 * CGFloat(months.map { max(1, d.byDate[Cal.iso(days($0).lowerBound + dd - 1)]?.count ?? 0) }.max() ?? 1)
-                            HStack(spacing: 18) {
-                                ForEach(months, id: \.self) { i in
-                                    if dd <= days(i).count { cellRow(d, days(i).lowerBound + dd - 1, h, cursor: i == month && line == dd) }
-                                    else { Color.clear.frame(maxWidth: .infinity).frame(height: h) }
-                                }
-                            }
-                            .focusable().focused($line, equals: dd)
-                            .id(dd)
-                        }
+        return GeometryReader { geo in
+            let w = (geo.size.width - 2 * gap) / 3
+            VStack(spacing: 10) {
+                HStack(spacing: gap) {
+                    ForEach(strip, id: \.self) { i in
+                        Text("\(monthNames[i % 12]) \(String(i / 12))").font(.system(size: 30, weight: .bold))
+                            .frame(width: w, height: 60)
+                            .tvGlass(30, focused: i == month)
+                            .opacity(i == month ? 1 : 0.75)
                     }
                 }
+                .frame(width: geo.size.width)
                 .clipped()
-                .focusSection()
-                .defaultFocus($line, month == TVPlan.now ? today : 1)
-                .onMoveCommand { m in
-                    if m == .left { month -= 1 }
-                    if m == .right { month += 1 }
-                }
-                .task(id: toToday) {
-                    try? await Task.sleep(nanoseconds: 200_000_000)           // až po rozložení riadkov
-                    if month == TVPlan.now { sc.scrollTo(today, anchor: .center) }
+                ScrollViewReader { sc in
+                    ScrollView {
+                        VStack(spacing: 4) {
+                            ForEach(1...31, id: \.self) { dd in
+                                let h = 46 * CGFloat([month - 1, month, month + 1].map { max(1, d.byDate[Cal.iso(days($0).lowerBound + dd - 1)]?.count ?? 0) }.max() ?? 1)
+                                HStack(spacing: gap) {
+                                    ForEach(strip, id: \.self) { i in
+                                        if dd <= days(i).count { cellRow(d, days(i).lowerBound + dd - 1, h, cursor: i == month && line == dd).frame(width: w) }
+                                        else { Color.clear.frame(width: w, height: h) }
+                                    }
+                                }
+                                .frame(width: geo.size.width)
+                                .clipped()
+                                .focusable().focused($line, equals: dd)
+                                .id(dd)
+                            }
+                        }
+                    }
+                    .clipped()
+                    .focusSection()
+                    .defaultFocus($line, today)
+                    .onMoveCommand { m in
+                        if m == .left { step(-1) }
+                        if m == .right { step(1) }
+                    }
+                    .task(id: toToday) {
+                        try? await Task.sleep(nanoseconds: 200_000_000)           // až po rozložení riadkov
+                        if month == TVPlan.now { sc.scrollTo(today, anchor: .center) }
+                    }
                 }
             }
         }
     }
 
+    private var gap: CGFloat { 18 }
+    private func step(_ by: Int) { withAnimation(.easeInOut(duration: 0.45)) { month += by } }
+
     private func cellRow(_ d: PlanData, _ n: Int, _ h: CGFloat, cursor: Bool) -> some View {
         let c = Cal.ymd(n), iso = Cal.iso(n), list = d.byDate[iso] ?? [], k = Cal.wd(n), today = n == Cal.today
         let mk = d.marks.first { $0.from <= iso && iso <= $0.to && !$0.from.isEmpty }
         let hol = d.hd[iso] ?? "", size: CGFloat = 22
-        let tint: Color = !hol.isEmpty ? red : .white.opacity(today ? 1 : 0.8)
+        let tint: Color = !hol.isEmpty ? red : .white.opacity(today ? 1 : 0.85)
+        let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
         return HStack(spacing: 8) {
             Text(wdNames[k]).font(.system(size: size, weight: today ? .bold : .medium)).foregroundStyle(tint).frame(width: 32, alignment: .leading)
             Text(String(format: "%02d.%02d.", c.d, c.m)).font(.system(size: size, weight: today ? .bold : .medium).monospacedDigit()).foregroundStyle(tint).frame(width: 80, alignment: .leading)
@@ -151,18 +163,16 @@ struct TVPlan: View {
                 Spacer(minLength: 0)
             } else {
                 VStack(spacing: 4) {
-                    ForEach(list) { e in if let q = d.byId[e.prod] { bar(d, e, q, size).frame(height: 38) } }
+                    ForEach(list) { e in if let q = d.byId[e.prod] { bar(d, e, q, size).frame(height: 40) } }
                 }
             }
         }
-        .padding(.horizontal, 8)
+        .padding(.horizontal, 12)
         .frame(maxWidth: .infinity)
         .frame(height: h)
-        .background(mk.map { Color(hex: $0.color).opacity(0.3) } ?? Color.black.opacity(k >= 5 ? 0.3 : 0.12))
-        .background(Color.white.opacity(cursor ? 0.3 : today ? 0.14 : 0))
-        .overlay(alignment: .leading) { Rectangle().fill(mk.map { Color(hex: $0.color) } ?? (today ? Color.white : .clear)).frame(width: 5) }
-        .overlay(alignment: .top) { Rectangle().fill(Color.white.opacity(0.12)).frame(height: 1) }
-        .overlay(Rectangle().stroke(Color.white, lineWidth: cursor ? 4 : 0))
+        .background(mk.map { Color(hex: $0.color).opacity(0.35) } ?? (k >= 5 ? Color.black.opacity(0.22) : Color.white.opacity(0.10)), in: shape)
+        .background(Color.white.opacity(cursor ? 0.30 : today ? 0.18 : 0), in: shape)
+        .overlay(shape.strokeBorder(Color.white.opacity(cursor ? 1 : today ? 0.6 : 0.08), lineWidth: cursor ? 3 : 1.5))
     }
 
     /// Pás výroby: tím, logo, názov a kód. Prekrytý kalendár je priesvitný s prerušovaným okrajom.
@@ -192,13 +202,11 @@ struct TVPlan: View {
     private func loadLogos(_ p: PlanData) async {
         for n in Set(p.prods.flatMap { libsOf($0) }) where !n.isEmpty && logos[n] == nil {
             guard let l = lib.libs.first(where: { $0.name == n }) else { continue }
-            for f in ["logo.png", "logo.jpg"] {
-                if let d = try? await lib.dav.get(l.path + "/" + f), let im = UIImage(data: d) { logos[n] = im; break }
-            }
+            if let im = await TVLogos.load(lib.dav, l) { logos[n] = im }
         }
     }
 
-    /// Deň pod kurzorom (v troch mesiacoch ľavý stĺpec).
+    /// Deň pod kurzorom (v troch mesiacoch stredný stĺpec).
     private var shownDay: Int? {
         if mode == 1 { return day }
         guard let l = line, l <= days(month).count else { return nil }

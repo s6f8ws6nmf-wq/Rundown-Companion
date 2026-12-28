@@ -41,22 +41,39 @@ enum PlanOver {
         return LibStore.read(folder: f, file: f, data: d).kind == "plan"
     }
 
-    /// Kalendáre knižnice.
+    /// Všetky kalendáre knižnice – aj v podpriečinkoch, priamo v knižnici, a aj keď je v priečinku viac súborov.
     nonisolated static func plans(_ dav: Dav, _ l: DavItem) async throws -> [OverRef] {
-        let dirs = try await dav.list(l.path).filter { $0.isDir && !["ARCHIVE", "CASTING", "EXPORT"].contains($0.name.uppercased()) && !$0.name.hasPrefix(".") }
-        return await withTaskGroup(of: OverRef?.self) { g in
-            var next = 0, out: [OverRef] = []
-            func add() {
-                guard next < dirs.count else { return }
-                let d = dirs[next]; next += 1
-                g.addTask {
-                    guard let f = try? await dav.list(d.path).first(where: { !$0.isDir && $0.name.lowercased().hasSuffix(".rundown") }) else { return nil }
-                    return await isPlan(dav, f) ? OverRef(path: f.path, title: d.name, lib: l.name) : nil
+        let skip = ["ARCHIVE", "CASTING", "EXPORT", "ARCHÍV", "ARCHIV"]
+        var out: [OverRef] = []
+        var level: [(path: String, name: String)] = [(l.path, "")]
+        for depth in 0..<4 {
+            var below: [(path: String, name: String)] = []
+            try await withThrowingTaskGroup(of: ([OverRef], [(path: String, name: String)]).self) { g in
+                var next = 0
+                func add() {
+                    guard next < level.count else { return }
+                    let d = level[next]; next += 1
+                    g.addTask {
+                        var items: [DavItem]
+                        do { items = try await dav.list(d.path) }
+                        catch { items = try await dav.list(d.path) }          // druhý pokus, nech kalendár nevypadne
+                        let sub = items.filter { $0.isDir && !skip.contains($0.name.uppercased()) && !$0.name.hasPrefix(".") }.map { (path: $0.path, name: $0.name) }
+                        let files = items.filter { !$0.isDir && !$0.name.hasPrefix(".") && $0.name.lowercased().hasSuffix(".rundown") }
+                        var found: [OverRef] = []
+                        for f in files where await isPlan(dav, f) {
+                            let own = String(f.name.dropLast(".rundown".count))
+                            let title = d.name.isEmpty ? own : files.count > 1 && own != d.name ? d.name + " · " + own : d.name
+                            found.append(OverRef(path: f.path, title: title, lib: l.name))
+                        }
+                        return (found, sub)
+                    }
                 }
+                for _ in 0..<5 { add() }
+                while let r = try await g.next() { out += r.0; below += r.1; add() }
             }
-            for _ in 0..<5 { add() }
-            while let r = await g.next() { if let r = r { out.append(r) }; add() }
-            return out.sorted { $0.title < $1.title }
+            level = below
+            if level.isEmpty || depth == 3 { break }
         }
+        return out.sorted { $0.title < $1.title }
     }
 }

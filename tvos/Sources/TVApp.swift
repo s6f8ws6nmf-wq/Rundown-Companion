@@ -292,13 +292,15 @@ struct TVOverPage: View {
     @State private var over: Set<String> = []
     @AppStorage("tvOverStamp") private var overStamp = 0
     private var open: String { lib.lib?.path ?? "" }
-    private var others: [OverRef] { (plans ?? []).filter { !$0.path.hasPrefix(open + "/") } }     // kalendáre iných knižníc
+    @AppStorage("tvPlan") private var chosen = ""
+    private var shown: String? { let a = lib.docs("plan").filter { $0.file != nil }; return (a.first { $0.id == chosen } ?? a.first)?.file?.path }
+    private var others: [OverRef] { (plans ?? []).filter { $0.path != shown } }     // všetky kalendáre okrem práve zobrazeného
 
     var body: some View {
         TVSettingsPage(title: "Prekrytie kalendárov",
                        note: "Vyberte, čo sa má prekryť v kalendári knižnice \(lib.lib?.name ?? ""). Výber sa pamätá pre každú knižnicu zvlášť.") {
             if plans == nil { Button {} label: { TVRowLabel(name: "Hľadám kalendáre…") } }
-            else if others.isEmpty { Button {} label: { TVRowLabel(name: "V iných knižniciach nie je kalendár.") } }
+            else if others.isEmpty { Button {} label: { TVRowLabel(name: "Iný kalendár sa nenašiel.") } }
             ForEach(others) { r in
                 Button { toggle(r) } label: { TVRowLabel(name: r.title, value: over.contains(r.path) ? "Zapnuté" : "Vypnuté", sub: r.lib) }
             }

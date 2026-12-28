@@ -24,7 +24,7 @@ struct TVLibrary: View {
                     if lib.libs.isEmpty { Text(lib.loading ? "Načítavam…" : "V cloude nie je žiadna knižnica.").foregroundStyle(.secondary) }
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 40), count: 4), spacing: 40) {
                         ForEach(lib.libs, id: \.path) { l in
-                            NavigationLink(value: l) { TVLibCard(dav: lib.dav, l: l) }.buttonStyle(TVGlassCard())
+                            NavigationLink(value: l) { TVLibCard(dav: lib.dav, l: l) }.buttonStyle(TVGlassCard(radius: 38))
                         }
                     }
                 }
@@ -156,20 +156,49 @@ struct TVPuzzleStyle: ButtonStyle {
     }
 }
 
-/// Karta knižnice s jej obrázkom (logo.png v priečinku knižnice).
+/// Obrázok knižnice: súbor v jej priečinku (library.json / logo.png / logo.jpg), inak zo spoločných nastavení (kniznice.json).
+enum TVLogos {
+    static func load(_ dav: Dav, _ l: DavItem) async -> UIImage? {
+        var files = ["logo.png", "logo.jpg"]
+        if let d = try? await dav.get(l.path + "/library.json"), let o = (try? JSONSerialization.jsonObject(with: d)) as? [String: Any], let f = o["logo"] as? String, !f.isEmpty { files.insert(f, at: 0) }
+        for f in files { if let d = try? await dav.get(l.path + "/" + f), let im = UIImage(data: d) { return im } }
+        let key = l.name.precomposedStringWithCanonicalMapping.uppercased().trimmingCharacters(in: .whitespacesAndNewlines)
+        for dir in ["00 SYSTEM", "04 System"] {
+            guard let d = try? await dav.get(dav.root + "/" + dir + "/kniznice.json"), let o = (try? JSONSerialization.jsonObject(with: d)) as? [String: Any],
+                  let libs = o["libs"] as? [String: Any], let x = libs[key] as? [String: Any], let s = x["logo"] as? String, let im = TVImages.data(s) else { continue }
+            return im
+        }
+        return nil
+    }
+}
+
+/// Karta knižnice – všetky rovnako veľké.
 struct TVLibCard: View {
     let dav: Dav
     let l: DavItem
     @State private var logo: UIImage?
 
     var body: some View {
-        VStack(spacing: 18) {
-            if let i = logo { Image(uiImage: i).resizable().scaledToFit().frame(height: 150).clipShape(RoundedRectangle(cornerRadius: 14)) }
-            else { Image(systemName: "books.vertical").font(.system(size: 80)).frame(height: 150) }
-            Text(l.name).font(.headline).lineLimit(2)
+        VStack(spacing: 22) {
+            Group {
+                if let i = logo {
+                    Image(uiImage: i).resizable().scaledToFit().padding(14)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .background(Color.white)
+                } else {
+                    Text(l.name.split(separator: " ").prefix(2).compactMap { $0.first }.map(String.init).joined())
+                        .font(.system(size: 72, weight: .heavy, design: .rounded))
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .background(LinearGradient(colors: [Color.white.opacity(0.28), Color.white.opacity(0.06)], startPoint: .top, endPoint: .bottom))
+                }
+            }
+            .frame(height: 180)
+            .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+            Text(l.name).font(.system(size: 30, weight: .bold)).lineLimit(2).minimumScaleFactor(0.7).multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity).frame(height: 84)
         }
-        .padding(30)
-        .frame(maxWidth: .infinity, minHeight: 260)
-        .task { if logo == nil, let d = try? await dav.get(l.path + "/logo.png") { logo = UIImage(data: d) } }
+        .padding(20)
+        .frame(maxWidth: .infinity)
+        .task { if logo == nil { logo = await TVLogos.load(dav, l) } }
     }
 }

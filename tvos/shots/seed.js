@@ -18,6 +18,9 @@ const days = [
   { id: 'd1', label: 'DEŇ 1', title: 'DIAGNÓZA', date: '2027-01-12', blocks: [
     sc('b1', '8:00', 'PRÍCHOD', '<div>Moderátor prichádza do podniku a obzerá si vstupnú halu.</div><div>Majiteľ ho víta pri recepcii.</div>', { location: 'Recepcia', media: [ph(0), ph(1)], cliff: 'Majiteľ netuší, čo ho čaká.' }),
     { id: 'b2', type: 'split', time: '9:30', crews: [{ id: 'A', who: 'réžia, kamera 1' }, { id: 'B', who: 'kamera 2, zvuk' }] },
+    { id: 'b6', type: 'band', color: 'red', title: 'STOPTRIK' },
+    { id: 'b7', type: 'note', title: 'POZNÁMKA', text: 'Obed pre štáb o 12:30.' },
+    { id: 'b8', type: 'band', color: 'dot', title: 'Detaily kuchyne' },
     sc('b3', '10:00', 'OCHUTNÁVKA', '<div>Šéfkuchár prinesie tri jedlá.</div>', { location: 'Jedáleň', media: [ph(2)] }),
     sc('b4', '14:00', 'PORADA', '<div>Zhodnotenie prvého dňa s celou rodinou.</div>', { location: 'Salónik' })] },
   { id: 'd2', label: 'DEŇ 2', title: 'ZMENA', date: '2027-01-13', blocks: [sc('b5', '9:00', 'PREMENA JEDÁLNE', 'Začína sa prerábať.')] }];
@@ -38,3 +41,7 @@ RDDisp.ensure(x1);
 x1.dispo.crew = [['Réžia', 'Adam Ukážka'], ['Kamera A', 'Beata Vzorová'], ['Kamera B', 'Cyril Skúšobný'], ['Zvuk', 'Dana Príkladová'], ['Produkcia', 'Emil Testovací']].map(([role, name], i) => ({ id: 'c' + i, role, name }));
 fs.mkdirSync(path.join(L, 'Penzión Vzor – dispozícia'), { recursive: true });
 fs.writeFileSync(path.join(L, 'Penzión Vzor – dispozícia', 'Penzión Vzor – dispozícia.rundown'), RD.serialize(x1));
+// knižnica s dlhým názvom a knižnica s logom
+const lib = (n, meta) => { const d = path.join(L, '..', n); fs.mkdirSync(d, { recursive: true }); if (meta) fs.writeFileSync(path.join(d, 'library.json'), JSON.stringify(meta)); return d; };
+lib('REŠTAURÁCIA NA KONCI SVETA CZ', {});
+fs.writeFileSync(path.join(lib('HOTEL S LOGOM', { logo: 'logo.png' }), 'logo.png'), Buffer.from(P[1].split(',')[1], 'base64'));
