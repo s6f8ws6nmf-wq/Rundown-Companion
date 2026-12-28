@@ -334,7 +334,7 @@ struct TVDiagPage: View {
             ("Spojenie", lib.offline ? "bez spojenia" : "v poriadku"),
             ("Knižnice", "\(lib.libs.count)"),
             ("Scenáre / prezentácie / dispozície", "\(count("scen")) / \(count("pres")) / \(count("dispo"))"),
-            ("Kalendáre v knižniciach", plans),
+            ("Nájdené kalendáre", plans),
             ("Posledná chyba", err.isEmpty ? "žiadna" : String(err.prefix(120))),
         ]
     }
@@ -345,7 +345,8 @@ struct TVDiagPage: View {
         }
         .task {
             let all = await TVOverPage.find(lib)
-            plans = lib.libs.isEmpty ? "0" : lib.libs.map { l in "\(all.filter { $0.path.hasPrefix(l.path + "/") }.count)" }.joined(separator: " + ") + " = \(all.count)"
+            let with = lib.libs.filter { l in all.contains { $0.path.hasPrefix(l.path + "/") } }.count
+            plans = all.isEmpty ? "nenašiel sa žiadny" : "\(all.count) (v \(with) z \(lib.libs.count) knižníc)"
         }
     }
 
