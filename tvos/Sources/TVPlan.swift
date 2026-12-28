@@ -132,7 +132,7 @@ struct TVPlan: View {
                     ScrollView {
                         VStack(spacing: 4) {
                             ForEach(1...31, id: \.self) { dd in
-                                let h = 46 * CGFloat([month - 1, month, month + 1].map { i in let k = Cal.iso(days(i).lowerBound + dd - 1); return max(1, (d.byDate[k]?.count ?? 0) + min(my(k).count, 3)) }.max() ?? 1)
+                                let h = rowHeight(d, dd)
                                 HStack(spacing: gap) {
                                     ForEach(strip, id: \.self) { i in
                                         if dd <= days(i).count { cellRow(d, days(i).lowerBound + dd - 1, h, cursor: i == month && line == dd).frame(width: w) }
@@ -160,6 +160,18 @@ struct TVPlan: View {
                 }
             }
         }
+    }
+
+    /// Výška riadku podľa dňa s najväčším počtom položiek vo viditeľných mesiacoch.
+    private func rowHeight(_ d: PlanData, _ dd: Int) -> CGFloat {
+        var most = 1
+        for i in [month - 1, month, month + 1] {
+            let iso: String = Cal.iso(days(i).lowerBound + dd - 1)
+            let plan: Int = d.byDate[iso]?.count ?? 0
+            let mine: Int = min(my(iso).count, 3)
+            most = max(most, plan + mine)
+        }
+        return CGFloat(46 * most)
     }
 
     private var gap: CGFloat { 18 }
