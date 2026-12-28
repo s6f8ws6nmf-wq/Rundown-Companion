@@ -218,6 +218,7 @@ struct TVSettings: View {
     @EnvironmentObject var lib: LibStore
     @State private var path: [String] = []
     @State private var overCount = 0
+    @State private var taps = 0          // diagnostika sa ukáže po 5 stlačeniach na verzii
     @FocusState private var focus: String?
     private var open: String { lib.lib?.path ?? "" }
 
@@ -227,7 +228,7 @@ struct TVSettings: View {
         case "over": return "Zobrazí v kalendári aj výroby z kalendárov iných knižníc."
         case "reload": return "Znova načíta knižnice a dokumenty z cloudu."
         case "account": return "Ukáže, kto je prihlásený, a umožní odhlásenie."
-        case "about": return "Názov a verzia aplikácie."
+        case "about": return "Verzia aplikácie a kontakt na vývojára."
         default: return "Vyberie knižnicu, z ktorej sa zobrazujú dokumenty a kalendár."
         }
     }
@@ -257,6 +258,8 @@ struct TVSettings: View {
             if TVOver.saved(open).isEmpty, let r = all.first(where: { !$0.path.hasPrefix(open + "/") }) { TVOver.save([r], open) }
             overCount = TVOver.saved(open).count
             if UserDefaults.standard.string(forKey: "shot") == "settings2" { path = ["over"] }
+            if UserDefaults.standard.string(forKey: "shot") == "settings-about" { path = ["about"] }
+            if UserDefaults.standard.string(forKey: "shot") == "settings-diag" { path = ["diag"] }
         }
         #endif
     }
@@ -273,53 +276,79 @@ struct TVSettings: View {
                 Button {} label: { TVRowLabel(name: "Server", value: lib.dav.server) }
                 Button(role: .destructive) { store.logout() } label: { TVRowLabel(name: "Odhlásiť", icon: "") }
             }
+        case "diag": TVDiagPage(lib: lib)
         default:
             TVSettingsPage(title: "O aplikácii", note: "Na Apple TV sa dokumenty iba zobrazujú, nič sa neupravuje.") {
                 Button {} label: { TVRowLabel(name: "Aplikácia", value: "Rundown Companion") }
-                Button {} label: { TVRowLabel(name: "Verzia", value: version) }
+                Button { taps += 1; if taps >= 5 { taps = 0; path.append("diag") } } label: { TVRowLabel(name: "Verzia", value: version) }
+                Button {} label: { TVRowLabel(name: "Vývojár", value: "CREATIVISION s.r.o.") }
+                Button {} label: { TVRowLabel(name: "E-mail", value: TVContact.mail) }
+                TVQR(text: "mailto:\(TVContact.mail)?subject=Rundown%20Companion%20\(version)%20(Apple%20TV)", caption: "Naskenujte iPhonom a napíšte vývojárovi")
             }
+            .onAppear { taps = 0 }
         }
     }
 }
 
-struct TVLibPage: View {
-    @ObservedObject var lib: LibStore
+enum TVContact { static let mail = "domansky@creativision.sk" }
+
+/// QR kód na bielej doštičke (TV nevie posielať e-maily, urobí to iPhone).
+struct TVQR: View {
+    let text: String
+    let caption: String
     var body: some View {
-        TVSettingsPage(title: "Knižnica", note: "Vybraná knižnica určuje, čo sa zobrazuje v dokumentoch a v kalendári.") {
-            ForEach(lib.libs, id: \.path) { l in
-                Button { Task { await lib.select(l) } } label: { TVRowLabel(name: l.name, icon: l.path == lib.lib?.path ? "checkmark" : "") }
+        VStack(spacing: 14) {
+            if let i = PairServer.makeQR(text) {
+                Image(uiImage: i).interpolation(.none).resizable().scaledToFit().frame(width: 280, height: 280)
+                    .padding(18).background(Color.white, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
             }
+            Text(caption).font(.caption2.weight(.semibold)).multilineTextAlignment(.center)
         }
+        .frame(maxWidth: .infinity)
+        .padding(.top, 20)
     }
 }
 
-struct TVOverPage: View {
+/// Diagnostika: iba verzie, počty a stavy – žiadne mená, názvy, adresy ani heslá.
+struct TVDiagPage: View {
     @ObservedObject var lib: LibStore
-    @State private var plans: [OverRef]?
-    @State private var over: Set<String> = []
-    @AppStorage("tvOverStamp") private var overStamp = 0
-    private var open: String { lib.lib?.path ?? "" }
-    @AppStorage("tvPlan") private var chosen = ""
-    private var shown: String? { let a = lib.docs("plan").filter { $0.file != nil }; return (a.first { $0.id == chosen } ?? a.first)?.file?.path }
-    private var others: [OverRef] { (plans ?? []).filter { $0.path != shown } }     // všetky kalendáre okrem práve zobrazeného
+    @State private var plans = "zisťujem…"
+
+    private var rows: [(String, String)] {
+        let info = Bundle.main.infoDictionary
+        let docs = lib.docs
+        let count = { (k: String) in "\(docs.filter { $0.kind == k }.count)" }
+        let err = lib.err.replacingOccurrences(of: "https?://\\S+", with: "(adresa)", options: .regularExpression)
+        return [
+            ("Verzia", "\(info?["CFBundleShortVersionString"] as? String ?? "?") (\(info?["CFBundleVersion"] as? String ?? "?"))"),
+            ("Systém", "tvOS \(UIDevice.current.systemVersion)"),
+            ("Spojenie", lib.offline ? "bez spojenia" : "v poriadku"),
+            ("Knižnice", "\(lib.libs.count)"),
+            ("Scenáre / prezentácie / dispozície", "\(count("scen")) / \(count("pres")) / \(count("dispo"))"),
+            ("Kalendáre v knižniciach", plans),
+            ("Posledná chyba", err.isEmpty ? "žiadna" : String(err.prefix(120))),
+        ]
+    }
 
     var body: some View {
-        TVSettingsPage(title: "Prekrytie kalendárov",
-                       note: "Vyberte, čo sa má prekryť v kalendári knižnice \(lib.lib?.name ?? ""). Výber sa pamätá pre každú knižnicu zvlášť.") {
-            if plans == nil { Button {} label: { TVRowLabel(name: "Hľadám kalendáre…") } }
-            else if others.isEmpty { Button {} label: { TVRowLabel(name: "Iný kalendár sa nenašiel.") } }
-            ForEach(others) { r in
-                Button { toggle(r) } label: { TVRowLabel(name: r.title, value: over.contains(r.path) ? "Zapnuté" : "Vypnuté", sub: r.lib) }
-            }
+        TVSettingsPage(title: "Diagnostika", note: "Iba verzie, počty a stavy. Žiadne mená, adresy ani heslá.") {
+            ForEach(rows, id: \.0) { r in Button {} label: { TVRowLabel(name: r.0, value: r.1) } }
+            TVQR(text: mail, caption: "Naskenujte iPhonom a pošlite diagnostiku vývojárovi")
         }
         .task {
-            over = Set(TVOver.saved(open).map { $0.path })
-            plans = lib.dav.cache.json("plans", [OverRef].self)
-            plans = await TVOverPage.find(lib)
+            let all = await TVOverPage.find(lib)
+            plans = lib.libs.isEmpty ? "0" : lib.libs.map { l in "\(all.filter { $0.path.hasPrefix(l.path + "/") }.count)" }.joined(separator: " + ") + " = \(all.count)"
         }
     }
 
-    /// Kalendáre zo všetkých knižníc (bez spojenia uložený zoznam).
+    private var mail: String {
+        let body = rows.map { "\($0.0): \($0.1)" }.joined(separator: "\n")
+        let enc = { (s: String) in s.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? "" }
+        return "mailto:\(TVContact.mail)?subject=\(enc("Rundown Companion Apple TV – diagnostika"))&body=\(enc(body))"
+    }
+}
+
+/// Kalendáre zo všetkých knižníc (bez spojenia uložený zoznam).
     @MainActor static func find(_ lib: LibStore) async -> [OverRef] {
         var all: [OverRef] = [], bad = false
         for l in lib.libs {
