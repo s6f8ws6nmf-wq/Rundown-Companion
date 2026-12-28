@@ -104,17 +104,19 @@ struct TVDocCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 16) {
-                KindIcon(kind: doc.kind, size: 34)
+                Image(Kind.icon(doc.kind)).renderingMode(.template).resizable().scaledToFit().frame(width: 30, height: 30).foregroundStyle(.white)
+                    .frame(width: 50, height: 50)
+                    .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(tint))
                 Text(doc.title).font(.system(size: 30, weight: .bold)).lineLimit(1)
-                if !doc.ep.isEmpty { Text(doc.ep).font(.system(size: 22, weight: .bold)).opacity(0.6) }
+                if !doc.ep.isEmpty { Text(doc.ep).font(.system(size: 22, weight: .bold)).opacity(0.75) }
                 Spacer(minLength: 0)
-                if doc.work { Image(systemName: "pin.fill").font(.system(size: 22)).foregroundStyle(Kind.color(doc.kind)) }
+                if doc.work { Image(systemName: "pin.fill").font(.system(size: 22)).foregroundStyle(tint) }
             }
             HStack(spacing: 12) {
-                Text(meta).font(.system(size: 22)).opacity(0.65).lineLimit(1)
+                Text(meta).font(.system(size: 22)).opacity(0.8).lineLimit(1)
                 Spacer(minLength: 0)
-                if doc.state == "FINAL" { chip("FINAL", Color(red: 0.25, green: 0.66, blue: 0.40)) }
-                if doc.state == "WORK" { chip("WORK", Color(red: 0.36, green: 0.55, blue: 0.95)) }
+                if doc.state == "FINAL" { chip("FINAL", Color(red: 0.12, green: 0.54, blue: 0.30)) }
+                if doc.state == "WORK" { chip("WORK", Color(red: 0.23, green: 0.42, blue: 0.84)) }
                 if log { chip("LOG", Kind.color("log")) }
             }
             .frame(height: 38)
@@ -125,11 +127,13 @@ struct TVDocCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
+    /// Farba druhu; scenár má tmavšiu fialovú, aby ho bolo na fialovom pozadí vidno.
+    private var tint: Color { doc.kind == "scen" ? Color(red: 0.27, green: 0.20, blue: 0.68) : Kind.color(doc.kind) }
+
     private func chip(_ t: String, _ c: Color) -> some View {
-        Text(t).font(.system(size: 19, weight: .heavy)).kerning(1).foregroundStyle(c)
+        Text(t).font(.system(size: 19, weight: .heavy)).kerning(1).foregroundStyle(.white)
             .padding(.horizontal, 16).frame(height: 38)
-            .background(RoundedRectangle(cornerRadius: 10).fill(c.opacity(0.14)))
-            .overlay(RoundedRectangle(cornerRadius: 10).stroke(c.opacity(0.6), lineWidth: 2))
+            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(c))
     }
 }
 
@@ -143,8 +147,8 @@ struct TVPuzzleStyle: ButtonStyle {
         @Environment(\.isFocused) private var focused
         var body: some View {
             configuration.label
-                .background(shape.fill(focused ? Color.white : Color(red: 0.12, green: 0.11, blue: 0.20).opacity(0.82)))
-                .overlay(shape.stroke(Color.white.opacity(focused ? 0 : 0.22), lineWidth: 2))
+                .background(shape.fill(Color.white.opacity(focused ? 1 : 0.2)))          // rovnaké sklo ako riadky v nastaveniach
+                .overlay(shape.stroke(Color.white.opacity(focused ? 0 : 0.35), lineWidth: 2))
                 .scaleEffect(focused ? 1.05 : 1)
                 .shadow(color: .black.opacity(focused ? 0.4 : 0), radius: 24, y: 14)
                 .animation(.easeOut(duration: 0.15), value: focused)
