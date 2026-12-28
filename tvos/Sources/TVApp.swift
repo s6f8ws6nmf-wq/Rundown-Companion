@@ -348,7 +348,44 @@ struct TVDiagPage: View {
     }
 }
 
-/// Kalendáre zo všetkých knižníc (bez spojenia uložený zoznam).
+struct TVLibPage: View {
+    @ObservedObject var lib: LibStore
+    var body: some View {
+        TVSettingsPage(title: "Knižnica", note: "Vybraná knižnica určuje, čo sa zobrazuje v dokumentoch a v kalendári.") {
+            ForEach(lib.libs, id: \.path) { l in
+                Button { Task { await lib.select(l) } } label: { TVRowLabel(name: l.name, icon: l.path == lib.lib?.path ? "checkmark" : "") }
+            }
+        }
+    }
+}
+
+struct TVOverPage: View {
+    @ObservedObject var lib: LibStore
+    @State private var plans: [OverRef]?
+    @State private var over: Set<String> = []
+    @AppStorage("tvOverStamp") private var overStamp = 0
+    private var open: String { lib.lib?.path ?? "" }
+    @AppStorage("tvPlan") private var chosen = ""
+    private var shown: String? { let a = lib.docs("plan").filter { $0.file != nil }; return (a.first { $0.id == chosen } ?? a.first)?.file?.path }
+    private var others: [OverRef] { (plans ?? []).filter { $0.path != shown } }     // všetky kalendáre okrem práve zobrazeného
+
+    var body: some View {
+        TVSettingsPage(title: "Prekrytie kalendárov",
+                       note: "Vyberte, čo sa má prekryť v kalendári knižnice \(lib.lib?.name ?? ""). Výber sa pamätá pre každú knižnicu zvlášť.") {
+            if plans == nil { Button {} label: { TVRowLabel(name: "Hľadám kalendáre…") } }
+            else if others.isEmpty { Button {} label: { TVRowLabel(name: "Iný kalendár sa nenašiel.") } }
+            ForEach(others) { r in
+                Button { toggle(r) } label: { TVRowLabel(name: r.title, value: over.contains(r.path) ? "Zapnuté" : "Vypnuté", sub: r.lib) }
+            }
+        }
+        .task {
+            over = Set(TVOver.saved(open).map { $0.path })
+            plans = lib.dav.cache.json("plans", [OverRef].self)
+            plans = await TVOverPage.find(lib)
+        }
+    }
+
+    /// Kalendáre zo všetkých knižníc (bez spojenia uložený zoznam).
     @MainActor static func find(_ lib: LibStore) async -> [OverRef] {
         var all: [OverRef] = [], bad = false
         for l in lib.libs {
