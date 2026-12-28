@@ -103,11 +103,12 @@ struct TVRoot: View {
     let dav: Dav
     @StateObject private var lib: LibStore
     @Environment(\.scenePhase) private var phase
-    @State private var tab = 0
+    @State private var tab = 3         // appka začína na Domov (výber knižníc)
     init(dav: Dav) { self.dav = dav; _lib = StateObject(wrappedValue: LibStore(dav: dav)) }
 
     var body: some View {
         TabView(selection: $tab) {
+            TVHome { tab = 0 }.tvBackdrop().tabItem { Label("Domov", systemImage: "house") }.tag(3)
             TVLibrary().tvBackdrop().tabItem { Label("Knižnica", systemImage: "books.vertical") }.tag(0)
             TVPlan().tvBackdrop().tabItem { Label("Kalendár", systemImage: "calendar") }.tag(1)
             TVSettings().tvBackdrop().tabItem { Label("Nastavenia", systemImage: "slider.horizontal.3") }.tag(2)
@@ -125,6 +126,7 @@ struct TVRoot: View {
             #if targetEnvironment(simulator)
             let shot = UserDefaults.standard.string(forKey: "shot")
             if shot == "plan" || shot == "over" || shot == "month" { tab = 1 }
+            if ["docs", "scen", "block", "pres", "dispo", "colors"].contains(shot ?? "") { tab = 0 }
             UserDefaults.standard.set(shot == "month" ? 1 : 0, forKey: "tvCalMode")
             if shot?.hasPrefix("settings") == true { tab = 2 }
             #endif

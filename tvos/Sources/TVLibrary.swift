@@ -1,5 +1,32 @@
 import SwiftUI
 
+/// Domov: výber knižnice. Po výbere sa otvorí záložka Knižnica.
+struct TVHome: View {
+    @EnvironmentObject var lib: LibStore
+    var opened: () -> Void
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 30) {
+                Text("Knižnice").font(.title.bold())
+                if lib.offline { Text("Bez spojenia, uložený stav").font(.caption).foregroundStyle(.secondary) }
+                if !lib.err.isEmpty { Text(lib.err).foregroundStyle(.red) }
+                if lib.libs.isEmpty { Text(lib.loading ? "Načítavam…" : "V cloude nie je žiadna knižnica.").foregroundStyle(.secondary) }
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 40), count: 4), spacing: 40) {
+                    ForEach(lib.libs, id: \.path) { l in
+                        Button {
+                            if lib.lib?.path != l.path { Task { await lib.select(l) } }
+                            opened()
+                        } label: { TVLibCard(dav: lib.dav, l: l) }
+                        .buttonStyle(TVGlassCard(radius: 38))
+                    }
+                }
+            }
+            .padding(50)
+        }
+    }
+}
+
 struct TVLibrary: View {
     @EnvironmentObject var lib: LibStore
     @State private var path = NavigationPath()
@@ -13,26 +40,17 @@ struct TVLibrary: View {
         }
     }
 
-    // Úvod appky: prehliadač knižníc. Po výbere knižnice jej dokumenty.
+    /// Dokumenty vybranej knižnice. Knižnica sa vyberá v záložke Domov.
     var body: some View {
         NavigationStack(path: $path) {
-            ScrollView {
-                VStack(spacing: 30) {
-                    Text("Knižnice").font(.title.bold())
-                    if lib.offline { Text("Bez spojenia, uložený stav").font(.caption).foregroundStyle(.secondary) }
-                    if !lib.err.isEmpty { Text(lib.err).foregroundStyle(.red) }
-                    if lib.libs.isEmpty { Text(lib.loading ? "Načítavam…" : "V cloude nie je žiadna knižnica.").foregroundStyle(.secondary) }
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 40), count: 4), spacing: 40) {
-                        ForEach(lib.libs, id: \.path) { l in
-                            NavigationLink(value: l) { TVLibCard(dav: lib.dav, l: l) }.buttonStyle(TVGlassCard(radius: 38))
-                        }
-                    }
-                }
-                .padding(50)
+            Group {
+                if let l = lib.lib { documents(l) }
+                else { Text(lib.loading ? "Načítavam…" : "Vyberte knižnicu v záložke Domov.").foregroundStyle(.secondary) }
             }
-            .navigationDestination(for: DavItem.self) { l in documents(l).tvBackdrop().task { if lib.lib?.path != l.path { await lib.select(l) } } }
+            .tvBackdrop()
             .navigationDestination(for: DocInfo.self) { TVDocScreen(dav: lib.dav, doc: $0) }
         }
+        .onChange(of: lib.lib?.path) { _, _ in path = NavigationPath() }
         #if targetEnvironment(simulator)
         .task {
             let shot = UserDefaults.standard.string(forKey: "shot") ?? ""
@@ -40,9 +58,12 @@ struct TVLibrary: View {
             guard let k = want else { return }
             for _ in 0..<60 {
                 if let l = lib.libs.first(where: { $0.name.contains("UKÁŽKA") }) {
-                    if path.isEmpty { path.append(l) }
+                    if lib.lib?.path != l.path { await lib.select(l) }
                     if k.isEmpty { return }
-                    if let d = lib.docs(k).first(where: { $0.title.hasPrefix("Penzión Vzor") }) { path.append(d); return }
+                    if let d = lib.docs(k).first(where: { $0.title.hasPrefix("Penzión Vzor") }) {
+                        try? await Task.sleep(nanoseconds: 1_000_000_000)
+                        path.append(d); return
+                    }
                 }
                 try? await Task.sleep(nanoseconds: 1_000_000_000)
             }
