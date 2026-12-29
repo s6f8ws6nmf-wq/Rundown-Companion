@@ -13,6 +13,8 @@ const RD = require('./web/model.js');
 const cloudph = require('./cloudph.js');
 
 app.commandLine.appendSwitch('use-mock-keychain');   // ad-hoc signed app: never touch the keychain
+// Intel Macy (12" MacBook): kreslenie na grafickej karte, inak sa obraz pri scrollovaní seká
+if (process.platform === 'darwin' && process.arch === 'x64') for (const s of ['ignore-gpu-blocklist', 'enable-gpu-rasterization', 'enable-zero-copy']) app.commandLine.appendSwitch(s);
 const PKG = require('./package.json');
 if (process.platform === 'win32') app.setAppUserModelId('sk.creativision.rundown');
 // diagnostics log (Nastavenia › Pomoc › Uložiť diagnostiku na plochu): app events, sync, moves and every error of the IPC calls

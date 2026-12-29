@@ -15,5 +15,5 @@ contextBridge.exposeInMainWorld('rdHost', {
   projDir: call('projDir'), projDirPick: call('projDirPick'), projDirReset: call('projDirReset'), storageSet: call('storageSet'), ncClient: call('ncClient'), diagGet: call('diagGet'), diagSend: call('diagSend'), diagSave: call('diagSave'), scenarioSetEp: call('scenarioSetEp'), helpAction: call('helpAction'), log: (level, area, msg) => { try { ipcRenderer.send('rd:log', { level, area, msg: String(msg || '') }); } catch (_) {} }, versions: call('versions'), presenceList: call('presenceList'), versionCopy: call('versionCopy'), keepVersion: call('keepVersion'), docCopy: call('docCopy'), backupNow: call('backupNow'), backupSet: call('backupSet'), backupStatus: call('backupStatus'), archiveMove: call('archiveMove'), archiveRestore: call('archiveRestore'),
   shareStatus: call('shareStatus'), shareCreate: call('shareCreate'), shareRevoke: call('shareRevoke'), shareTunnel: call('shareTunnel'),
   on: (ev, fn) => { (listeners[ev] = listeners[ev] || []).push(fn); },
-  platform: process.platform, icloud: (() => { try { return ipcRenderer.sendSync('rd:info').icloud; } catch (_) { return true; } })(),
+  platform: process.platform, arch: process.arch, icloud: (() => { try { return ipcRenderer.sendSync('rd:info').icloud; } catch (_) { return true; } })(),
 });

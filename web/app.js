@@ -25,6 +25,8 @@
   // ---------- tiny DOM helper ----------
   // Windows: the same texts, but Ctrl instead of ⌘, počítač instead of Mac, Prieskumník instead of Finder
   const WIN = !!(window.rdHost && window.rdHost.platform === 'win32');
+  // Intel Mac (12" MacBook) má slabú grafiku: bez tieňov a prechodov, aby sa obraz pri scrollovaní nesekal
+  if (window.rdHost && window.rdHost.platform === 'darwin' && window.rdHost.arch === 'x64') document.documentElement.classList.add('lowfx');
   let CLOUD = !(window.rdHost && window.rdHost.icloud === false);
   const WT = [[/⌘/g, 'Ctrl+'], [/⇧/g, 'Shift+'], [/na Macu/g, 'v počítači'], [/ako Mac\b/g, 'ako počítač'], [/kým je Mac/g, 'kým je počítač'], [/na Mac\b/g, 'do počítača'],
     [/aplikácii pre Mac/g, 'aplikácii pre Mac/Windows'], [/Vo Finderi/g, 'V Prieskumníkovi'], [/Finder/g, 'Prieskumník']];
@@ -34,6 +36,7 @@
   for (const P of [Element.prototype, DocumentFragment.prototype]) for (const k of ['append', 'prepend', 'before', 'after']) { const f0 = P[k]; if (f0) P[k] = function (...a) { return f0.apply(this, a.filter((x) => x != null && x !== false)); }; }
   function h(tag, attrs, ...kids) {
     const el = document.createElement(tag);
+    if (tag === 'img') { el.decoding = 'async'; }      // fotky sa dekódujú mimo scrollovania
     for (const k in attrs || {}) {
       let v = attrs[k];
       if (WIN && (k === 'title' || k === 'placeholder')) v = wtx(v);

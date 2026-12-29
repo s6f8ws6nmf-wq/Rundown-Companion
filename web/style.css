@@ -1790,3 +1790,12 @@ textarea.cbox{display:block;width:100%;min-height:130px;resize:none;overflow:hid
 .concept .wa-card .wa-row{flex-wrap:nowrap}.concept .wa-card .wa-row .wa-many{flex:1;min-width:0}.concept .wa-card .wa-more .wa-row{flex-wrap:wrap}
 .cpres-all .cpres+.cpres{margin-top:10px}.cpres-all .cpres{margin:8px 0}
 .concept .wa-card>.wa-row>.wa-group{flex:1 1 0;width:0;min-width:0}.concept .wa-card>.wa-row>.pri{flex:none}
+
+/* plynulejšie scrollovanie: hlavná plocha má vlastné nepriehľadné pozadie */
+#main{background:var(--bg)}
+/* Intel Mac: lacnejšie kreslenie */
+.lowfx *,.lowfx *::before,.lowfx *::after{transition:none!important}
+.lowfx .card,.lowfx .blk:not(.act),.lowfx .proj-card{box-shadow:none}
+.lowfx .blk .L{background-image:none}
+.lowfx .blk.has-cm .L{background-image:linear-gradient(90deg,var(--cmt),transparent 70%)}
+.lowfx #dlg,.lowfx .crop-ov{backdrop-filter:none;-webkit-backdrop-filter:none}
