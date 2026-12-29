@@ -2,9 +2,9 @@
   "version": "1.7.21",
   "notes": "• Pripomienky a ponuka dátumov sú okienka v rohu, dajú sa zbaliť a zavrieť\n• Intel Mac: plynulejšie scrollovanie pri predtočených a dotáčaných scénach",
   "ios": {
-    "version": "1.8.20",
-    "build": 275,
+    "version": "1.8.21",
+    "build": 276,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "• Mapy: body a časy cesty tam aj späť\n• Po prihlásení sa namiesto „vlastný cloud“ píše názov vášho cloudu"
+    "notes": "• Pripomienky a ponuka dátumov sú okienka v rohu, dajú sa zbaliť a zavrieť"
   }
 }
