@@ -5265,6 +5265,7 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
           const PG = progress('Pripájam…'); dialog('Pripájam cloud…', h('div', {}, PG.el)); PG.set('Ukladám prihlásenie…', null);
           try {
             await Host.prefSet({ key: 'nc', value: { server: ncAcc.server, user: ncAcc.user, key: ncAcc.key, type: ncAcc.type } });
+            cloudName();
             ncRoot = W.root; await Host.prefSet({ key: 'ncSync', value: { on: true, root: W.root, libs: [] } });
             await useStorage('nextcloud', 'Sťahujem knižnice z cloudu…');
           } catch (e) { dialog('Nepodarilo sa', h('div', {}, h('p', { class: 'err' }, ipcErr(e)), h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: stepNc }, 'Späť'), skip))); }
@@ -5274,9 +5275,22 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
     stepWelcome();
   }
 
+  // názov prihláseného cloudu (z jeho nastavenia vzhľadu, inak adresa servera) – píše sa namiesto „vlastný cloud“
+  async function cloudName() {
+    const I = window.I18N; if (!I || !I.setCloud) return;
+    if (!ncUserMode()) { I.setCloud(''); return; }
+    const server = ncServer(); let name = '';
+    try {
+      const r = await Host.http({ url: `${server}/ocs/v2.php/cloud/capabilities?format=json`, headers: { Authorization: ncAuth(), 'OCS-APIRequest': 'true', Accept: 'application/json' } });
+      const th = JSON.parse(r.text).ocs.data.capabilities.theming; name = String((th && th.name) || '').trim();
+    } catch (_) {}
+    if (!name || /^(nextcloud|owncloud)$/i.test(name)) name = server.replace(/^https?:\/\//i, '').split('/')[0];
+    if (server === ncServer()) I.setCloud(name);
+  }
+
   // login: server, user, password – remembered on this device
   function ncSetup(after) {
-    const typ = h('select', { style: 'width:100%' }, ...[['nextcloud', 'Nextcloud'], ['owncloud', 'ownCloud'], ['webdav', 'Iný cloud s WebDAV (Synology, Seafile, pCloud…)']].map(([v, l]) => h('option', { value: v, selected: (ncAcc.type || 'nextcloud') === v }, l)));
+    const typ = h('select', { class: 'no-cloud', style: 'width:100%' }, ...[['nextcloud', 'Vlastný cloud'], ['owncloud', 'ownCloud'], ['webdav', 'Iný cloud s WebDAV (Synology, Seafile, pCloud…)']].map(([v, l]) => h('option', { value: v, selected: (ncAcc.type || 'nextcloud') === v }, l)));
     const tnote = h('p', { class: 'note-s' });
     const tsync = () => { tnote.textContent = typ.value === 'webdav' ? 'Zadajte celú WebDAV adresu (napr. https://nas.firma.sk/webdav). Zdieľané odkazy a živé náhľady fungujú naplno iba v Nextcloude a ownCloude.' : 'iCloud, Disk Google a Dropbox WebDAV nemajú – ich odkazy vkladajte cez „Odkaz“ (schránka).'; };
     typ.addEventListener('change', tsync); tsync();
@@ -5295,6 +5309,7 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
         try { await ncList('/'); } catch (e) { msg.textContent = e.message; msg.className = 'err'; return false; }
       }
       await Host.prefSet({ key: 'nc', value: { server: ncAcc.server, user: ncAcc.user, key: ncAcc.key, type: ncAcc.type } }).catch(() => {});
+      cloudName();
       commit(doc); return true;
     };
     dialog('Vlastný cloud – prihlásenie', h('div', {},
@@ -5305,7 +5320,7 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
       tnote, msg,
       h('div', { class: 'btns' },
         h('button', { class: 'pri', onclick: async () => { if (await save(true)) { closeDialog(); toast('Vlastný cloud je pripojený.'); if (after) after(); } } }, 'Prihlásiť a pokračovať'),
-        ncAcc.server ? h('button', { class: 'dng', onclick: async () => { ncAcc = { server: '', user: '', key: '', type: 'nextcloud' }; await Host.prefSet({ key: 'nc', value: null }).catch(() => {}); closeDialog(); toast('Odhlásené z cloudu.'); } }, 'Odhlásiť') : null,
+        ncAcc.server ? h('button', { class: 'dng', onclick: async () => { ncAcc = { server: '', user: '', key: '', type: 'nextcloud' }; await Host.prefSet({ key: 'nc', value: null }).catch(() => {}); cloudName(); closeDialog(); toast('Odhlásené z cloudu.'); } }, 'Odhlásiť') : null,
         h('button', { onclick: closeDialog }, 'Zrušiť'))));
     setTimeout(() => (ncAcc.server ? pw : srv).focus(), 50);
   }
@@ -8906,7 +8921,7 @@ Vráť CELÝ návrh znova v rovnakom formáte – aj scény z predošlého návr
         h('button', { onclick: () => openLibSettings('', (nm) => { libSel = nm; load(); }) }, ico('plus', 'Nová knižnica')),
         Host.scenPick ? h('button', { title: 'Vybrať scenáre alebo priečinok (.rundown aj záloha .bak) – skopírujú sa do knižníc a pomenujú podľa zoznamu epizód', onclick: () => importScenarios(() => { load(); }) }, ico('import', 'Importovať scenáre / .bak')) : null,
         Host.libImport ? h('button', { title: 'Otvoriť knižnicu, ktorú vám niekto poslal (.rundownlib)', onclick: () => { const p = h('input', { type: 'file', accept: '.rundownlib', hidden: true }); p.addEventListener('change', () => { if (p.files[0]) receiveLibrary(p.files[0]); p.remove(); }); document.body.append(p); p.click(); } }, ico('library', 'Pridať prijatú knižnicu')) : null,
-        Host.kind === 'ios' ? h('button', { class: ncAcc.server ? '' : 'pri', title: 'Prihlásenie do cloudu (Nextcloud), kde máte priečinok RUNDOWN APPS', onclick: () => ncSetup(() => { if (Host._cloudReset) Host._cloudReset(); load(); }) }, ico('cloud', ncAcc.server ? 'Vlastný cloud' : 'Prihlásiť do cloudu'))
+        Host.kind === 'ios' ? h('button', { class: ncAcc.server ? '' : 'pri', title: 'Prihlásenie do cloudu, kde máte priečinok RUNDOWN APPS', onclick: () => ncSetup(() => { if (Host._cloudReset) Host._cloudReset(); load(); }) }, ico('cloud', ncAcc.server ? 'Vlastný cloud' : 'Prihlásiť do cloudu'))
           : h('button', { onclick: () => Host.libReveal({}) }, ico('folder', 'Vo Finderi')),
         Host.tidyProjects ? h('button', { title: 'Zlúči duplicitné scenáre a každý scenár uloží do priečinka jeho knižnice (najprv ukáže zoznam, čo sa stane)', onclick: () => openTidy() }, ico('tidy', 'Upratať knižnice')) : null,
         h('button', { class: 'ib', title: 'Obnoviť – načítať knižnice a scenáre znova (napr. po zmene v inom zariadení)', onclick: () => { load(); toast('Knižnice sú obnovené.'); } }, ico('refresh')))),
@@ -10894,6 +10909,7 @@ Vráť CELÝ návrh znova v rovnakom formáte – aj scény z predošlého návr
     setInterval(wxTick, 20000); setTimeout(wxTick, 4000);
     try { const c = await Host.prefGet({ key: 'blockColors' }); if (c) { prefs.blockColors = c; applyBlockColors(c); } } catch (_) {}
     try { const n = await Host.prefGet({ key: 'nc' }); if (n && n.server) ncAcc = { server: n.server, user: n.user || '', key: n.key || '', type: n.type || 'nextcloud' }; } catch (_) {}
+    cloudName();
     let data = null;
     try { data = await Host.load(); } catch (e) { toast('Načítanie zlyhalo: ' + e.message); }
     start(data);
