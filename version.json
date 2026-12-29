@@ -1,6 +1,6 @@
 {
-  "version": "1.7.20",
-  "notes": "• Mapy: v PDF prezentácie sú body a časy cesty, pribudla aj cesta späť\n• Po prihlásení sa namiesto „vlastný cloud“ píše názov vášho cloudu\n• Intel Mac: úprava proti sekaniu obrazu pri scrollovaní",
+  "version": "1.7.21",
+  "notes": "• Pripomienky a ponuka dátumov sú okienka v rohu, dajú sa zbaliť a zavrieť\n• Intel Mac: plynulejšie scrollovanie pri predtočených a dotáčaných scénach",
   "ios": {
     "version": "1.8.20",
     "build": 275,

@@ -1,3 +1,6 @@
+Verzia 1.8.21 (build 276)
+• Pripomienky a ponuka dátumov sú okienka v rohu, dajú sa zbaliť a zavrieť
+
 Verzia 1.8.20 (build 275)
 • Mapy: v exportoch aj v editore sú body a časy cesty tam aj späť
 • Po prihlásení sa namiesto „vlastný cloud“ píše názov vášho cloudu
