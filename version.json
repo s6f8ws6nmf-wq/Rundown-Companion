@@ -2,9 +2,9 @@
   "version": "1.7.20",
   "notes": "• Mapy: v PDF prezentácie sú body a časy cesty, pribudla aj cesta späť\n• Po prihlásení sa namiesto „vlastný cloud“ píše názov vášho cloudu\n• Intel Mac: úprava proti sekaniu obrazu pri scrollovaní",
   "ios": {
-    "version": "1.8.19",
-    "build": 274,
+    "version": "1.8.20",
+    "build": 275,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "• Vaše udalosti z kalendára iPhonu sa dajú ukázať na Apple TV (Kalendár v iPhone › Zobraziť aj na Apple TV)"
+    "notes": "• Mapy: body a časy cesty tam aj späť\n• Po prihlásení sa namiesto „vlastný cloud“ píše názov vášho cloudu"
   }
 }
