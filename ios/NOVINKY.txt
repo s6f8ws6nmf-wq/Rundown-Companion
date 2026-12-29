@@ -1,3 +1,10 @@
+Verzia 1.8.20 (build 275)
+• Mapy: v exportoch aj v editore sú body a časy cesty tam aj späť
+• Po prihlásení sa namiesto „vlastný cloud“ píše názov vášho cloudu
+
+Verzia 1.8.19 (build 274)
+• Vaše udalosti z kalendára iPhonu sa dajú ukázať na Apple TV
+
 Verzia 1.8.18 (build 273)
 • WhatsApp: otvorený chat sa už počas čítania nestratí a nezačne sa odznova; spozná aj chat, ktorý sa v hlavičke volá inak než v zozname
 • Prepisy videí: v Nastaveniach sa dá zadať vlastný Vimeo token, keď Vimeo vstavaný odmietne

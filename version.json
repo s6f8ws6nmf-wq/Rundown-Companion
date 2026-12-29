@@ -1,6 +1,6 @@
 {
-  "version": "1.7.19",
-  "notes": "• Aktualizácia ide vždy rovno na najnovšiu verziu, medziverzie sa preskočia\n• WhatsApp: viac trpezlivosti pri staršej histórii, ručné posúvanie v iPhone, žiadne dve čítania naraz",
+  "version": "1.7.20",
+  "notes": "• Mapy: v PDF prezentácie sú body a časy cesty, pribudla aj cesta späť\n• Po prihlásení sa namiesto „vlastný cloud“ píše názov vášho cloudu\n• Intel Mac: úprava proti sekaniu obrazu pri scrollovaní",
   "ios": {
     "version": "1.8.19",
     "build": 274,
