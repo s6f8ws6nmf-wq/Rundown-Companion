@@ -347,7 +347,7 @@
         if (b.notes) right += rich(b.notes, { sz: 16 });
         if (b.goal) right += para(run(T('CIEĽ') + ': ' + b.goal, { b: true, red: true, sz: 18 }), { before: 60 });
         if (b.map && b.map.img) { const mi = await prepImage(b.map.img, 0); if (mi) right += para(drawing(mi, R - 240, 2500), { before: 60 }); }
-        { const inf = RD.mapInfo(b.map); if (inf) right += inf.pts.map((q) => para(run(q.l + '  ', { b: true, sz: 15 }) + run(q.name, { sz: 15 }), { after: 0 })).join('') + inf.legs.map((g) => para(run(g.txt, { sz: 15, color: '555555' }), { after: 0 })).join('') + para(run(TW(inf.total.txt, 'Spolu') + (inf.approx ? ` (${T('vzdušnou čiarou')})` : ''), { b: true, sz: 15 }), { after: 40 }); }
+        { const inf = RD.mapInfo(b.map); if (inf) right += inf.pts.map((q) => para(run(q.l + '  ', { b: true, sz: 15 }) + run(q.name, { sz: 15 }), { after: 0 })).join('') + inf.legs.map((g) => para(run(g.txt, { sz: 15, color: '555555' }), { after: 0 })).join('') + para(run(TW(inf.total.txt, 'Spolu') + (inf.approx ? ` (${T('vzdušnou čiarou')})` : ''), { b: true, sz: 15 }), { after: 40 }) + inf.back.legs.map((g) => para(run(g.txt, { sz: 15, color: '555555' }), { after: 0 })).join('') + para(run(TW(inf.back.total.txt, 'Spolu'), { b: true, sz: 15 }), { after: 0 }) + para(run(inf.round.txt, { b: true, sz: 15 }), { after: 40 }); }
         for (const l of links) right += para(`<w:hyperlink r:id="${relLink(l.url)}">${run(l.title || l.url, { sz: 16, link: true })}</w:hyperlink>`, { before: 40 });
         if (opts.logs) {
           if (b.status === 'shot') right += para(run('✓ ' + T('NAKRÚTENÉ'), { b: true, color: '2B7A3D', sz: 16 }), { before: 60 });

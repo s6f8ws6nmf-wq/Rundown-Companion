@@ -330,7 +330,7 @@
     if (b.notes) R += `<div class="notes"${E(`b:${b.id}:notes`, 1)}>${b.notes}</div>`;
     if (b.goal) R += `<div class="goal">${esc(T('CIEĽ'))}: ${Es(`b:${b.id}:goal`, esc(b.goal))}</div>`;
     if (b.map && b.map.img) R += `<img class="bmap" src="${b.map.img}">`;
-    { const mi = RD.mapInfo(b.map); if (mi) R += `<div class="mlegs">${mi.pts.map((q) => `<div><b>${q.l}</b> ${esc(q.name)}</div>`).join('')}${mi.legs.map((g) => `<div class="ml">${esc(g.txt)}</div>`).join('')}<div class="mt">${esc(TW(mi.total.txt, 'Spolu'))}${mi.approx ? ` (${esc(T('vzdušnou čiarou'))})` : ''}</div></div>`; }
+    { const mi = RD.mapInfo(b.map); if (mi) R += `<div class="mlegs">${mi.pts.map((q) => `<div><b>${q.l}</b> ${esc(q.name)}</div>`).join('')}${mi.legs.map((g) => `<div class="ml">${esc(g.txt)}</div>`).join('')}<div class="mt">${esc(TW(mi.total.txt, 'Spolu'))}${mi.approx ? ` (${esc(T('vzdušnou čiarou'))})` : ''}</div>${mi.back.legs.map((g) => `<div class="ml">${esc(g.txt)}</div>`).join('')}<div class="mt">${esc(TW(mi.back.total.txt, 'Spolu'))}</div><div class="mt">${esc(mi.round.txt)}</div></div>`; }
     for (const l of links) R += `<div class="lnk"><a href="${esc(l.url)}">${esc(l.title || l.url)}</a></div>`;
     // 3rd column (export with logs from Timecode Logger): NAKRÚTENÉ, Z VÝROBY, timecodes with labels and notes
     let G = '';

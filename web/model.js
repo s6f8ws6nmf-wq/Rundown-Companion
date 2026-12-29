@@ -605,7 +605,11 @@
     const pts = r.way.map((q, i) => ({ l: L(i), name: String(nm[i] || '').trim() }));
     const legs = r.legs.map((g, i) => ({ from: L(i), to: L(i + 1), km: g.km, min: g.min, txt: `${L(i)} → ${L(i + 1)}: ${fmtKm(g.km)}${g.min ? ' (' + fmtMin(g.min) + ')' : ''}` }));
     const km = legs.reduce((a, g) => a + g.km, 0), min = legs.reduce((a, g) => a + (g.min || 0), 0);
-    return { pts, legs, total: { km, min, txt: `Spolu: ${fmtKm(km)}${min ? ' (' + fmtMin(min) + ')' : ''}` }, approx: r.road === false || !!r.approx };
+    // cesta späť (posledný bod → A): spočítaná po cestách; staršie mapy bez nej majú rovnaké úseky v opačnom poradí
+    const rb = r.back && r.back.length === r.legs.length ? r.back : r.legs.slice().reverse(), n = r.way.length;
+    const bl = rb.map((g, i) => ({ from: L(n - 1 - i), to: L(n - 2 - i), km: g.km, min: g.min, txt: `${L(n - 1 - i)} → ${L(n - 2 - i)}: ${fmtKm(g.km)}${g.min ? ' (' + fmtMin(g.min) + ')' : ''}` }));
+    const sum = (a, t) => { const k = a.reduce((x, g) => x + g.km, 0), m = a.reduce((x, g) => x + (g.min || 0), 0); return { km: k, min: m, txt: `${t}: ${fmtKm(k)}${m ? ' (' + fmtMin(m) + ')' : ''}` }; };
+    return { pts, legs, total: { km, min, txt: `Spolu: ${fmtKm(km)}${min ? ' (' + fmtMin(min) + ')' : ''}` }, back: { legs: bl, total: sum(bl, 'Spolu späť') }, round: sum(legs.concat(bl), 'Tam a späť'), approx: r.road === false || !!r.approx };
   }
   // trvanie scény = od jej času po čas nasledujúcej (pri delení štábu nasledujúcej toho istého štábu); '' = nedá sa určiť (chýba čas, posledná scéna)
   const durMin = (t) => { const x = /^(\d{1,2})[:.](\d\d)$/.exec(String(t || '').trim()); return x && x[1] < 24 && x[2] < 60 ? x[1] * 60 + Number(x[2]) : null; };

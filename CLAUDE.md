@@ -584,3 +584,4 @@ macOS 11.7 Big Sur → Electron 32.3.3. iPhone/iPad iOS 16+, sideload cez Sidelo
 - iPhone 1.8.18: vlastný Vimeo token v Nastaveniach › Prepisy videí (Kľúčenka `vimeo`); `rdwa.open` si pamätá otvorený chat a Swift nereštartuje čítanie pri krátkom výpadku.
 - Apple TV 1.7.23 / iPhone 1.8.19: kalendár iPhonu na TV – iPhone (`CalLink.publishTV`, voľba „Zobraziť aj na Apple TV“) ukladá udalosti do `Rundown – môj kalendár.json` v koreni účtu (mimo RUNDOWN APPS), tvOS ich číta (tvOS nemá EventKit).
 - Názov cloudu (`cloudName()` v app.js + `I18N.setCloud` v i18n.js): „Nextcloud“ sa v UI zobrazuje ako „vlastný cloud“, po prihlásení ako názov cloudu (theming.name, inak adresa). Adresy, contenteditable a `.no-cloud` sa nemenia.
+- Trasy na mapách: `RD.mapInfo` vracia `legs/total`, `back` (cesta späť; `route.back` z OSRM, inak otočené úseky) a `round`. Zobrazuje ich scenár PDF/Word, snímka Mapa v prezentácii, editor aj tvOS.

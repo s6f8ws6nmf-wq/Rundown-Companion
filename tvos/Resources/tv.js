@@ -28,7 +28,7 @@ function tvDoc(text) {
           add(crewName(c), c.who);
           put(crewName(c), [names(c.people), RD.techSummary({ cams: c.cams, sound: c.sound }), plain(c.notes).trim()].filter(Boolean).join('\n'), RD.CREW_COLORS[c.id]);
         });
-        if (mi) put('TRASA', mi.pts.map(function (q) { return q.l + '  ' + q.name; }).concat(mi.total.txt).join('\n'));
+        if (mi) put('TRASA', mi.pts.map(function (q) { return q.l + '  ' + q.name; }).concat(mi.total.txt, mi.back.legs.map(function (g) { return g.txt; }), mi.back.total.txt, mi.round.txt).join('\n'));
         put('ODKAZY', (b.media || []).filter(function (m) { return m.kind === 'link'; }).map(function (m) { return m.title || m.url; }).join('\n'));
         if (b.type === 'sync') RD.syncItems(p, b).forEach(function (s) { add(s.name || 'Postava', s.text); });
         (b.fields || []).forEach(function (f) { add(f.label, f.text); });

@@ -2058,7 +2058,9 @@
   // trasa: čiara (po cestách alebo priamo) + body A, B, C… ; route = {way:[[lat,lon]], path:[[lat,lon]]}
   function mapLegsEl(mp) {
     const inf = RD.mapInfo(mp); if (!inf) return null;
-    return h('div', { class: 'maplegs ro' }, ...inf.pts.map((q) => h('div', { class: 'ml-pt' }, h('b', {}, q.l), q.name || '')), ...inf.legs.map((g) => h('div', { class: 'ml-leg' }, g.txt)), h('div', { class: 'ml-tot' }, inf.total.txt + (inf.approx ? ' (vzdušnou čiarou)' : '')));
+    const leg = (g) => h('div', { class: 'ml-leg' }, g.txt);
+    return h('div', { class: 'maplegs ro' }, ...inf.pts.map((q) => h('div', { class: 'ml-pt' }, h('b', {}, q.l), q.name || '')), ...inf.legs.map(leg), h('div', { class: 'ml-tot' }, inf.total.txt + (inf.approx ? ' (vzdušnou čiarou)' : '')),
+      ...inf.back.legs.map(leg), h('div', { class: 'ml-tot' }, inf.back.total.txt), h('div', { class: 'ml-tot' }, inf.round.txt));
   }
   function drawRoute(c, x0, y0, z, route) {
     const pts = ((route.path && route.path.length > 1) ? route.path : route.way).map((q) => { const m = mapPx(q[0], q[1], z); return [m.x - x0, m.y - y0]; });
@@ -2112,7 +2114,7 @@
   function mapPicker(init, onSave) {
     const ir = init && init.route;
     const V = { lat: (init && init.lat) || 48.67, lon: (init && init.lon) || 19.5, z: (init && init.zoom) || ((init && init.lat) ? 16 : 7), pt: init && init.lat ? { lat: init.lat, lon: init.lon } : null, addr: (init && init.addr) || '',
-      mode: ir ? 'route' : 'pin', slots: ir ? ir.way.map((q, i) => ({ p: { lat: q[0], lon: q[1] }, name: (ir.names && ir.names[i]) || '' })) : [], way: [], names: [], legs: ir && ir.legs ? ir.legs.map((g) => Object.assign({}, g)) : null, approx: !!(ir && ir.approx), path: ir && ir.path && ir.path.length ? ir.path.map((q) => q.slice()) : null, road: ir ? ir.road !== false : true };
+      mode: ir ? 'route' : 'pin', slots: ir ? ir.way.map((q, i) => ({ p: { lat: q[0], lon: q[1] }, name: (ir.names && ir.names[i]) || '' })) : [], way: [], names: [], legs: ir && ir.legs ? ir.legs.map((g) => Object.assign({}, g)) : null, back: (ir && ir.back) || null, approx: !!(ir && ir.approx), path: ir && ir.path && ir.path.length ? ir.path.map((q) => q.slice()) : null, road: ir ? ir.road !== false : true };
     const W = 720, H = 440, cv = h('canvas', { width: W, height: H, style: 'width:100%;max-width:720px;border-radius:8px;border:1px solid var(--line,#ccc);cursor:crosshair;touch-action:none;display:block' });
     const c = cv.getContext('2d'); const hint = () => (V.mode === 'route' ? 'Trasa: klikajte body A, B, C… v poradí cesty. Ťahaním posúvate, kolieskom približujete.' : 'Kliknutím na mapu vyberte bod. Ťahaním posúvate, kolieskom približujete.');
     const msg = h('p', { class: 'note-s' }, hint());
@@ -2149,9 +2151,9 @@
         if (g) legsBox.append(h('div', { class: 'ml-leg' }, `↓ ${LT(my)} → ${LT(my + 1)}: ${RD.mapInfo({ route: { way: V.way.map(ptOf), legs: V.legs, road: true } }).legs[my].txt.split(': ')[1]}`));
       });
       legsBox.append(h('button', { onclick: () => { if (V.slots.length < 25) { V.slots.push({ p: null, name: '' }); legsDraw(); } } }, ico('plus', 'Pridať bod')));
-      if (V.legs && V.legs.length && V.way.length > 1) { const inf = RD.mapInfo({ route: { way: V.way.map(ptOf), legs: V.legs, road: !V.approx, approx: V.approx } }); if (inf) legsBox.append(h('div', { class: 'ml-tot' }, inf.total.txt + (inf.approx ? ' (vzdušnou čiarou)' : ''))); }
+      if (V.legs && V.legs.length && V.way.length > 1) { const inf = RD.mapInfo({ route: { way: V.way.map(ptOf), legs: V.legs, back: V.back, road: !V.approx, approx: V.approx } }); if (inf) legsBox.append(h('div', { class: 'ml-tot' }, inf.total.txt + (inf.approx ? ' (vzdušnou čiarou)' : '')), ...inf.back.legs.map((g) => h('div', { class: 'ml-leg' }, `↩ ${g.txt}`)), h('div', { class: 'ml-tot' }, inf.back.total.txt), h('div', { class: 'ml-tot' }, inf.round.txt)); }
     };
-    const legsStraight = () => { V.legs = V.way.slice(1).map((p, i) => ({ km: hav(ptOf(V.way[i]), ptOf(p)), min: 0 })); V.approx = true; };
+    const legsStraight = () => { V.back = null; V.legs = V.way.slice(1).map((p, i) => ({ km: hav(ptOf(V.way[i]), ptOf(p)), min: 0 })); V.approx = true; };
     let seq = 0;
     const draw = async () => {
       const my = ++seq; msg.className = 'note-s';
@@ -2170,7 +2172,13 @@
         const j = JSON.parse(r.text || '{}'); if (my !== rseq) return;
         if (j.code !== 'Ok' || !j.routes || !j.routes[0]) throw new Error('trasa sa nenašla');
         let g = j.routes[0].geometry.coordinates.map((q) => [q[1], q[0]]); const step = Math.ceil(g.length / 1400); if (step > 1) g = g.filter((_, i) => i % step === 0 || i === g.length - 1);
-        V.path = g; V.legs = (j.routes[0].legs || []).map((l) => ({ km: l.distance / 1000, min: l.duration / 60 })); V.approx = false; legsDraw(); msg.textContent = `Trasa po cestách: ${Math.round(j.routes[0].distance / 1000)} km, približne ${Math.ceil(j.routes[0].duration / 60)} min.`; msg.className = 'note-s';
+        V.path = g; V.legs = (j.routes[0].legs || []).map((l) => ({ km: l.distance / 1000, min: l.duration / 60 })); V.approx = false; V.back = null;
+        try {
+          const rb = await Host.http({ url: `https://router.project-osrm.org/route/v1/driving/${co.split(';').reverse().join(';')}?overview=false` });
+          const jb = JSON.parse(rb.text || '{}'); if (my !== rseq) return;
+          if (jb.code === 'Ok') V.back = (jb.routes[0].legs || []).map((l) => ({ km: l.distance / 1000, min: l.duration / 60 }));
+        } catch (_) {}
+        legsDraw(); msg.textContent = `Trasa po cestách: ${Math.round(j.routes[0].distance / 1000)} km, približne ${Math.ceil(j.routes[0].duration / 60)} min.`; msg.className = 'note-s';
       } catch (e) { if (my !== rseq) return; msg.textContent = 'Trasu po cestách sa nepodarilo vypočítať (' + e.message + '), zobrazí sa priama čiara.'; msg.className = 'err'; legsStraight(); legsDraw(); }
       draw();
     };
@@ -2221,7 +2229,7 @@
             const last = rt ? rt.way[rt.way.length - 1] : null, ctr = V.pt || { lat: last[0], lon: last[1] };
             const img = await mapRenderAt(ctr.lat, ctr.lon, V.z, V.pt || false, rt);
             closeDialog(); const out = { lat: ctr.lat, lon: ctr.lon, zoom: V.z, addr: q.value.trim(), img };
-            if (rt) out.route = { way: rt.way, path: V.path || [], road: V.road, names: V.names.slice(0, rt.way.length), legs: V.legs || null, approx: V.approx };
+            if (rt) out.route = { way: rt.way, path: V.path || [], road: V.road, names: V.names.slice(0, rt.way.length), legs: V.legs || null, back: V.back || null, approx: V.approx };
             onSave(out);
           } catch (e) { msg.textContent = e.message; msg.className = 'err'; }
         } }, 'Uložiť mapu'),
