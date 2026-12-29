@@ -4049,8 +4049,9 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
     }
   }
   addEventListener('resize', () => { try { drawTwins(); } catch (_) {} });
-  let twinSig = '';
-  setInterval(() => { try { const m = $('main'); if (!m || !m.querySelector('.blk.band')) return; const g = m.scrollHeight + '|' + m.clientWidth + '|' + [...m.querySelectorAll('.blk.band')].map((e) => e.offsetTop + ':' + e.offsetHeight).join(','); if (g !== twinSig) { twinSig = g; drawTwins(); } } catch (_) {} }, 400);
+  let twinSig = '', twinScroll = 0;
+  $('main').addEventListener('scroll', () => { twinScroll = Date.now(); }, { passive: true });
+  setInterval(() => { try { const m = $('main'); if (Date.now() - twinScroll < 600 || !m || !m.querySelector('.blk.band')) return; const g = m.scrollHeight + '|' + m.clientWidth + '|' + [...m.querySelectorAll('.blk.band')].map((e) => e.offsetTop + ':' + e.offsetHeight).join(','); if (g !== twinSig) { twinSig = g; drawTwins(); } } catch (_) {} }, 400);
 
   function setActive(id, el) {
     el = el || document.querySelector(`.blk[data-id="${id}"]`); const day = (el && el.dataset.day) || '';

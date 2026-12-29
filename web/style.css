@@ -1799,3 +1799,5 @@ textarea.cbox{display:block;width:100%;min-height:130px;resize:none;overflow:hid
 .lowfx .blk .L{background-image:none}
 .lowfx .blk.has-cm .L{background-image:linear-gradient(90deg,var(--cmt),transparent 70%)}
 .lowfx #dlg,.lowfx .crop-ov{backdrop-filter:none;-webkit-backdrop-filter:none}
+/* Intel Mac: pruh pri predtočenom/dotočiť ako obyčajné rovné čiary (bez priehľadnosti a oblých rohov) */
+.lowfx .twin-br{opacity:1;border-radius:0;z-index:0}
