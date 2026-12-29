@@ -316,6 +316,19 @@
     $('dlg').hidden = false; icons(b);
   }
   const closeDialog = () => { $('dlg').hidden = true; };
+  // Hlásenie, ktoré vyskočí samo (pripomienky, dátumy zo scenára): malé okienko v rohu, nezakrýva prácu a dá sa zbaliť
+  function notice(id, title, body) {
+    let stack = $('notes'); if (!stack) { stack = h('div', { id: 'notes' }); document.body.append(stack); }
+    const old = stack.querySelector(`[data-note="${id}"]`); if (old) old.remove();
+    const key = 'rd.noteMin.' + id;
+    let min = false; try { min = localStorage.getItem(key) === '1'; } catch (_) {}
+    const tg = h('button', { class: 'nt-b' }), box = h('div', { class: 'nt', 'data-note': id });
+    const set = (v) => { min = v; box.classList.toggle('min', v); tg.textContent = v ? '▴' : '–'; tg.title = v ? 'Rozbaliť' : 'Zbaliť'; try { localStorage.setItem(key, v ? '1' : ''); } catch (_) {} };
+    const close = () => box.remove();
+    box.append(h('div', { class: 'nt-h', onclick: () => set(!min) }, h('b', {}, title), tg, h('button', { class: 'nt-b', title: 'Zavrieť', onclick: (e) => { e.stopPropagation(); close(); } }, '✕')), h('div', { class: 'nt-body' }, body));
+    set(min); stack.append(box); icons(box);
+    return close;
+  }
   function ask(title, fields) {     // window.prompt does not exist in Electron
     return new Promise((resolve) => {
       // f.seg = [[value, label], …] → a segmented choice instead of a text field (value = f.value or the first one)
@@ -8074,8 +8087,9 @@ Vráť CELÝ návrh znova v rovnakom formáte – aj scény z predošlého návr
     const line = (r) => r.kind === 'warn' ? `${r.name}: ${r.warns.length} upozornení v najbližších ${cfg.days} dňoch` : `${r.name} – začína ${RDPlan.fmt(r.date)} (${r.inDays === 0 ? 'dnes' : r.inDays === 1 ? 'zajtra' : 'o ' + r.inDays + ' dní'}): chýba ${r.miss.map((m) => m.text.toLowerCase()).join(', ')}`;
     if (cfg.system && window.Notification) { try { const go = () => new Notification('Rundown Companion – pripomienky', { body: fresh.slice(0, 4).map(line).join('\n') }); if (Notification.permission === 'granted') go(); else if (Notification.permission !== 'denied') Notification.requestPermission().then((p) => p === 'granted' && go()); } catch (_) {} }
     const box = h('div', { class: 'card' }, h('p', { class: 'note-s' }, 'Blíži sa výroba a niečo ešte nie je hotové:'));
-    for (const r of fresh) box.append(h('div', { class: 'pl-w k-' + (r.kind === 'warn' ? 'obmedzenie' : 'tim') }, h('div', { style: 'flex:1' }, h('b', {}, r.lib + ' › '), line(r)), h('button', { onclick: () => { closeDialog(); openScenario(r.plan); } }, ico('open', 'Otvoriť'))));
-    dialog('Pripomienky', box, true);
+    for (const r of fresh) box.append(h('div', { class: 'pl-w k-' + (r.kind === 'warn' ? 'obmedzenie' : 'tim') }, h('div', { style: 'flex:1' }, h('b', {}, r.lib + ' › '), line(r)), h('button', { onclick: () => openScenario(r.plan) }, ico('open', 'Otvoriť'))));
+    if (force) closeDialog();      // spustené z Nastavení – nech je hlásenie vidieť
+    notice('pripomienky', `Pripomienky (${fresh.length})`, box);
   }
   function notifCard() {
     const c = notifCfg(), save = async (k, v) => { prefs.notif = Object.assign({}, notifCfg(), { [k]: v }); await Host.prefSet({ key: 'notif', value: prefs.notif }); };
@@ -8105,12 +8119,14 @@ Vráť CELÝ návrh znova v rovnakom formáte – aj scény z predošlého návr
       }
     }
     if (!offers.length) return;
+    const docId = doc.id; let close = () => {};
+    const same = () => { if (doc.id === docId) return true; close(); toast('Otvorte znova harmonogram – medzitým sa zmenil dokument.'); return false; };
     const checks = offers.map(() => h('input', { type: 'checkbox', checked: true })), box = h('div', { class: 'card' }, h('p', { class: 'note-s' }, 'V knižnici som našiel scenár alebo dispozície s rovnakým názvom ako výroba v harmonograme a majú iné dátumy. Chcete ich prevziať?'));
     offers.forEach((o, i) => box.append(h('label', { class: 'pl-w', style: 'display:flex;gap:10px;cursor:pointer' }, checks[i], h('span', {}, h('b', {}, (o.q.code ? o.q.code + ' · ' : '') + (o.q.name || 'výroba')), h('br'), `teraz ${o.q.start ? RDPlan.fmt(o.q.start) : 'bez dátumu'}, ${o.q.days} dní → ${o.kind === 'scen' ? 'scenár' : 'dispozície'} „${o.f.title || o.f.name}“: ${RDPlan.fmt(o.r.first)} – ${RDPlan.fmt(o.r.last)} (${o.r.days} dní)`))));
     box.append(h('div', { class: 'row-r' },
-      h('button', { onclick: () => { P.dateDismiss = [...(P.dateDismiss || []), ...offers.map((o) => o.sig)].slice(-200); planSave(); closeDialog(); } }, 'Nabudúce nepýtať'),
-      h('button', { class: 'pri', onclick: () => { offers.forEach((o, i) => { if (checks[i].checked) { o.q.start = o.r.start; RDPlan.setDayCount(o.q, o.r.days); o.q.manual = {}; } else P.dateDismiss = [...(P.dateDismiss || []), o.sig]; }); planSave(); closeDialog(); planRedraw(); toast('Dátumy z dokumentov sú v harmonograme.'); } }, 'Prevziať vybrané')));
-    dialog('Dátumy zo scenára / dispozícií', box, true);
+      h('button', { onclick: () => { if (!same()) return; P.dateDismiss = [...(P.dateDismiss || []), ...offers.map((o) => o.sig)].slice(-200); planSave(); close(); } }, 'Nabudúce nepýtať'),
+      h('button', { class: 'pri', onclick: () => { if (!same()) return; offers.forEach((o, i) => { if (checks[i].checked) { o.q.start = o.r.start; RDPlan.setDayCount(o.q, o.r.days); o.q.manual = {}; } else P.dateDismiss = [...(P.dateDismiss || []), o.sig]; }); planSave(); close(); planRedraw(); toast('Dátumy z dokumentov sú v harmonograme.'); } }, 'Prevziať vybrané')));
+    close = notice('datumy', `Dátumy zo scenára / dispozícií (${offers.length})`, box);
   }
   // knižnica (relácia) výroby: určená ručne (q.lib), inak podľa zhody názvu so scenármi / prezentáciami / dispozíciami v knižniciach, inak knižnica harmonogramu
   const planLibNames = () => Object.values(libMetas).filter((l) => l && l.name && !l.archive).map((l) => l.name);

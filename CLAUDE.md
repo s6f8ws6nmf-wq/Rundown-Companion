@@ -586,3 +586,4 @@ macOS 11.7 Big Sur → Electron 32.3.3. iPhone/iPad iOS 16+, sideload cez Sidelo
 - Názov cloudu (`cloudName()` v app.js + `I18N.setCloud` v i18n.js): „Nextcloud“ sa v UI zobrazuje ako „vlastný cloud“, po prihlásení ako názov cloudu (theming.name, inak adresa). Adresy, contenteditable a `.no-cloud` sa nemenia.
 - Trasy na mapách: `RD.mapInfo` vracia `legs/total`, `back` (cesta späť; `route.back` z OSRM, inak otočené úseky) a `round`. Zobrazuje ich scenár PDF/Word, snímka Mapa v prezentácii, editor aj tvOS.
 - Sekanie pri scrollovaní na 12" MacBooku (Intel): `main.js` zapína GPU prepínače na x64 Mac, web dostáva triedu `lowfx` (bez tieňov, prechodov, blur). Na skutočnom Macu treba overiť.
+- Hlásenia, ktoré vyskočia samy (pripomienky, dátumy zo scenára), sú plávajúce okienka v rohu (`notice()` v app.js), dajú sa zbaliť a zavrieť – nie modálne okná.
