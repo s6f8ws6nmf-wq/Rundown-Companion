@@ -2,6 +2,19 @@
 (function (root) {
   'use strict';
   const DICT = {
+    "Všetko, čo táto appka minula v tomto zariadení (všetky scenáre)": "Vše, co tato aplikace utratila na tomto zařízení (všechny scénáře)",
+    "spolu:": "celkem:",
+    "Odhad: zadaný zostatok mínus spotreba cez appku odvtedy": "Odhad: zadaný zůstatek minus spotřeba přes aplikaci od té doby",
+    "zostáva ≈": "zbývá ≈",
+    "Zadať zostatok kreditov zo stránky Claude": "Zadat zůstatek kreditů ze stránky Claude",
+    "Zadať zostatok": "Zadat zůstatek",
+    "Upraviť zostatok": "Upravit zůstatek",
+    "Zostatok kreditov Claude": "Zůstatek kreditů Claude",
+    "Appka si zostatok z Claude sama prečítať nevie. Otvorte stránku s kreditmi, opíšte sem sumu v USD a appka z nej bude odpočítavať, čo cez ňu miniete. Spotrebu inde (iný počítač, iPhone, web) nevidí – po dobití alebo občas sumu zadajte znova.": "Aplikace si zůstatek z Claude sama přečíst neumí. Otevřete stránku s kredity, opište sem částku v USD a aplikace od ní bude odečítat, co přes ni utratíte. Spotřebu jinde (jiný počítač, iPhone, web) nevidí – po dobití nebo občas částku zadejte znovu.",
+    "Aktuálny zostatok (USD)": "Aktuální zůstatek (USD)",
+    "Otvoriť stránku s kreditmi": "Otevřít stránku s kredity",
+    "Zadajte sumu v USD, napr. 18,50.": "Zadejte částku v USD, např. 18,50.",
+    "napr. 18,50": "např. 18,50",
     "Skryť scénu (v exporte ostane)": "Skrýt scénu (v exportu zůstane)",
     "Zobraziť scénu natrvalo": "Zobrazit scénu natrvalo",
     "Skryť blok/deň (v exporte ostane)": "Skrýt blok/den (v exportu zůstane)",

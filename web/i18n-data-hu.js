@@ -2,6 +2,19 @@
 (function (root) {
   'use strict';
   const DICT = {
+    "Všetko, čo táto appka minula v tomto zariadení (všetky scenáre)": "Minden, amit ez az alkalmazás ezen az eszközön elköltött (összes forgatókönyv)",
+    "spolu:": "összesen:",
+    "Odhad: zadaný zostatok mínus spotreba cez appku odvtedy": "Becslés: a megadott egyenleg mínusz az azóta az alkalmazásban elköltött összeg",
+    "zostáva ≈": "maradt ≈",
+    "Zadať zostatok kreditov zo stránky Claude": "Az egyenleg megadása a Claude oldaláról",
+    "Zadať zostatok": "Egyenleg megadása",
+    "Upraviť zostatok": "Egyenleg módosítása",
+    "Zostatok kreditov Claude": "Claude kreditegyenleg",
+    "Appka si zostatok z Claude sama prečítať nevie. Otvorte stránku s kreditmi, opíšte sem sumu v USD a appka z nej bude odpočítavať, čo cez ňu miniete. Spotrebu inde (iný počítač, iPhone, web) nevidí – po dobití alebo občas sumu zadajte znova.": "Az alkalmazás maga nem tudja kiolvasni a Claude egyenleget. Nyissa meg a kreditek oldalát, írja be ide az összeget USD-ben, és az alkalmazás levonja, amit rajta keresztül elkölt. A máshol (másik gép, iPhone, web) történt költést nem látja – feltöltés után vagy időnként adja meg újra.",
+    "Aktuálny zostatok (USD)": "Jelenlegi egyenleg (USD)",
+    "Otvoriť stránku s kreditmi": "Kreditek oldalának megnyitása",
+    "Zadajte sumu v USD, napr. 18,50.": "Adjon meg egy összeget USD-ben, pl. 18,50.",
+    "napr. 18,50": "pl. 18,50",
     "Skryť scénu (v exporte ostane)": "Jelenet elrejtése (az exportban megmarad)",
     "Zobraziť scénu natrvalo": "Jelenet végleges megjelenítése",
     "Skryť blok/deň (v exporte ostane)": "Blokk/nap elrejtése (az exportban megmarad)",

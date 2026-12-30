@@ -193,7 +193,11 @@
       ai.hidden = !on; ai.innerHTML = '';
       if (on) {
         const u = aiUseAll()[doc.id], est = aiEst && aiEst.id === doc.id ? aiEst : null;
+        const left = aiLeft();
         ai.append(h('span', { class: 'sbai-t', title: 'Claude: spotreba iba na tento scenár (ukladá sa len v tomto zariadení)' }, 'Claude · tento scenár: ', h('b', {}, u ? money(u.usd) : '0 USD')),
+          h('span', { class: 'sbai-t', title: 'Všetko, čo táto appka minula v tomto zariadení (všetky scenáre)' }, 'spolu: ', h('b', {}, money(aiTotal()))),
+          ...(left == null ? [] : [h('span', { class: 'sbai-t' + (left < 1 ? ' err' : ''), title: 'Odhad: zadaný zostatok mínus spotreba cez appku odvtedy' }, 'zostáva ≈ ', h('b', {}, money(Math.max(0, left))))]),
+          h('button', { class: 'sbai-b', title: 'Zadať zostatok kreditov zo stránky Claude', onclick: aiBalDialog }, left == null ? 'Zadať zostatok' : 'Upraviť zostatok'),
           ...(est ? [h('span', { class: 'sbai-t', title: 'Odhad ceny ďalšieho odoslania scenára do Claude' }, 'odhad odoslania ≈ ', h('b', {}, money(est.usd)))] : []),
           h('button', { class: 'sbai-b', title: 'Otvoriť stránku Claude (Anthropic) a dokúpiť kredity', onclick: () => Host.openUrl({ url: 'https://platform.claude.com/settings/billing' }) }, 'Kredity'));
       }
@@ -3452,6 +3456,25 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
   let aiEst = null;
   const aiUseAll = () => { try { return JSON.parse(localStorage.getItem('rd.aiUse') || '{}'); } catch (_) { return {}; } };
   const aiUseAdd = (id, usd) => { if (!id) return; const all = aiUseAll(), u = all[id] || { usd: 0, n: 0 }; u.usd += usd; u.n++; all[id] = u; try { localStorage.setItem('rd.aiUse', JSON.stringify(all)); } catch (_) {} statusDraw(); };
+  const aiTotal = () => Object.values(aiUseAll()).reduce((n, u) => n + (Number(u && u.usd) || 0), 0);      // všetko, čo appka v tomto zariadení minula
+  // zostatok: Claude ho bežným kľúčom neprezradí – používateľ ho raz opíše zo stránky a appka odpočítava, čo odvtedy minula
+  const aiBal = () => { try { const b = JSON.parse(localStorage.getItem('rd.aiBal') || 'null'); return b && isFinite(b.usd) ? b : null; } catch (_) { return null; } };
+  const aiLeft = () => { const b = aiBal(); return b ? b.usd - (aiTotal() - b.at) : null; };
+  function aiBalDialog() {
+    const left = aiLeft(), inp = h('input', { type: 'text', inputmode: 'decimal', placeholder: 'napr. 18,50', value: left == null ? '' : Math.max(0, left).toFixed(2).replace('.', ',') });
+    const ok = () => {
+      const t = inp.value.replace(/[^0-9,.-]/g, '').replace(',', '.'), v = Number(t);
+      if (!t || !isFinite(v) || v < 0) { toast('Zadajte sumu v USD, napr. 18,50.'); return; }
+      try { localStorage.setItem('rd.aiBal', JSON.stringify({ usd: v, at: aiTotal() })); } catch (_) {}
+      closeDialog(); statusDraw();
+    };
+    inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') ok(); });
+    dialog('Zostatok kreditov Claude', h('div', {},
+      h('p', { class: 'note-s' }, 'Appka si zostatok z Claude sama prečítať nevie. Otvorte stránku s kreditmi, opíšte sem sumu v USD a appka z nej bude odpočítavať, čo cez ňu miniete. Spotrebu inde (iný počítač, iPhone, web) nevidí – po dobití alebo občas sumu zadajte znova.'),
+      h('label', {}, 'Aktuálny zostatok (USD)'), inp,
+      h('div', { class: 'btns', style: 'margin-top:12px' }, h('button', { onclick: () => Host.openUrl({ url: 'https://platform.claude.com/settings/billing' }) }, 'Otvoriť stránku s kreditmi'), h('button', { class: 'pri', onclick: ok }, 'Uložiť'))));
+    inp.focus();
+  }
   const AI_PRICE = { 'claude-haiku-5-5': { n: 'Haiku', p: (i) => (i > 100000 ? [0.5, 2.5] : [0.1, 0.5]) }, 'claude-sonnet-5-5': { n: 'Sonnet', p: () => [2, 10] } };
   const aiCost = (model, inp, out) => { const m = AI_PRICE[model]; if (!m) return null; const [a, b] = m.p(inp); return (inp * a + out * b) / 1e6; };
   const money = (usd) => { const d = usd < 0.1 ? 3 : 2, f = (v) => v.toFixed(d).replace('.', ','); return `${f(usd)} USD (≈ ${f(usd * 0.93)} €)`; };
@@ -3517,7 +3540,7 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
           { type: 'text', text: user }] }] }) });
       let j = null; try { j = JSON.parse(r.text); } catch (_) {}
       if (r.status !== 200) throw new Error(`Claude chyba ${r.status}${j && j.error ? ': ' + j.error.message : ''}${r.status === 401 ? ' (skontrolujte API kľúč v Nastaveniach › AI)' : ''}`);
-      const useDoc = doc && doc.id;
+      const useDoc = (doc && doc.id) || '_';
       aiLastUsage = j && j.usage ? { model, inp: (j.usage.input_tokens || 0) + (j.usage.cache_creation_input_tokens || 0) + (j.usage.cache_read_input_tokens || 0), out: j.usage.output_tokens || 0 } : null;
       if (aiLastUsage) { const cc = aiCost(aiLastUsage.model, aiLastUsage.inp, aiLastUsage.out); if (cc != null) aiUseAdd(useDoc, cc); }
       const t = j && (j.content || []).filter((c) => c.type === 'text').map((c) => c.text).join('');

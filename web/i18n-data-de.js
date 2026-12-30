@@ -2,6 +2,19 @@
 (function (root) {
   'use strict';
   const DICT = {
+    "Všetko, čo táto appka minula v tomto zariadení (všetky scenáre)": "Alles, was diese App auf diesem Gerät ausgegeben hat (alle Drehbücher)",
+    "spolu:": "gesamt:",
+    "Odhad: zadaný zostatok mínus spotreba cez appku odvtedy": "Schätzung: eingegebenes Guthaben minus seitherige Ausgaben über die App",
+    "zostáva ≈": "übrig ≈",
+    "Zadať zostatok kreditov zo stránky Claude": "Guthaben von der Claude-Seite eingeben",
+    "Zadať zostatok": "Guthaben eingeben",
+    "Upraviť zostatok": "Guthaben ändern",
+    "Zostatok kreditov Claude": "Claude-Guthaben",
+    "Appka si zostatok z Claude sama prečítať nevie. Otvorte stránku s kreditmi, opíšte sem sumu v USD a appka z nej bude odpočítavať, čo cez ňu miniete. Spotrebu inde (iný počítač, iPhone, web) nevidí – po dobití alebo občas sumu zadajte znova.": "Die App kann das Claude-Guthaben nicht selbst lesen. Öffnen Sie die Guthabenseite, tragen Sie den Betrag in USD ein, und die App zieht ab, was Sie über sie ausgeben. Ausgaben anderswo (anderer Computer, iPhone, Web) sieht sie nicht – geben Sie den Betrag nach dem Aufladen oder gelegentlich neu ein.",
+    "Aktuálny zostatok (USD)": "Aktuelles Guthaben (USD)",
+    "Otvoriť stránku s kreditmi": "Guthabenseite öffnen",
+    "Zadajte sumu v USD, napr. 18,50.": "Geben Sie einen Betrag in USD ein, z. B. 18,50.",
+    "napr. 18,50": "z. B. 18,50",
     "Skryť scénu (v exporte ostane)": "Szene ausblenden (bleibt im Export)",
     "Zobraziť scénu natrvalo": "Szene dauerhaft anzeigen",
     "Skryť blok/deň (v exporte ostane)": "Block/Tag ausblenden (bleibt im Export)",
