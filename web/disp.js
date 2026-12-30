@@ -506,7 +506,7 @@
       h += `</tbody></table></div>`;
     }
     }
-    if (mode !== 'without') { const L = root.RDPrint.listsPart(p, listsFor(p, o)); if (L) h += `<div class="day"><table class="dh"><tr><td class="l">${esc(TL('VÝPISY PO DŇOCH'))}</td></tr></table><style>${root.RDPrint.LCSS}</style><div class="lists" style="margin-top:4px">${L}</div></div>`; }
+    if (mode !== 'without') { const L = root.RDPrint.listsPart(p, listsFor(p, o)); if (L) h += `<div class="day"${mode === 'only' ? '' : ' style="break-before:page !important;page-break-before:always !important;margin-top:0"'}><table class="dh"><tr><td class="l">${esc(TL('VÝPISY PO DŇOCH'))}</td></tr></table><style>${root.RDPrint.LCSS}</style><div class="lists" style="margin-top:4px">${L}</div></div>`; }
     return themed(p, h + '</body></html>');
   }
 
