@@ -674,6 +674,19 @@
     while ((n0 = tw0.nextNode())) if (n0.data.trim() && r0.intersectsNode(n0)) ns.push(n0);
     return ns;
   };
+  // Červená vo výbere s bublinami (prehliadač ich ako uzamknuté farbí nespoľahlivo): bublina = celok, farba je vždy okolo nej
+  function redWho() {
+    const sel = window.getSelection(); if (!sel.rangeCount || sel.isCollapsed) return false; const r = sel.getRangeAt(0); if (![...fmtEl.querySelectorAll('.who')].some((w) => r.intersectsNode(w))) return false;
+    redNormalize(); const g = sel.getRangeAt(0), inWho = (n) => (n.nodeType === 1 ? n : n.parentElement).closest('.who'); let { startContainer: a, startOffset: ao, endContainer: b, endOffset: bo } = g;
+    if (b.nodeType === 3 && !inWho(b) && bo < b.length) b.splitText(bo); if (a.nodeType === 3 && !inWho(a) && ao > 0) { const t = a.splitText(ao); if (a === b) b = t; a = t; }
+    const q = document.createRange(); if (a.nodeType === 3) q.setStartBefore(inWho(a) || a); else q.setStart(a, ao); if (b.nodeType === 3) q.setEndAfter(inWho(b) || b); else q.setEnd(b, bo);
+    const U = new Set(), tw = document.createTreeWalker(fmtEl, NodeFilter.SHOW_TEXT); while (tw.nextNode()) { const n = tw.currentNode, u = inWho(n) || n; if (!n.data.length) continue; const x = document.createRange(); x.selectNode(u); if (x.compareBoundaryPoints(Range.START_TO_END, q) > 0 && x.compareBoundaryPoints(Range.END_TO_START, q) < 0) U.add(u); }
+    const L = [...U]; if (!L.length) return false; const mk = () => { const f = document.createElement('font'); f.setAttribute('color', '#b01c1c'); return f; }, wrap = (n) => { const f = mk(); n.before(f); f.append(n); };
+    const vis = L.filter((u) => u.textContent.trim()), off = vis.length > 0 && vis.every(redNodeOf);
+    if (!off) { for (const u of L) if (!redNodeOf(u)) wrap(u); }
+    else for (const u of L) { let f; while ((f = (u.nodeType === 1 ? u : u.parentElement).closest('font[color]')) && fmtEl.contains(f)) { const down = (n) => { for (const c of [...n.childNodes]) { if (c === u) continue; if (c.contains(u) || c.nodeName === 'DIV') down(c); else if (c.nodeName !== 'BR' && c.textContent) wrap(c); } }; down(f); f.replaceWith(...f.childNodes); } }
+    const z = document.createRange(); z.setStartBefore(L[0]); z.setEndAfter(L[L.length - 1]); sel.removeAllRanges(); sel.addRange(z); return true;
+  }
   const redState = () => {
     const sel = window.getSelection(); if (!fmtEl || !sel.rangeCount || !fmtEl.contains(sel.anchorNode)) return false;
     if (sel.isCollapsed) return redNodeOf(sel.anchorNode);
@@ -701,10 +714,14 @@
     fmtEl.focus(); if (c === 'who') { whoUi.choose(); return; }
     document.execCommand('styleWithCSS', false, false);
     // bubliny sú pre prehliadač zamknuté – počas farbenia a formátovania sa odomknú, aby platilo aj na ne; farba patrí okolo bubliny
-    const whos = [...fmtEl.querySelectorAll('.who')]; for (const w of whos) w.removeAttribute('contenteditable');
+    const whos = c === 'red' || c === 'link' ? [] : [...fmtEl.querySelectorAll('.who')], sel0 = window.getSelection();
+    const span0 = whos.length && sel0.rangeCount && !sel0.isCollapsed ? (() => { const r = sel0.getRangeAt(0), q = r.cloneRange(); q.selectNodeContents(fmtEl); q.setEnd(r.startContainer, r.startOffset); const a = q.toString().length; return [a, a + r.toString().length]; })() : null;      // výber ako poradie znakov – formátovanie uzly presúva
+    for (const w of whos) w.removeAttribute('contenteditable');
     const whoBack = () => { for (const w of whos) { if (!w.isConnected) continue; for (const f of [...w.querySelectorAll('font,i,u,strike,s')]) { if (w.textContent === f.textContent) { const o = f.cloneNode(false); w.before(o); o.append(w); } f.replaceWith(...f.childNodes); } w.contentEditable = 'false'; }
       // výber nesmie ostať vnútri uzamknutej bubliny – nedalo by sa písať
-      const sl = window.getSelection(); if (!sl.rangeCount) return; const r = sl.getRangeAt(0), wo = (n) => { const e = n.nodeType === 1 ? n : n.parentElement; return e && e.closest('.who'); }, A = wo(r.startContainer), B = wo(r.endContainer);
+      const sl = window.getSelection(); if (!sl.rangeCount) return;
+      if (span0 && c !== 'hl') { const tw = document.createTreeWalker(fmtEl, NodeFilter.SHOW_TEXT), q = document.createRange(); let n, k = 0, st = false; while ((n = tw.nextNode())) { const e = k + n.length; if (!st && span0[0] < e) { q.setStart(n, span0[0] - k); st = true; } if (st && span0[1] <= e) { q.setEnd(n, span0[1] - k); sl.removeAllRanges(); sl.addRange(q); break; } k = e; } }
+      const r = sl.getRangeAt(0), wo = (n) => { const e = n.nodeType === 1 ? n : n.parentElement; return e && e.closest('.who'); }, A = wo(r.startContainer), B = wo(r.endContainer);
       if (A || B) { const q = r.cloneRange(); if (A) q.setStartBefore(A); if (B) q.setEndAfter(B); sl.removeAllRanges(); sl.addRange(q); } };
     if (c === 'hl') {      // vyznačenie zapne na označenom texte; na už vyznačenom ho zruší
       const sel = window.getSelection(), r = sel.rangeCount ? sel.getRangeAt(0) : null; if (!r) return;
@@ -714,6 +731,7 @@
       else toast('Označte text, ktorého sa komentár týka.');
     } else if (c === 'red') {
       // červená sa prepína podľa rovnakého stavu ako tlačidlo „A“: červený text → vráti sa čierna, inak sa zafarbí na červenú (tučne)
+      if (redWho()) { fmtEl.dispatchEvent(new Event('input')); setTimeout(redBtnDraw, 0); return; }
       redNormalize();
       const ns0 = selTextNodes(), sel1 = window.getSelection(), collapsed = sel1.isCollapsed, selTxt = sel1.toString();
       const fmtSel = (() => { const r1 = sel1.rangeCount ? sel1.getRangeAt(0) : null; return r1 && ns0.length && r1.startContainer === ns0[0] && r1.endContainer === ns0[ns0.length - 1] ? [r1.startOffset, r1.endOffset] : null; })();
@@ -5194,7 +5212,7 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
     const c = RD.cropOf(m, count), src = m.thumb || m.url;
     if (!c.r) return h('img', { class: 'whole', src, loading: 'lazy', draggable: 'false', onclick });
     const pos = `${(c.x * 100).toFixed(1)}% ${(c.y * 100).toFixed(1)}%`;
-    return h('div', { class: 'cropbox', style: `aspect-ratio:${c.r}`, onclick },
+    return h('div', { class: 'cropbox' + (c.r > 2.2 ? ' wide' : ''), style: `aspect-ratio:${c.r}`, onclick },
       h('img', { src, loading: 'lazy', draggable: 'false', style: `object-position:${pos};transform-origin:${pos};transform:scale(${c.z})` }));
   }
   const CROPS = [['auto', 'Automaticky'], [0, 'Celá fotka'], [3 / 2, 'Na šírku 3:2'], [4 / 3, '4:3'], [16 / 9, '16:9'], [1, 'Štvorec'], [3 / 4, 'Na výšku 3:4']];
@@ -5210,8 +5228,22 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
     const seg = h('div', { class: 'seg cropseg' });
     const hint = h('div', { class: 'note-s' });
     let nw = 0, nh = 0;
+    // VLASTNÝ OREZ: celá fotka s rámom, ktorý sa ťahá za rohy, strany alebo celý. Ukladá sa rovnako ako ostatné (pomer, poloha, priblíženie).
+    let free = !fixed && !!(m.crop && m.crop.r) && !CROPS.some(([v]) => v && v !== 'auto' && Math.abs(v - m.crop.r) < 0.002), B = null;      // B = rám v podieloch fotky
+    const hole = h('div', { class: 'crop-rect' }), dim = h('div', { class: 'cropdim' }, hole);
+    const grip = h('div', { class: 'cropgrip' }, ...['nw', 'n', 'ne', 'w', 'e', 'sw', 's', 'se'].map((k) => h('span', { class: 'crop-h ' + k, 'data-k': k })));
+    const boxOf = () => { const r = RD.cropRect(nw, nh, c); return { x: r.sx / nw, y: r.sy / nh, w: r.sw / nw, h: r.sh / nh }; };
+    const cropBy = (b) => { const w = b.w * nw, hh = b.h * nh, r = w / hh, z = Math.min(nw, nh * r) / w; return r > 10 || r < 0.1 || z > 5 ? null : { r, z: Math.max(1, z), x: b.w < 0.9999 ? b.x / (1 - b.w) : 0.5, y: b.h < 0.9999 ? b.y / (1 - b.h) : 0.5 }; };      // príliš malý výrez sa nedá uložiť
+    const setBox = (b) => { const n = cropBy(b); if (n) { B = b; Object.assign(c, n); } return !!n; };
+    const drawFree = () => {
+      if (!nw) return; if (!B) B = boxOf(); const k = Math.min(Math.min(520, window.innerWidth - 90) / nw, 340 / nh), w = nw * k, hh = nh * k;
+      frame.className = 'cropframe free'; frame.style.width = w + 'px'; frame.style.height = hh + 'px'; img.style.cssText = 'width:100%;height:100%';
+      for (const x of [hole, grip]) Object.assign(x.style, { left: B.x * w + 'px', top: B.y * hh + 'px', width: B.w * w + 'px', height: B.h * hh + 'px' });
+    };
+    frame.append(dim, grip);
     const draw = () => {
-      [...seg.children].forEach((x) => x.classList.toggle('on', x.dataset.v === (auto ? 'auto' : String(c.r))));
+      [...seg.children].forEach((x) => x.classList.toggle('on', x.dataset.v === (auto ? 'auto' : free ? 'free' : String(c.r))));
+      if (free) { drawFree(); zoomRow.hidden = true; hint.textContent = 'Ťahajte rám za rohy alebo strany. Potiahnutím vnútri rámu ho presuniete.'; return; }
       const max = Math.min(520, window.innerWidth - 80), maxH = 340;
       if (!c.r) {
         frame.className = 'cropframe whole'; frame.style.width = ''; frame.style.height = '';
@@ -5226,15 +5258,29 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
       hint.textContent = auto && fixed ? 'Automaticky: fotka vyplní políčko zo stredu.' : auto ? (count === 1 ? 'Automaticky: jedna fotka v scéne sa neoreže; viac fotiek má rovnaký tvar.' : 'Automaticky: všetky fotky v scéne majú rovnaký tvar, výrez zo stredu.')
         : c.r ? 'Potiahnite fotku myšou (prstom) na miesto, ktoré má ostať. Priblíženie posuvníkom alebo kolieskom.' : fixed ? 'Fotka sa v políčku ukáže celá, bez orezania.' : 'Fotka sa v PDF aj vo Worde ukáže celá, bez orezania.';
     };
-    for (const [v, label] of (fixed ? [['auto', 'Automaticky'], [0, 'Celá fotka'], [fixed, 'Vyplniť rámik']] : CROPS)) seg.append(h('button', { 'data-v': String(v), onclick: () => {
+    for (const [v, label] of (fixed ? [['auto', 'Automaticky'], [0, 'Celá fotka'], [fixed, 'Vyplniť rámik']] : [...CROPS.slice(0, 2), ['free', 'Vlastný'], ...CROPS.slice(2)])) seg.append(h('button', { 'data-v': String(v), onclick: () => {
+      if (v === 'free') { if (free) return; if (nw) B = boxOf(); free = true; auto = false; if (nw) setBox(B); return draw(); }
+      free = false;
       if (v === 'auto') { auto = true; Object.assign(c, fixed ? { r: fixed, x: 0.5, y: 0.5, z: 1 } : RD.cropOf({}, count)); }
       else { auto = false; if (c.r !== v) { c.r = v; c.x = 0.5; c.y = 0.5; c.z = 1; } }
       draw();
     } }, label));
     zoom.addEventListener('input', () => { c.z = Number(zoom.value); auto = false; draw(); });
-    frame.addEventListener('wheel', (e) => { if (!c.r) return; e.preventDefault(); c.z = Math.min(4, Math.max(1, c.z * (e.deltaY < 0 ? 1.06 : 1 / 1.06))); auto = false; draw(); }, { passive: false });
+    frame.addEventListener('wheel', (e) => { if (!c.r || free) return; e.preventDefault(); c.z = Math.min(4, Math.max(1, c.z * (e.deltaY < 0 ? 1.06 : 1 / 1.06))); auto = false; draw(); }, { passive: false });
     let drag = null;
-    frame.addEventListener('pointerdown', (e) => { if (!c.r || !nw) return; drag = { px: e.clientX, py: e.clientY, x: c.x, y: c.y }; frame.setPointerCapture(e.pointerId); frame.classList.add('grab'); });
+    frame.addEventListener('pointerdown', (e) => {
+      if (!free || !nw || !e.target.closest('.cropgrip')) return; e.preventDefault(); const k = e.target.dataset.k || '', b = Object.assign({}, B), W = frame.clientWidth, H = frame.clientHeight, x0 = e.clientX, y0 = e.clientY; frame.setPointerCapture(e.pointerId);
+      const cl = (v, lo, hi) => Math.min(hi, Math.max(lo, v)), mv = (q) => {
+        const dx = (q.clientX - x0) / W, dy = (q.clientY - y0) / H, n = Object.assign({}, b);
+        if (!k) { n.x = cl(b.x + dx, 0, 1 - b.w); n.y = cl(b.y + dy, 0, 1 - b.h); }
+        if (k.includes('w')) { n.x = cl(b.x + dx, 0, b.x + b.w - 0.03); n.w = b.x + b.w - n.x; } if (k.includes('e')) n.w = cl(b.w + dx, 0.03, 1 - b.x);
+        if (k.includes('n')) { n.y = cl(b.y + dy, 0, b.y + b.h - 0.03); n.h = b.y + b.h - n.y; } if (k.includes('s')) n.h = cl(b.h + dy, 0.03, 1 - b.y);
+        if (!setBox(n)) { const o = B; let lo = 0, hi = 1; for (let i = 0; i < 9; i++) { const t = (lo + hi) / 2, q2 = {}; for (const f of ['x', 'y', 'w', 'h']) q2[f] = o[f] + (n[f] - o[f]) * t; if (setBox(q2)) lo = t; else hi = t; } }      // najmenší povolený výrez
+        draw();
+      }, end = () => { frame.removeEventListener('pointermove', mv); frame.removeEventListener('pointerup', end); frame.removeEventListener('pointercancel', end); };
+      frame.addEventListener('pointermove', mv); frame.addEventListener('pointerup', end); frame.addEventListener('pointercancel', end);
+    });
+    frame.addEventListener('pointerdown', (e) => { if (free || !c.r || !nw) return; drag = { px: e.clientX, py: e.clientY, x: c.x, y: c.y }; frame.setPointerCapture(e.pointerId); frame.classList.add('grab'); });
     frame.addEventListener('pointermove', (e) => {
       if (!drag) return;
       const r = RD.cropRect(nw, nh, c), fw = frame.clientWidth;
@@ -5245,10 +5291,10 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
     });
     const up = () => { drag = null; frame.classList.remove('grab'); };
     frame.addEventListener('pointerup', up); frame.addEventListener('pointercancel', up);
-    img.onload = () => { nw = img.naturalWidth; nh = img.naturalHeight; };
+    img.onload = () => { nw = img.naturalWidth; nh = img.naturalHeight; if (free) draw(); };
     dialog('Orezať fotku', h('div', { class: 'cropdlg' }, seg, h('div', { class: 'cropstage' }, frame), zoomRow, hint,
       h('div', { class: 'btns' },
-        h('button', { class: 'pri', onclick: () => { if (auto) delete m.crop; else m.crop = { r: c.r, x: +c.x.toFixed(4), y: +c.y.toFixed(4), z: +c.z.toFixed(3) }; closeDialog(); done(); } }, 'Použiť'),
+        h('button', { class: 'pri', onclick: () => { if (auto) delete m.crop; else m.crop = { r: free ? +c.r.toFixed(5) : c.r, x: +c.x.toFixed(4), y: +c.y.toFixed(4), z: +c.z.toFixed(3) }; closeDialog(); done(); } }, 'Použiť'),
         h('button', { onclick: closeDialog }, 'Zrušiť'))), true);
     draw();
   }

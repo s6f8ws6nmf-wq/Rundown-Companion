@@ -593,6 +593,12 @@ body.remote #btnExport{border-radius:10px!important}
 .cropframe.grab{cursor:grabbing}
 .cropframe.whole{cursor:default;box-shadow:none;line-height:0}
 .cropframe img{display:block;pointer-events:none}
+.cropdim,.cropgrip{display:none}
+.cropframe.free{position:relative;overflow:visible;box-shadow:none;cursor:default}.cropframe.free .cropdim{display:block;position:absolute;inset:0;overflow:hidden;border-radius:4px}.cropframe.free .cropgrip{display:block;position:absolute;cursor:move}
+.cropgrip .crop-h.n,.cropgrip .crop-h.s{left:50%;width:26px;height:10px;margin-left:-13px;cursor:ns-resize}.cropgrip .crop-h.n{top:-6px}.cropgrip .crop-h.s{bottom:-6px}
+.cropgrip .crop-h.w,.cropgrip .crop-h.e{top:50%;height:26px;width:10px;margin-top:-13px;cursor:ew-resize}.cropgrip .crop-h.w{left:-6px}.cropgrip .crop-h.e{right:-6px}
+.cropgrip .crop-h::after{content:'';position:absolute;inset:-8px}
+.media .ph .cropbox.wide{height:auto;width:240px}.media.one .ph .cropbox.wide{width:320px}
 .croprow{display:flex;align-items:center;gap:10px;width:min(420px,100%)}
 .croprow input{flex:1}
 .cropdlg .note-s{text-align:center}

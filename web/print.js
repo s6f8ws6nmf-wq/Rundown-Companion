@@ -262,7 +262,7 @@
     const c = RD.cropOf(m, count);
     if (!c.r) return `<img class="whole" src="${imgSrc(m)}">`;
     const pos = `${(c.x * 100).toFixed(1)}% ${(c.y * 100).toFixed(1)}%`;
-    return `<div class="crop" style="aspect-ratio:${c.r.toFixed(4)}"><img src="${imgSrc(m)}" style="object-position:${pos};transform-origin:${pos};transform:scale(${c.z})"></div>`;
+    return `<div class="crop" style="aspect-ratio:${c.r.toFixed(4)}${c.r < 0.74 ? `;width:min(100%,${(c.r * 70).toFixed(1)}mm)` : ''}"><img src="${imgSrc(m)}" style="object-position:${pos};transform-origin:${pos};transform:scale(${c.z})"></div>`;
   }
 
   // the same chips as in the app: ticked cameras / sound, people with a small photo
