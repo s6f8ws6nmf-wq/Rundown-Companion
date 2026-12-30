@@ -1,5 +1,8 @@
 # Zmeny (Mac a Windows)
 
+## 1.7.27
+- Celý blok/deň sa dá skryť okom priamo v hlavičke dňa a v ľavom paneli (v exporte ostáva).
+
 ## 1.7.26
 - Plávajúce lišty (GFX, formátovanie, lišta scény) sú rovnako vysoké a zarovnané.
 - Tlačidlo GFX: zelený obrys a jemný zelený prechod ako blok v scenári.

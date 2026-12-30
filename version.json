@@ -1,6 +1,6 @@
 {
-  "version": "1.7.26",
-  "notes": "• Plávajúce lišty sú rovnako vysoké\n• Tlačidlo GFX vyzerá ako blok GFX v scenári",
+  "version": "1.7.27",
+  "notes": "• Celý blok/deň sa dá skryť okom v hlavičke dňa aj v ľavom paneli",
   "ios": {
     "version": "1.8.21",
     "build": 276,
