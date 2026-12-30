@@ -1,6 +1,6 @@
 {
-  "version": "1.7.33",
-  "notes": "• Bubliny v texte aj pre tímy a „všetci“, spätne v celom scenári a v PDF\n• Export: iba výpisy\n• Fotky: vlastný orez\n• Poradie tímov ťahaním stĺpca\n• Opravené Pripnuté z inej knižnice",
+  "version": "1.7.34",
+  "notes": "• Bublina v texte zaklikne postavy v pravom paneli (meno, tím, „všetci“)\n• Tímy a „všetci“ sa skloňujú vo všetkých pádoch\n• Export: každý výpis sa zapína zvlášť, výpisy začínajú na novej strane",
   "ios": {
     "version": "1.8.22",
     "build": 277,

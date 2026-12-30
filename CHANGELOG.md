@@ -1,5 +1,11 @@
 # Zmeny (Mac a Windows)
 
+## 1.7.34
+- Bublina v texte scény zaklikne postavy v produkčnom paneli: meno danú postavu, tím svojich členov, „všetci“ všetkých účinkujúcich. Po zmazaní bubliny sa odkliknú iba tí, ktorých zaklikla ona.
+- Tímy (Kuchyňa, Rajón, Majitelia…) aj slovo „všetci“ sa skloňujú vo všetkých pádoch, aj bez diakritiky. Iný pád sa dá vybrať kliknutím na bublinu.
+- Export scenára: výpisy na konci sa zapínajú zvlášť (postavy, rekvizity, PP, grafika, prestrihy, cliffhangery, technika), predvolené sú všetky. Platí pre PDF, Word aj náhľad.
+- Výpisy začínajú vždy na novej strane, pri každom nastavení úspory papiera.
+
 ## 1.7.33
 - Bubliny v texte: tímy s farebnou guľôčkou a „všetci“ s guľôčkou vo farbách všetkých tímov. Fungujú aj mená malým písmenom a už napísaný text (scéna alebo celý scenár).
 - Červený text zafarbí aj bublinu, tučné písmo a ostatné formátovanie platí cez bubliny.
