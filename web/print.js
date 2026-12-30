@@ -10,6 +10,8 @@
   .chip{display:inline-flex;align-items:center;gap:3px;border:1px solid #b9c0cc;border-radius:9px;padding:0 5px;font-size:7pt;font-weight:bold;background:#fff;color:#1f2937;line-height:1.25;white-space:nowrap}
   .chip img{width:13px;height:13px;border-radius:50%;object-fit:cover;margin-left:-4px;display:block}
   .chip.pp{padding-left:5px}
+  .tmb{border:1.2px solid;border-radius:5px;overflow:hidden;margin:3px 0;break-inside:avoid}
+  .tmb>b{display:block;font-size:6.8pt;letter-spacing:.4px;padding:1px 6px;line-height:1.35} .tmb .chips{margin:2px 4px 3px}
   .lists{margin-top:9px;padding:0 1px}
   .ld{margin-bottom:9px}
   .ldh{background:#E4E8EF;border-left:4px solid #3B4D6B;color:#3B4D6B;font-size:10pt;font-weight:bold;padding:2px 7px;break-after:avoid;display:flex;justify-content:space-between;align-items:baseline}
@@ -268,9 +270,9 @@
     const t = [];
     if (x.camCount && !(x.cams || []).length) t.push(`<span class="chip">${x.camCount}× CAM</span>`);
     for (const c of (x.cams || []).concat(x.sound || [])) t.push(`<span class="chip">${esc(c)}</span>`);
-    const pp = [];
-    for (const id of x.people || []) { const q = p.people.find((z) => z.id === id); if (q) pp.push(`<span class="chip pp"><img src="${RD.photoOf(q)}">${esc(q.name.toUpperCase())}</span>`); }
-    return (t.length ? `<div class="chips">${t.join('')}</div>` : '') + (pp.length ? `<div class="chips">${pp.join('')}</div>` : '');
+    const one = (q) => `<span class="chip pp"><img src="${RD.photoOf(q)}">${esc(q.name.toUpperCase())}</span>`;
+    const pp = RD.teamGroups(p, x.people).map((g) => (g.team ? `<div class="tmb" style="border-color:${g.team.color}"><b style="background:${g.team.color};color:${g.fg}">${esc(T(g.team.name || 'TÍM').toUpperCase())}</b><div class="chips">${g.list.map(one).join('')}</div></div>` : `<div class="chips">${g.list.map(one).join('')}</div>`));
+    return (t.length ? `<div class="chips">${t.join('')}</div>` : '') + pp.join('');
   }
   // scéna vyššia asi ako štvrtina strany → riadok sa smie rozdeliť medzi strany
   const long = (b, photos, opts) => photos.length > 4 || (opts.logs && (b.log || []).length > 14) || Math.max(['text', 'note', 'props', 'pp'].reduce((a, k) => a + RD.htmlToText(b[k] || '').split('\n').reduce((n, l) => n + Math.max(1, Math.ceil(l.length / 105)), 0), photos.length ? 10 : 0),

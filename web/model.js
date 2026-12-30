@@ -428,6 +428,12 @@
   const lnoteOf = (p, k) => (((p.lnotes || {})[k] || {}).t || '');
   const lnoteKey = (dayId, kind, name) => (kind ? `${dayId}|${kind}|${String(name).toLowerCase()}` : dayId);
   // tím postavy podľa mena ({id, name, color}); vypnuté tímy = žiadny
+  // postavy scény po tímoch, v rovnakom poradí ako v appke: [{team|null, fg, list}]; vypnuté tímy = jedna skupina
+  const teamGroups = (p, ids) => {
+    const L = (ids || []).map((id) => p.people.find((q) => q.id === id)).filter(Boolean), T = p.teams && p.teams.on ? p.teams.list : [];
+    const fg = (c) => { const n = parseInt(c.slice(1), 16); return ((n >> 16) * 299 + ((n >> 8) & 255) * 587 + (n & 255) * 114) / 1000 < 140 ? '#ffffff' : '#111111'; };
+    return [...T.map((t) => ({ team: t, fg: fg(t.color), list: L.filter((q) => q.team === t.id) })), { team: null, fg: '', list: L.filter((q) => !T.some((t) => t.id === q.team)) }].filter((g) => g.list.length);
+  };
   const teamByName = (p, name) => { if (!p.teams || !p.teams.on) return null; const q = p.people.find((x) => (x.name || '(bez mena)') === name); return (q && p.teams.list.find((t) => t.id === q.team)) || null; };
   function dayLists(p) {
     const out = [];
@@ -1266,5 +1272,5 @@
   }
 
   return { epCode, newCrew, peopleNames, FORMAT, VERSION, BLOCK_TYPES, CREW_COLORS, DEFAULT_LISTS, rid, esc, newBlock, newDay, newProject, normalize, INS, INS_LIST, gfxList, visible, calSync, serialize, merge, mergeComments, commentsOf, commentLines, linkSync, crewMap, crewLabel,
-    techSummary, syncItems, cropOf, cropRect, AUTO_RATIO, themeColor, tint, checks, toText, fromText, patchDiff, patchApply, stateAt, cleanHtml, htmlToText, htmlToMd, mdToHtml, fileBase, footerText, fmtDate, headerRows, prodText, BLOCK_COLORS, setBlockColors, blockColor, BAND_KINDS, bandColor, bandLabel, twinOf, blockWhere, bandText, mapInfo, durOf, sceneLike, newDispo, normDispo, propsList, sceneLists, dayLists, lnoteKey, usesText, noteItems, AVATAR, photoOf };
+    techSummary, syncItems, cropOf, cropRect, AUTO_RATIO, themeColor, tint, checks, toText, fromText, patchDiff, patchApply, stateAt, cleanHtml, htmlToText, htmlToMd, mdToHtml, fileBase, footerText, fmtDate, headerRows, prodText, BLOCK_COLORS, setBlockColors, blockColor, BAND_KINDS, bandColor, bandLabel, twinOf, blockWhere, bandText, mapInfo, durOf, sceneLike, newDispo, normDispo, propsList, sceneLists, teamGroups, dayLists, lnoteKey, usesText, noteItems, AVATAR, photoOf };
 });

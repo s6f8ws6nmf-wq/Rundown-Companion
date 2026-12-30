@@ -2,6 +2,13 @@
 (function (root) {
   'use strict';
   const DICT = {
+    "Dobitý kredit ($)": "Feltöltött egyenleg ($)",
+    "Zostáva ($)": "Hátralévő ($)",
+    "Minuté cez túto appku": "Ezen az appon keresztül elköltve",
+    "podľa stránky Claude, napr. 4.92": "a Claude oldala szerint, pl. 4.92",
+    "Zostatok nemôže byť vyšší ako dobitý kredit.": "A maradék nem lehet nagyobb a feltöltött egyenlegnél.",
+    "Otvoriť kredit na stránke Claude": "Egyenleg megnyitása a Claude oldalán",
+    "Zadajte, koľko kreditu ste dobili a koľko z neho podľa stránky Claude zostáva. Appka potom odpočítava, čo cez ňu miniete vo všetkých scenároch, a ukazuje to dole v lište. Spotrebu z iného počítača, iPhonu alebo webu nevidí – vtedy zostatok prepíšte podľa stránky Claude.": "Adja meg, mennyi egyenleget töltött fel, és ebből a Claude oldala szerint mennyi maradt. Az app ezután levonja, amit rajta keresztül az összes forgatókönyvben elkölt, és alul a sávban mutatja. Más számítógép, iPhone vagy a web fogyasztását nem látja – ilyenkor írja át a maradékot a Claude oldala szerint.",
     "dlhodobá predpoveď – orientačná": "hosszú távú előrejelzés – tájékoztató",
     "dlhodobá predpoveď": "hosszú távú előrejelzés",
     "VÝPIS PRESTRIHOV": "VÁGÓKÉPLISTA",

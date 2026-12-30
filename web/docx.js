@@ -107,6 +107,7 @@
       let pr = '';
       if (o.keepNext) pr += '<w:keepNext/>';
       if (o.border) pr += `<w:pBdr><w:bottom w:val="single" w:sz="18" w:space="1" w:color="${o.border}"/></w:pBdr>`;
+      if (o.box) pr += `<w:pBdr>${['top', 'left', 'bottom', 'right'].map((k) => `<w:${k} w:val="single" w:sz="8" w:space="1" w:color="${o.box}"/>`).join('')}</w:pBdr>`;      // susedné odseky s rovnakým rámom Word spojí do jedného
       if (o.shd) pr += `<w:shd w:val="clear" w:color="auto" w:fill="${o.shd}"/>`;
       pr += `<w:spacing w:before="${o.before || 0}" w:after="${o.after == null ? 20 : o.after}" w:line="${o.line || 235}" w:lineRule="auto"/>`;
       if (o.ind) pr += `<w:ind w:left="${o.ind}" w:hanging="${o.hanging || 0}"/>`;
@@ -264,13 +265,14 @@
           let r = '';
           if (xb.camCount && !(xb.cams || []).length) r += run(` ${xb.camCount}× CAM `, { b: true, sz: 15, chip: true }) + sp;
           for (const c of (xb.cams || []).concat(xb.sound || [])) r += run(` ${c} `, { b: true, sz: 15, chip: true }) + sp;
-          let ppl = '';
-          for (const id of xb.people || []) {
-            const q = p.people.find((z) => z.id === id); if (!q) continue;
-            const im = await prepImage(RD.photoOf(q), 1, true, true);
-            ppl += (im ? drawing(im, 230, 230) : '') + run(` ${q.name.toUpperCase()} `, { b: true, sz: 15, chip: true }) + sp;
+          let out = '';
+          for (const g of RD.teamGroups(p, xb.people)) {
+            let ppl = '';
+            for (const q of g.list) { const im = await prepImage(RD.photoOf(q), 1, true, true); ppl += (im ? drawing(im, 230, 230) : '') + run(` ${q.name.toUpperCase()} `, { b: true, sz: 15, chip: true }) + sp; }
+            const col = g.team ? g.team.color.slice(1).toUpperCase() : '';
+            out += g.team ? para(run(T(g.team.name || 'TÍM').toUpperCase(), { b: true, sz: 14, color: g.fg.slice(1).toUpperCase() }), { after: 0, keepNext: true, box: col, shd: col, ind: 40 }) + para(ppl, { after: 0, line: 300, box: col, ind: 40 }) + '<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="100" w:lineRule="exact"/></w:pPr></w:p>' : para(ppl, { after: 40, line: 300 });
           }
-          return (r ? para(r, { after: 40, line: 300 }) : '') + (ppl ? para(ppl, { after: 40, line: 300 }) : '');
+          return (r ? para(r, { after: 40, line: 300 }) : '') + out;
         };
         // photos cut to the same shape as in the app, 3 in a row (1 = wider, 2 = half each)
         const picRow = async (photos, width, captions) => {

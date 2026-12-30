@@ -2,6 +2,13 @@
 (function (root) {
   'use strict';
   const DICT = {
+    "Dobitý kredit ($)": "Aufgeladenes Guthaben ($)",
+    "Zostáva ($)": "Verbleibend ($)",
+    "Minuté cez túto appku": "Über diese App verbraucht",
+    "podľa stránky Claude, napr. 4.92": "laut Claude-Seite, z. B. 4.92",
+    "Zostatok nemôže byť vyšší ako dobitý kredit.": "Der Rest kann nicht höher sein als das aufgeladene Guthaben.",
+    "Otvoriť kredit na stránke Claude": "Guthaben auf der Claude-Seite öffnen",
+    "Zadajte, koľko kreditu ste dobili a koľko z neho podľa stránky Claude zostáva. Appka potom odpočítava, čo cez ňu miniete vo všetkých scenároch, a ukazuje to dole v lište. Spotrebu z iného počítača, iPhonu alebo webu nevidí – vtedy zostatok prepíšte podľa stránky Claude.": "Geben Sie ein, wie viel Guthaben Sie aufgeladen haben und wie viel laut Claude-Seite übrig ist. Die App zieht danach ab, was Sie über sie in allen Drehbüchern verbrauchen, und zeigt es unten in der Leiste. Verbrauch von einem anderen Computer, iPhone oder im Web sieht sie nicht – korrigieren Sie dann den Rest laut Claude-Seite.",
     "dlhodobá predpoveď – orientačná": "Langfristprognose – nur Richtwert",
     "dlhodobá predpoveď": "Langfristprognose",
     "VÝPIS PRESTRIHOV": "LISTE DER ZWISCHENSCHNITTE",

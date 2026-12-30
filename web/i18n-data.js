@@ -3,6 +3,13 @@
 (function (root) {
   'use strict';
   const DICT = {
+    "Dobitý kredit ($)": "Topped-up credit ($)",
+    "Zostáva ($)": "Remaining ($)",
+    "Minuté cez túto appku": "Spent through this app",
+    "podľa stránky Claude, napr. 4.92": "as shown on the Claude page, e.g. 4.92",
+    "Zostatok nemôže byť vyšší ako dobitý kredit.": "The remaining credit cannot be higher than the top-up.",
+    "Otvoriť kredit na stránke Claude": "Open credit on the Claude page",
+    "Zadajte, koľko kreditu ste dobili a koľko z neho podľa stránky Claude zostáva. Appka potom odpočítava, čo cez ňu miniete vo všetkých scenároch, a ukazuje to dole v lište. Spotrebu z iného počítača, iPhonu alebo webu nevidí – vtedy zostatok prepíšte podľa stránky Claude.": "Enter how much credit you topped up and how much of it remains according to the Claude page. The app then deducts what you spend through it in all rundowns and shows it in the bottom bar. It cannot see spending from another computer, iPhone or the web – in that case correct the remaining amount from the Claude page.",
     "dlhodobá predpoveď – orientačná": "long-range forecast – indicative",
     "dlhodobá predpoveď": "long-range forecast",
     "VÝPIS PRESTRIHOV": "CUTAWAY LIST",
