@@ -372,7 +372,7 @@
     let h = '';
     for (const d of RD.dayLists(p)) {
       let g = '';
-      if (show.tech) g += tech('KAMERY', d.cams, d.camCount ? `<span class="chip">${d.camCount}× CAM</span>` : '') + tech('ZVUK', d.sound) + note(d.techNote);
+      if (show.tech) g += tech('KAMERY', d.cams, d.camCount && !d.cams.length ? `<span class="chip">${d.camCount}× CAM</span>` : '') + tech('ZVUK', d.sound) + note(d.techNote);
       if (show.people && d.people.length) g += `<div class="lh">${esc(T('POSTAVY'))}</div><div class="lgrid">${d.people.map((it) => { const q = p.people.find((x) => (x.name || '(bez mena)') === it.name) || {}; return `<div class="lc"${it.team ? ` style="border:1px solid ${it.team.color};border-left:4px solid ${it.team.color};padding-left:5px"` : ''}>${it.team ? `<div style="font-size:6.6pt;font-weight:bold;letter-spacing:.4px">${esc(T(it.team.name || 'TÍM'))}</div>` : ''}<div class="nm">${q.photo ? `<img src="${RD.photoOf(q)}">` : ''}${esc(T(it.name).toUpperCase())}<small>${it.uses.length}×</small></div>${scenes(it)}${note(it.note)}</div>`; }).join('')}</div>`;
       const a = show.pp ? tab('PP', d.pp) : '', b = show.props ? tab('REKVIZITY', d.props) : '';
       if (a || b) g += `<div class="l2">${a}${b}</div>`;

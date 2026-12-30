@@ -6649,7 +6649,7 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
     const text = () => [...DL.map((d) => {
       const o = ['=== ' + dayT(d) + ' ==='], uses = (it) => it.uses.forEach((u) => o.push('   ' + (u.time ? u.time + '  ' : '') + u.title));
       if (d.note) o.push('Poznámka: ' + d.note);
-      if (on('tech')) { if (d.cams.length || d.camCount) o.push('KAMERY: ' + [d.camCount ? d.camCount + '× CAM' : '', ...d.cams.map((c) => c.name)].filter(Boolean).join(', ')); if (d.sound.length) o.push('ZVUK: ' + d.sound.map((c) => c.name).join(', ')); if (d.techNote) o.push('Poznámka: ' + d.techNote); }
+      if (on('tech')) { if (d.cams.length || d.camCount) o.push('KAMERY: ' + [d.camCount && !d.cams.length ? d.camCount + '× CAM' : '', ...d.cams.map((c) => c.name)].filter(Boolean).join(', ')); if (d.sound.length) o.push('ZVUK: ' + d.sound.map((c) => c.name).join(', ')); if (d.techNote) o.push('Poznámka: ' + d.techNote); }
       for (const [k, t] of [['people', 'POSTAVY'], ['pp', 'PP'], ['props', 'REKVIZITY']]) if (on(k) && d[k].length) { o.push('', t); for (const it of d[k]) { o.push('• ' + it.name); uses(it); if (it.note) o.push('   Poznámka: ' + it.note); } }
       return o.join('\n');
     }), ...IL.map(([k, G]) => ['=== ' + RD.INS_LIST[k] + ' ===', ...G.flatMap((d) => ['', dayT(d), ...d.items.map((x) => `${x.n}. ${x.text.replace(/\n/g, '\n   ')}\n   (${[x.time, x.title].filter(Boolean).join(' ')})`)])].join('\n'))].join('\n\n');
@@ -6672,7 +6672,7 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
       const card = h('div', { class: 'card lday' }, h('h3', { class: 'ldt' }, dayT(d)), note(d.id, 'Poznámka k dňu…'));
       if (on('tech')) {
         const row = (t, a, x) => (a.length || x ? h('div', { class: 'ltech' }, h('div', { class: 'lab' }, t), h('div', { class: 'chips' }, ...(x ? [h('span', { class: 'chip on still' }, x)] : []), ...a.map((c) => h('span', { class: 'chip on still', title: c.n ? `${c.n}× v scénach` : 'v štábe pri delení' }, c.name)))) : null);
-        const c = row('Kamery', d.cams, d.camCount ? d.camCount + '× CAM' : ''), z = row('Zvuk', d.sound);
+        const c = row('Kamery', d.cams, d.camCount && !d.cams.length ? d.camCount + '× CAM' : ''), z = row('Zvuk', d.sound);
         if (c || z) card.append(...[c, z].filter(Boolean), note(RD.lnoteKey(d.id, 'tech', ''), 'Poznámka k technike…'));
       }
       if (on('people') && d.people.length) card.append(h('div', { class: 'lab lsh' }, 'Postavy'), h('div', { class: 'lpg' }, d.people.map((it) => {

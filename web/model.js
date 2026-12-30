@@ -686,8 +686,8 @@
     const letters = cams.filter((c) => /^CAM [A-Z]$/.test(c)).map((c) => c.slice(4));
     const others = cams.filter((c) => !/^CAM [A-Z]$/.test(c));
     const parts = [];
-    if (b.camCount && !letters.length) parts.push(b.camCount + '× cam');
-    if (letters.length) parts.push((b.camCount && b.camCount !== letters.length ? b.camCount + '× ' : '') + 'CAM ' + letters.join('+'));
+    if (b.camCount && !(b.cams || []).length) parts.push(b.camCount + '× cam');
+    if (letters.length) parts.push('CAM ' + letters.join('+'));
     parts.push(...others);
     const snd = b.sound || [];
     const sl = snd.filter((s) => /^ZVUK [A-Z]$/.test(s)).map((s) => s.slice(5));
