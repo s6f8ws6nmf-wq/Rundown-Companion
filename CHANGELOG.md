@@ -1,5 +1,14 @@
 # Zmeny (Mac a Windows)
 
+## 1.7.31
+- Písanie vo veľkom scenári s fotkami sa nezasekáva; ukladanie je rýchlejšie a počká na pauzu v písaní.
+- Záloha do iCloudu beží až po chvíli bez zmien (najneskôr po 4 minútach), pri prepnutí do inej appky a pri zatvorení.
+- História verzií sa pri veľkých scenároch ukladá najviac raz za 2 minúty.
+- Zloženia tímov: v každom bloku/dni môžu byť tímy zložené inak (Postavy › Tímy, alebo ikona tímov v hlavičke dňa).
+- Postavy sa v paneli scény zapínajú aj jednotlivo, poradie tímov sa dá zmeniť pre celý scenár aj pre jednu scénu.
+- Vymazanie celej scény sa potvrdzuje.
+- Hlavička dňa zakryje scénu pod sebou; červené A sa zvýrazňuje ako B, I a U; menu na vkladanie má znova pôvodnú farbu.
+
 ## 1.7.30
 - Tímy pri scéne a pri delení štábu sú aj v PDF a Worde: rámček vo farbe tímu s názvom.
 - Kredit Claude odpočítava aj skoršiu a drobnú spotrebu; zostatok sa dá prepísať podľa stránky Claude.

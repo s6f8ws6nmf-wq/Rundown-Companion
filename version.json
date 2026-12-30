@@ -1,6 +1,6 @@
 {
-  "version": "1.7.30",
-  "notes": "• Tímy pri scéne aj v PDF a Worde\n• Kredit Claude odpočítava správne, zostatok sa dá opraviť\n• Už vyplnené dátumy sa samy prepoja s kalendárom výrob",
+  "version": "1.7.31",
+  "notes": "• Písanie sa vo veľkom scenári nezasekáva, menej zaťažuje iCloud\n• Tímy môžu mať v každom bloku/dni iné zloženie\n• Vymazanie celej scény sa potvrdzuje",
   "ios": {
     "version": "1.8.21",
     "build": 276,
