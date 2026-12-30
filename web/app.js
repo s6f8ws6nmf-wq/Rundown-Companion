@@ -564,12 +564,36 @@
   const brandSet = (name, logo) => { const x = brandOf(name); if (x) x.logo = logo; else (doc.brands = doc.brands || []).push({ name, logo }); commit(doc, { side: false }); return logo; };
   const logoShrink = (src) => new Promise((ok, no) => { const im = new Image(); im.onload = () => { const k = Math.min(1, 120 / im.naturalWidth, 48 / im.naturalHeight), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.naturalWidth * k)); c.height = Math.max(1, Math.round(im.naturalHeight * k)); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); ok(c.toDataURL('image/png')); }; im.onerror = no; im.src = src; });
   const brandGet = async (name, g) => { const r = await Host.http({ url: g.thumb }); if (r.status !== 200) throw new Error('HTTP ' + r.status); return brandSet(name, await logoShrink(`data:${r.type || 'image/png'};base64,${r.base64}`)); };
+  const brandWaitGet = (n) => { const k = brandKey(n); if (!brandWait.has(k)) brandWait.set(k, brandLogos(n).then((L) => (L.length ? brandGet(n, L[0]) : '')).catch((e) => { brandWait.delete(k); throw e; })); return brandWait.get(k); };
   const whoUi = RDNames.ui({ brands: brandNames, logo: (n) => (brandOf(n) || {}).logo || '', logos: brandLogos, setLogo: brandGet,
-    findLogo: (n) => { const k = brandKey(n); if (!brandWait.has(k)) brandWait.set(k, brandLogos(n).then((L) => (L.length ? brandGet(n, L[0]) : '')).catch((e) => { brandWait.delete(k); throw e; })); return brandWait.get(k); },
+    findLogo: (n) => brandWaitGet(n),
     ownLogo: (n) => new Promise((ok) => pickPhotos(async (l) => ok(brandSet(n, await logoShrink(l[0].thumb))), 'logo_' + n)),
+    sweepAll: (el) => whoSweep(el && el.closest('.blk') ? el.closest('.blk').dataset.id : ''),
     addBrand: (n) => { if (!brandOf(n)) brandSet(n, ''); brandScan(); },
     people: () => (doc && doc.people) || [], photo: (q) => RD.photoOf(q), on: whoOn, scene: (el) => { const k = el.closest('.blk'); if (!k) return []; for (const d of doc.days) for (const b of d.blocks) if (b.id === k.dataset.id) return b.people || []; return []; } });
   document.body.classList.toggle('who-off', !whoOn());
+  // Už napísané scény: mená a PP sa zmenia na bubliny naraz (celý scenár alebo jedna scéna). only = iba spočítať. Uzamknuté dni sa nemenia.
+  const whoText = (b) => b.text && !b.lock, whoIdle = () => new Promise((r) => requestIdleCallback(r, { timeout: 200 }));
+  async function whoFind(only) {      // → [{b, d, html, n, pp}]
+    const d0 = doc, out = []; let t = performance.now(); const L = []; for (const d of doc.days) for (const b of d.blocks) L.push(...ppOf(b)); brandSetList(L);
+    for (const d of doc.days) { if (d.lock) continue; for (const b of d.blocks) { if (!whoText(b) || (only && b.id !== only)) continue; const r = whoUi.sweep(b.text, b.people || []); if (r.n) out.push({ b, d, src: b.text, ...r }); if (performance.now() - t > 12) { await whoIdle(); if (doc !== d0) return []; t = performance.now(); } } }
+    return out;
+  }
+  async function whoSweep(id) {
+    const d0 = doc, F = await whoFind(id); if (doc !== d0) return; const n = F.reduce((a, x) => a + x.n, 0);
+    if (!n) { toast(id ? 'V tejto scéne už nie je meno, ktoré by som vedel istotne priradiť.' : 'V scenári už nie je meno, ktoré by som vedel istotne priradiť.'); return; }
+    if (!id) { const nt = document.querySelector('[data-note="who"]'); if (nt) nt.remove(); }
+    snapshot(); const pp = new Set(); for (const x of F) if (x.b.text === x.src) { x.b.text = RD.cleanHtml(x.html); x.b.m = Date.now(); x.pp.forEach((p) => pp.add(p)); }
+    commit(doc); renderMain(); toast(`Zmenené na bubliny: ${n}.`, { label: 'Vrátiť', fn: undo });
+    for (const p of pp) if (!(brandOf(p) || {}).logo) { try { await brandWaitGet(p); if (doc !== d0) return; for (const el of document.querySelectorAll('.rt')) if (el.querySelector('.who')) whoUi.lock(el); } catch (_) {} }
+  }
+  // po otvorení scenára raz ponúkne premenu starších mien (na tomto zariadení, pre každý scenár zvlášť)
+  async function whoOffer() {
+    if (!whoOn() || !doc || !doc.id || (doc.kind && doc.kind !== 'scen') || (doc.people || []).length < 2 || view === 'projects') return; const d0 = doc, key = 'rd.whoAsk'; let A = []; try { A = JSON.parse(localStorage.getItem(key) || '[]'); } catch (_) {} if (A.includes(doc.id)) return;
+    const n = (await whoFind()).reduce((a, x) => a + x.n, 0); if (doc !== d0 || n < 3) return;
+    const seen = () => { try { localStorage.setItem(key, JSON.stringify([...A, d0.id].slice(-300))); } catch (_) {} };
+    const close = notice('who', 'Mená v texte', h('div', { style: 'padding:4px 14px 12px' }, h('p', { style: 'margin:8px 0' }, `Mená, ktoré sa dajú zmeniť na bubliny s fotkou: ${n}.`), h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: () => { seen(); close(); whoSweep(); } }, 'Zmeniť na bubliny'), h('button', { onclick: () => { seen(); close(); } }, 'Nechať tak')), h('p', { class: 'note-s' }, 'Zmena sa dá vrátiť. Neskôr: ikona postavy v lište nad textom.')));
+  }
   function rt(html, onChange, ph, cls) {
     const el = h('div', { class: 'rt ' + (cls || ''), contenteditable: 'true', 'data-ph': ph || '' });
     el.innerHTML = html || '';
@@ -10987,7 +11011,8 @@ Vráť CELÝ návrh znova v rovnakom formáte – aj scény z predošlého návr
       h('label', { class: 'chk' }, sdHost, ' Moderátor v každej scéne (postavy označené ako MODERÁTOR)'));
     const whoCard = h('div', { class: 'card' }, h('h3', {}, 'Mená v texte scény'),
       h('label', { class: 'chk' }, h('input', { type: 'checkbox', id: 'whoOn', checked: whoOn(), onchange: (e) => { localStorage.setItem('rd.who', e.target.checked ? '1' : '0'); document.body.classList.toggle('who-off', !e.target.checked); whoUi.hide(); renderMain(); } }), ' Meniť mená postáv na bubliny s fotkou'),
-      h('p', { class: 'note-s' }, 'Napíšete „s Maťom“ a v texte bude bublina „Maťom Novákom“. Pri slovách ako šéf alebo kuchárka appka ponúkne konkrétne postavy podľa ich roly. Po vypnutí ostanú mená v scenári ako obyčajný text. Platí na tomto zariadení.'));
+      h('div', { class: 'btns', style: 'margin:8px 0' }, h('button', { onclick: () => { if (!whoOn()) { toast('Najprv zapnite bubliny.'); return; } whoSweep(); } }, ico('user', 'Nájsť mená v celom scenári'))),
+      h('p', { class: 'note-s' }, 'Napíšete „s maťom“ a v texte bude bublina „Martinom Novákom“. Pri slovách ako šéf alebo kuchárka appka ponúkne konkrétne postavy podľa ich roly. Po vypnutí ostanú mená v scenári ako obyčajný text. Platí na tomto zariadení.'));
     const ncCard = h('div', { class: 'card' });
     const drawNc = () => {
       ncCard.innerHTML = '';
@@ -11295,6 +11320,7 @@ Vráť CELÝ návrh znova v rovnakom formáte – aj scény z predošlého návr
     if (data && data.browse && Host.libTree && !sc) view = 'projects';
     else if (!sc && prefs.startMod && !startModDone) view = prefs.startMod === 'cast' ? 'people' : prefs.startMod === 'prod' ? 'dispo' : view;
     startModDone = true;
+    if (!sc && !noScen && !window.RD_ONE) { const d0 = doc; setTimeout(() => { if (doc === d0) whoOffer().catch(() => {}); }, 4000); }
     if (Host.kind === 'ios') document.body.classList.add('ios');
     if (window.RD_ONE) document.body.classList.add('rdone');
     if (Host.kind === 'ios' && !noScen && !sc) { mod = kindMod(doc.kind); keepMod(); if (doc.kind === 'pres') view = 'pres'; else if (doc.kind === 'dispo') view = 'dispo'; else if (doc.kind === 'plan') view = 'plan'; }      // iOS: otvorí sa jeden dokument a jeho druh určuje menu, bez prepínača modulov

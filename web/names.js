@@ -55,9 +55,9 @@
   }
   function buildPP(list) { const m = new Map(); for (const b of list) { const p = low(b).split(/[\s-]+/).filter(Boolean); if (!p.length || b.length < 2) continue; for (const f of brandForms(p[p.length - 1])) { const l = m.get(f) || []; l.push({ name: b, pre: p.slice(0, -1) }); l.sort((x, y) => y.pre.length - x.pre.length); m.set(f, l); } } return m; }
   const ppId = (s) => 'pp:' + fold(low(s)).replace(/[^a-z0-9]+/g, '-');
-  function lookPP(M, word, before) {      // → {name, len}; before = text pred slovom
-    if (word[0] === low(word[0])) return null; const l = M.get(low(word)); if (!l) return null;
-    for (const b of l) { if (!b.pre.length) return { name: b.name, len: 0 }; const m = new RegExp('(' + b.pre.map((x) => x.replace(/[^\p{L}\p{N}]/gu, '\\$&')).join('[\\s\u00a0-]+') + '[\\s\u00a0-]+)$', 'iu').exec(before); if (m) return { name: b.name, len: m[1].length }; }
+  function lookPP(M, word, before) {      // → {name, len}; before = text pred slovom; malým písmenom iba značky, ktoré sú v PP napísané veľkým (káva v PP ostane slovo)
+    const l = M.get(low(word)); if (!l) return null; const small = word[0] === low(word[0]) && !/^\d/.test(word);
+    for (const b of l) { if (small && b.name[0] === low(b.name[0])) continue; if (!b.pre.length) return { name: b.name, len: 0 }; const m = new RegExp('(' + b.pre.map((x) => x.replace(/[^\p{L}\p{N}]/gu, '\\$&')).join('[\\s\u00a0-]+') + '[\\s\u00a0-]+)$', 'iu').exec(before); if (m) return { name: b.name, len: m[1].length }; }
     return null;
   }
 
@@ -86,14 +86,43 @@
     return [decl(base || x.first, x.g)[i][0], ...(full ? x.rest.map((r) => decl(r, x.g, true)[i][0]) : [])].join(' ');
   }
   const pickCase = (cs, prev) => { if (cs.length < 2) return cs[0]; const p = low(prev); for (const c of cs) if (PREP[c] && PREP[c].includes(p)) return c; return cs[0]; };
-  // slovo pred kurzorom → {kind: 'name', c, hits} | {kind: 'role', c, hits} | null; iba vyhľadanie v slovníku
-  function look(D, word, prev) {
-    if (word.length < 2) return null; const k = low(word), cap = word[0] !== low(word[0]);
-    if (cap) { const l = D.map.get(k) || D.sur.get(k) || D.mapF.get(k) || D.surF.get(k); if (l) return { kind: 'name', hits: l.map((x) => ({ id: x.q.id, c: pickCase(x.cs, prev), sur: !!x.sur })) }; }
-    const r = D.role.get(k) || D.roleF.get(k) || D.kin.get(k) || D.kinF.get(k);
-    return r ? { kind: 'role', hits: r.map((x) => ({ id: x.id, c: pickCase(x.cs, prev) })) } : null;
+  // Tvary mien, ktoré sú zároveň obyčajné slová (samo, rada, viera, misku, jaro…). Malým písmenom
+  // alebo na začiatku vety sa nemenia samy – iba v základnom tvare sa meno ponúkne.
+  const COMMON = new Set('samo sama samu same sami samy samom samou jaro jara jare jaru jari jarom rado rada rady rade radu radou radom rad viera viery viere vieru vierou stane stanu stany stana stanom mila mile milo milu milou mily milom milan slava slavy slave slavu slavou slavo slavom zlata zlate zlatu zlatou zlato zlatom dana dane danu danou dano danom dan dany roman romane romanu romanom romany romana marka marku marky maja maje maju majom majou maj majo majka majku majky majke majkou domina domine dominu dominy vlada vlade vladu vlady vladou bara bare baru barom bary barou vera nada nade nadu nadou nadej hana hane hanu hanou hany peta pete petu petou pata pate patu pato patou patom paty ruža ruže ružu ružou kata kate katu katom katou katy ada tina tiny tine misa mise misu misou misy misi miska miske misku miskou misky misko dusko dusku duske duskom duska dusky duskou lucka lucke lucku luckou lucky matka matke matku matkou matky matko matkom matkovi mata mate matu matou maty palka palku palke palkou palky pala pale palu palou palom paly betka jarka jarku jarke jarkou jarky jarkom jarko august augusta auguste augustu augustom julia julie juliu april zora zory zore zoru zorou kveta kvety kvete kvetu kvetou kvetom ruza ruze ruzu ruzou malina maliny jasna svetla mina miny mine minu minou mino minom mira mire miru mirom miera mier leto ema len jan nina vila hviezda bozena bozene laska beata klara olga ela elan jana'.split(' ').filter((w) => !/^(nina|olga|ela|jana|jan|milan|bozena|bozene|klara|beata|julia|juliu|betka|ema)$/.test(w)));
+  const ADJ = /((ia|ie|iu|á|é|í|ú|ý)[^aeiouyáéíóúý]+[aeyu]|ý|á|é|í|ého|ému|ým|ej|ú|ou|om|ieho|iemu|ím)$/;
+  // slovo → {kind: 'name' | 'role', soft, hits: [{id, c, cs}]} | null; soft = iba ponúknuť, nemeniť samo. start = slovo je na začiatku vety. Iba vyhľadanie v slovníku.
+  function look(D, word, prev, start) {
+    if (word.length < 2) return null; const k = low(word), cap = word[0] !== low(word[0]), com = COMMON.has(k), ex = D.role.get(k) || D.kin.get(k);
+    const out = (kind, l, soft) => ({ kind, soft: !!soft, hits: l.map((x) => ({ id: x.q ? x.q.id : x.id, c: pickCase(x.cs, prev), cs: x.cs, sur: !!x.sur })) });
+    const nm = D.map.get(k) || (!ex && D.mapF.get(k));
+    if (nm) { if (cap ? !(com && start) : k.length > 2 && !com) return out('name', nm); if (com && nm.some((x) => fold(low(x.base)) === fold(k)) && !ex) return out('name', nm, true); }
+    const sr = D.sur.get(k) || (!ex && D.surF.get(k));
+    if (sr) { if (cap && !(start && (com || ADJ.test(k)))) return out('name', sr); if (cap || (k.length > 3 && !com && !ADJ.test(k))) return out('name', sr, true); }
+    const r = ex || D.roleF.get(k) || D.kinF.get(k);
+    return r ? out('role', r) : null;
   }
-  const api = { brandForms, buildPP, lookPP, ppId, CASES, decl, gender, build, look, nameIn, title };
+  const sentence = (before) => /(^|[.!?…:;\n„"“(–-])[\s\u00a0]*$/.test(before);
+  // Hotový text (jeden textový uzol): všetky istotné mená a PP → [{a, b, id, c, full} | {a, b, pp}]. Neisté (viac osôb, roly, iné priezvisko) sa vynechajú.
+  function scan(D, PPm, text, inScene) {
+    const T = [...text.matchAll(/[\p{L}\p{N}]+/gu)].map((m) => ({ w: m[0], a: m.index, b: m.index + m[0].length })), out = [], gap = (i) => (T[i + 1] ? text.slice(T[i].b, T[i + 1].a) : '');
+    let from = 0;
+    for (let i = 0; i < T.length; i++) {
+      const t = T[i], before = text.slice(0, t.a), prev = i && /^[\s\u00a0]+$/.test(gap(i - 1)) ? T[i - 1].w : '';
+      const br = PPm && lookPP(PPm, t.w, before); if (br && t.a - br.len >= from) { let a = t.a - br.len; const p = /(^|[^\p{L}\p{N}])PP:?[\s\u00a0]+$/u.exec(text.slice(from, a)); if (p) a = from + p.index + p[1].length; out.push({ a, b: t.b, pp: br.name }); from = t.b; continue; }
+      const f = look(D, t.w, prev, sentence(before)); if (!f || f.kind !== 'name' || f.soft || t.w.length < 3) continue;
+      let H = f.hits, b = t.b, c = null, full = null, nx = /^[\s\u00a0]+$/.test(gap(i)) ? T[i + 1] : null;
+      const upper = t.w === t.w.toUpperCase();
+      if (nx && !H[0].sur) {      // za krstným menom priezvisko tej istej osoby → jedna bublina; iné veľké slovo → môže to byť iný človek
+        const l = D.sur.get(low(nx.w)) || D.surF.get(low(nx.w)) || [], k = H.filter((h) => l.some((x) => x.q.id === h.id));
+        if (k.length) { H = k; b = nx.b; i++; if (k.length === 1) { const cs = l.find((x) => x.q.id === k[0].id).cs.filter((x) => k[0].cs.includes(x)); if (cs.length) c = pickCase(cs, prev); } }
+        else if (nx.w[0] !== low(nx.w[0]) && !upper && !lookPP(PPm || new Map(), nx.w, '') && !D.map.get(low(nx.w))) continue;
+      }
+      if (H.length > 1) { const k = H.filter((h) => (inScene || []).includes(h.id)); if (k.length === 1) H = k; }
+      if (H.length !== 1) continue; out.push({ a: t.a, b, id: H[0].id, c: c || H[0].c, caps: upper }); from = b;
+    }
+    return out;
+  }
+  const api = { scan, brandForms, buildPP, lookPP, ppId, CASES, decl, gender, build, look, nameIn, title };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.RDNames = api; if (typeof document === 'undefined') return;
 
@@ -134,11 +163,13 @@
       const word = m[1], a = end - word.length; if (word === skip) { skip = ''; return; } skip = '';
       // priezvisko dopísané hneď za bublinou tej istej osoby sa nezdvojí
       const before = n.data.slice(0, a), prevS = /^[\s\u00a0]*$/.test(before) ? n.previousSibling : null;
-      if (prevS && prevS.classList && prevS.classList.contains('who')) { const l = refresh().sur.get(low(word)) || D.surF.get(low(word)); if (l && l.some((x) => x.q.id === prevS.dataset.p)) { n.data = n.data.slice(end); caretAfter(n, Math.min(to - end, n.length)); fire(el); return; } }
+      if (prevS && prevS.classList && prevS.classList.contains('who')) { const l = refresh().sur.get(low(word)) || D.surF.get(low(word)); if (l && l.some((x) => x.q.id === prevS.dataset.p)) { n.data = n.data.slice(end); caretAfter(n, Math.min(to - end, n.length)); fire(el); return; }
+        // „Martin“ sa zmenil na Martina Nováka, ale píšete „Martin Hudec“ → druhý Martin
+        const was = D.info.get(prevS.dataset.p), z = was && l && l.find((x) => low(D.info.get(x.q.id).first) === low(was.first)); if (z) { prevS.textContent = nameIn(D, z.q.id, prevS._c || 'N', true); prevS.dataset.p = z.q.id; n.data = n.data.slice(end); caretAfter(n, Math.min(to - end, n.length)); fire(el); return; } }
       const br = lookPP(brands(), word, before); if (br) { const a2 = a - br.len; return put(el, n, a2, end, { pp: br.name }, n.data.slice(a2, end)); }
-      const f = look(refresh(), word, (/([\p{L}]+)[\s\u00a0]+$/u.exec(before) || [])[1] || ''); if (!f) return hide();
-      let H = f.hits; if (f.kind === 'name' && H.length > 1) { const inS = o.scene(el) || [], k = H.filter((x) => inS.includes(x.id)); if (k.length === 1) H = k; }
-      if (f.kind === 'name' && H.length === 1) return put(el, n, a, end, H[0], word);
+      const f = look(refresh(), word, (/([\p{L}]+)[\s\u00a0]+$/u.exec(before) || [])[1] || '', sentence(before) && !(before.trim() === '' && n.previousSibling && !/^(BR|DIV)$/.test(n.previousSibling.nodeName))); if (!f) return hide();
+      let H = f.hits; if (f.kind === 'name' && H.length > 1 && !f.soft) { const inS = o.scene(el) || [], k = H.filter((x) => inS.includes(x.id)); if (k.length === 1) H = k; }
+      if (f.kind === 'name' && !f.soft && H.length === 1) return put(el, n, a, end, H[0], word);
       const box = el$('div', ''), go = H.slice(0, 6).map((x) => () => put(el, n, a, end, x, word)); H.slice(0, 6).forEach((x, i) => box.append(person(x.id, nameIn(D, x.id, x.c, true, x.base), '', go[i], !i)));
       box.append(el$('div', 'whohint', 'Tab vloží prvé meno · píšte ďalej a text ostane')); const r = document.createRange(); r.setStart(n, a); r.setEnd(n, end); show(r, box, go[0]);
     }
@@ -173,7 +204,18 @@
       const box = el$('div', ''), L = el$('div', 'wholist'); for (const id of [...D.info.keys()].sort((p, q) => rank(p) - rank(q))) { const v = nameIn(D, id, C, true); L.append(person(id, v, '', () => ins(span(id, v, C)), first[0] === id)); }
       box.append(t ? el$('div', 'whohint', `Zmeniť „${t}“ na postavu`) : el$('div', 'whohint', 'Vložiť postavu'), L);
       if (t.length > 1) { const act = el$('div', 'whoact'), b = el$('button', '', `Urobiť z toho PP ${t.toUpperCase()}`); b.type = 'button'; b.onclick = () => { o.addBrand(t, el); ins(ppSpan(t)); }; act.append(b); box.append(act); }
+      const all = el$('div', 'whoact'), b1 = el$('button', '', 'Mená v tejto scéne'), b2 = el$('button', '', 'V celom scenári'); b1.type = b2.type = 'button'; b1.onclick = () => { hide(); o.sweepAll(el); }; b2.onclick = () => { hide(); o.sweepAll(); }; all.append(b1, b2); box.append(all);
       show(t ? r : r.getClientRects().length ? r : el, box, null);
+    }
+    // už napísaný text: html scény → {html, n, pp: [značky]}; bloky GFX/prestrih/cliffhanger, odkazy a hotové bubliny ostanú tak
+    function sweep(html, inScene) {
+      const t = document.createElement('template'); t.innerHTML = html || ''; refresh(); let n = 0; const pp = new Set(), W = document.createTreeWalker(t.content, NodeFilter.SHOW_TEXT), N = []; while (W.nextNode()) if (!W.currentNode.parentElement || !W.currentNode.parentElement.closest('.who,.gfx,.prestrih,.clif,a')) N.push(W.currentNode);
+      for (const x of N) for (const h of scan(D, brands(), x.data, inScene).reverse()) {
+        const tail = x.splitText(h.b), old = x.data.slice(h.a); x.data = x.data.slice(0, h.a); let e;
+        if (h.pp) { e = el$('span', 'who', el$('b', '', 'PP'), ' ' + h.pp.toUpperCase()); e.dataset.p = ppId(h.pp); pp.add(h.pp); } else { const v = nameIn(D, h.id, h.c, true); e = el$('span', 'who', h.caps ? v.toUpperCase() : v); e.dataset.p = h.id; }
+        if (old) { tail.before(e); n++; }
+      }
+      const box = document.createElement('div'); box.append(t.content); return { html: n ? box.innerHTML : html, n, pp: [...pp] };
     }
     document.addEventListener('input', (e) => { if (!o.on() || e.inputType !== 'insertText' || e.isComposing || !e.data) return; if (!EDGE.test(e.data)) { if (pop) hide(); last = null; return; } const el = e.target.closest && e.target.closest('.rt'); if (el) { last = null; check(el); } });
     document.addEventListener('beforeinput', (e) => { if (!o.on() || !/^insert(Paragraph|LineBreak)$/.test(e.inputType)) return; const el = e.target.closest && e.target.closest('.rt'); if (el) { hide(); check(el, true); if (pop) hide(); } });
@@ -187,6 +229,6 @@
     }, true);
     document.addEventListener('click', (e) => { const s = e.target.closest && e.target.closest('.rt span.who'); if (s) { if (o.on()) edit(s); } else if (pop && !e.target.closest('.whopop, #fmt')) hide(); });
     addEventListener('scroll', (e) => { if (pop && !(e.target.closest && e.target.closest('.whopop'))) hide(); }, true);
-    return { lock: (el) => { lock(el); logosIn(el); }, refresh, hide, choose };
+    return { lock: (el) => { lock(el); logosIn(el); }, refresh, hide, choose, sweep };
   };
 })(typeof window !== 'undefined' ? window : globalThis);
