@@ -4831,6 +4831,21 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
   const LIST_K = [['gfx', 'Grafika'], ['prestrih', 'Prestrihy'], ['clif', 'Cliffhangery'], ['people', 'Postavy'], ['tech', 'Technika'], ['pp', 'PP'], ['props', 'Rekvizity']];
   let listSel = Object.fromEntries(LIST_K.map(([k]) => [k, true])), listDay = '';
   try { const v = JSON.parse(localStorage.getItem('rd.listSel') || 'null'); if (v) for (const [k] of LIST_K) if (typeof v[k] === 'boolean') listSel[k] = v[k]; } catch (_) {}
+  // výpisy na konci scenára pri exporte (vlastná voľba, pamätá sa; predvolené všetky) – platí pre PDF, Word aj náhľad
+  const END_K = ['people', 'props', 'pp', 'gfx', 'prestrih', 'clif', 'tech'].map((k) => LIST_K.find((x) => x[0] === k));
+  let endSel = Object.fromEntries(END_K.map(([k]) => [k, true]));
+  try { const v = JSON.parse(localStorage.getItem('rd.endSel') || 'null'); if (v) for (const [k] of END_K) if (typeof v[k] === 'boolean') endSel[k] = v[k]; } catch (_) {}
+  RDPrint.setEnds(endSel);
+  const saveEndSel = (v) => { endSel = v; RDPrint.setEnds(v); try { localStorage.setItem('rd.endSel', JSON.stringify(v)); } catch (_) {} };
+  function endPick() {
+    const DL = RD.dayLists(doc), sum = (f) => DL.reduce((n, d) => n + f(d), 0), uniq = (k) => new Set(DL.flatMap((d) => d[k].map((x) => x.name))).size;
+    const cnt = { people: uniq('people'), pp: uniq('pp'), props: uniq('props'), tech: sum((d) => d.cams.length + d.sound.length + (d.camCount ? 1 : 0)) }; for (const k of Object.keys(RD.INS_LIST)) cnt[k] = RD.gfxList(doc, k).reduce((n, d) => n + d.items.length, 0);
+    const box = h('div', { class: 'endpick' }), draw = () => {
+      const all = END_K.every(([k]) => endSel[k]); box.innerHTML = '';
+      box.append(h('div', { class: 'endhd' }, h('span', { class: 'note-s' }, 'Výpisy na konci scenára'), h('button', { type: 'button', class: 'lnk', onclick: () => { saveEndSel(Object.fromEntries(END_K.map(([k]) => [k, !all]))); draw(); } }, all ? 'Zrušiť všetky' : 'Vybrať všetky')),
+        h('div', { class: 'endgrid' }, END_K.map(([k, n]) => h('label', { class: 'chk' }, h('input', { type: 'checkbox', 'data-end': k, checked: endSel[k], onchange: (e) => { saveEndSel(Object.assign({}, endSel, { [k]: e.target.checked })); draw(); } }), h('span', {}, n), k === 'tech' && cnt[k] ? null : h('span', { class: 'note-s' }, cnt[k] ? String(cnt[k]) : 'zatiaľ nič')))));
+    }; draw(); return box;
+  }
   // PRESTRIH, GFX, CLIFFHANGER – hneď pod textom scény
   const insBar = () => h('div', { class: 'ed subadd insbtns' }, Object.entries(RD.INS).map(([k, lab]) => h('button', { class: 'insadd ' + k + 'add', title: { gfx: 'GFX – grafika', prestrih: 'PRESTRIH – záber na prestrihnutie', clif: 'CLIFFHANGER – výrazné oranžové upozornenie' }[k] + '. Vloží sa na miesto kurzora, inak na koniec textu; dá sa aj potiahnuť myšou priamo do textu.', onmousedown: (e) => { if (e.button) return; const ed = e.currentTarget.closest('.blk').querySelector('.gfxhost'); if (ed) insDrag(ed, e, k, null, () => gfxInsert(ed, k)); } }, ico('plus', lab))));
   // small grey fields under the scene text: "Poznámka" + own fields with your own name
@@ -10304,9 +10319,7 @@ Vráť CELÝ návrh znova v rovnakom formáte – aj scény z predošlého návr
     const logs = h('input', { type: 'checkbox', checked: hasLogs() });
     const cmx = h('input', { type: 'checkbox' }), hasCm = (doc.comments || []).some((c) => !c.del);
     const cmChk = () => (hasCm ? h('label', { class: 'chk', style: 'display:flex;gap:8px;margin-top:8px' }, cmx, 'Pridať komentáre (PDF a Word)') : null);
-    const gfxN = RD.gfxList(doc).reduce((n, d) => n + d.items.length, 0), gfxOn = () => { try { return localStorage.getItem('rd.gfxList') === '1'; } catch (_) { return false; } };
-    const gfx = h('input', { type: 'checkbox', checked: !!gfxN && gfxOn(), disabled: !gfxN, onchange: (e) => { try { localStorage.setItem('rd.gfxList', e.target.checked ? '1' : ''); } catch (_) {} } });
-    const opt = (o) => Object.assign({ logs: logs.checked, comments: cmx.checked, gfx: gfx.checked }, o || {});
+    const opt = (o) => Object.assign({ logs: logs.checked, comments: cmx.checked }, o || {});
     const big = (title, sub, fn) => h('button', { onclick: fn }, h('b', {}, title), h('small', {}, sub));
     const back = () => h('button', { class: 'lnk', style: 'margin-top:12px', onclick: step1 }, '‹ Späť – vybrať, čo exportujem');
     const done = (fn) => () => { closeDialog(); fn(); };
@@ -10343,7 +10356,7 @@ Vráť CELÝ návrh znova v rovnakom formáte – aj scény z predošlého návr
           big('PDF', 'Na čítanie a zdieľanie – odkazy ostanú klikateľné', done(() => exportPdf(o()))),
           big('Word (.docx) / Pages', 'Otvoríte v Pages alebo Worde a upravíte', done(() => exportDocx(o())))),
           h('label', { class: 'chk', style: 'display:flex;gap:8px;margin-top:12px' }, logs, 'Pridať logy a poznámky z výroby (z TC Loggera)'));
-        body.append(h('label', { class: 'chk', style: 'display:flex;gap:8px;margin-top:8px' }, gfx, h('span', {}, 'Pridať na koniec výpis grafiky (GFX)'), h('span', { class: 'note-s' }, gfxN ? String(gfxN) : 'v scenári zatiaľ nie je žiadna')));
+        body.append(endPick());
         { const c = cmChk(); if (c) body.append(c); }
         body.append(langPick());
       } else if (what === 'vypisy') {

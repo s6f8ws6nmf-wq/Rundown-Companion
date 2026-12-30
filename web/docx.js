@@ -364,9 +364,9 @@
       body.push(table([L, R], rows));
     }
     // výpisy na konci scenára po dňoch – rovnaké ako v PDF: technika, postavy so scénami pod sebou, PP, rekvizity, poznámky
-    const LO = opts.lists || null, lk = (k) => !LO || !!LO[k];      // lists = iba výpisy (Výpisy › Word), kľúče people, tech, pp, props, gfx, prestrih, clif
+    const LO = opts.lists || null, EN = (root.RDPrint && root.RDPrint.ends && root.RDPrint.ends()) || {}, lk = (k) => (LO ? !!LO[k] : EN[k] !== false);      // lists = iba výpisy (Výpisy › Word), kľúče people, tech, pp, props, gfx, prestrih, clif
     if (LO) { body.length = 0; body.push(para(run([p.show, p.title].filter(Boolean).join(' – '), { b: true, color: NAVY, sz: 26 }), { after: 60 })); }
-    const DL = LO && !['people', 'tech', 'pp', 'props'].some(lk) ? [] : RD.dayLists(Object.assign({}, p, { days: p.days.filter((d) => (!opts.day || opts.day === d.id) && (!opts.days || opts.days.includes(d.id))) }));
+    const DL = !['people', 'tech', 'pp', 'props'].some(lk) ? [] : RD.dayLists(Object.assign({}, p, { days: p.days.filter((d) => (!opts.day || opts.day === d.id) && (!opts.days || opts.days.includes(d.id))) }));
     let lnew = !LO; const newList = () => { if (lnew) { lnew = false; pageBreak(); } };      // výpisy začínajú vždy na novej strane
     if (DL.length) {
       newList(); body.push(para(run(T('VÝPISY PO DŇOCH'), { b: true, color: 'FFFFFF', sz: 20 }), { shd: NAVY, before: 160, after: 40, keepNext: true }));
@@ -383,7 +383,7 @@
       }
     }
 
-    for (const cls of Object.keys(RD.INS_LIST).filter((k) => (LO ? LO[k] : k === 'gfx' && opts.gfx))) {      // výpis grafiky (zapína sa pri exporte), prestrihov, cliffhangerov
+    for (const cls of Object.keys(RD.INS_LIST).filter(lk)) {      // výpis grafiky, prestrihov, cliffhangerov
     const GL = RD.gfxList(Object.assign({}, p, { days: p.days.filter((d) => (!opts.day || opts.day === d.id) && (!opts.days || opts.days.includes(d.id))) }), cls);
     if (GL.length) {
       newList(); body.push(para(run(T(RD.INS_LIST[cls]), { b: true, color: 'FFFFFF', sz: 20 }), { shd: NAVY, before: 160, after: 40, keepNext: true }));

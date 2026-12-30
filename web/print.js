@@ -379,11 +379,15 @@
     }
     return h;
   }
+  // výpisy na konci scenára, každý sa dá v okne Export zapnúť zvlášť (predvolené všetky); platí aj pre náhľad a Word
+  const ENDS = ['people', 'tech', 'pp', 'props', 'gfx', 'prestrih', 'clif']; let ends = Object.fromEntries(ENDS.map((k) => [k, true]));
+  const setEnds = (o) => { ends = Object.fromEntries(ENDS.map((k) => [k, !o || o[k] !== false])); };
   function lists(p, opts) {
-    const h = dayLists(Object.assign({}, p, { days: p.days.filter((d) => (!opts.day || opts.day === d.id) && (!opts.days || opts.days.includes(d.id))) }));
+    const E = opts.lite ? null : ends; if (E && !ENDS.slice(0, 4).some((k) => E[k])) return '';
+    const h = dayLists(Object.assign({}, p, { days: p.days.filter((d) => (!opts.day || opts.day === d.id) && (!opts.days || opts.days.includes(d.id))) }), E);
     return h ? `<div class="lists"><h2 class="bar">${esc(T('VÝPISY PO DŇOCH'))}</h2>${h}</div>` : '';
   }
-  // výpis grafiky na konci scenára (zapína sa pri exporte)
+  // výpis grafiky, prestrihov, cliffhangerov na konci scenára
   function gfxPart(p, opts, cls) {
     opts = opts || {};
     const G = RD.gfxList(Object.assign({}, p, { days: p.days.filter((d) => (!opts.day || opts.day === d.id) && (!opts.days || opts.days.includes(d.id))) }), cls);
@@ -492,7 +496,7 @@
     let body = opts.only ? '' : `<div class="front">${header(p)}${people(p)}</div>`;
     for (const d of p.days) if ((!opts.day || opts.day === d.id) && (!opts.days || opts.days.includes(d.id)) && (d.blocks.length || opts.day)) body += day(d, opts);
     if (!opts.only) {      // výpisy začínajú vždy na novej strane, pri každej úspore papiera; značka rd.day = vlastná časť dokumentu (zmenšenie, pätička)
-      const L = lists(p, opts) + (opts.gfx ? gfxPart(p, opts) : '');
+      const L = lists(p, opts) + (opts.lite ? '' : ENDS.slice(4).filter((k) => ends[k]).map((k) => gfxPart(p, opts, k)).join(''));
       if (L) body += L.replace('<div class="lists', '<div class="lnew lists').replace('<h2 class="bar">', `<h2 class="bar"><a class="rdm" href="https://rd.day/?l=${encodeURIComponent(T('VÝPISY'))}">&#8203;</a>`);
     }
     const out = `<!DOCTYPE html><html lang="sk"><head><meta charset="utf-8"><title>${esc(RD.fileBase(p))}</title><meta name="rd-print" content="${esc(JSON.stringify({ fit: { max: 2, save: 1, none: 0 }[paper], wide: paper === 'none' ? 1 : 0, lite: opts.lite ? 'LITE' : '', page: [T('STRANA'), T('z')] }))}"><style>:root{--prestrih:"${T('PRESTRIH')}"}@page{size:A4}${CSS}${LCSS}${blockCss()}${DCSS[opts.design || design] || ''}${PCSS[paper]}.lists.lnew{break-before:page !important;page-break-before:always !important;margin-top:0}${opts.comments ? '.hl{background:#FFD699}' : ''}${whoCss(p, body, opts.design || design)}</style></head><body${p.days.some((d) => d.blocks.some((b) => b.time)) ? '' : ' class="nt"'}>${body}</body></html>`;
@@ -501,5 +505,5 @@
     return opts.lite ? mute(done) : done;
   }
 
-  root.RDPrint = { setWho, html, listsHtml, listsPart, setDesign, setPaper, paper: () => paper, setDur, dur: () => dur, setWeather, weatherOf, DESIGNS, CSS, LCSS, LABELS };
+  root.RDPrint = { setWho, setEnds, ends: () => ends, html, listsHtml, listsPart, setDesign, setPaper, paper: () => paper, setDur, dur: () => dur, setWeather, weatherOf, DESIGNS, CSS, LCSS, LABELS };
 })(typeof self !== 'undefined' ? self : this);
