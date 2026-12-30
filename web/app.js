@@ -6588,11 +6588,11 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
     const src = () => (listDay ? Object.assign({}, doc, { days: doc.days.filter((d) => d.id === listDay) }) : doc);
     const on = (k) => listSel[k], std = LIST_K.slice(3).some(([k]) => on(k)), page = h('div', { class: 'page head dispo lists' }), DL = std ? RD.dayLists(src()) : [];
     const IL = Object.keys(RD.INS_LIST).filter(on).map((k) => [k, RD.gfxList(src(), k)]).filter((x) => x[1].length);
-    const only = () => Object.assign({}, listSel), setSel = (v) => { listSel = v; try { localStorage.setItem('rd.listSel', JSON.stringify(v)); } catch (_) {} renderMain(); };
+    const setSel = (v) => { saveListSel(v); renderMain(); };
     const all = LIST_K.every(([k]) => on(k)), seg = h('div', { class: 'lspick' }, h('button', { class: all ? 'on' : '', onclick: () => setSel(Object.fromEntries(LIST_K.map(([k]) => [k, !all]))) }, 'Všetko'),
       LIST_K.map(([k, n]) => h('button', { class: on(k) ? 'on' : '', 'aria-pressed': on(k) ? 'true' : 'false', onclick: () => setSel(Object.assign({}, listSel, { [k]: !on(k) })) }, on(k) ? ico('check', n) : n)));
     const daySel = h('select', { class: 'lsday', title: 'Blok/Deň', onchange: (e) => { listDay = e.target.value; renderMain(); } }, h('option', { value: '' }, 'Všetky dni'), doc.days.map((d) => h('option', { value: d.id, selected: d.id === listDay }, d.label + (d.title ? ' – ' + d.title : ''))));
-    const can = () => { if (DL.length || IL.length) return true; toast('Niet čo vypísať – zakliknite, čo má byť vo výpise.'); return false; }, base = () => RD.fileBase(doc) + '_VYPISY', kd = doc.kind === 'dispo' ? 'dispo' : 'scen';
+    const can = () => { if (DL.length || IL.length) return true; toast('Niet čo vypísať – zakliknite, čo má byť vo výpise.'); return false; };
     const dayT = (d) => d.label + (d.title ? ' – ' + d.title : '') + (d.date ? ' · ' + RD.fmtDate(d.date) : '');
     const text = () => [...DL.map((d) => {
       const o = ['=== ' + dayT(d) + ' ==='], uses = (it) => it.uses.forEach((u) => o.push('   ' + (u.time ? u.time + '  ' : '') + u.title));
@@ -6610,8 +6610,8 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
     };
     page.append(h('div', { class: 'card' }, h('div', { class: 'lsth' }, h('h2', {}, 'Výpisy'), h('span', { class: 'mbtns' },
       h('button', { title: 'Skopírovať výpis ako text', onclick: () => can() && Host.copy({ text: text() }).then(() => toast('Výpis skopírovaný.')) }, ico('copy', 'Kopírovať')),
-      h('button', { title: 'Uložiť zakliknuté výpisy ako PDF', onclick: async () => { if (!can()) return; toast('Pripravujem PDF…'); try { const o = only(); await xPdf(kd, { doc: src(), make: (x) => RDPrint.listsHtml(x, o), name: base() + '.pdf', watermark: doc.watermark || '', footer: RD.footerText(doc, RD.fileBase(doc)) }); } catch (e) { toast('PDF zlyhalo: ' + e.message); } } }, ico('export', 'PDF')),
-      h('button', { title: 'Uložiť zakliknuté výpisy ako Word (.docx)', onclick: async () => { if (!can()) return; try { const u8 = await window.RDDocx.build(src(), { footer: RD.footerText(doc, RD.fileBase(doc)), lists: only() }); await xFile(kd, 'docx', { name: base() + '.docx', base64: Host.b64(u8), mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }); } catch (e) { toast('Word zlyhal: ' + e.message); } } }, ico('doc', 'Word')))),
+      h('button', { title: 'Uložiť zakliknuté výpisy ako PDF', onclick: () => exportLists('pdf', { day: listDay }) }, ico('export', 'PDF')),
+      h('button', { title: 'Uložiť zakliknuté výpisy ako Word (.docx)', onclick: () => exportLists('docx', { day: listDay }) }, ico('doc', 'Word')))),
       h('p', { class: 'note-s' }, 'Zakliknite, čo chcete vypísať. Rovnaký výber sa uloží do PDF, Wordu aj skopíruje ako text. Klik na scénu vás do nej prenesie.'), seg, daySel));
     if (!DL.length && !IL.length) page.append(h('div', { class: 'card' }, h('p', { class: 'note-s' }, 'Pre tento výber zatiaľ v scénach nič nie je.')));
     for (const [k, G] of IL) page.append(h('div', { class: 'card lins l-' + k }, h('h3', { class: 'ldt' }, RD.INS_LIST[k]), G.map((d) => [h('div', { class: 'lab lsh' }, dayT(d)), h('div', { class: 'lsx' }, d.items.map((x) => h('div', { class: 'lsxr' }, h('b', { style: 'white-space:pre-line' }, `${x.n}. ${x.text}`), h('div', {}, h('a', { href: '#', class: 'lsu', onclick: (e) => { e.preventDefault(); go(x.dayId, x.id); } }, h('b', {}, x.time), h('span', {}, x.title || '(scéna bez názvu)'))))))])));
@@ -10275,6 +10275,7 @@ Vráť CELÝ návrh znova v rovnakom formáte – aj scény z predošlého návr
       dialog('Export – čo exportujete?', h('div', {}, h('div', { class: 'exp' },
         big('Scenár', 'Celý scenár – hlavička, postavy, všetky dni', () => step2('scenar')),
         big('Jeden blok/deň scenára', cur ? `Napr. ${cur.label}${cur.title ? ' – ' + cur.title : ''}` : 'Vyberiete blok/deň', () => step2('den')),
+        big('Iba výpisy', 'Postavy, technika, PP, rekvizity, grafika, prestrihy, cliffhangery – bez scenára', () => step2('vypisy')),
         big('Dispozície', 'Zraz, presuny, program dňa, štáb, ubytovanie, výpisy', () => step2('dispo')),
         ...(hasLogs() ? [big('Log z výroby', 'Markery pre Avid, Premiere a Resolve, PDF scenára s logmi alebo čistý text', () => step2('log'))] : []),
         big('Kópia súboru (.rundown / .txt)', 'Pre TC Logger, na import inde, alebo text pre Clauda – aj preložené do iného jazyka', () => step2('subor'))),
@@ -10305,6 +10306,15 @@ Vráť CELÝ návrh znova v rovnakom formáte – aj scény z predošlého návr
         body.append(h('label', { class: 'chk', style: 'display:flex;gap:8px;margin-top:8px' }, gfx, h('span', {}, 'Pridať na koniec výpis grafiky (GFX)'), h('span', { class: 'note-s' }, gfxN ? String(gfxN) : 'v scenári zatiaľ nie je žiadna')));
         { const c = cmChk(); if (c) body.append(c); }
         body.append(langPick());
+      } else if (what === 'vypisy') {
+        const pick = h('div', { class: 'lspick', style: 'margin:0 0 12px' }), drawP = () => {
+          const all = LIST_K.every(([k]) => listSel[k]); pick.innerHTML = '';
+          pick.append(h('button', { class: all ? 'on' : '', onclick: () => { saveListSel(Object.fromEntries(LIST_K.map(([k]) => [k, !all]))); drawP(); } }, 'Všetko'), ...LIST_K.map(([k, n]) => h('button', { class: listSel[k] ? 'on' : '', 'aria-pressed': listSel[k] ? 'true' : 'false', onclick: () => { saveListSel(Object.assign({}, listSel, { [k]: !listSel[k] })); drawP(); } }, listSel[k] ? ico('check', n) : n))); icons(pick);
+        }; drawP();
+        const dSel = h('select', {}, h('option', { value: '' }, 'Všetky dni'), doc.days.map((d) => h('option', { value: d.id }, `${d.label}${d.title ? ' – ' + d.title : ''}${d.date ? ' (' + RD.fmtDate(d.date) + ')' : ''}`)));
+        const hidN = hidList().length, hc = hidN ? hidChoice(hidN) : null, o = () => ({ day: dSel.value, noHid: !!(hc && hc.skip) });
+        body.append(h('div', { class: 'note-s', style: 'margin-bottom:6px' }, 'Čo má byť vo výpise'), pick, h('div', { class: 'two', style: 'margin-bottom:10px;gap:10px' }, h('span', { class: 'note-s' }, 'Blok/Deň'), dSel)); if (hc) body.append(hc.el);
+        body.append(h('div', { class: 'exp' }, big('PDF', 'Iba zakliknuté výpisy, bez scenára', done(() => exportLists('pdf', o()))), big('Word (.docx) / Pages', 'Rovnaké výpisy na ďalšie úpravy', done(() => exportLists('docx', o())))), langPick());
       } else if (what === 'log') {
         const fl = h('div', { class: 'seg' });
         const drawFl = () => { fl.innerHTML = ''; for (const [v, n] of [['all', 'Všetko'], ['slates', 'Iba klapky'], ['logs', 'Bez klapiek']]) fl.append(h('button', { class: logFilter === v ? 'on' : '', onclick: () => { logFilter = v; drawFl(); } }, n)); };
@@ -10347,7 +10357,7 @@ Vráť CELÝ návrh znova v rovnakom formáte – aj scény z predošlého návr
           h('label', { class: 'chk', style: 'display:flex;gap:8px;margin-top:12px' }, logs, 'Pridať logy a poznámky z výroby (z TC Loggera)'), langPick());
       }
       body.append(back());
-      dialog({ scenar: 'Export – scenár', den: 'Export – jeden blok/deň', dispo: 'Export – dispozície', subor: 'Export – kópia súboru', log: 'Export – log z výroby' }[what], body);
+      dialog({ scenar: 'Export – scenár', den: 'Export – jeden blok/deň', dispo: 'Export – dispozície', vypisy: 'Export – iba výpisy', subor: 'Export – kópia súboru', log: 'Export – log z výroby' }[what], body);
     }
     if (typeof start === 'string') step2(start); else step1();
   }
@@ -10445,6 +10455,20 @@ Vráť CELÝ návrh znova v rovnakom formáte – aj scény z predošlého návr
     dialog(dispo ? 'Náhľad dispozícií' : 'Náhľad scenára', h('div', {}, bar, wrap), true); icons($('dlgBody'));
     const d0 = doc;
     pdfInto(wrap, d0, (x) => (dispo ? RDDisp.html(x) : window.RDPrint.html(x, {})), { watermark: d0.watermark || '', footer: dispo ? ((d0.footer || '').trim() || base) : RD.footerText(d0, base) }, 'pv-frame');
+  }
+  // IBA VÝPISY: zakliknuté druhy (listSel), všetky dni alebo jeden; rovnaké z okna Export aj zo stránky Výpisy
+  const saveListSel = (v) => { listSel = v; try { localStorage.setItem('rd.listSel', JSON.stringify(v)); } catch (_) {} };
+  async function exportLists(fmt, o) {
+    o = o || {}; const doc0 = doc, lang = expLang, sel = Object.assign({}, listSel); expLang = '';
+    let src = o.noHid ? RD.visible(doc0, o.day) : doc0; if (o.day) src = Object.assign({}, src, { days: src.days.filter((d) => d.id === o.day) });
+    const std = ['people', 'tech', 'pp', 'props'].some((k) => sel[k]), any = (std && RD.dayLists(src).some((d) => d.note || (sel.people && d.people.length) || (sel.pp && d.pp.length) || (sel.props && d.props.length) || (sel.tech && (d.cams.length || d.camCount || d.sound.length || d.techNote)))) || Object.keys(RD.INS_LIST).some((k) => sel[k] && RD.gfxList(src, k).length);
+    if (!any) { toast('Niet čo vypísať – zakliknite, čo má byť vo výpise.'); return; }
+    const base = RD.fileBase(doc0) + '_VYPISY' + (lang ? langSuf(lang) : ''), kd = doc0.kind === 'dispo' ? 'dispo' : 'scen'; toast(fmt === 'pdf' ? 'Pripravujem PDF…' : 'Pripravujem Word…');
+    try {
+      const d = lang ? await translatedDoc(src, lang) : src, footer = RD.footerText(d, base);
+      if (fmt === 'pdf') await xPdf(kd, { doc: d, make: (x) => window.RDPrint.listsHtml(x, sel), name: base + '.pdf', watermark: d.watermark || '', footer });
+      else await xFile(kd, 'docx', { name: base + '.docx', base64: Host.b64(await window.RDDocx.build(d, { footer, lists: sel })), mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
+    } catch (e) { toast((fmt === 'pdf' ? 'PDF zlyhalo: ' : 'Word zlyhal: ') + e.message); }
   }
   async function exportPdf(opts) {
     const doc0 = doc, lang = expLang; expLang = '';
