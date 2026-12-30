@@ -5687,9 +5687,12 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
   }
   async function calCheck() {
     if (noScen || !doc || doc.kind === 'plan' || !Host.libTree || !Host.archiveRead) return;
-    const ids = new Set([...doc.days, ...((doc.dispo && doc.dispo.days) || [])].map((d) => d.cal && d.cal.plan).filter(Boolean)); if (!ids.size) return;
-    const id = doc.id, files = Object.values(libMetas).flatMap((l) => (l.files || []).filter((f) => f.kind === 'plan' && ids.has(f.id)));
-    for (const f of files) { try { const p = RD.normalize(await Host.archiveRead({ path: f.path })); if (doc.id !== id) return; calApply(p); } catch (_) {} }
+    const all = [...doc.days, ...((doc.dispo && doc.dispo.days) || [])], today = new Date().toISOString().slice(0, 10);
+    const ids = new Set(all.map((d) => d.cal && d.cal.plan).filter(Boolean)), old = all.some((d) => d.date && !d.cal && !d.dayId && d.date >= today), lib = String(doc.show || actLib() || '').toLowerCase(); if (!ids.size && !old) return;
+    const id = doc.id, files = Object.entries(libMetas).flatMap(([k, l]) => (l.files || []).filter((f) => f.kind === 'plan' && (ids.has(f.id) || (old && k === lib))));
+    let n = 0;
+    for (const f of files) { try { const p = RD.normalize(await Host.archiveRead({ path: f.path })); if (doc.id !== id) return; if (ids.has(p.id)) calApply(p); if (old) { RDPlan.useHolidays(p.plan.pubHol); RDPlan.bake(p.plan); n += RDPlan.calLink(doc, p, today); } } catch (_) {} }
+    if (n) { const t = Date.now(); for (const d of doc.days) if (d.cal) d.m = t; if (doc.dispo) doc.dispo.m = t; commit(doc); if (view === 'dispo') dispoRedraw(); else if (view !== 'head') { const m0 = $('main') ? $('main').scrollTop : 0; renderMain(); if ($('main')) $('main').scrollTop = m0; } toast(`Dátumy sú prepojené s kalendárom výrob (${n}).`); }
   }
   function miniCal(anchor, value, onPick, withPlan) {      // withPlan = aj odkaz na dátum z kalendára výrob
     document.querySelectorAll('.minical').forEach((m) => m.remove());

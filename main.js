@@ -10,6 +10,7 @@ const fs = require('fs');
 const os = require('os');
 const crypto = require('crypto');
 const RD = require('./web/model.js');
+const RDPlan = require('./web/plan.js');
 const cloudph = require('./cloudph.js');
 
 app.commandLine.appendSwitch('use-mock-keychain');   // ad-hoc signed app: never touch the keychain
@@ -334,21 +335,28 @@ function syncPartners(file, text) {
   }, 2500));
 }
 // po uložení kalendára výrob sa zmenia dátumy prepojených dní (d.cal) v scenároch a dispozíciách – aj v zatvorených súboroch
-const calT = new Map();
-function syncCalendar(file, text) {
+const calT = new Map(), calPrev = new Map();      // calPrev = kalendár pred zmenou (podľa neho sa prepoja aj dátumy vyplnené skôr)
+function syncCalendar(file, text, prevText) {
   if (!/"kind":\s*"plan"/.test(text)) return;
-  clearTimeout(calT.get(file));
+  clearTimeout(calT.get(file)); if (prevText && !calPrev.has(file)) calPrev.set(file, prevText);
   calT.set(file, setTimeout(() => {
     calT.delete(file);
     try {
+      const was = calPrev.get(file); calPrev.delete(file);
       const plan = RD.normalize(text); if (plan.kind !== 'plan') return;
+      let old = null, moved = []; const day0 = new Date(Date.now() - 864e5).toISOString().slice(0, 10);
+      try {
+        old = was ? RD.normalize(was) : null; const ev = (x) => (x && x.plan && x.plan.cache && x.plan.cache.e) || [], now = new Set(ev(plan).map((e) => e.join('|')));
+        moved = [...new Set(ev(old).filter((e) => !now.has(e.join('|'))).map((e) => e[0]))];
+      } catch (_) { old = null; }
       for (const f of rundownFiles(projectsDir(), 0)) {
         if (f === file || isArchived(f) || isSystem(f)) continue;
         try {
-          const prev = fs.readFileSync(f, 'utf8'); if (!prev.includes('"cal"') || !prev.includes(plan.id)) continue;
+          const prev = fs.readFileSync(f, 'utf8'); const linked = prev.includes('"cal"') && prev.includes(plan.id); if (!linked && !moved.some((d) => prev.includes(`"date": "${d}"`))) continue;
           const open = [...wins.values()].find((st) => st.file && path.resolve(st.file) === path.resolve(f) && st.win && !st.win.isDestroyed());
           if (open) { open.win.webContents.send('rd:event', 'calSync', text); continue; }
-          const q = RD.normalize(prev), ch = RD.calSync(q, plan); if (!ch.length) continue;
+          const q = RD.normalize(prev); if (old) RDPlan.calLink(q, old, day0);
+          const ch = RD.calSync(q, plan); if (!ch.length) continue;
           try { keepVersion(prev, fs.statSync(f).mtimeMs); } catch (_) {}
           writeAtomic(f, RD.serialize(q)); backupSoon(); log.info('kalendár', `${ch.length} dátumov → ${path.basename(f)}`);
         } catch (e) { log.info('kalendár', path.basename(f) + ': ' + e.message); }
@@ -364,10 +372,11 @@ ipcMain.handle('rd:save', (e, { text, base, title }) => {
     st.file = path.join(dir, short + '.rundown');
     setRep(st.win, st.file); watch(st); addRecent(st.file);
   }
-  try { if (fs.existsSync(st.file)) { const prev = fs.readFileSync(st.file, 'utf8'); if (prev !== text) keepVersion(prev, fs.statSync(st.file).mtimeMs); } } catch (_) {}   // the state before this work session
+  let prevText = '';
+  try { if (fs.existsSync(st.file)) { const prev = prevText = fs.readFileSync(st.file, 'utf8'); if (prev !== text) keepVersion(prev, fs.statSync(st.file).mtimeMs); } } catch (_) {}   // the state before this work session
   writeAtomic(st.file, text);
   syncPartners(st.file, text);
-  syncCalendar(st.file, text);
+  syncCalendar(st.file, text, prevText);
   st.lastWrite = Date.now();
   try { st.lastWrite = fs.statSync(st.file).mtimeMs; } catch (_) {}
   st.win.setTitle(path.basename(st.file, '.rundown') + ' — Rundown Companion');

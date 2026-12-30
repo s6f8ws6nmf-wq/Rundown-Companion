@@ -238,6 +238,20 @@
   const keysOf = (q) => fold(q.name + ' ' + q.place).split(/[^a-z0-9]+/).filter((w) => w.length >= 4 && !STOP.includes(w) && !/^\d+$/.test(w));
   const hasDoc = (q, kind, files) => { const k = keysOf(q); return !!k.length && (files || []).some((f) => f.kind === kind && k.some((w) => fold(f.title || f.name).includes(w))); };
   const docsFor = (q, kind, files) => { const k = keysOf(q); return k.length ? (files || []).filter((f) => f.kind === kind && k.some((w) => fold(f.title || f.name).includes(w))) : []; };
+  // calLink(p, planDoc): spätné prepojenie – dni, ktoré už majú dátum výrobného dňa z kalendára, sa s ním prepoja (d.cal). Vráti počet.
+  // Výroba = podľa názvu dokumentu; bez zhody názvu iba vtedy, keď všetky dátumy (aspoň dva) sedia práve jednej výrobe. Minulé dni sa nemenia.
+  function calLink(p, planDoc, today) {
+    const P = planDoc && planDoc.plan, E = P && P.cache && P.cache.e; if (!Array.isArray(E) || p.kind === 'plan') return 0;
+    const days = [...(p.days || []).filter((d) => !d.unassigned), ...((p.dispo && p.dispo.days) || []).filter((d) => !d.dayId)].filter((d) => d.date), todo = days.filter((d) => !d.cal && d.date >= today); if (!todo.length) return 0;
+    const own = P.prods.filter((q) => docsFor(q, 'scen', [{ kind: 'scen', title: p.title, name: p.title }]).length), on = (q, date) => E.filter((e) => e[1] === q.id && e[0] === date);
+    let qs = own; if (!qs.length) { const ds = [...new Set(days.map((d) => d.date))]; qs = ds.length > 1 ? P.prods.filter((q) => ds.every((x) => on(q, x).length)) : []; if (qs.length !== 1) return 0; }
+    let n = 0;
+    for (const d of todo) {
+      const hit = qs.flatMap((q) => on(q, d.date).map((e) => ({ q, lbl: e[2] }))); if (hit.length !== 1) continue;      // nejednoznačné sa neprepája
+      d.cal = { plan: planDoc.id, prod: hit[0].q.id, lbl: String(hit[0].lbl), name: [hit[0].q.code, hit[0].q.name].filter(Boolean).join(' · ') }; n++;
+    }
+    return n;
+  }
   // dátumy z dokumentu (scenár / dispozície) → začiatok a počet výrobných dní výroby (príprava D0 sa odpočíta späť podľa pravidiel výroby)
   function fromDates(q, dates) {
     const ds = [...new Set(dates.filter((d) => parse(d)))].sort(); if (!ds.length) return null;
@@ -530,6 +544,6 @@ h1{font-size:11pt;line-height:6mm;height:6mm;text-align:center;margin:0 0 1mm}.g
     plan.cache = { e: en.map((e) => [e.date, e.prod, e.lbl]), hd }; return plan;
   }
 
-  root.RDPlan = { setYear, grid, bake, moveDays, removeDays, setDayCount, slotsOf, compare, WD, MN, PALETTE, TEAM_COLORS, rid, iso, parse, addDays, addMonths, dow, fmt, publicHolidays, holidayName, holidayList, useHolidays, ics, defaultSchool, norm, blank, expand, warnings, move, labelOf, docsFor, fromDates, reminders, hasDoc, defaultTodo, html, xlsx, fromItems, teamOf, monthsOf, monthDays, index, textOn, tint };
+  root.RDPlan = { setYear, grid, bake, moveDays, removeDays, setDayCount, slotsOf, compare, WD, MN, PALETTE, TEAM_COLORS, rid, iso, parse, addDays, addMonths, dow, fmt, publicHolidays, holidayName, holidayList, useHolidays, ics, defaultSchool, norm, blank, expand, warnings, move, labelOf, docsFor, calLink, fromDates, reminders, hasDoc, defaultTodo, html, xlsx, fromItems, teamOf, monthsOf, monthDays, index, textOn, tint };
   if (typeof module !== 'undefined' && module.exports) module.exports = root.RDPlan;
 })(typeof window !== 'undefined' ? window : globalThis);

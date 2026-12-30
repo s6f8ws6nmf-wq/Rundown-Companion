@@ -3518,7 +3518,8 @@
  "ne": "ne",
  "Pondelok": "Pondělí"
 };
-  const RULES = [["^aktualizuje sa o (\\d+) s$", "aktualizuje se za $1 s"],["^\u010co je nov\u00e9 vo verzii (.+)$", "Co je nového ve verzi $1"],["^Vystrihnut\u00e9: (\\d+)$", "Vyjmuto: $1"],["^Skopírované: (\\d+)$", "Zkopírováno: $1"],["^Pridať scenár k dispozíciám „(.*?)“$", "Přidat scénář k dispozicím „$1“"],["^Pridať scenár k prezentácii „(.*?)“$", "Přidat scénář k prezentaci „$1“"],["^Pridať scenár a prezentáciu k dispozíciám „(.*?)“$", "Přidat scénář a prezentaci k dispozicím „$1“"],["^Pridať scenár a dispozíciu k prezentácii „(.*?)“$", "Přidat scénář a dispozice k prezentaci „$1“"],["^Nový scenár „(.*?)“ v knižnici ([^:]*?)\\.$", "Nový scénář „$1“ v knihovně $2."],
+  const RULES = [["^Dátumy sú prepojené s kalendárom výrob \\((\\d+)\\)\\.$", "Data jsou propojena s kalendářem výrob ($1)."],
+["^aktualizuje sa o (\\d+) s$", "aktualizuje se za $1 s"],["^\u010co je nov\u00e9 vo verzii (.+)$", "Co je nového ve verzi $1"],["^Vystrihnut\u00e9: (\\d+)$", "Vyjmuto: $1"],["^Skopírované: (\\d+)$", "Zkopírováno: $1"],["^Pridať scenár k dispozíciám „(.*?)“$", "Přidat scénář k dispozicím „$1“"],["^Pridať scenár k prezentácii „(.*?)“$", "Přidat scénář k prezentaci „$1“"],["^Pridať scenár a prezentáciu k dispozíciám „(.*?)“$", "Přidat scénář a prezentaci k dispozicím „$1“"],["^Pridať scenár a dispozíciu k prezentácii „(.*?)“$", "Přidat scénář a dispozice k prezentaci „$1“"],["^Nový scenár „(.*?)“ v knižnici ([^:]*?)\\.$", "Nový scénář „$1“ v knihovně $2."],
     [/^Pridať prezentáciu k scenáru „([\s\S]+)“$/, "Přidat prezentaci ke scénáři „$1“"],
     [/^Prezentácia sa nevytvorila: ([\s\S]+)$/, "Prezentace se nevytvořila: $1"],
     [/^Nová prezentácia z „([\s\S]+)“ \(samostatný dokument\)\.$/, "Nová prezentace z „$1“ (samostatný dokument)."],
