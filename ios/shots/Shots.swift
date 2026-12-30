@@ -38,7 +38,9 @@ final class Shots: XCTestCase {
         }
         _ = app.staticTexts["Hostinec U Lipy"].firstMatch.waitForExistence(timeout: 40)
         sleep(4); shot("1-kniznica")
+        chip("Scenáre"); sleep(1)
         if tap(app.staticTexts["Hostinec U Lipy"].firstMatch) { ready("OCHUTNÁVKA"); shot("2-scenar"); back() }
+        chip("Všetko")
         for (c, n, w) in [("Dispozície", "3-dispozicie", "OCHUTNÁVKA"), ("Prezentácie", "4-prezentacia", "PODNIKU")] {
             chip(c); sleep(1)
             if tap(app.staticTexts["Hostinec U Lipy"].firstMatch) { ready(w); shot(n); back() }
