@@ -4491,7 +4491,7 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
       const teams = teamsOn(), inTeam = (t) => doc.people.filter((q) => q.name && q.team === t.id);
       const groups = [...teams.map((t) => [t, inTeam(t)]).filter((x) => x[1].length), [null, doc.people.filter((q) => q.name && !teams.some((t) => t.id === q.team))]];
       for (const [t, list] of groups) {
-        const row = t ? h('div', { class: 'teamrow', style: `--tc:${t.color}` }) : chips;
+        const row = t ? h('div', { class: 'teamrow', style: `--tc:${t.color};--tt:${RDPlan.textOn(t.color)}` }) : chips;
         if (t) {      // klik na tím = zapne / vypne všetkých jeho členov; každý sa dá zakliknúť aj zvlášť
           const ids = list.filter((q) => !q.absent).map((q) => q.id), n = ids.filter((id) => obj[key].includes(id)).length, full = ids.length > 0 && n === ids.length;
           row.append(h('span', { class: 'chip team' + (full ? ' on' : n ? ' part' : ''), role: 'button', title: full ? 'Zrušiť celý tím' : 'Vybrať celý tím', onclick: () => {
@@ -4602,7 +4602,10 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
       sum.innerHTML = '';
       if (b.location) sum.append(h('div', { class: 'loc' }, b.location));
       const t = RD.techSummary(b); sum.append(h('div', { class: t ? 'tech' : 'muted' }, t || 'kamery, zvuk, postavy – kliknite'));
-      const pn = RD.peopleNames(doc, b); if (pn.length) sum.append(h('div', { class: 'ppl-s' }, pn.join(', ')));
+      // postavy scény; pri tímoch má každý tím vlastný pruh vo svojej farbe so všetkými svojimi postavami v scéne
+      const inScene = (b.people || []).map((id) => doc.people.find((q) => q.id === id)).filter((q) => q && q.name);
+      for (const t of teamsOn()) { const L = inScene.filter((q) => q.team === t.id); if (L.length) sum.append(h('div', { class: 'tsum', style: `--tc:${t.color};--tt:${RDPlan.textOn(t.color)}` }, h('b', {}, t.name || 'TÍM'), h('span', {}, L.map((q) => q.name).join(', ')))); }
+      const pn = inScene.filter((q) => !teamOf(q)).map((q) => q.name); if (pn.length) sum.append(h('div', { class: 'ppl-s' }, pn.join(', ')));
       if (b.type === 'tmz' && b.tmz && b.tmz.source) sum.append(h('div', { class: 'links' }, 'Súbor: ', h('a', { href: b.tmz.source, onclick: openLink }, fileLabel(b.tmz.source))));
       if (b.goal) sum.append(h('div', { class: 'goal' }, 'CIEĽ: ' + b.goal));
       if (b.map && b.map.img) sum.append(h('img', { class: 'bmap', src: b.map.img, alt: b.map.addr || 'Mapa', title: (b.map.addr ? b.map.addr + ' – ' : '') + 'kliknutím mapu upravíte', onclick: (e) => { e.stopPropagation(); mapPicker(b.map, (m) => { if (m) b.map = m; else delete b.map; commit(b); rerender(d, b); }); } }));
