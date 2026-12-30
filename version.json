@@ -1,6 +1,6 @@
 {
-  "version": "1.7.28",
-  "notes": "• Výpisy: zakliknete, čo chcete vypísať (grafika, prestrihy, cliffhangery, postavy, technika, PP, rekvizity), a uložíte ako PDF alebo Word\n• Tlačidlá PRESTRIH, GFX a CLIFFHANGER sú hneď pod textom scény",
+  "version": "1.7.29",
+  "notes": "• Počasie až 33 dní dopredu – nad 16 dní dlhodobá, orientačná predpoveď\n• Plynulé presúvanie blokov PRESTRIH, GFX a CLIFFHANGER",
   "ios": {
     "version": "1.8.21",
     "build": 276,

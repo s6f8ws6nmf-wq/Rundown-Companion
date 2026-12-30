@@ -2,6 +2,8 @@
 (function (root) {
   'use strict';
   const DICT = {
+    "dlhodobá predpoveď – orientačná": "dlouhodobá předpověď – orientační",
+    "dlhodobá predpoveď": "dlouhodobá předpověď",
     "VÝPIS PRESTRIHOV": "VÝPIS PROSTŘIHŮ",
     "VÝPIS CLIFFHANGEROV": "VÝPIS CLIFFHANGERŮ",
     "Grafika": "Grafika",

@@ -1,5 +1,9 @@
 # Zmeny (Mac a Windows)
 
+## 1.7.29
+- Počasie až 33 dní dopredu: do 15 dní presná predpoveď, ďalej dlhodobá (NOAA GEFS cez Open-Meteo), označená ako orientačná.
+- Presúvanie blokov PRESTRIH, GFX a CLIFFHANGER je plynulé aj vo veľkom scenári.
+
 ## 1.7.28
 - Výpisy: výber viacerých druhov naraz (grafika, prestrihy, cliffhangery, postavy, technika, PP, rekvizity), všetky dni alebo jeden, samostatný export do PDF a Wordu.
 - Tlačidlá PRESTRIH, GFX a CLIFFHANGER sú hneď pod textom scény.

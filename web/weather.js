@@ -1,7 +1,7 @@
 // Počasie na nakrúcacie dni (Open-Meteo, bez kľúča): miesta dňa → predpoveď na čas výroby → upozornenia a riadok do dispozícií.
 (function (root) {
   'use strict';
-  const RD = root.RD, DAYS = 16;      // Open-Meteo: dnes + 15 dní
+  const RD = root.RD, NEAR = 16, DAYS = 34;      // presná predpoveď: dnes + 15 dní; ďalej dlhodobá (31 výpočtov NOAA GEFS), dnes + 33 dní
   const isoOf = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   const today = () => isoOf(new Date());
   const addDays = (iso, n) => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return isoOf(d); };
@@ -15,8 +15,9 @@
   const SOURCES = [['', 'Automaticky', 'najlepšia služba pre dané miesto'], ['ecmwf_ifs025', 'ECMWF', 'európske centrum – do 15 dní'], ['icon_seamless', 'DWD ICON', 'nemecká služba – presná v strednej Európe, do 7 dní'], ['metno_seamless', 'MET Norway (yr.no)', 'nórska služba'], ['gfs_seamless', 'NOAA GFS', 'americká služba – do 16 dní'], ['meteofrance_seamless', 'Météo-France', 'francúzska služba – do 4 dní'], ['ukmo_seamless', 'Met Office', 'britská služba – do 6 dní']];
   const opts = { src: '', unit: 'C' };
   const setOpts = (o) => { opts.src = SOURCES.some((s) => s[0] === (o || {}).src) ? o.src : ''; opts.unit = o && o.unit === 'F' ? 'F' : 'C'; };
+  const LONG = 'gefs', LONG_T = 'dlhodobá predpoveď – orientačná';
   const srcName = () => 'Open-Meteo' + (opts.src ? ' · ' + SOURCES.find((s) => s[0] === opts.src)[1] : '');
-  const LABELS = ['predpokladané počasie', 'až', 'Počasie', 'zrážky', 'sneh', 'nárazy vetra', 'východ slnka', 'západ slnka', 'mráz', 'pravdepodobnosť', 'možný dážď', 'horúčava', ...Object.values(NAME)];
+  const LABELS = ['predpokladané počasie', 'dlhodobá predpoveď – orientačná', 'dlhodobá predpoveď', 'až', 'Počasie', 'zrážky', 'sneh', 'nárazy vetra', 'východ slnka', 'západ slnka', 'mráz', 'pravdepodobnosť', 'možný dážď', 'horúčava', ...Object.values(NAME)];
   const min = (t) => { const m = /^(\d{1,2})[:.](\d{2})$/.exec(String(t || '').trim()); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
 
   // miesta dňa: mapy pri scénach, ciele odchodov v dispozíciách, miesto nakrúcania; bez nich pole MIESTO v hlavičke
@@ -46,6 +47,20 @@
     return [Math.floor(a / 60), Math.min(24, Math.ceil(z / 60))];
   }
   const geo = new Map(), cache = new Map();
+  // 31 výpočtov dlhodobej predpovede → jeden deň: teplota a vietor = priemer; prší / sneží, keď to hovorí aspoň polovica výpočtov
+  function ensemble(o) {
+    const H = o.hourly, of = (k) => Object.keys(H).filter((x) => x === k || x.startsWith(k + '_member')).map((x) => H[x] || []);
+    const T = of('temperature_2m'), R = of('precipitation'), S = of('snowfall'), C = of('weather_code'), G = of('wind_gusts_10m');
+    const vals = (A, i) => A.map((a) => a[i]).filter((v) => v != null && isFinite(v)), avg = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
+    const top = (a) => { const n = {}; let b = null; for (const v of a) { n[v] = (n[v] || 0) + 1; if (b == null || n[v] > n[b]) b = v; } return b; };
+    const h = { time: H.time, temperature_2m: [], precipitation: [], precipitation_probability: [], snowfall: [], weather_code: [], wind_gusts_10m: [] };
+    H.time.forEach((_, i) => {
+      const r = vals(R, i), c = vals(C, i), p = r.length ? r.filter((v) => v >= 0.1).length / r.length : 0, wet = p >= 0.5, cc = c.filter((v) => (v >= 51) === wet);
+      h.temperature_2m.push(avg(vals(T, i))); h.precipitation.push(wet ? avg(r) : 0); h.snowfall.push(wet ? avg(vals(S, i)) || 0 : 0); h.precipitation_probability.push(Math.round(p * 100));
+      h.weather_code.push(Number(top(cc.length ? cc : c) || 0)); h.wind_gusts_10m.push(avg(vals(G, i)));
+    });
+    return Object.assign({}, o, { hourly: h });
+  }
   async function forecast(q, date, win) {
     let lat = q.lat, lon = q.lon;
     if (lat == null) {
@@ -54,18 +69,21 @@
     }
     lat = Math.round(lat * 100) / 100; lon = Math.round(lon * 100) / 100;
     const load = async (model) => {
-      const ck = [lat, lon, date, model].join('|'); let c = cache.get(ck);
-      if (!c || Date.now() - c.at > 840000) {
-        const r = await root.Host.http({ url: `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&hourly=temperature_2m,precipitation,precipitation_probability,snowfall,weather_code,wind_gusts_10m&daily=sunrise,sunset&timezone=auto&start_date=${date}&end_date=${date}${model ? '&models=' + model : ''}`, headers: { Accept: 'application/json' } });
+      const ens = model === LONG, ck = [lat, lon, date, model].join('|'); let c = cache.get(ck);
+      if (!c || Date.now() - c.at > (ens ? 10800000 : 840000)) {
+        const r = await root.Host.http({ url: ens ? `https://ensemble-api.open-meteo.com/v1/ensemble?latitude=${lat}&longitude=${lon}&hourly=temperature_2m,precipitation,snowfall,weather_code,wind_gusts_10m&daily=sunrise,sunset&models=ncep_gefs05&timezone=auto&start_date=${date}&end_date=${date}` : `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&hourly=temperature_2m,precipitation,precipitation_probability,snowfall,weather_code,wind_gusts_10m&daily=sunrise,sunset&timezone=auto&start_date=${date}&end_date=${date}${model ? '&models=' + model : ''}`, headers: { Accept: 'application/json' } });
         let o = null; try { o = JSON.parse(r.text); } catch (_) {}
         if (r.status !== 200 || !o || !o.hourly || !Array.isArray(o.hourly.time)) throw new Error('Predpoveď počasia sa nepodarilo načítať' + (r.status ? ` (${r.status})` : '') + '.');
+        if (ens) o = ensemble(o);
         c = { at: Date.now(), o }; cache.set(ck, c);
       }
       return c;
     };
     const full = (c) => { const t = c.o.hourly.temperature_2m || []; for (let i = win[0]; i < Math.min(win[1], 24); i++) if (t[i] == null) return false; return true; };
-    let j = await load(opts.src), src = opts.src;
+    let long = date > addDays(today(), NEAR - 1), j = long ? null : await load(opts.src), src = long ? '' : opts.src;
     if (src && !full(j)) { j = await load(''); src = ''; }
+    if (!long && !(j.o.hourly.temperature_2m || []).some((v) => v != null)) long = true;      // posledný deň presnej predpovede ešte nemusí mať údaje
+    if (long) j = await load(LONG);
     const H = j.o.hourly, dl = j.o.daily || {}, hrs = [], all = [], num = (a, i) => (a && a[i] != null && isFinite(a[i]) ? Number(a[i]) : null);
     for (let i = 0; i < Math.min(24, H.time.length); i++) all.push({ h: i, t: num(H.temperature_2m, i), r: num(H.precipitation, i) || 0, p: num(H.precipitation_probability, i), s: num(H.snowfall, i) || 0, k: KIND(num(H.weather_code, i) || 0), g: num(H.wind_gusts_10m, i) || 0 });
     hrs.push(...all.slice(win[0], win[1]));
@@ -78,7 +96,7 @@
     const sum = (k) => Math.round(hrs.reduce((n, x) => n + x[k], 0) * 10) / 10, hm = (v) => (String(v || '').split('T')[1] || '').slice(0, 5).replace(/^0/, '');
     const rise = hm(dl.sunrise && dl.sunrise[0]), set = hm(dl.sunset && dl.sunset[0]), polar = rise === set;      // polárny deň / noc
     return { place: q.name || q.addr || '', kind, tmin: Math.round(Math.min(...ts)), tmax: Math.round(Math.max(...ts)), rain: sum('r'), snow: sum('s'), prob: Math.round(Math.max(0, ...hrs.map((x) => x.p || 0))), gust: Math.round(Math.max(...hrs.map((x) => x.g))),
-      hours: wetH.map((x) => x.h), rise: polar ? '' : rise, set: polar ? '' : set, all, win, src: SOURCES.find((s) => s[0] === src)[1] };
+      ...(long ? { long: true } : {}), hours: long ? [] : wetH.map((x) => x.h), rise: polar ? '' : rise, set: polar ? '' : set, all, win, src: long ? 'NOAA GEFS' : SOURCES.find((s) => s[0] === src)[1] };
   }
   // predpoveď pre všetky miesta dňa; {state: 'ok'|'far'|'past'|'none'|'noplace'}
   async function day(p, sd, pd, date) {
@@ -100,7 +118,7 @@
     const wet = w.rain >= 0.1 || (w.hours.length && w.snow < 0.1);
     return [T(NAME[w.kind] || 'jasno'),
       w.snow >= 0.1 ? `${T('sneh')} ${num1(w.snow)} cm${!wet && w.hours.length ? ' ' + ranges(w.hours) : ''}` : '', wet ? `${T('zrážky')} ${num1(w.rain)} mm${w.prob ? ` (${w.prob} %)` : ''}${w.hours.length ? ' ' + ranges(w.hours) : ''}` : w.prob >= 30 ? `${T('zrážky')} ${w.prob} %` : '',
-      w.gust >= 35 ? `${T('nárazy vetra')} ${w.gust} km/h` : '', w.rise ? `${T('východ slnka')} ${w.rise}` : '', w.set ? `${T('západ slnka')} ${w.set}` : ''].filter(Boolean).join(' · ');
+      w.gust >= 35 ? `${T('nárazy vetra')} ${w.gust} km/h` : '', w.rise ? `${T('východ slnka')} ${w.rise}` : '', w.set ? `${T('západ slnka')} ${w.set}` : '', w.long ? T(LONG_T) : ''].filter(Boolean).join(' · ');
   }
   // celý riadok textom (Excel, AI)
   const text = (w, T) => temp(w, T) + ' · ' + desc(w, T);
@@ -173,6 +191,6 @@
   const line = (w, T) => { const p = desc(w, T).split(' · '), bad = risks(w).length > 0; return `<div style="display:flex;align-items:center;gap:7px;line-height:1.3;color:#111;padding:1px 0"><span style="flex:none;line-height:0;color:${bad ? '#D9822B' : '#2F80ED'}">${icon(w.kind, 19)}</span><b style="flex:none;font-size:1.35em;white-space:nowrap">${esc(temp(w, T))}</b><span style="min-width:0">${w.place ? `<b>${esc(w.place)}</b> · ` : ''}<b${bad ? ' style="color:#B01C1C"' : ''}>${bad ? '! ' : ''}${esc(p[0])}</b>${p.length > 1 ? ' · ' + esc(p.slice(1).join(' · ')) : ''}</span></div>`; };
   // nadpis Bloku/Dňa v scenári: iba ikona + teplota; viac miest = rozsah všetkých, ikona najhoršieho
   const sum = (its) => { if (!its.length) return null; const w = its.find((i) => risks(i).length) || its[0]; return Object.assign({}, w, { tmin: Math.min(...its.map((i) => i.tmin)), tmax: Math.max(...its.map((i) => i.tmax)) }); };
-  const badge = (its, T, px) => { const w = sum(its); return w ? `<span style="display:inline-block;text-align:right;white-space:nowrap;line-height:1.1"><span style="display:inline-flex;align-items:center;gap:.35em">${icon(w.kind, px)}<b>${esc(temp(w, T))}</b></span><span style="display:block;font-size:.58em;font-weight:normal;opacity:.75;margin-top:1px">${esc(T ? T('predpokladané počasie') : 'predpokladané počasie')}</span></span>` : ''; };
+  const badge = (its, T, px) => { const w = sum(its); return w ? `<span style="display:inline-block;text-align:right;white-space:nowrap;line-height:1.1"><span style="display:inline-flex;align-items:center;gap:.35em">${icon(w.kind, px)}<b>${esc(temp(w, T))}</b></span><span style="display:block;font-size:.58em;font-weight:normal;opacity:.75;margin-top:1px">${esc((T || String)(w.long ? 'dlhodobá predpoveď' : 'predpokladané počasie'))}</span></span>` : ''; };
   root.RDWeather = { sum, badge, fresh: () => cache.clear(), line, SOURCES, opts, setOpts, srcName, deg, U, temp, desc, html, riskList, worse, hitsOf, sigOf, scan, LABELS, short, DAYS, state, addDays, day, check, text, risks, icon, placesOf, windowOf, NAME };
 })(typeof self !== 'undefined' ? self : this);

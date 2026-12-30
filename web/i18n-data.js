@@ -3,6 +3,8 @@
 (function (root) {
   'use strict';
   const DICT = {
+    "dlhodobá predpoveď – orientačná": "long-range forecast – indicative",
+    "dlhodobá predpoveď": "long-range forecast",
     "VÝPIS PRESTRIHOV": "CUTAWAY LIST",
     "VÝPIS CLIFFHANGEROV": "CLIFFHANGER LIST",
     "Grafika": "Graphics",

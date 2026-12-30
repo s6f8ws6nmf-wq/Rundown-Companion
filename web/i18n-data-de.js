@@ -2,6 +2,8 @@
 (function (root) {
   'use strict';
   const DICT = {
+    "dlhodobá predpoveď – orientačná": "Langfristprognose – nur Richtwert",
+    "dlhodobá predpoveď": "Langfristprognose",
     "VÝPIS PRESTRIHOV": "LISTE DER ZWISCHENSCHNITTE",
     "VÝPIS CLIFFHANGEROV": "CLIFFHANGER-LISTE",
     "Grafika": "Grafik",

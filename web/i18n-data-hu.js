@@ -2,6 +2,8 @@
 (function (root) {
   'use strict';
   const DICT = {
+    "dlhodobá predpoveď – orientačná": "hosszú távú előrejelzés – tájékoztató",
+    "dlhodobá predpoveď": "hosszú távú előrejelzés",
     "VÝPIS PRESTRIHOV": "VÁGÓKÉPLISTA",
     "VÝPIS CLIFFHANGEROV": "CLIFFHANGER-LISTA",
     "Grafika": "Grafika",

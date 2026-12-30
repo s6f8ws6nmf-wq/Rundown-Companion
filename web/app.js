@@ -425,15 +425,17 @@
   }
   // blok sa vloží na miesto r; odsek sa tam rozdelí a prázdne zvyšky sa zahodia
   function gfxPut(el, r, box) {
-    const tail = document.createRange(); tail.setStart(r.startContainer, r.startOffset); tail.setEnd(el, el.childNodes.length);
-    const rest = tail.extractContents(), bare = (n) => n && !n.textContent && !(n.nodeType === 1 && (n.nodeName === 'BR' || n.querySelector('br,img')));
-    while (bare(el.lastChild)) el.lastChild.remove();
+    const bare = (n) => n && !n.textContent && !(n.nodeType === 1 && (n.nodeName === 'BR' || n.querySelector('br,img')));
+    if (r.startContainer === el) { el.insertBefore(box, el.childNodes[r.startOffset] || null); return; }
+    let top = r.startContainer; while (top.parentNode !== el) top = top.parentNode;
+    const tail = document.createRange(); tail.setStart(r.startContainer, r.startOffset); tail.setEndAfter(top);      // delí sa iba tento odsek, zvyšok textu sa nehýbe
+    const rest = tail.extractContents();
     while (bare(rest.firstChild)) rest.firstChild.remove();
-    el.append(box, rest);
+    top.after(box); box.after(rest); if (bare(top)) top.remove();
   }
   // presúvanie myšou: chytí sa názov bloku (alebo tlačidlo pod textom) a pustí sa kdekoľvek v texte scény
   function insDrag(el, e, kind, node, onClick) {
-    const x0 = e.clientX, y0 = e.clientY; let on = false, at = null, bar = null, tag = null, last = null, scT = 0;
+    const x0 = e.clientX, y0 = e.clientY; let on = false, at = null, bar = null, tag = null, last = null, scT = 0, raf = 0, lay = null;
     let sc = el.parentElement; while (sc && !(sc.scrollHeight > sc.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(sc).overflowY))) sc = sc.parentElement;
     const spot = (x, y) => {
       const b = el.getBoundingClientRect(); if (x < b.left - 30 || x > b.right + 30 || y < b.top - 14 || y > b.bottom + 14) return null;
@@ -446,14 +448,19 @@
       return { r, x: q.left, y: q.top, w: 3, h: Math.min(q.height || 20, 24) };
     };
     const move = (ev) => {
-      if (!on) { if (Math.hypot(ev.clientX - x0, ev.clientY - y0) < 5) return; on = true; document.body.classList.add('insmove'); bar = h('div', { class: 'insbar ' + kind }); tag = h('div', { class: 'instag ' + kind }, RD.INS[kind]); document.body.append(bar, tag); if (sc) scT = setInterval(() => { const q = sc.getBoundingClientRect(), up = q.top + 100 - last.clientY, dn = last.clientY - q.bottom + 50, v = up > 0 ? -Math.min(14, 3 + up / 6) : dn > 0 ? Math.min(14, 3 + dn / 5) : 0; if (v) { sc.scrollTop += v; move(last); } }, 16); if (node) node.classList.add('insfrom'); }
-      last = ev; ev.preventDefault(); tag.style.left = ev.clientX + 12 + 'px'; tag.style.top = ev.clientY + 10 + 'px';
-      at = spot(ev.clientX, ev.clientY); bar.hidden = !at; if (at) Object.assign(bar.style, { left: at.x + 'px', top: at.y + 'px', width: at.w + 'px', height: at.h + 'px' });
+      if (!on) { if (Math.hypot(ev.clientX - x0, ev.clientY - y0) < 5) return; on = true; el.classList.add('insdrag'); lay = h('div', { class: 'inslayer' }); bar = h('div', { class: 'insbar ' + kind }); tag = h('div', { class: 'instag ' + kind }, RD.INS[kind]); lay.append(bar, tag); document.body.append(lay); if (sc) scT = setInterval(() => { const q = sc.getBoundingClientRect(), up = q.top + 100 - last.clientY, dn = last.clientY - q.bottom + 50, v = up > 0 ? -Math.min(14, 3 + up / 6) : dn > 0 ? Math.min(14, 3 + dn / 5) : 0; if (v) { sc.scrollTop += v; draw(); } }, 16); if (node) node.classList.add('insfrom'); }
+      last = ev; ev.preventDefault(); if (!raf) raf = requestAnimationFrame(draw);      // najviac raz za snímku
     };
-    const stop = () => { clearInterval(scT); document.removeEventListener('mousemove', move, true); document.removeEventListener('mouseup', up, true); document.removeEventListener('keydown', esc, true); document.body.classList.remove('insmove'); if (bar) bar.remove(); if (tag) tag.remove(); if (node) node.classList.remove('insfrom'); };
+    const draw = () => {
+      raf = 0; if (!on) return;
+      at = spot(last.clientX, last.clientY);      // najprv meranie, potom zápis
+      tag.style.transform = `translate3d(${last.clientX + 12}px,${last.clientY + 10}px,0)`;
+      bar.style.transform = at ? `translate3d(${at.x}px,${at.y}px,0)` : 'translate3d(-99px,-99px,0)'; if (at) { bar.style.width = at.w + 'px'; bar.style.height = at.h + 'px'; }
+    };
+    const stop = () => { clearInterval(scT); document.removeEventListener('mousemove', move, true); document.removeEventListener('mouseup', up, true); document.removeEventListener('keydown', esc, true); el.classList.remove('insdrag'); cancelAnimationFrame(raf); raf = 0; if (lay) lay.remove(); if (node) node.classList.remove('insfrom'); };
     const esc = (ev) => { if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); stop(); } };
     const up = () => {
-      const go = on; stop(); if (!go) { if (onClick) onClick(); return; }
+      const go = on; if (go) draw(); on = false; stop(); if (!go) { if (onClick) onClick(); return; }
       if (!at) return;
       const box = node ? node.cloneNode(true) : document.createElement('div'); if (!node) { box.className = kind; box.innerHTML = '<br>'; } box.classList.remove('insfrom');
       gfxPut(el, at.r, box); if (node) node.remove();
@@ -7283,6 +7290,7 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
         if (L.r.errors.length) for (const k of Object.keys(old)) if (k.startsWith(L.id + '|' + L.date + '|')) now[k] = old[k];
         if (L.r.errors.length && !L.r.items.length) al.push(...wxw.al.filter((a) => a.L.id === L.id && a.L.date === L.date));
         for (const w of L.r.items) {
+          if (w.long) continue;      // dlhodobá predpoveď sa mení príliš, nesleduje sa
           const key = [L.id, L.date, w.place].join('|'), o = old[key], s = wxSlim(w), bad = W.risks(w).length > 0, r = { w: s };
           if (o) { if (W.worse(s, o.w)) r.prev = o.w; else if (o.prev && W.worse(s, o.prev)) r.prev = o.prev; }
           // porovnáva sa s najlepším stavom, ktorý používateľ videl – pomalé zhoršovanie sa nestratí
