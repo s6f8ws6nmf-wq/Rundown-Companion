@@ -202,6 +202,7 @@
     if (type === 'split' && !b.crews.length) b.crews = [{ id: 'A', who: '' }, { id: 'B', who: '' }];
     if (type === 'tmz') b.tmz = { source: S((x.tmz || {}).source, 2000), dur: S((x.tmz || {}).dur, 20) };
     if (x.status) b.status = S(x.status, 20);
+    if (x.hid) b.hid = true;      // skrytá scéna: v editore sa neukazuje, v súbore a v exporte ostáva
     if (Array.isArray(x.log)) b.log = x.log.filter((e) => e && e.tc).map((e) => ({ tc: S(e.tc, 11), label: S(e.label, 40), note: S(e.note, 4000), by: S(e.by, 40), day: S(e.day, 40) }));
     if (x.prod) b.prod = S(x.prod);
     b.note = S(x.note);
@@ -216,6 +217,8 @@
     if (type === 'slate') { b.tc = S(x.tc, 20); if (x.src) b.src = S(x.src, 64); }
     return b;
   }
+  // kópia bez skrytých dní a scén (export „Bez skrytých“); keepDay = deň, ktorý sa exportuje výslovne
+  const visible = (p, keepDay) => Object.assign({}, p, { days: p.days.filter((d) => !d.hid || d.id === keepDay).map((d) => Object.assign({}, d, { blocks: d.blocks.filter((b) => !b.hid) })) });
   function normalize(x) {
     if (typeof x === 'string') x = JSON.parse(x);
     if (!x || typeof x !== 'object') throw new Error('Súbor nie je scenár Rundown Companion.');
@@ -287,6 +290,7 @@
     p.lists = { cameras: l.cameras ? strs(l.cameras) : DEFAULT_LISTS.cameras.slice(), sound: l.sound ? strs(l.sound) : DEFAULT_LISTS.sound.slice(), locations: strs(l.locations) };
     p.days = arr(x.days).map((d) => d && ({ id: S(d.id, 64) || rid('d'), label: S(d.label, 60), title: S(d.title, 300), date: S(d.date, 10), m: Number(d.m) || 0,
       done: !!d.done, lock: !!d.done && !!d.lock, unassigned: !!d.unassigned,      // hotovo (tick v bočnom paneli), uzamknuté (import ho nemení), Nezaradené (sivé scény na konci)
+      ...(d.hid ? { hid: true } : {}),
       blocks: arr(d.blocks).map(normBlock).filter(Boolean) })).filter(Boolean);
     if (!p.days.length) p.days.push(newDay('DEŇ 0'));
     // rekvizity are written in the scene's note now („REKVIZITY: …“) – move the old list there once
@@ -1229,6 +1233,6 @@
     return `${SK_DAYS[d.getDay()]} ${Number(m[3])}. ${Number(m[2])}. ${m[1]}`;
   }
 
-  return { epCode, newCrew, peopleNames, FORMAT, VERSION, BLOCK_TYPES, CREW_COLORS, DEFAULT_LISTS, rid, esc, newBlock, newDay, newProject, normalize, serialize, merge, mergeComments, commentsOf, commentLines, linkSync, crewMap, crewLabel,
+  return { epCode, newCrew, peopleNames, FORMAT, VERSION, BLOCK_TYPES, CREW_COLORS, DEFAULT_LISTS, rid, esc, newBlock, newDay, newProject, normalize, visible, serialize, merge, mergeComments, commentsOf, commentLines, linkSync, crewMap, crewLabel,
     techSummary, syncItems, cropOf, cropRect, AUTO_RATIO, themeColor, tint, checks, toText, fromText, patchDiff, patchApply, stateAt, cleanHtml, htmlToText, htmlToMd, mdToHtml, fileBase, footerText, fmtDate, headerRows, prodText, BLOCK_COLORS, setBlockColors, blockColor, BAND_KINDS, bandColor, bandLabel, twinOf, blockWhere, bandText, mapInfo, durOf, sceneLike, newDispo, normDispo, propsList, sceneLists, dayLists, lnoteKey, usesText, noteItems, AVATAR, photoOf };
 });

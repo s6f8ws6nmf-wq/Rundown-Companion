@@ -2,6 +2,21 @@
 (function (root) {
   'use strict';
   const DICT = {
+    "Skryť scénu (v exporte ostane)": "Ukryj scenę (zostaje w eksporcie)",
+    "Zobraziť scénu natrvalo": "Pokaż scenę na stałe",
+    "Skryť blok/deň (v exporte ostane)": "Ukryj blok/dzień (zostaje w eksporcie)",
+    "Zobraziť blok/deň natrvalo": "Pokaż blok/dzień na stałe",
+    "Skryť (v exporte ostane)": "Ukryj (zostaje w eksporcie)",
+    "Scéna je skrytá.": "Scena jest ukryta.",
+    "Blok/deň je skrytý.": "Blok/dzień jest ukryty.",
+    "Skryté dni a scény": "Ukryte dni i sceny",
+    "Skryté ostávajú v scenári aj v exporte, len vám neprekážajú.": "Ukryte zostają w scenariuszu i w eksporcie, tylko nie przeszkadzają.",
+    "Pozrieť": "Zobacz",
+    "Zobraziť všetko": "Pokaż wszystko",
+    "Exportovať aj skryté": "Eksportuj także ukryte",
+    "Bez skrytých": "Bez ukrytych",
+    "Skryté dni a scény – zobraziť": "Ukryte dni i sceny – pokaż",
+    "Exportovať PDF": "Eksportuj PDF",
     "Aktualizovať scenár podľa konceptu": "Zaktualizuj scenariusz według konceptu",
     "AI porovná hotový scenár s konceptom a navrhne zmeny po scénach – prepíšu sa iba tie, ktoré potvrdíte": "AI porówna gotowy scenariusz z konceptem i zaproponuje zmiany scena po scenie – nadpisane zostaną tylko zatwierdzone",
     "Koncept je zatiaľ prázdny.": "Koncept jest jeszcze pusty.",

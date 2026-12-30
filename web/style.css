@@ -1816,3 +1816,12 @@ textarea.cbox{display:block;width:100%;min-height:130px;resize:none;overflow:hid
 #notes .card{margin:0;border:0;box-shadow:none;border-radius:0;padding:10px 12px}
 #notes .pl-w{font-size:12.5px;padding:7px 9px}
 @media (max-width:760px){#notes{right:10px;bottom:calc(96px + var(--safe-b,0px));max-height:50vh}}
+
+/* skryté dni a scény */
+.blk.hid-peek{opacity:.55;outline:1.5px dashed var(--line3);outline-offset:2px}
+.so{position:relative}
+.so .so-hid{display:none;position:absolute;right:2px;top:50%;transform:translateY(-50%);border:0;border-radius:6px;padding:2px 4px;background:var(--surface);color:var(--ink2)}
+.so:hover .so-hid{display:inline-flex}
+.sadd.shid{margin-top:4px;color:var(--ink2)}
+.hid-warn{margin:0 0 12px;padding:10px 12px;border:1px solid var(--line3);border-radius:10px}
+.hid-warn .seg{margin-top:8px}

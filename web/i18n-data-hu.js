@@ -2,6 +2,21 @@
 (function (root) {
   'use strict';
   const DICT = {
+    "Skryť scénu (v exporte ostane)": "Jelenet elrejtése (az exportban megmarad)",
+    "Zobraziť scénu natrvalo": "Jelenet végleges megjelenítése",
+    "Skryť blok/deň (v exporte ostane)": "Blokk/nap elrejtése (az exportban megmarad)",
+    "Zobraziť blok/deň natrvalo": "Blokk/nap végleges megjelenítése",
+    "Skryť (v exporte ostane)": "Elrejtés (az exportban megmarad)",
+    "Scéna je skrytá.": "A jelenet el van rejtve.",
+    "Blok/deň je skrytý.": "A blokk/nap el van rejtve.",
+    "Skryté dni a scény": "Rejtett napok és jelenetek",
+    "Skryté ostávajú v scenári aj v exporte, len vám neprekážajú.": "A rejtett elemek a forgatókönyvben és az exportban megmaradnak, csak nem zavarnak.",
+    "Pozrieť": "Megtekintés",
+    "Zobraziť všetko": "Összes megjelenítése",
+    "Exportovať aj skryté": "Rejtettek exportálása is",
+    "Bez skrytých": "Rejtettek nélkül",
+    "Skryté dni a scény – zobraziť": "Rejtett napok és jelenetek – megjelenítés",
+    "Exportovať PDF": "PDF exportálása",
     "Aktualizovať scenár podľa konceptu": "A forgatókönyv frissítése a koncepció alapján",
     "AI porovná hotový scenár s konceptom a navrhne zmeny po scénach – prepíšu sa iba tie, ktoré potvrdíte": "A MI összeveti a kész forgatókönyvet a koncepcióval, és jelenetenként javasol módosításokat – csak a jóváhagyottak íródnak át",
     "Koncept je zatiaľ prázdny.": "A koncepció még üres.",

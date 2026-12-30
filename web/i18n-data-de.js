@@ -2,6 +2,21 @@
 (function (root) {
   'use strict';
   const DICT = {
+    "Skryť scénu (v exporte ostane)": "Szene ausblenden (bleibt im Export)",
+    "Zobraziť scénu natrvalo": "Szene dauerhaft anzeigen",
+    "Skryť blok/deň (v exporte ostane)": "Block/Tag ausblenden (bleibt im Export)",
+    "Zobraziť blok/deň natrvalo": "Block/Tag dauerhaft anzeigen",
+    "Skryť (v exporte ostane)": "Ausblenden (bleibt im Export)",
+    "Scéna je skrytá.": "Szene ausgeblendet.",
+    "Blok/deň je skrytý.": "Block/Tag ausgeblendet.",
+    "Skryté dni a scény": "Ausgeblendete Tage und Szenen",
+    "Skryté ostávajú v scenári aj v exporte, len vám neprekážajú.": "Ausgeblendetes bleibt im Drehbuch und im Export, es stört nur nicht.",
+    "Pozrieť": "Ansehen",
+    "Zobraziť všetko": "Alle anzeigen",
+    "Exportovať aj skryté": "Auch Ausgeblendetes exportieren",
+    "Bez skrytých": "Ohne Ausgeblendetes",
+    "Skryté dni a scény – zobraziť": "Ausgeblendete Tage und Szenen – anzeigen",
+    "Exportovať PDF": "PDF exportieren",
     "Aktualizovať scenár podľa konceptu": "Drehbuch nach Konzept aktualisieren",
     "AI porovná hotový scenár s konceptom a navrhne zmeny po scénach – prepíšu sa iba tie, ktoré potvrdíte": "Die KI vergleicht das fertige Drehbuch mit dem Konzept und schlägt Änderungen je Szene vor – nur die bestätigten werden übernommen",
     "Koncept je zatiaľ prázdny.": "Das Konzept ist noch leer.",

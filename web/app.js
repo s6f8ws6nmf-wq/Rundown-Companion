@@ -819,13 +819,16 @@
     if (mod !== 'scen') { s.scrollTop = top; icons(s); return; }
     const days = h('div', { class: 'sdays' });
     for (const d of doc.days) {
+      if (d.hid) continue;
       const map = RD.crewMap(d);
       const outs = h('div', { class: 'souts' });
       for (const b of d.blocks) {
+        if (b.hid) continue;
         const info = map.get(b.id);
         const dot = h('span', { class: 'dot', style: info && info.inside && b.crew && RD.CREW_COLORS[b.crew] ? `background:${RD.CREW_COLORS[b.crew]}` : '' });
         const label = b.type === 'split' || b.type === 'merge' ? (b.title || RD.BLOCK_TYPES[b.type].short) : b.type === 'band' ? RD.bandText(doc, b) : b.type === 'slate' ? 'KLAPKA' + (b.tc ? ' ' + b.tc : '') : (b.time ? b.time + ' ' : '') + (b.title || '(bez názvu)');
         const so = h('div', { class: 'so ' + b.type + (b.type === 'band' ? ' c-' + (b.color || 'red') : ''), title: label, onclick: () => go(d.id, b.id) }, b.type === 'split' || b.type === 'merge' || b.type === 'band' ? null : dot, label);
+        so.append(h('button', { class: 'so-hid', title: 'Skryť (v exporte ostane)', onpointerdown: (e) => e.stopPropagation(), onclick: (e) => { e.stopPropagation(); setHid(d, b, true); } }, ico('eyeoff')));
         so.dataset.grp = d.id; so.dataset.b = b.id;
         outs.append(sideReorder(so, b.id, (tg, tk, before) => {
           const td = doc.days.find((x) => x.id === tg); if (!td) return;
@@ -839,6 +842,7 @@
       days.append(h('div', { class: 'sday' + (d.unassigned ? ' unas' : '') + (d.done ? ' done' : '') }, h('div', { class: 'sdayh' }, dchk, h('button', { class: 'sv' + (view === d.id ? ' on' : ''), onclick: () => go(d.id) }, h('span', { class: 'sday-l' }, d.label || 'DEŇ', wxMark(d.id)), h('small', {}, d.title ? d.title : '')), d.unassigned || !d.done ? null : h('button', { class: 'ib sday-lock' + (d.lock ? ' on' : ''), title: d.lock ? 'Uzamknuté – import deň nezmení (kliknutím odomknete)' : 'Odomknuté – kliknutím uzamknete', onclick: (e) => { e.stopPropagation(); setLock(d, !d.lock); } }, ico(d.lock ? 'lock' : 'lock')), h('button', { class: 'ib smore', title: 'Deň – posunúť, vymazať…', onclick: (e) => dayMenu(e, d) }, ico('more'))), outs));
     }
     s.append(days, h('button', { class: 'sadd', onclick: addDay }, ico('plus', 'Pridať blok/deň')));
+    { const n = hidList().length; if (n) s.append(h('button', { class: 'sadd shid', title: 'Skryté dni a scény – zobraziť', onclick: openHid }, ico('eyeoff', `Skryté (${n})`))); }
     const foot = h('div', { class: 'sgbox' }); s.append(foot);
     arcLast(foot, 'Archív scenárov', () => toggleArc(true), document.body.classList.contains('arc-on'), 'Archív relácií – staré scenáre podľa sérií a rokov');
     s.scrollTop = top; icons(s); sideMark();
@@ -996,6 +1000,7 @@
     if (view === 'all' && blockId && doc.days.some((d) => d.id === v)) v = 'all';     // the whole scenario stays, it just scrolls to the block
     if (!nav.list.length && !nav.busy) { nav.list.push({ v: view, b: null, mod, doc: doc && doc.id }); nav.i = 0; }
     view = v; document.body.classList.remove('side-open'); navPush(v, blockId);
+    if (blockId) for (const d of doc.days) for (const b of d.blocks) if (b.id === blockId) { if (b.hid) peek.add(b.id); if (d.hid) peek.add(d.id); }
     if (document.body.classList.contains('arc-on')) toggleArc(false);      // the full-screen archive does not stay over the page the user went to
     if (v !== 'projects' && modOf(v) !== mod) { mod = modOf(v); keepMod(); }
     if (v === 'dispo') wxFresh = true;
@@ -4059,11 +4064,47 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
     else if (view === 'planrep') m.append(viewPlanRep());
     else if (view === 'planlist') m.append(viewPlanList());
     else if (view === 'noscen') m.append(viewNoScen());
-    else if (view === 'all') { if (!doc.days.length) { view = 'head'; m.append(viewHead()); } else for (const d of doc.days) m.append(viewDay(d)); }
+    else if (view === 'all') { if (!doc.days.length) { view = 'head'; m.append(viewHead()); } else { const L = doc.days.filter((d) => !d.hid || peek.has(d.id)); for (const d of L) m.append(viewDay(d)); if (!L.length) m.append(h('div', { class: 'page' }, h('div', { class: 'empty' }, 'Všetky bloky/dni sú skryté – zobrazíte ich vľavo tlačidlom „Skryté“.'))); } }
     else { const d = curDay(); if (!d) { view = 'head'; m.append(viewHead()); } else m.append(viewDay(d)); }
     icons(m);
     cmBadge();
     drawTwins(); setTimeout(drawTwins, 250);
+    // po prepnutí na scenár sa ukáže scéna označená v ľavom paneli – netreba rolovať
+    if (view !== shownView) { shownView = view; if (view === 'all' || doc.days.some((d) => d.id === view)) { setTimeout(showActive, 40); setTimeout(showActive, 320); } }
+  }
+  let shownView = '';
+  function showActive() {
+    if (!active) return;
+    const q = `#main .blk[data-id="${CSS.escape(active)}"]`, el = (activeDay && document.querySelector(`${q}[data-day="${CSS.escape(activeDay)}"]`)) || document.querySelector(q);
+    if (el) el.scrollIntoView({ block: 'center' });
+  }
+  // ---------- skryté dni a scény: neukazujú sa, ale ostávajú v scenári aj v exporte ----------
+  const peek = new Set();      // skryté, ktoré si používateľ otvoril (hľadanie, komentáre…) – ukážu sa vyblednuté
+  const hidList = (day) => doc.days.filter((d) => !day || d.id === day).flatMap((d) => (d.hid ? [{ d }] : []).concat(d.blocks.filter((b) => b.hid).map((b) => ({ d, b }))));
+  const hidName = ({ d, b }) => (b ? `${d.label || 'DEŇ'} · ${b.type === 'band' ? RD.bandText(doc, b) : (b.time ? b.time + ' ' : '') + (b.title || RD.BLOCK_TYPES[b.type].short)}` : `${d.label || 'DEŇ'}${d.title ? ' – ' + d.title : ''} (celý)`);
+  function setHid(d, b, on) {
+    const o = b || d; snapshot(); if (on) o.hid = true; else delete o.hid;
+    peek.delete(o.id); if (on && !b && view === d.id) view = 'all'; if (on && active === o.id) { active = ''; activeDay = ''; }
+    commit(o); renderMain(); renderSide();
+    if (on) toast(b ? 'Scéna je skrytá.' : 'Blok/deň je skrytý.', { label: 'Vrátiť', fn: undo });
+  }
+  function openHid() {
+    const L = hidList();
+    if (!L.length) { closeDialog(); return; }
+    dialog('Skryté dni a scény', h('div', {}, h('p', { class: 'note-s' }, 'Skryté ostávajú v scenári aj v exporte, len vám neprekážajú.'),
+      ...L.map((x) => h('div', { class: 'ver-row' }, h('b', {}, hidName(x)), h('div', { class: 'btns' },
+        h('button', { onclick: () => { closeDialog(); peek.add((x.b || x.d).id); go(x.b ? 'all' : x.d.id, x.b && x.b.id); } }, 'Pozrieť'),
+        h('button', { onclick: () => { setHid(x.d, x.b, false); openHid(); } }, ico('eye', 'Zobraziť'))))),
+      h('div', { class: 'btns', style: 'margin-top:12px' }, h('button', { class: 'pri', onclick: () => { snapshot(); for (const x of L) { const o = x.b || x.d; delete o.hid; o.m = Date.now(); } closeDialog(); commit(null); renderMain(); renderSide(); } }, 'Zobraziť všetko'))));
+    icons($('dlgBody'));
+  }
+  // pri exporte: čo so skrytými (predvolene sa exportujú)
+  function hidChoice(n) {
+    const st = { skip: false }, seg = h('div', { class: 'seg' });
+    const draw = () => { seg.innerHTML = ''; for (const [v, t] of [[false, 'Exportovať aj skryté'], [true, 'Bez skrytých']]) seg.append(h('button', { type: 'button', class: st.skip === v ? 'on' : '', onclick: () => { st.skip = v; draw(); } }, t)); };
+    draw();
+    st.el = h('div', { class: 'hid-warn' }, h('b', {}, `Pozor: máte skryté dni/scény (${n}). Čo s nimi?`), seg);
+    return st;
   }
   // zátvorka vľavo spája hlavné okno PREDTÁČANIA / DOTÁČANIA s jeho malým oknom (ak sú obe na obrazovke)
   function drawTwins() {
@@ -4190,6 +4231,7 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
     const box = h('div', { class: 'blocks' });
     const map = RD.crewMap(d);
     d.blocks.forEach((b, i) => {
+      if (b.hid && !peek.has(b.id)) return;
       box.append(insLine(d, i));
       box.append(blockEl(d, b, map.get(b.id)));
       if (b.type !== 'merge') { const cm = commentsBox(b.id); if (cm) box.append(cm); }
@@ -4345,7 +4387,8 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
       { label: 'Posunúť blok/deň vyššie', fn: () => { if (i > 0) { doc.days.splice(i - 1, 0, doc.days.splice(i, 1)[0]); commit(d); render(); } } },
       { label: 'Posunúť blok/deň nižšie', fn: () => { if (i < doc.days.length - 1) { doc.days.splice(i + 1, 0, doc.days.splice(i, 1)[0]); commit(d); render(); } } },
       { label: 'Kopírovať blok/deň pre Clauda', fn: () => openClaude(d.id) },
-      { label: 'Exportovať iba tento blok/deň (PDF)', fn: () => exportPdf({ day: d.id }) },
+      { label: d.hid ? 'Zobraziť blok/deň natrvalo' : 'Skryť blok/deň (v exporte ostane)', fn: () => setHid(d, null, !d.hid) },
+      { label: 'Exportovať iba tento blok/deň (PDF)', fn: () => { const n = d.blocks.filter((b) => b.hid).length; if (!n) return exportPdf({ day: d.id }); const c = hidChoice(n); dialog('Export – jeden blok/deň', h('div', {}, c.el, h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: () => { closeDialog(); exportPdf({ day: d.id, noHid: c.skip }); } }, 'Exportovať PDF')))); } },
       '-',
       { label: 'Vymazať blok/deň', cls: 'dng', fn: () => removeDay(d, () => go('head')) },
     ]);
@@ -4473,6 +4516,7 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
     if (inside && b.crew && (b.type === 'scene' || b.type === 'tmz')) cls.push('crew-' + b.crew);
     if (b.type === 'band') cls.push('c-' + (b.color || 'red'));
     if (b.status === 'cut') cls.push('cut');
+    if (b.hid) cls.push('hid-peek');
     if (active === b.id && (!activeDay || activeDay === d.id)) cls.push('act');
     const el = h('div', { class: cls.join(' '), 'data-id': b.id, 'data-day': d.id, onmousedown: () => setActive(b.id, el) });
     el.append(tools(d, b));
@@ -4734,6 +4778,7 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
       h('button', { class: 'grip', title: 'Potiahnite a presuňte (alebo šípky)', onpointerdown: (e) => startDrag(e, d, b) }, ico('grip')),
       h('button', { title: 'Vyššie', onclick: () => move(-1) }, ico('up')),
       h('button', { title: 'Nižšie', onclick: () => move(1) }, ico('down')),
+      h('button', { title: b.hid ? 'Zobraziť scénu natrvalo' : 'Skryť scénu (v exporte ostane)', onclick: () => setHid(d, b, !b.hid) }, ico(b.hid ? 'eye' : 'eyeoff')),
       h('button', { title: 'Verzie a zmeny', onclick: () => openVersions({ id: doc.id, title: doc.title, mtime: doc.m, current: true }) }, ico('clock')),
       h('button', { title: 'Ďalšie', onclick: (e) => menu(e, [
         { label: 'Duplikovať', fn: () => dupBlock(d, b) },
@@ -9853,7 +9898,9 @@ Vráť CELÝ návrh znova v rovnakom formáte – aj scény z predošlého návr
         const scopeSel = what === 'scenar' && nDone ? h('select', {}, h('option', { value: 'all' }, `Všetky dni (${nDone + nOpen})`), h('option', { value: 'done' }, `Iba hotové dni (${nDone})`), nOpen ? h('option', { value: 'open' }, `Iba nehotové dni (${nOpen})`) : null) : null;
         if (scopeSel) body.append(h('div', { class: 'two', style: 'margin-bottom:10px' }, h('label', {}, 'Čo exportovať'), scopeSel));
         if (nUn) body.append(h('p', { class: 'note-s err', style: 'margin:0 0 10px' }, `Pozor: scenár obsahuje ${nUn} nezaradených scén (sivé, na konci scenára) – exportujú sa spolu s ostatnými dňami.`));
-        const o = () => opt(daySel ? { day: daySel.value } : (scopeSel && scopeSel.value !== 'all' ? { days: doc.days.filter((d) => !d.unassigned && (scopeSel.value === 'done' ? d.done : !d.done)).map((d) => d.id) } : {}));
+        const hidN = hidList().length, hc = hidN ? hidChoice(hidN) : null;
+        if (hc) body.append(hc.el);
+        const o = () => opt(Object.assign({ noHid: !!(hc && hc.skip) }, daySel ? { day: daySel.value } : (scopeSel && scopeSel.value !== 'all' ? { days: doc.days.filter((d) => !d.unassigned && (scopeSel.value === 'done' ? d.done : !d.done)).map((d) => d.id) } : {})));
         body.append(h('div', { class: 'exp' },
           expBig('scen', done(() => { const q = o(); return expAll('scen', { pdf: () => exportPdf(q), docx: () => exportDocx(q), rundown: () => exportCopy('rundown'), txt: () => exportCopy('txt', q) }); })),
           big('PDF', 'Na čítanie a zdieľanie – odkazy ostanú klikateľné', done(() => exportPdf(o()))),
@@ -10006,14 +10053,15 @@ Vráť CELÝ návrh znova v rovnakom formáte – aj scény z predošlého návr
     const doc0 = doc, lang = expLang; expLang = '';
     toast('Pripravujem PDF…');
     const base = RD.fileBase(doc0) + (lang ? langSuf(lang) : '');
-    try { const doc = lang ? await translatedDoc(doc0, lang) : doc0; await xPdf((opts && opts.mod) || 'scen', { doc, make: (x) => window.RDPrint.html(x, opts || {}), name: base + '.pdf', watermark: doc.watermark || '', footer: RD.footerText(doc, base) }); }
+    try { const src = opts && opts.noHid ? RD.visible(doc0, opts.day) : doc0, doc = lang ? await translatedDoc(src, lang) : src; await xPdf((opts && opts.mod) || 'scen', { doc, make: (x) => window.RDPrint.html(x, opts || {}), name: base + '.pdf', watermark: doc.watermark || '', footer: RD.footerText(doc, base) }); }
     catch (e) { toast('PDF zlyhalo: ' + e.message); }
   }
   // kópia scenára (.rundown / .txt) bez Konceptu (sú to iba poznámky autora); voliteľne preložená
   async function exportCopy(fmt, o) {
     const lang = expLang; expLang = '';
     try {
-      let src; if (lang) src = await translatedDoc(doc, lang); else { src = JSON.parse(JSON.stringify(doc)); delete src.concept; }
+      const all = fmt === 'txt' && o && o.noHid ? RD.visible(doc, o.day) : doc;
+      let src; if (lang) src = await translatedDoc(all, lang); else { src = JSON.parse(JSON.stringify(all)); delete src.concept; }
       const name = RD.fileBase(doc) + (lang ? langSuf(lang) : '');
       await xFile('scen', fmt, fmt === 'txt' ? { name: name + '.txt', text: RD.toText(src, Object.assign({ stamp: !lang }, o)), mime: 'text/plain' } : { name: name + '.rundown', text: RD.serialize(src), mime: 'application/json' });
     } catch (e) { toast('Export zlyhal: ' + e.message); }
@@ -10022,7 +10070,7 @@ Vráť CELÝ návrh znova v rovnakom formáte – aj scény z predošlého návr
     const doc0 = doc, lang = expLang; expLang = '';
     const ui = expBox('Export Word'); ui.nostop(); await tickUi();
     const base = RD.fileBase(doc0) + (lang ? langSuf(lang) : '');
-    try { const doc = lang ? await translatedDoc(doc0, lang) : doc0; const u8 = await window.RDDocx.build(doc, Object.assign({ footer: RD.footerText(doc, base) }, opts || {})); await xFile('scen', 'docx', { name: base + '.docx', base64: Host.b64(u8), mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }); }
+    try { const src = opts && opts.noHid ? RD.visible(doc0, opts.day) : doc0, doc = lang ? await translatedDoc(src, lang) : src; const u8 = await window.RDDocx.build(doc, Object.assign({ footer: RD.footerText(doc, base) }, opts || {})); await xFile('scen', 'docx', { name: base + '.docx', base64: Host.b64(u8), mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }); }
     catch (e) { console.error(e); toast('Word zlyhal: ' + e.message); }
     finally { ui.end(); }
   }

@@ -3,6 +3,21 @@
 (function (root) {
   'use strict';
   const DICT = {
+    "Skryť scénu (v exporte ostane)": "Hide scene (stays in export)",
+    "Zobraziť scénu natrvalo": "Show scene permanently",
+    "Skryť blok/deň (v exporte ostane)": "Hide block/day (stays in export)",
+    "Zobraziť blok/deň natrvalo": "Show block/day permanently",
+    "Skryť (v exporte ostane)": "Hide (stays in export)",
+    "Scéna je skrytá.": "Scene hidden.",
+    "Blok/deň je skrytý.": "Block/day hidden.",
+    "Skryté dni a scény": "Hidden days and scenes",
+    "Skryté ostávajú v scenári aj v exporte, len vám neprekážajú.": "Hidden items stay in the rundown and in exports, they just stay out of your way.",
+    "Pozrieť": "View",
+    "Zobraziť všetko": "Show all",
+    "Exportovať aj skryté": "Export hidden too",
+    "Bez skrytých": "Without hidden",
+    "Skryté dni a scény – zobraziť": "Hidden days and scenes – show",
+    "Exportovať PDF": "Export PDF",
     "Aktualizovať scenár podľa konceptu": "Update the rundown from the concept",
     "AI porovná hotový scenár s konceptom a navrhne zmeny po scénach – prepíšu sa iba tie, ktoré potvrdíte": "AI compares the existing rundown with the concept and suggests changes scene by scene – only the ones you confirm are rewritten",
     "Koncept je zatiaľ prázdny.": "The concept is still empty.",
