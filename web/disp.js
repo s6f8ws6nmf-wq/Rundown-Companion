@@ -436,7 +436,7 @@
       if (act.length && on.people !== false) h += `<table>${bar('Účinkujúci', 6)}${th('č.', 'Meno', 'Rola', 'Nástup na plac', 'Scény', 'Poznámka')}${act.map(({ q, s }) => { const it = L && L.people.find((x) => x.name === q.name); return `<tr><td class="c">${num.get(q.id)}</td><td><b>${esc(q.name)}</b></td><td>${esc(q.role || '')}</td><td class="tm">${esc((s.find((r) => r.time) || {}).time || '')}</td><td>${s.map((r) => no.get(r.block.id)).filter(Boolean).join(', ')}</td><td>${nl((it && it.note) || '')}</td></tr>`; }).join('')}</table>`;
       if (L) {
         const X = [];
-        if (on.tech) { if (L.cams.length || L.camCount) X.push(['KAMERY', [L.camCount ? L.camCount + '× CAM' : '', ...L.cams.map((c) => c.name)].filter(Boolean).join(', ')]); if (L.sound.length) X.push(['ZVUK', L.sound.map((c) => c.name).join(', ')]); if (L.techNote) X.push(['Poznámka', L.techNote]); }
+        if (on.tech) { if (L.cams.length || L.camCount) X.push(['KAMERY', [L.camCount && !L.cams.length ? L.camCount + '× CAM' : '', ...L.cams.map((c) => c.name)].filter(Boolean).join(', ')]); if (L.sound.length) X.push(['ZVUK', L.sound.map((c) => c.name).join(', ')]); if (L.techNote) X.push(['Poznámka', L.techNote]); }
         const it = (a) => a.map((x) => { const n = x.uses.map((u) => no.get(u.id)).filter(Boolean); return x.name + (n.length ? ` (${TL('sc.')} ${n.join(', ')})` : ''); }).join('; ');
         if (on.props && L.props.length) X.push(['REKVIZITY', it(L.props)]); if (on.pp && L.pp.length) X.push(['PP', it(L.pp)]);
         if (X.length) h += `<table>${bar('Požiadavky zložiek', 2)}${X.map(([k, v]) => `<tr><td style="width:20%"><b>${esc(TL(k))}</b></td><td>${nl(v)}</td></tr>`).join('')}</table>`;
@@ -554,7 +554,7 @@
       for (const x of RD.dayLists(p)) {
         put(() => ''); full(TL('VÝPISY') + ' – ' + x.label + (x.title ? ' – ' + x.title : '') + (x.date ? ' · ' + fd(x.date) : ''), 11, 18);
         if (x.note) two(TL('Poznámka'), x.note);
-        if (on.tech) { if (x.cams.length || x.camCount) two(TL('KAMERY'), [x.camCount ? x.camCount + '× CAM' : '', ...x.cams.map((c) => c.name)].filter(Boolean).join(', ')); if (x.sound.length) two(TL('ZVUK'), x.sound.map((c) => c.name).join(', ')); if (x.techNote) two(TL('Poznámka'), x.techNote); }
+        if (on.tech) { if (x.cams.length || x.camCount) two(TL('KAMERY'), [x.camCount && !x.cams.length ? x.camCount + '× CAM' : '', ...x.cams.map((c) => c.name)].filter(Boolean).join(', ')); if (x.sound.length) two(TL('ZVUK'), x.sound.map((c) => c.name).join(', ')); if (x.techNote) two(TL('Poznámka'), x.techNote); }
         for (const [k, t] of [['people', 'POSTAVY'], ['pp', 'PP'], ['props', 'REKVIZITY']]) if (on[k] && x[k].length) { put(() => cell('A', TL(t), 5) + cell('B', '', 5) + cell('C', '', 5) + cell('D', '', 5)); merges.push(`A${r}:D${r}`); for (const it of x[k]) two(it.name, uses(it)); }
       }
     }

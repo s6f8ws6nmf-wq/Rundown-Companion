@@ -546,7 +546,7 @@ async function makePdfOnce(html, watermark, footer, slides, plan, job) {
     };
     await layout(); await crop(); await photos(true); say('Vkladám fotky do PDF…', 0.6);
     let pdf = await one();
-    say('Dopĺňam čísla strán a dni…', 0.93); pdf = await dayFooters(pdf); say('Hotovo', 1); return pdf;
+    say('Dopĺňam čísla strán a dni…', 0.93); pdf = await dayFooters(pdf, P && P.cont); say('Hotovo', 1); return pdf;
   };
   try { return await Promise.race([work(), dead]); }
   finally { if (!pw.isDestroyed()) pw.destroy(); fs.unlink(tmp, () => {}); }
@@ -561,14 +561,14 @@ async function sectionPages(pdf) {
 }
 // „DEŇ n názov“ next to the page number: the day headers carry tiny links https://rd.day/?l=<label> (print.js) → which page starts which day;
 // the labels are printed once by Chromium (one page per label, transparent) and drawn onto the pages with pdf-lib; the marker links are removed.
-async function dayFooters(pdf) {
+async function dayFooters(pdf, cont) {
   let PDFLib; try { PDFLib = require('pdf-lib'); } catch (_) { return pdf; }
   try {
     const { PDFDocument, PDFName, PDFString, PDFHexString } = PDFLib;
     const d = await PDFDocument.load(pdf);
-    const pages = d.getPages(), at = [];
+    const pages = d.getPages(), at = [], scn = new Map();      // scn: scéna → strana, kde začína a kde končí
     let cur = '';
-    for (const pg of pages) {
+    for (const [pn, pg] of pages.entries()) {
       const annots = pg.node.Annots(); let first = '';
       if (annots) {
         for (let i = annots.size() - 1; i >= 0; i--) {
@@ -576,23 +576,28 @@ async function dayFooters(pdf) {
           const u = act && act.get(PDFName.of('URI')); const uri = u instanceof PDFString || u instanceof PDFHexString ? u.decodeText() : '';
           if (/^https:\/\/rd\.day\/\?l=/.test(uri)) { if (!first) first = decodeURIComponent(uri.split('?l=')[1] || '');   // the last day header on the page (annotations are in page order)
             annots.remove(i); }
+          const m = /^https:\/\/rd\.scn\/\?([se])=([^&]*)&t=(.*)$/.exec(uri);
+          if (m) { const o = scn.get(m[2]) || {}; o[m[1]] = pn; o.t = decodeURIComponent(m[3]); scn.set(m[2], o); annots.remove(i); }
         }
       }
       // a page that starts a day keeps the day it starts with if the header is near the top; otherwise the day from before
       if (first) { cur = first; }
       at.push(cur);
     }
-    const labels = [...new Set(at.filter(Boolean))]; if (!labels.length) return pdf;
+    // scéna dlhšia ako strana: dole „▼ pokračuje na ďalšej strane“, hore na ďalšej „▲ pokračovanie“
+    const down = {}, up = {}; if (cont) for (const o of scn.values()) for (let i = o.s; i < o.e; i++) { down[i] = o.t; up[i + 1] = o.t; }
+    const key = (i) => (at[i] || down[i] != null || up[i] != null ? JSON.stringify([at[i], down[i], up[i]]) : ''), keys = pages.map((_, i) => key(i));
+    const labels = [...new Set(keys.filter(Boolean))]; if (!labels.length) return scn.size ? Buffer.from(await d.save()) : pdf;
     const { width, height } = pages[0].getSize();
     const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;');
-    const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><style>@page{size:A4;margin:0}html,body{margin:0;background:transparent}.p{position:relative;width:210mm;height:296.5mm;page-break-after:always;overflow:hidden}.l{position:absolute;right:31mm;bottom:4.6mm;font:bold 8px Arial,Helvetica;color:#888;white-space:nowrap}</style></head><body>${labels.map((l) => `<div class="p"><div class="l">${esc(l)}</div></div>`).join('')}</body></html>`;
+    const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><style>@page{size:A4;margin:0}html,body{margin:0;background:transparent}.p{position:relative;width:210mm;height:296.5mm;page-break-after:always;overflow:hidden}.l{position:absolute;right:31mm;bottom:4.6mm;font:bold 8px Arial,Helvetica;color:#888;white-space:nowrap}.c{position:absolute;left:0;right:0;text-align:center;font:bold 8.5px Arial,Helvetica;color:#B01C1C;white-space:nowrap}.c i{display:inline-block;border:4px solid transparent;margin:0 7px}.dn{bottom:7.4mm}.dn i{border-top:6px solid #B01C1C;border-bottom:0}.up{top:7.3mm}.up i{border-bottom:6px solid #B01C1C;border-top:0}</style></head><body>${labels.map((l) => JSON.parse(l)).map(([l, dn, u]) => `<div class="p"><div class="l">${esc(l)}</div>${dn != null ? `<div class="c dn"><i></i>${esc((dn ? dn.toUpperCase() + ' – ' : '') + cont[0])}<i></i></div>` : ''}${u != null ? `<div class="c up"><i></i>${esc(cont[1] + (u ? ' – ' + u.toUpperCase() : ''))}<i></i></div>` : ''}</div>`).join('')}</body></html>`;
     const tmp = path.join(os.tmpdir(), 'rdc-days-' + Date.now() + '.html'); fs.writeFileSync(tmp, html);
     const w = new BrowserWindow({ show: false });
     let lab;
     try { await w.loadFile(tmp); lab = await w.webContents.printToPDF({ pageSize: 'A4', printBackground: false, margins: { top: 0, bottom: 0, left: 0, right: 0 } }); } finally { w.destroy(); fs.unlink(tmp, () => {}); }
     const L = await PDFDocument.load(lab);
     const emb = await d.embedPdf(L, labels.map((_, i) => i));
-    pages.forEach((pg, i) => { const k = labels.indexOf(at[i]); if (k >= 0) pg.drawPage(emb[k], { x: 0, y: 0, width, height }); });
+    pages.forEach((pg, i) => { const k = labels.indexOf(keys[i]); if (k >= 0) pg.drawPage(emb[k], { x: 0, y: 0, width, height }); });
     return Buffer.from(await d.save());
   } catch (err) { console.error('dayFooters', err); return pdf; }
 }

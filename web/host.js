@@ -126,7 +126,7 @@
     // PDFMaker finds them in the finished PDF and puts link annotations there
     const markLinks = (html) => {
       const links = [], stack = []; let n = 0;
-      const out = String(html || '').replace(/<a\b[^>]*>|<\/a\s*>/gi, (m) => {
+      const out = String(html || '').replace(/<a class="rds [^>]*>[^<]*<\/a>/g, '').replace(/<a\b[^>]*>|<\/a\s*>/gi, (m) => {
         if (m[1] !== '/') {
           const href = ((/\shref\s*=\s*"([^"]*)"/i.exec(m) || /\shref\s*=\s*'([^']*)'/i.exec(m) || [])[1] || '').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'");
           if (!/^(https?:|mailto:|tel:)/i.test(href)) { stack.push(0); return m; }
