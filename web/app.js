@@ -4018,9 +4018,42 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
       previewInto(wrap, lite, { lite: true }, RD.footerText(lite, base));
     };
   }
+  // ---------- moduly a licencie (license.js) ----------
+  let licState = RDLic.empty();
+  const licOn = () => RDLic.ENFORCE || (() => { try { return localStorage.getItem('rd.lic.test') === '1'; } catch (_) { return false; } })();
+  const licAccess = (m, id) => RDLic.access(m, id || (doc && doc.id), licState, licOn());
+  const licSave = () => Host.prefSet({ key: 'licence', value: licState }).catch(() => {});
+  async function licLoad() {
+    try { const v = await Host.prefGet({ key: 'licence' }); if (v) licState = RDLic.startTrial('', '', v); } catch (_) {}
+    if (Host.owned) { try { licState = RDLic.own(await Host.owned(), licState); licSave(); } catch (_) {} }      // nákupy z obchodu
+    if (licOn()) render();
+  }
+  function licTry(m) { licState = RDLic.startTrial(m, doc.id, licState); licSave(); closeDialog(); render(); toast('Skúšobná verzia je zapnutá pre tento projekt. Exporty budú mať vodoznak.'); }
+  async function licBuy(p) {
+    if (!Host.buy) { toast('Kúpa bude dostupná vo verzii z obchodu (App Store, Microsoft Store).'); return; }
+    try { const got = await Host.buy({ product: RDLic.PAID[p].product }); if (got) { licState = RDLic.own([RDLic.PAID[p].product], licState); licSave(); closeDialog(); render(); toast(`Modul ${RDLic.PAID[p].name} je odomknutý.`); } } catch (e) { toast('Kúpa sa nepodarila: ' + e.message); }
+  }
+  function licCard(m) {
+    const p = RDLic.OF[m], M = RDLic.PAID[p], a = licAccess(m);
+    return h('div', { class: 'card lic-card' }, h('h3', {}, ico(p === 'plan' ? 'calendar' : 'route'), ' Modul ' + M.name), h('p', { class: 'note-s' }, M.about),
+      h('p', {}, a === 'locked' ? 'Skúšobnú verziu ste už použili v inom projekte.' : 'Modul sa dokupuje. Vyskúšať ho môžete v jednom projekte, exporty budú s vodoznakom.'),
+      h('div', { class: 'btns' }, a === 'offer' ? h('button', { onclick: () => licTry(m) }, 'Vyskúšať na tomto projekte') : null, h('button', { class: 'pri', onclick: () => licBuy(p) }, 'Kúpiť modul')));
+  }
+  const licPaywall = (m) => dialog('Modul ' + RDLic.PAID[RDLic.OF[m]].name, licCard(m));
+  // pred exportom: 'full' alebo 'trial' (s vodoznakom); inak ukáže ponuku a vráti false
+  function licExport(m, id) { const a = licAccess(m, id); if (a === 'full' || a === 'trial') return a; licPaywall(m); return false; }
+  // HTML na tlač v skúšobnom projekte dostane vodoznak; null = modul je zamknutý (nič nevyrábať)
+  function licPrint(m, args, id) {
+    const a = licAccess(m, id);
+    if (a === 'full') return args;
+    return a === 'trial' ? Object.assign({}, args, { html: RDLic.stamp(args.html), watermark: RDLic.header(args.watermark) }) : null;
+  }
   function renderMain() {
     document.body.classList.toggle('cm-on', !!cmOn);
     const m = $('main'); m.innerHTML = '';
+    const lm = view === 'projects' || view === 'presbrowser' ? '' : modOf(view), la = licAccess(lm);
+    if (la === 'offer' || la === 'locked') { m.append(h('div', { class: 'page' }, licCard(lm))); icons(m); return; }
+    if (la === 'trial') m.append(h('div', { class: 'lic-trial' }, h('span', {}, `Skúšobná verzia modulu ${RDLic.PAID[RDLic.OF[lm]].name} – exporty majú vodoznak.`), h('button', { onclick: () => licPaywall(lm) }, 'Kúpiť')));
     if (view === 'head') m.append(viewHead());
     else if (view === 'people') m.append(viewPeople());
     else if (view === 'concept') m.append(viewConcept());
@@ -6270,7 +6303,8 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
       go_.disabled = true; toast('Pripravujem e-mail…');
       try {
         let base64 = '';
-        if (attach.checked && Host.renderPdf) base64 = await Host.renderPdf({ html: RDDisp.html(doc, o), watermark: doc.watermark || '', footer: (doc.footer || '').trim() || RDDisp.fileBase(doc) });
+        const pa = attach.checked && Host.renderPdf ? licPrint('dispo', { html: RDDisp.html(doc, o), watermark: doc.watermark || '', footer: (doc.footer || '').trim() || RDDisp.fileBase(doc) }) : null;
+        if (pa) base64 = await Host.renderPdf(pa);
         if (Host.mailCompose) {
           const r = await Host.mailCompose({ to, subject: subj.value, body: msg.value, base64, name: RDDisp.fileBase(doc) + '.pdf' });
           closeDialog(); toast(r && r.how === 'mail' ? 'E-mail je pripravený v Maile – skontrolujte ho a odošlite.' : 'Otvoril sa e-mail, PDF pripojte z otvoreného priečinka (je tam pripravené).');
@@ -6408,7 +6442,9 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
     if (!force && sig === onlineLast) return;
     onlineBusy = true; onlineMsg = 'Aktualizujem online dispozície…'; onlineStatus();
     try {
-      const b64 = await Host.renderPdf({ html, watermark: doc.watermark || '', footer: (doc.footer || '').trim() || RDDisp.fileBase(doc) });
+      const pa = licPrint('dispo', { html, watermark: doc.watermark || '', footer: (doc.footer || '').trim() || RDDisp.fileBase(doc) });
+      if (!pa) { onlineBusy = false; return; }
+      const b64 = await Host.renderPdf(pa);
       const r = await ncReq(O.path, 'PUT', { headers: { 'Content-Type': 'application/pdf' }, base64: b64 });
       if (!(r.status >= 200 && r.status < 300)) throw new Error('Vlastný cloud: nahrávanie zlyhalo (' + r.status + ')');
       onlineLast = sig; O.at = Date.now(); doc.dispo.m = Date.now(); commitQuiet();
@@ -6424,7 +6460,9 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
       try {
         const html = RDDisp.html(doc), sig = html.length + ':' + [...html].reduce((a, c) => (a * 31 + c.charCodeAt(0)) | 0, 0) + ':' + doc.title;
         if (sig === dpdfLast) return;
-        const b64 = await Host.renderPdf({ html, watermark: doc.watermark || '', footer: (doc.footer || '').trim() || RDDisp.fileBase(doc) });
+        const pa = licPrint('dispo', { html, watermark: doc.watermark || '', footer: (doc.footer || '').trim() || RDDisp.fileBase(doc) });
+        if (!pa) return;
+        const b64 = await Host.renderPdf(pa);
         if (await Host.dispoPdfBeside({ base64: b64, title: doc.title || '' })) dpdfLast = sig;
       } catch (_) {}
     }, Number(localStorage.getItem('rd.test.dpdfMs')) || 30000);
@@ -8091,6 +8129,13 @@ Vráť CELÝ návrh znova v rovnakom formáte – aj scény z predošlého návr
     if (force) closeDialog();      // spustené z Nastavení – nech je hlásenie vidieť
     notice('pripomienky', `Pripomienky (${fresh.length})`, box);
   }
+  function licSettings() {
+    const row = (name, state, btn) => h('div', { class: 'pl-line', style: 'display:flex;gap:10px;align-items:center;margin:8px 0' }, h('b', { style: 'flex:1' }, name), h('span', { class: 'note-s' }, state), btn || null);
+    return h('div', { class: 'card' }, h('h3', {}, 'Moduly a licencia'), h('p', { class: 'note-s' }, licOn() ? 'Scenár a Casting sú zadarmo. Harmonogram a Dispozície sa dokupujú.' : 'Teraz sú všetky moduly zadarmo. Neskôr budú Harmonogram a Dispozície platené.'),
+      row('Scenár', 'zadarmo'), row('Casting', 'zadarmo'),
+      ...Object.entries(RDLic.PAID).map(([k, M]) => !licOn() ? row(M.name, 'teraz zadarmo') : licState.owned.includes(k) ? row(M.name, 'kúpené') : row(M.name, licState.trial[k] ? 'skúšobná verzia v jednom projekte' : 'nekúpené', h('button', { class: 'pri', onclick: () => licBuy(k) }, 'Kúpiť'))),
+      Host.restore ? h('div', { class: 'row-r' }, h('button', { onclick: async () => { await Host.restore(); await licLoad(); toast('Nákupy sú obnovené.'); } }, 'Obnoviť nákupy')) : null);
+  }
   function notifCard() {
     const c = notifCfg(), save = async (k, v) => { prefs.notif = Object.assign({}, notifCfg(), { [k]: v }); await Host.prefSet({ key: 'notif', value: prefs.notif }); };
     const chk = (k, label, sub) => { const i = h('input', { type: 'checkbox', onchange: (e) => save(k, e.target.checked) }); i.checked = !!c[k]; return h('label', { class: 'chk', style: 'display:flex;gap:8px;margin:8px 0;align-items:flex-start' }, i, h('span', {}, h('b', {}, label), sub ? h('small', { class: 'note-s', style: 'display:block' }, sub) : '')); };
@@ -8799,7 +8844,7 @@ Vráť CELÝ návrh znova v rovnakom formáte – aj scény z predošlého návr
             h('div', { class: 'arc-top' }, (() => { const e = epInfo(x); return h('div', { class: 'arc-t' }, h('small', {}, [x.show, e.place].filter(Boolean).join(' · ')), h('b', {}, kindIc('dispo'), (e.name || 'Bez názvu') + (e.code ? ` (${e.code})` : ''))); })(),
               h('div', { class: 'arc-m' }, `${(x.p.dispo && x.p.dispo.days || []).length} dní · ${(x.p.dispo && x.p.dispo.crew || []).length} ľudí v štábe`, h('small', {}, 'archivované ' + new Date(x.at).toLocaleDateString('sk-SK')))),
             h('div', { class: 'btns arc-acts' },
-              h('button', { onclick: () => { const fr = h('iframe', { class: 'darc-view' }); fr.srcdoc = RDDisp.html(p()); dialog('Dispozície – ' + (x.title || ''), h('div', {}, h('button', { onclick: openDispoArc }, ico('up', 'Späť')), fr), true); icons($('dlgBody')); } }, ico('eye', 'Zobraziť')),
+              h('button', { onclick: () => { const fr = h('iframe', { class: 'darc-view' }); const la = licAccess('dispo', p().id); if (la === 'offer' || la === 'locked') { licPaywall('dispo'); return; } fr.srcdoc = la === 'trial' ? RDLic.stamp(RDDisp.html(p())) : RDDisp.html(p()); dialog('Dispozície – ' + (x.title || ''), h('div', {}, h('button', { onclick: openDispoArc }, ico('up', 'Späť')), fr), true); icons($('dlgBody')); } }, ico('eye', 'Zobraziť')),
               h('button', { onclick: async () => { const pp = p(), base = RDDisp.fileBase(pp); toast('Pripravujem PDF…'); try { await xPdf('dispo', { doc: pp, make: (x) => RDDisp.html(x), name: base + '.pdf', watermark: pp.watermark || '', footer: base }); } catch (e) { toast('PDF zlyhalo: ' + e.message); } } }, ico('export', 'PDF')),
               h('button', { title: 'Doplní do dispozícií otvoreného scenára štáb, autá, ubytovanie a kontakty z týchto dispozícií (čo tam ešte nie je)', onclick: () => {
                 const src = p().dispo, D = doc.dispo || (doc.dispo = RD.normDispo({})); let n = 0;
@@ -9612,7 +9657,7 @@ Vráť CELÝ návrh znova v rovnakom formáte – aj scény z predošlého návr
   const expOn = (m) => { const all = EXP_MOD.find((x) => x[0] === m)[3].map((f) => f[0]), on = expCfg().on[m]; return Array.isArray(on) ? all.filter((f) => on.includes(f)) : ['pdf']; };
   const expNames = (m) => EXP_MOD.find((x) => x[0] === m)[3].filter((f) => expOn(m).includes(f[0])).map((f) => f[1].replace(/ \(.*/, '')).join(' + ');
   let expRun = null;      // beží hromadný export → [uložené súbory]
-  const expSave = async (fn, m, f, a) => { const dir = expCfg().dir[m + '.' + f] || '', r = await Host[fn](Object.assign({}, a, { to: { dir, auto: !!expRun } })); if (expRun && r) expRun.push({ r, lost: dir && typeof r === 'string' && !r.startsWith(dir) }); return r; };
+  const expSave = async (fn, m, f, a) => { if (f !== 'pdf') { const lic = licExport(m); if (lic === 'trial') { toast('V skúšobnej verzii sa dá exportovať iba PDF (s vodoznakom).'); return false; } if (!lic) return false; } const dir = expCfg().dir[m + '.' + f] || '', r = await Host[fn](Object.assign({}, a, { to: { dir, auto: !!expRun } })); if (expRun && r) expRun.push({ r, lost: dir && typeof r === 'string' && !r.startsWith(dir) }); return r; };
   // ---- PDF s priebehom. Fotky idú do main procesu po jednej ako súbory (v HTML sú iba mená img-N).
   // Veľkosť PDF sa neobmedzuje (menšie limity robili z fotiek nečitateľné škvrny): zmenší sa iba to, čo je väčšie než treba na tlač.
   const PDF_Q = [2000, 0.85];
@@ -9687,6 +9732,8 @@ Vráť CELÝ návrh znova v rovnakom formáte – aj scény z predošlého návr
   const tickUi = () => new Promise((ok) => setTimeout(ok, 30));      // nech sa okno s priebehom stihne nakresliť
   // a = {doc, make, name, …} alebo {html, name, …}; vráti cestu, alebo false (zrušené)
   async function xPdf(m, a) {
+    const lic = licExport(m, a.doc && a.doc.id); if (!lic) return false;
+    if (lic === 'trial') { const make = a.make, html = a.html; a = Object.assign({}, a, { make: make && ((d) => RDLic.stamp(make(d))), html: html && RDLic.stamp(html), watermark: RDLic.header(a.watermark) }); }
     if (!Host.pdfJob) return expSave('exportPdf', m, 'pdf', Object.assign({}, a, a.make ? { html: a.make(a.doc), make: null, doc: null } : {}));
     const ui = expBox('Export PDF');
     try {
@@ -9958,13 +10005,15 @@ Vráť CELÝ návrh znova v rovnakom formáte – aj scény z predošlého návr
     if (mod === 'cast' || view === 'pres') { presOf(); return presPreview(); }      // modul Casting = prezentácia, Produkcia = dispozície, Scenár = scenár
     const dispo = (mod === 'prod' || view === 'dispo') && window.RDDisp;
     const base = dispo ? RDDisp.fileBase(doc) : RD.fileBase(doc);
+    const la = dispo ? licAccess('dispo') : 'full';
+    if (la === 'offer' || la === 'locked') { licPaywall('dispo'); return; }
     const wrap = h('div', { class: 'pv-wrap' }, h('p', { class: 'hint' }, 'Pripravujem náhľad…'));
     const dk = dispo ? 'dispDesign' : 'pdfDesign', seg = h('div', { class: 'seg', title: dispo ? 'Dizajn PDF dispozícií' : 'Dizajn PDF scenára' });      // rovnaká voľba ako v Nastaveniach
     for (const [k, n] of dispo ? [['standard', 'Štandard'], ['modern', 'Moderný']] : [['classic', 'Klasický'], ['standard', 'Štandard'], ['modern', 'Moderný']]) seg.append(h('button', { class: (prefs[dk] || 'modern') === k ? 'on' : '', onclick: () => { if ((prefs[dk] || 'modern') === k) return; setPdfDesign(dk, k); openPreview(); } }, n));
     const bar = h('div', { class: 'pv-bar' }, seg, h('button', { onclick: () => { closeDialog(); openExport(dispo ? 'dispo' : undefined); } }, ico('export', 'Exportovať…')));
     dialog(dispo ? 'Náhľad dispozícií' : 'Náhľad scenára', h('div', {}, bar, wrap), true); icons($('dlgBody'));
     const d0 = doc;
-    pdfInto(wrap, d0, (x) => (dispo ? RDDisp.html(x) : window.RDPrint.html(x, {})), { watermark: d0.watermark || '', footer: dispo ? ((d0.footer || '').trim() || base) : RD.footerText(d0, base) }, 'pv-frame');
+    pdfInto(wrap, d0, (x) => (dispo ? (la === 'trial' ? RDLic.stamp(RDDisp.html(x)) : RDDisp.html(x)) : window.RDPrint.html(x, {})), { watermark: la === 'trial' ? RDLic.header(d0.watermark) : d0.watermark || '', footer: dispo ? ((d0.footer || '').trim() || base) : RD.footerText(d0, base) }, 'pv-frame');
   }
   async function exportPdf(opts) {
     const doc0 = doc, lang = expLang; expLang = '';
@@ -10704,7 +10753,7 @@ Vráť CELÝ návrh znova v rovnakom formáte – aj scény z predošlého návr
     const about = h('div', { class: 'card' }, h('h3', {}, 'O aplikácii'), h('p', { class: 'note-s' }, `Rundown Companion${window.RD_APP ? ' ' + window.RD_APP.version + ' (build ' + window.RD_APP.build + ')' : ''} · formát ${RD.FORMAT} v${RD.VERSION} · ${Host.kind === 'mac' ? (WIN ? 'Windows' : 'Mac') : Host.kind === 'ios' ? 'iPhone/iPad' : 'prehliadač'}`),
         h('p', { class: 'note-s' }, 'Vývojár: ', h('b', {}, 'CREATIVISION s.r.o.'), ' · ', h('a', { href: 'mailto:domansky@creativision.sk', onclick: (e) => { e.preventDefault(); Host.openUrl({ url: 'mailto:domansky@creativision.sk?subject=' + encodeURIComponent('Rundown Companion' + (window.RD_APP ? ' ' + window.RD_APP.version : '')) }); } }, 'domansky@creativision.sk')),
         Host.kind === 'ios' ? h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: (e) => { e.currentTarget.disabled = true; iosCheckUpdate(true).finally(() => { e.currentTarget && (e.currentTarget.disabled = false); }); } }, ico('import', 'Skontrolovať aktualizácie'))) : null);
-    const updCard = Host.checkUpdate && Host.kind === 'mac' ? h('div', { class: 'card' }, h('h3', {}, 'Aktualizácie'),
+    const updCard = Host.checkUpdate && Host.kind === 'mac' && !Host.store ? h('div', { class: 'card' }, h('h3', {}, 'Aktualizácie'),
       h('p', { class: 'note-s' }, 'Nové verzie ponúkne aplikácia sama.'), h('div', { class: 'btns' }, h('button', { onclick: () => Host.checkUpdate() }, 'Skontrolovať aktualizácie'))) : null;
     const langCard = (() => {
       const box = h('div', { class: 'seg' });
@@ -10721,6 +10770,7 @@ Vráť CELÝ návrh znova v rovnakom formáte – aj scény z predošlého návr
       ['files', 'Súbory a cloud', () => [storageCard(), projDirCard(), ncSyncCard(), ncCard, ...(Host.kind === 'ios' ? [] : [iphoneCard()])]],
       ['ai', 'AI', () => aiCards],
       ['notif', 'Oznámenia', () => [notifCard()]],
+      ['lic', 'Moduly a licencia', () => [licSettings()]],
       ['cast', 'Casting', () => [vimeoCard, serpCard, googleCard]],
       ['scene', 'Scenár', () => [designCard(), durCard(), sdCard, blockColorsCard()]],
       ['dispo', 'Dispozície', () => [dispDesignCard(), mapCard]],
@@ -10730,7 +10780,7 @@ Vráť CELÝ návrh znova v rovnakom formáte – aj scény z predošlého návr
       ['wx', 'Počasie', () => [wxCard()]],
       ['help', 'Pomoc', () => [helpCard(), diagCard()]],
     ];
-    const TIC = { gen: 'gear', lib: 'library', files: 'cloud', ai: 'spark', notif: 'clock', cast: 'user', scene: 'film', dispo: 'route', plan: 'calendar', exp: 'export', arc: 'archive', wx: 'weather', help: 'list' };
+    const TIC = { gen: 'gear', lib: 'library', files: 'cloud', ai: 'spark', lic: 'check', notif: 'clock', cast: 'user', scene: 'film', dispo: 'route', plan: 'calendar', exp: 'export', arc: 'archive', wx: 'weather', help: 'list' };
     const tabs = h('div', { class: 'set-tabs' }), pages = h('div', { class: 'set-pages' }), head = h('h2', { class: 'set-h' });
     const show = (k) => {
       setTab = k; pages.innerHTML = ''; if (typeof find !== 'undefined' && find.value) find.value = '';
@@ -10938,6 +10988,7 @@ Vráť CELÝ návrh znova v rovnakom formáte – aj scény z predošlého návr
     try { const c = await Host.prefGet({ key: 'blockColors' }); if (c) { prefs.blockColors = c; applyBlockColors(c); } } catch (_) {}
     try { const n = await Host.prefGet({ key: 'nc' }); if (n && n.server) ncAcc = { server: n.server, user: n.user || '', key: n.key || '', type: n.type || 'nextcloud' }; } catch (_) {}
     cloudName();
+    await licLoad().catch(() => {});
     let data = null;
     try { data = await Host.load(); } catch (e) { toast('Načítanie zlyhalo: ' + e.message); }
     start(data);

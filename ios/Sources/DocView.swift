@@ -23,10 +23,23 @@ struct DocView: View {
     @State private var drawn = false
     @State private var export: ExportAct?
     @State private var err = ""
+    @ObservedObject private var lic = Licence.shared
+
+    /// id dokumentu zo súboru (rovnaké ako v appke na Macu)
+    private var project: String {
+        guard let t = store.text, let o = try? JSONSerialization.jsonObject(with: Data(t.utf8)) as? [String: Any], let id = o["id"] as? String else { return path }
+        return id
+    }
+    private var locked: Bool {
+        guard kind == "dispo", store.text != nil else { return false }
+        let a = lic.access(.dispo, project)
+        return a == .offer || a == .locked
+    }
 
     var body: some View {
         Group {
-            if path.isEmpty { Text("Dokument nemá súbor .rundown.").foregroundColor(.secondary).padding() }
+            if locked { PaywallView(module: .dispo, project: project) }
+            else if path.isEmpty { Text("Dokument nemá súbor .rundown.").foregroundColor(.secondary).padding() }
             else if let t = store.text, err.isEmpty {
                 RundownWeb(text: t, kind: kind, design: kind == "dispo" ? dispo : scen, store: edit ? store : nil, failed: { err = $0 }, done: { drawn = true })
                     .ignoresSafeArea(.container, edges: .bottom)
@@ -44,7 +57,7 @@ struct DocView: View {
         .toolbar {
             ToolbarItem(placement: .navigationBarTrailing) { if kind != "pres" { designs } }
             ToolbarItem(placement: .navigationBarTrailing) {
-                if edit { NavigationLink { DocEditorScreen(dav: dav, path: path, title: title) } label: { Image(systemName: "square.and.pencil") }.accessibilityLabel("Celý editor") }
+                if edit && !locked { NavigationLink { DocEditorScreen(dav: dav, path: path, title: title) } label: { Image(systemName: "square.and.pencil") }.accessibilityLabel("Celý editor") }
             }
             ToolbarItem(placement: .navigationBarTrailing) { if let t = tools { t } }
             ToolbarItem(placement: .navigationBarTrailing) {

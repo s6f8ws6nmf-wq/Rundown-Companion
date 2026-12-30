@@ -4,7 +4,9 @@ const { contextBridge, ipcRenderer } = require('electron');
 const listeners = {};
 ipcRenderer.on('rd:event', (e, ev, data) => { for (const fn of listeners[ev] || []) fn(data); });
 const call = (name) => (a) => ipcRenderer.invoke('rd:' + name, a || {});
+const build = (() => { try { return ipcRenderer.sendSync('rd:storeBuild'); } catch (_) { return {}; } })();
 contextBridge.exposeInMainWorld('rdHost', {
+  store: build.store, buy: build.iap ? call('iapBuy') : null, owned: build.iap ? call('iapOwned') : null, restore: build.iap ? call('iapRestore') : null,
   load: call('load'), save: (a) => { ipcRenderer.send('rd:touched'); return ipcRenderer.invoke('rd:save', a); },
   exportFile: call('exportFile'), toNumbers: process.platform === 'darwin' || process.env.RDC_NUMBERS ? call('toNumbers') : null, expDirPick: call('expDirPick'), exportShow: call('exportShow'), exportPdf: call('exportPdf'), renderPdf: call('renderPdf'), pdfJob: call('pdfJob'), pdfImg: call('pdfImg'), pdfCancel: call('pdfCancel'), heicConvert: call('heicConvert'), dispoPdfBeside: call('dispoPdfBeside'), mailCompose: call('mailCompose'), http: call('http'), openUrl: call('openUrl'), talentOpen: call('talentOpen'), talentFetch: call('talentFetch'), talentRender: call('talentRender'), talentPageHtml: call('talentPageHtml'), talentProbe: call('talentProbe'), talentProbeWin: call('talentProbeWin'), talentLogout: call('talentLogout'), waOpen: call('waOpen'), waChats: call('waChats'), waRead: call('waRead'), waCompose: call('waCompose'), waForget: call('waForget'),
   prefGet: call('prefGet'), prefSet: call('prefSet'), copy: call('copy'), paste: call('paste'),

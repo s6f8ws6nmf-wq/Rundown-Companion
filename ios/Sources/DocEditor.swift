@@ -168,6 +168,7 @@ extension EditorWeb {
                 if let v = a["value"], !(v is NSNull), let d = try? JSONSerialization.data(withJSONObject: v, options: [.fragmentsAllowed]) { s = String(data: d, encoding: .utf8) }
                 if Self.secret.contains(key) { if let s = s { Keychain.save(s, account: "ed." + key) } else { Keychain.delete(account: "ed." + key) } }
                 else { UserDefaults.standard.set(s, forKey: "rd.ed." + key) }
+                if key == "licence" { Licence.shared.reload() }
                 return nil
             case "http":
                 guard let u = URL(string: a["url"] as? String ?? ""), ["http", "https"].contains(u.scheme?.lowercased() ?? "") else { throw DavError.badURL }
@@ -180,6 +181,15 @@ extension EditorWeb {
                 let h = resp as? HTTPURLResponse
                 return ["status": h?.statusCode ?? 0, "text": String(data: d, encoding: .utf8) ?? "", "base64": d.base64EncodedString(),
                         "type": h?.value(forHTTPHeaderField: "Content-Type") ?? "", "url": h?.url?.absoluteString ?? ""] as [String: Any]
+            case "owned":
+                await Licence.shared.refresh()
+                return Licence.shared.owned.compactMap { PaidModule(rawValue: $0)?.product }
+            case "buy":
+                guard let m = PaidModule.allCases.first(where: { $0.product == a["product"] as? String }) else { throw LicError.missing }
+                return try await Licence.shared.buy(m)
+            case "restore":
+                await Licence.shared.restore()
+                return true
             case "openUrl":
                 if let u = URL(string: a["url"] as? String ?? "") { open(u) }
                 return nil

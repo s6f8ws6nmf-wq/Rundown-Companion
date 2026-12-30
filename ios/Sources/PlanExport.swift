@@ -10,15 +10,26 @@ private struct GData: Decodable { let title: String; let pages: [[GMonth]]; let 
 
 enum PlanExport {
     /// PDF; `logos` = výroba → logá jej knižníc
-    static func pdf(_ text: String, standard: Bool, logos: (String) -> [UIImage]) -> Data? {
+    static func pdf(_ text: String, standard: Bool, trial: Bool = false, logos: (String) -> [UIImage]) -> Data? {
         guard let j = RDJS.shared.call("rdPlanGrid", [text, String(UserDefaults.standard.integer(forKey: "planYear"))]), let g = try? JSONDecoder().decode(GData.self, from: Data(j.utf8)), !g.pages.isEmpty else { return nil }
         let page = CGRect(x: 0, y: 0, width: 841.89, height: 595.28)
         return UIGraphicsPDFRenderer(bounds: page).pdfData { c in
             for ms in g.pages {
                 c.beginPage()
                 if standard { drawStd(g, ms, page) } else { draw(g, ms, page, logos) }
+                if trial { stamp(c.cgContext, page) }
             }
         }
+    }
+
+    /// Šikmý vodoznak skúšobnej verzie cez celú stranu.
+    private static func stamp(_ c: CGContext, _ page: CGRect) {
+        c.saveGState()
+        c.translateBy(x: page.midX, y: page.midY); c.rotate(by: -.pi / 6)
+        let a = NSAttributedString(string: Licence.mark, attributes: [.font: UIFont.boldSystemFont(ofSize: 62), .foregroundColor: UIColor.red.withAlphaComponent(0.18)])
+        let s = a.size()
+        a.draw(at: CGPoint(x: -s.width / 2, y: -s.height / 2))
+        c.restoreGState()
     }
 
     private static func color(_ h: String) -> UIColor? {
@@ -158,6 +169,7 @@ enum PlanExport {
 struct PlanExportView: View {
     let dav: Dav
     let doc: DocInfo
+    var trial = false
     @Environment(\.dismiss) private var dismiss
     @AppStorage("planDesign") private var design = "modern"
     @State private var pdf: Data?
@@ -176,7 +188,7 @@ struct PlanExportView: View {
                     if let u = xlsURL { ShareLink(item: u) { Label("Excel / Numbers", systemImage: "tablecells").frame(maxWidth: .infinity) } }
                 }
                 .buttonStyle(.borderedProminent).controlSize(.large).padding(.horizontal, 14)
-                Text("A4 na šírku, celý rok na jednej strane. Excel otvorí aj appka Numbers.").font(.footnote).foregroundColor(.secondary).multilineTextAlignment(.center).padding(.horizontal, 14).padding(.bottom, 8)
+                Text(trial ? "Skúšobná verzia: iba PDF s vodoznakom." : "A4 na šírku, celý rok na jednej strane. Excel otvorí aj appka Numbers.").font(.footnote).foregroundColor(.secondary).multilineTextAlignment(.center).padding(.horizontal, 14).padding(.bottom, 8)
             }
             .glassScreen()
             .navigationTitle("Export kalendára").navigationBarTitleDisplayMode(.inline)
@@ -197,10 +209,10 @@ struct PlanExportView: View {
             let l = plan.byId[id]?.libs ?? []
             return l.count > 3 ? [] : (l.isEmpty ? [lib] : l).compactMap { by[$0] }
         }
-        guard let d = PlanExport.pdf(text, standard: design == "standard", logos: logos) else { err = "PDF sa nepodarilo vytvoriť. " + RDJS.shared.lastError; return }
+        guard let d = PlanExport.pdf(text, standard: design == "standard", trial: trial, logos: logos) else { err = "PDF sa nepodarilo vytvoriť. " + RDJS.shared.lastError; return }
         pdf = d
         pdfURL = PlanExport.file(d, doc.title, "pdf")
-        if let x = PlanExport.xlsx(text, standard: design == "standard") { xlsURL = PlanExport.file(x, doc.title, "xlsx") }
+        if !trial, let x = PlanExport.xlsx(text, standard: design == "standard") { xlsURL = PlanExport.file(x, doc.title, "xlsx") }
     }
 }
 

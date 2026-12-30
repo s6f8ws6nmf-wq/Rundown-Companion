@@ -82,12 +82,17 @@ struct PlanTab: View {
     @State private var export = false
     @State private var linking = false
     @AppStorage("plan.pick") private var pick = ""
+    @ObservedObject private var lic = Licence.shared
     var body: some View {
         let plans = lib.docs("plan")
         let cur = plans.first { $0.id == pick } ?? plans.max { ($0.modified ?? .distantPast) < ($1.modified ?? .distantPast) }
+        let project = cur.map { $0.docId.isEmpty ? $0.id : $0.docId } ?? ""
+        let access = cur == nil ? Access.full : lic.access(.plan, project)
+        let open = access == .full || access == .trial
         NavigationStack {
             Group {
-                if let d = cur { PlanView(dav: lib.dav, doc: d).id(d.id) }
+                if let d = cur, open { PlanView(dav: lib.dav, doc: d).id(d.id) }
+                else if cur != nil { VStack { LibBanner(lib: lib).padding(14); PaywallView(module: .plan, project: project) } }
                 else { ScrollView { VStack(spacing: 14) { LibBanner(lib: lib); Empty(text: "V tejto knižnici nie je kalendár.") }.padding(14) }.refreshable { await lib.reload() } }
             }
             .glassScreen()
@@ -106,13 +111,13 @@ struct PlanTab: View {
                         }
                     } label: { Image(systemName: "books.vertical") }
                 }
-                if cur != nil { ToolbarItem(placement: .navigationBarTrailing) { Button { linking = true } label: { Image(systemName: "calendar.badge.plus") }.accessibilityLabel("Kalendár v iPhone") } }
-                if cur != nil { ToolbarItem(placement: .navigationBarTrailing) { Button { export = true } label: { Image(systemName: "square.and.arrow.up") }.accessibilityLabel("Export kalendára") } }
+                if cur != nil && open { ToolbarItem(placement: .navigationBarTrailing) { Button { linking = true } label: { Image(systemName: "calendar.badge.plus") }.accessibilityLabel("Kalendár v iPhone") } }
+                if cur != nil && open { ToolbarItem(placement: .navigationBarTrailing) { Button { export = true } label: { Image(systemName: "square.and.arrow.up") }.accessibilityLabel("Export kalendára") } }
                 ToolbarItem(placement: .navigationBarTrailing) { Button { settings = true } label: { Image(systemName: "slider.horizontal.3") } }
             }
             .sheet(isPresented: $settings) { SettingsView() }
             .sheet(isPresented: $linking) { NavigationStack { CalLinkView().toolbar { ToolbarItem(placement: .confirmationAction) { Button("Hotovo") { linking = false } } } } }
-            .sheet(isPresented: $export) { if let d = cur { PlanExportView(dav: lib.dav, doc: d) } }
+            .sheet(isPresented: $export) { if let d = cur { PlanExportView(dav: lib.dav, doc: d, trial: access == .trial) } }
         }
     }
 }

@@ -11,6 +11,7 @@ const os = require('os');
 const crypto = require('crypto');
 const RD = require('./web/model.js');
 const cloudph = require('./cloudph.js');
+const { STORE, purchases } = require('./store.js');
 
 app.commandLine.appendSwitch('use-mock-keychain');   // ad-hoc signed app: never touch the keychain
 // Intel Macy (12" MacBook): kreslenie na grafickej karte, inak sa obraz pri scrollovaní seká
@@ -619,6 +620,7 @@ function totpCode(spec, now) {   // spec = base32 kľúč alebo otpauth://totp/.
   return String(n % 10 ** digits).padStart(digits, '0');
 }
 ipcMain.handle('rd:checkUpdate', () => { checkUpdate(true); return true; });
+ipcMain.on('rd:storeBuild', (e) => { e.returnValue = { store: STORE, iap: !!process.mas }; });
 ipcMain.handle('rd:talentTotpTest', (e, { totp }) => totpCode(totp));
 // vyplní prihlasovací formulár / pole na kód v okne stránky (každý krok najviac 3× za 3 minúty, aby sa pri chybnom hesle nezamklo konto)
 const autoTries = { user: [], otp: [] };
@@ -1515,8 +1517,8 @@ function buildMenu() {
   const recent = (prefs.recent || []).filter((f) => fs.existsSync(f));
   const tpl = [
     { label: 'Rundown Companion', submenu: [
-      { label: 'O aplikácii Rundown Companion', click: about }, { label: 'Skontrolovať aktualizácie…', click: () => checkUpdate(true) },
-      { label: 'Automatické aktualizácie', type: 'checkbox', checked: autoUpdate(), click: (it) => { prefs.autoUpdate = it.checked; savePrefs(); if (it.checked) { updateAsked = ''; checkUpdate(false); } } },
+      { label: 'O aplikácii Rundown Companion', click: about }, { label: 'Skontrolovať aktualizácie…', visible: !STORE, click: () => checkUpdate(true) },
+      { label: 'Automatické aktualizácie', visible: !STORE, type: 'checkbox', checked: autoUpdate(), click: (it) => { prefs.autoUpdate = it.checked; savePrefs(); if (it.checked) { updateAsked = ''; checkUpdate(false); } } },
       { type: 'separator' }, { label: 'Nastavenia…', accelerator: 'CmdOrCtrl+,', click: () => send('settings') },
       { type: 'separator' }, { role: 'hide', label: 'Skryť Rundown Companion' }, { role: 'hideOthers', label: 'Skryť ostatné' }, { role: 'unhide', label: 'Zobraziť všetko' },
       { type: 'separator' }, { role: 'quit', label: 'Ukončiť Rundown Companion' }] },
@@ -1656,6 +1658,7 @@ async function latestRelease() {
   return v;
 }
 async function checkUpdate(manual) {
+  if (STORE) return;      // z obchodu aktualizuje obchod
   if (updating && !updFinish) { if (manual) setUpd(updState); return; }
   let v;
   try {
@@ -1847,6 +1850,7 @@ app.whenReady().then(() => {
         .then((r) => { if (r.response === 0) ghAssetUrl(WIN ? 'Rundown-Companion-Windows-Setup.exe' : `Rundown-Companion-${process.arch === 'arm64' ? 'AppleSilicon' : 'Intel'}.dmg`).then((u) => shell.openExternal(u)).catch((e) => box({ type: 'warning', message: 'Stiahnutie zlyhalo: ' + e.message })); }), 2500);
     }
   }
+  purchases(ipcMain, { prefs, savePrefs });
   setTimeout(() => checkUpdate(false), 5000);
   // links shared earlier keep working on Wi‑Fi after a restart
   try { if (JSON.parse(fs.readFileSync(path.join(app.getPath('userData'), 'shares.json'), 'utf8')).length) getShare().start(); } catch (_) {}

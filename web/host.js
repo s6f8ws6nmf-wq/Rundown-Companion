@@ -92,7 +92,7 @@
   else if (ios && window.RD_ONE) {
     // iPhone: editor jedného dokumentu (DocEditor.swift). Pred zápisom sa číta aktuálny súbor – keď ho medzitým zmenil Mac, zlúči sa (RD.merge).
     Host = { kind: 'ios' };
-    for (const k of ['http', 'openUrl', 'prefGet', 'prefSet', 'copy', 'paste', 'exportFile', 'exportPdf', 'renderPdf', 'sharedRead', 'sharedWrite']) Host[k] = (a) => iosCall(k, a || {});
+    for (const k of ['http', 'openUrl', 'prefGet', 'prefSet', 'copy', 'paste', 'exportFile', 'exportPdf', 'renderPdf', 'sharedRead', 'sharedWrite', 'owned', 'buy', 'restore']) Host[k] = (a) => iosCall(k, a || {});
     let base = '', chain = Promise.resolve();
     const listeners = {};
     Host.on = (ev, fn) => { (listeners[ev] = listeners[ev] || []).push(fn); };
@@ -121,7 +121,7 @@
     Host.save = (a) => { const p = chain.then(() => write(a)); chain = p.catch(() => {}); return p; };
   } else if (ios) {
     Host = { kind: 'ios' };
-    for (const k of ['load', 'save', 'exportFile', 'exportPdf', 'http', 'openUrl', 'prefGet', 'prefSet', 'copy', 'paste', 'close', 'archiveList', 'archiveRead', 'archiveSave', 'archivePick', 'sharedRead', 'sharedWrite', 'renderPdf', 'libTree', 'openHere', 'newHere', 'libCreate']) Host[k] = (a) => iosCall(k, a || {});
+    for (const k of ['load', 'save', 'exportFile', 'exportPdf', 'http', 'openUrl', 'prefGet', 'prefSet', 'copy', 'paste', 'close', 'archiveList', 'archiveRead', 'archiveSave', 'archivePick', 'sharedRead', 'sharedWrite', 'renderPdf', 'libTree', 'openHere', 'newHere', 'libCreate', 'owned', 'buy', 'restore']) Host[k] = (a) => iosCall(k, a || {});
     // iOS prints PDFs with UIPrintPageRenderer, which drops links: every <a href> gets two invisible markers,
     // PDFMaker finds them in the finished PDF and puts link annotations there
     const markLinks = (html) => {

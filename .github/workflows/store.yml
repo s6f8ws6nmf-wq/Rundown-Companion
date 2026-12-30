@@ -1,0 +1,23 @@
+# Skúšobné zostavenie balíkov pre obchody. Nič nevydáva ani nenahráva do obchodov; súbory sa nikam neukladajú.
+name: store
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/moduly-store]
+jobs:
+  mas:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: npm ci
+      - run: node scripts/pack-store.js mas arm64
+  appx:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: npm ci
+      - run: node scripts/pack-store.js appx
