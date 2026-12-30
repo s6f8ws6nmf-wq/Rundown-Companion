@@ -312,6 +312,8 @@
     if (x.nextcloud) p.nextcloud = { url: S(x.nextcloud.url, 500), password: S(x.nextcloud.password, 200), dir: S(x.nextcloud.dir, 500) };
     if (x.lnotes && typeof x.lnotes === 'object') { const o = {}; for (const [k, v] of Object.entries(x.lnotes).slice(0, 5000)) if (v && typeof v === 'object') o[S(k, 300)] = { t: S(v.t, 4000), m: Number(v.m) || 0 }; if (Object.keys(o).length) p.lnotes = o; }
     if (x.teams && typeof x.teams === 'object') p.teams = { on: !!x.teams.on, m: Number(x.teams.m) || 0, list: arr(x.teams.list).filter((t) => t && typeof t === 'object').slice(0, 40).map((t) => ({ id: S(t.id, 64) || rid('t'), name: S(t.name, 60), color: /^#[0-9a-f]{6}$/i.test(t.color) ? t.color : '#1E88E5' })) };      // tímy postáv (q.team)
+    // ďalšie zloženia tímov: teams.sets [{id, days [id dňa], map {id postavy: id tímu | ''}}]; dni mimo nich majú základné zloženie (q.team)
+    if (p.teams && Array.isArray(x.teams.sets)) { const used = new Set(), L = x.teams.sets.filter((v) => v && typeof v === 'object').slice(0, 100).map((v) => ({ id: S(v.id, 64) || rid('z'), days: strs(v.days).filter((k) => !used.has(k) && used.add(k)), map: Object.fromEntries(Object.entries(v.map && typeof v.map === 'object' ? v.map : {}).slice(0, 500).filter(([q]) => q !== '__proto__').map(([q, t]) => [S(q, 64), S(t, 64)])) })); if (L.length) p.teams.sets = L; }
     p.ignored = arr(x.ignored).filter((i) => i && typeof i === 'object' && typeof i.t === 'string' && i.t.trim()).slice(0, 300).map((i) => ({ t: S(i.t, 400), b: S(i.b, 64), m: Number(i.m) || 0 }));      // nálezy kontroly, ktoré používateľ nechce vidieť
     const l = x.lists || {};
     p.lists = { cameras: l.cameras ? strs(l.cameras) : DEFAULT_LISTS.cameras.slice(), sound: l.sound ? strs(l.sound) : DEFAULT_LISTS.sound.slice(), locations: strs(l.locations) };
@@ -433,12 +435,20 @@
     const T = p.teams && p.teams.on ? p.teams.list : [], o = (x && x.tord) || []; if (!o.length) return T;
     const k = (t) => { const i = o.indexOf(t.id); return i < 0 ? 1000 + T.indexOf(t) : i; }; return T.slice().sort((s, t) => k(s) - k(t));
   };
-  const teamGroups = (p, x) => {
-    const L = (x.people || []).map((id) => p.people.find((q) => q.id === id)).filter(Boolean), T = teamsFor(p, x);
-    const fg = (c) => { const n = parseInt(c.slice(1), 16); return ((n >> 16) * 299 + ((n >> 8) & 255) * 587 + (n & 255) * 114) / 1000 < 140 ? '#ffffff' : '#111111'; };
-    return [...T.map((t) => ({ team: t, fg: fg(t.color), list: L.filter((q) => q.team === t.id) })), { team: null, fg: '', list: L.filter((q) => !T.some((t) => t.id === q.team)) }].filter((g) => g.list.length);
+  // tím postavy v danom bloku/dni – podľa zloženia, ktoré v ňom platí (teams.sets), inak základné zloženie (q.team)
+  const teamSetOf = (p, dayId) => (dayId && p.teams && (p.teams.sets || []).find((v) => v.days.includes(dayId))) || null;
+  const teamIdIn = (v, q) => (v && typeof v.map[q.id] === 'string' ? v.map[q.id] : q.team || '');
+  const teamIdOf = (p, q, dayId) => teamIdIn(teamSetOf(p, dayId), q);
+  const dayIdOf = (p, x) => {      // blok/deň, v ktorom je scéna alebo štáb
+    if (!x || !p.teams || !p.teams.sets) return ''; const D = p.days || [];
+    const d = D.find((k) => k.blocks.some((b) => b === x || (b.crews || []).includes(x))) || D.find((k) => k.blocks.some((b) => x.id && (b.id === x.id || (b.crews || []).some((c) => c.id === x.id)))); return d ? d.id : '';
   };
-  const teamByName = (p, name) => { if (!p.teams || !p.teams.on) return null; const q = p.people.find((x) => (x.name || '(bez mena)') === name); return (q && p.teams.list.find((t) => t.id === q.team)) || null; };
+  const teamGroups = (p, x) => {
+    const L = (x.people || []).map((id) => p.people.find((q) => q.id === id)).filter(Boolean), T = teamsFor(p, x), dd = dayIdOf(p, x);
+    const fg = (c) => { const n = parseInt(c.slice(1), 16); return ((n >> 16) * 299 + ((n >> 8) & 255) * 587 + (n & 255) * 114) / 1000 < 140 ? '#ffffff' : '#111111'; };
+    return [...T.map((t) => ({ team: t, fg: fg(t.color), list: L.filter((q) => teamIdOf(p, q, dd) === t.id) })), { team: null, fg: '', list: L.filter((q) => !T.some((t) => t.id === teamIdOf(p, q, dd))) }].filter((g) => g.list.length);
+  };
+  const teamByName = (p, name, dayId) => { if (!p.teams || !p.teams.on) return null; const q = p.people.find((x) => (x.name || '(bez mena)') === name); return (q && p.teams.list.find((t) => t.id === teamIdOf(p, q, dayId))) || null; };
   function dayLists(p) {
     const out = [];
     for (const d of p.days) {
@@ -453,7 +463,7 @@
       const L = p.lists || {}, day = { id: d.id, label: d.label, title: d.title, date: d.date, note: lnoteOf(p, d.id), cams: ord(cams, L.cameras || []), sound: ord(sound, L.sound || []), camCount: most > cams.size ? most : 0, techNote: lnoteOf(p, lnoteKey(d.id, 'tech', '')) };
       for (const k of ['people', 'pp', 'props']) day[k] = r[k].map((it) => Object.assign(it, { note: lnoteOf(p, lnoteKey(d.id, k, it.name)) }));
       // so zapnutými tímami idú postavy po tímoch (v poradí tímov), bez tímu na koniec
-      for (const it of day.people) it.team = teamByName(p, it.name);
+      for (const it of day.people) it.team = teamByName(p, it.name, d.id);
       if (p.teams && p.teams.on) { const n = (it) => (it.team ? p.teams.list.indexOf(it.team) : 999); day.people = day.people.map((it, i) => [it, i]).sort((a, b) => n(a[0]) - n(b[0]) || a[1] - b[1]).map((x) => x[0]); }
       if (day.note || day.techNote || day.cams.length || day.sound.length || day.camCount || day.people.length || day.pp.length || day.props.length) out.push(day);
     }
@@ -1276,5 +1286,6 @@
   }
 
   return { epCode, newCrew, peopleNames, FORMAT, VERSION, BLOCK_TYPES, CREW_COLORS, DEFAULT_LISTS, rid, esc, newBlock, newDay, newProject, normalize, INS, INS_LIST, gfxList, visible, calSync, serialize, merge, mergeComments, commentsOf, commentLines, linkSync, crewMap, crewLabel,
+    teamIdOf, teamIdIn, teamSetOf, dayIdOf,
     techSummary, syncItems, cropOf, cropRect, AUTO_RATIO, themeColor, tint, checks, toText, fromText, patchDiff, patchApply, stateAt, cleanHtml, htmlToText, htmlToMd, mdToHtml, fileBase, footerText, fmtDate, headerRows, prodText, BLOCK_COLORS, setBlockColors, blockColor, BAND_KINDS, bandColor, bandLabel, twinOf, blockWhere, bandText, mapInfo, durOf, sceneLike, newDispo, normDispo, propsList, sceneLists, teamGroups, teamsFor, dayLists, lnoteKey, usesText, noteItems, AVATAR, photoOf };
 });

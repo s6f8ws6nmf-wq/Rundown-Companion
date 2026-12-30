@@ -1501,7 +1501,6 @@ body:not(.ios) #saveState{display:none}
 .dup-list{margin:-4px 0 10px;padding:10px 14px;border:1px solid #E0A030;border-radius:10px;background:rgba(224,160,48,.12);font-size:13px}
 .dup-g{padding:6px 0;border-bottom:1px solid rgba(224,160,48,.35)}.dup-g:last-child{border-bottom:0}.dup-f{color:var(--ink);opacity:.75;margin-left:12px;font-size:12.5px}
 
-#fmt button.is-red .redA{color:#e5e7eb}
 
 .tr-list{max-height:52vh;overflow:auto;border:1px solid var(--line,#ddd);border-radius:8px;padding:6px 4px;user-select:text}
 .tr-p{display:flex;gap:12px;padding:7px 10px;line-height:1.5;border-radius:6px}.tr-p+.tr-p{border-top:1px solid color-mix(in srgb,var(--line,#ddd) 60%,transparent)}
@@ -1868,3 +1867,16 @@ textarea.cbox{display:block;width:100%;min-height:130px;resize:none;overflow:hid
 .ppc>.chip.all,.ppc>.chip.add{display:none}
 /* prilepená hlavička dňa: zakryje aj okraj a tieň scény po stranách a pod ňou sa scéna mäkko stratí */
 .dayhead{z-index:7;box-shadow:-24px 0 0 var(--bg),24px 0 0 var(--bg),0 7px 8px -1px var(--bg)}
+/* zloženia tímov */
+.tsets{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 10px}.tsets button{display:flex;flex-direction:column;align-items:flex-start;gap:1px;padding:7px 14px;border-radius:12px;height:auto;text-align:left}
+.tsets button b{font-size:13px}.tsets button small{font-size:11.5px;color:var(--mut)}.tsets button.on{border-color:var(--acc);background:var(--acc-s)}.tsets button.on b{color:var(--acc)}
+.tsets .add{flex-direction:row;align-items:center;border-style:dashed;color:var(--mut)}
+.tdays{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 12px}.tdays .teamlab{font-size:12px;font-weight:600;color:var(--mut)}.tdays>small{flex-basis:100%}
+.tdays button{font-size:12px;padding:3px 11px;border-radius:999px;color:var(--mut)}.tdays button small{margin-left:5px;opacity:.7}.tdays button.on{border-color:var(--acc);background:var(--acc-s);color:var(--acc);font-weight:700;opacity:1}
+.dayhead .tdbtn.own{color:var(--acc);background:var(--acc-s)}
+.tdcols{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin:10px 0 14px}
+.tdcol{border:1.5px solid var(--tc,var(--line));border-radius:12px;padding:0 8px 10px;min-height:110px;min-width:0;display:flex;flex-wrap:wrap;gap:6px;align-content:flex-start}
+.tdh{flex:1 0 100%;box-sizing:border-box;width:calc(100% + 16px);margin:0 -8px 2px;padding:5px 10px;min-height:32px;border-radius:10px 10px 0 0;background:var(--tc,var(--soft));color:var(--tt,var(--mut));font-size:12.5px;display:flex;gap:6px;align-items:center}.tdh b{flex:1}.tdh small{opacity:.85}
+.tdh.ed{padding:3px 4px 3px 8px}.tdh.ed input[type=color]{width:18px;height:18px;padding:0;border:2px solid var(--tt);border-radius:50%;overflow:hidden;flex:none}.tdh.ed input[type=color]::-webkit-color-swatch-wrapper{padding:0}.tdh.ed input[type=color]::-webkit-color-swatch{border:0}
+.tdh .tdn{flex:1;min-width:0;background:transparent;border-color:transparent;color:inherit;font-weight:700;font-size:12.5px;padding:2px 4px}.tdh .tdn::placeholder{color:inherit;opacity:.6}.tdh .ib{border-color:transparent;background:transparent;color:inherit;height:26px;min-height:0}
+.tdcol .chip{cursor:grab}.tdcols.pick .tdcol{cursor:pointer}.tdcol.over,.tdcols.pick .tdcol:hover{box-shadow:0 0 0 3px var(--acc-s)}

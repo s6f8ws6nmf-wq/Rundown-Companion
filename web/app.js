@@ -605,8 +605,7 @@
   document.addEventListener('input', (e) => { if (fmtEl && e.target.closest && e.target.closest('.rt') === fmtEl) { clearTimeout(fmtT); fmtT = setTimeout(placeFmt, 120); } });
   window.addEventListener('resize', placeFmt);
   $('fmt').addEventListener('mousedown', (e) => e.preventDefault());
-  // červené písmo: jeden výpočet pre tlačidlo „A“ aj pre jeho kliknutie – A je červené, keď text ešte červený nie je (klik ho zafarbí),
-  // a čierne/biele, keď je označený (alebo pod kurzorom) červený text (klik vráti pôvodnú farbu)
+  // červené písmo: jeden výpočet pre tlačidlo „A“ aj pre jeho kliknutie – zvýraznené = označený text (alebo text pod kurzorom) je červený, klik vráti pôvodnú farbu
   const redNormalize = () => {      // po uložení je červená `span.r` – na prepínanie sa zmení na <font color>
     if (!fmtEl) return;
     const els = [...fmtEl.querySelectorAll('span.r')]; if (!els.length) return;
@@ -629,7 +628,7 @@
     const ns = selTextNodes(); return ns.length > 0 && ns.every(redNodeOf);
   };
   const redBtnDraw = () => {
-    const b = document.querySelector('#fmt [data-c="red"]'); if (b) b.classList.toggle('is-red', redState());
+    const b = document.querySelector('#fmt [data-c="red"]'); if (b) b.classList.toggle('on', redState());      // zvýraznené rovnako ako B, I, U
     // ostatné tlačidlá ukazujú, čo je v označenom texte (alebo pri kurzore) zapnuté
     const sel = window.getSelection(), inEd = !!(fmtEl && sel.rangeCount && fmtEl.contains(sel.anchorNode));
     for (const x of document.querySelectorAll('#fmt button[data-c]')) {
@@ -4368,6 +4367,7 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
       h('input', { class: 'dt', value: d.title, placeholder: 'Názov dňa – napr. „NIE SME KOLIBA“', oninput: (e) => { d.title = e.target.value; commit(d); } }),
       h('div', { class: 'ddw' }, h('div', { class: 'cm-tl' }, cmAiBtn(), cmSwitch()), h('input', { class: 'dd', type: 'date', value: d.date, onchange: (e) => { setDayDate(d, e.target.value); drawDt(); } })),
       h('button', { class: 'ib', title: 'Vybrať dátum', onclick: (e) => { e.stopPropagation(); miniCal(e.currentTarget, d.date, (v, cal) => { setDayDate(d, v, cal); drawDt(); head.querySelector('.dd').value = v; }, true); } }, ico('calendar')),
+      teamsOn().length && !d.unassigned ? h('button', { class: 'ib tdbtn' + (RD.teamSetOf(doc, d.id) ? ' own' : ''), title: 'Tímy v tomto bloku/dni', onclick: () => teamsDay(d) }, ico('users')) : null,
       h('button', { class: 'ib', title: d.hid ? 'Zobraziť blok/deň natrvalo' : 'Skryť blok/deň (v exporte ostane)', onclick: () => setHid(d, null, !d.hid) }, ico(d.hid ? 'eye' : 'eyeoff')),
       h('button', { class: 'ib', title: 'Deň – ďalšie možnosti', onclick: (e) => dayMenu(e, d) }, ico('more')));
     const dt = h('div', { class: 'datetxt' }), drawDt = () => { dt.innerHTML = ''; dt.append(RD.fmtDate(d.date)); const c = calNote(d); if (c) dt.append(c); icons(dt); };
@@ -4587,6 +4587,71 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
   // poradie tímov pre celý scenár = šípky v Postavách; ťahaním pruhu tímu v produkčnom stĺpci sa mení iba poradie v tej scéne (obj.tord)
   const teamMove = (id, to) => { const L = doc.teams.list, i = L.findIndex((t) => t.id === id); if (i < 0 || to < 0 || to >= L.length || i === to) return; L.splice(to, 0, L.splice(i, 1)[0]); doc.teams.m = Date.now(); commit(doc); const y = $('main').scrollTop; renderMain(); $('main').scrollTop = y; };
   let teamDragId = null;
+  // ---------- zloženia tímov: každé platí pre vybrané bloky/dni; základné (q.team) pre všetky ostatné ----------
+  const redrawMain = () => { const y = $('main').scrollTop; renderMain(); $('main').scrollTop = y; };
+  let teamSetId = '';      // zloženie zobrazené v Postavách ('' = základné)
+  const tDays = () => doc.days.filter((d) => !d.unassigned), tDayN = (d) => d.label || d.title || 'Blok/deň';
+  const tSetDays = (v) => tDays().filter((d) => RD.teamSetOf(doc, d.id) === v);
+  const tSetNo = (v) => (v ? doc.teams.sets.indexOf(v) + 2 : 1);
+  const tRange = (L) => {      // DEŇ 1 – DEŇ 4, DEŇ 6
+    const all = tDays(), out = []; let k = 0;
+    while (k < L.length) { let e = k; while (e + 1 < L.length && all.indexOf(L[e + 1]) === all.indexOf(L[e]) + 1) e++; if (e - k >= 2) out.push(`${tDayN(L[k])} – ${tDayN(L[e])}`); else for (let i = k; i <= e; i++) out.push(tDayN(L[i])); k = e + 1; }
+    return out.join(', ');
+  };
+  const tSave = () => { doc.teams.m = Date.now(); commit(doc); };
+  const tAssign = (v, ids) => { for (const x of doc.teams.sets || []) x.days = x.days.filter((k) => !ids.includes(k)); if (v) v.days.push(...ids); };
+  const tNew = (from, ids) => { const v = { id: RD.rid('z'), days: [], map: Object.fromEntries(doc.people.filter((q) => q.name).map((q) => [q.id, RD.teamIdIn(from, q)])) }; (doc.teams.sets = doc.teams.sets || []).push(v); tAssign(v, ids); return v; };
+  const tPut = (v, q, id) => { if (v) v.map[q.id] = id; else q.team = id; };
+  // tabuľa: stĺpec = tím; postava sa presunie ťahaním, alebo klikom na postavu a potom na tím. edit = v hlavičke stĺpca sa mení názov, farba a poradie tímu
+  function teamBoard(v, onMove, edit) {
+    const cols = h('div', { class: 'tdcols' }), T = doc.teams; let sel = '';
+    const move = (qid, id) => { const q = doc.people.find((x) => x.id === qid); sel = ''; if (!q || RD.teamIdIn(v, q) === id) return draw(); onMove(q, id); };
+    const draw = () => {
+      cols.innerHTML = ''; cols.classList.toggle('pick', !!sel);
+      [...T.list, null].forEach((t, i) => {
+        const id = t ? t.id : '', L = doc.people.filter((q) => { const k = RD.teamIdIn(v, q); return q.name && (t ? k === id : !T.list.some((y) => y.id === k)); });
+        const head = !t ? h('div', { class: 'tdh' }, h('b', {}, 'BEZ TÍMU'), h('small', {}, String(L.length)))
+          : !edit ? h('div', { class: 'tdh' }, h('b', {}, t.name || 'TÍM'), h('small', {}, String(L.length)))
+          : h('div', { class: 'tdh ed', onclick: (e) => { if (!sel) e.stopPropagation(); } }, h('input', { type: 'color', value: t.color, title: 'Farba tímu', onchange: (e) => { t.color = e.target.value; tSave(); redrawMain(); } }),
+            h('input', { class: 'tdn', value: t.name, placeholder: 'NÁZOV TÍMU', oninput: (e) => { t.name = e.target.value; tSave(); }, onchange: () => redrawMain() }), h('small', {}, String(L.length)),
+            h('button', { class: 'ib', title: 'Ďalšie možnosti tímu', onclick: (e) => { e.stopPropagation(); menu(e, [
+              ...(i > 0 ? [{ label: 'Posunúť tím vyššie', fn: () => teamMove(t.id, i - 1) }] : []), ...(i < T.list.length - 1 ? [{ label: 'Posunúť tím nižšie', fn: () => teamMove(t.id, i + 1) }] : []), '-',
+              { label: 'Zmazať tím (postavy ostanú)', cls: 'dng', fn: () => { T.list.splice(i, 1); tSave(); redrawMain(); toast(`Tím „${t.name}“ zmazaný.`, { label: 'Vrátiť', fn: () => { T.list.splice(i, 0, t); tSave(); redrawMain(); } }); } }]); } }, ico('more')));
+        const col = h('div', { class: 'tdcol' + (t ? '' : ' none'), 'data-team': id, style: t ? `--tc:${t.color};--tt:${RDPlan.textOn(t.color)}` : null, onclick: () => { if (sel) move(sel, id); } }, head,
+          L.map((q) => { const c = h('span', { class: 'chip person-chip' + (sel === q.id ? ' on' : ''), role: 'button', draggable: 'true', title: 'Presuňte do iného tímu – ťahaním, alebo kliknite na postavu a potom na tím', onclick: (e) => { if (sel && sel !== q.id) return; e.stopPropagation(); sel = sel ? '' : q.id; draw(); } }, h('img', { src: RD.photoOf(q), draggable: 'false' }), q.name);
+            c.addEventListener('dragstart', (e) => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/x-rdperson', q.id); }); return c; }));
+        col.addEventListener('dragover', (e) => { if ([...e.dataTransfer.types].includes('text/x-rdperson')) { e.preventDefault(); col.classList.add('over'); } });
+        col.addEventListener('dragleave', (e) => { if (!col.contains(e.relatedTarget)) col.classList.remove('over'); });
+        col.addEventListener('drop', (e) => { const p = e.dataTransfer.getData('text/x-rdperson'); if (!p) return; e.preventDefault(); move(p, id); });
+        cols.append(col);
+      });
+      icons(cols);
+    };
+    draw(); return cols;
+  }
+  // „Platí pre“: klik na deň ho pridá do tohto zloženia (z iného sa vyberie); ďalší klik ho vráti do základného
+  function teamDays(v, done) {
+    return h('div', { class: 'tdays' }, h('span', { class: 'teamlab' }, 'Platí pre:'), tDays().map((d) => { const o = RD.teamSetOf(doc, d.id), on = o === v;
+      return h('button', { type: 'button', class: on ? 'on' : '', disabled: on && !v, title: on ? (v ? 'Vrátiť tento blok/deň do zloženia 1' : 'Základné zloženie platí vždy, keď deň nemá iné') : 'Použiť toto zloženie aj v tomto bloku/dni', onclick: () => { tAssign(on ? null : v, [d.id]); tSave(); done(); } }, tDayN(d), on ? null : h('small', {}, String(tSetNo(o)))); }));
+  }
+  // tímy priamo z hlavičky dňa: prvá zmena vytvorí nové zloženie pre tento deň (alebo aj pre ďalšie dni), ostatné dni ostanú
+  function teamsDay(d) {
+    const box = h('div', { class: 'tday' }); let scope = 'one', split = false;
+    const draw = () => {
+      box.innerHTML = '';
+      const v = RD.teamSetOf(doc, d.id), L = tSetDays(v), next = L.slice(L.indexOf(d)), ask1 = !split && L.length > 1;
+      if (ask1) box.append(h('div', { class: 'tdays' }, h('span', { class: 'teamlab' }, 'Zmena bude platiť:'), [['one', `Iba ${tDayN(d)}`], ...(next.length > 1 && next.length < L.length ? [['next', `Od ${tDayN(d)} ďalej`]] : []), ['all', 'Všade, kde je toto zloženie']].map(([k, n]) => h('button', { type: 'button', class: scope === k ? 'on' : '', onclick: () => { scope = k; draw(); } }, n)),
+        h('small', { class: 'note-s' }, `Zloženie ${tSetNo(v)} teraz platí: ${tRange(L)}`)));
+      else box.append(h('p', { class: 'note-s' }, `Zloženie ${tSetNo(v)} platí: ${tRange(L)}`));
+      box.append(teamBoard(v, (q, id) => {
+        let w = v; if (ask1 && scope !== 'all') w = tNew(v, (scope === 'one' ? [d] : next).map((x) => x.id)); if (ask1) split = true;
+        tPut(w, q, id); tSave(); draw();
+      }), h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: closeDialog }, 'Hotovo'),
+        (doc.teams.sets || []).length ? h('select', { title: 'Použiť v tomto bloku/dni iné zloženie', onchange: (e) => { tAssign(e.target.value === '1' ? null : doc.teams.sets[e.target.value - 2], [d.id]); split = false; tSave(); draw(); } }, [null, ...doc.teams.sets].map((x) => h('option', { value: String(tSetNo(x)), selected: x === v }, `Zloženie ${tSetNo(x)}${tSetDays(x).length ? ' · ' + tRange(tSetDays(x)) : ''}`))) : null));
+    };
+    draw(); dialog(`Tímy – ${tDayN(d)}`, box, true);
+    const y = $('main'); const ob = new MutationObserver(() => { if (!box.isConnected || $('dlg').hidden) { ob.disconnect(); if (y) redrawMain(); } }); ob.observe($('dlg'), { attributes: true, childList: true, subtree: true });
+  }
   function teamDrag(head, box, t, obj, done) {
     head.draggable = true;
     head.addEventListener('dragstart', (e) => { e.stopPropagation(); teamDragId = { id: t.id, obj }; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/x-rdteam', t.id); });
@@ -4603,8 +4668,8 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
     const order = () => obj[key].sort((x, y) => doc.people.findIndex((p) => p.id === x) - doc.people.findIndex((p) => p.id === y));
     const draw = () => {
       chips.innerHTML = '';
-      const teams = RD.teamsFor(doc, obj), inTeam = (t) => doc.people.filter((q) => q.name && q.team === t.id);
-      const groups = [...teams.map((t) => [t, inTeam(t)]).filter((x) => x[1].length), [null, doc.people.filter((q) => q.name && !teams.some((t) => t.id === q.team))]];
+      const teams = RD.teamsFor(doc, obj), dd = RD.dayIdOf(doc, obj), tid = (q) => RD.teamIdOf(doc, q, dd), inTeam = (t) => doc.people.filter((q) => q.name && tid(q) === t.id);
+      const groups = [...teams.map((t) => [t, inTeam(t)]).filter((x) => x[1].length), [null, doc.people.filter((q) => q.name && !teams.some((t) => t.id === tid(q)))]];
       const none = compact ? groups.filter(([t, list]) => t && !list.some((q) => obj[key].includes(q.id))) : [];
       for (const [t, list] of groups) {
         if (none.some((x) => x[0] === t)) continue;
@@ -7138,24 +7203,26 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
   // karta Tímy (Postavy): zapnutie, názvy a farby tímov; pri postave je potom výber tímu
   function teamsCard() {
     const T = doc.teams || { on: false, list: [], m: 0 };
-    const save = (re) => { T.m = Date.now(); doc.teams = T; commit(doc); if (re) renderMain(); };
+    const save = () => { doc.teams = T; tSave(); redrawMain(); };
     const add = () => { const k = T.list.length; T.list.push({ id: RD.rid('t'), name: 'TÍM ' + String.fromCharCode(65 + (k % 26)), color: TEAM_COL[k % TEAM_COL.length] }); };
     const card = h('div', { class: 'card' }, h('h3', {}, 'Tímy'),
-      h('label', { class: 'chk' }, h('input', { type: 'checkbox', id: 'teamsOn', checked: T.on, onchange: (e) => { T.on = e.target.checked; if (T.on && !T.list.length) { add(); add(); } save(true); } }), ' Rozdeliť postavy na tímy'),
-      h('p', { class: 'note-s' }, T.on ? 'V scéne potom jedným klikom vyberiete celý tím, alebo každú postavu zvlášť. Poradie tu platí pre celý scenár; v jednej scéne ho zmeníte ťahaním tímu v produkčnom stĺpci.' : 'Keď je vypnuté, tímy sa nikde nezobrazujú.'));
-    if (T.on) card.append(h('div', { class: 'teams' }, T.list.map((t, i) => h('div', { class: 'teamed' },
-      h('input', { type: 'color', value: t.color, title: 'Farba tímu', onchange: (e) => { t.color = e.target.value; save(true); } }),
-      h('input', { value: t.name, placeholder: 'NÁZOV TÍMU', oninput: (e) => { t.name = e.target.value; save(false); }, onchange: () => renderMain() }),
-      h('small', { class: 'note-s' }, `${doc.people.filter((q) => q.team === t.id).length} postáv`),
-      h('button', { class: 'ib', title: 'Posunúť tím vyššie', disabled: i === 0, onclick: () => teamMove(t.id, i - 1) }, ico('up')), h('button', { class: 'ib', title: 'Posunúť tím nižšie', disabled: i === T.list.length - 1, onclick: () => teamMove(t.id, i + 1) }, ico('down')),
-      h('button', { class: 'ib', title: 'Zmazať tím (postavy ostanú)', onclick: () => { T.list.splice(i, 1); save(true); toast(`Tím „${t.name}“ zmazaný.`, { label: 'Vrátiť', fn: () => { T.list.splice(i, 0, t); save(true); } }); } }, ico('x'))))),
-      h('div', { class: 'mbtns' }, h('button', { onclick: () => { add(); save(true); } }, ico('plus', 'Pridať tím'))));
+      h('label', { class: 'chk' }, h('input', { type: 'checkbox', id: 'teamsOn', checked: T.on, onchange: (e) => { T.on = e.target.checked; if (T.on && !T.list.length) { add(); add(); } save(); } }), ' Rozdeliť postavy na tímy'));
+    if (!T.on) { card.append(h('p', { class: 'note-s' }, 'Keď je vypnuté, tímy sa nikde nezobrazujú.')); return card; }
+    const S = T.sets || [], v = S.find((x) => x.id === teamSetId) || null; teamSetId = v ? v.id : '';
+    const mk = () => { const w = tNew(v, []); teamSetId = w.id; save(); };
+    if (S.length) card.append(h('div', { class: 'tsets' }, [null, ...S].map((x) => h('button', { type: 'button', class: x === v ? 'on' : '', onclick: () => { teamSetId = x ? x.id : ''; redrawMain(); } }, h('b', {}, `Zloženie ${tSetNo(x)}`), h('small', {}, tRange(tSetDays(x)) || 'vyberte dni'))),
+      h('button', { type: 'button', class: 'add', title: 'Nové zloženie – začne ako kópia zobrazeného', onclick: mk }, ico('plus', 'Nové zloženie'))), teamDays(v, () => redrawMain()));
+    card.append(teamBoard(v, (q, id) => { tPut(v, q, id); save(); }, true), h('div', { class: 'mbtns' }, h('button', { onclick: () => { add(); save(); } }, ico('plus', 'Pridať tím')),
+      !S.length && tDays().length > 1 ? h('button', { title: 'Tímy budú v niektorých dňoch zložené inak', onclick: mk }, ico('calendar', 'Iné zloženie pre niektoré dni')) : null,
+      v ? h('button', { title: 'Dni tohto zloženia budú mať zloženie 1', onclick: () => { const i = S.indexOf(v); S.splice(i, 1); if (!S.length) delete T.sets; teamSetId = ''; save(); toast('Zloženie je zmazané.', { label: 'Vrátiť', fn: () => { T.sets = T.sets || []; T.sets.splice(i, 0, v); teamSetId = v.id; save(); } }); } }, ico('trash', 'Zmazať zloženie')) : null),
+      h('p', { class: 'note-s' }, 'Postavu presuniete ťahaním, alebo kliknite na ňu a potom na tím. Poradie tímov v jednej scéne zmeníte ťahaním tímu v produkčnom stĺpci.'));
     return card;
   }
-  const teamOf = (q) => teamsOn().find((t) => t.id === q.team);
-  // „Pridať do tímu“ pri postave – iba keď sú tímy zapnuté; ďalší klik na vybraný tím postavu z neho vyberie
-  const teamSel = (q) => (teamsOn().length ? [h('div', { class: 'teampick' }, h('span', { class: 'teamlab' }, q.team && teamOf(q) ? 'Tím:' : 'Pridať do tímu:'),
-    teamsOn().map((t) => h('button', { type: 'button', class: q.team === t.id ? 'on' : '', style: `--tc:${t.color}`, title: q.team === t.id ? 'Vybrať z tímu' : 'Pridať do tímu', onclick: () => { q.team = q.team === t.id ? '' : t.id; commit(doc); const y = $('main').scrollTop; renderMain(); $('main').scrollTop = y; } }, t.name || 'TÍM')))] : []);
+  const teamSetNow = () => (doc.teams && (doc.teams.sets || []).find((x) => x.id === teamSetId)) || null;
+  const teamIdNow = (q) => RD.teamIdIn(teamSetNow(), q), teamOf = (q) => teamsOn().find((t) => t.id === teamIdNow(q));
+  // „Pridať do tímu“ pri postave – iba keď sú tímy zapnuté, v zobrazenom zložení; ďalší klik na vybraný tím postavu z neho vyberie
+  const teamSel = (q) => (teamsOn().length ? [h('div', { class: 'teampick' }, h('span', { class: 'teamlab' }, teamSetNow() ? `Zloženie ${tSetNo(teamSetNow())}:` : teamOf(q) ? 'Tím:' : 'Pridať do tímu:'),
+    teamsOn().map((t) => { const on = teamIdNow(q) === t.id; return h('button', { type: 'button', class: on ? 'on' : '', style: `--tc:${t.color}`, title: on ? 'Vybrať z tímu' : 'Pridať do tímu', onclick: () => { tPut(teamSetNow(), q, on ? '' : t.id); tSave(); redrawMain(); } }, t.name || 'TÍM'); }))] : []);
   function viewPeople() {
     const page = h('div', { class: 'page head' }, teamsCard()), hostGrid = h('div', { class: 'ppl', style: 'grid-template-columns:minmax(0,860px)' });
     if (!dir.show || dir.show !== dirShow()) dirLoad().then((c) => { if (c && view === 'people') renderMain(); });
