@@ -1,5 +1,10 @@
 # Zmeny (Mac a Windows)
 
+## 1.7.25
+- Tímy: pod postavou tlačidlá „Pridať do tímu“; v pravom stĺpci scény má každý tím farebný pruh s názvom a postavami.
+- GFX: vlastná tyrkysová lišta vedľa formátovania textu, ✕ na bloku GFX (s „Vrátiť“).
+- Claude: v spodnej lište iba „Kredit: zostatok/limit $“; kredit sa nastavuje v Nastaveniach › AI.
+
 ## 1.7.24
 - Claude: v spodnej lište aj celková spotreba („spolu“) a odhad zostatku kreditov, ktorý raz zadáte zo stránky Claude.
 
