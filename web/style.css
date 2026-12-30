@@ -1882,9 +1882,9 @@ textarea.cbox{display:block;width:100%;min-height:130px;resize:none;overflow:hid
 .tdcol .chip{cursor:grab}.tdcols.pick .tdcol{cursor:pointer}.tdcol.over,.tdcols.pick .tdcol:hover{box-shadow:0 0 0 3px var(--acc-s)}
 /* mená postáv v texte scény (names.js) */
 body:not(.who-off) .rt .who{display:inline;padding:0 .45em 0 1.45em;border-radius:.65em;background:var(--acc-s) .15em 50%/1.1em 1.1em no-repeat;color:var(--ink);font-weight:500;cursor:pointer;white-space:nowrap}
-body:not(.who-off) .rt .who[data-p^="pp:"]{padding:0 .5em;background-color:var(--hover)}
-body:not(.who-off) .rt .who[data-p^="pp:"] b{font-size:.8em;color:var(--mut)}
-body:not(.who-off) .rt .who[data-p^="pp:"] b::after{content:'';display:inline-block;height:1.2em;width:.1em;vertical-align:-.25em;border-radius:3px;background:#fff center/calc(100% - .3em) auto no-repeat;background-size:contain;background-origin:content-box;box-sizing:border-box;padding:1px 2px}
+body:not(.who-off) .rt .who[data-p^="pp:"]{padding:0 .5em;background-color:var(--hover);font-size:.8em;letter-spacing:.2px;border-radius:.7em}
+body:not(.who-off) .rt .who[data-p^="pp:"] b{font-size:.88em;color:var(--mut)}
+body:not(.who-off) .rt .who[data-p^="pp:"] b::after{display:inline-block;height:1.15em;vertical-align:-.22em;border-radius:2px;background:#fff center/contain no-repeat;background-origin:content-box;box-sizing:border-box;padding:1px 2px}
 body:not(.who-off) .rt .who:hover{box-shadow:0 0 0 1.5px var(--acc)}
 body.who-off #fmt [data-c="who"]{display:none}
 .pphead{display:flex;align-items:center;gap:10px;padding:6px 8px}.whopop .pplogo{width:auto;max-width:90px;height:26px;border-radius:4px;background:#fff;padding:2px;object-fit:contain}

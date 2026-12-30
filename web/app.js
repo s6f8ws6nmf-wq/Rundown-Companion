@@ -547,7 +547,13 @@
   const whoOn = () => localStorage.getItem('rd.who') !== '0';
   // logá PP: doc.brands [{name, logo}] – stiahnu sa raz z Wikimedia Commons (voľne dostupné, bez kľúča), dajú sa vymeniť alebo vložiť vlastné
   const brandKey = (s) => RDNames.ppId(s), brandOf = (s) => ((doc && doc.brands) || []).find((x) => brandKey(x.name) === brandKey(s)), brandWait = new Map();
-  let ppList = [], ppAt = 0; const brandNames = () => { if (Date.now() - ppAt > 3000 || !ppList.length) { ppAt = Date.now(); ppList = [...new Set([...((doc && doc.brands) || []).map((x) => x.name), ...(doc && doc.days ? RD.sceneLists(doc).pp.map((x) => x.name.replace(/\s*\(.*$/, '').trim()) : [])])].filter((x) => x.length > 1 && x.length < 40); } return ppList; };
+  let ppList = [], ppT = null; const brandNames = () => ppList;
+  // číta iba polia PP (nie celý scenár), po krátkych kúskoch v pokoji – scéna, ktorá sa nezmenila, sa nečíta znova
+  const ppSeen = new WeakMap(), ppOf = (b) => { const src = (b.pp || '') + '\u0001' + (/PP|product/i.test(b.note || '') ? b.note : ''), c = ppSeen.get(b); if (c && c.src === src) return c.l; const l = src.length > 1 ? RD.noteItems(b, 'pp').map((x) => x.replace(/\s*\(.*$/, '').trim()) : []; ppSeen.set(b, { src, l }); return l; };
+  const brandSetList = (L) => { ppList = [...new Set([...((doc && doc.brands) || []).map((x) => x.name), ...L])].filter((x) => x.length > 1 && x.length < 40); };
+  const brandScan = () => brandSetList(ppList);
+  const brandSoon = () => { if (!whoOn()) return; clearTimeout(ppT); ppT = setTimeout(() => { if (Date.now() - typedAt < 700) return brandSoon(); const d = doc, Q = ((d && d.days) || []).flatMap((x) => x.blocks), L = [];
+    const step = (dl) => { if (doc !== d) return; if (Date.now() - typedAt < 300) return brandSoon(); const t = performance.now(); while (Q.length && performance.now() - t < 6) L.push(...ppOf(Q.shift())); if (Q.length) requestIdleCallback(step); else { brandSetList(L); requestIdleCallback(() => whoUi.refresh()); } }; requestIdleCallback(step); }, 400); };
   async function brandLogos(name) {
     const r = await Host.http({ url: 'https://commons.wikimedia.org/w/api.php?' + new URLSearchParams({ action: 'query', format: 'json', origin: '*', generator: 'search', gsrnamespace: '6', gsrlimit: '12', gsrsearch: `intitle:"${name.replace(/"/g, '')}" intitle:logo`, prop: 'imageinfo', iiprop: 'url', iiurlwidth: '160' }) }); if (r.status !== 200) throw new Error('Wikimedia ' + r.status);
     const k = brandKey(name).slice(3), ok = (t) => (' ' + brandKey(t).slice(3).replace(/-/g, ' ') + ' '), sc = (t) => { const x = ok(t).replace(/ (file|logo|svg|png|jpg|new|current) /g, ' ').replace(/ (file|logo|svg|png|jpg) /g, ' ').trim(); return x === k.replace(/-/g, ' ') ? 0 : x.startsWith(k.replace(/-/g, ' ') + ' ') ? 1 : 2; };
@@ -559,7 +565,7 @@
   const whoUi = RDNames.ui({ brands: brandNames, logo: (n) => (brandOf(n) || {}).logo || '', logos: brandLogos, setLogo: brandGet,
     findLogo: (n) => { const k = brandKey(n); if (!brandWait.has(k)) brandWait.set(k, brandLogos(n).then((L) => (L.length ? brandGet(n, L[0]) : '')).catch((e) => { brandWait.delete(k); throw e; })); return brandWait.get(k); },
     ownLogo: (n) => new Promise((ok) => pickPhotos(async (l) => ok(brandSet(n, await logoShrink(l[0].thumb))), 'logo_' + n)),
-    addBrand: (n) => { if (!brandOf(n)) brandSet(n, ''); ppAt = 0; },
+    addBrand: (n) => { if (!brandOf(n)) brandSet(n, ''); brandScan(); },
     people: () => (doc && doc.people) || [], photo: (q) => RD.photoOf(q), on: whoOn, scene: (el) => { const k = el.closest('.blk'); if (!k) return []; for (const d of doc.days) for (const b of d.blocks) if (b.id === k.dataset.id) return b.people || []; return []; } });
   document.body.classList.toggle('who-off', !whoOn());
   function rt(html, onChange, ph, cls) {
@@ -593,7 +599,7 @@
   let fmtEl = null, fmtT = null;
   document.addEventListener('focusin', (e) => {
     const el = e.target.closest && e.target.closest('.rt');
-    fmtEl = el || null;
+    fmtEl = el || null; if (el) brandSoon();
     { const b = $('fmt').querySelector('[data-c="hl"]'); if (b) b.hidden = !(cmOn && el); }      // zvýrazňovačka: v ľubovoľnom texte
     $('fmt').hidden = !el; document.body.classList.toggle('fmt-on', !!el);
     placeFmt();

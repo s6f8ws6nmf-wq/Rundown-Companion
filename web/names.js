@@ -104,7 +104,7 @@
     const css = document.createElement('style'); document.head.append(css);
     const el$ = (t, c, ...k) => { const e = document.createElement(t); if (c) e.className = c; e.append(...k.filter((x) => x != null)); return e; };
     const thumbs = new Map(), ratio = new Map();
-    const drawCss = () => { css.textContent = [...thumbs].map(([id, u]) => `body:not(.who-off) .rt .who[data-p="${CSS.escape(id)}"]${id.startsWith('pp:') ? ' b::after' : ''}{background-image:url("${u}")${id.startsWith('pp:') ? `;width:${Math.min(4.2, (ratio.get(id) || 1) * 1.05 + .3).toFixed(2)}em;margin:0 .35em` : ''}}`).join('\n'); };
+    const drawCss = () => { css.textContent = [...thumbs].map(([id, u]) => `body:not(.who-off) .rt .who[data-p="${CSS.escape(id)}"]${id.startsWith('pp:') ? ' b::after' : ''}{${id.startsWith('pp:') ? "content:'';" : ''}background-image:url("${u}")${id.startsWith('pp:') ? `;width:${Math.min(4.2, (ratio.get(id) || 1) * 1.05 + .3).toFixed(2)}em;margin:0 .35em` : ''}}`).join('\n'); };
     let cssT = null; const thumb = (q) => {      // malá fotka 40 px, aby bublina neťahala veľký obrázok
       const im = new Image(); im.onload = () => { const s = Math.min(im.naturalWidth, im.naturalHeight) || 40, c = document.createElement('canvas'); c.width = c.height = 40; const x = c.getContext('2d'); x.beginPath(); x.arc(20, 20, 20, 0, 7); x.clip(); x.fillStyle = '#d5dae2'; x.fillRect(0, 0, 40, 40); x.drawImage(im, ((im.naturalWidth || s) - s) / 2, 0, s, s, 0, 0, 40, 40); try { thumbs.set(q.id, c.toDataURL()); } catch (_) {} clearTimeout(cssT); cssT = setTimeout(drawCss, 50); }; im.src = o.photo(q);
     };
