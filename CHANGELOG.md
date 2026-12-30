@@ -1,5 +1,9 @@
 # Zmeny (Mac a Windows)
 
+## 1.7.28
+- Výpisy: výber viacerých druhov naraz (grafika, prestrihy, cliffhangery, postavy, technika, PP, rekvizity), všetky dni alebo jeden, samostatný export do PDF a Wordu.
+- Tlačidlá PRESTRIH, GFX a CLIFFHANGER sú hneď pod textom scény.
+
 ## 1.7.27
 - Tlačidlá PRESTRIH (fialové), GFX a CLIFFHANGER pod scénou: blok sa vloží na kurzor, inak na koniec textu; dá sa presúvať myšou. Doterajší Cliffhanger je na konci textu scény.
 - Export scenára (PDF, Word): voľba „Pridať na koniec výpis grafiky (GFX)“ – presné texty grafík po dňoch s časom a scénou. Prestrih je v exporte jemne sivý.

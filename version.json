@@ -1,6 +1,6 @@
 {
-  "version": "1.7.27",
-  "notes": "• Tlačidlá PRESTRIH, GFX a CLIFFHANGER – blok vložíte alebo pretiahnete kamkoľvek do textu scény\n• Výpis grafiky (GFX) na konci scenára – zakliknete ho pri exporte\n• Dátum dňa z kalendára výrob ostáva prepojený: zmena v kalendári sa prenesie do scenára aj dispozícií\n• V dispozíciách sa dátum vyberá rovnako ako v scenári\n• Počasie reaguje na nový dátum hneď\n• Skrytý blok/deň a scéna ostávajú na mieste sivé; dni sa dajú zbaliť šípkou",
+  "version": "1.7.28",
+  "notes": "• Výpisy: zakliknete, čo chcete vypísať (grafika, prestrihy, cliffhangery, postavy, technika, PP, rekvizity), a uložíte ako PDF alebo Word\n• Tlačidlá PRESTRIH, GFX a CLIFFHANGER sú hneď pod textom scény",
   "ios": {
     "version": "1.8.21",
     "build": 276,
