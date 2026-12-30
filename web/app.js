@@ -448,7 +448,7 @@
       return { r, x: q.left, y: q.top, w: 3, h: Math.min(q.height || 20, 24) };
     };
     const move = (ev) => {
-      if (!on) { if (Math.hypot(ev.clientX - x0, ev.clientY - y0) < 5) return; on = true; el.classList.add('insdrag'); lay = h('div', { class: 'inslayer' }); bar = h('div', { class: 'insbar ' + kind }); tag = h('div', { class: 'instag ' + kind }, RD.INS[kind]); lay.append(bar, tag); document.body.append(lay); if (sc) scT = setInterval(() => { const q = sc.getBoundingClientRect(), up = q.top + 100 - last.clientY, dn = last.clientY - q.bottom + 50, v = up > 0 ? -Math.min(14, 3 + up / 6) : dn > 0 ? Math.min(14, 3 + dn / 5) : 0; if (v) { sc.scrollTop += v; draw(); } }, 16); if (node) node.classList.add('insfrom'); }
+      if (!on) { if (Math.hypot(ev.clientX - x0, ev.clientY - y0) < 5) return; on = true; el.classList.add('insdrag'); lay = h('div', { class: 'inslayer' }); bar = h('div', { class: 'insline ' + kind }); tag = h('div', { class: 'instag ' + kind }, RD.INS[kind]); lay.append(bar, tag); document.body.append(lay); if (sc) scT = setInterval(() => { const q = sc.getBoundingClientRect(), up = q.top + 100 - last.clientY, dn = last.clientY - q.bottom + 50, v = up > 0 ? -Math.min(14, 3 + up / 6) : dn > 0 ? Math.min(14, 3 + dn / 5) : 0; if (v) { sc.scrollTop += v; draw(); } }, 16); if (node) node.classList.add('insfrom'); }
       last = ev; ev.preventDefault(); if (!raf) raf = requestAnimationFrame(draw);      // najviac raz za snímku
     };
     const draw = () => {

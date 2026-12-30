@@ -1858,7 +1858,7 @@ textarea.cbox{display:block;width:100%;min-height:130px;resize:none;overflow:hid
 .inslayer{position:fixed;inset:0;z-index:9999;pointer-events:none;contain:strict}
 .inslayer>*{will-change:transform;left:0;top:0}
 .insfrom{opacity:.4}
-.insbar{position:absolute;background:#0E8A8A!important;border:0;padding:0;margin:0;border-radius:2px}.insbar.prestrih{background:#7C3AED!important}.insbar.clif{background:#F57C00!important}.insbar:before,.instag:before{content:none!important}
+.insline{position:absolute;background:#0E8A8A!important;border:0;padding:0;margin:0;border-radius:2px}.insline.prestrih{background:#7C3AED!important}.insline.clif{background:#F57C00!important}.insline:before,.instag:before{content:none!important}
 .instag{position:absolute;margin:0;padding:3px 9px;border:0;border-radius:7px;font-size:11px;font-weight:700;color:#fff;background:#0E8A8A}.instag.prestrih{background:#7C3AED}.instag.clif{background:#F57C00}
 
 .blk.act .insbtns{margin-top:10px}
