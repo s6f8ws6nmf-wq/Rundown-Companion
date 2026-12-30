@@ -1,6 +1,6 @@
 {
-  "version": "1.7.31",
-  "notes": "• Písanie sa vo veľkom scenári nezasekáva, menej zaťažuje iCloud\n• Tímy môžu mať v každom bloku/dni iné zloženie\n• Vymazanie celej scény sa potvrdzuje",
+  "version": "1.7.32",
+  "notes": "• Mená postáv v texte scény sa menia na bubliny s fotkou v správnom páde (vypnúť: Nastavenia › Scenár)\n• PP v texte ako bublina s logom\n• Opravená voľba výpisov v exporte dispozícií",
   "ios": {
     "version": "1.8.21",
     "build": 276,

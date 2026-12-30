@@ -1,5 +1,12 @@
 # Zmeny (Mac a Windows)
 
+## 1.7.32
+- Mená v texte scény: napísané „Maťo“ alebo „s Renátou“ sa zmení na bublinu s fotkou a celým menom postavy v správnom páde. Pri slovách ako šéf, otec či čašníčka appka ponúkne konkrétnu postavu podľa rolí v Postavách.
+- Kliknutím na bublinu sa zmení postava, tvar mena alebo sa vráti obyčajný text. Označené slovo sa dá zmeniť na postavu alebo PP ikonou v lište.
+- PP: značka z poľa PP sa v texte zmení na bublinu s logom (hľadá sa na Wikimedia Commons, dá sa vložiť vlastné).
+- Vypínač: Nastavenia › Scenár › „Mená v texte scény“.
+- Export dispozícií: „S výpismi“ a „Bez výpisov“ platí v oboch dizajnoch.
+
 ## 1.7.31
 - Písanie vo veľkom scenári s fotkami sa nezasekáva; ukladanie je rýchlejšie a počká na pauzu v písaní.
 - Záloha do iCloudu beží až po chvíli bez zmien (najneskôr po 4 minútach), pri prepnutí do inej appky a pri zatvorení.
