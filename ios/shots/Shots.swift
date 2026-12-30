@@ -18,6 +18,11 @@ final class Shots: XCTestCase {
         if t.waitForExistence(timeout: 5) { t.tap() } else { tap(app.buttons[n].firstMatch) }
     }
     func chip(_ n: String) { tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", n)).firstMatch) }
+    func ready(_ text: String) {
+        let e = app.webViews.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] %@", text)).firstMatch
+        if !e.waitForExistence(timeout: 90) { print("SHOTS nenačítané: \(text)") }
+        sleep(6)
+    }
     func back() { app.navigationBars.buttons.element(boundBy: 0).tap(); sleep(1) }
 
     func testStore() {
@@ -33,16 +38,17 @@ final class Shots: XCTestCase {
         }
         _ = app.staticTexts["Hostinec U Lipy"].firstMatch.waitForExistence(timeout: 40)
         sleep(4); shot("1-kniznica")
-        if tap(app.staticTexts["Hostinec U Lipy"].firstMatch) { sleep(12); shot("2-scenar"); back() }
-        for (c, n) in [("Dispozície", "3-dispozicie"), ("Prezentácie", "4-prezentacia")] {
+        if tap(app.staticTexts["Hostinec U Lipy"].firstMatch) { ready("OCHUTNÁVKA"); shot("2-scenar"); back() }
+        for (c, n, w) in [("Dispozície", "3-dispozicie", "OCHUTNÁVKA"), ("Prezentácie", "4-prezentacia", "PODNIKU")] {
             chip(c); sleep(1)
-            if tap(app.staticTexts["Hostinec U Lipy"].firstMatch) { sleep(10); shot(n); back() }
+            if tap(app.staticTexts["Hostinec U Lipy"].firstMatch) { ready(w); shot(n); back() }
         }
         chip("Všetko")
         tab("Koncept"); sleep(2)
         if tap(app.staticTexts["Bistro Stará pošta"].firstMatch) { sleep(6); shot("5-koncept"); back() }
-        tab("Kalendár"); sleep(4); shot("6-kalendar")
+        tab("Kalendár"); sleep(4); app.swipeLeft(); sleep(3); shot("6-kalendar")
         if tap(app.buttons["Týždeň"]) { sleep(2); shot("7-tyzden") }
-        XCUIDevice.shared.appearance = .dark; sleep(2); shot("8-tyzden-tmavy")
+        app.terminate(); app.launchArguments += ["-theme", "dark"]; XCUIDevice.shared.appearance = .dark; app.launch(); sleep(6)
+        tab("Kalendár"); sleep(3); tap(app.buttons["Týždeň"]); sleep(3); shot("8-tyzden-tmavy")
     }
 }

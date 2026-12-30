@@ -18,9 +18,9 @@ const days = [
   { id: 'd2', label: 'DEŇ 2', title: 'ZMENA', date: iso(3), blocks: [
     Object.assign(sc('b5', '9:00', 'PORADA TÍMU', 'Moderátor predstaví plán zmien celému tímu.', ''), { people: ['h', 'a', 'b', 'c'] }),
     Object.assign(sc('b6', '11:00', 'NOVÉ MENU', 'Kuchár skúša nové jedlá, prevádzkarka počíta náklady.', ''), { people: ['c', 'b'] })] }];
-put('Hostinec U Lipy', { id: 's1', kind: 'scen', title: 'Hostinec U Lipy', season: '1', episode: '3', work: true, workAt: Date.now(), people, days });
+put('Hostinec U Lipy', { id: 's1', kind: 'scen', title: 'Hostinec U Lipy', season: '1', episode: '3', people, days });
 put('Hostinec U Lipy – dispozícia', { id: 'x1', kind: 'dispo', title: 'Hostinec U Lipy', season: '1', episode: '3', link: { id: 's1', title: 'Hostinec U Lipy' }, people, days,
-  dispo: { placeName: 'Hostinec U Lipy', placeAddr: 'Hlavná 12, Lipová', hospital: 'Nemocnica Lipová, Nemocničná 1', baseName: 'Štúdio', base: 'Štúdiová 5',
+  dispo: { notice: '', placeName: 'Hostinec U Lipy', placeAddr: 'Hlavná 12, Lipová', hospital: 'Nemocnica Lipová, Nemocničná 1', baseName: 'Štúdio', base: 'Štúdiová 5',
     contacts: [{ role: 'výkonná produkcia', name: 'Eva Malá', phone: '0900 000 001' }, { role: 'réžia', name: 'Juraj Novák', phone: '0900 000 002' }],
     crew: [{ id: 'c1', name: 'Juraj Novák', role: 'režisér' }, { id: 'c2', name: 'Eva Malá', role: 'produkcia' }, { id: 'c3', name: 'Adam Šimko', role: 'kameraman A' }, { id: 'c4', name: 'Lucia Vargová', role: 'zvuk' }],
     days: [{ id: 'x-d1', dayId: 'd1', label: 'DEŇ 1', date: iso(2), start: '8:00', end: '18:00', departs: [{ id: 'g', time: '6:30', who: 'Štáb', vehicle: 'Dodávka 1', fromName: 'Štúdio', from: 'Štúdiová 5', toName: 'Hostinec U Lipy', to: 'Hlavná 12, Lipová', arrive: '7:30' }], rows: [{ id: 'r1', after: 'b3', time: '14:00', text: 'OBED', kind: 'meal' }] },
