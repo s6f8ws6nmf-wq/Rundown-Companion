@@ -2,6 +2,18 @@
 (function (root) {
   'use strict';
   const DICT = {
+    "Kredit:": "Guthaben:",
+    "nastaviť": "einstellen",
+    "Zostatok kreditu Claude (všetky scenáre) – nastavuje sa v Nastaveniach › AI": "Claude-Guthaben (alle Drehbücher) – einstellbar unter Einstellungen › AI",
+    "napr. 5.00": "z. B. 5.00",
+    "Zadajte sumu kreditu, napr. 5.00.": "Geben Sie den Betrag ein, z. B. 5.00.",
+    "Kredit je nastavený.": "Guthaben gespeichert.",
+    "Kredit Claude": "Claude-Guthaben",
+    "Zadajte, koľko kreditu máte na účte Claude. Appka od neho odpočítava, čo cez ňu miniete (všetky scenáre), a ukazuje to dole v lište. Spotrebu z iného počítača, iPhonu alebo webu nevidí – po dobití kredit nastavte znova.": "Geben Sie ein, wie viel Guthaben Sie bei Claude haben. Die App zieht ab, was Sie über sie ausgeben (alle Drehbücher), und zeigt es unten in der Leiste. Ausgaben von anderem Computer, iPhone oder Web sieht sie nicht – nach dem Aufladen neu einstellen.",
+    "Kredit ($)": "Guthaben ($)",
+    "Zostáva": "Übrig",
+    "Dokúpiť kredit": "Guthaben kaufen",
+    "Nastaviť kredit": "Guthaben setzen",
     "Blok GFX je zmazaný.": "GFX-Block gelöscht.",
     "Pridať do tímu:": "Zum Team hinzufügen:",
     "Vybrať z tímu": "Aus dem Team entfernen",

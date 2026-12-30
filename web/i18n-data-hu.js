@@ -2,6 +2,18 @@
 (function (root) {
   'use strict';
   const DICT = {
+    "Kredit:": "Kredit:",
+    "nastaviť": "beállítás",
+    "Zostatok kreditu Claude (všetky scenáre) – nastavuje sa v Nastaveniach › AI": "Claude kreditegyenleg (összes forgatókönyv) – a Beállítások › AI alatt állítható",
+    "napr. 5.00": "pl. 5.00",
+    "Zadajte sumu kreditu, napr. 5.00.": "Adja meg a kredit összegét, pl. 5.00.",
+    "Kredit je nastavený.": "A kredit beállítva.",
+    "Kredit Claude": "Claude kredit",
+    "Zadajte, koľko kreditu máte na účte Claude. Appka od neho odpočítava, čo cez ňu miniete (všetky scenáre), a ukazuje to dole v lište. Spotrebu z iného počítača, iPhonu alebo webu nevidí – po dobití kredit nastavte znova.": "Adja meg, mennyi kredit van a Claude fiókján. Az alkalmazás levonja belőle, amit rajta keresztül elkölt (összes forgatókönyv), és az alsó sávban mutatja. A másik gépről, iPhone-ról vagy webről történt költést nem látja – feltöltés után állítsa be újra.",
+    "Kredit ($)": "Kredit ($)",
+    "Zostáva": "Maradt",
+    "Dokúpiť kredit": "Kredit vásárlása",
+    "Nastaviť kredit": "Kredit beállítása",
     "Blok GFX je zmazaný.": "A GFX blokk törölve.",
     "Pridať do tímu:": "Csapathoz adás:",
     "Vybrať z tímu": "Eltávolítás a csapatból",

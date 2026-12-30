@@ -189,17 +189,11 @@
     w.textContent = parts.join('  ›  ');
     { const u = $('sbWho'); if (u) { const o = presOthers.map((x) => x.n + (x.doc ? ' – ' + x.doc : x.mod ? ' – ' + x.mod : '')); u.textContent = [AUTHOR, ...o].filter(Boolean).join('  ·  '); u.title = AUTHOR ? 'Kliknutím uvidíte, kto na čom pracuje' : ''; u.classList.toggle('lnk', !!AUTHOR); } }
     { const ai = $('sbAi'); if (ai) {
-      const on = !noScen && doc && doc.id && prefs.ai && prefs.ai.provider === 'claude' && prefs.ai.key;
+      const on = prefs.ai && prefs.ai.provider === 'claude' && prefs.ai.key;
       ai.hidden = !on; ai.innerHTML = '';
       if (on) {
-        const u = aiUseAll()[doc.id], est = aiEst && aiEst.id === doc.id ? aiEst : null;
-        const left = aiLeft();
-        ai.append(h('span', { class: 'sbai-t', title: 'Claude: spotreba iba na tento scenár (ukladá sa len v tomto zariadení)' }, 'Claude · tento scenár: ', h('b', {}, u ? money(u.usd) : '0 USD')),
-          h('span', { class: 'sbai-t', title: 'Všetko, čo táto appka minula v tomto zariadení (všetky scenáre)' }, 'spolu: ', h('b', {}, money(aiTotal()))),
-          ...(left == null ? [] : [h('span', { class: 'sbai-t' + (left < 1 ? ' err' : ''), title: 'Odhad: zadaný zostatok mínus spotreba cez appku odvtedy' }, 'zostáva ≈ ', h('b', {}, money(Math.max(0, left))))]),
-          h('button', { class: 'sbai-b', title: 'Zadať zostatok kreditov zo stránky Claude', onclick: aiBalDialog }, left == null ? 'Zadať zostatok' : 'Upraviť zostatok'),
-          ...(est ? [h('span', { class: 'sbai-t', title: 'Odhad ceny ďalšieho odoslania scenára do Claude' }, 'odhad odoslania ≈ ', h('b', {}, money(est.usd)))] : []),
-          h('button', { class: 'sbai-b', title: 'Otvoriť stránku Claude (Anthropic) a dokúpiť kredity', onclick: () => Host.openUrl({ url: 'https://platform.claude.com/settings/billing' }) }, 'Kredity'));
+        const b = aiBal(), t = b ? creditText() : 'nastaviť';
+        ai.append(h('button', { class: 'sbai-k' + (b && aiLeft() < 0.5 ? ' low' : ''), title: 'Zostatok kreditu Claude (všetky scenáre) – nastavuje sa v Nastaveniach › AI', onclick: () => openSettings('ai') }, 'Kredit: ', h('b', {}, t)));
       }
     } }
     const ss = $('saveState') ? $('saveState').textContent : '', sy = typeof syncSt !== 'undefined' && syncSt && typeof syncText === 'function' ? syncText(syncSt) : '';
@@ -3483,24 +3477,24 @@ ZVUK: ${doc.lists.sound.join(', ')}${await aiRefs(opts.refs == null ? 3 : opts.r
   // zostatok: Claude ho bežným kľúčom neprezradí – používateľ ho raz opíše zo stránky a appka odpočítava, čo odvtedy minula
   const aiBal = () => { try { const b = JSON.parse(localStorage.getItem('rd.aiBal') || 'null'); return b && isFinite(b.usd) ? b : null; } catch (_) { return null; } };
   const aiLeft = () => { const b = aiBal(); return b ? b.usd - (aiTotal() - b.at) : null; };
-  function aiBalDialog() {
-    const left = aiLeft(), inp = h('input', { type: 'text', inputmode: 'decimal', placeholder: 'napr. 18,50', value: left == null ? '' : Math.max(0, left).toFixed(2).replace('.', ',') });
+  const creditText = () => { const b = aiBal(); return b ? `${Math.max(0, aiLeft()).toFixed(2)}/${b.usd.toFixed(2)} $` : ''; };
+  function creditCard() {
+    const b = aiBal(), inp = h('input', { type: 'text', inputmode: 'decimal', placeholder: 'napr. 5.00', value: b ? b.usd.toFixed(2) : '', style: 'width:100%' }), now = h('b', {}, b ? creditText() : '—');
     const ok = () => {
       const t = inp.value.replace(/[^0-9,.-]/g, '').replace(',', '.'), v = Number(t);
-      if (!t || !isFinite(v) || v < 0) { toast('Zadajte sumu v USD, napr. 18,50.'); return; }
+      if (!t || !isFinite(v) || v <= 0) { toast('Zadajte sumu kreditu, napr. 5.00.'); return; }
       try { localStorage.setItem('rd.aiBal', JSON.stringify({ usd: v, at: aiTotal() })); } catch (_) {}
-      closeDialog(); statusDraw();
+      inp.value = v.toFixed(2); now.textContent = creditText(); statusDraw(); toast('Kredit je nastavený.');
     };
     inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') ok(); });
-    dialog('Zostatok kreditov Claude', h('div', {},
-      h('p', { class: 'note-s' }, 'Appka si zostatok z Claude sama prečítať nevie. Otvorte stránku s kreditmi, opíšte sem sumu v USD a appka z nej bude odpočítavať, čo cez ňu miniete. Spotrebu inde (iný počítač, iPhone, web) nevidí – po dobití alebo občas sumu zadajte znova.'),
-      h('label', {}, 'Aktuálny zostatok (USD)'), inp,
-      h('div', { class: 'btns', style: 'margin-top:12px' }, h('button', { onclick: () => Host.openUrl({ url: 'https://platform.claude.com/settings/billing' }) }, 'Otvoriť stránku s kreditmi'), h('button', { class: 'pri', onclick: ok }, 'Uložiť'))));
-    inp.focus();
+    return h('div', { class: 'card' }, h('h3', {}, 'Kredit Claude'),
+      h('p', { class: 'note-s' }, 'Zadajte, koľko kreditu máte na účte Claude. Appka od neho odpočítava, čo cez ňu miniete (všetky scenáre), a ukazuje to dole v lište. Spotrebu z iného počítača, iPhonu alebo webu nevidí – po dobití kredit nastavte znova.'),
+      h('div', { class: 'grid2' }, h('label', {}, 'Kredit ($)'), inp, h('label', {}, 'Zostáva'), now),
+      h('div', { class: 'btns' }, h('button', { onclick: () => Host.openUrl({ url: 'https://platform.claude.com/settings/billing' }) }, 'Dokúpiť kredit'), h('button', { class: 'pri', onclick: ok }, 'Nastaviť kredit')));
   }
   const AI_PRICE = { 'claude-haiku-5-5': { n: 'Haiku', p: (i) => (i > 100000 ? [0.5, 2.5] : [0.1, 0.5]) }, 'claude-sonnet-5-5': { n: 'Sonnet', p: () => [2, 10] } };
   const aiCost = (model, inp, out) => { const m = AI_PRICE[model]; if (!m) return null; const [a, b] = m.p(inp); return (inp * a + out * b) / 1e6; };
-  const money = (usd) => { const d = usd < 0.1 ? 3 : 2, f = (v) => v.toFixed(d).replace('.', ','); return `${f(usd)} USD (≈ ${f(usd * 0.93)} €)`; };
+  const money = (usd) => { const d = usd < 0.1 ? 3 : 2, f = (v) => v.toFixed(d).replace('.', ','); return `${f(usd)} $ (≈ ${f(usd * 0.93)} €)`; };
   // obsah stránok z odkazov v koncepte (stiahne ich appka); raz stiahnutá stránka sa 10 minút nesťahuje znova
   const webCache = new Map();
   let webNote = '';
@@ -10827,7 +10821,7 @@ Vráť CELÝ návrh znova v rovnakom formáte – aj scény z predošlého návr
         h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: async () => { prefs.trans = { provider: sel.value }; await Host.prefSet({ key: 'trans', value: prefs.trans }); toast('AI na preklady je nastavená.'); } }, 'Uložiť')));
     })();
     const aiCards = [
-      aiCard, transCard,
+      aiCard, creditCard(), transCard,
       h('div', { class: 'card' }, h('h3', {}, 'Groq – kontrola scenára a AI vyhľadávanie v archíve'),
         h('p', { class: 'note-s' }, 'Bezplatný kľúč získate na console.groq.com › API Keys. Kľúč ostáva iba v tomto zariadení.'),
         h('div', { class: 'grid2' }, h('label', {}, 'API kľúč'), key, h('label', {}, 'Model'), model),

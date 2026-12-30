@@ -3,6 +3,18 @@
 (function (root) {
   'use strict';
   const DICT = {
+    "Kredit:": "Credit:",
+    "nastaviť": "set",
+    "Zostatok kreditu Claude (všetky scenáre) – nastavuje sa v Nastaveniach › AI": "Claude credit left (all rundowns) – set in Settings › AI",
+    "napr. 5.00": "e.g. 5.00",
+    "Zadajte sumu kreditu, napr. 5.00.": "Enter the credit amount, e.g. 5.00.",
+    "Kredit je nastavený.": "Credit set.",
+    "Kredit Claude": "Claude credit",
+    "Zadajte, koľko kreditu máte na účte Claude. Appka od neho odpočítava, čo cez ňu miniete (všetky scenáre), a ukazuje to dole v lište. Spotrebu z iného počítača, iPhonu alebo webu nevidí – po dobití kredit nastavte znova.": "Enter how much credit you have on your Claude account. The app subtracts what you spend through it (all rundowns) and shows it in the bottom bar. It does not see spending from another computer, iPhone or web – set it again after topping up.",
+    "Kredit ($)": "Credit ($)",
+    "Zostáva": "Left",
+    "Dokúpiť kredit": "Buy credit",
+    "Nastaviť kredit": "Set credit",
     "Blok GFX je zmazaný.": "GFX block deleted.",
     "Pridať do tímu:": "Add to team:",
     "Vybrať z tímu": "Remove from team",

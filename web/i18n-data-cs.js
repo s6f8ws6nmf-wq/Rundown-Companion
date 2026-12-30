@@ -2,6 +2,18 @@
 (function (root) {
   'use strict';
   const DICT = {
+    "Kredit:": "Kredit:",
+    "nastaviť": "nastavit",
+    "Zostatok kreditu Claude (všetky scenáre) – nastavuje sa v Nastaveniach › AI": "Zůstatek kreditu Claude (všechny scénáře) – nastavuje se v Nastavení › AI",
+    "napr. 5.00": "např. 5.00",
+    "Zadajte sumu kreditu, napr. 5.00.": "Zadejte částku kreditu, např. 5.00.",
+    "Kredit je nastavený.": "Kredit je nastaven.",
+    "Kredit Claude": "Kredit Claude",
+    "Zadajte, koľko kreditu máte na účte Claude. Appka od neho odpočítava, čo cez ňu miniete (všetky scenáre), a ukazuje to dole v lište. Spotrebu z iného počítača, iPhonu alebo webu nevidí – po dobití kredit nastavte znova.": "Zadejte, kolik kreditu máte na účtu Claude. Aplikace od něj odečítá, co přes ni utratíte (všechny scénáře), a ukazuje to dole v liště. Spotřebu z jiného počítače, iPhonu nebo webu nevidí – po dobití nastavte kredit znovu.",
+    "Kredit ($)": "Kredit ($)",
+    "Zostáva": "Zbývá",
+    "Dokúpiť kredit": "Dokoupit kredit",
+    "Nastaviť kredit": "Nastavit kredit",
     "Blok GFX je zmazaný.": "Blok GFX je smazaný.",
     "Pridať do tímu:": "Přidat do týmu:",
     "Vybrať z tímu": "Vyjmout z týmu",
