@@ -262,7 +262,7 @@
     const c = RD.cropOf(m, count);
     if (!c.r) return `<img class="whole" src="${imgSrc(m)}">`;
     const pos = `${(c.x * 100).toFixed(1)}% ${(c.y * 100).toFixed(1)}%`;
-    return `<div class="crop" style="aspect-ratio:${c.r.toFixed(4)}"><img src="${imgSrc(m)}" style="object-position:${pos};transform-origin:${pos};transform:scale(${c.z})"></div>`;
+    return `<div class="crop" style="aspect-ratio:${c.r.toFixed(4)}${c.r < 0.74 ? `;width:min(100%,${(c.r * 70).toFixed(1)}mm)` : ''}"><img src="${imgSrc(m)}" style="object-position:${pos};transform-origin:${pos};transform:scale(${c.z})"></div>`;
   }
 
   // the same chips as in the app: ticked cameras / sound, people with a small photo
@@ -469,17 +469,35 @@
   .lists{break-before:page} .ldh{background:none;border:0;border-bottom:1px solid #000;color:#000;padding:0} .lgrid{column-count:2} .lc{border:0;padding:0} .lc .nm{font-size:9pt;border-color:#999} .lc .nm img{display:none} .lu,.lu i,.lh,.lt>b,.l2 td{color:#000;font-size:8.4pt} .lu i{flex-basis:38px} .l2 td{border-color:#999} .l2 td.n{background:none} .lt>b{flex-basis:62px} .ln{background:none;border-color:#000;font-size:8.4pt}` };
   const muteCss = (t) => t.replace(/#([0-9a-f]{6})\b/gi, (m, x) => '#' + dull(...[0, 2, 4].map((i) => parseInt(x.slice(i, i + 2), 16))).map((v) => v.toString(16).padStart(2, '0')).join('')).replace(/rgb\((\d+), ?(\d+), ?(\d+)\)/g, (m, a, b, c) => `rgb(${dull(+a, +b, +c).join(',')})`);
   const mute = (t) => t.replace(/<style>[\s\S]*?<\/style>|style="[^"]*"|fill="#[0-9a-f]{6}"/gi, muteCss);
+  // BUBLINY v texte (mená s fotkou, tímy s guľôčkou, PP s logom) – rovnaké ako v appke; klasický dizajn a vypnuté bubliny = obyčajný text
+  let who = { on: true, ratio: null }; const setWho = (o) => { who = Object.assign(who, o); };      // ratio(názov PP) = pomer strán loga
+  function whoCss(p, body, ds) {
+    if (!who.on || ds === 'classic' || !root.RDNames) return ''; const ids = new Set([...body.matchAll(/<span class="who" data-p="([^"]+)"/g)].map((m) => m[1])); if (!ids.size) return '';
+    const N = root.RDNames, sel = (id) => `.who[data-p="${id.replace(/["\\\]<>]/g, '')}"]`, T = ((p.teams && p.teams.list) || []).filter((t) => t.name), out = [`
+  .who{background:rgb(232,235,247);border-radius:.7em;padding:0 .45em 0 .2em;font-weight:500;white-space:nowrap;color:inherit;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .who::before{content:'';display:inline-block;width:1.05em;height:1.05em;border-radius:50%;margin-right:.25em;vertical-align:-.18em;background:#d5dae2 50% 20%/cover no-repeat}
+  .r .who,.who:has(.r){background:rgb(250,226,226)}
+  .who[data-p^="tm:"]{padding-left:.4em}.who[data-p^="tm:"]::before{width:.62em;height:.62em;vertical-align:0;margin-right:.35em}.who[data-p="tm:vsetci"]::before{width:.86em;height:.86em;vertical-align:-.1em}
+  .who[data-p^="pp:"]{padding:0 .5em;font-size:.85em;background:rgb(238,240,243)}.r .who[data-p^="pp:"]{background:rgb(250,226,226)}.who[data-p^="pp:"]::before{display:none}
+  .who[data-p^="pp:"] b::after{display:inline-block;height:1.1em;vertical-align:-.2em;margin:0 .1em 0 .35em;border-radius:2px;background:#fff center/contain no-repeat}`];
+    for (const id of ids) {
+      if (id.startsWith('tm:')) { const t = T.find((x) => 'tm:' + x.id === id), c = id === 'tm:vsetci' ? N.swirl(p.teams && p.teams.on ? T.map((x) => x.color) : []) : t ? rgb(t.color) : ''; if (c) out.push(`${sel(id)}::before{background:${c}}`); }
+      else if (id.startsWith('pp:')) { const b = (p.brands || []).find((x) => x.logo && N.ppId(x.name) === id); if (b) out.push(`${sel(id)} b::after{content:'';width:${Math.min(4.2, ((who.ratio && who.ratio(id)) || 2) * 1.05 + 0.2).toFixed(2)}em;background-image:url("${b.logo}")}`); }
+      else { const q = (p.people || []).find((x) => x.id === id); if (q) out.push(`${sel(id)}::before{background-image:url("${RD.photoOf(q)}")}`); }
+    }
+    return out.join('\n');
+  }
   function html(p, opts) {
     opts = Object.assign({}, opts || {}, { p }); curTL = p.tl || {}; ed = !!opts.edit;
     let body = opts.only ? '' : `<div class="front">${header(p)}${people(p)}</div>`;
     for (const d of p.days) if ((!opts.day || opts.day === d.id) && (!opts.days || opts.days.includes(d.id)) && (d.blocks.length || opts.day)) body += day(d, opts);
     if (!opts.only) body += lists(p, opts);
     if (opts.gfx && !opts.only) body += gfxPart(p, opts);
-    const out = `<!DOCTYPE html><html lang="sk"><head><meta charset="utf-8"><title>${esc(RD.fileBase(p))}</title><meta name="rd-print" content="${esc(JSON.stringify({ fit: { max: 2, save: 1, none: 0 }[paper], wide: paper === 'none' ? 1 : 0, lite: opts.lite ? 'LITE' : '', page: [T('STRANA'), T('z')] }))}"><style>:root{--prestrih:"${T('PRESTRIH')}"}@page{size:A4}${CSS}${LCSS}${blockCss()}${DCSS[opts.design || design] || ''}${PCSS[paper]}${opts.comments ? '.hl{background:#FFD699}' : ''}</style></head><body${p.days.some((d) => d.blocks.some((b) => b.time)) ? '' : ' class="nt"'}>${body}</body></html>`;
+    const out = `<!DOCTYPE html><html lang="sk"><head><meta charset="utf-8"><title>${esc(RD.fileBase(p))}</title><meta name="rd-print" content="${esc(JSON.stringify({ fit: { max: 2, save: 1, none: 0 }[paper], wide: paper === 'none' ? 1 : 0, lite: opts.lite ? 'LITE' : '', page: [T('STRANA'), T('z')] }))}"><style>:root{--prestrih:"${T('PRESTRIH')}"}@page{size:A4}${CSS}${LCSS}${blockCss()}${DCSS[opts.design || design] || ''}${PCSS[paper]}${opts.comments ? '.hl{background:#FFD699}' : ''}${whoCss(p, body, opts.design || design)}</style></head><body${p.days.some((d) => d.blocks.some((b) => b.time)) ? '' : ' class="nt"'}>${body}</body></html>`;
     const c = RD.themeColor(p);       // chosen header colour replaces the navy (and its light tint)
     const done = c.toUpperCase() === '#3B4D6B' ? out : out.replace(/#3B4D6B/gi, c).replace(/#C9D3E3/gi, RD.tint(c, 0.72));
     return opts.lite ? mute(done) : done;
   }
 
-  root.RDPrint = { html, listsHtml, listsPart, setDesign, setPaper, paper: () => paper, setDur, dur: () => dur, setWeather, weatherOf, DESIGNS, CSS, LCSS, LABELS };
+  root.RDPrint = { setWho, html, listsHtml, listsPart, setDesign, setPaper, paper: () => paper, setDur, dur: () => dur, setWeather, weatherOf, DESIGNS, CSS, LCSS, LABELS };
 })(typeof self !== 'undefined' ? self : this);

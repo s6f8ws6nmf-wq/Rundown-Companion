@@ -282,7 +282,7 @@
           const ims = [];
           for (const m of photos) { const im = await prepImage(await srcOf(m), RD.cropOf(m, photos.length)); if (im) ims.push(im); }   // as cut in the app (one photo = whole)
           if (!ims.length) return '';
-          if (!captions) return para(ims.map((im) => drawing(im, each, ims.length === 1 ? 2950 : 9999) + run('  ')).join(''), { before: 60, after: 60 });
+          if (!captions) return para(ims.map((im) => drawing(im, each, ims.length === 1 ? 2950 : 3970) + run('  ')).join(''), { before: 60, after: 60 });
           const cw = Math.floor(width / per), rws = [];
           for (let i = 0; i < ims.length; i += per) {
             const cs = [];

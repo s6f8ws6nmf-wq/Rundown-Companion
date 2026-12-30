@@ -68,8 +68,11 @@ func tvChunks(_ s: String, _ max: Int = 420) -> [String] {
 struct TVDocScreen: View {
     let dav: Dav
     let doc: DocInfo
+    @EnvironmentObject var lib: LibStore
     @State private var data: TVDocData?
     @State private var err = ""
+    @State private var have = ""           // zobrazená verzia súboru
+    private var file: DavItem? { (lib.docs.first { $0.id == doc.id } ?? doc).file }      // po aktualizácii knižnice novšia verzia
 
     var body: some View {
         Group {
@@ -83,15 +86,15 @@ struct TVDocScreen: View {
             else { ProgressView("Načítavam…") }
         }
         .tvBackdrop()
-        .task { if data == nil { await load() } }
+        .task(id: file?.etag ?? "") { if data == nil || have != file?.etag { await load() } }
     }
 
     private func load() async {
         do {
-            guard let f = doc.file else { throw DavError.parse }
+            guard let f = file else { throw DavError.parse }
             let text = String(decoding: try await dav.get(f), as: UTF8.self)
             guard let json = RDJS.shared.call("tvDoc", [text]) else { err = "Dokument sa nepodarilo spracovať. \(RDJS.shared.lastError)"; return }
-            data = try JSONDecoder().decode(TVDocData.self, from: Data(json.utf8))
+            data = try JSONDecoder().decode(TVDocData.self, from: Data(json.utf8)); have = f.etag; err = ""
         } catch { err = error.localizedDescription }
     }
 }

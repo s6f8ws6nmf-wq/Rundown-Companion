@@ -16,7 +16,7 @@ struct DocCard: View {
     let link: (DocInfo) -> Void
     @State private var removing = false
 
-    private static let day: DateFormatter = { let f = DateFormatter(); f.locale = Locale(identifier: "sk_SK"); f.dateFormat = "d. M. yyyy"; return f }()
+    private static let day: DateFormatter = { let f = DateFormatter(); f.locale = Locale(identifier: "sk_SK"); f.dateFormat = "d. M. yyyy H:mm"; return f }()
     private static let tag: DateFormatter = { let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyyMMdd_HHmm"; return f }()
     private var kc: Color { Kind.color(doc.kind) }
     private var concept: Bool { doc.state == "KONCEPT" && doc.scenes == 0 }
@@ -30,6 +30,9 @@ struct DocCard: View {
         return "W_" + DocCard.tag.string(from: d)
     }
 
+    private var metaText: some View { Text(meta).font(.caption).foregroundColor(.rdMut).lineLimit(1) }
+    private var tagText: some View { Text(workTag).font(.caption2.weight(.bold)).foregroundColor(kc).lineLimit(1) }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .center, spacing: 8) {
@@ -39,8 +42,10 @@ struct DocCard: View {
                 Spacer(minLength: 0)
             }
             HStack(spacing: 8) {
-                Text(meta).font(.caption).foregroundColor(.rdMut).lineLimit(1).minimumScaleFactor(0.8)
-                if doc.work { Text(workTag).font(.caption2.weight(.bold)).foregroundColor(kc).lineLimit(1).minimumScaleFactor(0.7) }
+                ViewThatFits(in: .horizontal) {          // na úzkej karte ide značka pripnutia pod údaje, aby bol vidno aj čas
+                    HStack(spacing: 8) { metaText.fixedSize(); if doc.work { tagText.fixedSize() } }
+                    VStack(alignment: .leading, spacing: 3) { metaText.minimumScaleFactor(0.8); if doc.work { tagText.minimumScaleFactor(0.7) } }
+                }
                 Spacer(minLength: 0)
                 stateChip
                 if let l = logs.first {
