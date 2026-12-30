@@ -2,6 +2,10 @@
 (function (root) {
   'use strict';
   const DICT = {
+    "z kalendára": "naptárból",
+    "Dátum zostane prepojený s kalendárom – keď sa tam deň posunie, zmení sa aj v scenári a dispozíciách.": "A dátum a naptárhoz kötve marad – ha ott a nap elmozdul, a forgatókönyvben és a diszpozícióban is változik.",
+    "Zmeniť dátum – platí aj v scenári": "Dátum módosítása – a forgatókönyvben is érvényes",
+    "Počasie sa načítava…": "Időjárás betöltése…",
     "Zbaliť blok/deň": "Blokk/nap összecsukása",
     "Rozbaliť blok/deň": "Blokk/nap kibontása",
     "Kredit:": "Kredit:",

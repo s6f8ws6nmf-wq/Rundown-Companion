@@ -638,7 +638,7 @@
   let projView = (() => { try { return localStorage.getItem('rd.projView') || 'all'; } catch (_) { return 'all'; } })();
   const setProjView = (k) => { projView = k; try { localStorage.setItem('rd.projView', k); } catch (_) {} if (view === 'projects') renderMain(); else go('projects'); renderSide(); };
   let libMetas = {};
-  async function libRefresh() { try { const t = await Host.libTree(); libMetas = {}; for (const l of t) if (!l.archive) libMetas[l.name.toLowerCase()] = l; } catch (_) {} drawLibSw(); }
+  async function libRefresh() { try { const t = await Host.libTree(); libMetas = {}; for (const l of t) if (!l.archive) libMetas[l.name.toLowerCase()] = l; } catch (_) {} drawLibSw(); calCheck().catch(() => {}); }
   const actLib = () => { let v = ''; try { v = localStorage.getItem('rd.lib') || ''; } catch (_) {} return String(v || doc.show || '').normalize('NFC').trim(); };   // vybraná knižnica (prepínač hore)
   function drawLibSw() {
     const box = $('libsw'), sep = $('libsep'); if (!box) return;
@@ -4255,11 +4255,12 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
       h('button', { class: 'ib dfold', title: folded ? 'Rozbaliť blok/deň' : 'Zbaliť blok/deň', onclick: () => toggleFold(d) }, ico(folded ? 'chevr' : 'chevd')),
       h('input', { class: 'dl', value: d.label, placeholder: 'DEŇ 1', oninput: (e) => { d.label = e.target.value; commit(d); } }),
       h('input', { class: 'dt', value: d.title, placeholder: 'Názov dňa – napr. „NIE SME KOLIBA“', oninput: (e) => { d.title = e.target.value; commit(d); } }),
-      h('div', { class: 'ddw' }, h('div', { class: 'cm-tl' }, cmAiBtn(), cmSwitch()), h('input', { class: 'dd', type: 'date', value: d.date, onchange: (e) => { d.date = e.target.value; commit(d); dt.textContent = RD.fmtDate(d.date); } })),
-      h('button', { class: 'ib', title: 'Vybrať dátum', onclick: (e) => { e.stopPropagation(); miniCal(e.currentTarget, d.date, (v) => { d.date = v; d.m = Date.now(); commit(d); dt.textContent = RD.fmtDate(d.date); head.querySelector('.dd').value = v; }, true); } }, ico('calendar')),
+      h('div', { class: 'ddw' }, h('div', { class: 'cm-tl' }, cmAiBtn(), cmSwitch()), h('input', { class: 'dd', type: 'date', value: d.date, onchange: (e) => { setDayDate(d, e.target.value); drawDt(); } })),
+      h('button', { class: 'ib', title: 'Vybrať dátum', onclick: (e) => { e.stopPropagation(); miniCal(e.currentTarget, d.date, (v, cal) => { setDayDate(d, v, cal); drawDt(); head.querySelector('.dd').value = v; }, true); } }, ico('calendar')),
       h('button', { class: 'ib', title: d.hid ? 'Zobraziť blok/deň natrvalo' : 'Skryť blok/deň (v exporte ostane)', onclick: () => setHid(d, null, !d.hid) }, ico(d.hid ? 'eye' : 'eyeoff')),
       h('button', { class: 'ib', title: 'Deň – ďalšie možnosti', onclick: (e) => dayMenu(e, d) }, ico('more')));
-    const dt = h('div', { class: 'datetxt' }, RD.fmtDate(d.date));
+    const dt = h('div', { class: 'datetxt' }), drawDt = () => { dt.innerHTML = ''; dt.append(RD.fmtDate(d.date)); const c = calNote(d); if (c) dt.append(c); icons(dt); };
+    drawDt();
     head.append(dt, wxMark(d.id));
     const wxb = wxDayBox(d); if (wxb) head.querySelector('.ddw').before(wxb);
     page.append(head);
@@ -5596,10 +5597,10 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
     for (const f of files) {
       try {
         const p = RD.normalize(await Host.archiveRead({ path: f.path })); if (!p.plan) continue;
-        const P = p.plan, ent = RDPlan.expand(P).entries;
+        const P = p.plan; RDPlan.useHolidays(P.pubHol); const ent = RDPlan.expand(P).entries;
         for (const e of ent) {
           const q = P.prods.find((x) => x.id === e.prod) || {};
-          (RDPlan.docsFor(q, 'scen', [{ kind: 'scen', title: doc.title, name: doc.title }]).length ? mine : other).push(e);
+          (RDPlan.docsFor(q, 'scen', [{ kind: 'scen', title: doc.title, name: doc.title }]).length ? mine : other).push(Object.assign({}, e, { planId: p.id }));
         }
       } catch (_) {}
     }
@@ -5608,11 +5609,30 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
     const list = (arr, title) => {
       if (!arr.length) return;
       box.append(h('h3', {}, title));
-      arr.sort((a, b) => (a.date < b.date ? -1 : 1)).forEach((e) => box.append(h('button', { class: 'plpick', style: 'display:flex;gap:12px;width:100%;text-align:left;margin:2px 0', onclick: () => { closeDialog(); onPick(e.date); } },
+      arr.sort((a, b) => (a.date < b.date ? -1 : 1)).forEach((e) => box.append(h('button', { class: 'plpick', style: 'display:flex;gap:12px;width:100%;text-align:left;margin:2px 0', onclick: () => { closeDialog(); onPick(e.date, { plan: e.planId, prod: e.prod, lbl: e.lbl, name: [e.code, e.name].filter(Boolean).join(' · ') }); } },
         h('b', {}, RDPlan.fmt(e.date)), h('span', {}, [e.code, e.name].filter(Boolean).join(' · ')))));
     };
+    box.append(h('p', { class: 'note-s' }, 'Dátum zostane prepojený s kalendárom – keď sa tam deň posunie, zmení sa aj v scenári a dispozíciách.'));
     list(mine, 'Výroba tohto scenára'); list(other, mine.length ? 'Ostatné výroby' : 'Výroby v kalendári');
     dialog('Dátum z kalendára', box, false);
+  }
+  // jediné miesto, kde sa mení dátum dňa: s `cal` je prepojený s kalendárom výrob, ručne zvolený dátum prepojenie zruší
+  function setDayDate(d, v, cal) {
+    d.date = v; if (cal) d.cal = cal; else delete d.cal;
+    d.m = Date.now(); commit(d); wxNow();
+  }
+  const calNote = (d) => (d.cal && d.date ? h('span', { class: 'callink', title: `Prepojené s kalendárom výrob${d.cal.name ? ' (' + d.cal.name + ')' : ''} – dátum sa mení spolu s ním. Ručnou zmenou dátumu prepojenie zrušíte.` }, ico('link', 'z kalendára')) : null);
+  // po otvorení dokumentu a po načítaní knižnice: zmenili sa medzitým dátumy v kalendári?
+  function calApply(planDoc) {
+    const ch = RD.calSync(doc, planDoc); if (!ch.length) return;
+    commit(doc); render(); renderSide(); wxNow();
+    toast('Dátumy sa zmenili podľa kalendára výrob: ' + ch.slice(0, 3).map((c) => `${c.label} → ${RD.fmtDate(c.to)}`).join(', ') + (ch.length > 3 ? ` a ďalšie (${ch.length - 3})` : '') + '.');
+  }
+  async function calCheck() {
+    if (noScen || !doc || doc.kind === 'plan' || !Host.libTree || !Host.archiveRead) return;
+    const ids = new Set([...doc.days, ...((doc.dispo && doc.dispo.days) || [])].map((d) => d.cal && d.cal.plan).filter(Boolean)); if (!ids.size) return;
+    const id = doc.id, files = Object.values(libMetas).flatMap((l) => (l.files || []).filter((f) => f.kind === 'plan' && ids.has(f.id)));
+    for (const f of files) { try { const p = RD.normalize(await Host.archiveRead({ path: f.path })); if (doc.id !== id) return; calApply(p); } catch (_) {} }
   }
   function miniCal(anchor, value, onPick, withPlan) {      // withPlan = aj odkaz na dátum z kalendára výrob
     document.querySelectorAll('.minical').forEach((m) => m.remove());
@@ -5655,9 +5675,10 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
     const draw = () => {
       box.innerHTML = '';
       doc.days.forEach((d, i) => {
-        const dateBtn = h('button', { class: 'pdate' + (d.date ? '' : ' nodate'), title: 'Vybrať dátum v kalendári', onclick: (e) => { e.stopPropagation(); miniCal(dateBtn, d.date, (v) => { d.date = v; d.m = Date.now(); changed(); draw(); }); } },
+        const dateBtn = h('button', { class: 'pdate' + (d.date ? '' : ' nodate'), title: 'Vybrať dátum v kalendári', onclick: (e) => { e.stopPropagation(); miniCal(dateBtn, d.date, (v, cal) => { setDayDate(d, v, cal); changed(); draw(); }, true); } },
           ico('calendar', d.date ? RD.fmtDate(d.date) : 'vybrať dátum'));
-        const calBtn = h('button', { class: 'ib', title: 'Vybrať dátum z kalendára (harmonogramu)', onclick: () => planPick((v) => { d.date = v; d.m = Date.now(); changed(); draw(); }) }, ico('import'));
+        const calBtn = h('button', { class: 'ib', title: 'Vybrať dátum z kalendára (harmonogramu)', onclick: () => planPick((v, cal) => { setDayDate(d, v, cal); changed(); draw(); }) }, ico(d.cal ? 'link' : 'import'));
+        if (d.cal) { calBtn.classList.add('on'); calBtn.title = `Prepojené s kalendárom výrob${d.cal.name ? ' (' + d.cal.name + ')' : ''} – kliknutím vyberiete iný deň`; }
         box.append(h('div', { class: 'pday' },
           h('input', { class: 'plab', value: d.label, placeholder: 'DEŇ ' + i, title: 'Označenie bloku/dňa (napr. DEŇ 1 alebo BLOK 1)', oninput: (e) => { d.label = e.target.value; d.m = Date.now(); commit(doc); renderSideSoon(); } }),
           h('input', { class: 'ptit', value: d.title, placeholder: 'pomenovanie bloku/dňa (napr. INŠTALÁCIA, DIAGNÓZA…)', oninput: (e) => { d.title = e.target.value; d.m = Date.now(); commit(doc); renderSideSoon(); } }),
@@ -6054,8 +6075,9 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
       const x = d.x;
       const card = h('div', { class: 'card dday', id: 'dd-' + x.id });
       const dayTitle = x.dayId
-        ? h('h3', {}, d.label + (d.title ? ' – ' + d.title : ''), wxMark(doc.kind === 'dispo' ? x.id : x.dayId), h('small', {}, d.date ? '  ' + RD.fmtDate(d.date) : '  (dátum dňa doplňte v scenári)'))
-        : h('div', { class: 'two' }, fld(x, 'label', di + 'lab', 'NÁZOV DŇA'), fld(x, 'date', di + 'date', '', { attrs: { type: 'date' } }),
+        ? h('h3', {}, d.label + (d.title ? ' – ' + d.title : ''), wxMark(doc.kind === 'dispo' ? x.id : x.dayId), d.sd ? h('button', { class: 'pdate ddate' + (d.date ? '' : ' nodate'), title: 'Zmeniť dátum – platí aj v scenári', onclick: (e) => { e.stopPropagation(); miniCal(e.currentTarget, d.date, (v, cal) => { setDayDate(d.sd, v, cal); dispoRedraw(); }, true); } }, ico('calendar', d.date ? RD.fmtDate(d.date) : 'vybrať dátum')) : h('small', {}, d.date ? '  ' + RD.fmtDate(d.date) : ''), d.sd ? calNote(d.sd) : null)
+        : h('div', { class: 'two' }, fld(x, 'label', di + 'lab', 'NÁZOV DŇA'), fld(x, 'date', di + 'date', '', { attrs: { type: 'date' }, touch: () => { delete x.cal; } }),
+          h('button', { class: 'ib', title: 'Vybrať dátum', onclick: (e) => { e.stopPropagation(); miniCal(e.currentTarget, x.date, (v, cal) => { x.date = v; if (cal) x.cal = cal; else delete x.cal; dcommit(); dispoRedraw(); wxNow(); }, true); } }, ico('calendar')), calNote(x),
           h('button', { class: 'ib', title: 'Odstrániť deň', onclick: () => { D.days.splice(D.days.indexOf(x), 1); dcommit(); dispoRedraw(); } }, ico('trash')));
       card.append(dayTitle);
       card.append(h('div', { class: 'grid2' },
@@ -7167,7 +7189,8 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
   function wxDayFill(el) {
     const d = doc.days.find((x) => x.id === el.dataset.wxday), W = window.RDWeather; el.innerHTML = ''; if (!d || !wxUnder()) return;
     const L = wxw.days.find((x) => x.sd && x.sd.id === d.id && x.date === d.date), its = wxItemsOf(d);
-    const why = !L ? '' : L.r.state === 'none' ? 'Počasie: doplňte dátum dňa.' : L.r.state === 'noplace' ? 'Počasie: doplňte miesto nakrúcania alebo mapu pri scéne.' : L.r.state === 'far' ? `Predpoveď ešte nie je – bude dostupná od ${W.short(W.addDays(d.date, 1 - W.DAYS))}.` : L.r.state === 'past' ? '' : L.r.errors.join(' ');
+    const st = L ? L.r.state : W.state(d.date), errs = L ? L.r.errors.join(' ') : 'Počasie sa načítava…';      // po zmene dátumu platí nový dátum hneď, nie až po ďalšom načítaní
+    const why = st === 'none' ? 'Počasie: doplňte dátum dňa.' : st === 'noplace' ? 'Počasie: doplňte miesto nakrúcania alebo mapu pri scéne.' : st === 'far' ? `Predpoveď ešte nie je – bude dostupná od ${W.short(W.addDays(d.date, 1 - W.DAYS))}.` : st === 'past' ? '' : errs;
     if (its.length) { const w = W.sum(its); el.append(h('button', { class: 'wxbt' + (W.risks(w).length ? ' bad' : ''), title: its.map((i) => `${i.place}: ${W.temp(i, I18N.t)} · ${W.desc(i, I18N.t)}`).join('\n'), onclick: () => wxHours(L, w.place), html: W.badge(its, I18N.t, 20) })); }
     else if (why) el.append(h('button', { class: 'wxbt off', title: why, onclick: () => toast(why), html: W.icon('partly', 20) + ' –' }));
   }
@@ -7185,6 +7208,8 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
       show.length > 1 ? h('span', { class: 'wxb-n', title: show.slice(0, 12).map((x) => `${x.L.label} ${W.short(x.L.date)}, ${x.w.place}: ${W.risks(x.w, I18N.t).join('; ')}`).join('\n') }, `+${show.length - 1}`) : null,
       h('button', { class: 'ib', title: 'Skryť – ukáže sa znova, až keď sa predpoveď zhorší (úplne sa vypína v Nastavenia › Počasie)', onclick: () => { const st = wxStore(), m = st[doc.id] || {}; for (const x of show) if (m[x.key]) m[x.key] = { w: wxSlim(x.w) }; wxw.al = []; wxKeep(st); wxDraw(); } }, ico('x')));
   }
+  let wxNowT = 0;
+  function wxNow() { wxDraw(); clearTimeout(wxNowT); wxNowT = setTimeout(wxTick, 300); }      // zmenil sa dátum dňa
   // každých 20 s: zmenil sa dátum, miesto alebo čas? inak nová predpoveď každých 15 min
   async function wxTick() {
     try { if (!noScen && doc && doc.dispo) wxAuto(); } catch (_) {}
@@ -8229,6 +8254,7 @@ Vráť CELÝ návrh znova v rovnakom formáte – aj scény z predošlého návr
         for (const f of RDPlan.docsFor(q, kind, files)) {
           try {
             const p = RD.normalize(await Host.archiveRead({ path: f.path })), dates = kind === 'scen' ? p.days.map((d) => d.date) : ((p.dispo && p.dispo.days) || []).map((d) => d.date);
+            if ([...p.days, ...((p.dispo && p.dispo.days) || [])].some((d) => d.cal && d.cal.plan === doc.id)) continue;      // dátumy sú z tohto kalendára
             const r = RDPlan.fromDates(q, dates.filter(Boolean)); if (!r) continue;
             const sig = kind + '|' + f.id + '|' + r.first + '|' + r.last; if ((P.dateDismiss || []).includes(sig)) continue;
             if (r.start === q.start && r.days === q.days) continue;
@@ -10964,6 +10990,7 @@ Vráť CELÝ návrh znova v rovnakom formáte – aj scény z predošlého návr
   if (Host.log) { addEventListener('error', (e) => Host.log('error', 'ui', `${e.message} @${String(e.filename || '').split('/').pop()}:${e.lineno}`)); addEventListener('unhandledrejection', (e) => Host.log('warn', 'ui', String((e.reason && e.reason.message) || e.reason))); }
   // the same file changed on another device (iCloud) – merge, newer block wins
   Host.on('libLogo', (r) => { if (!r || libKey(doc.show) !== libKey(r.show)) return; if (r.logo) doc.logo = r.logo; else if (doc.logo === r.old) doc.logo = ''; else return; commit(doc); render(); });
+  Host.on('calSync', (t) => { try { calApply(RD.normalize(t)); } catch (_) {} });
   Host.on('linkSync', (t) => { try { const src = RD.normalize(t); if (RD.linkSync(src, doc)) { commit(doc); render(); renderSide(); drawLibSw(); toast('Zmena z prepojeného dokumentu („' + (src.title || '') + '“) je prenesená.'); } } catch (_) {} });
   Host.on('setEp', (r) => { if (!r) return; doc.season = r.season || ''; doc.episode = r.episode || ''; commit(doc); render(); });
   Host.on('setShow', (show) => { if (!show) return; doc.show = show; commit(doc); rememberShow && rememberShow(show); render(); });
@@ -11020,6 +11047,7 @@ Vráť CELÝ návrh znova v rovnakom formáte – aj scény z predošlého návr
     render();
     libLoad().then(() => { if (applyLib(doc)) { if (!pristine) commit(doc); render(); } });
     if (sc === 'scene' && data.id) go(view, data.id);
+    setTimeout(() => calCheck().catch(() => {}), 1500);
     $('saveState').textContent = data && data.text ? 'Uložené' : '';
   }
 

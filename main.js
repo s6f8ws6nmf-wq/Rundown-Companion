@@ -333,6 +333,29 @@ function syncPartners(file, text) {
     } catch (e) { log.info('prepojenie', 'chyba: ' + e.message); }
   }, 2500));
 }
+// po uložení kalendára výrob sa zmenia dátumy prepojených dní (d.cal) v scenároch a dispozíciách – aj v zatvorených súboroch
+const calT = new Map();
+function syncCalendar(file, text) {
+  if (!/"kind":\s*"plan"/.test(text)) return;
+  clearTimeout(calT.get(file));
+  calT.set(file, setTimeout(() => {
+    calT.delete(file);
+    try {
+      const plan = RD.normalize(text); if (plan.kind !== 'plan') return;
+      for (const f of rundownFiles(projectsDir(), 0)) {
+        if (f === file || isArchived(f) || isSystem(f)) continue;
+        try {
+          const prev = fs.readFileSync(f, 'utf8'); if (!prev.includes('"cal"') || !prev.includes(plan.id)) continue;
+          const open = [...wins.values()].find((st) => st.file && path.resolve(st.file) === path.resolve(f) && st.win && !st.win.isDestroyed());
+          if (open) { open.win.webContents.send('rd:event', 'calSync', text); continue; }
+          const q = RD.normalize(prev), ch = RD.calSync(q, plan); if (!ch.length) continue;
+          try { keepVersion(prev, fs.statSync(f).mtimeMs); } catch (_) {}
+          writeAtomic(f, RD.serialize(q)); backupSoon(); log.info('kalendár', `${ch.length} dátumov → ${path.basename(f)}`);
+        } catch (e) { log.info('kalendár', path.basename(f) + ': ' + e.message); }
+      }
+    } catch (e) { log.info('kalendár', 'chyba: ' + e.message); }
+  }, 2000));
+}
 ipcMain.handle('rd:save', (e, { text, base, title }) => {
   const st = stOf(e); if (!st) return false;
   if (!st.file) {   // first save of a new scenario → Rundown Companion › 01 Rundown › <názov scenára>/
@@ -344,6 +367,7 @@ ipcMain.handle('rd:save', (e, { text, base, title }) => {
   try { if (fs.existsSync(st.file)) { const prev = fs.readFileSync(st.file, 'utf8'); if (prev !== text) keepVersion(prev, fs.statSync(st.file).mtimeMs); } } catch (_) {}   // the state before this work session
   writeAtomic(st.file, text);
   syncPartners(st.file, text);
+  syncCalendar(st.file, text);
   st.lastWrite = Date.now();
   try { st.lastWrite = fs.statSync(st.file).mtimeMs; } catch (_) {}
   st.win.setTitle(path.basename(st.file, '.rundown') + ' — Rundown Companion');

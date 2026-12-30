@@ -186,6 +186,7 @@
     const sw = bw / (c.z || 1), sh = bh / (c.z || 1);
     return { sx: (w - sw) * c.x, sy: (h - sh) * c.y, sw, sh };
   }
+  const calOf = (d) => (d.cal && typeof d.cal === 'object' && d.cal.plan && d.cal.prod ? { cal: { plan: S(d.cal.plan, 64), prod: S(d.cal.prod, 40), lbl: S(d.cal.lbl, 24), name: S(d.cal.name, 160) } } : {});      // dátum dňa je z kalendára výrob
   function normBlock(x) {
     if (!x || typeof x !== 'object') return null;
     const type = BLOCK_TYPES[x.type] ? x.type : 'scene';
@@ -216,6 +217,17 @@
     if (type === 'band' && (x.twin || x.of)) { if (x.twin) b.twin = S(x.twin, 64); if (x.of) b.of = S(x.of, 64); }      // PREDTÁČANIE / DOTÁČANIE: hlavné okno (twin) ↔ malé okno (of)
     if (type === 'slate') { b.tc = S(x.tc, 20); if (x.src) b.src = S(x.src, 64); }
     return b;
+  }
+  // calSync(p, planDoc): dni prepojené s kalendárom výrob (d.cal) dostanú jeho aktuálny dátum; vráti zoznam zmien [{label, from, to}].
+  // Zmazaný deň výroby dátum nemení; uzamknutý (hotový) deň tiež nie. Dátumy kalendára sú v plan.cache.e = [dátum, výroba, deň].
+  function calSync(p, planDoc) {
+    const E = planDoc && planDoc.plan && planDoc.plan.cache && planDoc.plan.cache.e, out = []; if (!Array.isArray(E)) return out;
+    const at = new Map(E.map((e) => [e[1] + '|' + String(e[2]).slice(0, 20), e[0]])), t = Date.now();
+    const run = (d) => { if (!d.cal || d.cal.plan !== planDoc.id || d.lock) return false; const v = at.get(d.cal.prod + '|' + d.cal.lbl.slice(0, 20)); if (!v || v === d.date) return false; out.push({ label: d.label || 'DEŇ', from: d.date, to: v }); d.date = v; d.m = t; return true; };
+    p.days.forEach(run);
+    if (p.dispo && p.dispo.days.filter((d) => !d.dayId && run(d)).length) p.dispo.m = t;
+    if (out.length) p.m = t;
+    return out;
   }
   // kópia bez skrytých dní a scén (export „Bez skrytých“); keepDay = deň, ktorý sa exportuje výslovne
   const visible = (p, keepDay) => Object.assign({}, p, { days: p.days.filter((d) => !d.hid || d.id === keepDay).map((d) => Object.assign({}, d, { blocks: d.blocks.filter((b) => !b.hid) })) });
@@ -290,7 +302,7 @@
     p.lists = { cameras: l.cameras ? strs(l.cameras) : DEFAULT_LISTS.cameras.slice(), sound: l.sound ? strs(l.sound) : DEFAULT_LISTS.sound.slice(), locations: strs(l.locations) };
     p.days = arr(x.days).map((d) => d && ({ id: S(d.id, 64) || rid('d'), label: S(d.label, 60), title: S(d.title, 300), date: S(d.date, 10), m: Number(d.m) || 0,
       done: !!d.done, lock: !!d.done && !!d.lock, unassigned: !!d.unassigned,      // hotovo (tick v bočnom paneli), uzamknuté (import ho nemení), Nezaradené (sivé scény na konci)
-      ...(d.hid ? { hid: true } : {}),
+      ...(d.hid ? { hid: true } : {}), ...calOf(d),
       blocks: arr(d.blocks).map(normBlock).filter(Boolean) })).filter(Boolean);
     if (!p.days.length) p.days.push(newDay('DEŇ 0'));
     // rekvizity are written in the scene's note now („REKVIZITY: …“) – move the old list there once
@@ -338,7 +350,7 @@
       hotels: arr(x.hotels).filter((c) => c && typeof c === 'object').map((c) => ({ id: S(c.id, 64) || rid('h'), name: S(c.name, 160), addr: S(c.addr, 300), note: S(c.note, 300) })),
       notice: typeof x.notice === 'string' ? S(x.notice, 4000) : d0.notice, online: x.online && typeof x.online === 'object' && x.online.path ? { path: S(x.online.path, 500), url: S(x.online.url, 500), at: Number(x.online.at) || 0 } : null, lists: { people: !(x.lists && x.lists.people === false), tech: !(x.lists && x.lists.tech === false), pp: !(x.lists && x.lists.pp === false), props: !(x.lists && x.lists.props === false) }, baseName: S(x.baseName, 120), base: S(x.base, 300), reserve: x.reserve == null ? 15 : Math.min(240, num(x.reserve)),
       days: arr(x.days).filter((d) => d && typeof d === 'object').map((d) => ({
-        id: S(d.id, 64) || rid('x'), dayId: S(d.dayId, 64), label: S(d.label, 80), date: S(d.date, 10), start: T(d.start), end: T(d.end),
+        id: S(d.id, 64) || rid('x'), dayId: S(d.dayId, 64), label: S(d.label, 80), date: S(d.date, 10), ...calOf(d), start: T(d.start), end: T(d.end),
         departs: arr(d.departs).filter((g) => g && typeof g === 'object').map((g) => ({ id: S(g.id, 64) || rid('g'), time: T(g.time), who: S(g.who, 600), vehicle: S(g.vehicle, 160),
           fromName: S(g.fromName, 160), from: S(g.from, 300), toName: S(g.toName, 160), to: S(g.to, 300), arrive: T(g.arrive), route: route(g.route),
           car: S(g.car, 64), crew: arr(g.crew).filter((v) => typeof v === 'string').map((v) => S(v, 64)) })),
@@ -454,13 +466,14 @@
     for (const od of other.days) {
       const d = days.get(od.id);
       if (!d) { if (!gone[od.id]) out.days.push(JSON.parse(JSON.stringify(od))); continue; }
+      if ((od.m || 0) > (d.m || 0)) { for (const k of ['label', 'title', 'date', 'm']) d[k] = od[k]; for (const k of ['cal', 'hid']) if (od[k]) d[k] = JSON.parse(JSON.stringify(od[k])); else delete d[k]; }
       const blocks = new Map(d.blocks.map((b) => [b.id, b]));
       od.blocks.forEach((ob, i) => {
         const b = blocks.get(ob.id);
         if (!b && (gone[ob.id] || gone[od.id + '|' + ob.id])) return;      // „deň|id“ = zmazané iba v tomto dni (rovnaké id žije v inom dni)
         if (!b && movedTo(ob.id, od.id)) return;
         if (!b) d.blocks.splice(Math.min(i, d.blocks.length), 0, JSON.parse(JSON.stringify(ob)));
-        else if ((ob.m || 0) > (b.m || 0)) Object.assign(b, JSON.parse(JSON.stringify(ob)));
+        else if ((ob.m || 0) > (b.m || 0)) { Object.assign(b, JSON.parse(JSON.stringify(ob))); if (!ob.hid) delete b.hid; }
       });
     }
     { const pm = new Map((out.props || []).map((r) => [r.id, r])); for (const r of other.props || []) { const o = pm.get(r.id); if (!o) (out.props = out.props || []).push(JSON.parse(JSON.stringify(r))); else if ((r.m || 0) > (o.m || 0)) Object.assign(o, JSON.parse(JSON.stringify(r))); } }
@@ -536,11 +549,13 @@
       };
       const old = new Map(); for (const d of dst.days) for (const b of d.blocks) old.set(b.id, b);
       const days = src.days.filter((d) => !d.unassigned).map((d) => Object.assign(clone(Object.assign({}, d, { blocks: [], done: false, lock: false })), { blocks: d.blocks.map((b) => keep(b, old.get(b.id))) }));
+      for (const d of days) { const o = dst.days.find((x) => x.id === d.id); if (o && (o.m || 0) > (d.m || 0)) { d.date = o.date; d.m = o.m; if (o.cal) d.cal = clone(o.cal); else delete d.cal; } }      // dátum zmenený v dispozícii
       if (!same(days, dst.days)) { dst.days = days; ch = true; }
       if (src.lnotes && mergeNotes(dst, src)) ch = true;      // poznámky vo výpisoch
     } else if (kd(src) === 'dispo' && kd(dst) === 'scen') {
       const mine = new Map(); for (const d of dst.days) for (const b of d.blocks) mine.set(b.id, b);
       for (const d of src.days) for (const b of d.blocks) { const o = mine.get(b.id); if (o && (b.m || 0) > (o.m || 0) && b.time !== o.time) { o.time = b.time; o.m = b.m; ch = true; } }
+      for (const d of src.days) { const o = dst.days.find((x) => x.id === d.id); if (o && (d.m || 0) > (o.m || 0) && (d.date !== o.date || !same(d.cal, o.cal))) { o.date = d.date; o.m = d.m; if (d.cal) o.cal = clone(d.cal); else delete o.cal; ch = true; } }
       if (src.lnotes && mergeNotes(dst, src)) ch = true;      // poznámky napísané vo výpisoch dispozícií sa vrátia do scenára
     }
     if (ch) dst.m = Math.max(dst.m || 0, src.m || 0);
@@ -1233,6 +1248,6 @@
     return `${SK_DAYS[d.getDay()]} ${Number(m[3])}. ${Number(m[2])}. ${m[1]}`;
   }
 
-  return { epCode, newCrew, peopleNames, FORMAT, VERSION, BLOCK_TYPES, CREW_COLORS, DEFAULT_LISTS, rid, esc, newBlock, newDay, newProject, normalize, visible, serialize, merge, mergeComments, commentsOf, commentLines, linkSync, crewMap, crewLabel,
+  return { epCode, newCrew, peopleNames, FORMAT, VERSION, BLOCK_TYPES, CREW_COLORS, DEFAULT_LISTS, rid, esc, newBlock, newDay, newProject, normalize, visible, calSync, serialize, merge, mergeComments, commentsOf, commentLines, linkSync, crewMap, crewLabel,
     techSummary, syncItems, cropOf, cropRect, AUTO_RATIO, themeColor, tint, checks, toText, fromText, patchDiff, patchApply, stateAt, cleanHtml, htmlToText, htmlToMd, mdToHtml, fileBase, footerText, fmtDate, headerRows, prodText, BLOCK_COLORS, setBlockColors, blockColor, BAND_KINDS, bandColor, bandLabel, twinOf, blockWhere, bandText, mapInfo, durOf, sceneLike, newDispo, normDispo, propsList, sceneLists, dayLists, lnoteKey, usesText, noteItems, AVATAR, photoOf };
 });

@@ -2,6 +2,10 @@
 (function (root) {
   'use strict';
   const DICT = {
+    "z kalendára": "z kalendáře",
+    "Dátum zostane prepojený s kalendárom – keď sa tam deň posunie, zmení sa aj v scenári a dispozíciách.": "Datum zůstane propojené s kalendářem – když se tam den posune, změní se i ve scénáři a dispozicích.",
+    "Zmeniť dátum – platí aj v scenári": "Změnit datum – platí i ve scénáři",
+    "Počasie sa načítava…": "Počasí se načítá…",
     "Zbaliť blok/deň": "Sbalit blok/den",
     "Rozbaliť blok/deň": "Rozbalit blok/den",
     "Kredit:": "Kredit:",

@@ -3,6 +3,10 @@
 (function (root) {
   'use strict';
   const DICT = {
+    "z kalendára": "from calendar",
+    "Dátum zostane prepojený s kalendárom – keď sa tam deň posunie, zmení sa aj v scenári a dispozíciách.": "The date stays linked to the calendar – when the day moves there, it also changes in the rundown and the call sheet.",
+    "Zmeniť dátum – platí aj v scenári": "Change date – applies to the rundown too",
+    "Počasie sa načítava…": "Loading weather…",
     "Zbaliť blok/deň": "Collapse block/day",
     "Rozbaliť blok/deň": "Expand block/day",
     "Kredit:": "Credit:",

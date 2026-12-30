@@ -1843,3 +1843,7 @@ textarea.cbox{display:block;width:100%;min-height:130px;resize:none;overflow:hid
 .sday.folded .souts{display:none}.sday.hid .sday-hid{opacity:1}
 
 .subadd{display:flex;gap:6px;flex-wrap:wrap}.subadd button.gfxadd{color:#0E8A8A;border-color:rgba(14,138,138,.45)}
+
+/* dátum dňa prepojený s kalendárom výrob */
+.callink{display:inline-flex;align-items:center;margin-left:8px;font-size:11.5px;font-weight:600;color:var(--acc);text-transform:none}.callink svg{width:13px;height:13px}
+.ddate{margin-left:10px;font-size:13px;font-weight:600}.pday .ib.on{color:var(--acc)}
