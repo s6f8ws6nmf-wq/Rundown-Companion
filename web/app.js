@@ -514,7 +514,7 @@
     if (blk) {      // lišta písania je pripnutá hore v bloku, vľavo od lišty scény (nie je s ňou spojená); pri dlhom bloku ostáva dole pod hornou lištou
       const br = blk.getBoundingClientRect(), tl = blk.querySelector('.tools'), tr = tl && tl.offsetParent ? tl.getBoundingClientRect() : null;
       const right = (tr ? tr.left : br.right - 10) - 8;
-      f.style.top = Math.max(top0, Math.min(br.top - 15, br.bottom - f.offsetHeight - 6)) + 'px';
+      f.style.top = Math.max(top0, Math.min(tr ? tr.top : br.top - 15, br.bottom - f.offsetHeight - 6)) + 'px';
       f.style.left = Math.max(6, right - f.offsetWidth) + 'px';
       placeGfx(); return;
     }
