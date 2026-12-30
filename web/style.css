@@ -1597,7 +1597,7 @@ body.wxb #wrap{bottom:58px}
 #dlgBody .expp{display:flex;align-items:center;gap:5px;min-width:0;min-height:0;padding:2px 6px;border:0;border-radius:6px;background:transparent;color:var(--mut);font-size:11.5px;font-weight:400}.expp:hover{background:var(--soft) !important}#dlgBody .expp.set{color:var(--acc)}
 .expp svg{width:13px;height:13px;flex:none}.expp span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #dlgBody .expd .ib{width:20px;height:20px;min-height:0;padding:0;border:0;background:transparent}.expd .ib svg{width:11px;height:11px}
-.exp .exp-def{grid-column:1/-1}.exp button.exp-def b,.exp button.exp-def small{color:#fff}
+.exp .exp-def{grid-column:1/-1}.exp button.pri b,.exp button.pri small{color:#fff}
 .wxm.tri.on{width:auto;height:auto;background:none;border-radius:0;margin:0 0 0 auto;flex:none;cursor:pointer;line-height:0}
 .bdur{display:flex;align-items:center;gap:5px;margin-top:8px;font-size:12px;color:var(--mut)}.bdur[hidden]{display:none}.bdur svg{width:13px;height:13px}.bdur b{color:var(--ink)}
 /* Nastavenia ako macOS 27: bočný panel cez celú výšku okna, od okraja k okraju; názov sekcie hore vpravo */
