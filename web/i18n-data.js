@@ -3,6 +3,17 @@
 (function (root) {
   'use strict';
   const DICT = {
+    "VÝPIS PRESTRIHOV": "CUTAWAY LIST",
+    "VÝPIS CLIFFHANGEROV": "CLIFFHANGER LIST",
+    "Grafika": "Graphics",
+    "Prestrihy": "Cutaways",
+    "Cliffhangery": "Cliffhangers",
+    "Výpisy – zakliknete, čo chcete vypísať (grafika, prestrihy, cliffhangery, postavy, technika, PP, rekvizity), a uložíte ako PDF alebo Word": "Lists – tick what to list (graphics, cutaways, cliffhangers, characters, equipment, PP, props) and save as PDF or Word",
+    "Uložiť zakliknuté výpisy ako PDF": "Save ticked lists as PDF",
+    "Uložiť zakliknuté výpisy ako Word (.docx)": "Save ticked lists as Word (.docx)",
+    "Zakliknite, čo chcete vypísať. Rovnaký výber sa uloží do PDF, Wordu aj skopíruje ako text. Klik na scénu vás do nej prenesie.": "Tick what to list. The same selection is saved to PDF, Word and copied as text. Click a scene to jump to it.",
+    "Pre tento výber zatiaľ v scénach nič nie je.": "Nothing in the scenes for this selection yet.",
+    "Niet čo vypísať – zakliknite, čo má byť vo výpise.": "Nothing to list – tick what the list should contain.",
     "VÝPIS GRAFIKY": "GRAPHICS LIST",
     "Pridať na koniec výpis grafiky (GFX)": "Add a graphics list (GFX) at the end",
     "v scenári zatiaľ nie je žiadna": "none in the rundown yet",

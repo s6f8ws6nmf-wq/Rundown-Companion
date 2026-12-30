@@ -39,7 +39,7 @@
   .r{color:#B01C1C;font-weight:bold}
   .gfx{border-left:3pt solid #0E8A8A;background:#E3F3F3;border-radius:2px;padding:1mm 2mm;margin:1mm 0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   .gfx:before,.prestrih:before,.clif:before{content:"GFX";display:block;font-size:7.5pt;font-weight:bold;letter-spacing:.06em;color:#0E8A8A}
-  .glist table{width:100%;border-collapse:collapse;margin-top:2px} .glist tr{break-inside:avoid} .glist td{border-bottom:1px solid #d5d9e0;padding:3px 6px;vertical-align:top;font-size:8.6pt;text-align:left} .glist .gn{width:26px;color:#0E8A8A;font-weight:bold} .glist .gt{font-weight:bold} .glist .gs{width:36%;color:#4b5563}
+  .glist table{width:100%;border-collapse:collapse;margin-top:2px} .glist tr{break-inside:avoid} .glist td{border-bottom:1px solid #d5d9e0;padding:3px 6px;vertical-align:top;font-size:8.6pt;text-align:left} .glist .gn{width:26px;color:#0E8A8A;font-weight:bold} .glist.g-prestrih .gn{color:#6B7280} .glist.g-clif .gn{color:#D35400} .glist .gt{font-weight:bold} .glist .gs{width:36%;color:#4b5563}
   .prestrih{border-left:3pt solid #B4B8BF;background:#F3F4F6;border-radius:2px;padding:1mm 2mm;margin:1mm 0;-webkit-print-color-adjust:exact;print-color-adjust:exact} .prestrih:before{content:var(--prestrih,"PRESTRIH");color:#6B7280}
   .clif{background:#F57C00;color:#fff;font-weight:bold;border-radius:3px;padding:1mm 2mm;margin:1mm 0;break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact} .clif:before{content:"CLIFFHANGER";display:block;width:max-content;background:#fff;color:#D35400;border-radius:2px;font-size:7pt;padding:0 5px;margin-bottom:.5mm} .clif .r,.clif a{color:#fff}
   table{border-collapse:collapse;width:100%}
@@ -178,7 +178,7 @@
   }
   // pevné texty exportu; pri exporte do iného jazyka ich preklad dodá appka v p.tl
   const LABELS = ['Trvanie', ...(root.RDWeather ? root.RDWeather.LABELS : []), 'prezentácia', 'DOPLŇUJÚCE INFORMÁCIE', 'POSTAVY', 'VEDĽAJŠIE POSTAVY', 'NEÚČINKUJE', 'NEBUDE ÚČINKOVAŤ', 'POZNÁMKA', 'POTREBUJEME POČUŤ', 'DELENIE ŠTÁBU', 'ZLÚČENIE ŠTÁBU', 'SYNCHRÓNY', 'KLAPKA', 'ZRUŠENÁ', 'REKVIZITY', 'PP', 'CIEĽ',
-    'Súbor', 'Dĺžka', 'SCÉNA', 'PRODUKCIA', 'LOG Z VÝROBY', 'NAKRÚTENÉ', 'Z VÝROBY', 'PREDTÁČANIE', 'DOTÁČANIE', 'PREDTOČENÉ', 'DOTOČIŤ', 'vložené', 'na začiatku', 'Spolu', 'vzdušnou čiarou', 'ŠTÁB', 'DEŇ', 'VÝROBA', 'VÝPISY PO DŇOCH', 'KAMERY', 'ZVUK', 'PRESTRIH', 'VÝPIS GRAFIKY', '(scéna bez názvu)', '(bez mena)', 'STRANA', 'z',
+    'Súbor', 'Dĺžka', 'SCÉNA', 'PRODUKCIA', 'LOG Z VÝROBY', 'NAKRÚTENÉ', 'Z VÝROBY', 'PREDTÁČANIE', 'DOTÁČANIE', 'PREDTOČENÉ', 'DOTOČIŤ', 'vložené', 'na začiatku', 'Spolu', 'vzdušnou čiarou', 'ŠTÁB', 'DEŇ', 'VÝROBA', 'VÝPISY PO DŇOCH', 'KAMERY', 'ZVUK', 'PRESTRIH', 'VÝPIS GRAFIKY', 'VÝPIS PRESTRIHOV', 'VÝPIS CLIFFHANGEROV', 'VÝPISY', '(scéna bez názvu)', '(bez mena)', 'STRANA', 'z',
     'nedeľa', 'pondelok', 'utorok', 'streda', 'štvrtok', 'piatok', 'sobota'];
   let curTL = {}; const T = (k) => curTL[k] || k;
   // texty zložené v modeli (dátum, ŠTÁB A, vložené: …) – preloží sa iba známe slovo
@@ -382,16 +382,18 @@
     return h ? `<div class="lists"><h2 class="bar">${esc(T('VÝPISY PO DŇOCH'))}</h2>${h}</div>` : '';
   }
   // výpis grafiky na konci scenára (zapína sa pri exporte)
-  function gfxPart(p, opts) {
-    const G = RD.gfxList(Object.assign({}, p, { days: p.days.filter((d) => (!opts.day || opts.day === d.id) && (!opts.days || opts.days.includes(d.id))) }));
+  function gfxPart(p, opts, cls) {
+    opts = opts || {};
+    const G = RD.gfxList(Object.assign({}, p, { days: p.days.filter((d) => (!opts.day || opts.day === d.id) && (!opts.days || opts.days.includes(d.id))) }), cls);
     if (!G.length) return '';
-    return `<div class="lists glist"><h2 class="bar">${esc(T('VÝPIS GRAFIKY'))}</h2>${G.map((d) => `<div class="ld"><div class="ldh"><div>${esc(d.label)}${d.title ? ' – ' + esc(d.title) : ''}</div>${d.date ? `<span>${esc(dateL(d.date))}</span>` : ''}</div><table>${d.items.map((x) => `<tr><td class="gn">${x.n}.</td><td class="gt">${esc(x.text).replace(/\n/g, '<br>')}</td><td class="gs">${x.time ? `<b>${esc(x.time)}</b> ` : ''}${esc(x.title || T('(scéna bez názvu)'))}</td></tr>`).join('')}</table></div>`).join('')}</div>`;
+    return `<div class="lists glist g-${cls || 'gfx'}"><h2 class="bar">${esc(T(RD.INS_LIST[cls || 'gfx']))}</h2>${G.map((d) => `<div class="ld"><div class="ldh"><div>${esc(d.label)}${d.title ? ' – ' + esc(d.title) : ''}</div>${d.date ? `<span>${esc(dateL(d.date))}</span>` : ''}</div><table>${d.items.map((x) => `<tr><td class="gn">${x.n}.</td><td class="gt">${esc(x.text).replace(/\n/g, '<br>')}</td><td class="gs">${x.time ? `<b>${esc(x.time)}</b> ` : ''}${esc(x.title || T('(scéna bez názvu)'))}</td></tr>`).join('')}</table></div>`).join('')}</div>`;
   }
   const listsPart = (p, only) => { const old = curTL; curTL = p.tl || {}; try { return dayLists(p, only); } finally { curTL = old; } };
   // samostatný výpis (Výpisy › PDF) bez scenára
   function listsHtml(p, only) {
     curTL = p.tl || {};
-    const c = RD.themeColor(p), t = `<div class="lists" style="margin:0"><h2 class="bar">${esc([p.show, p.title].filter(Boolean).join(' – '))} · ${esc(T('VÝPISY PO DŇOCH'))}</h2>${dayLists(p, only)}</div>`;
+    only = only || {}; const c = RD.themeColor(p), std = !Object.keys(only).length || ['people', 'tech', 'pp', 'props'].some((k) => only[k]), dl = std ? dayLists(p, only) : '';
+    const t = `<div class="lists" style="margin:0"><h2 class="bar">${esc([p.show, p.title].filter(Boolean).join(' – '))} · ${esc(T(std ? 'VÝPISY PO DŇOCH' : 'VÝPISY'))}</h2>${dl}</div>${Object.keys(RD.INS_LIST).filter((k) => only[k]).map((k) => gfxPart(p, {}, k)).join('')}`;
     return `<!DOCTYPE html><html lang="sk"><head><meta charset="utf-8"><meta name="rd-print" content="${esc(JSON.stringify({ page: [T('STRANA'), T('z')] }))}"><style>@page{size:A4}:root{--prestrih:"${T('PRESTRIH')}"}${CSS}${LCSS}</style></head><body>${t}</body></html>`.replace(/#3B4D6B/gi, c);
   }
 

@@ -1855,3 +1855,7 @@ body.insmove,body.insmove *{cursor:grabbing!important;user-select:none}
 .insfrom{opacity:.4}
 .insbar{position:fixed;z-index:9999;pointer-events:none;background:#0E8A8A!important;border:0;padding:0;margin:0;border-radius:2px}.insbar.prestrih{background:#7C3AED!important}.insbar.clif{background:#F57C00!important}.insbar:before,.instag:before{content:none!important}
 .instag{position:fixed;z-index:9999;pointer-events:none;margin:0;padding:3px 9px;border:0;border-radius:7px;font-size:11px;font-weight:700;color:#fff;background:#0E8A8A}.instag.prestrih{background:#7C3AED}.instag.clif{background:#F57C00}
+
+.blk.act .insbtns{margin-top:10px}
+.lspick{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}.lspick button{display:inline-flex;align-items:center;gap:5px;border-radius:20px;padding:5px 12px;font-size:12.5px}.lspick button svg{width:13px;height:13px}.lspick button.on{background:var(--acc)!important;border-color:var(--acc);color:#fff!important;font-weight:600}
+.lists select.lsday{max-width:320px}.lins .lsxr{grid-template-columns:1fr minmax(140px,34%)!important}.lins .lsxr>b{color:var(--txt,inherit)}.l-gfx .ldt{color:#0E8A8A}.l-prestrih .ldt{color:#7C3AED}.l-clif .ldt{color:#D96A00}

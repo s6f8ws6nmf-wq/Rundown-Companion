@@ -2,6 +2,17 @@
 (function (root) {
   'use strict';
   const DICT = {
+    "VÝPIS PRESTRIHOV": "VÁGÓKÉPLISTA",
+    "VÝPIS CLIFFHANGEROV": "CLIFFHANGER-LISTA",
+    "Grafika": "Grafika",
+    "Prestrihy": "Vágóképek",
+    "Cliffhangery": "Cliffhangerek",
+    "Výpisy – zakliknete, čo chcete vypísať (grafika, prestrihy, cliffhangery, postavy, technika, PP, rekvizity), a uložíte ako PDF alebo Word": "Listák – jelölje be, mit listázzon (grafika, vágóképek, cliffhangerek, szereplők, technika, PP, kellékek), és mentse PDF-be vagy Wordbe",
+    "Uložiť zakliknuté výpisy ako PDF": "A bejelölt listák mentése PDF-be",
+    "Uložiť zakliknuté výpisy ako Word (.docx)": "A bejelölt listák mentése Wordbe (.docx)",
+    "Zakliknite, čo chcete vypísať. Rovnaký výber sa uloží do PDF, Wordu aj skopíruje ako text. Klik na scénu vás do nej prenesie.": "Jelölje be, mit listázzon. Ugyanez kerül a PDF-be, a Wordbe és a szövegmásolatba. A jelenetre kattintva odaugrik.",
+    "Pre tento výber zatiaľ v scénach nič nie je.": "Ehhez a kijelöléshez még nincs semmi a jelenetekben.",
+    "Niet čo vypísať – zakliknite, čo má byť vo výpise.": "Nincs mit listázni – jelölje be, mi legyen a listában.",
     "VÝPIS GRAFIKY": "GRAFIKAI LISTA",
     "Pridať na koniec výpis grafiky (GFX)": "Grafikai lista (GFX) hozzáadása a végére",
     "v scenári zatiaľ nie je žiadna": "a forgatókönyvben még nincs",

@@ -83,6 +83,7 @@
   const isHl = (el) => /(^|\s)hl(\s|$)/.test(el.className || '') || /rgb\(\s*255,\s*214,\s*153\s*\)|#ffd699/i.test((el.style && el.style.backgroundColor) || '');
   // DOM based (browser). Node callers keep the stored HTML as it is.
   // vložené bloky v texte scény: <div class="gfx|prestrih|clif">riadky<br></div>; v texte pre AI [GFX]…[/GFX], [PRESTRIH]…, [CLIFFHANGER]…
+  const INS_LIST = { gfx: 'VÝPIS GRAFIKY', prestrih: 'VÝPIS PRESTRIHOV', clif: 'VÝPIS CLIFFHANGEROV' };
   const INS = { prestrih: 'PRESTRIH', gfx: 'GFX', clif: 'CLIFFHANGER' }, INS_CLS = Object.keys(INS), INS_OF = { GFX: 'gfx', PRESTRIH: 'prestrih', CLIFFHANGER: 'clif' };
   function cleanHtml(html) {
     if (typeof document === 'undefined') return S(html);
@@ -123,9 +124,9 @@
       .replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/\n{3,}/g, '\n\n').trim();
   }
   // výpis grafiky: všetky bloky GFX po dňoch v poradí scenára [{label, title, date, items: [{n, time, title, text}]}]
-  function gfxList(p) {
+  function gfxList(p, cls) {      // cls = gfx (predvolené) | prestrih | clif
     let n = 0;
-    return arr(p.days).map((d) => ({ label: d.label || 'DEŇ', title: d.title || '', date: d.date || '', items: arr(d.blocks).flatMap((b) => [...S(b.text).matchAll(INS_RE)].filter((m) => m[1] === 'gfx').map((m) => htmlToText(m[2])).filter(Boolean).map((text) => ({ n: ++n, time: b.time || '', title: b.title || '', text }))) })).filter((d) => d.items.length);
+    return arr(p.days).map((d) => ({ label: d.label || 'DEŇ', title: d.title || '', date: d.date || '', items: arr(d.blocks).flatMap((b) => [...S(b.text).matchAll(INS_RE)].filter((m) => m[1] === (cls || 'gfx')).map((m) => htmlToText(m[2])).filter(Boolean).map((text) => ({ n: ++n, dayId: d.id, id: b.id, time: b.time || '', title: b.title || '', text }))) })).filter((d) => d.items.length);
   }
   // HTML → light markdown for Claude: **bold**, *italic*, !!red!!, ~~strike~~, "- " bullets
   function htmlToMd(html) {
@@ -1264,6 +1265,6 @@
     return `${SK_DAYS[d.getDay()]} ${Number(m[3])}. ${Number(m[2])}. ${m[1]}`;
   }
 
-  return { epCode, newCrew, peopleNames, FORMAT, VERSION, BLOCK_TYPES, CREW_COLORS, DEFAULT_LISTS, rid, esc, newBlock, newDay, newProject, normalize, INS, gfxList, visible, calSync, serialize, merge, mergeComments, commentsOf, commentLines, linkSync, crewMap, crewLabel,
+  return { epCode, newCrew, peopleNames, FORMAT, VERSION, BLOCK_TYPES, CREW_COLORS, DEFAULT_LISTS, rid, esc, newBlock, newDay, newProject, normalize, INS, INS_LIST, gfxList, visible, calSync, serialize, merge, mergeComments, commentsOf, commentLines, linkSync, crewMap, crewLabel,
     techSummary, syncItems, cropOf, cropRect, AUTO_RATIO, themeColor, tint, checks, toText, fromText, patchDiff, patchApply, stateAt, cleanHtml, htmlToText, htmlToMd, mdToHtml, fileBase, footerText, fmtDate, headerRows, prodText, BLOCK_COLORS, setBlockColors, blockColor, BAND_KINDS, bandColor, bandLabel, twinOf, blockWhere, bandText, mapInfo, durOf, sceneLike, newDispo, normDispo, propsList, sceneLists, dayLists, lnoteKey, usesText, noteItems, AVATAR, photoOf };
 });

@@ -362,7 +362,9 @@
       body.push(table([L, R], rows));
     }
     // výpisy na konci scenára po dňoch – rovnaké ako v PDF: technika, postavy so scénami pod sebou, PP, rekvizity, poznámky
-    const DL = RD.dayLists(Object.assign({}, p, { days: p.days.filter((d) => (!opts.day || opts.day === d.id) && (!opts.days || opts.days.includes(d.id))) }));
+    const LO = opts.lists || null, lk = (k) => !LO || !!LO[k];      // lists = iba výpisy (Výpisy › Word), kľúče people, tech, pp, props, gfx, prestrih, clif
+    if (LO) { body.length = 0; body.push(para(run([p.show, p.title].filter(Boolean).join(' – '), { b: true, color: NAVY, sz: 26 }), { after: 60 })); }
+    const DL = LO && !['people', 'tech', 'pp', 'props'].some(lk) ? [] : RD.dayLists(Object.assign({}, p, { days: p.days.filter((d) => (!opts.day || opts.day === d.id) && (!opts.days || opts.days.includes(d.id))) }));
     if (DL.length) {
       body.push(para(run(T('VÝPISY PO DŇOCH'), { b: true, color: 'FFFFFF', sz: 20 }), { shd: NAVY, before: 160, after: 40, keepNext: true }));
       const lab = (t) => para(run(T(t), { b: true, color: NAVY, sz: 15 }), { before: 60, after: 20, keepNext: true });
@@ -372,19 +374,21 @@
       for (const d of DL) {
         body.push(para(run(d.label + (d.title ? ' – ' + d.title : ''), { b: true, color: NAVY, sz: 20 }) + (d.date ? run('   ' + TW(RD.fmtDate(d.date), ...DN), { sz: 15, color: NAVY }) : ''), { shd: 'E4E8EF', before: 120, after: 20, keepNext: true }) + note(d.note));
         const tech = (t, a, x) => (a.length || x ? para(run(T(t) + ':  ', { b: true, color: NAVY, sz: 15 }) + run([x, ...a.map((c) => c.name)].filter(Boolean).join(',  '), { sz: 16 }), { after: 10 }) : '');
-        const te = tech('KAMERY', d.cams, d.camCount ? d.camCount + '× CAM' : '') + tech('ZVUK', d.sound) + note(d.techNote); if (te) body.push(te);
-        if (d.people.length) { body.push(lab('POSTAVY')); grid(d.people, 3, (it) => para((it.team ? run('■ ', { b: true, sz: 17, color: it.team.color.replace('#', '').toUpperCase() }) : '') + run(T(it.name).toUpperCase(), { b: true, sz: 17 }) + (it.team ? run('  ' + T(it.team.name || 'TÍM'), { sz: 13 }) : ''), { after: 10, keepNext: true }) + scenes(it) + note(it.note)); }
-        for (const [k, t] of [['pp', 'PP'], ['props', 'REKVIZITY']]) if (d[k].length) { body.push(lab(t)); body.push(table([3200, W - 3200], d[k].map((it) => row([cell(3200, para(run(it.name, { b: true, sz: 15 }), { after: 0 }), { fill: GREY }), cell(W - 3200, scenes(it))])))); }
+        const te = tech('KAMERY', d.cams, d.camCount ? d.camCount + '× CAM' : '') + tech('ZVUK', d.sound) + note(d.techNote); if (te && lk('tech')) body.push(te);
+        if (lk('people') && d.people.length) { body.push(lab('POSTAVY')); grid(d.people, 3, (it) => para((it.team ? run('■ ', { b: true, sz: 17, color: it.team.color.replace('#', '').toUpperCase() }) : '') + run(T(it.name).toUpperCase(), { b: true, sz: 17 }) + (it.team ? run('  ' + T(it.team.name || 'TÍM'), { sz: 13 }) : ''), { after: 10, keepNext: true }) + scenes(it) + note(it.note)); }
+        for (const [k, t] of [['pp', 'PP'], ['props', 'REKVIZITY']]) if (lk(k) && d[k].length) { body.push(lab(t)); body.push(table([3200, W - 3200], d[k].map((it) => row([cell(3200, para(run(it.name, { b: true, sz: 15 }), { after: 0 }), { fill: GREY }), cell(W - 3200, scenes(it))])))); }
       }
     }
 
-    const GL = opts.gfx ? RD.gfxList(Object.assign({}, p, { days: p.days.filter((d) => (!opts.day || opts.day === d.id) && (!opts.days || opts.days.includes(d.id))) })) : [];
-    if (GL.length) {      // výpis grafiky (zapína sa pri exporte)
-      body.push(para(run(T('VÝPIS GRAFIKY'), { b: true, color: 'FFFFFF', sz: 20 }), { shd: NAVY, before: 160, after: 40, keepNext: true }));
+    for (const cls of Object.keys(RD.INS_LIST).filter((k) => (LO ? LO[k] : k === 'gfx' && opts.gfx))) {      // výpis grafiky (zapína sa pri exporte), prestrihov, cliffhangerov
+    const GL = RD.gfxList(Object.assign({}, p, { days: p.days.filter((d) => (!opts.day || opts.day === d.id) && (!opts.days || opts.days.includes(d.id))) }), cls);
+    if (GL.length) {
+      body.push(para(run(T(RD.INS_LIST[cls]), { b: true, color: 'FFFFFF', sz: 20 }), { shd: NAVY, before: 160, after: 40, keepNext: true }));
       for (const d of GL) {
         body.push(para(run(d.label + (d.title ? ' – ' + d.title : ''), { b: true, color: NAVY, sz: 20 }) + (d.date ? run('   ' + TW(RD.fmtDate(d.date), ...DN), { sz: 15, color: NAVY }) : ''), { shd: 'E4E8EF', before: 120, after: 20, keepNext: true }));
         body.push(table([600, W - 4200, 3600], d.items.map((x) => row([cell(600, para(run(x.n + '.', { b: true, sz: 16, color: '0E8A8A' }), { after: 0 })), cell(W - 4200, x.text.split('\n').map((l) => para(run(l, { b: true, sz: 17 }), { after: 0 })).join('')), cell(3600, para((x.time ? run(x.time + '  ', { b: true, color: NAVY, sz: 15 }) : '') + run(x.title || T('(scéna bez názvu)'), { sz: 15 }), { after: 0 }))]))));
       }
+    }
     }
 
     const NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"';

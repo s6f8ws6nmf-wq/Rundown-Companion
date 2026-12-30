@@ -2,6 +2,17 @@
 (function (root) {
   'use strict';
   const DICT = {
+    "VÝPIS PRESTRIHOV": "LISTE DER ZWISCHENSCHNITTE",
+    "VÝPIS CLIFFHANGEROV": "CLIFFHANGER-LISTE",
+    "Grafika": "Grafik",
+    "Prestrihy": "Zwischenschnitte",
+    "Cliffhangery": "Cliffhanger",
+    "Výpisy – zakliknete, čo chcete vypísať (grafika, prestrihy, cliffhangery, postavy, technika, PP, rekvizity), a uložíte ako PDF alebo Word": "Listen – wählen Sie, was aufgelistet wird (Grafik, Zwischenschnitte, Cliffhanger, Figuren, Technik, PP, Requisiten), und speichern Sie als PDF oder Word",
+    "Uložiť zakliknuté výpisy ako PDF": "Gewählte Listen als PDF speichern",
+    "Uložiť zakliknuté výpisy ako Word (.docx)": "Gewählte Listen als Word (.docx) speichern",
+    "Zakliknite, čo chcete vypísať. Rovnaký výber sa uloží do PDF, Wordu aj skopíruje ako text. Klik na scénu vás do nej prenesie.": "Wählen Sie, was aufgelistet wird. Dieselbe Auswahl geht in PDF, Word und die Textkopie. Ein Klick auf die Szene öffnet sie.",
+    "Pre tento výber zatiaľ v scénach nič nie je.": "Für diese Auswahl gibt es in den Szenen noch nichts.",
+    "Niet čo vypísať – zakliknite, čo má byť vo výpise.": "Nichts aufzulisten – wählen Sie, was in die Liste soll.",
     "VÝPIS GRAFIKY": "GRAFIKLISTE",
     "Pridať na koniec výpis grafiky (GFX)": "Grafikliste (GFX) am Ende hinzufügen",
     "v scenári zatiaľ nie je žiadna": "noch keine im Drehbuch",

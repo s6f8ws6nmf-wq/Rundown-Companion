@@ -2,6 +2,17 @@
 (function (root) {
   'use strict';
   const DICT = {
+    "VÝPIS PRESTRIHOV": "VÝPIS PROSTŘIHŮ",
+    "VÝPIS CLIFFHANGEROV": "VÝPIS CLIFFHANGERŮ",
+    "Grafika": "Grafika",
+    "Prestrihy": "Prostřihy",
+    "Cliffhangery": "Cliffhangery",
+    "Výpisy – zakliknete, čo chcete vypísať (grafika, prestrihy, cliffhangery, postavy, technika, PP, rekvizity), a uložíte ako PDF alebo Word": "Výpisy – zaškrtnete, co chcete vypsat (grafika, prostřihy, cliffhangery, postavy, technika, PP, rekvizity), a uložíte jako PDF nebo Word",
+    "Uložiť zakliknuté výpisy ako PDF": "Uložit zaškrtnuté výpisy jako PDF",
+    "Uložiť zakliknuté výpisy ako Word (.docx)": "Uložit zaškrtnuté výpisy jako Word (.docx)",
+    "Zakliknite, čo chcete vypísať. Rovnaký výber sa uloží do PDF, Wordu aj skopíruje ako text. Klik na scénu vás do nej prenesie.": "Zaškrtněte, co chcete vypsat. Stejný výběr se uloží do PDF, Wordu i zkopíruje jako text. Klik na scénu vás do ní přenese.",
+    "Pre tento výber zatiaľ v scénach nič nie je.": "Pro tento výběr zatím ve scénách nic není.",
+    "Niet čo vypísať – zakliknite, čo má byť vo výpise.": "Není co vypsat – zaškrtněte, co má být ve výpisu.",
     "VÝPIS GRAFIKY": "VÝPIS GRAFIKY",
     "Pridať na koniec výpis grafiky (GFX)": "Přidat na konec výpis grafiky (GFX)",
     "v scenári zatiaľ nie je žiadna": "ve scénáři zatím žádná není",
