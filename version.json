@@ -1,6 +1,6 @@
 {
-  "version": "1.7.23",
-  "notes": "• Oprava pádu (biele okno) pri dlhom písaní\n• Dni a scény sa dajú skryť; pri exporte si vyberiete, či s nimi alebo bez nich\n• Po prepnutí na Scenár sa ukáže scéna označená v ľavom paneli\n• ⌘Z po uložení už vráti zmenu hneď",
+  "version": "1.7.24",
+  "notes": "• Claude: v spodnej lište celková spotreba za všetky scenáre\n• Zostatok kreditov: raz ho zadáte zo stránky Claude a appka od neho odpočítava",
   "ios": {
     "version": "1.8.21",
     "build": 276,

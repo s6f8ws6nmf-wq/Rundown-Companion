@@ -1,5 +1,8 @@
 # Zmeny (Mac a Windows)
 
+## 1.7.24
+- Claude: v spodnej lište aj celková spotreba („spolu“) a odhad zostatku kreditov, ktorý raz zadáte zo stránky Claude.
+
 ## 1.7.23
 - Oprava pádu (biele okno) pri dlhom písaní v scenári s fotkami; ak okno predsa spadne, načíta sa znova.
 - Dni a scény sa dajú skryť (v scenári ostávajú); pri exporte scenára si vyberiete „aj skryté“ alebo „bez skrytých“.
