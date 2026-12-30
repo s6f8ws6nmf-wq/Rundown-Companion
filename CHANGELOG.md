@@ -1,7 +1,12 @@
 # Zmeny (Mac a Windows)
 
 ## 1.7.27
-- Celý blok/deň sa dá skryť okom priamo v hlavičke dňa a v ľavom paneli (v exporte ostáva).
+- Tlačidlá PRESTRIH (fialové), GFX a CLIFFHANGER pod scénou: blok sa vloží na kurzor, inak na koniec textu; dá sa presúvať myšou. Doterajší Cliffhanger je na konci textu scény.
+- Dátum dňa vybraný z kalendára výrob ostáva prepojený: zmena v kalendári sa prenesie do scenára aj dispozícií. Ručná zmena dátumu prepojenie zruší.
+- Dispozície: dátum dňa sa vyberá rovnako ako v scenári, aj z kalendára výrob.
+- Počasie v hlavičke dňa reaguje na nový dátum hneď.
+- Celý blok/deň sa dá skryť okom v hlavičke dňa a v ľavom paneli; skryté dni a scény ostávajú na mieste sivé.
+- Dni sa dajú zbaliť šípkou v hlavičke.
 
 ## 1.7.26
 - Plávajúce lišty (GFX, formátovanie, lišta scény) sú rovnako vysoké a zarovnané.

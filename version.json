@@ -1,6 +1,6 @@
 {
   "version": "1.7.27",
-  "notes": "• Celý blok/deň sa dá skryť okom v hlavičke dňa aj v ľavom paneli",
+  "notes": "• Tlačidlá PRESTRIH, GFX a CLIFFHANGER – blok vložíte alebo pretiahnete kamkoľvek do textu scény\n• Dátum dňa z kalendára výrob ostáva prepojený: zmena v kalendári sa prenesie do scenára aj dispozícií\n• V dispozíciách sa dátum vyberá rovnako ako v scenári\n• Počasie reaguje na nový dátum hneď\n• Skrytý blok/deň a scéna ostávajú na mieste sivé; dni sa dajú zbaliť šípkou",
   "ios": {
     "version": "1.8.21",
     "build": 276,
