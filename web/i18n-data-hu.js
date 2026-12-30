@@ -2,6 +2,8 @@
 (function (root) {
   'use strict';
   const DICT = {
+    "Zbaliť blok/deň": "Blokk/nap összecsukása",
+    "Rozbaliť blok/deň": "Blokk/nap kibontása",
     "Kredit:": "Kredit:",
     "nastaviť": "beállítás",
     "Zostatok kreditu Claude (všetky scenáre) – nastavuje sa v Nastaveniach › AI": "Claude kreditegyenleg (összes forgatókönyv) – a Beállítások › AI alatt állítható",

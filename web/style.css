@@ -1702,12 +1702,6 @@ body:not(.cm-on) .rt .hl,body:not(.cm-on) .rt span[style*="background-color"]{ba
 /* GFX – vložený blok v texte scény */
 .gfx{border:1px solid rgba(14,138,138,.3);border-left:4px solid #0E8A8A;background:rgba(14,138,138,.08);border-radius:8px;padding:4px 10px 6px;margin:6px 0}
 .gfx:before{content:"GFX";display:block;font-size:10.5px;font-weight:700;letter-spacing:.08em;color:#0E8A8A;user-select:none}
-#fmtGfx{position:fixed;z-index:19;display:flex;padding:2px;background:#0E8A8A;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.25)}
-#fmtGfx[hidden]{display:none}
-#fmtGfx button{min-width:28px;justify-content:center;padding:3px 9px;background:transparent;border:0;color:#fff;border-radius:8px}
-#fmtGfx button:hover{background:rgba(255,255,255,.18)}
-#fmtGfx button.on{background:rgba(255,255,255,.3);box-shadow:inset 0 -2px 0 #fff}
-#fmtGfx .gfxB{font-size:11px;letter-spacing:.04em}
 .rt[contenteditable=true] .gfx{position:relative}
 .rt[contenteditable=true] .gfx:after{content:"✕";position:absolute;top:2px;right:4px;width:22px;height:20px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:#0E8A8A;border-radius:6px;cursor:pointer;user-select:none}
 
@@ -1828,22 +1822,24 @@ textarea.cbox{display:block;width:100%;min-height:130px;resize:none;overflow:hid
 @media (max-width:760px){#notes{right:10px;bottom:calc(96px + var(--safe-b,0px));max-height:50vh}}
 
 /* skryté dni a scény */
-.blk.hid-peek{opacity:.55;outline:1.5px dashed var(--line3);outline-offset:2px}
 .so{position:relative}
 .so .so-hid{display:none;position:absolute;right:2px;top:50%;transform:translateY(-50%);border:0;border-radius:6px;padding:2px 4px;background:var(--surface);color:var(--ink2)}
 .so:hover .so-hid{display:inline-flex}
-.sadd.shid{margin-top:4px;color:var(--ink2)}
 .hid-warn{margin:0 0 12px;padding:10px 12px;border:1px solid var(--line3);border-radius:10px}
 .hid-warn .seg{margin-top:8px}
 
-/* všetky plávajúce lišty (GFX, formátovanie, lišta scény, vkladanie) sú rovnako vysoké */
-#fmtGfx,#fmt,.blk .tools,.ins .insbar{box-sizing:border-box;height:32px;align-items:center}
-/* GFX tlačidlo vyzerá ako blok GFX v scenári: zelený obrys a vo vnútri jemný zelený prechod */
-#fmtGfx{padding:0;border:1.5px solid #0E8A8A;background:linear-gradient(180deg,color-mix(in srgb,#0E8A8A 7%,var(--surface)),color-mix(in srgb,#0E8A8A 24%,var(--surface)))}
-#fmtGfx button{height:100%;min-width:44px;padding:0 10px;color:#0E8A8A;font-weight:800}
-#fmtGfx button:hover{background:rgba(14,138,138,.14)}
-#fmtGfx button.on{background:rgba(14,138,138,.22);box-shadow:inset 0 -2px 0 #0E8A8A}
+/* všetky plávajúce lišty (formátovanie, lišta scény, vkladanie) sú rovnako vysoké */
 
 /* skryť celý blok/deň priamo z bočného panela */
 .sdayh .sday-hid{flex:none;width:28px;height:28px;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;color:var(--mut);opacity:.45}
 .sdayh .sday-hid svg{width:16px;height:16px}.sdayh:hover .sday-hid,.sdayh .sday-hid:focus-visible{opacity:1}
+
+/* skryté ostáva na mieste sivé; zbalený deň ukazuje iba hlavičku */
+.blk.hid{filter:grayscale(1);opacity:.45}.blk.hid.act{opacity:.8}
+.page.hid-day .dayhead,.page.hid-day .blocks,.page.hid-day .dfolded{filter:grayscale(1);opacity:.5}
+.page.folded .dayhead{margin-bottom:8px}
+.dfolded{display:block;width:100%;text-align:left;border:1px dashed var(--line3);border-radius:10px;background:var(--hover);color:var(--mut);font-size:12.5px;padding:8px 12px}
+.so.hid,.sday.hid .sday-l,.sday.hid .sv small,.sday.hid .souts{filter:grayscale(1);opacity:.45}
+.sday.folded .souts{display:none}.sday.hid .sday-hid{opacity:1}
+
+.subadd{display:flex;gap:6px;flex-wrap:wrap}.subadd button.gfxadd{color:#0E8A8A;border-color:rgba(14,138,138,.45)}

@@ -12,7 +12,7 @@
     export: 'M12 3v12M7 8l5-5 5 5M5 15v4h14v-4', gear: 'M3 6h10M17 6h4M3 12h4M11 12h10M3 18h12M19 18h2M15 4a2 2 0 110 4 2 2 0 010-4zM9 10a2 2 0 110 4 2 2 0 010-4zM17 16a2 2 0 110 4 2 2 0 010-4z',
     list: 'M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01', link: 'M10 14a4 4 0 005.6 0l3-3a4 4 0 00-5.6-5.6l-1 1M14 10a4 4 0 00-5.6 0l-3 3a4 4 0 005.6 5.6l1-1',
     clear: 'M6 6l12 12M4 20h8M9 4h10M14 4l-4 12', x: 'M6 6l12 12M18 6L6 18', up: 'M12 19V5M6 11l6-6 6 6', down: 'M12 5v14M6 13l6 6 6-6',
-    pushpin: 'M8 3.5h8M9.5 3.5v6L6.5 13v2h11v-2l-3-3.5v-6M12 15v6', copy: 'M8 8h11v11H8zM5 16V5h11', cut: 'M3.5 6a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0M3.5 18a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0M8 7.5L20 18M8 16.5L20 6', paste: 'M9 3.5h6V7H9zM7 5.5H5v15h14v-15h-2', library: 'M4.5 4v16M8.5 6v14M12.5 6v14M16 6.5l4 13', grip: 'M9 5h.01M15 5h.01M9 12h.01M15 12h.01M9 19h.01M15 19h.01', trash: 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3', plus: 'M12 5v14M5 12h14', photo: 'M4 6h16v12H4zM4 15l4-4 4 4 3-3 5 5M15 9h.01', crop: 'M7 2v15h15M2 7h15v15', play: 'M9 7v10l8-5z', box: 'M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10', route: 'M6 21a2 2 0 100-4 2 2 0 000 4zM18 7a2 2 0 100-4 2 2 0 000 4zM6 17V9a4 4 0 014-4h6M18 7v8a4 4 0 01-4 4H8', pin: 'M12 21s-7-6.2-7-11a7 7 0 0114 0c0 4.8-7 11-7 11zM12 12a2 2 0 100-4 2 2 0 000 4z', eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 15a3 3 0 100-6 3 3 0 000 6z', eyeoff: 'M3 3l18 18M10.6 6.1A10 10 0 0112 6c6 0 10 6 10 6a17 17 0 01-3 3.5M6.6 6.6C3.9 8.3 2 12 2 12s4 7 10 7a9.6 9.6 0 004.4-1M9.9 9.9a3 3 0 004.2 4.2', fill: 'M4 4h16v16H4zM4 14h16M4 9h16',
+    pushpin: 'M8 3.5h8M9.5 3.5v6L6.5 13v2h11v-2l-3-3.5v-6M12 15v6', copy: 'M8 8h11v11H8zM5 16V5h11', cut: 'M3.5 6a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0M3.5 18a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0M8 7.5L20 18M8 16.5L20 6', paste: 'M9 3.5h6V7H9zM7 5.5H5v15h14v-15h-2', library: 'M4.5 4v16M8.5 6v14M12.5 6v14M16 6.5l4 13', grip: 'M9 5h.01M15 5h.01M9 12h.01M15 12h.01M9 19h.01M15 19h.01', trash: 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3', plus: 'M12 5v14M5 12h14', photo: 'M4 6h16v12H4zM4 15l4-4 4 4 3-3 5 5M15 9h.01', crop: 'M7 2v15h15M2 7h15v15', play: 'M9 7v10l8-5z', box: 'M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10', route: 'M6 21a2 2 0 100-4 2 2 0 000 4zM18 7a2 2 0 100-4 2 2 0 000 4zM6 17V9a4 4 0 014-4h6M18 7v8a4 4 0 01-4 4H8', pin: 'M12 21s-7-6.2-7-11a7 7 0 0114 0c0 4.8-7 11-7 11zM12 12a2 2 0 100-4 2 2 0 000 4z', eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 15a3 3 0 100-6 3 3 0 000 6z', chevd: 'M6 9l6 6 6-6', chevr: 'M9 6l6 6-6 6', eyeoff: 'M3 3l18 18M10.6 6.1A10 10 0 0112 6c6 0 10 6 10 6a17 17 0 01-3 3.5M6.6 6.6C3.9 8.3 2 12 2 12s4 7 10 7a9.6 9.6 0 004.4-1M9.9 9.9a3 3 0 004.2 4.2', fill: 'M4 4h16v16H4zM4 14h16M4 9h16',
     lock: 'M7 11V8a5 5 0 0110 0v3M5 11h14v9H5zM12 15v2', envelope: 'M3 6h18v12H3zM3 7l9 6.5L21 7', cloud: 'M7 18h10a4 4 0 00.5-8 6 6 0 00-11.5 1.5A3.5 3.5 0 007 18z', user: 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21a8 8 0 0116 0', doc: 'M6 3h9l4 4v14H6zM14 3v5h5',
     home: 'M3 11l9-7 9 7M5 9.5V20h14V9.5M10 20v-6h4v6', ppl: 'M9 11a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM2 20a7 7 0 0114 0M16 4.5a3.5 3.5 0 010 6.5M18 14.5a7 7 0 013 5.5', arcppl: 'M3 4h18v4H3zM5 8v12h14V8M12 10.2a1.7 1.7 0 110 3.4 1.7 1.7 0 010-3.4zM8.7 18a3.3 3.3 0 016.6 0', arcscen: 'M3 4h18v4H3zM5 8v12h14V8M9 11.5h6M9 14.5h6M9 17.5h4', arcdisp: 'M3 4h18v4H3zM5 8v12h14V8M8.2 17.3a1.2 1.2 0 102.4 0 1.2 1.2 0 10-2.4 0M13.4 11.3a1.2 1.2 0 102.4 0 1.2 1.2 0 10-2.4 0M9.4 16.1v-.6a2 2 0 012-2h1.4a2 2 0 002-2',
     refresh: 'M20 11a8 8 0 10-2.3 5.7M20 4v7h-7', move: 'M4 7h9l2 2h5v10H4zM10 14h6M13 11l3 3-3 3',
@@ -490,7 +490,6 @@
     const el = e.target.closest && e.target.closest('.rt');
     fmtEl = el || null;
     { const b = $('fmt').querySelector('[data-c="hl"]'); if (b) b.hidden = !(cmOn && el); }      // zvýrazňovačka: v ľubovoľnom texte
-    $('fmtGfx').hidden = !(el && el.closest('.blk .L'));      // GFX má vlastnú lištu vedľa formátovania a je iba v texte scény
     $('fmt').hidden = !el; document.body.classList.toggle('fmt-on', !!el);
     placeFmt();
     const blk = e.target.closest && e.target.closest('.blk');
@@ -498,14 +497,8 @@
   });
   document.addEventListener('focusout', () => setTimeout(() => {
     const a = document.activeElement;
-    if (!(a && a.closest && a.closest('.rt'))) { $('fmt').hidden = true; $('fmtGfx').hidden = true; document.body.classList.remove('fmt-on'); }
+    if (!(a && a.closest && a.closest('.rt'))) { $('fmt').hidden = true; document.body.classList.remove('fmt-on'); }
   }, 150));
-  // lišta GFX stojí vľavo od formátovacej (keď tam niet miesta, vpravo od nej)
-  function placeGfx() {
-    const g = $('fmtGfx'), f = $('fmt'); if (g.hidden || f.hidden) return;
-    const r = f.getBoundingClientRect(), left = r.left - g.offsetWidth - 10;
-    g.style.top = r.top + 'px'; g.style.left = (left >= 6 ? left : Math.min(innerWidth - g.offsetWidth - 6, r.right + 10)) + 'px';
-  }
   // the B I U S bar sits on the bottom edge of the text you write in (right); long text → bottom of the window
   function placeFmt() {
     const f = $('fmt'); if (!fmtEl || f.hidden) return;
@@ -516,12 +509,11 @@
       const right = (tr ? tr.left : br.right - 10) - 8;
       f.style.top = Math.max(top0, Math.min(tr ? tr.top : br.top - 15, br.bottom - f.offsetHeight - 6)) + 'px';
       f.style.left = Math.max(6, right - f.offsetWidth) + 'px';
-      placeGfx(); return;
+      return;
     }
     const y = Math.min(r.bottom - f.offsetHeight / 2, innerHeight - f.offsetHeight - 8);
     f.style.top = Math.max(top0, y) + 'px';
     f.style.left = Math.max(6, Math.min(r.right - f.offsetWidth - 10, innerWidth - f.offsetWidth - 6)) + 'px';
-    placeGfx();
   }
   $('main').addEventListener('scroll', placeFmt, { passive: true });
   document.addEventListener('input', (e) => { if (fmtEl && e.target.closest && e.target.closest('.rt') === fmtEl) placeFmt(); });
@@ -564,7 +556,6 @@
       }
       x.classList.toggle('on', on);
     }
-    $('fmtGfx').firstElementChild.classList.toggle('on', inEd && !!gfxAt(fmtEl));
   };
   document.addEventListener('selectionchange', () => { if (fmtEl && !$('fmt').hidden) redBtnDraw(); });
   $('fmt').addEventListener('click', async (e) => {
@@ -607,11 +598,18 @@
     setTimeout(redBtnDraw, 0);
   });
 
-  $('fmtGfx').addEventListener('mousedown', (e) => e.preventDefault());
-  $('fmtGfx').addEventListener('click', () => {
-    if (!fmtEl) return;
-    fmtEl.focus(); gfxToggle(fmtEl); fmtEl.dispatchEvent(new Event('input')); setTimeout(redBtnDraw, 0);
-  });
+  // GFX (tlačidlo pod textom scény): pri kurzore v texte vloží blok tam (v bloku ho zmení späť na text), inak ho pridá na koniec textu
+  function gfxInsert(ed) {
+    if (!ed) return;
+    const s = window.getSelection();
+    if (document.activeElement === ed && s.rangeCount && ed.contains(s.anchorNode)) gfxToggle(ed);
+    else {
+      const box = document.createElement('div'); box.className = 'gfx'; box.innerHTML = '<br>';
+      while (ed.lastChild && !ed.lastChild.textContent && !(ed.lastChild.nodeType === 1 && ed.lastChild.querySelector('img'))) ed.lastChild.remove();
+      ed.append(box); gfxTail(ed); ed.focus(); caretTo(box, true);
+    }
+    ed.dispatchEvent(new Event('input'));
+  }
 
   // ---------- sidebar ----------
   // modules in the top bar: each one has its own menu in the sidebar
@@ -840,16 +838,15 @@
     if (mod !== 'scen') { s.scrollTop = top; icons(s); return; }
     const days = h('div', { class: 'sdays' });
     for (const d of doc.days) {
-      if (d.hid) continue;
       const map = RD.crewMap(d);
       const outs = h('div', { class: 'souts' });
       for (const b of d.blocks) {
-        if (b.hid) continue;
         const info = map.get(b.id);
         const dot = h('span', { class: 'dot', style: info && info.inside && b.crew && RD.CREW_COLORS[b.crew] ? `background:${RD.CREW_COLORS[b.crew]}` : '' });
         const label = b.type === 'split' || b.type === 'merge' ? (b.title || RD.BLOCK_TYPES[b.type].short) : b.type === 'band' ? RD.bandText(doc, b) : b.type === 'slate' ? 'KLAPKA' + (b.tc ? ' ' + b.tc : '') : (b.time ? b.time + ' ' : '') + (b.title || '(bez názvu)');
         const so = h('div', { class: 'so ' + b.type + (b.type === 'band' ? ' c-' + (b.color || 'red') : ''), title: label, onclick: () => go(d.id, b.id) }, b.type === 'split' || b.type === 'merge' || b.type === 'band' ? null : dot, label);
-        so.append(h('button', { class: 'so-hid', title: 'Skryť (v exporte ostane)', onpointerdown: (e) => e.stopPropagation(), onclick: (e) => { e.stopPropagation(); setHid(d, b, true); } }, ico('eyeoff')));
+        so.append(h('button', { class: 'so-hid', title: b.hid ? 'Zobraziť' : 'Skryť (v exporte ostane)', onpointerdown: (e) => e.stopPropagation(), onclick: (e) => { e.stopPropagation(); setHid(d, b, !b.hid); } }, ico(b.hid ? 'eye' : 'eyeoff')));
+        if (b.hid) so.classList.add('hid');
         so.dataset.grp = d.id; so.dataset.b = b.id;
         outs.append(sideReorder(so, b.id, (tg, tk, before) => {
           const td = doc.days.find((x) => x.id === tg); if (!td) return;
@@ -860,10 +857,9 @@
         }));
       }
       const dchk = d.unassigned ? null : h('input', { type: 'checkbox', class: 'sday-done', checked: !!d.done, title: d.done ? 'Hotovo a uzamknuté – import ho nezmení (kliknutím zrušíte)' : 'Označiť deň ako hotový a uzamknúť – import ho potom nezmení', onclick: (e) => e.stopPropagation(), onchange: (e) => setDone(d, e.target.checked) });
-      days.append(h('div', { class: 'sday' + (d.unassigned ? ' unas' : '') + (d.done ? ' done' : '') }, h('div', { class: 'sdayh' }, dchk, h('button', { class: 'sv' + (view === d.id ? ' on' : ''), onclick: () => go(d.id) }, h('span', { class: 'sday-l' }, d.label || 'DEŇ', wxMark(d.id)), h('small', {}, d.title ? d.title : '')), h('button', { class: 'ib sday-hid', title: 'Skryť blok/deň (v exporte ostane)', onclick: () => setHid(d, null, true) }, ico('eyeoff')), d.unassigned || !d.done ? null : h('button', { class: 'ib sday-lock' + (d.lock ? ' on' : ''), title: d.lock ? 'Uzamknuté – import deň nezmení (kliknutím odomknete)' : 'Odomknuté – kliknutím uzamknete', onclick: (e) => { e.stopPropagation(); setLock(d, !d.lock); } }, ico(d.lock ? 'lock' : 'lock')), h('button', { class: 'ib smore', title: 'Deň – posunúť, vymazať…', onclick: (e) => dayMenu(e, d) }, ico('more'))), outs));
+      days.append(h('div', { class: 'sday' + (d.unassigned ? ' unas' : '') + (d.done ? ' done' : '') + (d.hid ? ' hid' : '') + (isFolded(d) ? ' folded' : '') }, h('div', { class: 'sdayh' }, dchk, h('button', { class: 'sv' + (view === d.id ? ' on' : ''), onclick: () => go(d.id) }, h('span', { class: 'sday-l' }, d.label || 'DEŇ', wxMark(d.id)), h('small', {}, d.title ? d.title : '')), h('button', { class: 'ib sday-hid', title: d.hid ? 'Zobraziť blok/deň natrvalo' : 'Skryť blok/deň (v exporte ostane)', onclick: () => setHid(d, null, !d.hid) }, ico(d.hid ? 'eye' : 'eyeoff')), d.unassigned || !d.done ? null : h('button', { class: 'ib sday-lock' + (d.lock ? ' on' : ''), title: d.lock ? 'Uzamknuté – import deň nezmení (kliknutím odomknete)' : 'Odomknuté – kliknutím uzamknete', onclick: (e) => { e.stopPropagation(); setLock(d, !d.lock); } }, ico(d.lock ? 'lock' : 'lock')), h('button', { class: 'ib smore', title: 'Deň – posunúť, vymazať…', onclick: (e) => dayMenu(e, d) }, ico('more'))), outs));
     }
     s.append(days, h('button', { class: 'sadd', onclick: addDay }, ico('plus', 'Pridať blok/deň')));
-    { const n = hidList().length; if (n) s.append(h('button', { class: 'sadd shid', title: 'Skryté dni a scény – zobraziť', onclick: openHid }, ico('eyeoff', `Skryté (${n})`))); }
     const foot = h('div', { class: 'sgbox' }); s.append(foot);
     arcLast(foot, 'Archív scenárov', () => toggleArc(true), document.body.classList.contains('arc-on'), 'Archív relácií – staré scenáre podľa sérií a rokov');
     s.scrollTop = top; icons(s); sideMark();
@@ -1021,7 +1017,7 @@
     if (view === 'all' && blockId && doc.days.some((d) => d.id === v)) v = 'all';     // the whole scenario stays, it just scrolls to the block
     if (!nav.list.length && !nav.busy) { nav.list.push({ v: view, b: null, mod, doc: doc && doc.id }); nav.i = 0; }
     view = v; document.body.classList.remove('side-open'); navPush(v, blockId);
-    if (blockId) for (const d of doc.days) for (const b of d.blocks) if (b.id === blockId) { if (b.hid) peek.add(b.id); if (d.hid) peek.add(d.id); }
+    if (blockId) for (const d of doc.days) if (d.blocks.some((b) => b.id === blockId)) { if (d.hid) peek.add(d.id); else setFold(d.id, false); }      // cieľ v zbalenom dni sa rozbalí
     if (document.body.classList.contains('arc-on')) toggleArc(false);      // the full-screen archive does not stay over the page the user went to
     if (v !== 'projects' && modOf(v) !== mod) { mod = modOf(v); keepMod(); }
     if (v === 'dispo') wxFresh = true;
@@ -4104,7 +4100,7 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
     else if (view === 'planrep') m.append(viewPlanRep());
     else if (view === 'planlist') m.append(viewPlanList());
     else if (view === 'noscen') m.append(viewNoScen());
-    else if (view === 'all') { if (!doc.days.length) { view = 'head'; m.append(viewHead()); } else { const L = doc.days.filter((d) => !d.hid || peek.has(d.id)); for (const d of L) m.append(viewDay(d)); if (!L.length) m.append(h('div', { class: 'page' }, h('div', { class: 'empty' }, 'Všetky bloky/dni sú skryté – zobrazíte ich vľavo tlačidlom „Skryté“.'))); } }
+    else if (view === 'all') { if (!doc.days.length) { view = 'head'; m.append(viewHead()); } else for (const d of doc.days) m.append(viewDay(d)); }
     else { const d = curDay(); if (!d) { view = 'head'; m.append(viewHead()); } else m.append(viewDay(d)); }
     icons(m);
     cmBadge();
@@ -4118,25 +4114,21 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
     const q = `#main .blk[data-id="${CSS.escape(active)}"]`, el = (activeDay && document.querySelector(`${q}[data-day="${CSS.escape(activeDay)}"]`)) || document.querySelector(q);
     if (el) el.scrollIntoView({ block: 'center' });
   }
-  // ---------- skryté dni a scény: neukazujú sa, ale ostávajú v scenári aj v exporte ----------
-  const peek = new Set();      // skryté, ktoré si používateľ otvoril (hľadanie, komentáre…) – ukážu sa vyblednuté
+  // ---------- skryté dni a scény: ostávajú na mieste sivé (skrytý deň zbalený), v exporte sa dá vybrať, či pôjdu ----------
+  const peek = new Set();      // skryté dni, ktoré si používateľ rozbalil, aby ich upravil
+  const folds = () => { try { return new Set(JSON.parse(localStorage.getItem('rd.fold') || '[]')); } catch (_) { return new Set(); } };
+  const setFold = (id, on) => { const s = folds(); if (on) s.add(id); else s.delete(id); try { localStorage.setItem('rd.fold', JSON.stringify([...s].slice(-500))); } catch (_) {} };
+  const isFolded = (d) => (d.hid ? !peek.has(d.id) : folds().has(d.id));      // zbalenie je iba na tomto počítači, scenár sa ním nemení
+  function toggleFold(d) {
+    if (d.hid) { if (peek.has(d.id)) peek.delete(d.id); else peek.add(d.id); } else setFold(d.id, !folds().has(d.id));
+    const y = $('main').scrollTop; renderMain(); $('main').scrollTop = y; renderSide();
+  }
   const hidList = (day) => doc.days.filter((d) => !day || d.id === day).flatMap((d) => (d.hid ? [{ d }] : []).concat(d.blocks.filter((b) => b.hid).map((b) => ({ d, b }))));
-  const hidName = ({ d, b }) => (b ? `${d.label || 'DEŇ'} · ${b.type === 'band' ? RD.bandText(doc, b) : (b.time ? b.time + ' ' : '') + (b.title || RD.BLOCK_TYPES[b.type].short)}` : `${d.label || 'DEŇ'}${d.title ? ' – ' + d.title : ''} (celý)`);
   function setHid(d, b, on) {
     const o = b || d; snapshot(); if (on) o.hid = true; else delete o.hid;
-    peek.delete(o.id); if (on && !b && view === d.id) view = 'all'; if (on && active === o.id) { active = ''; activeDay = ''; }
-    commit(o); renderMain(); renderSide();
+    if (!b) { peek.delete(d.id); setFold(d.id, false); }
+    o.m = Date.now(); commit(o); const y = $('main').scrollTop; renderMain(); $('main').scrollTop = y; renderSide();
     if (on) toast(b ? 'Scéna je skrytá.' : 'Blok/deň je skrytý.', { label: 'Vrátiť', fn: undo });
-  }
-  function openHid() {
-    const L = hidList();
-    if (!L.length) { closeDialog(); return; }
-    dialog('Skryté dni a scény', h('div', {}, h('p', { class: 'note-s' }, 'Skryté ostávajú v scenári aj v exporte, len vám neprekážajú.'),
-      ...L.map((x) => h('div', { class: 'ver-row' }, h('b', {}, hidName(x)), h('div', { class: 'btns' },
-        h('button', { onclick: () => { closeDialog(); peek.add((x.b || x.d).id); go(x.b ? 'all' : x.d.id, x.b && x.b.id); } }, 'Pozrieť'),
-        h('button', { onclick: () => { setHid(x.d, x.b, false); openHid(); } }, ico('eye', 'Zobraziť'))))),
-      h('div', { class: 'btns', style: 'margin-top:12px' }, h('button', { class: 'pri', onclick: () => { snapshot(); for (const x of L) { const o = x.b || x.d; delete o.hid; o.m = Date.now(); } closeDialog(); commit(null); renderMain(); renderSide(); } }, 'Zobraziť všetko'))));
-    icons($('dlgBody'));
   }
   // pri exporte: čo so skrytými (predvolene sa exportujú)
   function hidChoice(n) {
@@ -4258,7 +4250,9 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
 
   function viewDay(d) {
     const page = h('div', { class: 'page' + (d.unassigned ? ' unas' : '') });
+    const folded = isFolded(d); page.classList.toggle('folded', folded); page.classList.toggle('hid-day', !!d.hid);
     const head = h('div', { class: 'dayhead' },
+      h('button', { class: 'ib dfold', title: folded ? 'Rozbaliť blok/deň' : 'Zbaliť blok/deň', onclick: () => toggleFold(d) }, ico(folded ? 'chevr' : 'chevd')),
       h('input', { class: 'dl', value: d.label, placeholder: 'DEŇ 1', oninput: (e) => { d.label = e.target.value; commit(d); } }),
       h('input', { class: 'dt', value: d.title, placeholder: 'Názov dňa – napr. „NIE SME KOLIBA“', oninput: (e) => { d.title = e.target.value; commit(d); } }),
       h('div', { class: 'ddw' }, h('div', { class: 'cm-tl' }, cmAiBtn(), cmSwitch()), h('input', { class: 'dd', type: 'date', value: d.date, onchange: (e) => { d.date = e.target.value; commit(d); dt.textContent = RD.fmtDate(d.date); } })),
@@ -4269,10 +4263,10 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
     head.append(dt, wxMark(d.id));
     const wxb = wxDayBox(d); if (wxb) head.querySelector('.ddw').before(wxb);
     page.append(head);
+    if (folded) { const n = d.blocks.length; page.append(h('button', { class: 'dfolded', onclick: () => toggleFold(d) }, `${d.hid ? 'Skrytý blok/deň' : 'Zbalený blok/deň'} · položiek: ${n}`)); return page; }
     const box = h('div', { class: 'blocks' });
     const map = RD.crewMap(d);
     d.blocks.forEach((b, i) => {
-      if (b.hid && !peek.has(b.id)) return;
       box.append(insLine(d, i));
       box.append(blockEl(d, b, map.get(b.id)));
       if (b.type !== 'merge') { const cm = commentsBox(b.id); if (cm) box.append(cm); }
@@ -4536,7 +4530,7 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
         h('div', { class: 'subhead' }, h('input', { class: 'sublab', value: f.label, placeholder: 'NÁZOV POĽA', oninput: (e) => { f.label = e.target.value; commit(b, { side: false }); } }),
           h('button', { class: 'x', title: 'Odstrániť pole', onclick: () => { const c = b.fields.splice(k, 1)[0]; commit(b); draw(); toast(`Pole „${c.label || 'bez názvu'}“ odstránené.`, { label: 'Vrátiť', fn: () => { b.fields.splice(k, 0, c); commit(b); draw(); } }); } }, '×')),
         rt(f.text, (v) => { f.text = v; commit(b, { side: false }); }, 'Text…', 'small'))));
-      box.append(h('div', { class: 'ed subadd' }, h('button', { onclick: () => { b.fields.push({ id: RD.rid('f'), label: '', text: '' }); commit(b); draw(); setTimeout(() => { const l = box.querySelectorAll('input.sublab'); l[l.length - 1].focus(); }, 20); } }, ico('plus', 'Vlastné pole'))));
+      box.append(h('div', { class: 'ed subadd' }, h('button', { class: 'gfxadd', title: 'GFX – vložiť blok s grafikou; pod ním sa píše ďalej', onmousedown: (e) => e.preventDefault(), onclick: (e) => gfxInsert(e.currentTarget.closest('.blk').querySelector('.gfxhost')) }, ico('plus', 'GFX')), h('button', { onclick: () => { b.fields.push({ id: RD.rid('f'), label: '', text: '' }); commit(b); draw(); setTimeout(() => { const l = box.querySelectorAll('input.sublab'); l[l.length - 1].focus(); }, 20); } }, ico('plus', 'Vlastné pole'))));
       icons(box);
     };
     draw();
@@ -4557,7 +4551,7 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
     if (inside && b.crew && (b.type === 'scene' || b.type === 'tmz')) cls.push('crew-' + b.crew);
     if (b.type === 'band') cls.push('c-' + (b.color || 'red'));
     if (b.status === 'cut') cls.push('cut');
-    if (b.hid) cls.push('hid-peek');
+    if (b.hid) cls.push('hid');
     if (active === b.id && (!activeDay || activeDay === d.id)) cls.push('act');
     const el = h('div', { class: cls.join(' '), 'data-id': b.id, 'data-day': d.id, onmousedown: () => setActive(b.id, el) });
     el.append(tools(d, b));
@@ -4587,7 +4581,7 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
         b.type === 'slate' ? h('input', { class: 'time tc', value: b.tc || '', placeholder: 'TC', title: 'Timecode klapky', oninput: (e) => { b.tc = e.target.value.trim(); commit(b); } }) : null,
         h('input', { class: 'time', value: b.time, placeholder: 'čas', title: 'Čas (voliteľné), napr. 16:00', oninput: (e) => { b.time = e.target.value.trim(); commit(b); drawDurs(); } }),
         title(b.type === 'tmz' ? 'ČO SA HRÁ Z PLAYOUTU' : b.type === 'slate' ? 'KLAPKA' : b.type === 'band' ? 'STOPTRIK / PREDTÝM – POTOM…' : b.type === 'note' ? 'Nadpis (voliteľný)' : 'NÁZOV SCÉNY'), crewBadge),
-      (() => { const t = rt(b.text, (v) => { b.text = v; commit(b, { side: false }); }, b.type === 'tmz' ? 'Čo púšťame z playoutu a kedy…' : b.type === 'note' ? 'Text poznámky…' : b.type === 'slate' ? 'Poznámka ku klapke…' : b.type === 'band' ? 'Čo sa deje (voliteľné)…' : 'Čo sa v scéne deje – priebeh, repliky, otázky…'); t.classList.add('scenetext'); return t; })(),
+      (() => { const t = rt(b.text, (v) => { b.text = v; commit(b, { side: false }); }, b.type === 'tmz' ? 'Čo púšťame z playoutu a kedy…' : b.type === 'note' ? 'Text poznámky…' : b.type === 'slate' ? 'Poznámka ku klapke…' : b.type === 'band' ? 'Čo sa deje (voliteľné)…' : 'Čo sa v scéne deje – priebeh, repliky, otázky…'); t.classList.add('scenetext'); t.classList.add('gfxhost'); return t; })(),
       subFields(d, b),
       mediaEl(d, b, true), b.type === 'scene' || b.type === 'tmz' ? durEl(d, b) : null);
     const R = h('div', { class: 'R' });

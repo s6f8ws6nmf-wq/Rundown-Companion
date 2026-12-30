@@ -3,6 +3,8 @@
 (function (root) {
   'use strict';
   const DICT = {
+    "Zbaliť blok/deň": "Collapse block/day",
+    "Rozbaliť blok/deň": "Expand block/day",
     "Kredit:": "Credit:",
     "nastaviť": "set",
     "Zostatok kreditu Claude (všetky scenáre) – nastavuje sa v Nastaveniach › AI": "Claude credit left (all rundowns) – set in Settings › AI",

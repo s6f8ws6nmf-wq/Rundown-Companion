@@ -2,6 +2,8 @@
 (function (root) {
   'use strict';
   const DICT = {
+    "Zbaliť blok/deň": "Zwiń blok/dzień",
+    "Rozbaliť blok/deň": "Rozwiń blok/dzień",
     "Kredit:": "Kredyt:",
     "nastaviť": "ustaw",
     "Zostatok kreditu Claude (všetky scenáre) – nastavuje sa v Nastaveniach › AI": "Saldo kredytu Claude (wszystkie scenariusze) – ustawia się w Ustawieniach › AI",
