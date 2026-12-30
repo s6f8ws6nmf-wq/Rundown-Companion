@@ -9979,7 +9979,9 @@ Vráť CELÝ návrh znova v rovnakom formáte – aj scény z predošlého návr
     const logs = h('input', { type: 'checkbox', checked: hasLogs() });
     const cmx = h('input', { type: 'checkbox' }), hasCm = (doc.comments || []).some((c) => !c.del);
     const cmChk = () => (hasCm ? h('label', { class: 'chk', style: 'display:flex;gap:8px;margin-top:8px' }, cmx, 'Pridať komentáre (PDF a Word)') : null);
-    const opt = (o) => Object.assign({ logs: logs.checked, comments: cmx.checked }, o || {});
+    const gfxN = RD.gfxList(doc).reduce((n, d) => n + d.items.length, 0), gfxOn = () => { try { return localStorage.getItem('rd.gfxList') === '1'; } catch (_) { return false; } };
+    const gfx = h('input', { type: 'checkbox', checked: !!gfxN && gfxOn(), disabled: !gfxN, onchange: (e) => { try { localStorage.setItem('rd.gfxList', e.target.checked ? '1' : ''); } catch (_) {} } });
+    const opt = (o) => Object.assign({ logs: logs.checked, comments: cmx.checked, gfx: gfx.checked }, o || {});
     const big = (title, sub, fn) => h('button', { onclick: fn }, h('b', {}, title), h('small', {}, sub));
     const back = () => h('button', { class: 'lnk', style: 'margin-top:12px', onclick: step1 }, '‹ Späť – vybrať, čo exportujem');
     const done = (fn) => () => { closeDialog(); fn(); };
@@ -10015,6 +10017,7 @@ Vráť CELÝ návrh znova v rovnakom formáte – aj scény z predošlého návr
           big('PDF', 'Na čítanie a zdieľanie – odkazy ostanú klikateľné', done(() => exportPdf(o()))),
           big('Word (.docx) / Pages', 'Otvoríte v Pages alebo Worde a upravíte', done(() => exportDocx(o())))),
           h('label', { class: 'chk', style: 'display:flex;gap:8px;margin-top:12px' }, logs, 'Pridať logy a poznámky z výroby (z TC Loggera)'));
+        body.append(h('label', { class: 'chk', style: 'display:flex;gap:8px;margin-top:8px' }, gfx, h('span', {}, 'Pridať na koniec výpis grafiky (GFX)'), h('span', { class: 'note-s' }, gfxN ? String(gfxN) : 'v scenári zatiaľ nie je žiadna')));
         { const c = cmChk(); if (c) body.append(c); }
         body.append(langPick());
       } else if (what === 'log') {

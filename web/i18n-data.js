@@ -3,6 +3,9 @@
 (function (root) {
   'use strict';
   const DICT = {
+    "VÝPIS GRAFIKY": "GRAPHICS LIST",
+    "Pridať na koniec výpis grafiky (GFX)": "Add a graphics list (GFX) at the end",
+    "v scenári zatiaľ nie je žiadna": "none in the rundown yet",
     "GFX – grafika. Vloží sa na miesto kurzora, inak na koniec textu; dá sa aj potiahnuť myšou priamo do textu.": "GFX – graphics. Inserted at the cursor, otherwise at the end of the text; you can also drag it straight into the text.",
     "PRESTRIH – záber na prestrihnutie. Vloží sa na miesto kurzora, inak na koniec textu; dá sa aj potiahnuť myšou priamo do textu.": "CUTAWAY – shot to cut away to. Inserted at the cursor, otherwise at the end of the text; you can also drag it straight into the text.",
     "CLIFFHANGER – výrazné oranžové upozornenie. Vloží sa na miesto kurzora, inak na koniec textu; dá sa aj potiahnuť myšou priamo do textu.": "CLIFFHANGER – bold orange warning. Inserted at the cursor, otherwise at the end of the text; you can also drag it straight into the text.",

@@ -2,6 +2,7 @@
 
 ## 1.7.27
 - Tlačidlá PRESTRIH (fialové), GFX a CLIFFHANGER pod scénou: blok sa vloží na kurzor, inak na koniec textu; dá sa presúvať myšou. Doterajší Cliffhanger je na konci textu scény.
+- Export scenára (PDF, Word): voľba „Pridať na koniec výpis grafiky (GFX)“ – presné texty grafík po dňoch s časom a scénou. Prestrih je v exporte jemne sivý.
 - Dátum dňa vybraný z kalendára výrob ostáva prepojený: zmena v kalendári sa prenesie do scenára aj dispozícií. Ručná zmena dátumu prepojenie zruší.
 - Dispozície: dátum dňa sa vyberá rovnako ako v scenári, aj z kalendára výrob.
 - Počasie v hlavičke dňa reaguje na nový dátum hneď.

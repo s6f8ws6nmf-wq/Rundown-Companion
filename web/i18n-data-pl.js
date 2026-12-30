@@ -2,6 +2,9 @@
 (function (root) {
   'use strict';
   const DICT = {
+    "VÝPIS GRAFIKY": "WYKAZ GRAFIK",
+    "Pridať na koniec výpis grafiky (GFX)": "Dodaj na końcu wykaz grafik (GFX)",
+    "v scenári zatiaľ nie je žiadna": "w scenariuszu jeszcze nie ma żadnej",
     "GFX – grafika. Vloží sa na miesto kurzora, inak na koniec textu; dá sa aj potiahnuť myšou priamo do textu.": "GFX – grafika. Wstawia się w miejscu kursora, w przeciwnym razie na końcu tekstu; można też przeciągnąć myszą prosto do tekstu.",
     "PRESTRIH – záber na prestrihnutie. Vloží sa na miesto kurzora, inak na koniec textu; dá sa aj potiahnuť myšou priamo do textu.": "PRZEBITKA – ujęcie do przebitki. Wstawia się w miejscu kursora, w przeciwnym razie na końcu tekstu; można też przeciągnąć myszą prosto do tekstu.",
     "CLIFFHANGER – výrazné oranžové upozornenie. Vloží sa na miesto kurzora, inak na koniec textu; dá sa aj potiahnuť myšou priamo do textu.": "CLIFFHANGER – wyraźne pomarańczowe ostrzeżenie. Wstawia się w miejscu kursora, w przeciwnym razie na końcu tekstu; można też przeciągnąć myszą prosto do tekstu.",

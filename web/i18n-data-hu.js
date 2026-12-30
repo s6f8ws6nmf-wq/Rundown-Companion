@@ -2,6 +2,9 @@
 (function (root) {
   'use strict';
   const DICT = {
+    "VÝPIS GRAFIKY": "GRAFIKAI LISTA",
+    "Pridať na koniec výpis grafiky (GFX)": "Grafikai lista (GFX) hozzáadása a végére",
+    "v scenári zatiaľ nie je žiadna": "a forgatókönyvben még nincs",
     "GFX – grafika. Vloží sa na miesto kurzora, inak na koniec textu; dá sa aj potiahnuť myšou priamo do textu.": "GFX – grafika. A kurzor helyére kerül, különben a szöveg végére; egérrel közvetlenül a szövegbe is húzható.",
     "PRESTRIH – záber na prestrihnutie. Vloží sa na miesto kurzora, inak na koniec textu; dá sa aj potiahnuť myšou priamo do textu.": "VÁGÓKÉP – snitt átvágáshoz. A kurzor helyére kerül, különben a szöveg végére; egérrel közvetlenül a szövegbe is húzható.",
     "CLIFFHANGER – výrazné oranžové upozornenie. Vloží sa na miesto kurzora, inak na koniec textu; dá sa aj potiahnuť myšou priamo do textu.": "CLIFFHANGER – feltűnő narancssárga figyelmeztetés. A kurzor helyére kerül, különben a szöveg végére; egérrel közvetlenül a szövegbe is húzható.",

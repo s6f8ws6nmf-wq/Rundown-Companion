@@ -2,6 +2,9 @@
 (function (root) {
   'use strict';
   const DICT = {
+    "VÝPIS GRAFIKY": "GRAFIKLISTE",
+    "Pridať na koniec výpis grafiky (GFX)": "Grafikliste (GFX) am Ende hinzufügen",
+    "v scenári zatiaľ nie je žiadna": "noch keine im Drehbuch",
     "GFX – grafika. Vloží sa na miesto kurzora, inak na koniec textu; dá sa aj potiahnuť myšou priamo do textu.": "GFX – Grafik. Wird an der Cursorposition eingefügt, sonst am Textende; lässt sich auch direkt in den Text ziehen.",
     "PRESTRIH – záber na prestrihnutie. Vloží sa na miesto kurzora, inak na koniec textu; dá sa aj potiahnuť myšou priamo do textu.": "ZWISCHENSCHNITT – Einstellung zum Zwischenschneiden. Wird an der Cursorposition eingefügt, sonst am Textende; lässt sich auch direkt in den Text ziehen.",
     "CLIFFHANGER – výrazné oranžové upozornenie. Vloží sa na miesto kurzora, inak na koniec textu; dá sa aj potiahnuť myšou priamo do textu.": "CLIFFHANGER – auffälliger oranger Hinweis. Wird an der Cursorposition eingefügt, sonst am Textende; lässt sich auch direkt in den Text ziehen.",

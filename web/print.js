@@ -39,6 +39,7 @@
   .r{color:#B01C1C;font-weight:bold}
   .gfx{border-left:3pt solid #0E8A8A;background:#E3F3F3;border-radius:2px;padding:1mm 2mm;margin:1mm 0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   .gfx:before,.prestrih:before,.clif:before{content:"GFX";display:block;font-size:7.5pt;font-weight:bold;letter-spacing:.06em;color:#0E8A8A}
+  .glist table{width:100%;border-collapse:collapse;margin-top:2px} .glist tr{break-inside:avoid} .glist td{border-bottom:1px solid #d5d9e0;padding:3px 6px;vertical-align:top;font-size:8.6pt;text-align:left} .glist .gn{width:26px;color:#0E8A8A;font-weight:bold} .glist .gt{font-weight:bold} .glist .gs{width:36%;color:#4b5563}
   .prestrih{border-left:3pt solid #B4B8BF;background:#F3F4F6;border-radius:2px;padding:1mm 2mm;margin:1mm 0;-webkit-print-color-adjust:exact;print-color-adjust:exact} .prestrih:before{content:var(--prestrih,"PRESTRIH");color:#6B7280}
   .clif{background:#F57C00;color:#fff;font-weight:bold;border-radius:3px;padding:1mm 2mm;margin:1mm 0;break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact} .clif:before{content:"CLIFFHANGER";display:block;width:max-content;background:#fff;color:#D35400;border-radius:2px;font-size:7pt;padding:0 5px;margin-bottom:.5mm} .clif .r,.clif a{color:#fff}
   table{border-collapse:collapse;width:100%}
@@ -177,7 +178,7 @@
   }
   // pevné texty exportu; pri exporte do iného jazyka ich preklad dodá appka v p.tl
   const LABELS = ['Trvanie', ...(root.RDWeather ? root.RDWeather.LABELS : []), 'prezentácia', 'DOPLŇUJÚCE INFORMÁCIE', 'POSTAVY', 'VEDĽAJŠIE POSTAVY', 'NEÚČINKUJE', 'NEBUDE ÚČINKOVAŤ', 'POZNÁMKA', 'POTREBUJEME POČUŤ', 'DELENIE ŠTÁBU', 'ZLÚČENIE ŠTÁBU', 'SYNCHRÓNY', 'KLAPKA', 'ZRUŠENÁ', 'REKVIZITY', 'PP', 'CIEĽ',
-    'Súbor', 'Dĺžka', 'SCÉNA', 'PRODUKCIA', 'LOG Z VÝROBY', 'NAKRÚTENÉ', 'Z VÝROBY', 'PREDTÁČANIE', 'DOTÁČANIE', 'PREDTOČENÉ', 'DOTOČIŤ', 'vložené', 'na začiatku', 'Spolu', 'vzdušnou čiarou', 'ŠTÁB', 'DEŇ', 'VÝROBA', 'VÝPISY PO DŇOCH', 'KAMERY', 'ZVUK', 'PRESTRIH', '(scéna bez názvu)', '(bez mena)', 'STRANA', 'z',
+    'Súbor', 'Dĺžka', 'SCÉNA', 'PRODUKCIA', 'LOG Z VÝROBY', 'NAKRÚTENÉ', 'Z VÝROBY', 'PREDTÁČANIE', 'DOTÁČANIE', 'PREDTOČENÉ', 'DOTOČIŤ', 'vložené', 'na začiatku', 'Spolu', 'vzdušnou čiarou', 'ŠTÁB', 'DEŇ', 'VÝROBA', 'VÝPISY PO DŇOCH', 'KAMERY', 'ZVUK', 'PRESTRIH', 'VÝPIS GRAFIKY', '(scéna bez názvu)', '(bez mena)', 'STRANA', 'z',
     'nedeľa', 'pondelok', 'utorok', 'streda', 'štvrtok', 'piatok', 'sobota'];
   let curTL = {}; const T = (k) => curTL[k] || k;
   // texty zložené v modeli (dátum, ŠTÁB A, vložené: …) – preloží sa iba známe slovo
@@ -380,6 +381,12 @@
     const h = dayLists(Object.assign({}, p, { days: p.days.filter((d) => (!opts.day || opts.day === d.id) && (!opts.days || opts.days.includes(d.id))) }));
     return h ? `<div class="lists"><h2 class="bar">${esc(T('VÝPISY PO DŇOCH'))}</h2>${h}</div>` : '';
   }
+  // výpis grafiky na konci scenára (zapína sa pri exporte)
+  function gfxPart(p, opts) {
+    const G = RD.gfxList(Object.assign({}, p, { days: p.days.filter((d) => (!opts.day || opts.day === d.id) && (!opts.days || opts.days.includes(d.id))) }));
+    if (!G.length) return '';
+    return `<div class="lists glist"><h2 class="bar">${esc(T('VÝPIS GRAFIKY'))}</h2>${G.map((d) => `<div class="ld"><div class="ldh"><div>${esc(d.label)}${d.title ? ' – ' + esc(d.title) : ''}</div>${d.date ? `<span>${esc(dateL(d.date))}</span>` : ''}</div><table>${d.items.map((x) => `<tr><td class="gn">${x.n}.</td><td class="gt">${esc(x.text).replace(/\n/g, '<br>')}</td><td class="gs">${x.time ? `<b>${esc(x.time)}</b> ` : ''}${esc(x.title || T('(scéna bez názvu)'))}</td></tr>`).join('')}</table></div>`).join('')}</div>`;
+  }
   const listsPart = (p, only) => { const old = curTL; curTL = p.tl || {}; try { return dayLists(p, only); } finally { curTL = old; } };
   // samostatný výpis (Výpisy › PDF) bez scenára
   function listsHtml(p, only) {
@@ -463,6 +470,7 @@
     let body = opts.only ? '' : `<div class="front">${header(p)}${people(p)}</div>`;
     for (const d of p.days) if ((!opts.day || opts.day === d.id) && (!opts.days || opts.days.includes(d.id)) && (d.blocks.length || opts.day)) body += day(d, opts);
     if (!opts.only) body += lists(p, opts);
+    if (opts.gfx && !opts.only) body += gfxPart(p, opts);
     const out = `<!DOCTYPE html><html lang="sk"><head><meta charset="utf-8"><title>${esc(RD.fileBase(p))}</title><meta name="rd-print" content="${esc(JSON.stringify({ fit: { max: 2, save: 1, none: 0 }[paper], wide: paper === 'none' ? 1 : 0, lite: opts.lite ? 'LITE' : '', page: [T('STRANA'), T('z')] }))}"><style>:root{--prestrih:"${T('PRESTRIH')}"}@page{size:A4}${CSS}${LCSS}${blockCss()}${DCSS[opts.design || design] || ''}${PCSS[paper]}${opts.comments ? '.hl{background:#FFD699}' : ''}</style></head><body${p.days.some((d) => d.blocks.some((b) => b.time)) ? '' : ' class="nt"'}>${body}</body></html>`;
     const c = RD.themeColor(p);       // chosen header colour replaces the navy (and its light tint)
     const done = c.toUpperCase() === '#3B4D6B' ? out : out.replace(/#3B4D6B/gi, c).replace(/#C9D3E3/gi, RD.tint(c, 0.72));
