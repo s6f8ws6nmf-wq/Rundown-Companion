@@ -74,6 +74,15 @@ let app; const errs = [];
   assert.equal(await p.evaluate(() => { const d = document.createElement('div'); d.append('a', null, false, undefined, 'b', 0); return d.textContent; }), 'ab0');
   const gap = await p.evaluate(() => { const m = document.getElementById('main'); m.scrollTop = 0; const g = () => document.querySelector('.cm-tl').getBoundingClientRect().top - m.getBoundingClientRect().top; const a = g(); m.scrollTop = 120; return [a, g()]; }); await shot('hlavicka'); assert.ok(gap.every((g) => g >= 7 && g <= 24), 'odstup ' + gap); ok('žiadne „null“, prepínač má odstup');
 
+  // koncept → „Aktualizovať scenár podľa konceptu“ (odpoveď AI je stále napodobená)
+  await p.locator('#side button', { hasText: 'Koncept' }).first().click(); await p.locator('.cbar button', { hasText: 'Aktualizovať scenár podľa konceptu' }).waitFor();
+  const note = p.locator('#main textarea.cbox').first(); await note.click(); await p.keyboard.type('Vecera pre firmy namiesto svadby'); await p.waitForTimeout(800);
+  await p.locator('.cbar button', { hasText: 'Aktualizovať scenár podľa konceptu' }).click(); await shot('koncept-dialog'); await p.locator('#dlg button', { hasText: 'Zrušiť' }).click(); await shot('koncept'); await p.locator('#main .cbar').last().scrollIntoViewIfNeeded(); await shot('koncept-dole'); await p.locator('.cbar button', { hasText: 'Aktualizovať scenár podľa konceptu' }).click(); assert.ok(!(await p.locator('.cmai .pri').isDisabled()));
+  await app.evaluate(() => { global.asked = ''; }); await p.locator('.cmai .pri').click(); await p.waitForSelector('.cmai-re');
+  assert.match(await app.evaluate(() => global.asked), /PODĽA KONCEPTU[\s\S]*KONCEPT:[\s\S]*Vecera pre firmy[\s\S]*AKTUÁLNY SCENÁR/); await p.evaluate(() => { document.getElementById('dlg').hidden = true; }); ok('z konceptu sa dá aktualizovať hotový scenár po scénach');
+  await p.locator('#side .so').first().click(); await p.waitForSelector('.blk'); await p.locator('#main').evaluate((m) => { m.scrollTop = 0; }); await p.waitForTimeout(400); await shot('datum');
+  await p.locator('.dayhead button[title="Vybrať dátum"]').first().click(); await p.waitForSelector('.minical'); await shot('datum-kalendar'); await p.mouse.click(5, 400);
+
   // duplikovanie celého riadku
   await lib0(); await p.waitForTimeout(500); await p.locator('.proj-card.kc-scen').first().hover(); await shot('kniznica'); await p.locator('.proj-card.kc-scen button[title^="Duplikovať"]').first().click(); await p.locator('#dlg button', { hasText: 'Duplikovať celý riadok' }).click();
   await p.waitForFunction(() => document.querySelectorAll('.proj-card.kc-scen').length === 2 && document.querySelectorAll('.proj-card.kc-dispo').length === 2, null, { timeout: 10000 }); await shot('kopia');

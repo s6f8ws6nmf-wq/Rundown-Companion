@@ -31,7 +31,7 @@ enum ClaudeAI {
         r.setValue("application/json", forHTTPHeaderField: "Content-Type")
         r.setValue(key, forHTTPHeaderField: "x-api-key")
         r.setValue("2023-06-01", forHTTPHeaderField: "anthropic-version")
-        let body: [String: Any] = ["model": model, "max_tokens": 16000, "temperature": 0.6, "system": system, "messages": [["role": "user", "content": files.isEmpty ? user as Any : (files + [["type": "text", "text": user]]) as Any]]]
+        let body: [String: Any] = ["model": model, "max_tokens": 16000, "system": system, "messages": [["role": "user", "content": files.isEmpty ? user as Any : (files + [["type": "text", "text": user]]) as Any]]]
         r.httpBody = try JSONSerialization.data(withJSONObject: body)
         let (data, resp) = try await URLSession.shared.data(for: r)
         let code = (resp as? HTTPURLResponse)?.statusCode ?? 0

@@ -3,6 +3,14 @@
 (function (root) {
   'use strict';
   const DICT = {
+    "Aktualizovať scenár podľa konceptu": "Update the rundown from the concept",
+    "AI porovná hotový scenár s konceptom a navrhne zmeny po scénach – prepíšu sa iba tie, ktoré potvrdíte": "AI compares the existing rundown with the concept and suggests changes scene by scene – only the ones you confirm are rewritten",
+    "Koncept je zatiaľ prázdny.": "The concept is still empty.",
+    "Scenár, koncept s fotkami, postavy a komentáre sa odošlú zvolenej AI. Nič sa nezmení, kým zmeny nepotvrdíte.": "The rundown, the concept with photos, the cast and comments are sent to the selected AI. Nothing changes until you confirm.",
+    "V scenári nie sú otvorené komentáre. AI porovná scenár s konceptom; pokyn vyššie je nepovinný.": "There are no open comments. AI compares the rundown with the concept; the instruction above is optional.",
+    "AI porovnáva scenár s konceptom…": "AI is comparing the rundown with the concept…",
+    "Vybrať dátum": "Pick a date",
+    "Z kalendára výrob…": "From the production calendar…",
     "Čo je nové": "What's new",
     "reštartuje sa po chvíli nečinnosti": "restarts after a moment of inactivity",
     "Nie je čo zopakovať.": "Nothing to redo.",

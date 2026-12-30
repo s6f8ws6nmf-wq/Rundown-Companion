@@ -118,6 +118,7 @@ body.noside #side{display:none}
 .dayhead .dl{width:110px;font-size:12px;font-weight:700;letter-spacing:.8px;color:var(--acc);background:var(--acc-s);border-radius:20px;text-align:center;padding:5px 10px}
 .dayhead .dt{flex:1;min-width:220px;font-size:26px;font-weight:700;letter-spacing:-.4px;padding:4px 8px}
 .dayhead .dd{width:150px;color:var(--mut)}
+.dayhead .dd::-webkit-calendar-picker-indicator{display:none}      /* dátum sa vyberá jedným tlačidlom vedľa */
 .dayhead .datetxt{width:100%;font-size:13px;color:var(--mut);padding-left:2px;order:5}
 .dayhead .datetxt:first-letter{text-transform:uppercase}
 .dayhead button{border-color:transparent;background:transparent}

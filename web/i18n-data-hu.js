@@ -2,6 +2,14 @@
 (function (root) {
   'use strict';
   const DICT = {
+    "Aktualizovať scenár podľa konceptu": "A forgatókönyv frissítése a koncepció alapján",
+    "AI porovná hotový scenár s konceptom a navrhne zmeny po scénach – prepíšu sa iba tie, ktoré potvrdíte": "A MI összeveti a kész forgatókönyvet a koncepcióval, és jelenetenként javasol módosításokat – csak a jóváhagyottak íródnak át",
+    "Koncept je zatiaľ prázdny.": "A koncepció még üres.",
+    "Scenár, koncept s fotkami, postavy a komentáre sa odošlú zvolenej AI. Nič sa nezmení, kým zmeny nepotvrdíte.": "A forgatókönyv, a koncepció a fotókkal, a szereplők és a megjegyzések a választott MI-hez kerülnek. Jóváhagyás nélkül semmi nem változik.",
+    "V scenári nie sú otvorené komentáre. AI porovná scenár s konceptom; pokyn vyššie je nepovinný.": "Nincsenek nyitott megjegyzések. A MI összeveti a forgatókönyvet a koncepcióval; a fenti utasítás nem kötelező.",
+    "AI porovnáva scenár s konceptom…": "A MI összeveti a forgatókönyvet a koncepcióval…",
+    "Vybrať dátum": "Dátum kiválasztása",
+    "Z kalendára výrob…": "A gyártási naptárból…",
     "Čo je nové": "Újdonságok",
     "reštartuje sa po chvíli nečinnosti": "rövid tétlenség után újraindul",
     "Nie je čo zopakovať.": "Nincs mit megismételni.",
