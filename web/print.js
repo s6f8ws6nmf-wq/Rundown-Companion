@@ -38,7 +38,9 @@
   a{color:#1a56c4}
   .r{color:#B01C1C;font-weight:bold}
   .gfx{border-left:3pt solid #0E8A8A;background:#E3F3F3;border-radius:2px;padding:1mm 2mm;margin:1mm 0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-  .gfx:before{content:"GFX";display:block;font-size:7.5pt;font-weight:bold;letter-spacing:.06em;color:#0E8A8A}
+  .gfx:before,.prestrih:before,.clif:before{content:"GFX";display:block;font-size:7.5pt;font-weight:bold;letter-spacing:.06em;color:#0E8A8A}
+  .prestrih{border-left:3pt solid #7C3AED;background:#F0E9FD;border-radius:2px;padding:1mm 2mm;margin:1mm 0;-webkit-print-color-adjust:exact;print-color-adjust:exact} .prestrih:before{content:var(--prestrih,"PRESTRIH");color:#7C3AED}
+  .clif{background:#F57C00;color:#fff;font-weight:bold;border-radius:3px;padding:1mm 2mm;margin:1mm 0;break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact} .clif:before{content:"CLIFFHANGER";display:block;width:max-content;background:#fff;color:#D35400;border-radius:2px;font-size:7pt;padding:0 5px;margin-bottom:.5mm} .clif .r,.clif a{color:#fff}
   table{border-collapse:collapse;width:100%}
   td{vertical-align:top}
   .hdr td{border:1px solid #cfd3da;padding:2.5px 7px}
@@ -104,7 +106,7 @@
   .blk .notes{margin-top:3px}
   .blk .lnk{margin-top:3px;word-break:break-all}
   .blk .tx div{min-height:1em}
-  .tx div:not(.gfx):has(>br:only-child),.notes div:not(.gfx):has(>br:only-child),.intro div:not(.gfx):has(>br:only-child),.pdesc div:not(.gfx):has(>br:only-child){min-height:0;height:.45em;overflow:hidden}
+  .tx div:not(.gfx,.prestrih,.clif):has(>br:only-child),.notes div:not(.gfx,.prestrih,.clif):has(>br:only-child),.intro div:not(.gfx,.prestrih,.clif):has(>br:only-child),.pdesc div:not(.gfx,.prestrih,.clif):has(>br:only-child){min-height:0;height:.45em;overflow:hidden}
   .blk ul{margin:1px 0 1px 15px;padding:0}
   .tmzb{display:inline-block;background:#6B4FA0;color:#fff;font-size:8pt;font-weight:bold;padding:1px 5px;border-radius:2px;margin-right:6px;vertical-align:2px}
   .tmz .L{background:#E9E3F4}
@@ -128,7 +130,7 @@
   .pics img.whole{display:block;width:100%;height:auto}
   .pics.n1 img.whole{width:auto;max-width:100%;max-height:52mm}
   .tight .pics figure{width:calc(19% - 4px)} .tight .pics.n1 figure{width:30%} .tight .pics.n2 figure{width:calc(24% - 3px)} .tight .pics.n1 img.whole{max-height:34mm}
-  .tight .tx div:not(.gfx):has(>br:only-child){height:.2em} .tight .bmap{max-height:32mm} .tight .ppl .ph{height:76px} .tight .ppl .ph img{height:70px}
+  .tight .tx div:not(.gfx,.prestrih,.clif):has(>br:only-child){height:.2em} .tight .bmap{max-height:32mm} .tight .ppl .ph{height:76px} .tight .ppl .ph img{height:70px}
   .pics figcaption{font-size:6.8pt;color:#555;text-align:center;margin-top:1px}
   .bandpics td{padding:4px 6px;border:0 !important}
   .bandpics .pics{margin:0;gap:8px;justify-content:center}
@@ -166,9 +168,6 @@
   .G td.tc{font-family:Menlo,"DejaVu Sans Mono",monospace;font-size:7.3pt;white-space:nowrap;color:#3B4D6B;width:1%;padding-right:5px}
   .G .nolog{color:#bbb}
   .dur{margin-top:3px;font-size:7.8pt;color:#5b6270}
-  .cliff{margin-top:4px;background:#F57C00;color:#fff;border-radius:3px;padding:3px 7px;font-size:8.4pt;font-weight:bold;line-height:1.25;break-inside:avoid}
-  .cliff>b{display:inline-block;background:#fff;color:#D35400;border-radius:2px;font-size:7pt;letter-spacing:.06em;padding:0 5px;margin-right:6px}
-  .cliff>b+div{display:inline}
   .colh td{background:#E4E8EF;font-size:7.5pt;font-weight:bold;letter-spacing:.08em;padding:2px 7px}
   `;
 
@@ -178,7 +177,7 @@
   }
   // pevné texty exportu; pri exporte do iného jazyka ich preklad dodá appka v p.tl
   const LABELS = ['Trvanie', ...(root.RDWeather ? root.RDWeather.LABELS : []), 'prezentácia', 'DOPLŇUJÚCE INFORMÁCIE', 'POSTAVY', 'VEDĽAJŠIE POSTAVY', 'NEÚČINKUJE', 'NEBUDE ÚČINKOVAŤ', 'POZNÁMKA', 'POTREBUJEME POČUŤ', 'DELENIE ŠTÁBU', 'ZLÚČENIE ŠTÁBU', 'SYNCHRÓNY', 'KLAPKA', 'ZRUŠENÁ', 'REKVIZITY', 'PP', 'CIEĽ',
-    'Súbor', 'Dĺžka', 'SCÉNA', 'PRODUKCIA', 'LOG Z VÝROBY', 'NAKRÚTENÉ', 'Z VÝROBY', 'PREDTÁČANIE', 'DOTÁČANIE', 'PREDTOČENÉ', 'DOTOČIŤ', 'vložené', 'na začiatku', 'Spolu', 'vzdušnou čiarou', 'ŠTÁB', 'DEŇ', 'VÝROBA', 'VÝPISY PO DŇOCH', 'KAMERY', 'ZVUK', 'CLIFFHANGER', '(scéna bez názvu)', '(bez mena)', 'STRANA', 'z',
+    'Súbor', 'Dĺžka', 'SCÉNA', 'PRODUKCIA', 'LOG Z VÝROBY', 'NAKRÚTENÉ', 'Z VÝROBY', 'PREDTÁČANIE', 'DOTÁČANIE', 'PREDTOČENÉ', 'DOTOČIŤ', 'vložené', 'na začiatku', 'Spolu', 'vzdušnou čiarou', 'ŠTÁB', 'DEŇ', 'VÝROBA', 'VÝPISY PO DŇOCH', 'KAMERY', 'ZVUK', 'PRESTRIH', '(scéna bez názvu)', '(bez mena)', 'STRANA', 'z',
     'nedeľa', 'pondelok', 'utorok', 'streda', 'štvrtok', 'piatok', 'sobota'];
   let curTL = {}; const T = (k) => curTL[k] || k;
   // texty zložené v modeli (dátum, ŠTÁB A, vložené: …) – preloží sa iba známe slovo
@@ -273,7 +272,7 @@
     return (t.length ? `<div class="chips">${t.join('')}</div>` : '') + (pp.length ? `<div class="chips">${pp.join('')}</div>` : '');
   }
   // scéna vyššia asi ako štvrtina strany → riadok sa smie rozdeliť medzi strany
-  const long = (b, photos, opts) => photos.length > 4 || (opts.logs && (b.log || []).length > 14) || Math.max(['text', 'note', 'props', 'pp', 'cliff'].reduce((a, k) => a + RD.htmlToText(b[k] || '').split('\n').reduce((n, l) => n + Math.max(1, Math.ceil(l.length / 105)), 0), photos.length ? 10 : 0),
+  const long = (b, photos, opts) => photos.length > 4 || (opts.logs && (b.log || []).length > 14) || Math.max(['text', 'note', 'props', 'pp'].reduce((a, k) => a + RD.htmlToText(b[k] || '').split('\n').reduce((n, l) => n + Math.max(1, Math.ceil(l.length / 105)), 0), photos.length ? 10 : 0),
     RD.htmlToText(b.notes || '').split('\n').reduce((n, l) => n + Math.max(1, Math.ceil(l.length / 44)), 0) + (b.map && b.map.img ? 10 : 0)) > 16;
   function block(b, info, opts) {
     const N = opts.logs ? 3 : 2;
@@ -319,7 +318,6 @@
     if (b.note) L += `<div class="sub"><b>${esc(T('POZNÁMKA'))}</b>${ed ? `<div${E(`b:${b.id}:note`, 1)}>${b.note}</div>` : b.note}</div>`;
     if (b.props) L += `<div class="sub"><b>${esc(T('REKVIZITY'))}</b>${ed ? `<div${E(`b:${b.id}:props`, 1)}>${b.props}</div>` : b.props}</div>`;
     if (b.pp) L += `<div class="sub"><b>${esc(T('PP'))}</b>${ed ? `<div${E(`b:${b.id}:pp`, 1)}>${b.pp}</div>` : b.pp}</div>`;
-    if (RD.htmlToText(b.cliff || '').trim()) L += `<div class="cliff"><b>${esc(T('CLIFFHANGER'))}</b><div${E(`b:${b.id}:cliff`, 1)}>${b.cliff}</div></div>`;
     for (const [fi, f] of (b.fields || []).entries()) if (f.text || f.label) L += `<div class="sub"><b>${esc((f.label || T('POZNÁMKA')).toUpperCase())}</b>${ed ? `<div${E(`f:${b.id}:${fi}`, 1)}>${f.text}</div>` : f.text}</div>`;
     L += pics(photos);
     { const du = dur && RD.durOf(opts.p.days.find((x) => x.blocks.includes(b)), b); if (du) L += `<div class="dur">${esc(T('Trvanie'))}: <b>${esc(du)}</b></div>`; }
@@ -387,7 +385,7 @@
   function listsHtml(p, only) {
     curTL = p.tl || {};
     const c = RD.themeColor(p), t = `<div class="lists" style="margin:0"><h2 class="bar">${esc([p.show, p.title].filter(Boolean).join(' – '))} · ${esc(T('VÝPISY PO DŇOCH'))}</h2>${dayLists(p, only)}</div>`;
-    return `<!DOCTYPE html><html lang="sk"><head><meta charset="utf-8"><meta name="rd-print" content="${esc(JSON.stringify({ page: [T('STRANA'), T('z')] }))}"><style>@page{size:A4}${CSS}${LCSS}</style></head><body>${t}</body></html>`.replace(/#3B4D6B/gi, c);
+    return `<!DOCTYPE html><html lang="sk"><head><meta charset="utf-8"><meta name="rd-print" content="${esc(JSON.stringify({ page: [T('STRANA'), T('z')] }))}"><style>@page{size:A4}:root{--prestrih:"${T('PRESTRIH')}"}${CSS}${LCSS}</style></head><body>${t}</body></html>`.replace(/#3B4D6B/gi, c);
   }
 
   // colours of PLAYOUT / PÁS / POZNÁMKA from Nastavenia (RD.blockColor); written in rgb() so the theme colour swap (#3B4D6B) does not touch them
@@ -449,7 +447,7 @@
   .blk .tx{margin:0 0 2mm} .sub{margin:0 0 1.5mm 12mm;color:#000;font-size:9.5pt} .sub>b:first-child{color:#000;font-size:9pt} .sub>b:first-child:after{content:":"}
   .blk .R{margin-left:12mm;color:#000;font-size:9.5pt} .blk .R:empty{display:none} .blk .loc{color:#000;font-weight:bold}
   .chips{display:block;margin:0 0 1mm} .chip,.chip.pp{display:inline;border:0;padding:0;background:none;font-size:9.5pt;font-weight:normal;color:#000;white-space:normal} .chip img{display:none} .chip:not(:last-child):after{content:", "}
-  .cliff{background:#fff;color:#C75300;border:2px solid #F57C00;margin:0 0 2mm} .cliff>b{background:#F57C00;color:#fff}
+  .clif{background:#fff;color:#C75300;border:2px solid #F57C00;margin:0 0 2mm} .clif:before{background:#F57C00;color:#fff} .clif .r,.clif a{color:#C75300}
   .bar td{text-align:center !important;font-size:10pt;margin:2mm 0} .bar td:before,.bar td:after{content:" — "}
   .crews table tr{display:block} .crews table td{margin:0 0 2mm 12mm;font-size:9.5pt} .crews .ch{background:none !important;padding:0;margin:0}
   .band td{text-align:center !important;font-size:10pt;margin:3mm 0;text-transform:uppercase} .band td:before,.band td:after{content:" *** "}
@@ -465,7 +463,7 @@
     let body = opts.only ? '' : `<div class="front">${header(p)}${people(p)}</div>`;
     for (const d of p.days) if ((!opts.day || opts.day === d.id) && (!opts.days || opts.days.includes(d.id)) && (d.blocks.length || opts.day)) body += day(d, opts);
     if (!opts.only) body += lists(p, opts);
-    const out = `<!DOCTYPE html><html lang="sk"><head><meta charset="utf-8"><title>${esc(RD.fileBase(p))}</title><meta name="rd-print" content="${esc(JSON.stringify({ fit: { max: 2, save: 1, none: 0 }[paper], wide: paper === 'none' ? 1 : 0, lite: opts.lite ? 'LITE' : '', page: [T('STRANA'), T('z')] }))}"><style>@page{size:A4}${CSS}${LCSS}${blockCss()}${DCSS[opts.design || design] || ''}${PCSS[paper]}${opts.comments ? '.hl{background:#FFD699}' : ''}</style></head><body${p.days.some((d) => d.blocks.some((b) => b.time)) ? '' : ' class="nt"'}>${body}</body></html>`;
+    const out = `<!DOCTYPE html><html lang="sk"><head><meta charset="utf-8"><title>${esc(RD.fileBase(p))}</title><meta name="rd-print" content="${esc(JSON.stringify({ fit: { max: 2, save: 1, none: 0 }[paper], wide: paper === 'none' ? 1 : 0, lite: opts.lite ? 'LITE' : '', page: [T('STRANA'), T('z')] }))}"><style>:root{--prestrih:"${T('PRESTRIH')}"}@page{size:A4}${CSS}${LCSS}${blockCss()}${DCSS[opts.design || design] || ''}${PCSS[paper]}${opts.comments ? '.hl{background:#FFD699}' : ''}</style></head><body${p.days.some((d) => d.blocks.some((b) => b.time)) ? '' : ' class="nt"'}>${body}</body></html>`;
     const c = RD.themeColor(p);       // chosen header colour replaces the navy (and its light tint)
     const done = c.toUpperCase() === '#3B4D6B' ? out : out.replace(/#3B4D6B/gi, c).replace(/#C9D3E3/gi, RD.tint(c, 0.72));
     return opts.lite ? mute(done) : done;

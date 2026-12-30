@@ -46,7 +46,7 @@ function tvDoc(text) {
           .map(function (c) { return { label: crewName(c), color: RD.CREW_COLORS[c.id] || '#DDDDDD', text: [c.who, names(c.people), RD.techSummary({ cams: c.cams, sound: c.sound }), plain(c.notes).trim()].filter(Boolean).join('\n') }; });
         return {
           color: color, tag: tag, solid: solid, crews: crews,
-          id: String(b.id || j), kind: b.type, name: kind, title: title, time: b.time || '', cast: cast, side: side, map: (b.map && b.map.img) || '', cliff: plain(b.cliff).trim(), parts: parts, photos: photos(b.media)
+          id: String(b.id || j), kind: b.type, name: kind, title: title, time: b.time || '', cast: cast, side: side, map: (b.map && b.map.img) || '', cliff: ((b.text || '').match(/<div class="clif">[\s\S]*?<\/div>/g) || []).map(function (x) { return plain(x).replace(/^CLIFFHANGER:\s*/, ''); }).join(' · '), parts: parts, photos: photos(b.media)
         };
       })
     };

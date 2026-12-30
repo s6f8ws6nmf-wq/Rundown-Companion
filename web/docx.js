@@ -126,10 +126,12 @@
           if (n.nodeType !== 1) continue;
           const tag = n.tagName;
           if (tag === 'BR') { cur.push('<w:r><w:br/></w:r>'); continue; }
-          if (tag === 'DIV' && n.classList.contains('gfx')) {      // blok GFX: podfarbené odseky s pruhom vľavo
+          const ins = tag === 'DIV' && Object.keys(RD.INS).find((c) => n.classList.contains(c));
+          if (ins) {      // vložený blok: podfarbené odseky s pruhom vľavo
+            const [col, bg, tx] = { gfx: ['0E8A8A', 'E3F3F3', ''], prestrih: ['7C3AED', 'F0E9FD', ''], clif: ['F57C00', 'F57C00', 'FFFFFF'] }[ins];
             if (cur.length) flush();
-            const from = out.length; cur.push(run('GFX', { b: true, sz: 15, color: '0E8A8A' })); flush(); walk(n, f); flush();
-            for (let i = from; i < out.length; i++) out[i] = out[i].replace(/<w:pPr>(<w:keepNext\/>)?/, (m, k) => `<w:pPr>${k || ''}<w:pBdr><w:left w:val="single" w:sz="18" w:space="6" w:color="0E8A8A"/></w:pBdr><w:shd w:val="clear" w:color="auto" w:fill="E3F3F3"/>`);
+            const from = out.length; cur.push(run(T(RD.INS[ins]), { b: true, sz: 15, color: tx || col })); flush(); walk(n, tx ? Object.assign({}, f, { color: tx, b: true }) : f); flush();
+            for (let i = from; i < out.length; i++) out[i] = out[i].replace(/<w:pPr>(<w:keepNext\/>)?/, (m, k) => `<w:pPr>${k || ''}<w:pBdr><w:left w:val="single" w:sz="18" w:space="6" w:color="${col}"/></w:pBdr><w:shd w:val="clear" w:color="auto" w:fill="${bg}"/>`);
             continue;
           }
           if (tag === 'DIV' || tag === 'P') { if (cur.length) flush(); walk(n, f); flush(!n.textContent.trim()); continue; }
@@ -337,7 +339,6 @@
         let subs = '';
         if (b.note) subs += para(run(T('POZNÁMKA'), { b: true, sz: 14, color: '9CA3AF' }), { before: 20, after: 0, keepNext: true }) + rich(b.note, { sz: 16, color: '6B7280' });
         for (const [k, lab] of [['props', 'REKVIZITY'], ['pp', 'PP']]) if (b[k]) subs += para(run(T(lab), { b: true, sz: 14, color: '9CA3AF' }), { before: 20, after: 0, keepNext: true }) + rich(b[k], { sz: 16, color: '6B7280' });
-        if (RD.htmlToText(b.cliff || '').trim()) subs += RD.htmlToText(b.cliff).trim().split('\n').map((l, i) => para((i ? '' : run(T('CLIFFHANGER') + ':  ', { b: true, sz: 15, color: 'FFFFFF' })) + run(l, { b: true, sz: 18, color: 'FFFFFF' }), { shd: 'F57C00', before: i ? 0 : 40, after: 0 })).join('') + para('', { after: 0, line: 60 });
         for (const f of b.fields || []) if (f.text || f.label) subs += para(run((f.label || T('POZNÁMKA')).toUpperCase(), { b: true, sz: 14, color: '9CA3AF' }), { before: 20, after: 0, keepNext: true }) + rich(f.text, { sz: 16, color: '6B7280' });
         const left = para(titleRuns, { after: 10, keepNext: true }) + rich(b.text) + subs + picsXml + (() => { const du = root.RDPrint && root.RDPrint.dur && root.RDPrint.dur() && RD.durOf(d, b); return du ? para(run(T('Trvanie') + ': ', { sz: 16, color: '6B7280' }) + run(du, { b: true, sz: 16, color: '6B7280' }), { before: 30, after: 0 }) : ''; })();
         let right = '';

@@ -1525,11 +1525,6 @@ body:not(.ios) #saveState{display:none}
 .twin-br{position:absolute;width:12px;border:3px solid;border-right:0;border-radius:10px 0 0 10px;pointer-events:none;opacity:.9;z-index:2}
 
 /* 1.6.31: cliffhanger, výpisy po dňoch, tímy, dizajn PDF */
-/* prázdny Cliffhanger = sivý ako ostatné polia; žltý štítok a oranžové pole až keď sa doň píše / je vyplnený */
-.sub-cliff:focus-within{border-left-color:#F5C400}
-.sub-cliff:not(.emptysub) .sublab,.sub-cliff:focus-within .sublab{color:#1a1a1a;background:#F5C400;display:inline-block;padding:1px 7px;border-radius:4px}
-.sub-cliff:not(.emptysub){border-left:0;padding:7px 10px;background:#F57C00;border-radius:9px;color:#fff;font-weight:700}
-.sub-cliff:not(.emptysub) .rt,.blk.act .sub-cliff:not(.emptysub) .rt{color:#fff!important;font-size:14px;background:transparent!important;border-color:rgba(255,255,255,.55)!important}
 .lday .ldt{font-size:16px;border-bottom:2px solid var(--acc);padding-bottom:5px;margin-bottom:6px}
 .lists .lsh{margin:12px 0 5px}
 .lists .ltech{display:flex;gap:10px;align-items:baseline;margin-top:8px}.lists .ltech .lab{flex:0 0 60px}
@@ -1702,8 +1697,8 @@ body:not(.cm-on) .rt .hl,body:not(.cm-on) .rt span[style*="background-color"]{ba
 /* GFX – vložený blok v texte scény */
 .gfx{border:1px solid rgba(14,138,138,.3);border-left:4px solid #0E8A8A;background:rgba(14,138,138,.08);border-radius:8px;padding:4px 10px 6px;margin:6px 0}
 .gfx:before{content:"GFX";display:block;font-size:10.5px;font-weight:700;letter-spacing:.08em;color:#0E8A8A;user-select:none}
-.rt[contenteditable=true] .gfx{position:relative}
-.rt[contenteditable=true] .gfx:after{content:"✕";position:absolute;top:2px;right:4px;width:22px;height:20px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:#0E8A8A;border-radius:6px;cursor:pointer;user-select:none}
+.rt[contenteditable=true] :is(.gfx,.prestrih,.clif){position:relative}
+.rt[contenteditable=true] :is(.gfx,.prestrih,.clif):after{content:"✕";position:absolute;top:2px;right:4px;width:22px;height:20px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:#0E8A8A;border-radius:6px;cursor:pointer;user-select:none}
 
 /* komentáre + Aktualizovať cez AI v hlavičke dňa */
 .cm-tl{display:flex;align-items:center;gap:14px}
@@ -1842,8 +1837,21 @@ textarea.cbox{display:block;width:100%;min-height:130px;resize:none;overflow:hid
 .so.hid,.sday.hid .sday-l,.sday.hid .sv small,.sday.hid .souts{filter:grayscale(1);opacity:.45}
 .sday.folded .souts{display:none}.sday.hid .sday-hid{opacity:1}
 
-.subadd{display:flex;gap:6px;flex-wrap:wrap}.subadd button.gfxadd{color:#0E8A8A;border-color:rgba(14,138,138,.45)}
+.subadd{display:flex;gap:6px;flex-wrap:wrap}.subadd button.gfxadd{color:#0E8A8A;border-color:rgba(14,138,138,.45)}.subadd button.prestrihadd{color:#7C3AED;border-color:rgba(124,58,237,.45)}.subadd button.clifadd{color:#D96A00;border-color:rgba(245,124,0,.5)}
 
 /* dátum dňa prepojený s kalendárom výrob */
 .callink{display:inline-flex;align-items:center;margin-left:8px;font-size:11.5px;font-weight:600;color:var(--acc);text-transform:none}.callink svg{width:13px;height:13px}
 .ddate{margin-left:10px;font-size:13px;font-weight:600}.pday .ib.on{color:var(--acc)}
+
+/* PRESTRIH (fialový) a CLIFFHANGER (oranžový) – vložené bloky v texte ako GFX; presúvajú sa za názov */
+.prestrih{border:1px solid rgba(124,58,237,.3);border-left:4px solid #7C3AED;background:rgba(124,58,237,.09);border-radius:8px;padding:4px 10px 6px;margin:6px 0}
+.prestrih:before{content:"PRESTRIH";display:block;font-size:10.5px;font-weight:700;letter-spacing:.08em;color:#7C3AED;user-select:none}
+.clif{background:#F57C00;color:#fff;font-weight:700;border-radius:9px;padding:6px 10px 7px;margin:6px 0}
+.clif:before{content:"CLIFFHANGER";display:table;background:#F5C400;color:#1a1a1a;font-size:10.5px;font-weight:700;letter-spacing:.06em;padding:1px 7px;border-radius:4px;margin-bottom:3px;user-select:none}
+.clif .r,.clif a{color:#fff}
+.rt[contenteditable=true] .prestrih:after{color:#7C3AED}.rt[contenteditable=true] .clif:after{color:#fff}
+.rt[contenteditable=true] :is(.gfx,.prestrih,.clif):before{cursor:grab}
+body.insmove,body.insmove *{cursor:grabbing!important;user-select:none}
+.insfrom{opacity:.4}
+.insbar{position:fixed;z-index:9999;pointer-events:none;background:#0E8A8A!important;border:0;padding:0;margin:0;border-radius:2px}.insbar.prestrih{background:#7C3AED!important}.insbar.clif{background:#F57C00!important}.insbar:before,.instag:before{content:none!important}
+.instag{position:fixed;z-index:9999;pointer-events:none;margin:0;padding:3px 9px;border:0;border-radius:7px;font-size:11px;font-weight:700;color:#fff;background:#0E8A8A}.instag.prestrih{background:#7C3AED}.instag.clif{background:#F57C00}

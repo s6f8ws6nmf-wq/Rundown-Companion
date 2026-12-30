@@ -3,6 +3,12 @@
 (function (root) {
   'use strict';
   const DICT = {
+    "GFX – grafika. Vloží sa na miesto kurzora, inak na koniec textu; dá sa aj potiahnuť myšou priamo do textu.": "GFX – graphics. Inserted at the cursor, otherwise at the end of the text; you can also drag it straight into the text.",
+    "PRESTRIH – záber na prestrihnutie. Vloží sa na miesto kurzora, inak na koniec textu; dá sa aj potiahnuť myšou priamo do textu.": "CUTAWAY – shot to cut away to. Inserted at the cursor, otherwise at the end of the text; you can also drag it straight into the text.",
+    "CLIFFHANGER – výrazné oranžové upozornenie. Vloží sa na miesto kurzora, inak na koniec textu; dá sa aj potiahnuť myšou priamo do textu.": "CLIFFHANGER – bold orange warning. Inserted at the cursor, otherwise at the end of the text; you can also drag it straight into the text.",
+    "PRESTRIH": "CUTAWAY",
+    "Blok PRESTRIH je zmazaný.": "CUTAWAY block deleted.",
+    "Blok CLIFFHANGER je zmazaný.": "CLIFFHANGER block deleted.",
     "z kalendára": "from calendar",
     "Dátum zostane prepojený s kalendárom – keď sa tam deň posunie, zmení sa aj v scenári a dispozíciách.": "The date stays linked to the calendar – when the day moves there, it also changes in the rundown and the call sheet.",
     "Zmeniť dátum – platí aj v scenári": "Change date – applies to the rundown too",

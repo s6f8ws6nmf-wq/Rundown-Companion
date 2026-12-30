@@ -82,6 +82,8 @@
   // oranžové vyznačenie textu ku komentáru: v editore je to farba pozadia, v súbore span.hl
   const isHl = (el) => /(^|\s)hl(\s|$)/.test(el.className || '') || /rgb\(\s*255,\s*214,\s*153\s*\)|#ffd699/i.test((el.style && el.style.backgroundColor) || '');
   // DOM based (browser). Node callers keep the stored HTML as it is.
+  // vložené bloky v texte scény: <div class="gfx|prestrih|clif">riadky<br></div>; v texte pre AI [GFX]…[/GFX], [PRESTRIH]…, [CLIFFHANGER]…
+  const INS = { prestrih: 'PRESTRIH', gfx: 'GFX', clif: 'CLIFFHANGER' }, INS_CLS = Object.keys(INS), INS_OF = { GFX: 'gfx', PRESTRIH: 'prestrih', CLIFFHANGER: 'clif' };
   function cleanHtml(html) {
     if (typeof document === 'undefined') return S(html);
     const tpl = document.createElement('template');
@@ -96,7 +98,8 @@
         if (!tag) { out += /^(SCRIPT|STYLE|META|TITLE|HEAD)$/.test(n.tagName) ? '' : inner; continue; }
         if (tag === 'br') { out += '<br>'; continue; }
         // GFX = vložený blok v texte scény; vnútri iba riadky (<br>), žiadne ďalšie bloky
-        if (tag === 'div' && /(^|\s)gfx(\s|$)/.test(n.className || '')) { out += `<div class="gfx">${inner.replace(/<div( class="gfx")?>/g, '<br>').replace(/<\/div>/g, '').replace(/^<br>/, '').replace(/(<br>)+$/, '') || '<br>'}</div>`; continue; }
+        const ins = tag === 'div' && INS_CLS.find((c) => n.classList.contains(c));
+        if (ins) { out += `<div class="${ins}">${inner.replace(/<div( class="(gfx|prestrih|clif)")?>/g, '<br>').replace(/<\/div>/g, '').replace(/^<br>/, '').replace(/(<br>)+$/, '') || '<br>'}</div>`; continue; }
         if (tag === 'a') { const h = n.getAttribute('href') || ''; out += /^(https?:|mailto:)/i.test(h) ? `<a href="${esc(h)}">${inner}</a>` : inner; continue; }
         if (tag === 'span') { const red = isRed(n) ? `<span class="r">${inner}</span>` : inner; out += isHl(n) && inner ? `<span class="hl">${red}</span>` : red; continue; }
         let wrapped = `<${tag}>${inner}</${tag}>`;
@@ -108,15 +111,21 @@
     return walk(tpl.content).replace(/<div><\/div>/g, '<div><br></div>');
   }
   // HTML → plain text (Node and browser)
-  const GFX_RE = /<div class="gfx">([\s\S]*?)<\/div>/g;
+  const INS_RE = /<div class="(gfx|prestrih|clif)">([\s\S]*?)<\/div>/g;
+  // Cliffhanger býval samostatné pole pod scénou (b.cliff) – teraz je to blok v texte; starý sa presunie na koniec textu
+  function foldCliff(b) {
+    if (!b.cliff) return b;
+    if (htmlToText(b.cliff)) b.text = S(b.text) + `<div class="clif">${S(b.cliff).replace(/<\/(div|p|li)>/gi, '<br>').replace(/<\/?(div|p|li|ul|ol)\b[^>]*>/gi, '').replace(/^(<br>)+|(<br>)+$/g, '')}</div>`;
+    b.cliff = ''; return b;
+  }
   function htmlToText(html) {
-    return S(html).replace(GFX_RE, '\nGFX: $1\n').replace(/<br\s*\/?>/gi, '\n').replace(/<\/(div|p|li)>/gi, '\n').replace(/<li>/gi, '- ').replace(/<[^>]+>/g, '')
+    return S(html).replace(INS_RE, (x, c, t) => `\n${INS[c]}: ${t}\n`).replace(/<br\s*\/?>/gi, '\n').replace(/<\/(div|p|li)>/gi, '\n').replace(/<li>/gi, '- ').replace(/<[^>]+>/g, '')
       .replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/\n{3,}/g, '\n\n').trim();
   }
   // HTML → light markdown for Claude: **bold**, *italic*, !!red!!, ~~strike~~, "- " bullets
   function htmlToMd(html) {
     return S(html)
-      .replace(GFX_RE, '\n[GFX]\n$1\n[/GFX]\n')
+      .replace(INS_RE, (x, c, t) => `\n[${INS[c]}]\n${t}\n[/${INS[c]}]\n`)
       .replace(/<b>([\s\S]*?)<\/b>/gi, '**$1**').replace(/<i>([\s\S]*?)<\/i>/gi, '*$1*').replace(/<u>([\s\S]*?)<\/u>/gi, '$1')
       .replace(/<s>([\s\S]*?)<\/s>/gi, '~~$1~~')
       .replace(/<span class="r">([\s\S]*?)<\/span>/gi, '!!$1!!').replace(/<a href="([^"]*)">([\s\S]*?)<\/a>/gi, (m, h, t) => (htmlToText(t) === h ? h : `[${t}](${h})`))
@@ -133,12 +142,12 @@
   }
   function mdToHtml(md) {
     const lines = S(md).replace(/\r/g, '').split('\n');
-    let out = '', inList = false, gfx = null;
-    const gfxEnd = () => { out += `<div class="gfx">${gfx.map(inlineMd).join('<br>') || '<br>'}</div>`; gfx = null; };
+    let out = '', inList = false, gfx = null, cls = 'gfx';
+    const gfxEnd = () => { out += `<div class="${cls}">${gfx.map(inlineMd).join('<br>') || '<br>'}</div>`; gfx = null; };
     for (const ln of lines) {
-      const open = !gfx && /^\s*\[GFX\]\s*(.*)$/i.exec(ln);
-      if (open) { if (inList) { out += '</ul>'; inList = false; } gfx = []; const one = /^([\s\S]*?)\s*\[\/GFX\]\s*$/i.exec(open[1]); if (one) { if (one[1]) gfx.push(one[1]); gfxEnd(); } else if (open[1]) gfx.push(open[1]); continue; }
-      if (gfx) { const close = /^([\s\S]*?)\s*\[\/GFX\]\s*$/i.exec(ln); if (close) { if (close[1].trim()) gfx.push(close[1]); gfxEnd(); } else gfx.push(ln); continue; }
+      const open = !gfx && /^\s*\[(GFX|PRESTRIH|CLIFFHANGER)\]\s*(.*)$/i.exec(ln);
+      if (open) { if (inList) { out += '</ul>'; inList = false; } gfx = []; cls = INS_OF[open[1].toUpperCase()]; const one = /^([\s\S]*?)\s*\[\/(?:GFX|PRESTRIH|CLIFFHANGER)\]\s*$/i.exec(open[2]); if (one) { if (one[1]) gfx.push(one[1]); gfxEnd(); } else if (open[2]) gfx.push(open[2]); continue; }
+      if (gfx) { const close = /^([\s\S]*?)\s*\[\/(?:GFX|PRESTRIH|CLIFFHANGER)\]\s*$/i.exec(ln); if (close) { if (close[1].trim()) gfx.push(close[1]); gfxEnd(); } else gfx.push(ln); continue; }
       const m = /^\s*[-•*]\s+(.*)$/.exec(ln);
       if (m && !/^\s*\*\*/.test(ln)) { if (!inList) { out += '<ul>'; inList = true; } out += `<li>${inlineMd(m[1])}</li>`; continue; }
       if (inList) { out += '</ul>'; inList = false; }
@@ -207,7 +216,7 @@
     if (Array.isArray(x.log)) b.log = x.log.filter((e) => e && e.tc).map((e) => ({ tc: S(e.tc, 11), label: S(e.label, 40), note: S(e.note, 4000), by: S(e.by, 40), day: S(e.day, 40) }));
     if (x.prod) b.prod = S(x.prod);
     b.note = S(x.note);
-    b.props = S(x.props); b.pp = S(x.pp); b.cliff = S(x.cliff);      // cliff = CLIFFHANGER (oranžové upozornenie)
+    b.props = S(x.props); b.pp = S(x.pp); b.cliff = S(x.cliff); foldCliff(b);
     if (/\b(PP|PRODUCT\s*PLACEMENT|REKVIZIT[AY]?|REKV\.)\s*[:–-]/i.test(htmlToText(b.note))) moveNoteLists(b);
     b.fields = arr(x.fields).filter((f) => f && typeof f === 'object').map((f) => ({ id: S(f.id, 40) || rid('f'), label: S(f.label, 80), text: S(f.text) }));
     b.people = strs(x.people);
@@ -639,7 +648,7 @@
     let v = durMin(n.time) - a; if (v < 0 && a >= 720) v += 1440;      // cez polnoc
     return v <= 0 || v > 960 ? '' : [v >= 60 ? Math.floor(v / 60) + ' h' : '', v % 60 ? (v % 60) + ' min' : ''].filter(Boolean).join(' ');
   }
-  const sceneLike = (b) => !!(b && (b.time || b.note || b.props || b.pp || b.cliff || (b.fields || []).some((f) => f.text) || (b.cams || []).length || b.camCount || (b.sound || []).length || (b.people || []).length || b.location || b.notes || b.goal || (b.type === 'band' && b.text && htmlToText(b.text).trim())));
+  const sceneLike = (b) => !!(b && (b.time || b.note || b.props || b.pp || b.cliff || /class="clif"/.test(b.text || '') || (b.fields || []).some((f) => f.text) || (b.cams || []).length || b.camCount || (b.sound || []).length || (b.people || []).length || b.location || b.notes || b.goal || (b.type === 'band' && b.text && htmlToText(b.text).trim())));
   const tint = (hex, f) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) + (255 - parseInt(hex.slice(i, i + 2), 16)) * f).toString(16).padStart(2, '0')).join('').toUpperCase();
   const peopleNames = (p, b) => (b.people || []).map((id) => (p.people.find((q) => q.id === id) || {}).name).filter(Boolean);
 
@@ -941,6 +950,7 @@
     for (const [dayId, blocks] of touchedDays) { const d = p.days.find((x) => x.id === dayId); d.blocks = blocks; }
     p.m = now();
     for (const q of p.people) delete q._hear;
+    for (const d of p.days) d.blocks.forEach(foldCliff);
     return { project: p, seen, days: touchedDays.size, blocks: [...touchedDays.values()].reduce((a, b) => a + b.length, 0) };
   }
 
@@ -975,7 +985,7 @@
   }
   // nový text poľa: riadky, ktoré sa nezmenili, si nechajú pôvodné formátovanie (podčiarknutie, vyznačenie…), ktoré text nevie vyjadriť
   function keepFmt(oldHtml, newHtml) {
-    const map = new Map(), re = /<div(?: class="gfx")?>[\s\S]*?<\/div>|<li>[\s\S]*?<\/li>/g;
+    const map = new Map(), re = /<div(?: class="(?:gfx|prestrih|clif)")?>[\s\S]*?<\/div>|<li>[\s\S]*?<\/li>/g;
     const norm = (s) => (s.startsWith('<li>') ? mdToHtml('- ' + htmlToMd(s.slice(4, -5))).replace(/^<ul>|<\/ul>$/g, '') : mdToHtml(htmlToMd(s)));
     for (const s of S(oldHtml).match(re) || []) { const n = norm(s); if (n && n !== s) map.set(n, s); }
     return map.size ? S(newHtml).replace(re, (s) => map.get(s) || s) : newHtml;
@@ -1087,6 +1097,7 @@
         if (k === 'map') { if (!isText && b.map && JSON.stringify(b.map) !== JSON.stringify(o.map)) { set.map = b.map; det.push({ k, label: PATCH_L[k], old: patchVal(k, o.map), new: patchVal(k, b.map) || 'nová mapa' }); } continue; }
         if (rawB && !(k in rawB) && !patchVal(k, b[k], nm)) continue;      // pole, ktoré súbor vôbec nemá (staršia appka alebo skript), nie je zmena
         if ((k === 'crews' && b.type !== 'split') || (k === 'items' && b.type !== 'sync') || (k === 'tmz' && b.type !== 'tmz') || (k === 'color' && b.type !== 'band')) continue;
+        if (k === 'text' && b.text && ((isText && !from) || (rawB && !('cliff' in rawB))) && !/class="clif"/.test(b.text)) b.text += (S(src.text).match(/<div class="clif">[\s\S]*?<\/div>/g) || []).join('');      // text zo staršieho nástroja, ktorý Cliffhanger nepoznal
         const v = patchVal(k, o[k], nm), w = patchVal(k, b[k], nm); if (v === w) continue;
         if (isText && !from && k === 'cliff' && !w) continue;      // text zo staršieho nástroja, ktorý Cliffhanger nepoznal
         det.push({ k, label: PATCH_L[k], old: v, new: w });
@@ -1248,6 +1259,6 @@
     return `${SK_DAYS[d.getDay()]} ${Number(m[3])}. ${Number(m[2])}. ${m[1]}`;
   }
 
-  return { epCode, newCrew, peopleNames, FORMAT, VERSION, BLOCK_TYPES, CREW_COLORS, DEFAULT_LISTS, rid, esc, newBlock, newDay, newProject, normalize, visible, calSync, serialize, merge, mergeComments, commentsOf, commentLines, linkSync, crewMap, crewLabel,
+  return { epCode, newCrew, peopleNames, FORMAT, VERSION, BLOCK_TYPES, CREW_COLORS, DEFAULT_LISTS, rid, esc, newBlock, newDay, newProject, normalize, INS, visible, calSync, serialize, merge, mergeComments, commentsOf, commentLines, linkSync, crewMap, crewLabel,
     techSummary, syncItems, cropOf, cropRect, AUTO_RATIO, themeColor, tint, checks, toText, fromText, patchDiff, patchApply, stateAt, cleanHtml, htmlToText, htmlToMd, mdToHtml, fileBase, footerText, fmtDate, headerRows, prodText, BLOCK_COLORS, setBlockColors, blockColor, BAND_KINDS, bandColor, bandLabel, twinOf, blockWhere, bandText, mapInfo, durOf, sceneLike, newDispo, normDispo, propsList, sceneLists, dayLists, lnoteKey, usesText, noteItems, AVATAR, photoOf };
 });

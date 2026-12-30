@@ -2,6 +2,12 @@
 (function (root) {
   'use strict';
   const DICT = {
+    "GFX – grafika. Vloží sa na miesto kurzora, inak na koniec textu; dá sa aj potiahnuť myšou priamo do textu.": "GFX – grafika. A kurzor helyére kerül, különben a szöveg végére; egérrel közvetlenül a szövegbe is húzható.",
+    "PRESTRIH – záber na prestrihnutie. Vloží sa na miesto kurzora, inak na koniec textu; dá sa aj potiahnuť myšou priamo do textu.": "VÁGÓKÉP – snitt átvágáshoz. A kurzor helyére kerül, különben a szöveg végére; egérrel közvetlenül a szövegbe is húzható.",
+    "CLIFFHANGER – výrazné oranžové upozornenie. Vloží sa na miesto kurzora, inak na koniec textu; dá sa aj potiahnuť myšou priamo do textu.": "CLIFFHANGER – feltűnő narancssárga figyelmeztetés. A kurzor helyére kerül, különben a szöveg végére; egérrel közvetlenül a szövegbe is húzható.",
+    "PRESTRIH": "VÁGÓKÉP",
+    "Blok PRESTRIH je zmazaný.": "A(z) VÁGÓKÉP blokk törölve.",
+    "Blok CLIFFHANGER je zmazaný.": "A(z) CLIFFHANGER blokk törölve.",
     "z kalendára": "naptárból",
     "Dátum zostane prepojený s kalendárom – keď sa tam deň posunie, zmení sa aj v scenári a dispozíciách.": "A dátum a naptárhoz kötve marad – ha ott a nap elmozdul, a forgatókönyvben és a diszpozícióban is változik.",
     "Zmeniť dátum – platí aj v scenári": "Dátum módosítása – a forgatókönyvben is érvényes",

@@ -2,6 +2,12 @@
 (function (root) {
   'use strict';
   const DICT = {
+    "GFX – grafika. Vloží sa na miesto kurzora, inak na koniec textu; dá sa aj potiahnuť myšou priamo do textu.": "GFX – grafika. Wstawia się w miejscu kursora, w przeciwnym razie na końcu tekstu; można też przeciągnąć myszą prosto do tekstu.",
+    "PRESTRIH – záber na prestrihnutie. Vloží sa na miesto kurzora, inak na koniec textu; dá sa aj potiahnuť myšou priamo do textu.": "PRZEBITKA – ujęcie do przebitki. Wstawia się w miejscu kursora, w przeciwnym razie na końcu tekstu; można też przeciągnąć myszą prosto do tekstu.",
+    "CLIFFHANGER – výrazné oranžové upozornenie. Vloží sa na miesto kurzora, inak na koniec textu; dá sa aj potiahnuť myšou priamo do textu.": "CLIFFHANGER – wyraźne pomarańczowe ostrzeżenie. Wstawia się w miejscu kursora, w przeciwnym razie na końcu tekstu; można też przeciągnąć myszą prosto do tekstu.",
+    "PRESTRIH": "PRZEBITKA",
+    "Blok PRESTRIH je zmazaný.": "Blok PRZEBITKA usunięty.",
+    "Blok CLIFFHANGER je zmazaný.": "Blok CLIFFHANGER usunięty.",
     "z kalendára": "z kalendarza",
     "Dátum zostane prepojený s kalendárom – keď sa tam deň posunie, zmení sa aj v scenári a dispozíciách.": "Data pozostaje połączona z kalendarzem – gdy dzień się tam przesunie, zmieni się też w scenariuszu i dyspozycjach.",
     "Zmeniť dátum – platí aj v scenári": "Zmień datę – obowiązuje też w scenariuszu",
