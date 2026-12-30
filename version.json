@@ -1,6 +1,6 @@
 {
-  "version": "1.7.34",
-  "notes": "• Bublina v texte zaklikne postavy v pravom paneli (meno, tím, „všetci“)\n• Tímy a „všetci“ sa skloňujú vo všetkých pádoch\n• Export: každý výpis sa zapína zvlášť, výpisy začínajú na novej strane",
+  "version": "1.7.35",
+  "notes": "• PDF: postava sa nerozdelí medzi stĺpce ani strany\n• Okno Export: už iba jedno tlačidlo PDF",
   "ios": {
     "version": "1.8.22",
     "build": 277,

@@ -1,5 +1,9 @@
 # Zmeny (Mac a Windows)
 
+## 1.7.35
+- PDF: postava (meno, video, popis, „Potrebujeme počuť“) ostáva pokope, nerozdelí sa medzi stĺpce ani strany. Rovnako vedľajšie postavy a synchróny.
+- Okno Export: keď je predvolený jeden formát, je tam už len jedno zvýraznené tlačidlo. Veľké „Exportovať“ sa ukáže iba pri viacerých formátoch naraz.
+
 ## 1.7.34
 - Bublina v texte scény zaklikne postavy v produkčnom paneli: meno danú postavu, tím svojich členov, „všetci“ všetkých účinkujúcich. Po zmazaní bubliny sa odkliknú iba tí, ktorých zaklikla ona.
 - Tímy (Kuchyňa, Rajón, Majitelia…) aj slovo „všetci“ sa skloňujú vo všetkých pádoch, aj bez diakritiky. Iný pád sa dá vybrať kliknutím na bublinu.
