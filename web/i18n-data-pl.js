@@ -2,6 +2,9 @@
 (function (root) {
   'use strict';
   const DICT = {
+    "Pridať do tímu:": "Dodaj do drużyny:",
+    "Vybrať z tímu": "Usuń z drużyny",
+    "Pridať do tímu": "Dodaj do drużyny",
     "Všetko, čo táto appka minula v tomto zariadení (všetky scenáre)": "Wszystko, co ta aplikacja wydała na tym urządzeniu (wszystkie scenariusze)",
     "spolu:": "razem:",
     "Odhad: zadaný zostatok mínus spotreba cez appku odvtedy": "Szacunek: podane saldo minus wydatki przez aplikację od tego czasu",

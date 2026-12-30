@@ -2,6 +2,9 @@
 (function (root) {
   'use strict';
   const DICT = {
+    "Pridať do tímu:": "Csapathoz adás:",
+    "Vybrať z tímu": "Eltávolítás a csapatból",
+    "Pridať do tímu": "Csapathoz adás",
     "Všetko, čo táto appka minula v tomto zariadení (všetky scenáre)": "Minden, amit ez az alkalmazás ezen az eszközön elköltött (összes forgatókönyv)",
     "spolu:": "összesen:",
     "Odhad: zadaný zostatok mínus spotreba cez appku odvtedy": "Becslés: a megadott egyenleg mínusz az azóta az alkalmazásban elköltött összeg",

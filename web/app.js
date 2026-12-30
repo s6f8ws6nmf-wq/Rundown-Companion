@@ -6959,8 +6959,9 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
     return card;
   }
   const teamOf = (q) => teamsOn().find((t) => t.id === q.team);
-  const teamSel = (q) => (teamsOn().length ? [h('select', { class: 'teamsel', title: 'Tím', style: `--tc:${(teamsOn().find((t) => t.id === q.team) || {}).color || 'transparent'}`, onchange: (e) => { q.team = e.target.value; commit(doc); renderMain(); } },
-    h('option', { value: '', selected: !q.team }, 'bez tímu'), teamsOn().map((t) => h('option', { value: t.id, selected: q.team === t.id }, t.name || 'TÍM')))] : []);
+  // „Pridať do tímu“ pri postave – iba keď sú tímy zapnuté; ďalší klik na vybraný tím postavu z neho vyberie
+  const teamSel = (q) => (teamsOn().length ? [h('div', { class: 'teampick' }, h('span', { class: 'teamlab' }, q.team && teamOf(q) ? 'Tím:' : 'Pridať do tímu:'),
+    teamsOn().map((t) => h('button', { type: 'button', class: q.team === t.id ? 'on' : '', style: `--tc:${t.color}`, title: q.team === t.id ? 'Vybrať z tímu' : 'Pridať do tímu', onclick: () => { q.team = q.team === t.id ? '' : t.id; commit(doc); const y = $('main').scrollTop; renderMain(); $('main').scrollTop = y; } }, t.name || 'TÍM')))] : []);
   function viewPeople() {
     const page = h('div', { class: 'page head' }, teamsCard()), hostGrid = h('div', { class: 'ppl', style: 'grid-template-columns:minmax(0,860px)' });
     if (!dir.show || dir.show !== dirShow()) dirLoad().then((c) => { if (c && view === 'people') renderMain(); });
@@ -7022,14 +7023,14 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
       (q.host ? hostGrid : grid).append(h('div', { class: 'person' + (q.absent ? ' abs' : '') + (q.host ? ' host' : '') + (teamOf(q) ? ' tm' : ''), style: teamOf(q) ? `--tc:${teamOf(q).color}` : null, 'data-id': q.id }, ph,
         h('div', { class: 'nm' }, h('input', { class: 'n', value: q.name, placeholder: 'MENO', oninput: (e) => { q.name = e.target.value; commit(doc); if (q.host) saveHostsSoon(); pplDirSoon(q); } }),
           h('input', { class: 'a', value: q.age, placeholder: 'vek', oninput: (e) => { q.age = e.target.value; ch(); } })),
-        h('div', { class: 'body' }, ...(q.host ? [
-          h('input', { value: q.role, placeholder: 'funkcia – moderátor, hosť…', oninput: (e) => { q.role = e.target.value; ch(); } }), ...teamSel(q),
+        h('div', { class: 'body' }, ...teamSel(q), ...(q.host ? [
+          h('input', { value: q.role, placeholder: 'funkcia – moderátor, hosť…', oninput: (e) => { q.role = e.target.value; ch(); } }),
           h('div', { class: 'cnt2' }, h('input', { type: 'tel', value: q.phone || '', placeholder: 'telefón', oninput: (e) => { q.phone = e.target.value; ch(); } }), h('input', { type: 'email', value: q.email || '', placeholder: 'e-mail', oninput: (e) => { q.email = e.target.value; ch(); } })),
           h('input', { value: q.limits || '', placeholder: 'Obmedzenia', oninput: (e) => { q.limits = e.target.value; ch(); } }),
           h('input', { value: q.story, placeholder: 'Poznámka', style: 'color:#B01C1C;font-weight:bold', oninput: (e) => { q.story = e.target.value; ch(); } }),
           h('label', { class: 'chk', title: 'Vypnuté = moderátor sa v PDF/Worde neukáže v prehľade postáv (ostáva v scénach)' }, h('input', { type: 'checkbox', checked: !q.hideOv, onchange: (e) => { q.hideOv = !e.target.checked; commit(doc); } }), 'Zobraziť v prehľade postáv')
         ] : [
-          h('input', { value: q.role, placeholder: 'rola – majiteľka, kuchár…', oninput: (e) => { q.role = e.target.value; ch(); } }), ...teamSel(q),
+          h('input', { value: q.role, placeholder: 'rola – majiteľka, kuchár…', oninput: (e) => { q.role = e.target.value; ch(); } }),
           h('div', { class: 'cnt2' }, h('input', { type: 'tel', value: q.phone || '', placeholder: 'telefón', oninput: (e) => { q.phone = e.target.value; ch(); } }), h('input', { type: 'email', value: q.email || '', placeholder: 'e-mail', oninput: (e) => { q.email = e.target.value; ch(); } })),
           rt(q.desc, (v) => { q.desc = v; ch(); }, 'Kto to je, príbeh, POZOR…'),
           h('input', { value: q.limits || '', placeholder: 'Obmedzenia', oninput: (e) => { q.limits = e.target.value; ch(); } }),
