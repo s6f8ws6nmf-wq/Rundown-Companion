@@ -1475,10 +1475,9 @@ body:not(.ios) #saveState{display:none}
 .pl-rep ul{margin:4px 0 14px 18px;padding:0}.pl-rep li{margin:3px 0}
 
 /* hotovo / zámok / FINAL / Nezaradené */
-.sday-done{margin:0 4px 0 2px;flex:none;cursor:pointer}
 .sdayh .sday-lock,.sdayh .smore{flex:none;width:30px;height:30px;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:50%}
 .sdayh .sday-lock svg,.sdayh .smore svg{width:16px;height:16px}
-.sdayh .sday-lock{color:var(--mut);opacity:1}.sdayh .sday-lock.on{color:var(--acc)}
+.sdayh .sday-lock{color:var(--mut);opacity:.45}.sdayh:hover .sday-lock,.sdayh .sday-lock:focus-visible,.sdayh .sday-lock.on{opacity:1}.sdayh .sday-lock.on{color:var(--acc)}
 .sday.done .sv small,.sday.done .sv{opacity:.7}
 .sday.unas .sv,.sday.unas .so{color:var(--faint);filter:grayscale(1);opacity:.6}
 .page.unas{filter:grayscale(1);opacity:.7}
@@ -1885,6 +1884,9 @@ textarea.cbox{display:block;width:100%;min-height:130px;resize:none;overflow:hid
 .tdh{flex:1 0 100%;box-sizing:border-box;width:calc(100% + 16px);margin:0 -8px 2px;padding:5px 10px;min-height:32px;border-radius:10px 10px 0 0;background:var(--tc,var(--soft));color:var(--tt,var(--mut));font-size:12.5px;display:flex;gap:6px;align-items:center}.tdh b{flex:1}.tdh small{opacity:.85}
 .tdh.ed{padding:3px 4px 3px 8px}.tdh.ed input[type=color]{width:18px;height:18px;padding:0;border:2px solid var(--tt);border-radius:50%;overflow:hidden;flex:none}.tdh.ed input[type=color]::-webkit-color-swatch-wrapper{padding:0}.tdh.ed input[type=color]::-webkit-color-swatch{border:0}
 .tdh .tdn{flex:1;min-width:0;background:transparent;border-color:transparent;color:inherit;font-weight:700;font-size:12.5px;padding:2px 4px}.tdh .tdn::placeholder{color:inherit;opacity:.6}.tdh .ib{border-color:transparent;background:transparent;color:inherit;height:26px;min-height:0}
+.teamrow .chip.team{display:flex;align-items:center}.teamrow .chip.team small{margin-left:auto}
+.tgrip{display:inline-flex;align-items:center;flex:none;opacity:.55;cursor:grab;padding:2px 3px}.tgrip svg{display:block}.tdh.mv{cursor:grab}.tdh:hover .tgrip,.chip.team:hover .tgrip{opacity:1}.chip.team .tgrip{padding:0 5px 0 0}.ppc .chip.team .tgrip svg{height:10px;width:6px}
+.tdcol{position:relative}.tdcol.mvd{opacity:.4}.tdcol.dropl::before,.tdcol.dropr::before{content:'';position:absolute;top:-2px;bottom:-2px;width:4px;border-radius:3px;background:var(--acc)}.tdcol.dropl::before{left:-8.5px}.tdcol.dropr::before{right:-8.5px}
 .tdcol .chip{cursor:grab}.tdcols.pick .tdcol{cursor:pointer}.tdcol.over,.tdcols.pick .tdcol:hover{box-shadow:0 0 0 3px var(--acc-s)}
 /* mená postáv v texte scény (names.js) */
 body:not(.who-off) .rt .who{display:inline;padding:0 .45em 0 1.45em;border-radius:.65em;background:var(--acc-s) .15em 50%/1.1em 1.1em no-repeat;color:inherit;font-weight:500;cursor:pointer;white-space:nowrap}

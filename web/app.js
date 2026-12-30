@@ -13,7 +13,7 @@
     list: 'M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01', link: 'M10 14a4 4 0 005.6 0l3-3a4 4 0 00-5.6-5.6l-1 1M14 10a4 4 0 00-5.6 0l-3 3a4 4 0 005.6 5.6l1-1',
     clear: 'M6 6l12 12M4 20h8M9 4h10M14 4l-4 12', x: 'M6 6l12 12M18 6L6 18', up: 'M12 19V5M6 11l6-6 6 6', down: 'M12 5v14M6 13l6 6 6-6',
     pushpin: 'M8 3.5h8M9.5 3.5v6L6.5 13v2h11v-2l-3-3.5v-6M12 15v6', copy: 'M8 8h11v11H8zM5 16V5h11', cut: 'M3.5 6a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0M3.5 18a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0M8 7.5L20 18M8 16.5L20 6', paste: 'M9 3.5h6V7H9zM7 5.5H5v15h14v-15h-2', library: 'M4.5 4v16M8.5 6v14M12.5 6v14M16 6.5l4 13', grip: 'M9 5h.01M15 5h.01M9 12h.01M15 12h.01M9 19h.01M15 19h.01', trash: 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3', plus: 'M12 5v14M5 12h14', photo: 'M4 6h16v12H4zM4 15l4-4 4 4 3-3 5 5M15 9h.01', crop: 'M7 2v15h15M2 7h15v15', play: 'M9 7v10l8-5z', box: 'M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10', route: 'M6 21a2 2 0 100-4 2 2 0 000 4zM18 7a2 2 0 100-4 2 2 0 000 4zM6 17V9a4 4 0 014-4h6M18 7v8a4 4 0 01-4 4H8', pin: 'M12 21s-7-6.2-7-11a7 7 0 0114 0c0 4.8-7 11-7 11zM12 12a2 2 0 100-4 2 2 0 000 4z', eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 15a3 3 0 100-6 3 3 0 000 6z', chevd: 'M6 9l6 6 6-6', chevr: 'M9 6l6 6-6 6', eyeoff: 'M3 3l18 18M10.6 6.1A10 10 0 0112 6c6 0 10 6 10 6a17 17 0 01-3 3.5M6.6 6.6C3.9 8.3 2 12 2 12s4 7 10 7a9.6 9.6 0 004.4-1M9.9 9.9a3 3 0 004.2 4.2', fill: 'M4 4h16v16H4zM4 14h16M4 9h16',
-    lock: 'M7 11V8a5 5 0 0110 0v3M5 11h14v9H5zM12 15v2', envelope: 'M3 6h18v12H3zM3 7l9 6.5L21 7', cloud: 'M7 18h10a4 4 0 00.5-8 6 6 0 00-11.5 1.5A3.5 3.5 0 007 18z', user: 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21a8 8 0 0116 0', doc: 'M6 3h9l4 4v14H6zM14 3v5h5',
+    lock: 'M7 11V8a5 5 0 0110 0v3M5 11h14v9H5zM12 15v2', unlock: 'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 6.7-1.4M12 14.5v2', envelope: 'M3 6h18v12H3zM3 7l9 6.5L21 7', cloud: 'M7 18h10a4 4 0 00.5-8 6 6 0 00-11.5 1.5A3.5 3.5 0 007 18z', user: 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21a8 8 0 0116 0', doc: 'M6 3h9l4 4v14H6zM14 3v5h5',
     home: 'M3 11l9-7 9 7M5 9.5V20h14V9.5M10 20v-6h4v6', ppl: 'M9 11a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM2 20a7 7 0 0114 0M16 4.5a3.5 3.5 0 010 6.5M18 14.5a7 7 0 013 5.5', arcppl: 'M3 4h18v4H3zM5 8v12h14V8M12 10.2a1.7 1.7 0 110 3.4 1.7 1.7 0 010-3.4zM8.7 18a3.3 3.3 0 016.6 0', arcscen: 'M3 4h18v4H3zM5 8v12h14V8M9 11.5h6M9 14.5h6M9 17.5h4', arcdisp: 'M3 4h18v4H3zM5 8v12h14V8M8.2 17.3a1.2 1.2 0 102.4 0 1.2 1.2 0 10-2.4 0M13.4 11.3a1.2 1.2 0 102.4 0 1.2 1.2 0 10-2.4 0M9.4 16.1v-.6a2 2 0 012-2h1.4a2 2 0 002-2',
     refresh: 'M20 11a8 8 0 10-2.3 5.7M20 4v7h-7', move: 'M4 7h9l2 2h5v10H4zM10 14h6M13 11l3 3-3 3',
     globe: 'M12 21a9 9 0 100-18 9 9 0 000 18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18', tidy: 'M20 4l-7.5 7.5M9.5 11.5l3 3M4 20c.5-4.5 2.5-7.5 5.5-8.5l3 3c-1 3-4 5-8.5 5.5zM7 17.5l-1.5 1.5', left: 'M15 6l-6 6 6 6', right: 'M9 6l6 6-6 6', search: 'M10.5 4a6.5 6.5 0 110 13 6.5 6.5 0 010-13zM20 20l-4.8-4.8', weather: 'M7 17.5a3.8 3.8 0 010-7.6 5.2 5.2 0 0110-.6 4.1 4.1 0 01.2 8.2zM9 20.5v.5M13 20.5v.5M17 20.5v.5', camera: 'M3 8.5h11.5V17H3zM14.5 11.5l6-3V17l-6-3M6 5.5h5v3H6z', film: 'M4 5h16v14H4zM8 5v14M16 5v14M4 9h4M4 15h4M16 9h4M16 15h4', more: 'M5 12h.01M12 12h.01M19 12h.01', open: 'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6', folder: 'M3 6h6l2 2h10v11H3z', clock: 'M12 21a9 9 0 100-18 9 9 0 000 18zM12 7v5l3 2', edit: 'M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4',
@@ -94,7 +94,7 @@
     if (v) delete doc.finalOff; else if (doc.final) { doc.final = false; setTitle(); }
     commit(d); if (!autoFinal()) { renderSide(); libRefresh(); }
   }
-  function setLock(d, v) { d.lock = !!v && !!d.done; d.m = Date.now(); commit(d); renderSide(); toast(d.lock ? `${d.label} je uzamknutý – import ho nezmení.` : `${d.label} je odomknutý.`); }
+  function setLock(d, v) { setDone(d, v); if (!doc.final || !v) toast(v ? `${d.label} je hotový a uzamknutý – import ho nezmení.` : `${d.label} je odomknutý.`); }      // zámok v bočnom paneli = hotovo + uzamknuté
   function unasEnsure() {      // „Nezaradené“ je vždy posledný deň scenára
     let u = unasDay();
     if (!u) { u = RD.newDay('Nezaradené', { unassigned: true }); doc.days.push(u); }
@@ -1020,8 +1020,7 @@
           commit(b); renderMain(); renderSide();
         }));
       }
-      const dchk = d.unassigned ? null : h('input', { type: 'checkbox', class: 'sday-done', checked: !!d.done, title: d.done ? 'Hotovo a uzamknuté – import ho nezmení (kliknutím zrušíte)' : 'Označiť deň ako hotový a uzamknúť – import ho potom nezmení', onclick: (e) => e.stopPropagation(), onchange: (e) => setDone(d, e.target.checked) });
-      days.append(h('div', { class: 'sday' + (d.unassigned ? ' unas' : '') + (d.done ? ' done' : '') + (d.hid ? ' hid' : '') + (isFolded(d) ? ' folded' : '') }, h('div', { class: 'sdayh' }, dchk, h('button', { class: 'sv' + (view === d.id ? ' on' : ''), onclick: () => go(d.id) }, h('span', { class: 'sday-l' }, d.label || 'DEŇ', wxMark(d.id)), h('small', {}, d.title ? d.title : '')), h('button', { class: 'ib sday-hid', title: d.hid ? 'Zobraziť blok/deň natrvalo' : 'Skryť blok/deň (v exporte ostane)', onclick: () => setHid(d, null, !d.hid) }, ico(d.hid ? 'eye' : 'eyeoff')), d.unassigned || !d.done ? null : h('button', { class: 'ib sday-lock' + (d.lock ? ' on' : ''), title: d.lock ? 'Uzamknuté – import deň nezmení (kliknutím odomknete)' : 'Odomknuté – kliknutím uzamknete', onclick: (e) => { e.stopPropagation(); setLock(d, !d.lock); } }, ico(d.lock ? 'lock' : 'lock')), h('button', { class: 'ib smore', title: 'Deň – posunúť, vymazať…', onclick: (e) => dayMenu(e, d) }, ico('more'))), outs));
+      days.append(h('div', { class: 'sday' + (d.unassigned ? ' unas' : '') + (d.done ? ' done' : '') + (d.hid ? ' hid' : '') + (isFolded(d) ? ' folded' : '') }, h('div', { class: 'sdayh' }, h('button', { class: 'sv' + (view === d.id ? ' on' : ''), onclick: () => go(d.id) }, h('span', { class: 'sday-l' }, d.label || 'DEŇ', wxMark(d.id)), h('small', {}, d.title ? d.title : '')), h('button', { class: 'ib sday-hid', title: d.hid ? 'Zobraziť blok/deň natrvalo' : 'Skryť blok/deň (v exporte ostane)', onclick: () => setHid(d, null, !d.hid) }, ico(d.hid ? 'eye' : 'eyeoff')), d.unassigned ? null : h('button', { class: 'ib sday-lock' + (d.lock ? ' on' : ''), title: d.lock ? 'Hotový a uzamknutý – import ho nezmení. Kliknutím odomknete.' : 'Označiť deň ako hotový a uzamknúť – import ho potom nezmení', onclick: (e) => { e.stopPropagation(); setLock(d, !d.lock); } }, ico(d.lock ? 'lock' : 'unlock')), h('button', { class: 'ib smore', title: 'Deň – posunúť, vymazať…', onclick: (e) => dayMenu(e, d) }, ico('more'))), outs));
     }
     s.append(days, h('button', { class: 'sadd', onclick: addDay }, ico('plus', 'Pridať blok/deň')));
     const foot = h('div', { class: 'sgbox' }); s.append(foot);
@@ -4660,9 +4659,10 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
   // tímy postáv: doc.teams {on, m, list [{id, name, color}]}, postava q.team; keď sú vypnuté, všade sa ignorujú
   const TEAM_COL = ['#E53935', '#1E88E5', '#43A047', '#FB8C00', '#8E24AA', '#00ACC1', '#FDD835', '#6D4C41'];
   const teamsOn = () => (doc.teams && doc.teams.on ? doc.teams.list : []);
-  // poradie tímov pre celý scenár = šípky v Postavách; ťahaním pruhu tímu v produkčnom stĺpci sa mení iba poradie v tej scéne (obj.tord)
+  // poradie tímov pre celý scenár = ťahanie stĺpca v tabuli tímov (alebo menu tímu); ťahaním pruhu tímu v produkčnom stĺpci sa mení iba poradie v tej scéne (obj.tord)
   const teamMove = (id, to) => { const L = doc.teams.list, i = L.findIndex((t) => t.id === id); if (i < 0 || to < 0 || to >= L.length || i === to) return; L.splice(to, 0, L.splice(i, 1)[0]); doc.teams.m = Date.now(); commit(doc); const y = $('main').scrollTop; renderMain(); $('main').scrollTop = y; };
-  let teamDragId = null;
+  let teamDragId = null, colDrag = '';
+  const gripEl = () => { const g = h('span', { class: 'tgrip', 'aria-hidden': 'true' }); g.innerHTML = '<svg viewBox="0 0 10 16" width="8" height="13" fill="currentColor"><circle cx="2.5" cy="3" r="1.4"/><circle cx="7.5" cy="3" r="1.4"/><circle cx="2.5" cy="8" r="1.4"/><circle cx="7.5" cy="8" r="1.4"/><circle cx="2.5" cy="13" r="1.4"/><circle cx="7.5" cy="13" r="1.4"/></svg>'; return g; };
   // ---------- zloženia tímov: každé platí pre vybrané bloky/dni; základné (q.team) pre všetky ostatné ----------
   const redrawMain = () => { const y = $('main').scrollTop; renderMain(); $('main').scrollTop = y; };
   let teamSetId = '';      // zloženie zobrazené v Postavách ('' = základné)
@@ -4696,6 +4696,20 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
         const col = h('div', { class: 'tdcol' + (t ? '' : ' none'), 'data-team': id, style: t ? `--tc:${t.color};--tt:${RDPlan.textOn(t.color)}` : null, onclick: () => { if (sel) move(sel, id); } }, head,
           L.map((q) => { const c = h('span', { class: 'chip person-chip' + (sel === q.id ? ' on' : ''), role: 'button', draggable: 'true', title: 'Presuňte do iného tímu – ťahaním, alebo kliknite na postavu a potom na tím', onclick: (e) => { if (sel && sel !== q.id) return; e.stopPropagation(); sel = sel ? '' : q.id; draw(); } }, h('img', { src: RD.photoOf(q), draggable: 'false' }), q.name);
             c.addEventListener('dragstart', (e) => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/x-rdperson', q.id); }); return c; }));
+        // poradie tímov (celý scenár): stĺpec sa ťahá za hlavičku; pri úprave názvu za rúčku, aby sa dal v poli označovať text
+        if (t) {
+          const g = gripEl(), src = edit ? g : head; head.prepend(g); src.draggable = true; src.title = 'Ťahaním zmeníte poradie tímov'; if (!edit) head.classList.add('mv');
+          src.addEventListener('dragstart', (e) => { e.stopPropagation(); colDrag = t.id; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/x-rdteamcol', t.id); e.dataTransfer.setDragImage(col, 20, 16); setTimeout(() => col.classList.add('mvd'), 0); });
+          src.addEventListener('dragend', () => { colDrag = ''; cols.querySelectorAll('.mvd,.dropl,.dropr').forEach((x) => x.classList.remove('mvd', 'dropl', 'dropr')); });
+        }
+        const side = (e) => { const b = col.getBoundingClientRect(); return !!t && e.clientX > b.left + b.width / 2; }, noMark = () => col.classList.remove('dropl', 'dropr');
+        col.addEventListener('dragover', (e) => { if (!colDrag) return; e.preventDefault(); const a = side(e); col.classList.toggle('dropr', a && colDrag !== id); col.classList.toggle('dropl', !a && colDrag !== id); });
+        col.addEventListener('dragleave', (e) => { if (!col.contains(e.relatedTarget)) noMark(); });
+        col.addEventListener('drop', (e) => {
+          if (!colDrag) return; e.preventDefault(); e.stopImmediatePropagation(); noMark(); const from = T.list.findIndex((y) => y.id === colDrag); colDrag = ''; if (from < 0) return;
+          let to = t ? i + (side(e) ? 1 : 0) : T.list.length; if (to > from) to--; if (to === from) return;
+          if (edit) return teamMove(T.list[from].id, to); T.list.splice(to, 0, T.list.splice(from, 1)[0]); tSave(); draw();
+        });
         col.addEventListener('dragover', (e) => { if ([...e.dataTransfer.types].includes('text/x-rdperson')) { e.preventDefault(); col.classList.add('over'); } });
         col.addEventListener('dragleave', (e) => { if (!col.contains(e.relatedTarget)) col.classList.remove('over'); });
         col.addEventListener('drop', (e) => { const p = e.dataTransfer.getData('text/x-rdperson'); if (!p) return; e.preventDefault(); move(p, id); });
@@ -4756,7 +4770,7 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
             if (full) obj[key] = obj[key].filter((id) => !ids.includes(id)); else for (const id of ids) if (!obj[key].includes(id)) obj[key].push(id);
             order(); onChange(); draw();
           } }, t.name || 'TÍM', h('small', {}, `${n}/${ids.length}`)));
-          teamDrag(row.firstChild, row, t, obj, () => { onChange(); draw(); }); row.firstChild.title += ' · ťahaním zmeníte poradie v tejto scéne';
+          row.firstChild.prepend(gripEl()); teamDrag(row.firstChild, row, t, obj, () => { onChange(); draw(); }); row.firstChild.title += ' · ťahaním zmeníte poradie v tejto scéne';
           chips.append(row);
         }
       for (const q of list) {
