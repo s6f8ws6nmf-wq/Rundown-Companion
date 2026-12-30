@@ -543,11 +543,36 @@
     el.dispatchEvent(new Event('input'));
     toast(`Blok ${RD.INS[insKind(g)]} je zmazaný.`, { label: 'Vrátiť', fn: () => { if (!el.isConnected) return undo(); par.insertBefore(g, next && next.parentNode === par ? next : null); el.dispatchEvent(new Event('input')); } });
   }
+  // mená postáv v texte ako bubliny (names.js); vypínač v Nastavenia › Scenár, na tomto zariadení
+  const whoOn = () => localStorage.getItem('rd.who') !== '0';
+  // logá PP: doc.brands [{name, logo}] – stiahnu sa raz z Wikimedia Commons (voľne dostupné, bez kľúča), dajú sa vymeniť alebo vložiť vlastné
+  const brandKey = (s) => RDNames.ppId(s), brandOf = (s) => ((doc && doc.brands) || []).find((x) => brandKey(x.name) === brandKey(s)), brandWait = new Map();
+  let ppList = [], ppT = null; const brandNames = () => ppList;
+  // číta iba polia PP (nie celý scenár), po krátkych kúskoch v pokoji – scéna, ktorá sa nezmenila, sa nečíta znova
+  const ppSeen = new WeakMap(), ppOf = (b) => { const src = (b.pp || '') + '\u0001' + (/PP|product/i.test(b.note || '') ? b.note : ''), c = ppSeen.get(b); if (c && c.src === src) return c.l; const l = src.length > 1 ? RD.noteItems(b, 'pp').map((x) => x.replace(/\s*\(.*$/, '').trim()) : []; ppSeen.set(b, { src, l }); return l; };
+  const brandSetList = (L) => { ppList = [...new Set([...((doc && doc.brands) || []).map((x) => x.name), ...L])].filter((x) => x.length > 1 && x.length < 40); };
+  const brandScan = () => brandSetList(ppList);
+  const brandSoon = () => { if (!whoOn()) return; clearTimeout(ppT); ppT = setTimeout(() => { const d = doc, Q = ((d && d.days) || []).flatMap((x) => x.blocks), L = [];
+    const step = (dl) => { if (doc !== d) return; const t = performance.now(); while (Q.length && performance.now() - t < 4) L.push(...ppOf(Q.shift())); if (Q.length) requestIdleCallback(step, { timeout: 300 }); else brandSetList(L); }; requestIdleCallback(step, { timeout: 500 }); }, 30); };
+  async function brandLogos(name) {
+    const r = await Host.http({ url: 'https://commons.wikimedia.org/w/api.php?' + new URLSearchParams({ action: 'query', format: 'json', origin: '*', generator: 'search', gsrnamespace: '6', gsrlimit: '12', gsrsearch: `intitle:"${name.replace(/"/g, '')}" intitle:logo`, prop: 'imageinfo', iiprop: 'url', iiurlwidth: '160' }) }); if (r.status !== 200) throw new Error('Wikimedia ' + r.status);
+    const k = brandKey(name).slice(3), ok = (t) => (' ' + brandKey(t).slice(3).replace(/-/g, ' ') + ' '), sc = (t) => { const x = ok(t).replace(/ (file|logo|svg|png|jpg|new|current) /g, ' ').replace(/ (file|logo|svg|png|jpg) /g, ' ').trim(); return x === k.replace(/-/g, ' ') ? 0 : x.startsWith(k.replace(/-/g, ' ') + ' ') ? 1 : 2; };
+    return Object.values((JSON.parse(r.text).query || {}).pages || {}).filter((x) => x.imageinfo && x.imageinfo[0].thumburl).map((x) => ({ title: x.title.replace(/^[^:]+:/, ''), thumb: x.imageinfo[0].thumburl, i: x.index })).sort((x, y) => sc(x.title) - sc(y.title) || (/\.svg$/i.test(y.title) - /\.svg$/i.test(x.title)) || x.i - y.i).slice(0, 8);
+  }
+  const brandSet = (name, logo) => { const x = brandOf(name); if (x) x.logo = logo; else (doc.brands = doc.brands || []).push({ name, logo }); commit(doc, { side: false }); return logo; };
+  const logoShrink = (src) => new Promise((ok, no) => { const im = new Image(); im.onload = () => { const k = Math.min(1, 120 / im.naturalWidth, 48 / im.naturalHeight), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.naturalWidth * k)); c.height = Math.max(1, Math.round(im.naturalHeight * k)); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); ok(c.toDataURL('image/png')); }; im.onerror = no; im.src = src; });
+  const brandGet = async (name, g) => { const r = await Host.http({ url: g.thumb }); if (r.status !== 200) throw new Error('HTTP ' + r.status); return brandSet(name, await logoShrink(`data:${r.type || 'image/png'};base64,${r.base64}`)); };
+  const whoUi = RDNames.ui({ brands: brandNames, logo: (n) => (brandOf(n) || {}).logo || '', logos: brandLogos, setLogo: brandGet,
+    findLogo: (n) => { const k = brandKey(n); if (!brandWait.has(k)) brandWait.set(k, brandLogos(n).then((L) => (L.length ? brandGet(n, L[0]) : '')).catch((e) => { brandWait.delete(k); throw e; })); return brandWait.get(k); },
+    ownLogo: (n) => new Promise((ok) => pickPhotos(async (l) => ok(brandSet(n, await logoShrink(l[0].thumb))), 'logo_' + n)),
+    addBrand: (n) => { if (!brandOf(n)) brandSet(n, ''); brandScan(); },
+    people: () => (doc && doc.people) || [], photo: (q) => RD.photoOf(q), on: whoOn, scene: (el) => { const k = el.closest('.blk'); if (!k) return []; for (const d of doc.days) for (const b of d.blocks) if (b.id === k.dataset.id) return b.people || []; return []; } });
+  document.body.classList.toggle('who-off', !whoOn());
   function rt(html, onChange, ph, cls) {
     const el = h('div', { class: 'rt ' + (cls || ''), contenteditable: 'true', 'data-ph': ph || '' });
     el.innerHTML = html || '';
     for (const s of el.querySelectorAll('span.hl')) { s.classList.remove('hl'); if (!s.className) s.removeAttribute('class'); s.style.backgroundColor = HL; }
-    gfxTail(el);
+    gfxTail(el); if (whoOn() && el.querySelector('.who')) { whoUi.lock(el); whoUi.refresh(); }
     el.addEventListener('keydown', (e) => gfxKeys(el, e));
     el.addEventListener('mousedown', (e) => gfxClose(el, e));
     let from = null;      // kde sa začalo písať (vypnuté komentáre: nový text nesmie prevziať oranžovú)
@@ -574,7 +599,7 @@
   let fmtEl = null, fmtT = null;
   document.addEventListener('focusin', (e) => {
     const el = e.target.closest && e.target.closest('.rt');
-    fmtEl = el || null;
+    fmtEl = el || null; if (el) brandSoon();
     { const b = $('fmt').querySelector('[data-c="hl"]'); if (b) b.hidden = !(cmOn && el); }      // zvýrazňovačka: v ľubovoľnom texte
     $('fmt').hidden = !el; document.body.classList.toggle('fmt-on', !!el);
     placeFmt();
@@ -632,7 +657,7 @@
     // ostatné tlačidlá ukazujú, čo je v označenom texte (alebo pri kurzore) zapnuté
     const sel = window.getSelection(), inEd = !!(fmtEl && sel.rangeCount && fmtEl.contains(sel.anchorNode));
     for (const x of document.querySelectorAll('#fmt button[data-c]')) {
-      const c = x.dataset.c; if (c === 'red' || c === 'removeFormat') continue;
+      const c = x.dataset.c; if (c === 'red' || c === 'removeFormat' || c === 'who') continue;
       if (c === 'hl') { x.classList.toggle('on', inEd && !!hlOf(sel.anchorNode, fmtEl)); continue; }
       let on = false;
       if (inEd) {
@@ -646,7 +671,7 @@
   $('fmt').addEventListener('click', async (e) => {
     const b = e.target.closest('button'); if (!b || !fmtEl) return;
     const c = b.dataset.c;
-    fmtEl.focus();
+    fmtEl.focus(); if (c === 'who') { whoUi.choose(); return; }
     document.execCommand('styleWithCSS', false, false);
     if (c === 'hl') {      // vyznačenie zapne na označenom texte; na už vyznačenom ho zruší
       const sel = window.getSelection(), r = sel.rangeCount ? sel.getRangeAt(0) : null; if (!r) return;
@@ -10958,6 +10983,9 @@ Vráť CELÝ návrh znova v rovnakom formáte – aj scény z predošlého návr
       h('div', { class: 'row' }, h('div', { class: 'lab' }, 'Zvuk'), chipEditor(sd, 'sound', 'sound', { label: 'zvuk', onChange: saveSd })),
       h('div', { class: 'row' }, h('div', { class: 'lab' }, 'Lokácia'), sdLoc), h('datalist', { id: 'sdLocs' }, doc.lists.locations.map((l) => h('option', { value: l }))),
       h('label', { class: 'chk' }, sdHost, ' Moderátor v každej scéne (postavy označené ako MODERÁTOR)'));
+    const whoCard = h('div', { class: 'card' }, h('h3', {}, 'Mená v texte scény'),
+      h('label', { class: 'chk' }, h('input', { type: 'checkbox', id: 'whoOn', checked: whoOn(), onchange: (e) => { localStorage.setItem('rd.who', e.target.checked ? '1' : '0'); document.body.classList.toggle('who-off', !e.target.checked); whoUi.hide(); renderMain(); } }), ' Meniť mená postáv na bubliny s fotkou'),
+      h('p', { class: 'note-s' }, 'Napíšete „s Maťom“ a v texte bude bublina „Maťom Novákom“. Pri slovách ako šéf alebo kuchárka appka ponúkne konkrétne postavy podľa ich roly. Po vypnutí ostanú mená v scenári ako obyčajný text. Platí na tomto zariadení.'));
     const ncCard = h('div', { class: 'card' });
     const drawNc = () => {
       ncCard.innerHTML = '';
@@ -11099,7 +11127,7 @@ Vráť CELÝ návrh znova v rovnakom formáte – aj scény z predošlého návr
       ['ai', 'AI', () => aiCards],
       ['notif', 'Oznámenia', () => [notifCard()]],
       ['cast', 'Casting', () => [vimeoCard, serpCard, googleCard]],
-      ['scene', 'Scenár', () => [designCard(), durCard(), sdCard, blockColorsCard()]],
+      ['scene', 'Scenár', () => [designCard(), durCard(), whoCard, sdCard, blockColorsCard()]],
       ['dispo', 'Dispozície', () => [dispDesignCard(), mapCard]],
       ['plan', 'Kalendár', () => [planDesignCard(), planViewCard()]],
       ['exp', 'Export', () => [paperCard(), expCard()]],
