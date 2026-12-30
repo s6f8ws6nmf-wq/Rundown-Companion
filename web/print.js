@@ -111,7 +111,7 @@
   .blk .notes{margin-top:3px}
   .blk .lnk{margin-top:3px;word-break:break-all}
   .blk .tx div{min-height:1em}
-  .tx div:not(.gfx,.prestrih,.clif):has(>br:only-child),.notes div:not(.gfx,.prestrih,.clif):has(>br:only-child),.intro div:not(.gfx,.prestrih,.clif):has(>br:only-child),.pdesc div:not(.gfx,.prestrih,.clif):has(>br:only-child){min-height:0;height:.45em;overflow:hidden}
+  .tx div[data-mt],.notes div[data-mt],.intro div[data-mt],.pdesc div[data-mt]{min-height:0;height:.45em;overflow:hidden}
   .blk ul{margin:1px 0 1px 15px;padding:0}
   .tmzb{display:inline-block;background:#6B4FA0;color:#fff;font-size:8pt;font-weight:bold;padding:1px 5px;border-radius:2px;margin-right:6px;vertical-align:2px}
   .tmz .L{background:#E9E3F4}
@@ -135,7 +135,7 @@
   .pics img.whole{display:block;width:100%;height:auto}
   .pics.n1 img.whole{width:auto;max-width:100%;max-height:52mm}
   .tight .pics figure{width:calc(19% - 4px)} .tight .pics.n1 figure{width:30%} .tight .pics.n2 figure{width:calc(24% - 3px)} .tight .pics.n1 img.whole{max-height:34mm}
-  .tight .tx div:not(.gfx,.prestrih,.clif):has(>br:only-child){height:.2em} .tight .bmap{max-height:32mm} .tight .ppl .ph{height:76px} .tight .ppl .ph img{height:70px}
+  .tight .tx div[data-mt]{height:.2em} .tight .bmap{max-height:32mm} .tight .ppl .ph{height:76px} .tight .ppl .ph img{height:70px}
   .pics figcaption{font-size:6.8pt;color:#555;text-align:center;margin-top:1px}
   .bandpics td{padding:4px 6px;border:0 !important}
   .bandpics .pics{margin:0;gap:8px;justify-content:center}
@@ -500,6 +500,8 @@
       const L = lists(p, opts) + (opts.lite ? '' : ENDS.slice(4).filter((k) => ends[k]).map((k) => gfxPart(p, opts, k)).join(''));
       if (L) body += L.replace('<div class="lists', '<div class="lnew lists').replace('<h2 class="bar">', `<h2 class="bar"><a class="rdm" href="https://rd.day/?l=${encodeURIComponent(T('VÝPISY'))}">&#8203;</a>`);
     }
+    // naozaj prázdny riadok (iba <br>) dostane menšiu výšku; v CSS sa to nedá – :has(>br:only-child) platí aj pre „text<br>“ a riadok s textom by sa odrezal
+    if (!ed) body = body.replace(/<div((?:\s(?!class=)[^\s>]+)*)>(\s*(?:<(?:b|i|u|span)>\s*)*<br\s*\/?>\s*(?:<\/(?:b|i|u|span)>\s*)*)<\/div>/gi, '<div data-mt$1>$2</div>');
     const out = `<!DOCTYPE html><html lang="sk"><head><meta charset="utf-8"><title>${esc(RD.fileBase(p))}</title><meta name="rd-print" content="${esc(JSON.stringify({ fit: { max: 2, save: 1, none: 0 }[paper], wide: paper === 'none' ? 1 : 0, lite: opts.lite ? 'LITE' : '', page: [T('STRANA'), T('z')], cont: [T('POKRAČUJE NA ĎALŠEJ STRANE'), T('POKRAČOVANIE')] }))}"><style>:root{--prestrih:"${T('PRESTRIH')}"}@page{size:A4}${CSS}${LCSS}${blockCss()}${DCSS[opts.design || design] || ''}${PCSS[paper]}.lists.lnew{break-before:page !important;page-break-before:always !important;margin-top:0}${opts.comments ? '.hl{background:#FFD699}' : ''}${whoCss(p, body, opts.design || design)}</style></head><body${p.days.some((d) => d.blocks.some((b) => b.time)) ? '' : ' class="nt"'}>${body}</body></html>`;
     const c = RD.themeColor(p);       // chosen header colour replaces the navy (and its light tint)
     const done = c.toUpperCase() === '#3B4D6B' ? out : out.replace(/#3B4D6B/gi, c).replace(/#C9D3E3/gi, RD.tint(c, 0.72));
