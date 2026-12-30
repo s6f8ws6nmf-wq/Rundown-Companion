@@ -1314,7 +1314,7 @@ ipcMain.handle('rd:libReveal', (e, { path: f }) => { const t = f ? path.resolve(
 // open a scenario in this window (project browser)
 ipcMain.handle('rd:openHere', (e, { path: f }) => {
   const st = stOf(e); if (!st || !inProjects(f)) throw new Error('Súbor nie je v priečinku projektov.');
-  for (const o of wins.values()) if (o !== st && o.file === f) { o.win.show(); o.win.focus(); return { other: true }; }
+  for (const o of wins.values()) if (o !== st && o.file === f) { if (o.win.isMinimized()) o.win.restore(); o.win.show(); o.win.focus(); o.win.webContents.send('rd:event', 'showDoc'); return { other: true }; }
   const text = fs.readFileSync(f, 'utf8'); RD.normalize(text);
   unwatch(st); st.file = f; st.isNew = false; watch(st); setRep(st.win, f); addRecent(f);
   st.win.setTitle(path.basename(f, '.rundown') + ' — Rundown Companion');
@@ -1536,7 +1536,7 @@ function importLogFile(f) {
 function openFile(f) {
   if (/\.rundownlog$/i.test(f)) { try { const out = importLogFile(f); log.info('logger', 'import .rundownlog: ' + f); openFile(out); } catch (e) { dialog.showErrorBox('Súbor .rundownlog sa nedá otvoriť', e.message); } return; }
   if (new RegExp('\\.' + LIBEXT + '$', 'i').test(f)) { if (!BrowserWindow.getAllWindows().length) newWindow(); openLibFile(f); return; }
-  for (const st of wins.values()) if (st.file === f) { st.win.show(); st.win.focus(); return; }
+  for (const st of wins.values()) if (st.file === f) { if (st.win.isMinimized()) st.win.restore(); st.win.show(); st.win.focus(); st.win.webContents.send('rd:event', 'showDoc'); return; }
   if (/\.bak$/i.test(f)) {               // záloha (.rundown.bak) → obnoví sa ako scenár v knižnici (originál ostáva)
     try {
       const p = RD.normalize(fs.readFileSync(f, 'utf8'));
