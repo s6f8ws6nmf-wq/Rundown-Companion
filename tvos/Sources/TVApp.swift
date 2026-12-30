@@ -226,15 +226,25 @@ struct TVSettings: View {
     @State private var overCount = 0
     @AppStorage("tvMine") private var showMine = true
     @State private var taps = 0          // diagnostika sa ukáže po 5 stlačeniach na verzii
+    @AppStorage("tvLogoStamp") private var logoStamp = 0
     @FocusState private var focus: String?
     private var open: String { lib.lib?.path ?? "" }
+
+    private func update() async {
+        if lib.loading { return }
+        let before = lib.docs, at = lib.updated
+        await lib.reload()
+        if lib.updated == at { lib.say("Cloud teraz neodpovedá, zobrazuje sa uložený stav."); return }
+        logoStamp += 1
+        if lib.docs == before || lib.docs.count < before.count { lib.say("Knižnice sú aktuálne.") }          // zmeny a nové dokumenty ohlási TVNotices
+    }
 
     /// Krátky popis pod logom – podľa riadku, na ktorom stojíte.
     private var help: String {
         switch focus {
         case "over": return "Zobrazí v kalendári aj výroby z kalendárov iných knižníc."
         case "mine": return "Udalosti z kalendára iPhonu. V iPhone appke ich zapnite: Kalendár v iPhone › Zobraziť aj na Apple TV."
-        case "reload": return "Znova načíta knižnice a dokumenty z cloudu."
+        case "reload": return "Znova načíta z cloudu zoznam knižníc, ich obrázky a dokumenty vybranej knižnice. Vpravo je čas poslednej aktualizácie."
         case "account": return "Ukáže, kto je prihlásený, a umožní odhlásenie."
         case "about": return "Verzia aplikácie a kontakt na vývojára."
         default: return "Vyberie knižnicu, z ktorej sa zobrazujú dokumenty a kalendár."
@@ -246,12 +256,12 @@ struct TVSettings: View {
             TVSettingsPage(title: "Nastavenia", note: help) {
                 NavigationLink(value: "lib") { TVRowLabel(name: "Knižnica", value: lib.lib?.name ?? "", icon: "chevron.right") }
                     .focused($focus, equals: "lib")
+                Button { Task { await update() } } label: { TVRowLabel(name: "Aktualizovať knižnice", value: lib.loading ? "Aktualizujem…" : lib.updated.map(TVWhen.text) ?? "", icon: "arrow.clockwise") }
+                    .focused($focus, equals: "reload")
                 NavigationLink(value: "over") { TVRowLabel(name: "Prekrytie kalendárov", value: overCount == 0 ? "Vypnuté" : "\(overCount)", icon: "chevron.right") }
                     .focused($focus, equals: "over")
                 Button { showMine.toggle() } label: { TVRowLabel(name: "Môj kalendár z iPhonu", value: showMine ? "Zapnutý" : "Vypnutý") }
                     .focused($focus, equals: "mine")
-                Button { Task { await lib.reload(); if lib.err.isEmpty && !lib.offline { lib.say("Obnovené z cloudu.") } } } label: { TVRowLabel(name: "Obnoviť z cloudu", value: lib.loading ? "Obnovujem…" : "", icon: "") }
-                    .focused($focus, equals: "reload")
                 NavigationLink(value: "account") { TVRowLabel(name: "Účet", value: lib.dav.user, icon: "chevron.right") }
                     .focused($focus, equals: "account")
                 NavigationLink(value: "about") { TVRowLabel(name: "O aplikácii", value: version, icon: "chevron.right") }
@@ -335,6 +345,7 @@ struct TVDiagPage: View {
             ("Systém", "tvOS \(UIDevice.current.systemVersion)"),
             ("Spojenie", lib.offline ? "bez spojenia" : "v poriadku"),
             ("Knižnice", "\(lib.libs.count)"),
+            ("Posledná aktualizácia", lib.updated.map(TVWhen.text) ?? "nikdy"),
             ("Scenáre / prezentácie / dispozície", "\(count("scen")) / \(count("pres")) / \(count("dispo"))"),
             ("Nájdené kalendáre", plans),
             ("Posledná chyba", err.isEmpty ? "žiadna" : String(err.prefix(120))),

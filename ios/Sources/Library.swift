@@ -41,6 +41,8 @@ final class LibStore: ObservableObject {
     @Published var offline = false            // ukazuje sa uložený stav, cloud neodpovedá
     @Published var note = ""                  // krátke hlásenie dole
 
+    @Published var updated: Date?             // kedy sa vybraná knižnica naposledy celá načítala z cloudu
+
     private var gen = 0
     private var last = Date.distantPast
 
@@ -54,13 +56,13 @@ final class LibStore: ObservableObject {
         if let p = libs.first(where: { $0.name == saved }) ?? libs.first { show(p) }
         await loadLibs()
         if lib == nil, let p = libs.first(where: { $0.name == saved }) ?? libs.first { show(p) }
-        await reload(force: false)
+        await reload(force: false, list: false)
     }
 
     private func loadLibs() async {
         do {
-            libs = try await dav.list(dav.root + "/01 LIBRARY").filter { $0.isDir && !$0.name.hasPrefix(".") }.sorted { $0.name < $1.name }
-            dav.cache.putJSON("libs", libs)
+            let now = try await dav.list(dav.root + "/01 LIBRARY").filter { $0.isDir && !$0.name.hasPrefix(".") }.sorted { $0.name < $1.name }
+            if now != libs { libs = now; dav.cache.putJSON("libs", libs) }
             offline = false; err = ""
         } catch { fail(error) }
     }
@@ -72,6 +74,7 @@ final class LibStore: ObservableObject {
     /// Uložený stav knižnice (bez internetu).
     private func show(_ l: DavItem) {
         lib = l
+        updated = UserDefaults.standard.object(forKey: "updated:" + l.path) as? Date
         let s = dav.cache.json("lib:" + l.path, LibSnap.self)
         docs = s?.docs ?? []
         casting = s?.casting ?? []
@@ -85,7 +88,7 @@ final class LibStore: ObservableObject {
         err = ""
         show(l)
         UserDefaults.standard.set(l.name, forKey: "lib")
-        await reload(force: false)
+        await reload(force: false, list: false)
     }
 
     /// Návrat do appky: obnoví na pozadí, najviac raz za minútu.
@@ -94,13 +97,19 @@ final class LibStore: ObservableObject {
         await reload(force: false)
     }
 
-    func reload(force: Bool = true) async {
-        if lib == nil { await loadLibs(); if let p = libs.first { show(p) } }
-        guard let l = lib else { return }
+    /// `list` = znova načíta aj zoznam knižníc (appka môže byť na pozadí otvorená celé dni).
+    func reload(force: Bool = true, list: Bool = true) async {
         gen += 1
         let my = gen                          // pomalšia odpoveď starej knižnice nesmie prepísať novú
         loading = true; err = ""
         defer { if my == gen { loading = false } }
+        if list || lib == nil {
+            await loadLibs()
+            if my != gen { return }
+            // vybraná knižnica už v cloude nie je (premenovaná alebo zmazaná)
+            if !offline, let p = libs.first, !libs.contains(where: { $0.path == lib?.path }) { show(p) }
+        }
+        guard let l = lib else { return }
         do {
             let items = try await dav.list(l.path)
             if my != gen { return }
@@ -110,7 +119,7 @@ final class LibStore: ObservableObject {
                 if let p = try? await dav.list(c.path) { pdfs = p.filter { !$0.isDir && $0.name.lowercased().hasSuffix(".presentation.json") } }
             } else { pdfs = [] }
             let old = Dictionary(docs.map { ($0.folder.path, $0) }, uniquingKeysWith: { a, _ in a })
-            var out: [DocInfo] = [], todo: [DavItem] = []
+            var out: [DocInfo] = [], todo: [DavItem] = [], missed = false
             for f in folders {
                 if !force, let o = old[f.path], o.concept != nil, !f.etag.isEmpty, o.folder.etag == f.etag { out.append(o) } else { todo.append(f) }
             }
@@ -128,6 +137,7 @@ final class LibStore: ObservableObject {
                 while let r = await g.next() {
                     if let r = r {
                         out.append(r)
+                        if let f = todo.first(where: { $0.path == r.folder.path }), f.etag != r.folder.etag { missed = true }      // priečinok sa nenačítal, ostal starý záznam
                         if first && my == gen { docs = sorted(out) }          // prvé načítanie: dokumenty pribúdajú postupne
                     }
                     add()
@@ -137,7 +147,7 @@ final class LibStore: ObservableObject {
             casting = pdfs
             docs = sorted(out)
             offline = false
-            last = Date()
+            if !missed { last = Date(); updated = last; UserDefaults.standard.set(last, forKey: "updated:" + l.path) }
             keep()
         } catch { if my == gen { fail(error) } }
     }

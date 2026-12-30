@@ -61,6 +61,8 @@
   let doc = RD.newProject();
   let view = 'head';
   let active = '', activeDay = '';      // označená scéna (id) a jej deň – to isté id môže byť v dvoch dňoch
+  // posledná úprava dokumentu v zoznamoch: 30. 12. 2026 12:30
+  const editAt = (t) => { const d = new Date(t); return `${d.toLocaleDateString('sk-SK')} ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
   let saveT = null, histT = null, dirty = false, titleT = null, dirtyAt = 0, typedAt = 0, saveBig = false;      // saveBig = scenár s veľkými fotkami (nad 2 MB)
   const hist = []; let lastSnap = '';
   const prefs = { groqKey: '', groqModel: window.RDAI.DEFAULT_MODEL, theme: 'auto', sceneDef: { cams: [], sound: [], location: '', host: false } };
@@ -1158,7 +1160,7 @@
       list.innerHTML = '';
       const L = libMetas[lib.toLowerCase()], ds = ((L && L.files) || []).filter((f) => f.kind === 'dispo');
       if (!ds.length) { list.append(h('p', { class: 'note-s' }, lib ? 'V tejto knižnici zatiaľ nie je žiadna samostatná dispozícia.' : 'Vyberte knižnicu vľavo hore.')); return; }
-      for (const it of ds) list.append(h('div', { class: 'arc-item' }, h('b', {}, it.title || it.name), h('small', {}, [it.ep, it.mtime ? new Date(it.mtime).toLocaleDateString('sk-SK') : ''].filter(Boolean).join(' · ')),
+      for (const it of ds) list.append(h('div', { class: 'arc-item' }, h('b', {}, it.title || it.name), h('small', {}, [it.ep, it.mtime ? editAt(it.mtime) : ''].filter(Boolean).join(' · ')),
         h('button', { class: 'pc-open', onclick: () => openScenario(it) }, 'Otvoriť')));
     };
     libRefresh().then(draw); draw();
@@ -9035,7 +9037,7 @@ Vráť CELÝ návrh znova v rovnakom formáte – aj scény z predošlého návr
       h('div', { class: 'arc-tools' }, h('button', { class: 'pri', onclick: () => newPlan(lib) }, ico('plus', 'Nový kalendár')), h('button', { onclick: async () => { await newPlan(lib); planImportFile(); } }, ico('import', 'Importovať')))));
     const card = h('div', { class: 'card' });
     if (!plans.length) card.append(h('p', {}, 'Zatiaľ žiadny kalendár. Vytvorte nový, alebo načítajte PDF/Excel s harmonogramom.'));
-    for (const it of plans) card.append(h('div', { class: 'proj-card kc-plan', onclick: () => openScenario(it) }, h('div', { class: 'pc-t' }, h('b', {}, kindIc('plan'), it.title || it.name), h('small', {}, new Date(it.mtime).toLocaleDateString('sk-SK')), ...(Host.docCopy && it.path ? [h('button', { class: 'ib pc-arc', title: 'Duplikovať kalendár', onclick: (e) => { e.stopPropagation(); dupRun([it], async () => { await libRefresh(); if (view === 'planlist') renderMain(); }); } }, ico('copy'))] : []), ...(Host.trashScenario && it.path ? [h('button', { class: 'ib pc-del', title: 'Vymazať kalendár (presunie sa do Koša)', onclick: (e) => { e.stopPropagation(); trashScenario(it); } }, ico('trash'))] : []))));
+    for (const it of plans) card.append(h('div', { class: 'proj-card kc-plan', onclick: () => openScenario(it) }, h('div', { class: 'pc-t' }, h('b', {}, kindIc('plan'), it.title || it.name), h('small', {}, editAt(it.mtime)), ...(Host.docCopy && it.path ? [h('button', { class: 'ib pc-arc', title: 'Duplikovať kalendár', onclick: (e) => { e.stopPropagation(); dupRun([it], async () => { await libRefresh(); if (view === 'planlist') renderMain(); }); } }, ico('copy'))] : []), ...(Host.trashScenario && it.path ? [h('button', { class: 'ib pc-del', title: 'Vymazať kalendár (presunie sa do Koša)', onclick: (e) => { e.stopPropagation(); trashScenario(it); } }, ico('trash'))] : []))));
     page.append(card); icons(page); return page;
   }
   function viewLogger() {
@@ -9048,7 +9050,7 @@ Vráť CELÝ návrh znova v rovnakom formáte – aj scény z predošlého návr
         big('up', 'Exportovať scenár do TC Loggera', noScen || (doc.kind && doc.kind !== 'scen') ? 'Najprv otvorte scenár v module Scenár' : `Kópia scenára „${doc.title || ''}“ pre TC Logger (.rundown)`, exportToLogger),
         big('import', 'Importovať scenár z TC Loggera', 'Vyberte súbor .rundownlog z TC Loggera – vznikne scenár s logmi v knižnici ' + (lib || ''), importFromLogger))),
       h('div', { class: 'card' }, h('h3', {}, 'Scenáre s logmi v knižnici ' + (lib || '')),
-        logs.length ? logs.map((it) => h('div', { class: 'proj-card', onclick: () => openScenario(it) }, h('div', { class: 'pc-t' }, h('b', {}, kindIc('log'), it.title || it.name), h('small', {}, new Date(it.mtime).toLocaleDateString('sk-SK')))))
+        logs.length ? logs.map((it) => h('div', { class: 'proj-card', onclick: () => openScenario(it) }, h('div', { class: 'pc-t' }, h('b', {}, kindIc('log'), it.title || it.name), h('small', {}, editAt(it.mtime)))))
           : h('p', { class: 'note-s' }, 'Zatiaľ žiadne – po importe z TC Loggera sa objavia tu aj v stĺpci LOG v prehliadači knižníc.')));
     icons(page); return page;
   }
@@ -9107,7 +9109,7 @@ Vráť CELÝ návrh znova v rovnakom formáte – aj scény z predošlého návr
       if (!rows.length) files.append(h('div', { class: 'empty' }, all.some((c) => c.show === presSel) ? 'Nič sa nenašlo.' : 'Táto knižnica nemá prezentácie – vytvorte novú alebo importujte PDF.'));
       for (const c of rows) files.append(((el) => { if (Host.castingMove) dragCard(el, { kind: 'pres', c, label: c.title || c.name }); return el; })(h('div', { class: 'proj-card', title: Host.castingMove ? 'Potiahnite na knižnicu vľavo – presunie sa do nej' : '', onclick: () => openOne(c) },
         h('div', { class: 'pc-ep' }, epLabel(c)),
-        h('div', { class: 'pc-t' }, h('b', {}, kindIc('pres'), c.title || c.name), h('small', {}, `${c.slides} snímok · ${c.people} postáv · ${new Date(c.mtime).toLocaleDateString('sk-SK')}`)),
+        h('div', { class: 'pc-t' }, h('b', {}, kindIc('pres'), c.title || c.name), h('small', {}, `${c.slides} snímok · ${c.people} postáv · ${editAt(c.mtime)}`)),
         h('button', { onclick: (e) => { e.stopPropagation(); openOne(c); } }, 'Otvoriť'),
         Host.castingMeta ? h('button', { class: 'ib pc-arc', title: 'Zaradiť – knižnica, séria, epizóda', onclick: (e) => { e.stopPropagation(); classify(c); } }, ico('move')) : null,
         Host.castingDelete ? h('button', { class: 'ib pc-del', title: 'Vymazať prezentáciu (Kôš) – scenár ostane', onclick: async (e) => { e.stopPropagation(); if (!confirm(`Vymazať prezentáciu „${c.title || c.name}“? Scenár ostane.`)) return; try { await Host.castingDelete({ path: c.path }); await load(); } catch (er) { toast(er.message); } } }, ico('trash')) : null)));
@@ -9459,7 +9461,7 @@ Vráť CELÝ návrh znova v rovnakom formáte – aj scény z predošlého návr
     const cardOf = (it, l, arc, logs) => (it.path && cardItems.set(it.path, it), h('div', { class: 'proj-card kc-' + (it.kind || 'scen') + (it.path && (conf.dup.has(it.path) || conf.mig.has(it.path)) ? ' conf' : '') + (it.current ? ' cur' : '') + (it.work ? ' work' : '') + (isScenDoc(it) && !it.final && !it.written ? ' cpt' : '') + (sel.has(it.path) ? ' picked' : ''), 'data-path': it.path || null, onclick: (e) => cardClick(e, it, arc),
         draggable: !arc && (Host.scenarioSetShow || Host.setLink) ? 'true' : null, ondragstart: (e) => { dragIt = it; e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', it.title || it.name); } catch (_) {} }, ondragend: () => { dragIt = null; } },
         h('div', { class: 'pc-ep' }, it.id ? epCodeChip(it, it.ep || '', () => drawFiles(), 'pc') : (it.ep || '')),
-        h('div', { class: 'pc-t' }, h('b', {}, kindIc(it.kind || 'scen'), listTitle(it) || it.title || it.name), h('div', { class: 'pc-meta' }, h('small', {}, `${it.concept ? '' : `${it.days} dní · ${it.scenes} scén · `}${new Date(it.mtime).toLocaleDateString('sk-SK')}${it.logs ? ' · logy z výroby' : ''}`), stateChip(it, arc), logs && logs.length ? h('button', { class: 'workchip pc-logchip', title: logs.length > 1 ? 'Logy z výroby – ' + logs.length + ' dokumentov' : 'Otvoriť scenár s logmi z výroby', onclick: (e) => { e.stopPropagation(); openLogs(logs); } }, 'LOG') : null, !arc && it.kind !== 'plan' && Host.setWork ? h('button', { class: 'pc-pin' + (it.work ? ' on' : ''), title: it.work ? 'Odopnúť' : 'Pripnúť hore', onclick: (e) => { e.stopPropagation(); togglePinCard(it); } }, ico('pushpin')) : null), it.path && Host.libReveal ? h('span', { class: 'pc-path', title: it.path }, it.path) : null),
+        h('div', { class: 'pc-t' }, h('b', {}, kindIc(it.kind || 'scen'), listTitle(it) || it.title || it.name), h('div', { class: 'pc-meta' }, h('small', {}, `${it.concept ? '' : `${it.days} dní · ${it.scenes} scén · `}${editAt(it.mtime)}${it.logs ? ' · logy z výroby' : ''}`), stateChip(it, arc), logs && logs.length ? h('button', { class: 'workchip pc-logchip', title: logs.length > 1 ? 'Logy z výroby – ' + logs.length + ' dokumentov' : 'Otvoriť scenár s logmi z výroby', onclick: (e) => { e.stopPropagation(); openLogs(logs); } }, 'LOG') : null, !arc && it.kind !== 'plan' && Host.setWork ? h('button', { class: 'pc-pin' + (it.work ? ' on' : ''), title: it.work ? 'Odopnúť' : 'Pripnúť hore', onclick: (e) => { e.stopPropagation(); togglePinCard(it); } }, ico('pushpin')) : null), it.path && Host.libReveal ? h('span', { class: 'pc-path', title: it.path }, it.path) : null),
         h('div', { class: 'pc-acts' },
         it.path && Host.libReveal ? h('button', { class: 'ib pc-arc', title: 'Ukázať súbor na disku – tam ho môžete upraviť alebo zmazať', onclick: (e) => { e.stopPropagation(); Host.libReveal({ path: it.path }); } }, ico('folder')) : '',
         it.current ? h('span', { class: 'arc-log', style: 'background:var(--acc)' }, 'otvorený') : h('button', { class: 'pc-open', onclick: (e) => { e.stopPropagation(); openScenario(it); } }, 'Otvoriť'),
@@ -9952,7 +9954,7 @@ Vráť CELÝ návrh znova v rovnakom formáte – aj scény z predošlého návr
     card.append(h('div', { class: 'arc-top', onclick: () => { card.classList.toggle('open'); if (card.classList.contains('open')) fill(); } },
       (() => { const e = (m && m.e) || epInfo(it); return h('div', { class: 'arc-t' }, h('small', {}, [it.show, e.place].filter(Boolean).join(' · ')), h('b', {}, kindIc('scen'), e.name, ' ', epCodeChip(it, e.code, () => { arcItems = null; renderArc(); })),
         arcFiles ? h('small', { class: 'arc-file' }, (it.folder ? it.folder + '/' : '') + it.name + '.rundown') : null); })(),
-      h('div', { class: 'arc-m' }, `${it.days.length} dní · ${scenes} scén`, it.cur ? h('span', { class: 'arc-log', style: 'background:var(--acc)' }, 'otvorený') : null, it.logs ? h('span', { class: 'arc-log' }, 'logy z výroby') : null, h('small', {}, new Date(it.mtime).toLocaleDateString('sk-SK') + (it.folder ? ' · ' + it.folder : '')))),
+      h('div', { class: 'arc-m' }, `${it.days.length} dní · ${scenes} scén`, it.cur ? h('span', { class: 'arc-log', style: 'background:var(--acc)' }, 'otvorený') : null, it.logs ? h('span', { class: 'arc-log' }, 'logy z výroby') : null, h('small', {}, editAt(it.mtime) + (it.folder ? ' · ' + it.folder : '')))),
       m && m.why ? h('div', { class: 'arc-why' }, m.why) : '',
       m && m.hits && m.hits.length ? h('div', { class: 'arc-hits' }, m.hits.map((x) => h('div', {}, h('b', {}, x.where), x.snip ? ' – ' + x.snip : ''))) : '',
       a && (a.problem || a.solution) ? h('details', { class: 'arc-ann' }, h('summary', {}, 'Problém a riešenie (AI)'),

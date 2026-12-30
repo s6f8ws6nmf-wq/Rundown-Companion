@@ -1,15 +1,32 @@
 import SwiftUI
 
+/// Čas slovom: dnes 20:41, včera 8:05, 24. 12. 2026 19:30
+enum TVWhen {
+    private static let time: DateFormatter = { let f = DateFormatter(); f.locale = Locale(identifier: "sk_SK"); f.dateFormat = "H:mm"; return f }()
+    private static let full: DateFormatter = { let f = DateFormatter(); f.locale = Locale(identifier: "sk_SK"); f.dateFormat = "d. M. yyyy H:mm"; return f }()
+    static func text(_ d: Date) -> String {
+        let c = Calendar.current
+        return c.isDateInToday(d) ? "dnes " + time.string(from: d) : c.isDateInYesterday(d) ? "včera " + time.string(from: d) : full.string(from: d)
+    }
+}
+
 /// Domov: výber knižnice. Po výbere sa otvorí záložka Knižnica.
 struct TVHome: View {
     @EnvironmentObject var lib: LibStore
     var opened: () -> Void
+    @AppStorage("tvLogoStamp") private var logoStamp = 0          // „Aktualizovať knižnice“ načíta znova aj obrázky
 
     var body: some View {
         ScrollView {
             VStack(spacing: 30) {
-                Text("Knižnice").font(.title.bold())
-                if lib.offline { Text("Bez spojenia, uložený stav").font(.caption).foregroundStyle(.secondary) }
+                Text("Knižnice").font(.title.bold()).frame(maxWidth: .infinity)
+                    .overlay(alignment: .trailing) {          // v rohu: kedy sa naposledy načítalo z cloudu
+                        VStack(alignment: .trailing, spacing: 4) {
+                            Text(lib.loading ? "Aktualizujem…" : lib.offline ? "Bez spojenia" : "Posledná aktualizácia")
+                            if let u = lib.updated { Text(TVWhen.text(u)).fontWeight(.bold) }
+                        }
+                        .font(.caption2).foregroundStyle(.white.opacity(0.75))
+                    }
                 if !lib.err.isEmpty { Text(lib.err).foregroundStyle(.red) }
                 if lib.libs.isEmpty { Text(lib.loading ? "Načítavam…" : "V cloude nie je žiadna knižnica.").foregroundStyle(.secondary) }
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 40), count: 4), spacing: 40) {
@@ -17,7 +34,7 @@ struct TVHome: View {
                         Button {
                             if lib.lib?.path != l.path { Task { await lib.select(l) } }
                             opened()
-                        } label: { TVLibCard(dav: lib.dav, l: l) }
+                        } label: { TVLibCard(dav: lib.dav, l: l, stamp: logoStamp) }
                         .buttonStyle(TVGlassCard(radius: 38))
                     }
                 }
@@ -115,7 +132,7 @@ struct TVDocCard: View {
     let shape: PuzzleShape
     @Environment(\.isFocused) private var focused
 
-    private static let day: DateFormatter = { let f = DateFormatter(); f.locale = Locale(identifier: "sk_SK"); f.dateFormat = "d. M. yyyy"; return f }()
+    private static let day: DateFormatter = { let f = DateFormatter(); f.locale = Locale(identifier: "sk_SK"); f.dateFormat = "d. M. yyyy H:mm"; return f }()
     private var meta: String {
         var a = ["\(doc.days) dní", "\(doc.scenes) scén"]
         if let m = doc.modified { a.append(TVDocCard.day.string(from: m)) }
@@ -134,7 +151,7 @@ struct TVDocCard: View {
                 if doc.work { Image(systemName: "pin.fill").font(.system(size: 22)).foregroundStyle(tint) }
             }
             HStack(spacing: 12) {
-                Text(meta).font(.system(size: 22)).opacity(0.8).lineLimit(1)
+                Text(meta).font(.system(size: 22)).opacity(0.8).lineLimit(1).minimumScaleFactor(0.7)
                 Spacer(minLength: 0)
                 if doc.state == "FINAL" { chip("FINAL", Color(red: 0.12, green: 0.54, blue: 0.30)) }
                 if doc.state == "WORK" { chip("WORK", Color(red: 0.23, green: 0.42, blue: 0.84)) }
@@ -197,6 +214,7 @@ enum TVLogos {
 struct TVLibCard: View {
     let dav: Dav
     let l: DavItem
+    var stamp = 0
     @State private var logo: UIImage?
 
     var body: some View {
@@ -220,6 +238,6 @@ struct TVLibCard: View {
         }
         .padding(20)
         .frame(maxWidth: .infinity)
-        .task { if logo == nil { logo = await TVLogos.load(dav, l) } }
+        .task(id: l.etag + "\(stamp)") { if let i = await TVLogos.load(dav, l) { logo = i } }
     }
 }
