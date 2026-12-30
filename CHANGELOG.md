@@ -1,5 +1,11 @@
 # Zmeny (Mac a Windows)
 
+## 1.7.36
+- Oprava PDF: niektoré riadky s textom sa odrezali, lebo ich PDF považovalo za prázdne. PDF vytvorené od 22. 12. 2026 radšej vyexportujte znova.
+- PDF a Word: scéna sa nedelí medzi strany, presunie sa celá na ďalšiu.
+- PDF: scéna dlhšia ako celá strana má dole „pokračuje na ďalšej strane“ a hore „pokračovanie“, so šípkami a názvom scény.
+- Technika: počet kamier („3× CAM“) sa nevypisuje, keď sú kamery vymenované.
+
 ## 1.7.35
 - PDF: postava (meno, video, popis, „Potrebujeme počuť“) ostáva pokope, nerozdelí sa medzi stĺpce ani strany. Rovnako vedľajšie postavy a synchróny.
 - Okno Export: keď je predvolený jeden formát, je tam už len jedno zvýraznené tlačidlo. Veľké „Exportovať“ sa ukáže iba pri viacerých formátoch naraz.

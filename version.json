@@ -1,6 +1,6 @@
 {
-  "version": "1.7.35",
-  "notes": "• PDF: postava sa nerozdelí medzi stĺpce ani strany\n• Okno Export: už iba jedno tlačidlo PDF",
+  "version": "1.7.36",
+  "notes": "• PDF: oprava – riadok s textom sa už neodreže\n• PDF: scéna ostáva celá na jednej strane, dlhšia má šípky „pokračuje na ďalšej strane“\n• Počet kamier sa nevypisuje, keď sú kamery vymenované",
   "ios": {
     "version": "1.8.22",
     "build": 277,
