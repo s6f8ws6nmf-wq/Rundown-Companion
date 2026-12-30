@@ -1,5 +1,10 @@
 # Zmeny (Mac a Windows)
 
+## 1.7.30
+- Tímy pri scéne a pri delení štábu sú aj v PDF a Worde: rámček vo farbe tímu s názvom.
+- Kredit Claude odpočítava aj skoršiu a drobnú spotrebu; zostatok sa dá prepísať podľa stránky Claude.
+- Už vyplnené dátumy dní sa samy prepoja s kalendárom výrob, aj v zatvorených dokumentoch.
+
 ## 1.7.29
 - Počasie až 33 dní dopredu: do 15 dní presná predpoveď, ďalej dlhodobá (NOAA GEFS cez Open-Meteo), označená ako orientačná.
 - Presúvanie blokov PRESTRIH, GFX a CLIFFHANGER je plynulé aj vo veľkom scenári.

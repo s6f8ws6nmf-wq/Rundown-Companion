@@ -1,6 +1,6 @@
 {
-  "version": "1.7.29",
-  "notes": "• Počasie až 33 dní dopredu – nad 16 dní dlhodobá, orientačná predpoveď\n• Plynulé presúvanie blokov PRESTRIH, GFX a CLIFFHANGER",
+  "version": "1.7.30",
+  "notes": "• Tímy pri scéne aj v PDF a Worde\n• Kredit Claude odpočítava správne, zostatok sa dá opraviť\n• Už vyplnené dátumy sa samy prepoja s kalendárom výrob",
   "ios": {
     "version": "1.8.21",
     "build": 276,
