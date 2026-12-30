@@ -102,6 +102,7 @@
         const ins = tag === 'div' && INS_CLS.find((c) => n.classList.contains(c));
         if (ins) { out += `<div class="${ins}">${inner.replace(/<div( class="(gfx|prestrih|clif)")?>/g, '<br>').replace(/<\/div>/g, '').replace(/^<br>/, '').replace(/(<br>)+$/, '') || '<br>'}</div>`; continue; }
         if (tag === 'a') { const h = n.getAttribute('href') || ''; out += /^(https?:|mailto:)/i.test(h) ? `<a href="${esc(h)}">${inner}</a>` : inner; continue; }
+        if (tag === 'span' && n.classList.contains('who') && n.dataset.p && inner) { out += `<span class="who" data-p="${esc(n.dataset.p)}">${inner}</span>`; continue; }      // meno postavy v texte (names.js)
         if (tag === 'span') { const red = isRed(n) ? `<span class="r">${inner}</span>` : inner; out += isHl(n) && inner ? `<span class="hl">${red}</span>` : red; continue; }
         let wrapped = `<${tag}>${inner}</${tag}>`;
         if (n.style && /bold|[6-9]00/.test(n.style.fontWeight || '') && tag !== 'b') wrapped = `<b>${wrapped}</b>`;
@@ -312,6 +313,7 @@
     if (x.nextcloud) p.nextcloud = { url: S(x.nextcloud.url, 500), password: S(x.nextcloud.password, 200), dir: S(x.nextcloud.dir, 500) };
     if (x.lnotes && typeof x.lnotes === 'object') { const o = {}; for (const [k, v] of Object.entries(x.lnotes).slice(0, 5000)) if (v && typeof v === 'object') o[S(k, 300)] = { t: S(v.t, 4000), m: Number(v.m) || 0 }; if (Object.keys(o).length) p.lnotes = o; }
     if (x.teams && typeof x.teams === 'object') p.teams = { on: !!x.teams.on, m: Number(x.teams.m) || 0, list: arr(x.teams.list).filter((t) => t && typeof t === 'object').slice(0, 40).map((t) => ({ id: S(t.id, 64) || rid('t'), name: S(t.name, 60), color: /^#[0-9a-f]{6}$/i.test(t.color) ? t.color : '#1E88E5' })) };      // tímy postáv (q.team)
+    if (Array.isArray(x.brands)) { const L = x.brands.filter((v) => v && S(v.name)).slice(0, 200).map((v) => ({ name: S(v.name, 60), logo: /^data:image\//.test(v.logo || '') && v.logo.length < 200000 ? v.logo : '' })); if (L.length) p.brands = L; }      // logá PP v texte
     // ďalšie zloženia tímov: teams.sets [{id, days [id dňa], map {id postavy: id tímu | ''}}]; dni mimo nich majú základné zloženie (q.team)
     if (p.teams && Array.isArray(x.teams.sets)) { const used = new Set(), L = x.teams.sets.filter((v) => v && typeof v === 'object').slice(0, 100).map((v) => ({ id: S(v.id, 64) || rid('z'), days: strs(v.days).filter((k) => !used.has(k) && used.add(k)), map: Object.fromEntries(Object.entries(v.map && typeof v.map === 'object' ? v.map : {}).slice(0, 500).filter(([q]) => q !== '__proto__').map(([q, t]) => [S(q, 64), S(t, 64)])) })); if (L.length) p.teams.sets = L; }
     p.ignored = arr(x.ignored).filter((i) => i && typeof i === 'object' && typeof i.t === 'string' && i.t.trim()).slice(0, 300).map((i) => ({ t: S(i.t, 400), b: S(i.b, 64), m: Number(i.m) || 0 }));      // nálezy kontroly, ktoré používateľ nechce vidieť
