@@ -2,6 +2,7 @@
 (function (root) {
   'use strict';
   const DICT = {
+    "Blok GFX je zmazaný.": "Blok GFX usunięty.",
     "Pridať do tímu:": "Dodaj do drużyny:",
     "Vybrať z tímu": "Usuń z drużyny",
     "Pridať do tímu": "Dodaj do drużyny",

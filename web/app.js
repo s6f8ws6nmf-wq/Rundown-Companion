@@ -453,12 +453,23 @@
       caretTo(prev, true); done();
     }
   }
+  // ✕ v rohu bloku GFX je iba nakreslené štýlom (do textu scény sa neukladá) – klik naň blok zmaže
+  function gfxClose(el, e) {
+    const g = e.target.closest && e.target.closest('.gfx'); if (!g || e.target !== g || !el.contains(g)) return;
+    const r = g.getBoundingClientRect(); if (e.clientX < r.right - 32 || e.clientY > r.top + 26) return;
+    e.preventDefault();
+    const par = g.parentNode, next = g.nextSibling;
+    g.remove(); if (!el.childNodes.length) el.append(emptyLine());
+    el.dispatchEvent(new Event('input'));
+    toast('Blok GFX je zmazaný.', { label: 'Vrátiť', fn: () => { if (!el.isConnected) return undo(); par.insertBefore(g, next && next.parentNode === par ? next : null); el.dispatchEvent(new Event('input')); } });
+  }
   function rt(html, onChange, ph, cls) {
     const el = h('div', { class: 'rt ' + (cls || ''), contenteditable: 'true', 'data-ph': ph || '' });
     el.innerHTML = html || '';
     for (const s of el.querySelectorAll('span.hl')) { s.classList.remove('hl'); if (!s.className) s.removeAttribute('class'); s.style.backgroundColor = HL; }
     gfxTail(el);
     el.addEventListener('keydown', (e) => gfxKeys(el, e));
+    el.addEventListener('mousedown', (e) => gfxClose(el, e));
     let from = null;      // kde sa začalo písať (vypnuté komentáre: nový text nesmie prevziať oranžovú)
     const mark = () => { const s = window.getSelection(); from = s.rangeCount ? [s.getRangeAt(0).startContainer, s.getRangeAt(0).startOffset] : null; };
     el.addEventListener('beforeinput', (e) => { if (!e.isComposing) mark(); });
@@ -485,7 +496,7 @@
     const el = e.target.closest && e.target.closest('.rt');
     fmtEl = el || null;
     { const b = $('fmt').querySelector('[data-c="hl"]'); if (b) b.hidden = !(cmOn && el); }      // zvýrazňovačka: v ľubovoľnom texte
-    { const b = $('fmt').querySelector('[data-c="gfx"]'); if (b) b.hidden = !(el && el.closest('.blk .L')); }      // GFX iba v texte scény
+    $('fmtGfx').hidden = !(el && el.closest('.blk .L'));      // GFX má vlastnú lištu vedľa formátovania a je iba v texte scény
     $('fmt').hidden = !el; document.body.classList.toggle('fmt-on', !!el);
     placeFmt();
     const blk = e.target.closest && e.target.closest('.blk');
@@ -493,8 +504,14 @@
   });
   document.addEventListener('focusout', () => setTimeout(() => {
     const a = document.activeElement;
-    if (!(a && a.closest && a.closest('.rt'))) { $('fmt').hidden = true; document.body.classList.remove('fmt-on'); }
+    if (!(a && a.closest && a.closest('.rt'))) { $('fmt').hidden = true; $('fmtGfx').hidden = true; document.body.classList.remove('fmt-on'); }
   }, 150));
+  // lišta GFX stojí vľavo od formátovacej (keď tam niet miesta, vpravo od nej)
+  function placeGfx() {
+    const g = $('fmtGfx'), f = $('fmt'); if (g.hidden || f.hidden) return;
+    const r = f.getBoundingClientRect(), left = r.left - g.offsetWidth - 10;
+    g.style.top = r.top + 'px'; g.style.left = (left >= 6 ? left : Math.min(innerWidth - g.offsetWidth - 6, r.right + 10)) + 'px';
+  }
   // the B I U S bar sits on the bottom edge of the text you write in (right); long text → bottom of the window
   function placeFmt() {
     const f = $('fmt'); if (!fmtEl || f.hidden) return;
@@ -505,11 +522,12 @@
       const right = (tr ? tr.left : br.right - 10) - 8;
       f.style.top = Math.max(top0, Math.min(br.top - 15, br.bottom - f.offsetHeight - 6)) + 'px';
       f.style.left = Math.max(6, right - f.offsetWidth) + 'px';
-      return;
+      placeGfx(); return;
     }
     const y = Math.min(r.bottom - f.offsetHeight / 2, innerHeight - f.offsetHeight - 8);
     f.style.top = Math.max(top0, y) + 'px';
     f.style.left = Math.max(6, Math.min(r.right - f.offsetWidth - 10, innerWidth - f.offsetWidth - 6)) + 'px';
+    placeGfx();
   }
   $('main').addEventListener('scroll', placeFmt, { passive: true });
   document.addEventListener('input', (e) => { if (fmtEl && e.target.closest && e.target.closest('.rt') === fmtEl) placeFmt(); });
@@ -544,7 +562,6 @@
     const sel = window.getSelection(), inEd = !!(fmtEl && sel.rangeCount && fmtEl.contains(sel.anchorNode));
     for (const x of document.querySelectorAll('#fmt button[data-c]')) {
       const c = x.dataset.c; if (c === 'red' || c === 'removeFormat') continue;
-      if (c === 'gfx') { x.classList.toggle('on', inEd && !!gfxAt(fmtEl)); continue; }
       if (c === 'hl') { x.classList.toggle('on', inEd && !!hlOf(sel.anchorNode, fmtEl)); continue; }
       let on = false;
       if (inEd) {
@@ -553,6 +570,7 @@
       }
       x.classList.toggle('on', on);
     }
+    $('fmtGfx').firstElementChild.classList.toggle('on', inEd && !!gfxAt(fmtEl));
   };
   document.addEventListener('selectionchange', () => { if (fmtEl && !$('fmt').hidden) redBtnDraw(); });
   $('fmt').addEventListener('click', async (e) => {
@@ -560,8 +578,7 @@
     const c = b.dataset.c;
     fmtEl.focus();
     document.execCommand('styleWithCSS', false, false);
-    if (c === 'gfx') gfxToggle(fmtEl);
-    else if (c === 'hl') {      // vyznačenie zapne na označenom texte; na už vyznačenom ho zruší
+    if (c === 'hl') {      // vyznačenie zapne na označenom texte; na už vyznačenom ho zruší
       const sel = window.getSelection(), r = sel.rangeCount ? sel.getRangeAt(0) : null; if (!r) return;
       const marked = [...fmtEl.querySelectorAll('span')].filter((s) => (s.style.backgroundColor === HL || s.classList.contains('hl')) && r.intersectsNode(s));
       if (marked.length) for (const s of marked) { s.style.backgroundColor = ''; s.classList.remove('hl'); if (!s.getAttribute('style')) s.replaceWith(...s.childNodes); }
@@ -594,6 +611,12 @@
     } else document.execCommand(c, false, null);
     fmtEl.dispatchEvent(new Event('input'));
     setTimeout(redBtnDraw, 0);
+  });
+
+  $('fmtGfx').addEventListener('mousedown', (e) => e.preventDefault());
+  $('fmtGfx').addEventListener('click', () => {
+    if (!fmtEl) return;
+    fmtEl.focus(); gfxToggle(fmtEl); fmtEl.dispatchEvent(new Event('input')); setTimeout(redBtnDraw, 0);
   });
 
   // ---------- sidebar ----------

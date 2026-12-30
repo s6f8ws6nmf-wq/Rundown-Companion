@@ -1701,7 +1701,14 @@ body:not(.cm-on) .rt .hl,body:not(.cm-on) .rt span[style*="background-color"]{ba
 /* GFX – vložený blok v texte scény */
 .gfx{border:1px solid rgba(14,138,138,.3);border-left:4px solid #0E8A8A;background:rgba(14,138,138,.08);border-radius:8px;padding:4px 10px 6px;margin:6px 0}
 .gfx:before{content:"GFX";display:block;font-size:10.5px;font-weight:700;letter-spacing:.08em;color:#0E8A8A;user-select:none}
-#fmt .gfxB{font-size:11px;letter-spacing:.04em}
+#fmtGfx{position:fixed;z-index:19;display:flex;padding:2px;background:#0E8A8A;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+#fmtGfx[hidden]{display:none}
+#fmtGfx button{min-width:28px;justify-content:center;padding:3px 9px;background:transparent;border:0;color:#fff;border-radius:8px}
+#fmtGfx button:hover{background:rgba(255,255,255,.18)}
+#fmtGfx button.on{background:rgba(255,255,255,.3);box-shadow:inset 0 -2px 0 #fff}
+#fmtGfx .gfxB{font-size:11px;letter-spacing:.04em}
+.rt[contenteditable=true] .gfx{position:relative}
+.rt[contenteditable=true] .gfx:after{content:"✕";position:absolute;top:2px;right:4px;width:22px;height:20px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:#0E8A8A;border-radius:6px;cursor:pointer;user-select:none}
 
 /* komentáre + Aktualizovať cez AI v hlavičke dňa */
 .cm-tl{display:flex;align-items:center;gap:14px}
