@@ -1,5 +1,11 @@
 # Zmeny (Mac a Windows)
 
+## 1.7.23
+- Oprava pádu (biele okno) pri dlhom písaní v scenári s fotkami; ak okno predsa spadne, načíta sa znova.
+- Dni a scény sa dajú skryť (v scenári ostávajú); pri exporte scenára si vyberiete „aj skryté“ alebo „bez skrytých“.
+- Po prepnutí na Scenár sa ukáže scéna označená v ľavom paneli.
+- Oprava: prvé ⌘Z po uložení nevrátilo nič.
+
 ## 1.7.22
 - Oprava: AI (Claude) hlásila „temperature is deprecated“.
 - Koncept: „Aktualizovať scenár podľa konceptu“ – AI navrhne zmeny po scénach, prepíšu sa iba potvrdené.

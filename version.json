@@ -1,6 +1,6 @@
 {
-  "version": "1.7.22",
-  "notes": "• Oprava chyby „temperature is deprecated“ pri AI (Claude)\n• Koncept: tlačidlo „Aktualizovať scenár podľa konceptu“\n• Dátum dňa: jedna ikona namiesto dvoch\n• WhatsApp: rýchlejšie čítanie a oprava zoznamu konverzácií",
+  "version": "1.7.23",
+  "notes": "• Oprava pádu (biele okno) pri dlhom písaní\n• Dni a scény sa dajú skryť; pri exporte si vyberiete, či s nimi alebo bez nich\n• Po prepnutí na Scenár sa ukáže scéna označená v ľavom paneli\n• ⌘Z po uložení už vráti zmenu hneď",
   "ios": {
     "version": "1.8.21",
     "build": 276,
