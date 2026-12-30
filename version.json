@@ -1,6 +1,6 @@
 {
-  "version": "1.7.21",
-  "notes": "• Pripomienky a ponuka dátumov sú okienka v rohu, dajú sa zbaliť a zavrieť\n• Intel Mac: plynulejšie scrollovanie pri predtočených a dotáčaných scénach",
+  "version": "1.7.22",
+  "notes": "• Oprava chyby „temperature is deprecated“ pri AI (Claude)\n• Koncept: tlačidlo „Aktualizovať scenár podľa konceptu“\n• Dátum dňa: jedna ikona namiesto dvoch\n• WhatsApp: rýchlejšie čítanie a oprava zoznamu konverzácií",
   "ios": {
     "version": "1.8.21",
     "build": 276,

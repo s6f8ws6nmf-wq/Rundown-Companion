@@ -1,5 +1,11 @@
 # Zmeny (Mac a Windows)
 
+## 1.7.22
+- Oprava: AI (Claude) hlásila „temperature is deprecated“.
+- Koncept: „Aktualizovať scenár podľa konceptu“ – AI navrhne zmeny po scénach, prepíšu sa iba potvrdené.
+- Dátum dňa: jedno tlačidlo s kalendárom, v ňom aj „Z kalendára výrob…“.
+- WhatsApp: rýchlejšie čítanie, oprava zoznamu konverzácií, podrobnejšia diagnostika.
+
 ## 1.7.12
 - Knižnica má skratky: ⌘ / Ctrl + C kopíruje vybrané (alebo kartu pod myšou), V ich vloží do zobrazenej knižnice, D ich duplikuje, A vyberie všetko a ⇧A výber zruší.
 - Knižnica ďalej: šípky (aj so Shift), Enter otvorí, Delete vymaže po potvrdení, ⌘X + ⌘V presunie, ⌘F hľadá, F5 obnoví.
