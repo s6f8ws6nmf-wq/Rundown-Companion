@@ -174,6 +174,11 @@
     return plan(p).filter((d) => d.date).map((d) => `${fd(d.date)} – ${d.label}${d.title ? ' (' + d.title.replace(/^[„"]|[“"]$/g, '') + ')' : ''}`).join('\n');
   }
   // výpisy at the end, po dňoch (RD.dayLists): technika, postavy, PP, rekvizity; which ones = zaškrtnuté v D.lists
+  // výber v exporte: „S výpismi“ = zaškrtnuté výpisy (keď nie je zaškrtnutý žiadny, všetky), „Bez výpisov“ = žiadny, „Iba výpisy“ = všetky; bez voľby (PDF pri scenári, online) = zaškrtnuté
+  function listsFor(p, o) {
+    const m = (o && o.lists) || ''; if (m === 'without') return { people: false, tech: false, pp: false, props: false };
+    const on = listsOf(p, m === 'only'); return m === 'with' && !Object.values(on).some(Boolean) ? listsOf(p, true) : on;
+  }
   function listsOf(p, all) {
     const l = all ? {} : p.dispo.lists || {}, only = {};
     for (const k of ['people', 'tech', 'pp', 'props']) only[k] = l[k] !== false;
@@ -396,8 +401,8 @@
   .cs .c{text-align:center;white-space:nowrap}.cs .tm{font-weight:bold;white-space:nowrap;text-align:center;width:44px}
   .cs tr.gr td{background:#EFEFEF;font-style:italic}.cs .sub{color:#444;font-size:6.9pt}
   .cs .two{display:grid;grid-template-columns:1fr 1fr;gap:0 6px;align-items:start}.cs .cl{overflow-wrap:anywhere}`;
-  function sheetHtml(p, mode) {
-    const D = p.dispo, T = title(p), days = plan(p), on = mode === 'without' ? {} : listsOf(p), DL = RD.dayLists(p);
+  function sheetHtml(p, o) {
+    const D = p.dispo, T = title(p), days = plan(p), on = listsFor(p, o), DL = RD.dayLists(p);
     const cast = p.people.filter((q) => q.name && !q.absent), num = new Map(cast.map((q, i) => [q.id, i + 1]));
     const no = new Map(); for (const sd of p.days) for (const b of sd.blocks) if (b.type === 'scene') no.set(b.id, no.size + 1);
     const contacts = D.contacts.filter((c) => c.name || c.phone);
@@ -458,7 +463,7 @@
   const Es = (path, html) => (edit && path ? `<span data-e="${path}">${html}</span>` : html);
   function html0(p, o) {
     edit = !!(o && o.edit);
-    if (((o && o.design) || design) === 'standard' && (!o || o.lists !== 'only') && p.dispo.days.length) return sheetHtml(p, (o && o.lists) || 'with');
+    if (((o && o.design) || design) === 'standard' && (!o || o.lists !== 'only') && p.dispo.days.length) return sheetHtml(p, o);
     const D = p.dispo, T = title(p), days = plan(p), mode = (o && o.lists) || 'with';
     let h = `<!DOCTYPE html><html lang="sk"><head><meta charset="utf-8"><style>${CSS}${noteCss()}</style></head><body>`;
     h += `<table class="hdr"><tr>${p.logo ? `<td class="logo"><img src="${esc(p.logo)}"></td>` : ''}<td class="ttl"><div class="show">${esc(mode === 'only' ? T.a.replace(/^[^„]*(?=„)/, TL('VÝPISY') + ' ') : T.a)}</div><div class="name">${esc(T.b)}</div></td></tr></table>`;
@@ -501,7 +506,7 @@
       h += `</tbody></table></div>`;
     }
     }
-    if (mode !== 'without') { const L = root.RDPrint.listsPart(p, listsOf(p, mode === 'only')); if (L) h += `<div class="day"><table class="dh"><tr><td class="l">${esc(TL('VÝPISY PO DŇOCH'))}</td></tr></table><style>${root.RDPrint.LCSS}</style><div class="lists" style="margin-top:4px">${L}</div></div>`; }
+    if (mode !== 'without') { const L = root.RDPrint.listsPart(p, listsFor(p, o)); if (L) h += `<div class="day"><table class="dh"><tr><td class="l">${esc(TL('VÝPISY PO DŇOCH'))}</td></tr></table><style>${root.RDPrint.LCSS}</style><div class="lists" style="margin-top:4px">${L}</div></div>`; }
     return themed(p, h + '</body></html>');
   }
 
@@ -544,7 +549,7 @@
       wxItems(d).forEach((w, i) => put(() => cell('A', '', 8) + cell('B', i ? '' : TL('Počasie'), 7) + cell('C', w.place + '\n' + root.RDWeather.text(w, TL), 8) + cell('D', '', 8), 45));
     }
     if (mode !== 'without') {
-      const on = listsOf(p, mode === 'only'), two = (a, c, sa) => { put(() => cell('A', a, sa || 9) + cell('B', '', 8) + cell('C', c, 8) + cell('D', '', 8), 15 * Math.max(1, lines(c)) + 3); merges.push(`A${r}:B${r}`, `C${r}:D${r}`); };
+      const on = listsFor(p, o), two = (a, c, sa) => { put(() => cell('A', a, sa || 9) + cell('B', '', 8) + cell('C', c, 8) + cell('D', '', 8), 15 * Math.max(1, lines(c)) + 3); merges.push(`A${r}:B${r}`, `C${r}:D${r}`); };
       const uses = (it) => it.uses.map((u) => (u.time ? u.time + ' ' : '') + u.title).concat(it.note ? [TL('Poznámka') + ': ' + it.note] : []).join('\n');
       for (const x of RD.dayLists(p)) {
         put(() => ''); full(TL('VÝPISY') + ' – ' + x.label + (x.title ? ' – ' + x.title : '') + (x.date ? ' · ' + fd(x.date) : ''), 11, 18);
