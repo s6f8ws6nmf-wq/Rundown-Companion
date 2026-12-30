@@ -1843,3 +1843,7 @@ textarea.cbox{display:block;width:100%;min-height:130px;resize:none;overflow:hid
 #fmtGfx button{height:100%;min-width:44px;padding:0 10px;color:#0E8A8A;font-weight:800}
 #fmtGfx button:hover{background:rgba(14,138,138,.14)}
 #fmtGfx button.on{background:rgba(14,138,138,.22);box-shadow:inset 0 -2px 0 #0E8A8A}
+
+/* skryť celý blok/deň priamo z bočného panela */
+.sdayh .sday-hid{flex:none;width:28px;height:28px;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;color:var(--mut);opacity:.45}
+.sdayh .sday-hid svg{width:16px;height:16px}.sdayh:hover .sday-hid,.sdayh .sday-hid:focus-visible{opacity:1}
