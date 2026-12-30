@@ -280,8 +280,25 @@
     setTitle();
   }
   const fut = [];      // zásobník pre Znova (⇧⌘Z / Ctrl+Y)
-  function snapshot() { const s = JSON.stringify(doc); if (s !== lastSnap) { if (lastSnap) { hist.push(lastSnap); fut.length = 0; } if (hist.length > 80) hist.shift(); lastSnap = s; } }
-  function restoreSnap(json, msg) { doc = JSON.parse(json); render(); commitSave(); lastSnap = JSON.stringify(doc); toast(msg); }
+  // História nesmie kopírovať fotky: data: reťazce sú v zásobníku iba raz a v snímke je len odkaz (inak 80 kópií scenára s fotkami
+  // zaplní pamäť a okno pri písaní spadne do bielej). Celková veľkosť histórie je navyše obmedzená.
+  const BIG = new Map(), bigList = [], HIST_CHARS = 30e6;
+  // `by` (autor a čas uloženia) do histórie nepatrí – inak prvé ⌘Z po uložení nevrátilo nič
+  const pack = () => JSON.stringify(doc, function (k, v) {
+    if (k === 'by' && this === doc) return undefined;
+    if (typeof v !== 'string' || v.length < 2000 || !v.startsWith('data:')) return v;
+    let i = BIG.get(v); if (i === undefined) { i = bigList.push(v) - 1; BIG.set(v, i); }
+    return '\u0001B' + i;
+  });
+  const unpack = (s) => JSON.parse(s, (k, v) => (typeof v === 'string' && v.charCodeAt(0) === 1 && v[1] === 'B' ? bigList[Number(v.slice(2))] : v));
+  function snapshot() {
+    const s = pack(); if (s === lastSnap) return;
+    if (lastSnap) { hist.push(lastSnap); fut.length = 0; }
+    let size = hist.reduce((n, x) => n + x.length, 0);
+    while (hist.length > 80 || (hist.length > 5 && size > HIST_CHARS)) size -= hist.shift().length;
+    lastSnap = s;
+  }
+  function restoreSnap(json, msg) { const by = doc.by; doc = unpack(json); if (by) doc.by = by; render(); commitSave(); lastSnap = pack(); toast(msg); }
   function undo() {
     snapshot();
     if (!hist.length) { toast('Nie je čo vrátiť.'); return; }
@@ -10864,7 +10881,7 @@ Vráť CELÝ návrh znova v rovnakom formáte – aj scény z predošlého návr
   Host.on('setEp', (r) => { if (!r) return; doc.season = r.season || ''; doc.episode = r.episode || ''; commit(doc); render(); });
   Host.on('setShow', (show) => { if (!show) return; doc.show = show; commit(doc); rememberShow && rememberShow(show); render(); });
   Host.on('external', (text) => {
-    try { const other = RD.normalize(text); if (other.id !== doc.id) return; doc = RD.merge(doc, other); lastSnap = JSON.stringify(doc); render(); toast('Načítané zmeny z iného zariadenia.'); }
+    try { const other = RD.normalize(text); if (other.id !== doc.id) return; doc = RD.merge(doc, other); lastSnap = pack(); render(); toast('Načítané zmeny z iného zariadenia.'); }
     catch (_) {}
   });
   Host.on('open', (data) => start(data));
@@ -10896,7 +10913,7 @@ Vráť CELÝ návrh znova v rovnakom formáte – aj scény z predošlého návr
     pristine = data && data.text ? '' : docSig(doc, false);
     // old scenarios remember /Rundown Companion/… as the folder of their files – uploads would create that folder again → move it into RUNDOWN APPS
     if (doc.nextcloud && /^\/?_?Rundown Companion(\/|$)/i.test(String(doc.nextcloud.dir || ''))) { try { doc.nextcloud.dir = ncDefDir(); } catch (_) { doc.nextcloud.dir = ''; } }
-    hist.length = 0; fut.length = 0; lastSnap = JSON.stringify(doc);
+    hist.length = 0; fut.length = 0; BIG.clear(); bigList.length = 0; lastSnap = pack();
     view = doc.days.some((d) => d.blocks.length) ? 'all' : 'head';      // an opened scenario starts in Scenár (all days in one scroll)
     // a shared link that may edit only one day / scene / the dispozície: open right there, without the rest of the scenario
     const sc = data && data.scope && data.scope !== 'all' ? data.scope : '';

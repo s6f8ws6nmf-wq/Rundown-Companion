@@ -175,6 +175,14 @@ function createWindow(file, opts) {
     Menu.buildFromTemplate(items).popup();
   });
   const wcId = win.webContents.id;
+  // okno spadlo (napr. nedostatok pamäte): zapísať dôvod do denníka a načítať ho znova – dokument je uložený priebežne
+  let crashes = 0;
+  win.webContents.on('render-process-gone', (e, d) => {
+    if (d.reason === 'clean-exit') return;
+    log.error('okno', `pád okna: ${d.reason} (kód ${d.exitCode})`);
+    if (crashes++ < 3 && !win.isDestroyed()) setTimeout(() => { if (!win.isDestroyed()) win.webContents.reload(); }, 500);
+  });
+  win.on('unresponsive', () => log.warn('okno', 'okno neodpovedá'));
   win.on('closed', () => { unwatch(st); wins.delete(wcId); });
   if (file) { watch(st); setRep(win, file); }
   return win;
