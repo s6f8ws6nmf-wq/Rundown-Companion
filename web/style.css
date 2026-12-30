@@ -1881,10 +1881,14 @@ textarea.cbox{display:block;width:100%;min-height:130px;resize:none;overflow:hid
 .tdh .tdn{flex:1;min-width:0;background:transparent;border-color:transparent;color:inherit;font-weight:700;font-size:12.5px;padding:2px 4px}.tdh .tdn::placeholder{color:inherit;opacity:.6}.tdh .ib{border-color:transparent;background:transparent;color:inherit;height:26px;min-height:0}
 .tdcol .chip{cursor:grab}.tdcols.pick .tdcol{cursor:pointer}.tdcol.over,.tdcols.pick .tdcol:hover{box-shadow:0 0 0 3px var(--acc-s)}
 /* mená postáv v texte scény (names.js) */
-body:not(.who-off) .rt .who{display:inline;padding:0 .45em 0 1.45em;border-radius:.65em;background:var(--acc-s) .15em 50%/1.1em 1.1em no-repeat;color:var(--ink);font-weight:500;cursor:pointer;white-space:nowrap}
+body:not(.who-off) .rt .who{display:inline;padding:0 .45em 0 1.45em;border-radius:.65em;background:var(--acc-s) .15em 50%/1.1em 1.1em no-repeat;color:inherit;font-weight:500;cursor:pointer;white-space:nowrap}
 body:not(.who-off) .rt .who[data-p^="pp:"]{padding:0 .5em;background-color:var(--hover);font-size:.8em;letter-spacing:.2px;border-radius:.7em}
-body:not(.who-off) .rt .who[data-p^="pp:"] b{font-size:.88em;color:var(--mut)}
+body:not(.who-off) .rt .who[data-p^="pp:"] b{font-size:.88em;color:inherit}
 body:not(.who-off) .rt .who[data-p^="pp:"] b::after{display:inline-block;height:1.15em;vertical-align:-.22em;border-radius:2px;background:#fff center/contain no-repeat;background-origin:content-box;box-sizing:border-box;padding:1px 2px}
+body:not(.who-off) .rt .who[data-p^="tm:"]{padding:0 .5em 0 .4em}
+body:not(.who-off) .rt .who[data-p^="tm:"]::before{content:'';display:inline-block;width:.62em;height:.62em;border-radius:50%;margin-right:.35em;background:var(--tm,var(--mut))}
+.whoteams{display:flex;flex-wrap:wrap;gap:6px;padding:6px}.whopop .whoteams button{display:inline-flex;align-items:center;gap:7px;width:auto;border:1px solid var(--line3);border-radius:999px;padding:4px 12px;font-weight:600}.whodot{width:10px;height:10px;border-radius:50%;flex:none}
+body:not(.who-off) .rt :is(.r,font[color]) .who,body:not(.who-off) .rt .who:has(.r,font[color]){background-color:color-mix(in srgb,var(--red) 13%,transparent);color:var(--red)}
 body:not(.who-off) .rt .who:hover{box-shadow:0 0 0 1.5px var(--acc)}
 body.who-off #fmt [data-c="who"]{display:none}
 .pphead{display:flex;align-items:center;gap:10px;padding:6px 8px}.whopop .pplogo{width:auto;max-width:90px;height:26px;border-radius:4px;background:#fff;padding:2px;object-fit:contain}

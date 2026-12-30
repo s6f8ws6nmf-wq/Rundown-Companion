@@ -568,6 +568,7 @@
   const whoUi = RDNames.ui({ brands: brandNames, logo: (n) => (brandOf(n) || {}).logo || '', logos: brandLogos, setLogo: brandGet,
     findLogo: (n) => brandWaitGet(n),
     ownLogo: (n) => new Promise((ok) => pickPhotos(async (l) => ok(brandSet(n, await logoShrink(l[0].thumb))), 'logo_' + n)),
+    teams: () => (doc && doc.teams && doc.teams.on ? doc.teams.list.filter((t) => t.name) : []),
     sweepAll: (el) => whoSweep(el && el.closest('.blk') ? el.closest('.blk').dataset.id : ''),
     addBrand: (n) => { if (!brandOf(n)) brandSet(n, ''); brandScan(); },
     people: () => (doc && doc.people) || [], photo: (q) => RD.photoOf(q), on: whoOn, scene: (el) => { const k = el.closest('.blk'); if (!k) return []; for (const d of doc.days) for (const b of d.blocks) if (b.id === k.dataset.id) return b.people || []; return []; } });
@@ -592,7 +593,7 @@
     if (!whoOn() || !doc || !doc.id || (doc.kind && doc.kind !== 'scen') || (doc.people || []).length < 2 || view === 'projects') return; const d0 = doc, key = 'rd.whoAsk'; let A = []; try { A = JSON.parse(localStorage.getItem(key) || '[]'); } catch (_) {} if (A.includes(doc.id)) return;
     const n = (await whoFind()).reduce((a, x) => a + x.n, 0); if (doc !== d0 || n < 3) return;
     const seen = () => { try { localStorage.setItem(key, JSON.stringify([...A, d0.id].slice(-300))); } catch (_) {} };
-    const close = notice('who', 'Mená v texte', h('div', { style: 'padding:4px 14px 12px' }, h('p', { style: 'margin:8px 0' }, `Mená, ktoré sa dajú zmeniť na bubliny s fotkou: ${n}.`), h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: () => { seen(); close(); whoSweep(); } }, 'Zmeniť na bubliny'), h('button', { onclick: () => { seen(); close(); } }, 'Nechať tak')), h('p', { class: 'note-s' }, 'Zmena sa dá vrátiť. Neskôr: ikona postavy v lište nad textom.')));
+    const close = notice('who', 'Mená v texte', h('div', { style: 'padding:4px 14px 12px' }, h('p', { style: 'margin:8px 0' }, `Mená, tímy a PP, ktoré sa dajú zmeniť na bubliny: ${n}.`), h('div', { class: 'btns' }, h('button', { class: 'pri', onclick: () => { seen(); close(); whoSweep(); } }, 'Zmeniť na bubliny'), h('button', { onclick: () => { seen(); close(); } }, 'Nechať tak')), h('p', { class: 'note-s' }, 'Zmena sa dá vrátiť. Neskôr: ikona postavy v lište nad textom.')));
   }
   function rt(html, onChange, ph, cls) {
     const el = h('div', { class: 'rt ' + (cls || ''), contenteditable: 'true', 'data-ph': ph || '' });
@@ -699,6 +700,12 @@
     const c = b.dataset.c;
     fmtEl.focus(); if (c === 'who') { whoUi.choose(); return; }
     document.execCommand('styleWithCSS', false, false);
+    // bubliny sú pre prehliadač zamknuté – počas farbenia a formátovania sa odomknú, aby platilo aj na ne; farba patrí okolo bubliny
+    const whos = [...fmtEl.querySelectorAll('.who')]; for (const w of whos) w.removeAttribute('contenteditable');
+    const whoBack = () => { for (const w of whos) { if (!w.isConnected) continue; for (const f of [...w.querySelectorAll('font,i,u,strike,s')]) { if (w.textContent === f.textContent) { const o = f.cloneNode(false); w.before(o); o.append(w); } f.replaceWith(...f.childNodes); } w.contentEditable = 'false'; }
+      // výber nesmie ostať vnútri uzamknutej bubliny – nedalo by sa písať
+      const sl = window.getSelection(); if (!sl.rangeCount) return; const r = sl.getRangeAt(0), wo = (n) => { const e = n.nodeType === 1 ? n : n.parentElement; return e && e.closest('.who'); }, A = wo(r.startContainer), B = wo(r.endContainer);
+      if (A || B) { const q = r.cloneRange(); if (A) q.setStartBefore(A); if (B) q.setEndAfter(B); sl.removeAllRanges(); sl.addRange(q); } };
     if (c === 'hl') {      // vyznačenie zapne na označenom texte; na už vyznačenom ho zruší
       const sel = window.getSelection(), r = sel.rangeCount ? sel.getRangeAt(0) : null; if (!r) return;
       const marked = [...fmtEl.querySelectorAll('span')].filter((s) => (s.style.backgroundColor === HL || s.classList.contains('hl')) && r.intersectsNode(s));
@@ -730,7 +737,7 @@
       if (sel.isCollapsed) document.execCommand('insertHTML', false, `<a href="${RD.esc(url)}">${RD.esc(url)}</a>`);
       else document.execCommand('createLink', false, url);
     } else document.execCommand(c, false, null);
-    fmtEl.dispatchEvent(new Event('input'));
+    whoBack(); fmtEl.dispatchEvent(new Event('input'));
     setTimeout(redBtnDraw, 0);
   });
 
