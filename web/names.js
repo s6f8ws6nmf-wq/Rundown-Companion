@@ -104,34 +104,59 @@
   const sentence = (before) => /(^|[.!?…:;\n„"“(–-])[\s\u00a0]*$/.test(before);
   // TÍMY: názov v ktoromkoľvek páde (Tím A – tímu A, Modrý tím – s modrým tímom, Modrí – s Modrými aj „modrý tím“). V bubline ostane napísaný tvar.
   const TIM = { všetci: 'všetci všetkých všetkým všetkými', tím: 'tím tímu tíme tímom tímy tímov tímoch tímami', team: 'team teamu teame teamom teamy teamov teamoch teamami', skupina: 'skupina skupiny skupine skupinu skupinou', družstvo: 'družstvo družstva družstvu družstve družstvom', partia: 'partia partie partii partiu partiou', štáb: 'štáb štábu štábe štábom' };
-  const adjM = (s) => ['ý', 'ého', 'ému', 'om', 'ým'].map((e) => s + e);
+  const adjM = (s) => ['ý', 'ého', 'ému', 'om', 'ým'].map((e) => s + e), HEAD = /^(tím|team|skupina|družstvo|partia|štáb)$/;
+  const TIRR = { ženy: 'ženy žien ženám ženy ženách ženami', mamy: 'mamy mám mamám mamy mamách mamami', dámy: 'dámy dám dámam dámy dámach dámami', baby: 'baby báb babám baby babách babami', deti: 'deti detí deťom deti deťoch deťmi', ľudia: 'ľudia ľudí ľuďom ľudí ľuďoch ľuďmi', hostia: 'hostia hostí hosťom hostí hosťoch hosťami', dievčatá: 'dievčatá dievčat dievčatám dievčatá dievčatách dievčatami', bratia: 'bratia bratov bratom bratov bratoch bratmi', rodičia: 'rodičia rodičov rodičom rodičov rodičoch rodičmi' };
+  // podstatné meno ako názov tímu: [N, G, D, A, L, I] – Kuchyňa, Rajón (vec, nie osoba), Majitelia, Kuchári, Čašníci, Čašníčky, Áčko, Vedenie
+  function declTeam(w) {
+    const l = low(w), s = l.slice(0, -1), K = (k, i, a) => [l, k + 'ov', k + 'om', a || k + 'ov', k + 'och', k + i]; if (TIRR[l]) return TIRR[l].split(' ');
+    if (/ovia$/.test(l)) return K(l.slice(0, -4), 'ami'); if (/telia$/.test(l)) return K(l.slice(0, -3) + 'ľ', 'mi'); if (/[^aeiouyáéíóúý]ia$/.test(l) && !/(c|n|t|r|p)ia$/.test(l)) return K(l.slice(0, -2), 'mi');
+    if (/ci$/.test(l)) return /[^aeiouyáéíóúý]ci$/.test(l) ? K(s, 'ami') : K(s.slice(0, -1) + 'k', 'mi'); if (/i$/.test(l)) return K(s, 'mi');
+    if (/[^aeiouyáéíóúý]ky$/.test(l)) { const b = l.slice(0, -2), long = /(á|é|í|ó|ú|ý|ŕ|ĺ|ô|ia|ie|iu)[^aeiouyáéíóúý]+$/.test(b); return [l, b + (long ? 'ok' : 'iek'), s + (long ? 'am' : 'ám'), l, s + (long ? 'ach' : 'ách'), s + 'ami']; }
+    if (/ie$/.test(l)) return [l, s + 'a', s + 'u', l, l.slice(0, -2) + 'í', l.slice(0, -2) + 'ím']; if (/[ye]$/.test(l)) return K(s, 'mi', l);
+    if (/o$/.test(l)) return [l, s + 'a', s + 'u', l, s + (/([kgh]|ch)$/.test(s) ? 'u' : 'e'), s + 'om'];
+    if (/osť$/.test(l)) { const t = s + 't'; return [l, t + 'i', t + 'i', l, t + 'i', l + 'ou']; }
+    if (/a$/.test(l)) return decl(l, 'F').map((x) => x[0]); if (/[^bcčdďfghjklľmnňpqrsštťvwxzž]$/.test(l)) return [l, l, l, l, l, l];
+    return [l, l + 'u', l + 'u', l, l + (/([kgh]|ch)$/.test(l) ? 'u' : /([cčšžjďťňľ]|[áe]l)$/.test(l) ? 'i' : 'e'), l + 'om'];
+  }
+  const isPl = (w) => /([^aeiouyáéíóúý]ia|[^aeiouyáéíóúý]i|[^aeiouyáéíóúý]ky)$/.test(low(w)) && !/(c|n|t|r|p)ia$/.test(low(w)) || !!TIRR[low(w)];      // názov = viac ľudí
   function teamForms(w) {      // usporiadané tvary slova; rovnaký druh slova má rovnaké poradie (zmena tímu zachová pád)
     const l = low(w), s = l.slice(0, -1); if (TIM[l]) return TIM[l].split(' '); if (l.length < 2 || /\d/.test(l)) return [l];
-    if (/ý$/.test(l)) return adjM(s); if (/á$/.test(l)) return ['á', 'ej', 'ú', 'ou'].map((e) => s + e); if (/í$/.test(l)) return ['í', 'ých', 'ým', 'ými'].map((e) => s + e); if (/é$/.test(l)) return ['é', 'ých', 'ým', 'ými', 'ého', 'ému', 'om'].map((e) => s + e);
-    if (/[iye]$/.test(l)) { const k = /ci$/.test(l) ? s.slice(0, -1) + 'k' : s; return [l, k + 'ov', k + 'om', k + 'och', s + 'mi', k + 'mi', k + 'ami', k + 'ách', k + 'ám']; }
-    return [...new Set(decl(l, /a$/.test(l) ? 'F' : 'M').flat())];
+    if (/ý$/.test(l)) return adjM(s); if (/á$/.test(l) && !TIRR[l]) return ['á', 'ej', 'ú', 'ou'].map((e) => s + e); if (/í$/.test(l)) return ['í', 'ých', 'ým', 'ými'].map((e) => s + e); if (/é$/.test(l)) return ['é', 'ých', 'ým', 'ými', 'ého', 'ému', 'om'].map((e) => s + e);
+    return [...new Set(declTeam(l))];
   }
+  // slová názvu: za „tím, skupina…“ sa už neskloňuje (z Tímu Kuchyňa, z Tímu A)
+  const teamWords = (name) => { let h = false; return String(name || '').split(/[^\p{L}\p{N}]+/u).filter(Boolean).map((w) => { const f = h ? [low(w)] : teamForms(w); if (HEAD.test(low(w))) h = true; return f; }); };
   function buildTeams(list) {
-    const m = new Map(), put = (t, words, sure) => { const e = { t, words, sure }; for (const f of new Set(words[words.length - 1])) { const l = m.get(f) || []; l.push(e); l.sort((x, y) => y.words.length - x.words.length); m.set(f, l); } };
-    for (const t of list) { const W = String(t.name || '').split(/[^\p{L}\p{N}]+/u).filter(Boolean); if (!W.length || (W.length === 1 && W[0].length < 3)) continue; const F = W.map(teamForms); put(t, F, W.length > 1); if (W.length === 1 && /[íý]$/i.test(W[0])) for (const x of ['tím', 'team']) put(t, [adjM(low(W[0]).slice(0, -1)), TIM[x].split(' ')], true); }
-    if (m.has('všetci')) m.set('vsetci', m.get('všetci').filter((e) => e.t.all));      // aj bez mäkčeňa
+    const m = new Map(), put = (t, words, sure, pl) => { const e = { t, words, sure, pl }; for (const f of new Set(words[words.length - 1].flatMap((x) => [x, fold(x)]))) { const l = m.get(f) || []; l.push(e); l.sort((x, y) => y.words.length - x.words.length); m.set(f, l); } };
+    for (const t of list) { const F = teamWords(t.name), w = low(t.name).trim(); if (!F.length || (F.length === 1 && w.length < 3)) continue; put(t, F, F.length > 1, F.length === 1 && isPl(w)); if (F.length === 1 && /[íý]$/.test(w)) for (const x of ['tím', 'team']) put(t, [adjM(w.slice(0, -1)), TIM[x].split(' ')], true); }
     return m;
   }
-  // → {t, len, soft} ; jednoslovný názov (Modrí, Kuchári) sa malým písmenom alebo na začiatku vety iba ponúkne; písmeno tímu (A, B) musí byť veľké
+  // „všetkých hostí, všetkým stolom, zo všetkých síl“ = obyčajný text: za slovom ide podstatné meno v tom istom páde
+  const ALLN = /^(hostia|ľudia|zákazníci|zamestnanci|účastníci|súťažiaci|traja|štyria|piati|ostatní|hostí|ľudí|detí|dní|vecí|častí|síl|jedál|miest|žien|jedl[áa]|strán|smerov|troch|štyroch)$/, ALLX = /^(potom|domov|znova|dokopy|som|tam|sám|nám|vám|nami|vami|medzi|mňa|okom)$/;
+  const allNoun = (w, next) => { const k = low(w), n = low(next); if (!n || ALLX.test(n)) return false; if (ALLN.test(n)) return true; if (n.length < 4) return false; return /ch$/.test(k) ? /(ov|ých|ich|och|ách|iach|iek|ôb|nok|čok)$/.test(n) : /mi$/.test(k) ? /mi$/.test(n) : /m$/.test(k) ? /(om|ám|iam|ým)$/.test(n) : false; };
+  const canon = (F, w) => { const l = low(w); return F.includes(l) ? l : F.find((x) => fold(x) === l) || ''; };      // aj bez diakritiky: „majitelov“ → majiteľov
+  // → {t, len, soft, forms} ; vec (Kuchyňa, Rajón) sa malým písmenom alebo na začiatku vety iba ponúkne („v kuchyni“ môže byť miesto), ľudia (Majitelia, Kuchári) sa menia aj malým; písmeno tímu (A, B) musí byť veľké
   function lookTeam(M, word, before, start) {
-    const l = M && M.get(low(word)); if (!l || (word.length === 1 && word === low(word) && !/\d/.test(word))) return null;
+    const k = low(word), small = word[0] === k[0], l = M && M.get(k); if (!l || (word.length === 1 && word === k && !/\d/.test(word))) return null;
     for (const e of l) {
-      let at = before.length, ok = true; for (let i = e.words.length - 2; i >= 0 && ok; i--) { const m = /([\p{L}\p{N}]+)[\s\u00a0-]+$/u.exec(before.slice(0, at)); if (m && e.words[i].includes(low(m[1]))) at = m.index; else ok = false; }
-      if (ok) return { t: e.t, len: before.length - at, soft: e.t.all ? !/^v[šs]etci$/.test(low(word)) : !e.sure && (word[0] === low(word[0]) || start) };      // „všetkých hostí“ býva obyčajný text – iba ponuka
+      let at = before.length, ok = true; const forms = [canon(e.words[e.words.length - 1], word)];
+      for (let i = e.words.length - 2; i >= 0 && ok; i--) { const m = /([\p{L}\p{N}]+)[\s\u00a0-]+$/u.exec(before.slice(0, at)), c = m && canon(e.words[i], m[1]); if (c) { at = m.index; forms.unshift(c); } else ok = false; }
+      if (!ok) continue; const pv = low((/([\p{L}]+)[\s\u00a0]+$/u.exec(before) || [])[1]); if (e.t.all && forms[0] === 'všetkým' && PREP.I.includes(pv)) return null;      // „so všetkým“ = s celou vecou
+      const one = !e.sure && !e.t.all, om = e.pl && /om$/.test(k);
+      if (om && small && PREP.I.includes(pv)) return null;      // „s majiteľom“ = jeden človek
+      return { t: e.t, forms, len: before.length - at, soft: one && (small || start) && !((e.pl || /í$/.test(forms[0])) && !om) };
     }
     return null;
   }
-  const teamText = (t, typed) => (t.all && low(typed) === 'vsetci' ? (typed === typed.toUpperCase() ? 'VŠETCI' : t.name) : t.name === t.name.toUpperCase() ? typed.toUpperCase() : typed[0].toUpperCase() + typed.slice(1));
+  const teamText = (t, typed, forms) => {      // názov veľkými ostane veľkými, inak veľké prvé písmeno a ostatné ako v názve
+    const W = String(t.name).split(/[^\p{L}\p{N}]+/u).filter(Boolean), up = (x) => x[0].toUpperCase() + x.slice(1); if (t.name === t.name.toUpperCase() || (typed.length > 2 && typed === typed.toUpperCase() && /\p{L}{2}/u.test(typed))) return (forms ? forms.join(' ') : typed).toUpperCase();
+    return forms ? forms.map((f, i) => (!i || (W.length === forms.length && W[i][0] !== low(W[i][0])) ? up(f) : f)).join(' ') : up(typed);
+  };
   // názov tímu v páde (N, G, D, A, L, I)
-  const CI = { všetci: [0, 1, 2, 1, 1, 3], ý: [0, 1, 2, 0, 3, 4], á: [0, 1, 1, 2, 1, 3], í: [0, 1, 2, 1, 1, 3], tím: [0, 1, 1, 0, 2, 3], team: [0, 1, 1, 0, 2, 3], štáb: [0, 1, 1, 0, 2, 3], skupina: [0, 1, 2, 3, 2, 4], partia: [0, 1, 2, 3, 2, 4], družstvo: [0, 1, 2, 0, 3, 4], pl: [0, 1, 2, 1, 3, 4] };
+  const CI = { všetci: [0, 1, 2, 1, 1, 3], ý: [0, 1, 2, 0, 3, 4], á: [0, 1, 1, 2, 1, 3], í: [0, 1, 2, 1, 1, 3], tím: [0, 1, 1, 0, 2, 3], team: [0, 1, 1, 0, 2, 3], štáb: [0, 1, 1, 0, 2, 3], skupina: [0, 1, 2, 3, 2, 4], partia: [0, 1, 2, 3, 2, 4], družstvo: [0, 1, 2, 0, 3, 4] };
   function teamIn(name, c) {
-    const k = CASES.indexOf(c); return String(name).replace(/[\p{L}\p{N}]+/gu, (w) => {
-      const l = low(w); if (l.length < 2 || /\d/.test(l)) return w; const F = teamForms(l), t = CI[l] || CI[/[ýáí]$/.test(l) ? l.slice(-1) : ''] || (/[iye]$/.test(l) ? CI.pl : null), g = /a$/.test(l) ? 'F' : 'M', v = t ? F[t[k]] : decl(l, g)[k][0];
+    const k = CASES.indexOf(c); let h = false; return String(name).replace(/[\p{L}\p{N}]+/gu, (w) => {
+      const l = low(w); if (h || l.length < 2 || /\d/.test(l)) return w; if (HEAD.test(l)) h = true; const t = CI[l] || (TIRR[l] ? null : CI[/[ýáí]$/.test(l) ? l.slice(-1) : '']), v = t ? teamForms(l)[t[k]] : declTeam(l)[k];
       return w === w.toUpperCase() ? v.toUpperCase() : w[0] !== low(w[0]) ? v[0].toUpperCase() + v.slice(1) : v;
     });
   }
@@ -145,7 +170,7 @@
     let from = 0;
     for (let i = 0; i < T.length; i++) {
       const t = T[i], before = text.slice(0, t.a), prev = i && /^[\s\u00a0]+$/.test(gap(i - 1)) ? T[i - 1].w : '';
-      const tm = lookTeam(TM, t.w, before, sentence(before)); if (tm && !tm.soft && t.a - tm.len >= from) { const a = t.a - tm.len; out.push({ a, b: t.b, team: tm.t }); from = t.b; continue; }
+      const tm = lookTeam(TM, t.w, before, sentence(before)); if (tm && !tm.soft && t.a - tm.len >= from && !(tm.t.all && /^[\s\u00a0]+$/.test(gap(i)) && allNoun(tm.forms[0], T[i + 1].w))) { const a = t.a - tm.len; out.push({ a, b: t.b, team: tm.t, forms: tm.forms }); from = t.b; continue; }
       const br = PPm && lookPP(PPm, t.w, before); if (br && t.a - br.len >= from) { let a = t.a - br.len; const p = /(^|[^\p{L}\p{N}])PP:?[\s\u00a0]+$/u.exec(text.slice(from, a)); if (p) a = from + p.index + p[1].length; out.push({ a, b: t.b, pp: br.name }); from = t.b; continue; }
       const f = look(D, t.w, prev, sentence(before)); if (!f || f.kind !== 'name' || f.soft || t.w.length < 3) continue;
       let H = f.hits, b = t.b, c = null, full = null, nx = /^[\s\u00a0]+$/.test(gap(i)) ? T[i + 1] : null;
@@ -203,8 +228,8 @@
     // slovo (node, a–b) nahradí bublinou; kurzor ostane za oddeľovačom
     function put(el, n, a, b, h, typed) {
       if (!n.isConnected || n.data.slice(a, b) !== typed) return hide();
-      const caps = typed.length > 1 && typed === typed.toUpperCase(), full = h.pp || h.team ? '' : nameIn(D, h.id, h.c, true, h.base), s = h.pp ? ppSpan(h.pp) : h.team ? teamSpan(h.team, teamText(h.team, typed)) : span(h.id, caps ? full.toUpperCase() : full, h.c, h.base);
-      const sel = getSelection(), co = sel.anchorNode === n ? sel.anchorOffset : -1, tail = n.splitText(b); n.data = n.data.slice(0, a); tail.before(s);
+      const caps = typed.length > 1 && typed === typed.toUpperCase(), full = h.pp || h.team ? '' : nameIn(D, h.id, h.c, true, h.base), s = h.pp ? ppSpan(h.pp) : h.team ? teamSpan(h.team, teamText(h.team, typed, h.forms)) : span(h.id, caps ? full.toUpperCase() : full, h.c, h.base);
+      const sel = getSelection(), co = sel.anchorNode === n ? sel.anchorOffset : -1, tail = n.splitText(b); n.data = n.data.slice(0, a); tail.before(s); if (h.team && h.team.all) s._typed = typed;
       if (co >= b) caretAfter(tail, co - b); last = { s, typed, el }; hide(); fire(el);
     }
     const EDGE = /[\s\u00a0.,;:!?)\]…"“”/–-]$/;
@@ -214,12 +239,14 @@
       const word = m[1], a = end - word.length; if (word === skip) { skip = ''; return; } skip = '';
       // priezvisko dopísané hneď za bublinou tej istej osoby sa nezdvojí
       const before = n.data.slice(0, a), prevS = /^[\s\u00a0]*$/.test(before) ? n.previousSibling : null;
+      if (prevS && prevS._typed && prevS.dataset.p === 'tm:vsetci' && allNoun(prevS.textContent, word)) { const ty = prevS._typed; n.data = ty + n.data; prevS.remove(); caretAfter(n, to + ty.length); fire(el); return check(el, atEnd); }      // „všetkých hostí“ → späť text
       if (prevS && prevS.classList && prevS.classList.contains('who')) { const l = refresh().sur.get(low(word)) || D.surF.get(low(word)); if (l && l.some((x) => x.q.id === prevS.dataset.p)) { n.data = n.data.slice(end); caretAfter(n, Math.min(to - end, n.length)); fire(el); return; }
         // „Martin“ sa zmenil na Martina Nováka, ale píšete „Martin Hudec“ → druhý Martin
         const was = D.info.get(prevS.dataset.p), z = was && l && l.find((x) => low(D.info.get(x.q.id).first) === low(was.first)); if (z) { prevS.textContent = nameIn(D, z.q.id, prevS._c || 'N', true); prevS.dataset.p = z.q.id; n.data = n.data.slice(end); caretAfter(n, Math.min(to - end, n.length)); fire(el); return; } }
-      const tm = lookTeam(teams(), word, before, sentence(before)); if (tm) { const a2 = a - tm.len, ty = n.data.slice(a2, end), go = () => put(el, n, a2, end, { team: tm.t }, ty); if (!tm.soft) return go(); const box = el$('div', '', el$('div', 'whoteams', teamBtn(tm.t, go, true)), el$('div', 'whohint', 'Tab vloží tím · píšte ďalej a text ostane')), r = document.createRange(); r.setStart(n, a2); r.setEnd(n, end); return show(r, box, go); }
+      const start = sentence(before) && !(before.trim() === '' && n.previousSibling && !/^(BR|DIV)$/.test(n.previousSibling.nodeName));
+      const tm = lookTeam(teams(), word, before, start); if (tm) { const a2 = a - tm.len, ty = n.data.slice(a2, end), go = () => put(el, n, a2, end, { team: tm.t, forms: tm.forms }, ty); if (!tm.soft) return go(); const box = el$('div', '', el$('div', 'whoteams', teamBtn(tm.t, go, true)), el$('div', 'whohint', 'Tab vloží tím · píšte ďalej a text ostane')), r = document.createRange(); r.setStart(n, a2); r.setEnd(n, end); return show(r, box, go); }
       const br = lookPP(brands(), word, before); if (br) { const a2 = a - br.len; return put(el, n, a2, end, { pp: br.name }, n.data.slice(a2, end)); }
-      const f = look(refresh(), word, (/([\p{L}]+)[\s\u00a0]+$/u.exec(before) || [])[1] || '', sentence(before) && !(before.trim() === '' && n.previousSibling && !/^(BR|DIV)$/.test(n.previousSibling.nodeName))); if (!f) return hide();
+      const f = look(refresh(), word, (/([\p{L}]+)[\s\u00a0]+$/u.exec(before) || [])[1] || '', start); if (!f) return hide();
       let H = f.hits; if (f.kind === 'name' && H.length > 1 && !f.soft) { const inS = o.scene(el) || [], k = H.filter((x) => inS.includes(x.id)); if (k.length === 1) H = k; }
       if (f.kind === 'name' && !f.soft && H.length === 1) return put(el, n, a, end, H[0], word);
       const box = el$('div', ''), go = H.slice(0, 6).map((x) => () => put(el, n, a, end, x, word)); H.slice(0, 6).forEach((x, i) => box.append(person(x.id, nameIn(D, x.id, x.c, true, x.base), '', go[i], !i)));
@@ -230,7 +257,9 @@
       if (s.dataset.p.startsWith('tm:')) {
         const el = s.closest('.rt'), L = TL(), cur = L.find((t) => 'tm:' + t.id === s.dataset.p), box = el$('div', ''), w = el$('div', 'whoteams'), act = el$('div', 'whoact'), txt = el$('button', '', 'Obyčajný text');
         for (const t of L) w.append(teamBtn(t, () => { if (t !== cur) { s.textContent = cur ? teamSwap(cur, t, s.textContent, s.previousSibling && s.previousSibling.nodeType === 3 ? (/([\p{L}]+)[\s\u00a0]+$/u.exec(s.previousSibling.data) || [])[1] : '') : t.name; s.dataset.p = 'tm:' + t.id; } hide(); fire(el); }, t === cur));
-        txt.type = 'button'; txt.onclick = () => { s.replaceWith(document.createTextNode(s.textContent)); hide(); fire(el); }; act.append(txt); box.append(w, act); show(s, box, null); return;
+        txt.type = 'button'; txt.onclick = () => { s.replaceWith(document.createTextNode(s.textContent)); hide(); fire(el); }; act.append(txt); box.append(w);
+        if (cur) { const f = el$('div', 'whoforms'), cp = s.textContent === s.textContent.toUpperCase(); for (const v of new Set(CASES.map((c) => (cp ? teamIn(cur.name, c).toUpperCase() : teamIn(cur.name, c))))) { const b = el$('button', low(v) === low(s.textContent) ? 'on' : '', v); b.type = 'button'; b.onclick = () => { s.textContent = v; hide(); fire(el); }; f.append(b); } if (f.children.length > 1) box.append(f); }      // iný pád
+        box.append(act); show(s, box, null); return;
       }
       if (s.dataset.p.startsWith('pp:')) {
         const el = s.closest('.rt'), name = s.textContent.replace(/^PP\s+/, ''), box = el$('div', ''), im = el$('img', 'pplogo'), hd = el$('div', 'pphead', im, el$('b', '', name)), grid = el$('div', 'ppgrid', 'Hľadám logá…'), act = el$('div', 'whoact'), own = el$('button', '', 'Vlastné logo…'), txt = el$('button', '', 'Obyčajný text');
@@ -270,7 +299,7 @@
       const t = document.createElement('template'); t.innerHTML = html || ''; refresh(); let n = 0; const pp = new Set(), W = document.createTreeWalker(t.content, NodeFilter.SHOW_TEXT), N = []; while (W.nextNode()) if (!W.currentNode.parentElement || !W.currentNode.parentElement.closest('.who,.gfx,.prestrih,.clif,a')) N.push(W.currentNode);
       for (const x of N) for (const h of scan(D, brands(), x.data, inScene, teams()).reverse()) {
         const tail = x.splitText(h.b), old = x.data.slice(h.a); x.data = x.data.slice(0, h.a); let e;
-        if (h.pp) { e = el$('span', 'who', el$('b', '', 'PP'), ' ' + h.pp.toUpperCase()); e.dataset.p = ppId(h.pp); pp.add(h.pp); } else if (h.team) { e = el$('span', 'who', teamText(h.team, old)); e.dataset.p = 'tm:' + h.team.id; } else { const v = nameIn(D, h.id, h.c, true); e = el$('span', 'who', h.caps ? v.toUpperCase() : v); e.dataset.p = h.id; }
+        if (h.pp) { e = el$('span', 'who', el$('b', '', 'PP'), ' ' + h.pp.toUpperCase()); e.dataset.p = ppId(h.pp); pp.add(h.pp); } else if (h.team) { e = el$('span', 'who', teamText(h.team, old, h.forms)); e.dataset.p = 'tm:' + h.team.id; } else { const v = nameIn(D, h.id, h.c, true); e = el$('span', 'who', h.caps ? v.toUpperCase() : v); e.dataset.p = h.id; }
         if (old) { tail.before(e); n++; }
       }
       const box = document.createElement('div'); box.append(t.content); return { html: n ? box.innerHTML : html, n, pp: [...pp] };

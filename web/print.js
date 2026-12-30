@@ -379,11 +379,15 @@
     }
     return h;
   }
+  // výpisy na konci scenára, každý sa dá v okne Export zapnúť zvlášť (predvolené všetky); platí aj pre náhľad a Word
+  const ENDS = ['people', 'tech', 'pp', 'props', 'gfx', 'prestrih', 'clif']; let ends = Object.fromEntries(ENDS.map((k) => [k, true]));
+  const setEnds = (o) => { ends = Object.fromEntries(ENDS.map((k) => [k, !o || o[k] !== false])); };
   function lists(p, opts) {
-    const h = dayLists(Object.assign({}, p, { days: p.days.filter((d) => (!opts.day || opts.day === d.id) && (!opts.days || opts.days.includes(d.id))) }));
+    const E = opts.lite ? null : ends; if (E && !ENDS.slice(0, 4).some((k) => E[k])) return '';
+    const h = dayLists(Object.assign({}, p, { days: p.days.filter((d) => (!opts.day || opts.day === d.id) && (!opts.days || opts.days.includes(d.id))) }), E);
     return h ? `<div class="lists"><h2 class="bar">${esc(T('VÝPISY PO DŇOCH'))}</h2>${h}</div>` : '';
   }
-  // výpis grafiky na konci scenára (zapína sa pri exporte)
+  // výpis grafiky, prestrihov, cliffhangerov na konci scenára
   function gfxPart(p, opts, cls) {
     opts = opts || {};
     const G = RD.gfxList(Object.assign({}, p, { days: p.days.filter((d) => (!opts.day || opts.day === d.id) && (!opts.days || opts.days.includes(d.id))) }), cls);
@@ -466,7 +470,7 @@
   .sync h2{background:none;color:#000;text-align:center;text-decoration:underline} .sync .g{column-count:1} .sync .it{background:none;margin:0 18mm 4mm;padding:0;font-size:10pt} .sync .it .h{color:#000;text-align:center;font-size:10pt}
   .pics{margin:0 0 2mm} .bandpics td{padding:0}
   .G td.tc,.G .prod b,.colh td{color:#000} .colh{display:none !important} .blk .G{margin:1mm 0 0 12mm;font-size:9pt} .G table.lg tr{display:flex;gap:6px}
-  .lists{break-before:page} .ldh{background:none;border:0;border-bottom:1px solid #000;color:#000;padding:0} .lgrid{column-count:2} .lc{border:0;padding:0} .lc .nm{font-size:9pt;border-color:#999} .lc .nm img{display:none} .lu,.lu i,.lh,.lt>b,.l2 td{color:#000;font-size:8.4pt} .lu i{flex-basis:38px} .l2 td{border-color:#999} .l2 td.n{background:none} .lt>b{flex-basis:62px} .ln{background:none;border-color:#000;font-size:8.4pt}` };
+  .ldh{background:none;border:0;border-bottom:1px solid #000;color:#000;padding:0} .lgrid{column-count:2} .lc{border:0;padding:0} .lc .nm{font-size:9pt;border-color:#999} .lc .nm img{display:none} .lu,.lu i,.lh,.lt>b,.l2 td{color:#000;font-size:8.4pt} .lu i{flex-basis:38px} .l2 td{border-color:#999} .l2 td.n{background:none} .lt>b{flex-basis:62px} .ln{background:none;border-color:#000;font-size:8.4pt}` };
   const muteCss = (t) => t.replace(/#([0-9a-f]{6})\b/gi, (m, x) => '#' + dull(...[0, 2, 4].map((i) => parseInt(x.slice(i, i + 2), 16))).map((v) => v.toString(16).padStart(2, '0')).join('')).replace(/rgb\((\d+), ?(\d+), ?(\d+)\)/g, (m, a, b, c) => `rgb(${dull(+a, +b, +c).join(',')})`);
   const mute = (t) => t.replace(/<style>[\s\S]*?<\/style>|style="[^"]*"|fill="#[0-9a-f]{6}"/gi, muteCss);
   // BUBLINY v texte (mená s fotkou, tímy s guľôčkou, PP s logom) – rovnaké ako v appke; klasický dizajn a vypnuté bubliny = obyčajný text
@@ -491,13 +495,15 @@
     opts = Object.assign({}, opts || {}, { p }); curTL = p.tl || {}; ed = !!opts.edit;
     let body = opts.only ? '' : `<div class="front">${header(p)}${people(p)}</div>`;
     for (const d of p.days) if ((!opts.day || opts.day === d.id) && (!opts.days || opts.days.includes(d.id)) && (d.blocks.length || opts.day)) body += day(d, opts);
-    if (!opts.only) body += lists(p, opts);
-    if (opts.gfx && !opts.only) body += gfxPart(p, opts);
-    const out = `<!DOCTYPE html><html lang="sk"><head><meta charset="utf-8"><title>${esc(RD.fileBase(p))}</title><meta name="rd-print" content="${esc(JSON.stringify({ fit: { max: 2, save: 1, none: 0 }[paper], wide: paper === 'none' ? 1 : 0, lite: opts.lite ? 'LITE' : '', page: [T('STRANA'), T('z')] }))}"><style>:root{--prestrih:"${T('PRESTRIH')}"}@page{size:A4}${CSS}${LCSS}${blockCss()}${DCSS[opts.design || design] || ''}${PCSS[paper]}${opts.comments ? '.hl{background:#FFD699}' : ''}${whoCss(p, body, opts.design || design)}</style></head><body${p.days.some((d) => d.blocks.some((b) => b.time)) ? '' : ' class="nt"'}>${body}</body></html>`;
+    if (!opts.only) {      // výpisy začínajú vždy na novej strane, pri každej úspore papiera; značka rd.day = vlastná časť dokumentu (zmenšenie, pätička)
+      const L = lists(p, opts) + (opts.lite ? '' : ENDS.slice(4).filter((k) => ends[k]).map((k) => gfxPart(p, opts, k)).join(''));
+      if (L) body += L.replace('<div class="lists', '<div class="lnew lists').replace('<h2 class="bar">', `<h2 class="bar"><a class="rdm" href="https://rd.day/?l=${encodeURIComponent(T('VÝPISY'))}">&#8203;</a>`);
+    }
+    const out = `<!DOCTYPE html><html lang="sk"><head><meta charset="utf-8"><title>${esc(RD.fileBase(p))}</title><meta name="rd-print" content="${esc(JSON.stringify({ fit: { max: 2, save: 1, none: 0 }[paper], wide: paper === 'none' ? 1 : 0, lite: opts.lite ? 'LITE' : '', page: [T('STRANA'), T('z')] }))}"><style>:root{--prestrih:"${T('PRESTRIH')}"}@page{size:A4}${CSS}${LCSS}${blockCss()}${DCSS[opts.design || design] || ''}${PCSS[paper]}.lists.lnew{break-before:page !important;page-break-before:always !important;margin-top:0}${opts.comments ? '.hl{background:#FFD699}' : ''}${whoCss(p, body, opts.design || design)}</style></head><body${p.days.some((d) => d.blocks.some((b) => b.time)) ? '' : ' class="nt"'}>${body}</body></html>`;
     const c = RD.themeColor(p);       // chosen header colour replaces the navy (and its light tint)
     const done = c.toUpperCase() === '#3B4D6B' ? out : out.replace(/#3B4D6B/gi, c).replace(/#C9D3E3/gi, RD.tint(c, 0.72));
     return opts.lite ? mute(done) : done;
   }
 
-  root.RDPrint = { setWho, html, listsHtml, listsPart, setDesign, setPaper, paper: () => paper, setDur, dur: () => dur, setWeather, weatherOf, DESIGNS, CSS, LCSS, LABELS };
+  root.RDPrint = { setWho, setEnds, ends: () => ends, html, listsHtml, listsPart, setDesign, setPaper, paper: () => paper, setDur, dur: () => dur, setWeather, weatherOf, DESIGNS, CSS, LCSS, LABELS };
 })(typeof self !== 'undefined' ? self : this);

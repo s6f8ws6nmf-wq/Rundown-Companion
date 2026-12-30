@@ -364,11 +364,12 @@
       body.push(table([L, R], rows));
     }
     // výpisy na konci scenára po dňoch – rovnaké ako v PDF: technika, postavy so scénami pod sebou, PP, rekvizity, poznámky
-    const LO = opts.lists || null, lk = (k) => !LO || !!LO[k];      // lists = iba výpisy (Výpisy › Word), kľúče people, tech, pp, props, gfx, prestrih, clif
+    const LO = opts.lists || null, EN = (root.RDPrint && root.RDPrint.ends && root.RDPrint.ends()) || {}, lk = (k) => (LO ? !!LO[k] : EN[k] !== false);      // lists = iba výpisy (Výpisy › Word), kľúče people, tech, pp, props, gfx, prestrih, clif
     if (LO) { body.length = 0; body.push(para(run([p.show, p.title].filter(Boolean).join(' – '), { b: true, color: NAVY, sz: 26 }), { after: 60 })); }
-    const DL = LO && !['people', 'tech', 'pp', 'props'].some(lk) ? [] : RD.dayLists(Object.assign({}, p, { days: p.days.filter((d) => (!opts.day || opts.day === d.id) && (!opts.days || opts.days.includes(d.id))) }));
+    const DL = !['people', 'tech', 'pp', 'props'].some(lk) ? [] : RD.dayLists(Object.assign({}, p, { days: p.days.filter((d) => (!opts.day || opts.day === d.id) && (!opts.days || opts.days.includes(d.id))) }));
+    let lnew = !LO; const newList = () => { if (lnew) { lnew = false; pageBreak(); } };      // výpisy začínajú vždy na novej strane
     if (DL.length) {
-      body.push(para(run(T('VÝPISY PO DŇOCH'), { b: true, color: 'FFFFFF', sz: 20 }), { shd: NAVY, before: 160, after: 40, keepNext: true }));
+      newList(); body.push(para(run(T('VÝPISY PO DŇOCH'), { b: true, color: 'FFFFFF', sz: 20 }), { shd: NAVY, before: 160, after: 40, keepNext: true }));
       const lab = (t) => para(run(T(t), { b: true, color: NAVY, sz: 15 }), { before: 60, after: 20, keepNext: true });
       const note = (t) => (t ? t.split('\n').map((l) => para(run(l, { sz: 15 }), { shd: 'FFF7D6', after: 0 })).join('') : '');
       const scenes = (it) => it.uses.map((u) => para((u.time ? run(u.time + '  ', { b: true, color: NAVY, sz: 15 }) : '') + run(T(u.title), { sz: 15 }), { after: 0 })).join('');
@@ -382,10 +383,10 @@
       }
     }
 
-    for (const cls of Object.keys(RD.INS_LIST).filter((k) => (LO ? LO[k] : k === 'gfx' && opts.gfx))) {      // výpis grafiky (zapína sa pri exporte), prestrihov, cliffhangerov
+    for (const cls of Object.keys(RD.INS_LIST).filter(lk)) {      // výpis grafiky, prestrihov, cliffhangerov
     const GL = RD.gfxList(Object.assign({}, p, { days: p.days.filter((d) => (!opts.day || opts.day === d.id) && (!opts.days || opts.days.includes(d.id))) }), cls);
     if (GL.length) {
-      body.push(para(run(T(RD.INS_LIST[cls]), { b: true, color: 'FFFFFF', sz: 20 }), { shd: NAVY, before: 160, after: 40, keepNext: true }));
+      newList(); body.push(para(run(T(RD.INS_LIST[cls]), { b: true, color: 'FFFFFF', sz: 20 }), { shd: NAVY, before: 160, after: 40, keepNext: true }));
       for (const d of GL) {
         body.push(para(run(d.label + (d.title ? ' – ' + d.title : ''), { b: true, color: NAVY, sz: 20 }) + (d.date ? run('   ' + TW(RD.fmtDate(d.date), ...DN), { sz: 15, color: NAVY }) : ''), { shd: 'E4E8EF', before: 120, after: 20, keepNext: true }));
         body.push(table([600, W - 4200, 3600], d.items.map((x) => row([cell(600, para(run(x.n + '.', { b: true, sz: 16, color: '0E8A8A' }), { after: 0 })), cell(W - 4200, x.text.split('\n').map((l) => para(run(l, { b: true, sz: 17 }), { after: 0 })).join('')), cell(3600, para((x.time ? run(x.time + '  ', { b: true, color: NAVY, sz: 15 }) : '') + run(x.title || T('(scéna bez názvu)'), { sz: 15 }), { after: 0 }))]))));

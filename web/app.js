@@ -582,11 +582,29 @@
     for (const d of doc.days) { if (d.lock) continue; for (const b of d.blocks) { if (!whoText(b) || (only && b.id !== only)) continue; const r = whoUi.sweep(b.text, b.people || []); if (r.n) out.push({ b, d, src: b.text, ...r }); if (performance.now() - t > 12) { await whoIdle(); if (doc !== d0) return []; t = performance.now(); } } }
     return out;
   }
+  // Bublina v texte scény zaklikne postavu v produkčnom paneli (tím = jeho členov v danom dni, „Všetci“ = všetkých, čo účinkujú).
+  // Pamätá si, koho zaklikla ona: keď bublina z textu zmizne (vymazanie, výmena osoby), odklikne iba tých. Ručné kliknutie má prednosť.
+  const whoAuto = new WeakMap(), whoIds = (t) => new Set([...String(t || '').matchAll(/<span class="who" data-p="([^"]+)"/g)].map((m) => m[1]).filter((x) => !x.startsWith('pp:')));
+  const whoMembers = (b, id) => { const dd = RD.dayIdOf(doc, b), t = id.startsWith('tm:') ? id.slice(3) : ''; return doc.people.filter((q) => q.name && !q.absent && (t === 'vsetci' || (t ? teamsOn().some((x) => x.id === t) && RD.teamIdOf(doc, q, dd) === t : q.id === id))).map((q) => q.id); };
+  function whoTick(b, was, now) {      // → true, keď sa postavy v scéne zmenili
+    if (!whoOn() || !Array.isArray(b.people) || !(b.type === 'scene' || b.type === 'tmz' || RD.sceneLike(b))) return false;
+    const A = whoIds(was), B = whoIds(now), add = [...B].filter((x) => !A.has(x)), del = [...A].filter((x) => !B.has(x)); if (!add.length && !del.length) return false;
+    let au = whoAuto.get(b); const old = b.people.join();
+    if (del.length && au && au.size) { const keep = new Set([...B].flatMap((x) => whoMembers(b, x))); for (const x of del) for (const q of whoMembers(b, x)) if (au.has(q) && !keep.has(q)) { b.people = b.people.filter((y) => y !== q); au.delete(q); } }
+    for (const x of add) for (const q of whoMembers(b, x)) if (!b.people.includes(q)) { b.people.push(q); if (!au) whoAuto.set(b, au = new Set()); au.add(q); }
+    if (b.people.join() === old) return false;
+    b.people.sort((x, y) => doc.people.findIndex((p) => p.id === x) - doc.people.findIndex((p) => p.id === y)); return true;
+  }
   async function whoSweep(id) {
     const d0 = doc, F = await whoFind(id); if (doc !== d0) return; const n = F.reduce((a, x) => a + x.n, 0);
-    if (!n) { toast(id ? 'V tejto scéne už nie je meno, ktoré by som vedel istotne priradiť.' : 'V scenári už nie je meno, ktoré by som vedel istotne priradiť.'); return; }
+    const T = []; for (const d of doc.days) if (!d.lock) for (const b of d.blocks) if (whoText(b) && (!id || b.id === id) && !F.some((x) => x.b === b) && b.text.includes('class="who"')) T.push(b);      // hotové bubliny: iba zakliknúť postavy
+    if (!n) {
+      snapshot(); const k = T.filter((b) => whoTick(b, '', b.text) && (b.m = Date.now())).length; if (k) { commit(doc); renderMain(); toast(id ? 'Postavy z textu sú zakliknuté v scéne.' : `Postavy z textu sú zakliknuté v scénach: ${k}.`, { label: 'Vrátiť', fn: undo }); return; }
+      toast(id ? 'V tejto scéne už nie je meno, ktoré by som vedel istotne priradiť.' : 'V scenári už nie je meno, ktoré by som vedel istotne priradiť.'); return;
+    }
     if (!id) { const nt = document.querySelector('[data-note="who"]'); if (nt) nt.remove(); }
-    snapshot(); const pp = new Set(); for (const x of F) if (x.b.text === x.src) { x.b.text = RD.cleanHtml(x.html); x.b.m = Date.now(); x.pp.forEach((p) => pp.add(p)); }
+    snapshot(); const pp = new Set(); for (const x of F) if (x.b.text === x.src) { x.b.text = RD.cleanHtml(x.html); whoTick(x.b, '', x.b.text); x.b.m = Date.now(); x.pp.forEach((p) => pp.add(p)); }
+    for (const b of T) if (whoTick(b, '', b.text)) b.m = Date.now();
     commit(doc); renderMain(); toast(`Zmenené na bubliny: ${n}.`, { label: 'Vrátiť', fn: undo });
     for (const p of pp) if (!(brandOf(p) || {}).logo) { try { await brandWaitGet(p); if (doc !== d0) return; for (const el of document.querySelectorAll('.rt')) if (el.querySelector('.who')) whoUi.lock(el); } catch (_) {} }
   }
@@ -4813,6 +4831,21 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
   const LIST_K = [['gfx', 'Grafika'], ['prestrih', 'Prestrihy'], ['clif', 'Cliffhangery'], ['people', 'Postavy'], ['tech', 'Technika'], ['pp', 'PP'], ['props', 'Rekvizity']];
   let listSel = Object.fromEntries(LIST_K.map(([k]) => [k, true])), listDay = '';
   try { const v = JSON.parse(localStorage.getItem('rd.listSel') || 'null'); if (v) for (const [k] of LIST_K) if (typeof v[k] === 'boolean') listSel[k] = v[k]; } catch (_) {}
+  // výpisy na konci scenára pri exporte (vlastná voľba, pamätá sa; predvolené všetky) – platí pre PDF, Word aj náhľad
+  const END_K = ['people', 'props', 'pp', 'gfx', 'prestrih', 'clif', 'tech'].map((k) => LIST_K.find((x) => x[0] === k));
+  let endSel = Object.fromEntries(END_K.map(([k]) => [k, true]));
+  try { const v = JSON.parse(localStorage.getItem('rd.endSel') || 'null'); if (v) for (const [k] of END_K) if (typeof v[k] === 'boolean') endSel[k] = v[k]; } catch (_) {}
+  RDPrint.setEnds(endSel);
+  const saveEndSel = (v) => { endSel = v; RDPrint.setEnds(v); try { localStorage.setItem('rd.endSel', JSON.stringify(v)); } catch (_) {} };
+  function endPick() {
+    const DL = RD.dayLists(doc), sum = (f) => DL.reduce((n, d) => n + f(d), 0), uniq = (k) => new Set(DL.flatMap((d) => d[k].map((x) => x.name))).size;
+    const cnt = { people: uniq('people'), pp: uniq('pp'), props: uniq('props'), tech: sum((d) => d.cams.length + d.sound.length + (d.camCount ? 1 : 0)) }; for (const k of Object.keys(RD.INS_LIST)) cnt[k] = RD.gfxList(doc, k).reduce((n, d) => n + d.items.length, 0);
+    const box = h('div', { class: 'endpick' }), draw = () => {
+      const all = END_K.every(([k]) => endSel[k]); box.innerHTML = '';
+      box.append(h('div', { class: 'endhd' }, h('span', { class: 'note-s' }, 'Výpisy na konci scenára'), h('button', { type: 'button', class: 'lnk', onclick: () => { saveEndSel(Object.fromEntries(END_K.map(([k]) => [k, !all]))); draw(); } }, all ? 'Zrušiť všetky' : 'Vybrať všetky')),
+        h('div', { class: 'endgrid' }, END_K.map(([k, n]) => h('label', { class: 'chk' }, h('input', { type: 'checkbox', 'data-end': k, checked: endSel[k], onchange: (e) => { saveEndSel(Object.assign({}, endSel, { [k]: e.target.checked })); draw(); } }), h('span', {}, n), k === 'tech' && cnt[k] ? null : h('span', { class: 'note-s' }, cnt[k] ? String(cnt[k]) : 'zatiaľ nič')))));
+    }; draw(); return box;
+  }
   // PRESTRIH, GFX, CLIFFHANGER – hneď pod textom scény
   const insBar = () => h('div', { class: 'ed subadd insbtns' }, Object.entries(RD.INS).map(([k, lab]) => h('button', { class: 'insadd ' + k + 'add', title: { gfx: 'GFX – grafika', prestrih: 'PRESTRIH – záber na prestrihnutie', clif: 'CLIFFHANGER – výrazné oranžové upozornenie' }[k] + '. Vloží sa na miesto kurzora, inak na koniec textu; dá sa aj potiahnuť myšou priamo do textu.', onmousedown: (e) => { if (e.button) return; const ed = e.currentTarget.closest('.blk').querySelector('.gfxhost'); if (ed) insDrag(ed, e, k, null, () => gfxInsert(ed, k)); } }, ico('plus', lab))));
   // small grey fields under the scene text: "Poznámka" + own fields with your own name
@@ -4878,7 +4911,7 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
         b.type === 'slate' ? h('input', { class: 'time tc', value: b.tc || '', placeholder: 'TC', title: 'Timecode klapky', oninput: (e) => { b.tc = e.target.value.trim(); commit(b); } }) : null,
         h('input', { class: 'time', value: b.time, placeholder: 'čas', title: 'Čas (voliteľné), napr. 16:00', oninput: (e) => { b.time = e.target.value.trim(); commit(b); drawDurs(); } }),
         title(b.type === 'tmz' ? 'ČO SA HRÁ Z PLAYOUTU' : b.type === 'slate' ? 'KLAPKA' : b.type === 'band' ? 'STOPTRIK / PREDTÝM – POTOM…' : b.type === 'note' ? 'Nadpis (voliteľný)' : 'NÁZOV SCÉNY'), crewBadge),
-      (() => { const t = rt(b.text, (v) => { b.text = v; commit(b, { side: false }); }, b.type === 'tmz' ? 'Čo púšťame z playoutu a kedy…' : b.type === 'note' ? 'Text poznámky…' : b.type === 'slate' ? 'Poznámka ku klapke…' : b.type === 'band' ? 'Čo sa deje (voliteľné)…' : 'Čo sa v scéne deje – priebeh, repliky, otázky…'); t.classList.add('scenetext'); t.classList.add('gfxhost'); return t; })(),
+      (() => { const t = rt(b.text, (v) => { const k = whoTick(b, b.text, v); b.text = v; commit(b, { side: false }); if (k) { if (pplEd) pplEd.redraw(); drawSum(); } }, b.type === 'tmz' ? 'Čo púšťame z playoutu a kedy…' : b.type === 'note' ? 'Text poznámky…' : b.type === 'slate' ? 'Poznámka ku klapke…' : b.type === 'band' ? 'Čo sa deje (voliteľné)…' : 'Čo sa v scéne deje – priebeh, repliky, otázky…'); t.classList.add('scenetext'); t.classList.add('gfxhost'); return t; })(),
       insBar(),
       subFields(d, b),
       mediaEl(d, b, true), b.type === 'scene' || b.type === 'tmz' ? durEl(d, b) : null);
@@ -4892,7 +4925,7 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
       const t = RD.techSummary(b); sum.append(h('div', { class: t ? 'tech' : 'muted' }, t || 'kamery, zvuk, postavy – kliknite'));
       // postavy scény; pri tímoch má každý tím vlastný pruh vo svojej farbe so všetkými svojimi postavami v scéne
       const inScene = (b.people || []).map((id) => doc.people.find((q) => q.id === id)).filter((q) => q && q.name);
-      if (teamsOn().length) sum.append(peopleEditor(b, 'people', () => { commit(b, { side: false }); if (pplEd) pplEd.redraw(); }, true));
+      if (teamsOn().length) sum.append(peopleEditor(b, 'people', () => { whoAuto.delete(b); commit(b, { side: false }); if (pplEd) pplEd.redraw(); }, true));
       const pn = teamsOn().length ? [] : inScene.map((q) => q.name); if (pn.length) sum.append(h('div', { class: 'ppl-s' }, pn.join(', ')));
       if (b.type === 'tmz' && b.tmz && b.tmz.source) sum.append(h('div', { class: 'links' }, 'Súbor: ', h('a', { href: b.tmz.source, onclick: openLink }, fileLabel(b.tmz.source))));
       if (b.goal) sum.append(h('div', { class: 'goal' }, 'CIEĽ: ' + b.goal));
@@ -4908,7 +4941,7 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
       ));
     ed.append(h('div', { class: 'row' }, h('div', { class: 'lab' }, 'Kamery'), chipEditor(b, 'cams', 'cameras', { label: 'kamery', onChange: () => { if (b.cams.length) b.camCount = 0; drawSum(); } })));
     ed.append(h('div', { class: 'row' }, h('div', { class: 'lab' }, 'Zvuk'), chipEditor(b, 'sound', 'sound', { label: 'zvuk', onChange: drawSum })));
-    ed.append(h('div', { class: 'row' }, h('div', { class: 'lab' }, 'Postavy v scéne'), pplEd = peopleEditor(b, 'people', () => { commit(b, { side: false }); drawSum(); })));
+    ed.append(h('div', { class: 'row' }, h('div', { class: 'lab' }, 'Postavy v scéne'), pplEd = peopleEditor(b, 'people', () => { whoAuto.delete(b); commit(b, { side: false }); drawSum(); })));
     if (b.type !== 'scene' && b.type !== 'tmz') { /* pás, poznámka: no crew split */ } else if (inside) {
       const row = h('div', { class: 'row' }, h('div', { class: 'lab' }, 'Štáb'));
       const chips = h('div', { class: 'chips' });
@@ -10286,9 +10319,7 @@ Vráť CELÝ návrh znova v rovnakom formáte – aj scény z predošlého návr
     const logs = h('input', { type: 'checkbox', checked: hasLogs() });
     const cmx = h('input', { type: 'checkbox' }), hasCm = (doc.comments || []).some((c) => !c.del);
     const cmChk = () => (hasCm ? h('label', { class: 'chk', style: 'display:flex;gap:8px;margin-top:8px' }, cmx, 'Pridať komentáre (PDF a Word)') : null);
-    const gfxN = RD.gfxList(doc).reduce((n, d) => n + d.items.length, 0), gfxOn = () => { try { return localStorage.getItem('rd.gfxList') === '1'; } catch (_) { return false; } };
-    const gfx = h('input', { type: 'checkbox', checked: !!gfxN && gfxOn(), disabled: !gfxN, onchange: (e) => { try { localStorage.setItem('rd.gfxList', e.target.checked ? '1' : ''); } catch (_) {} } });
-    const opt = (o) => Object.assign({ logs: logs.checked, comments: cmx.checked, gfx: gfx.checked }, o || {});
+    const opt = (o) => Object.assign({ logs: logs.checked, comments: cmx.checked }, o || {});
     const big = (title, sub, fn) => h('button', { onclick: fn }, h('b', {}, title), h('small', {}, sub));
     const back = () => h('button', { class: 'lnk', style: 'margin-top:12px', onclick: step1 }, '‹ Späť – vybrať, čo exportujem');
     const done = (fn) => () => { closeDialog(); fn(); };
@@ -10325,7 +10356,7 @@ Vráť CELÝ návrh znova v rovnakom formáte – aj scény z predošlého návr
           big('PDF', 'Na čítanie a zdieľanie – odkazy ostanú klikateľné', done(() => exportPdf(o()))),
           big('Word (.docx) / Pages', 'Otvoríte v Pages alebo Worde a upravíte', done(() => exportDocx(o())))),
           h('label', { class: 'chk', style: 'display:flex;gap:8px;margin-top:12px' }, logs, 'Pridať logy a poznámky z výroby (z TC Loggera)'));
-        body.append(h('label', { class: 'chk', style: 'display:flex;gap:8px;margin-top:8px' }, gfx, h('span', {}, 'Pridať na koniec výpis grafiky (GFX)'), h('span', { class: 'note-s' }, gfxN ? String(gfxN) : 'v scenári zatiaľ nie je žiadna')));
+        body.append(endPick());
         { const c = cmChk(); if (c) body.append(c); }
         body.append(langPick());
       } else if (what === 'vypisy') {
