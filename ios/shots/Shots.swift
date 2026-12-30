@@ -36,21 +36,8 @@ final class Shots: XCTestCase {
             type(app.secureTextFields.firstMatch, "pw\n")
             tap(app.buttons["Prihlásiť"])
         }
-        _ = app.staticTexts["Hostinec U Lipy"].firstMatch.waitForExistence(timeout: 40)
-        sleep(4); shot("1-kniznica")
-        chip("Scenáre"); sleep(1)
-        if tap(app.staticTexts["Hostinec U Lipy"].firstMatch) { ready("OCHUTNÁVKA"); shot("2-scenar"); back() }
-        chip("Všetko")
-        for (c, n, w) in [("Dispozície", "3-dispozicie", "OCHUTNÁVKA"), ("Prezentácie", "4-prezentacia", "PODNIKU")] {
-            chip(c); sleep(1)
-            if tap(app.staticTexts["Hostinec U Lipy"].firstMatch) { ready(w); shot(n); back() }
-        }
-        chip("Všetko")
-        tab("Koncept"); sleep(2)
-        if tap(app.staticTexts["Bistro Stará pošta"].firstMatch) { sleep(6); shot("5-koncept"); back() }
-        tab("Kalendár"); sleep(4); app.swipeLeft(); sleep(3); shot("6-kalendar")
-        if tap(app.buttons["Týždeň"]) { sleep(2); shot("7-tyzden") }
-        app.terminate(); app.launchArguments += ["-theme", "dark"]; XCUIDevice.shared.appearance = .dark; app.launch(); sleep(6)
-        tab("Kalendár"); sleep(3); tap(app.buttons["Týždeň"]); sleep(3); shot("8-tyzden-tmavy")
+        sleep(8)
+        tab("Koncept"); sleep(3)
+        if tap(app.staticTexts["Nina a Tomáš – pár č. 3"].firstMatch, 60) { sleep(8); shot("5-koncept") }
     }
 }

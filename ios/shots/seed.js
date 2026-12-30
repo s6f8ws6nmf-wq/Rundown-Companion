@@ -1,8 +1,8 @@
 // Ukážkové (vymyslené) údaje pre snímky do App Store: node seed.js <priečinok>
 const fs = require('fs'), path = require('path'), RD = require('../../web/model.js');
-const L = path.join(process.argv[2], 'RUNDOWN APPS', '01 LIBRARY', 'HOSTINEC');
+const L = path.join(process.argv[2], 'RUNDOWN APPS', '01 LIBRARY', 'EXPERIMENT');
 const iso = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
-const put = (n, o) => { const s = RD.normalize(Object.assign({ show: 'HOSTINEC' }, o)); fs.mkdirSync(path.join(L, n), { recursive: true }); fs.writeFileSync(path.join(L, n, n + '.rundown'), RD.serialize(s)); };
+const put = (n, o) => { const s = RD.normalize(Object.assign({ show: 'EXPERIMENT' }, o)); fs.mkdirSync(path.join(L, n), { recursive: true }); fs.writeFileSync(path.join(L, n, n + '.rundown'), RD.serialize(s)); };
 const sc = (id, time, title, text, note) => ({ id, type: 'scene', time, title, text, note: note || '' });
 const people = [
   { id: 'h', name: 'Martin Kováč', host: true, role: 'moderátor', story: 'Sprevádza celou epizódou.' },
@@ -33,10 +33,10 @@ put('Hostinec U Lipy – prezentácia', { id: 'p1', kind: 'pres', title: 'Hostin
 put('Penzión Javor', { id: 's2', kind: 'scen', title: 'Penzión Javor', season: '1', episode: '2', final: true, people, days });
 put('Reštaurácia Pri Moste', { id: 's3', kind: 'scen', title: 'Reštaurácia Pri Moste', season: '1', episode: '4', people, days });
 const lines = (t) => t.split('\n').map((text, i) => ({ id: 'i' + i, text, lvl: 0 }));
-put('Bistro Stará pošta', { id: 's5', kind: 'scen', title: 'Bistro Stará pošta', concept: { sections: [
-  { id: 'k1', title: 'Koncept', kind: '', items: lines('Bistro v bývalej pošte, otvorené druhý rok.\nMajitelia sú súrodenci a nezhodnú sa na menu.\nSilný moment: rodinná porada pri prázdnej sále.'), photos: [] },
-  { id: 'k2', title: 'Nápady na scény', kind: '', items: lines('Ranná dodávka surovín, ktorú nikto nepreberá.\nSlepá ochutnávka pred štamgastmi.\nPrvý večer s novým menu.'), photos: [] },
-  { id: 'k3', title: 'Obhliadka', kind: '', items: lines('Kuchyňa je úzka, jedna kamera stačí.\nRuch z cesty: rozhovory robiť vzadu.'), photos: [] }] } });
+put('Nina a Tomáš – pár č. 3', { id: 's5', kind: 'scen', title: 'Nina a Tomáš – pár č. 3', concept: { sections: [
+  { id: 'k1', title: 'Koncept', kind: '', items: lines('Stretnú sa prvýkrát až na obrade.\nOna plánuje všetko dopredu, on žije zo dňa na deň.\nSilný moment: prvý pohľad pred matrikárkou.'), photos: [] },
+  { id: 'k2', title: 'Nápady na scény', kind: '', items: lines('Ráno v dvoch izbách: šaty vs. požičaný oblek.\nJej mama ho prvýkrát vidí.\nPrvé raňajky na svadobnej ceste.\nPo týždni: spoločný byt a prvá hádka.'), photos: [] },
+  { id: 'k3', title: 'Obhliadka', kind: '', items: lines('Záhrada za kaštieľom, obrad o 16:00.\nProtisvetlo od 17:30, druhú kameru za hostí.\nMikroporty obom ešte pred príchodom.'), photos: [] }] } });
 const P = [['a', 'Penzión Javor', '#5B5BD6', 0], ['b', 'Hostinec U Lipy', '#E0793F', 6], ['c', 'Reštaurácia Pri Moste', '#12A9A0', 12]], e = [];
 for (const [id, , , s] of P) for (let i = 0; i < 4; i++) e.push([iso(s - 4 + i), id, i ? 'D' + i : 'D0']);
 const f = path.join(L, 'Kalendár'); fs.mkdirSync(f, { recursive: true });
