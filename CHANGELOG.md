@@ -1,5 +1,9 @@
 # Zmeny (Mac a Windows)
 
+## 1.7.26
+- Plávajúce lišty (GFX, formátovanie, lišta scény) sú rovnako vysoké a zarovnané.
+- Tlačidlo GFX: zelený obrys a jemný zelený prechod ako blok v scenári.
+
 ## 1.7.25
 - Tímy: pod postavou tlačidlá „Pridať do tímu“; v pravom stĺpci scény má každý tím farebný pruh s názvom a postavami.
 - GFX: vlastná tyrkysová lišta vedľa formátovania textu, ✕ na bloku GFX (s „Vrátiť“).

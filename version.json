@@ -1,6 +1,6 @@
 {
-  "version": "1.7.25",
-  "notes": "• Tímy: pridanie postavy do tímu jedným klikom, v scéne farebný pruh tímu\n• GFX má vlastné tlačidlo vedľa formátovania a blok sa dá zmazať cez ✕\n• Claude: v lište „Kredit: zostatok/limit $“, nastavuje sa v Nastaveniach › AI",
+  "version": "1.7.26",
+  "notes": "• Plávajúce lišty sú rovnako vysoké\n• Tlačidlo GFX vyzerá ako blok GFX v scenári",
   "ios": {
     "version": "1.8.21",
     "build": 276,
