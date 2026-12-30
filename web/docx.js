@@ -266,7 +266,7 @@
           if (xb.camCount && !(xb.cams || []).length) r += run(` ${xb.camCount}× CAM `, { b: true, sz: 15, chip: true }) + sp;
           for (const c of (xb.cams || []).concat(xb.sound || [])) r += run(` ${c} `, { b: true, sz: 15, chip: true }) + sp;
           let out = '';
-          for (const g of RD.teamGroups(p, xb.people)) {
+          for (const g of RD.teamGroups(p, xb)) {
             let ppl = '';
             for (const q of g.list) { const im = await prepImage(RD.photoOf(q), 1, true, true); ppl += (im ? drawing(im, 230, 230) : '') + run(` ${q.name.toUpperCase()} `, { b: true, sz: 15, chip: true }) + sp; }
             const col = g.team ? g.team.color.slice(1).toUpperCase() : '';

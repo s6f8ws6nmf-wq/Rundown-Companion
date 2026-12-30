@@ -45,7 +45,7 @@
   }
   function newCrew(id, x) {
     x = x || {};
-    return { id: id, name: S(x.name, 80), who: S(x.who, 600), cams: strs(x.cams), sound: strs(x.sound), people: strs(x.people), notes: S(x.notes) };
+    return { id: id, name: S(x.name, 80), who: S(x.who, 600), cams: strs(x.cams), sound: strs(x.sound), people: strs(x.people), notes: S(x.notes), ...(strs(x.tord).length ? { tord: strs(x.tord) } : {}) };
   }
   // season / episode code for the header: S02E05, unknown parts stay Sxx / Exx
   function epCode(p) {
@@ -225,7 +225,7 @@
     b.props = S(x.props); b.pp = S(x.pp); b.cliff = S(x.cliff); foldCliff(b);
     if (/\b(PP|PRODUCT\s*PLACEMENT|REKVIZIT[AY]?|REKV\.)\s*[:–-]/i.test(htmlToText(b.note))) moveNoteLists(b);
     b.fields = arr(x.fields).filter((f) => f && typeof f === 'object').map((f) => ({ id: S(f.id, 40) || rid('f'), label: S(f.label, 80), text: S(f.text) }));
-    b.people = strs(x.people);
+    b.people = strs(x.people); if (strs(x.tord).length) b.tord = strs(x.tord);
     if (type === 'split') b.crews = b.crews.map((c, i) => newCrew(c.id, arr(x.crews).filter((y) => y && y.id)[i]));
     if (type === 'sync') b.items = arr(x.items).filter((it) => it && typeof it === 'object').map((it) => ({ id: S(it.id, 40) || rid('s'), name: S(it.name, 80), sub: S(it.sub, 200), text: S(it.text), person: S(it.person, 64) }));
     if (x.fromLogger) b.fromLogger = true;
@@ -429,8 +429,12 @@
   const lnoteKey = (dayId, kind, name) => (kind ? `${dayId}|${kind}|${String(name).toLowerCase()}` : dayId);
   // tím postavy podľa mena ({id, name, color}); vypnuté tímy = žiadny
   // postavy scény po tímoch, v rovnakom poradí ako v appke: [{team|null, fg, list}]; vypnuté tímy = jedna skupina
-  const teamGroups = (p, ids) => {
-    const L = (ids || []).map((id) => p.people.find((q) => q.id === id)).filter(Boolean), T = p.teams && p.teams.on ? p.teams.list : [];
+  const teamsFor = (p, x) => {      // tímy v poradí scény (x.tord), inak v poradí z Postáv; tím, ktorý v poradí scény nie je, ide na koniec
+    const T = p.teams && p.teams.on ? p.teams.list : [], o = (x && x.tord) || []; if (!o.length) return T;
+    const k = (t) => { const i = o.indexOf(t.id); return i < 0 ? 1000 + T.indexOf(t) : i; }; return T.slice().sort((s, t) => k(s) - k(t));
+  };
+  const teamGroups = (p, x) => {
+    const L = (x.people || []).map((id) => p.people.find((q) => q.id === id)).filter(Boolean), T = teamsFor(p, x);
     const fg = (c) => { const n = parseInt(c.slice(1), 16); return ((n >> 16) * 299 + ((n >> 8) & 255) * 587 + (n & 255) * 114) / 1000 < 140 ? '#ffffff' : '#111111'; };
     return [...T.map((t) => ({ team: t, fg: fg(t.color), list: L.filter((q) => q.team === t.id) })), { team: null, fg: '', list: L.filter((q) => !T.some((t) => t.id === q.team)) }].filter((g) => g.list.length);
   };
@@ -1272,5 +1276,5 @@
   }
 
   return { epCode, newCrew, peopleNames, FORMAT, VERSION, BLOCK_TYPES, CREW_COLORS, DEFAULT_LISTS, rid, esc, newBlock, newDay, newProject, normalize, INS, INS_LIST, gfxList, visible, calSync, serialize, merge, mergeComments, commentsOf, commentLines, linkSync, crewMap, crewLabel,
-    techSummary, syncItems, cropOf, cropRect, AUTO_RATIO, themeColor, tint, checks, toText, fromText, patchDiff, patchApply, stateAt, cleanHtml, htmlToText, htmlToMd, mdToHtml, fileBase, footerText, fmtDate, headerRows, prodText, BLOCK_COLORS, setBlockColors, blockColor, BAND_KINDS, bandColor, bandLabel, twinOf, blockWhere, bandText, mapInfo, durOf, sceneLike, newDispo, normDispo, propsList, sceneLists, teamGroups, dayLists, lnoteKey, usesText, noteItems, AVATAR, photoOf };
+    techSummary, syncItems, cropOf, cropRect, AUTO_RATIO, themeColor, tint, checks, toText, fromText, patchDiff, patchApply, stateAt, cleanHtml, htmlToText, htmlToMd, mdToHtml, fileBase, footerText, fmtDate, headerRows, prodText, BLOCK_COLORS, setBlockColors, blockColor, BAND_KINDS, bandColor, bandLabel, twinOf, blockWhere, bandText, mapInfo, durOf, sceneLike, newDispo, normDispo, propsList, sceneLists, teamGroups, teamsFor, dayLists, lnoteKey, usesText, noteItems, AVATAR, photoOf };
 });

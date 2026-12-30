@@ -62,7 +62,7 @@ const read = (n) => RD.normalize(fs.readFileSync(file(n), 'utf8'));
     await p.locator('.blk').first().click({ position: { x: 4, y: 4 } }); await p.evaluate(() => document.activeElement && document.activeElement.blur());
     await key('Control+d', 800); assert.equal(await blks(), b0 + 1, 'duplikovať');
     await key('Control+c'); await key('Control+v', 900); assert.equal(await blks(), b0 + 2, 'vložiť');
-    await key('Delete', 800); assert.equal(await blks(), b0 + 1, 'vymazať');
+    await key('Delete', 300); assert.equal(await blks(), b0 + 2, 'Delete sa najprv pýta'); await p.locator('#dlgBody .dng').click(); await p.waitForTimeout(800); assert.equal(await blks(), b0 + 1, 'vymazať');
     await key('Control+z', 900); assert.equal(await blks(), b0 + 2, 'späť'); await key('Control+z', 900); assert.equal(await blks(), b0 + 1, 'späť druhýkrát');
     await key('Control+Shift+Z', 900); assert.equal(await blks(), b0 + 2, 'znova'); await key('Control+y', 900); assert.equal(await blks(), b0 + 1, 'znova Ctrl+Y');
     await key('ArrowUp'); await key('ArrowDown'); console.log('✓ scéna: D, C, V, Delete, Späť, Znova');

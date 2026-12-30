@@ -4536,17 +4536,18 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
   // tímy postáv: doc.teams {on, m, list [{id, name, color}]}, postava q.team; keď sú vypnuté, všade sa ignorujú
   const TEAM_COL = ['#E53935', '#1E88E5', '#43A047', '#FB8C00', '#8E24AA', '#00ACC1', '#FDD835', '#6D4C41'];
   const teamsOn = () => (doc.teams && doc.teams.on ? doc.teams.list : []);
-  // poradie tímov platí pre celý scenár (panel scény, výpisy, PDF, Word); mení sa ťahaním pruhu tímu alebo šípkami v Postavách
+  // poradie tímov pre celý scenár = šípky v Postavách; ťahaním pruhu tímu v produkčnom stĺpci sa mení iba poradie v tej scéne (obj.tord)
   const teamMove = (id, to) => { const L = doc.teams.list, i = L.findIndex((t) => t.id === id); if (i < 0 || to < 0 || to >= L.length || i === to) return; L.splice(to, 0, L.splice(i, 1)[0]); doc.teams.m = Date.now(); commit(doc); const y = $('main').scrollTop; renderMain(); $('main').scrollTop = y; };
-  let teamDragId = '';
-  function teamDrag(head, box, t) {
+  let teamDragId = null;
+  function teamDrag(head, box, t, obj, done) {
     head.draggable = true;
-    head.addEventListener('dragstart', (e) => { e.stopPropagation(); teamDragId = t.id; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/x-rdteam', t.id); });
-    head.addEventListener('dragend', () => { teamDragId = ''; box.classList.remove('tover'); });
-    const over = (e) => { if (!teamDragId) return; e.preventDefault(); e.stopPropagation(); box.classList.toggle('tover', teamDragId !== t.id); };
+    head.addEventListener('dragstart', (e) => { e.stopPropagation(); teamDragId = { id: t.id, obj }; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/x-rdteam', t.id); });
+    head.addEventListener('dragend', () => { teamDragId = null; box.classList.remove('tover'); });
+    const over = (e) => { if (!teamDragId || teamDragId.obj !== obj) return; e.preventDefault(); e.stopPropagation(); box.classList.toggle('tover', teamDragId.id !== t.id); };
     box.addEventListener('dragenter', over); box.addEventListener('dragover', over);
     box.addEventListener('dragleave', (e) => { if (!box.contains(e.relatedTarget)) box.classList.remove('tover'); });
-    box.addEventListener('drop', (e) => { if (!teamDragId) return; e.preventDefault(); e.stopPropagation(); const id = teamDragId; teamDragId = ''; box.classList.remove('tover'); teamMove(id, doc.teams.list.findIndex((x) => x.id === t.id)); });
+    box.addEventListener('drop', (e) => { if (!teamDragId || teamDragId.obj !== obj) return; e.preventDefault(); e.stopPropagation(); const id = teamDragId.id; teamDragId = null; box.classList.remove('tover');       const o = RD.teamsFor(doc, obj).map((x) => x.id), i = o.indexOf(id), j = o.indexOf(t.id); if (i < 0 || j < 0 || i === j) return; o.splice(j, 0, o.splice(i, 1)[0]);
+      if (o.join() === doc.teams.list.map((x) => x.id).join()) delete obj.tord; else obj.tord = o; done(); });
   }
   // compact = panel scény, ktorá sa práve neupravuje: tímy bez postavy v scéne sú iba ako malé tlačidlo na pridanie
   function peopleEditor(obj, key, onChange, compact) {
@@ -4554,7 +4555,7 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
     const order = () => obj[key].sort((x, y) => doc.people.findIndex((p) => p.id === x) - doc.people.findIndex((p) => p.id === y));
     const draw = () => {
       chips.innerHTML = '';
-      const teams = teamsOn(), inTeam = (t) => doc.people.filter((q) => q.name && q.team === t.id);
+      const teams = RD.teamsFor(doc, obj), inTeam = (t) => doc.people.filter((q) => q.name && q.team === t.id);
       const groups = [...teams.map((t) => [t, inTeam(t)]).filter((x) => x[1].length), [null, doc.people.filter((q) => q.name && !teams.some((t) => t.id === q.team))]];
       const none = compact ? groups.filter(([t, list]) => t && !list.some((q) => obj[key].includes(q.id))) : [];
       for (const [t, list] of groups) {
@@ -4566,7 +4567,7 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
             if (full) obj[key] = obj[key].filter((id) => !ids.includes(id)); else for (const id of ids) if (!obj[key].includes(id)) obj[key].push(id);
             order(); onChange(); draw();
           } }, t.name || 'TÍM', h('small', {}, `${n}/${ids.length}`)));
-          teamDrag(row.firstChild, row, t); row.firstChild.title += ' · ťahaním zmeníte poradie tímov';
+          teamDrag(row.firstChild, row, t, obj, () => { onChange(); draw(); }); row.firstChild.title += ' · ťahaním zmeníte poradie v tejto scéne';
           chips.append(row);
         }
       for (const q of list) {
@@ -4913,11 +4914,20 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
         { label: 'Presunúť do iného dňa…', fn: () => moveToDay(d, b) },
         { label: 'Kopírovať blok/deň pre Clauda', fn: () => openClaude(d.id) },
       ]) }, ico('more')),
-      h('button', { title: 'Vymazať', class: 'dng', onclick: () => delBlock(d, b) }, ico('trash')));
+      h('button', { title: 'Vymazať', class: 'dng', onclick: () => delAsk(d, b) }, ico('trash')));
     return box;
   }
   const blockCopy = (b) => { const c = RD.normalize({ days: [{ blocks: [JSON.parse(JSON.stringify(b))] }] }).days[0].blocks[0]; c.id = RD.rid('b'); delete c.log; return c; };
   function dupBlock(d, b) { const c = blockCopy(b); d.blocks.splice(d.blocks.indexOf(b) + 1, 0, c); commit(c); renderMain(); return c; }
+  // vymazanie scény tlačidlom alebo klávesom sa vždy potvrdzuje (Backspace mimo textu inak zmazal celú scénu)
+  function delAsk(d, b) {
+    const kind = b.type === 'scene' ? 'scénu' : 'blok', name = b.title || RD.BLOCK_TYPES[b.type].short, tx = RD.htmlToText(b.text || '').trim().replace(/\s+/g, ' ');
+    const no = h('button', { onclick: closeDialog }, 'Zrušiť');
+    dialog(`Vymazať celú ${kind}?`.replace('celú blok', 'celý blok'), h('div', {}, h('p', {}, 'Chystáte sa vymazať: ', h('b', {}, `${b.time ? b.time + ' ' : ''}${name}`)),
+      tx ? h('p', { class: 'note-s' }, tx.length > 160 ? tx.slice(0, 160) + '…' : tx) : null,
+      h('div', { class: 'btns' }, no, h('button', { class: 'dng', onclick: () => { closeDialog(); delBlock(d, b); } }, ico('trash', `Vymazať ${kind}`)))));
+    setTimeout(() => no.focus(), 30);      // Enter ani ďalší Backspace nič nezmaže
+  }
   function delBlock(d, b) {
     const k = d.blocks.indexOf(b), copy = JSON.stringify(b); if (k < 0) return;
     d.blocks.splice(k, 1); (doc.gone = doc.gone || {})[b.id] = Date.now(); commit(null); renderMain();
@@ -4942,7 +4952,7 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(at.b.title || '').catch(() => {});      // nech staršia fotka v schránke neprebije scénu
       if (k === 'x') delBlock(at.d, at.b); else toast('Scéna je skopírovaná.');
     } else if (mod && !e.shiftKey && !e.altKey && k === 'd') { e.preventDefault(); focusBlk(dupBlock(at.d, at.b).id); }
-    else if (!mod && (e.key === 'Delete' || e.key === 'Backspace')) { e.preventDefault(); delBlock(at.d, at.b); }
+    else if (!mod && (e.key === 'Delete' || e.key === 'Backspace')) { e.preventDefault(); delAsk(at.d, at.b); }
     else if (!mod && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
       const j = i + (e.key === 'ArrowUp' ? -1 : 1); e.preventDefault(); if (j < 0 || j >= at.d.blocks.length) return;
       if (e.altKey) { at.d.blocks.splice(j, 0, at.d.blocks.splice(i, 1)[0]); commit(at.b); renderMain(); focusBlk(at.b.id); } else focusBlk(at.d.blocks[j].id);
@@ -4951,7 +4961,7 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
   // prehľad klávesových skratiek (F1, ⌘/ alebo Pomoc v menu)
   const KEYS = [
     ['Všade', [['⌘ N', 'Nový scenár'], ['⌘ O', 'Otvoriť'], ['⇧ ⌘ O', 'Prehliadač projektov'], ['⌘ S', 'Uložiť'], ['⌘ Z', 'Späť'], ['⇧ ⌘ Z', 'Znova'], ['⌘ F', 'Hľadať'], ['⌘ E', 'Export'], ['⌘ P', 'Export PDF'], ['⌘ ,', 'Nastavenia'], ['F1', 'Klávesové skratky'], ['Esc', 'Zavrieť okno, zrušiť výber, odísť z textu']]],
-    ['Scenár – označená scéna', [['⌘ C', 'Kopírovať'], ['⌘ X', 'Vystrihnúť'], ['⌘ V', 'Vložiť pod scénu'], ['⌘ D', 'Duplikovať'], ['Delete', 'Vymazať'], ['↑ ↓', 'Predošlá / ďalšia scéna'], ['⌥ ↑ ↓', 'Posunúť scénu'], ['⌘ Enter', 'Pridať scénu'], ['⌘ K', 'Kontrola scenára']]],
+    ['Scenár – označená scéna', [['⌘ C', 'Kopírovať'], ['⌘ X', 'Vystrihnúť'], ['⌘ V', 'Vložiť pod scénu'], ['⌘ D', 'Duplikovať'], ['Delete', 'Vymazať (s potvrdením)'], ['↑ ↓', 'Predošlá / ďalšia scéna'], ['⌥ ↑ ↓', 'Posunúť scénu'], ['⌘ Enter', 'Pridať scénu'], ['⌘ K', 'Kontrola scenára']]],
     ['Knižnica', [['↑ ↓ ← →', 'Pohyb po kartách'], ['⇧ + klik / šípky', 'Vybrať viac'], ['⌘ + klik', 'Pridať alebo odobrať z výberu'], ['⌘ A', 'Vybrať všetko'], ['⇧ ⌘ A', 'Zrušiť výber'], ['Enter', 'Otvoriť'], ['⌘ C', 'Kopírovať'], ['⌘ X', 'Vystrihnúť'], ['⌘ V', 'Vložiť do zobrazenej knižnice'], ['⌘ D', 'Duplikovať'], ['Delete', 'Vymazať (s potvrdením)'], ['F5', 'Obnoviť']]],
   ];
   function openKeys() {
@@ -7084,7 +7094,7 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
     const add = () => { const k = T.list.length; T.list.push({ id: RD.rid('t'), name: 'TÍM ' + String.fromCharCode(65 + (k % 26)), color: TEAM_COL[k % TEAM_COL.length] }); };
     const card = h('div', { class: 'card' }, h('h3', {}, 'Tímy'),
       h('label', { class: 'chk' }, h('input', { type: 'checkbox', id: 'teamsOn', checked: T.on, onchange: (e) => { T.on = e.target.checked; if (T.on && !T.list.length) { add(); add(); } save(true); } }), ' Rozdeliť postavy na tímy'),
-      h('p', { class: 'note-s' }, T.on ? 'V scéne potom jedným klikom vyberiete celý tím, alebo každú postavu zvlášť.' : 'Keď je vypnuté, tímy sa nikde nezobrazujú.'));
+      h('p', { class: 'note-s' }, T.on ? 'V scéne potom jedným klikom vyberiete celý tím, alebo každú postavu zvlášť. Poradie tu platí pre celý scenár; v jednej scéne ho zmeníte ťahaním tímu v produkčnom stĺpci.' : 'Keď je vypnuté, tímy sa nikde nezobrazujú.'));
     if (T.on) card.append(h('div', { class: 'teams' }, T.list.map((t, i) => h('div', { class: 'teamed' },
       h('input', { type: 'color', value: t.color, title: 'Farba tímu', onchange: (e) => { t.color = e.target.value; save(true); } }),
       h('input', { value: t.name, placeholder: 'NÁZOV TÍMU', oninput: (e) => { t.name = e.target.value; save(false); }, onchange: () => renderMain() }),

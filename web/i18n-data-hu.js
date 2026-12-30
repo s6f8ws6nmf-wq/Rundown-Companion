@@ -2,6 +2,14 @@
 (function (root) {
   'use strict';
   const DICT = {
+    "Vymazať celú scénu?": "Törli az egész jelenetet?",
+    "Vymazať celý blok?": "Törli az egész blokkot?",
+    "Chystáte sa vymazať:": "Törölni készül:",
+    "Vymazať scénu": "Jelenet törlése",
+    "Vymazať blok": "Blokk törlése",
+    "Vybrať celý tím · ťahaním zmeníte poradie v tejto scéne": "Egész csapat kiválasztása · húzással átrendezhető ebben a jelenetben",
+    "Zrušiť celý tím · ťahaním zmeníte poradie v tejto scéne": "Egész csapat törlése · húzással átrendezhető ebben a jelenetben",
+    "V scéne potom jedným klikom vyberiete celý tím, alebo každú postavu zvlášť. Poradie tu platí pre celý scenár; v jednej scéne ho zmeníte ťahaním tímu v produkčnom stĺpci.": "A jelenetben egy kattintással az egész csapat vagy minden szereplő külön kiválasztható. Az itteni sorrend az egész forgatókönyvre érvényes; egy jelenetben a csapat húzásával módosíthatja a gyártási oszlopban.",
     "Posunúť tím vyššie": "Csapat feljebb",
     "Posunúť tím nižšie": "Csapat lejjebb",
     "Pridať celý tím do scény": "Az egész csapat hozzáadása a jelenethez",

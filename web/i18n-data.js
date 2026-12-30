@@ -3,6 +3,14 @@
 (function (root) {
   'use strict';
   const DICT = {
+    "Vymazať celú scénu?": "Delete the whole scene?",
+    "Vymazať celý blok?": "Delete the whole block?",
+    "Chystáte sa vymazať:": "You are about to delete:",
+    "Vymazať scénu": "Delete scene",
+    "Vymazať blok": "Delete block",
+    "Vybrať celý tím · ťahaním zmeníte poradie v tejto scéne": "Select the whole team · drag to reorder in this scene",
+    "Zrušiť celý tím · ťahaním zmeníte poradie v tejto scéne": "Deselect the whole team · drag to reorder in this scene",
+    "V scéne potom jedným klikom vyberiete celý tím, alebo každú postavu zvlášť. Poradie tu platí pre celý scenár; v jednej scéne ho zmeníte ťahaním tímu v produkčnom stĺpci.": "In a scene, one click then selects the whole team, or each character separately. The order here applies to the whole rundown; drag a team in the production column to change it in a single scene.",
     "Posunúť tím vyššie": "Move team up",
     "Posunúť tím nižšie": "Move team down",
     "Pridať celý tím do scény": "Add the whole team to the scene",

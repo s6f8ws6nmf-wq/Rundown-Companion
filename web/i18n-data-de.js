@@ -2,6 +2,14 @@
 (function (root) {
   'use strict';
   const DICT = {
+    "Vymazať celú scénu?": "Ganze Szene löschen?",
+    "Vymazať celý blok?": "Ganzen Block löschen?",
+    "Chystáte sa vymazať:": "Sie löschen gleich:",
+    "Vymazať scénu": "Szene löschen",
+    "Vymazať blok": "Block löschen",
+    "Vybrať celý tím · ťahaním zmeníte poradie v tejto scéne": "Ganzes Team auswählen · Ziehen ändert die Reihenfolge in dieser Szene",
+    "Zrušiť celý tím · ťahaním zmeníte poradie v tejto scéne": "Ganzes Team abwählen · Ziehen ändert die Reihenfolge in dieser Szene",
+    "V scéne potom jedným klikom vyberiete celý tím, alebo každú postavu zvlášť. Poradie tu platí pre celý scenár; v jednej scéne ho zmeníte ťahaním tímu v produkčnom stĺpci.": "In der Szene wählen Sie dann mit einem Klick das ganze Team oder jede Figur einzeln. Die Reihenfolge hier gilt für das ganze Drehbuch; in einer einzelnen Szene ändern Sie sie durch Ziehen des Teams in der Produktionsspalte.",
     "Posunúť tím vyššie": "Team nach oben",
     "Posunúť tím nižšie": "Team nach unten",
     "Pridať celý tím do scény": "Ganzes Team zur Szene hinzufügen",

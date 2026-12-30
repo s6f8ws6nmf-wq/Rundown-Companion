@@ -271,7 +271,7 @@
     if (x.camCount && !(x.cams || []).length) t.push(`<span class="chip">${x.camCount}× CAM</span>`);
     for (const c of (x.cams || []).concat(x.sound || [])) t.push(`<span class="chip">${esc(c)}</span>`);
     const one = (q) => `<span class="chip pp"><img src="${RD.photoOf(q)}">${esc(q.name.toUpperCase())}</span>`;
-    const pp = RD.teamGroups(p, x.people).map((g) => (g.team ? `<div class="tmb" style="border-color:${g.team.color}"><b style="background:${g.team.color};color:${g.fg}">${esc(T(g.team.name || 'TÍM').toUpperCase())}</b><div class="chips">${g.list.map(one).join('')}</div></div>` : `<div class="chips">${g.list.map(one).join('')}</div>`));
+    const pp = RD.teamGroups(p, x).map((g) => (g.team ? `<div class="tmb" style="border-color:${g.team.color}"><b style="background:${g.team.color};color:${g.fg}">${esc(T(g.team.name || 'TÍM').toUpperCase())}</b><div class="chips">${g.list.map(one).join('')}</div></div>` : `<div class="chips">${g.list.map(one).join('')}</div>`));
     return (t.length ? `<div class="chips">${t.join('')}</div>` : '') + pp.join('');
   }
   // scéna vyššia asi ako štvrtina strany → riadok sa smie rozdeliť medzi strany
