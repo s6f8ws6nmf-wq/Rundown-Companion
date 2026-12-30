@@ -5,7 +5,7 @@ const listeners = {};
 ipcRenderer.on('rd:event', (e, ev, data) => { for (const fn of listeners[ev] || []) fn(data); });
 const call = (name) => (a) => ipcRenderer.invoke('rd:' + name, a || {});
 contextBridge.exposeInMainWorld('rdHost', {
-  load: call('load'), save: (a) => { ipcRenderer.send('rd:touched'); return ipcRenderer.invoke('rd:save', a); },
+  load: call('load'), saveImg: call('saveImg'), save: (a) => { ipcRenderer.send('rd:touched'); return ipcRenderer.invoke('rd:save', a); },
   exportFile: call('exportFile'), toNumbers: process.platform === 'darwin' || process.env.RDC_NUMBERS ? call('toNumbers') : null, expDirPick: call('expDirPick'), exportShow: call('exportShow'), exportPdf: call('exportPdf'), renderPdf: call('renderPdf'), pdfJob: call('pdfJob'), pdfImg: call('pdfImg'), pdfCancel: call('pdfCancel'), heicConvert: call('heicConvert'), dispoPdfBeside: call('dispoPdfBeside'), mailCompose: call('mailCompose'), http: call('http'), openUrl: call('openUrl'), talentOpen: call('talentOpen'), talentFetch: call('talentFetch'), talentRender: call('talentRender'), talentPageHtml: call('talentPageHtml'), talentProbe: call('talentProbe'), talentProbeWin: call('talentProbeWin'), talentLogout: call('talentLogout'), waOpen: call('waOpen'), waChats: call('waChats'), waRead: call('waRead'), waCompose: call('waCompose'), waForget: call('waForget'),
   prefGet: call('prefGet'), prefSet: call('prefSet'), copy: call('copy'), paste: call('paste'),
   archiveList: call('archiveList'), archiveRead: call('archiveRead'), archiveSave: call('archiveSave'), sharedRead: call('sharedRead'), sharedWrite: call('sharedWrite'), archiveOpen: call('archiveOpen'),

@@ -129,6 +129,7 @@ body.noside #side{display:none}
 .blk:hover{border-color:var(--line3)}
 .blk.act{border-color:var(--acc);box-shadow:0 0 0 3px var(--acc-s),var(--shadow);z-index:1}
 .blk .L{padding:14px 16px 16px;min-width:0}
+.blk.cv:not(.act):not(:hover)>:is(.L,.R){content-visibility:auto}
 .blk .R{background:var(--soft);padding:14px;border-left:1px solid var(--line2);font-size:13px;min-width:0;border-radius:0 var(--r) var(--r) 0}
 .blk.crew-A{border-left:4px solid var(--A)} .blk.crew-A .L{background:linear-gradient(90deg,var(--A-s),transparent 70%)}
 .blk.crew-B{border-left:4px solid var(--B)} .blk.crew-B .L{background:linear-gradient(90deg,var(--B-s),transparent 70%)}
@@ -1865,3 +1866,5 @@ textarea.cbox{display:block;width:100%;min-height:130px;resize:none;overflow:hid
 .lspick{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}.lspick button{display:inline-flex;align-items:center;gap:5px;border-radius:20px;padding:5px 12px;font-size:12.5px}.lspick button svg{width:13px;height:13px}.lspick button.on{background:var(--acc)!important;border-color:var(--acc);color:#fff!important;font-weight:600}
 .lists select.lsday{max-width:320px}.lins .lsxr{grid-template-columns:1fr minmax(140px,34%)!important}.lins .lsxr>b{color:var(--txt,inherit)}.l-gfx .ldt{color:#0E8A8A}.l-prestrih .ldt{color:#7C3AED}.l-clif .ldt{color:#D96A00}
 .ppc>.chip.all,.ppc>.chip.add{display:none}
+/* prilepená hlavička dňa: zakryje aj okraj a tieň scény po stranách a pod ňou sa scéna mäkko stratí */
+.dayhead{z-index:7;box-shadow:-24px 0 0 var(--bg),24px 0 0 var(--bg),0 7px 8px -1px var(--bg)}

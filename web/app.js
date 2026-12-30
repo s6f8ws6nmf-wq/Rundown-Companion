@@ -61,7 +61,7 @@
   let doc = RD.newProject();
   let view = 'head';
   let active = '', activeDay = '';      // označená scéna (id) a jej deň – to isté id môže byť v dvoch dňoch
-  let saveT = null, histT = null, dirty = false;
+  let saveT = null, histT = null, dirty = false, titleT = null, dirtyAt = 0, typedAt = 0, saveBig = false;      // saveBig = scenár s veľkými fotkami (nad 2 MB)
   const hist = []; let lastSnap = '';
   const prefs = { groqKey: '', groqModel: window.RDAI.DEFAULT_MODEL, theme: 'auto', sceneDef: { cams: [], sound: [], location: '', host: false } };
 
@@ -272,10 +272,11 @@
     try { noteEdit(obj); } catch (_) {}
     if (noScen && docSig(doc, false) !== pristine) { noScen = false; document.body.classList.remove('noscen'); }      // something real was written → it is a scenario now
     $('saveState').textContent = 'Neuložené'; dirty = true;
-    clearTimeout(saveT); saveT = setTimeout(save, 700);
-    clearTimeout(histT); histT = setTimeout(snapshot, 500);
+    if (!dirtyAt) dirtyAt = t; typedAt = t;
+    clearTimeout(saveT); saveT = setTimeout(save, saveBig && t - dirtyAt < 15000 ? 2500 : 700);
+    clearTimeout(histT); histT = setTimeout(snapshot, saveBig ? 1200 : 500);
     if (!opts || opts.side !== false) renderSideSoon();
-    setTitle();
+    clearTimeout(titleT); titleT = setTimeout(setTitle, 250);
   }
   const fut = [];      // zásobník pre Znova (⇧⌘Z / Ctrl+Y)
   // História nesmie kopírovať fotky: data: reťazce sú v zásobníku iba raz a v snímke je len odkaz (inak 80 kópií scenára s fotkami
@@ -288,6 +289,41 @@
     let i = BIG.get(v); if (i === undefined) { i = bigList.push(v) - 1; BIG.set(v, i); }
     return '\u0001B' + i;
   });
+  // Uloženie na Macu / Windows: veľké fotky sa do jadra pošlú iba raz, v texte je potom len odkaz – inak sa pri každom uložení kopíruje celý súbor a písanie zamrzne
+  let saveSid = Math.random().toString(36).slice(2); const sentImg = new Set(), badImg = new Set();      // saveSid sa mení s každým otvoreným dokumentom (čísla fotiek začínajú odznova)
+  const saveArgs = () => {
+    const rest = { title: doc.title, base: RD.fileBase(doc), show: doc.show }; if (Host.kind !== 'mac') return { text: RD.serialize(doc), ...rest };
+    const imgs = {}; let size = 0;
+    const text = JSON.stringify(doc, (k, v) => {
+      if (typeof v !== 'string' || v.length < 2000 || !v.startsWith('data:')) return v;
+      let i = BIG.get(v); if (i === undefined) { i = bigList.push(v) - 1; BIG.set(v, i); }
+      if (badImg.has(i)) return v;
+      if (!sentImg.has(i)) { if (/["\\\u0000-\u001f]/.test(v)) { badImg.add(i); return v; } imgs[i] = v; }
+      size += v.length; return '\u0001B' + i;
+    }, 1);
+    saveBig = size + text.length > 2e6; return { text, imgs, sid: saveSid, ...rest };
+  };
+  // po otvorení sa fotky pošlú do jadra po jednej na pozadí, aby nezamrzlo ani prvé uloženie
+  let warmT = null;
+  function warmImgs() {
+    clearTimeout(warmT); if (Host.kind !== 'mac' || !Host.saveImg || !doc) return; const list = [], st = [doc];
+    while (st.length) { const o = st.pop(); for (const v of Object.values(o)) { if (v && typeof v === 'object') st.push(v); else if (typeof v === 'string' && v.length >= 2000 && v.startsWith('data:')) list.push(v); } }
+    let n = 0; for (const v of list) n += v.length; saveBig = n > 2e6;
+    const step = async () => {
+      if (Date.now() - typedAt < 400) { warmT = setTimeout(step, 500); return; }
+      const v = list.shift(); if (v === undefined) return;
+      let i = BIG.get(v); if (i === undefined) { i = bigList.push(v) - 1; BIG.set(v, i); }
+      if (!sentImg.has(i) && !badImg.has(i)) { if (/["\\\u0000-\u001f]/.test(v)) badImg.add(i); else { try { const sid = saveSid; if (await Host.saveImg({ sid, i, v }) && sid === saveSid) sentImg.add(i); if (sid !== saveSid) return; } catch (_) { return; } } }
+      warmT = setTimeout(step, 15);
+    };
+    warmT = setTimeout(step, 1200);
+  }
+  async function hostSave() {
+    const x = saveArgs(), r = await Host.save(x);
+    if (r === 'need') { sentImg.clear(); return Host.save(saveArgs()); }      // jadro fotku nepozná → pošlú sa všetky znova
+    if (x.sid === saveSid) for (const i of Object.keys(x.imgs || {})) sentImg.add(Number(i));
+    return r;
+  }
   const unpack = (s) => JSON.parse(s, (k, v) => (typeof v === 'string' && v.charCodeAt(0) === 1 && v[1] === 'B' ? bigList[Number(v.slice(2))] : v));
   function snapshot() {
     const s = pack(); if (s === lastSnap) return;
@@ -310,11 +346,13 @@
   function commitSave() { doc.m = Date.now(); clearTimeout(saveT); saveT = setTimeout(save, 300); }
   async function save() {
     if (pristine && docSig(doc, !noScen) === pristine) { $('saveState').textContent = ''; dirty = false; return; }      // a new, still empty scenario – no file yet
-    $('saveState').textContent = 'Ukladám…';
+    $('saveState').textContent = 'Ukladám…'; dirtyAt = 0; const at0 = typedAt;
     stampBy();
-    try { await Host.save({ text: RD.serialize(doc), title: doc.title, base: RD.fileBase(doc), show: doc.show }); $('saveState').textContent = 'Uložené'; dirty = false; pristine = ''; if (noScen) { noScen = false; setTitle(); renderSide(); } onlineSoon(); castingSoon(); autoArcSoon(); dispoPdfSoon(); }
+    try { await hostSave(); if (typedAt === at0) { $('saveState').textContent = 'Uložené'; dirty = false; } pristine = ''; if (noScen) { noScen = false; setTitle(); renderSide(); } onlineSoon(); castingSoon(); autoArcSoon(); dispoPdfSoon(); }
     catch (e) { $('saveState').textContent = 'Neuložené!'; toast('Uloženie zlyhalo: ' + e.message); }
   }
+
+  window.addEventListener('blur', () => { if (dirty && saveBig) { clearTimeout(saveT); save(); } });      // prepnutie do inej appky = hneď uložiť
 
   // ---------- toast / dialogs ----------
   let toastT = null;
@@ -533,7 +571,7 @@
     document.execCommand('insertHTML', false, ins);
   });
   // formatting bar
-  let fmtEl = null;
+  let fmtEl = null, fmtT = null;
   document.addEventListener('focusin', (e) => {
     const el = e.target.closest && e.target.closest('.rt');
     fmtEl = el || null;
@@ -564,7 +602,7 @@
     f.style.left = Math.max(6, Math.min(r.right - f.offsetWidth - 10, innerWidth - f.offsetWidth - 6)) + 'px';
   }
   $('main').addEventListener('scroll', placeFmt, { passive: true });
-  document.addEventListener('input', (e) => { if (fmtEl && e.target.closest && e.target.closest('.rt') === fmtEl) placeFmt(); });
+  document.addEventListener('input', (e) => { if (fmtEl && e.target.closest && e.target.closest('.rt') === fmtEl) { clearTimeout(fmtT); fmtT = setTimeout(placeFmt, 120); } });
   window.addEventListener('resize', placeFmt);
   $('fmt').addEventListener('mousedown', (e) => e.preventDefault());
   // červené písmo: jeden výpočet pre tlačidlo „A“ aj pre jeho kliknutie – A je červené, keď text ešte červený nie je (klik ho zafarbí),
@@ -605,7 +643,7 @@
       x.classList.toggle('on', on);
     }
   };
-  document.addEventListener('selectionchange', () => { if (fmtEl && !$('fmt').hidden) redBtnDraw(); });
+  let redT = null; document.addEventListener('selectionchange', () => { if (!fmtEl || $('fmt').hidden) return; clearTimeout(redT); redT = setTimeout(redBtnDraw, Date.now() - typedAt < 1000 ? 200 : 30); });
   $('fmt').addEventListener('click', async (e) => {
     const b = e.target.closest('button'); if (!b || !fmtEl) return;
     const c = b.dataset.c;
@@ -788,7 +826,7 @@
   const arcLast = (el, label, onclick, on, title) => el.append(h('div', { class: 'ssep' }), h('button', { class: 'sv' + (on ? ' on' : ''), title, onclick }, ico('archive', label)));
   const arcView = (el) => arcLast(el, 'Archív', () => setProjView('arc'), view === 'projects' && projView === 'arc', 'Ukázať v knižnici: archív');
   function renderSide() {
-    drawState();
+    drawState(); lazySoon();
     const s = $('side'); const top = s.scrollTop; const dbox = $('docBox'); s.innerHTML = '';
     { const dk = dbox.querySelector('#docKind'); if (dk) { dk.innerHTML = ''; dk.append(kindIc({ cast: 'pres', prod: 'dispo', pre: 'plan' }[mod] || 'scen')); } }
     s.append(dbox);      // name of the scenario / dispositions / presentation (SxxExx + title) at the top of the side panel
@@ -4217,9 +4255,19 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
     }
   }
   addEventListener('resize', () => { try { drawTwins(); } catch (_) {} });
+  // Dlhý scenár: scény mimo obrazovky prehliadač pri písaní preskočí (content-visibility). Najprv sa odmeria ich skutočná výška, aby posúvanie neskákalo.
+  let lazyT = null, lazyW = 0;
+  function lazyBlks() {
+    const m = $('main'), L = m ? [...m.querySelectorAll('.blk')] : []; if (L.length < 20 || !window.CSS || !CSS.supports('content-visibility', 'auto')) return;
+    const todo = L.filter((e) => !e.classList.contains('cv')).flatMap((e) => [...e.children].filter((x) => x.classList.contains('L') || x.classList.contains('R')));
+    const hs = todo.map((x) => x.offsetHeight); todo.forEach((x, i) => { if (hs[i]) x.style.containIntrinsicSize = `auto 100px auto ${hs[i]}px`; });
+    L.forEach((e) => e.classList.add('cv')); lazyW = m.clientWidth;
+  }
+  const lazySoon = (ms) => { clearTimeout(lazyT); lazyT = setTimeout(() => { if (Date.now() - typedAt < 1000) return lazySoon(1200); try { lazyBlks(); } catch (_) {} }, ms || 600); };
+  addEventListener('resize', () => { const m = $('main'); if (!m || m.clientWidth === lazyW) return; m.querySelectorAll('.blk.cv').forEach((e) => e.classList.remove('cv')); lazySoon(); });
   let twinSig = '', twinScroll = 0;
   $('main').addEventListener('scroll', () => { twinScroll = Date.now(); }, { passive: true });
-  setInterval(() => { try { const m = $('main'); if (Date.now() - twinScroll < 600 || !m || !m.querySelector('.blk.band')) return; const g = m.scrollHeight + '|' + m.clientWidth + '|' + [...m.querySelectorAll('.blk.band')].map((e) => e.offsetTop + ':' + e.offsetHeight).join(','); if (g !== twinSig) { twinSig = g; drawTwins(); } } catch (_) {} }, 400);
+  setInterval(() => { try { const m = $('main'); if (Date.now() - twinScroll < 600 || Date.now() - typedAt < 1500 || !m || !m.querySelector('.blk.band')) return; const g = m.scrollHeight + '|' + m.clientWidth + '|' + [...m.querySelectorAll('.blk.band')].map((e) => e.offsetTop + ':' + e.offsetHeight).join(','); if (g !== twinSig) { twinSig = g; drawTwins(); } } catch (_) {} }, 400);
 
   function setActive(id, el) {
     el = el || document.querySelector(`.blk[data-id="${id}"]`); const day = (el && el.dataset.day) || '';
@@ -6663,7 +6711,7 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
       } catch (_) {}
     }, Number(localStorage.getItem('rd.test.dpdfMs')) || 30000);
   }
-  function commitQuiet() { doc.m = Date.now(); clearTimeout(saveT); saveT = setTimeout(async () => { stampBy(); try { await Host.save({ text: RD.serialize(doc), title: doc.title, base: RD.fileBase(doc), show: doc.show }); $('saveState').textContent = 'Uložené'; dirty = false; } catch (_) {} }, 700); }
+  function commitQuiet() { doc.m = Date.now(); clearTimeout(saveT); saveT = setTimeout(async () => { stampBy(); try { await hostSave(); $('saveState').textContent = 'Uložené'; dirty = false; } catch (_) {} }, 700); }
   function onlineStatus() { for (const n of document.querySelectorAll('.onlst')) n.textContent = onlineMsg; }
   // public link: Nextcloud account → OCS share link (read only); public folder link → the file inside that folder
   async function onlineLink(path) {
@@ -8182,7 +8230,7 @@ Vráť CELÝ návrh znova v rovnakom formáte – aj scény z predošlého návr
   function castingSoon() {
     if (!Host.castingSave || Host.kind === 'remote' || !doc.pres || !doc.title || !doc.show) return;
     clearTimeout(castingT);
-    castingT = setTimeout(async () => { try { const t = castingSnap(); if (t !== lastCasting) { await Host.castingSave({ show: doc.show, name: doc.title, text: t }); lastCasting = t; } } catch (_) {} }, 4000);
+    castingT = setTimeout(async () => { try { const t = castingSnap(); if (t !== lastCasting) { await Host.castingSave({ show: doc.show, name: doc.title, text: t }); lastCasting = t; } } catch (_) {} }, saveBig ? 20000 : 4000);
   }
   // nový scenár: ponúknuť načítanie podnikov z prezentácií knižnice (názov, miesto, postavy, údaje o podniku, snímky)
   async function pickCasting(show) {
@@ -11140,7 +11188,7 @@ Vráť CELÝ návrh znova v rovnakom formáte – aj scény z predošlého návr
     pristine = data && data.text ? '' : docSig(doc, false);
     // old scenarios remember /Rundown Companion/… as the folder of their files – uploads would create that folder again → move it into RUNDOWN APPS
     if (doc.nextcloud && /^\/?_?Rundown Companion(\/|$)/i.test(String(doc.nextcloud.dir || ''))) { try { doc.nextcloud.dir = ncDefDir(); } catch (_) { doc.nextcloud.dir = ''; } }
-    hist.length = 0; fut.length = 0; BIG.clear(); bigList.length = 0; lastSnap = pack();
+    hist.length = 0; fut.length = 0; BIG.clear(); bigList.length = 0; sentImg.clear(); badImg.clear(); saveSid = Math.random().toString(36).slice(2); saveBig = false; dirtyAt = 0; warmImgs(); lastSnap = pack();
     view = doc.days.some((d) => d.blocks.length) ? 'all' : 'head';      // an opened scenario starts in Scenár (all days in one scroll)
     // a shared link that may edit only one day / scene / the dispozície: open right there, without the rest of the scenario
     const sc = data && data.scope && data.scope !== 'all' ? data.scope : '';

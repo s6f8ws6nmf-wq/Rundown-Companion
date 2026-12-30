@@ -17,7 +17,7 @@ function createMirror({ getDirs, stateFile, trashDir, writeAtomic, mergeText, on
   let state = {}; try { state = JSON.parse(fs.readFileSync(stateFile, 'utf8')) || {}; } catch (_) {}
   const saveState = () => { try { writeAtomic(stateFile, JSON.stringify(state)); } catch (_) {} };
   const NEWDIR = /^(00 SYSTEM|01 LIBRARY|02 LOCATIONS|03 CREW|04 STARS)\//;
-  const isOurs = (n, rel) => NEWDIR.test(rel || '') && /\.(rundown|json|pdf|xlsx|docx|png|jpe?g)$/i.test(n);   // iba strom 00–04
+  const isOurs = (n, rel) => NEWDIR.test(rel || '') && !/^00 SYSTEM\/presence\//.test(rel) && /\.(rundown|json|pdf|xlsx|docx|png|jpe?g)$/i.test(n);   // iba strom 00–04
   const BIN = (rel) => /\.(pdf|xlsx|docx|png|jpe?g)$/i.test(rel);                  // the dispozície PDF next to a scenario: copied as bytes, no merge (newer wins)
   const RUN = (rel) => /\.rundown$/i.test(rel);
   const read = (f, rel) => (BIN(rel) ? fs.readFileSync(f) : fs.readFileSync(f, 'utf8'));
@@ -57,6 +57,12 @@ function createMirror({ getDirs, stateFile, trashDir, writeAtomic, mergeText, on
   const sig = (f) => { const s = fs.statSync(f); return Math.round(s.mtimeMs) + ':' + s.size; };
   const put = (f, text) => {
     fs.mkdirSync(path.dirname(f), { recursive: true });
+    const d = getDirs();
+    if (d && !path.relative(d.b, f).startsWith('..')) {      // do zálohy: dočasný súbor mimo iCloudu, žiadna kópia .bak (obe by iCloud tiež nahrával)
+      const t = path.join(path.dirname(stateFile), 'mirror.tmp-' + process.pid); fs.writeFileSync(t, text);
+      try { fs.renameSync(t, f); } catch (_) { const u = f + '.tmp-' + process.pid; fs.copyFileSync(t, u); fs.renameSync(u, f); try { fs.unlinkSync(t); } catch (_) {} }
+      if (onWrite) onWrite(f); return sig(f);
+    }
     if (Buffer.isBuffer(text)) { const t = f + '.tmp-' + process.pid; fs.writeFileSync(t, text); fs.renameSync(t, f); } else writeAtomic(f, text);
     if (onWrite) onWrite(f); return sig(f);
   };
@@ -102,6 +108,7 @@ function createMirror({ getDirs, stateFile, trashDir, writeAtomic, mergeText, on
         const bReal = bch && !(S && size(S.b) === size(b.sig));          // only in the backup: iCloud touching only the time (same size) is no edit
         if (a && b) {
           if (!ach && !bch) continue;
+          if (ach && !bch && S && size(a.sig) !== size(b.sig)) { toB(rel, a); continue; }      // zmenené iba v hlavnom úložisku
           const ta = read(a.file, rel), tb = read(b.file, rel);
           if (same(ta, tb)) { st[rel] = { a: a.sig, b: b.sig }; continue; }
           if (ach && !bch) { toB(rel, a); continue; }

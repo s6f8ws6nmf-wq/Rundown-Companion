@@ -219,7 +219,7 @@ function bakPath(file) {
 function writeAtomic(file, data) {
   const tmp = file + '.tmp-' + process.pid;
   fs.writeFileSync(tmp, data);
-  try { if (fs.existsSync(file)) { const b = bakPath(file); if (b) { fs.mkdirSync(path.dirname(b), { recursive: true }); fs.copyFileSync(file, b); } } } catch (_) {}
+  try { if (fs.existsSync(file)) { const b = bakPath(file); if (b) { fs.mkdirSync(path.dirname(b), { recursive: true }); fs.copyFileSync(file, b, fs.constants.COPYFILE_FICLONE); } } } catch (_) {}
   fs.renameSync(tmp, file);
 }
 function uniqueFile(dir, base, ext) {
@@ -241,6 +241,14 @@ const VERS_GAP = process.env.RDC_VERS_GAP ? Number(process.env.RDC_VERS_GAP) : 2
 const versionDir = (id) => path.join(projectsDir(), L_SYS, VERS, safeName(id) || 'x');
 const vstamp = (t) => { const d = new Date(t), z = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}_${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}`; };
 const vtime = (n) => { const m = /^(\d{4})(\d{2})(\d{2})_(\d{2})(\d{2})(\d{2})/.exec(n); return m ? new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]).getTime() : 0; };
+// treba už novú verziu? (bez čítania celého súboru); veľký scenár s fotkami najviac raz za 2 minúty
+const versGap = (n) => (process.env.RDC_VERS_GAP || n < 2e6 ? VERS_GAP : 120 * 1000);
+function versionDue(text, saved) {
+  try {
+    const h = text.slice(0, 800), dd = h.indexOf('"days"'), q = /"id"\s*:\s*"([^"]+)"/.exec(h); if (!q || (dd >= 0 && q.index > dd)) return true;
+    const l = fs.readdirSync(versionDir(q[1])).filter((n) => /\.rundown$/.test(n)).sort().pop(); return !l || saved - vtime(l) >= versGap(text.length);
+  } catch (_) { return true; }
+}
 function keepVersion(prev, prevSaved, force) {
   try {
     const pj = JSON.parse(prev), id = pj.id; if (!id) return;
@@ -248,7 +256,7 @@ function keepVersion(prev, prevSaved, force) {
     const dir = versionDir(id), now = Date.now(); if (!(prevSaved > 1e12)) prevSaved = now;
     let list = []; try { list = fs.readdirSync(dir).filter((n) => /\.rundown$/.test(n)).sort(); } catch (_) {}
     const lastN = list[list.length - 1];
-    if (!force && lastN && prevSaved - vtime(lastN) < VERS_GAP) return;
+    if (!force && lastN && prevSaved - vtime(lastN) < versGap(prev.length)) return;
     if (lastN && fs.readFileSync(path.join(dir, lastN), 'utf8') === prev) return;
     fs.mkdirSync(dir, { recursive: true });
     const name = vstamp(prevSaved) + (who ? '~' + who : '') + '.rundown'; writeAtomic(path.join(dir, name), prev); if (!list.includes(name)) list.push(name); list.sort();
@@ -332,7 +340,7 @@ function syncPartners(file, text) {
         log.info('prepojenie', `${path.basename(file)} → ${path.basename(it.file)}`);
       }
     } catch (e) { log.info('prepojenie', 'chyba: ' + e.message); }
-  }, 2500));
+  }, text.length > 2e6 ? 12000 : 2500));
 }
 // po uložení kalendára výrob sa zmenia dátumy prepojených dní (d.cal) v scenároch a dispozíciách – aj v zatvorených súboroch
 const calT = new Map(), calPrev = new Map();      // calPrev = kalendár pred zmenou (podľa neho sa prepoja aj dátumy vyplnené skôr)
@@ -364,8 +372,15 @@ function syncCalendar(file, text, prevText) {
     } catch (e) { log.info('kalendár', 'chyba: ' + e.message); }
   }, 2000));
 }
-ipcMain.handle('rd:save', (e, { text, base, title }) => {
+ipcMain.handle('rd:saveImg', (e, { sid, i, v }) => { const st = stOf(e); if (!st) return false; if (!st.imgs || st.imgs.sid !== sid) st.imgs = { sid, m: new Map() }; st.imgs.m.set(String(i), String(v)); return true; });
+ipcMain.handle('rd:save', (e, { text, base, title, imgs, sid }) => {
   const st = stOf(e); if (!st) return false;
+  if (sid) {      // fotky prišli raz, v texte je len odkaz "\u0001B12"
+    if (!st.imgs || st.imgs.sid !== sid) st.imgs = { sid, m: new Map() };
+    for (const [k, v] of Object.entries(imgs || {})) st.imgs.m.set(k, v);
+    let miss = false; text = text.replace(/"\\u0001B(\d+)"/g, (x, i) => { const v = st.imgs.m.get(i); if (v === undefined) { miss = true; return x; } return '"' + v + '"'; });
+    if (miss) return 'need';
+  }
   if (!st.file) {   // first save of a new scenario → Rundown Companion › 01 Rundown › <názov scenára>/
     const short = String(base || 'Scenar').replace(/(_W_\d{8}_\d{4})?_\d{8}_\d{4}$/, '');
     const dir = uniqueDir(path.join(runDir(showOfText(text)), safeName(title) || 'Bez názvu')); fs.mkdirSync(dir, { recursive: true });
@@ -373,7 +388,7 @@ ipcMain.handle('rd:save', (e, { text, base, title }) => {
     setRep(st.win, st.file); watch(st); addRecent(st.file);
   }
   let prevText = '';
-  try { if (fs.existsSync(st.file)) { const prev = prevText = fs.readFileSync(st.file, 'utf8'); if (prev !== text) keepVersion(prev, fs.statSync(st.file).mtimeMs); } } catch (_) {}   // the state before this work session
+  try { if (fs.existsSync(st.file)) { const mt = fs.statSync(st.file).mtimeMs, plan = /"kind":\s*"plan"/.test(text); if (plan || versionDue(text, mt)) { const prev = prevText = fs.readFileSync(st.file, 'utf8'); if (prev !== text) keepVersion(prev, mt); } } } catch (_) {}   // the state before this work session
   writeAtomic(st.file, text);
   syncPartners(st.file, text);
   syncCalendar(st.file, text, prevText);
@@ -381,7 +396,7 @@ ipcMain.handle('rd:save', (e, { text, base, title }) => {
   try { st.lastWrite = fs.statSync(st.file).mtimeMs; } catch (_) {}
   st.win.setTitle(path.basename(st.file, '.rundown') + ' — Rundown Companion');
   clearTimeout(st.renT); if (title && inScenarioFolder(st.file) && path.basename(path.dirname(st.file)) !== safeName(title)) st.renT = setTimeout(() => renameScenarioFolder(st, title), Number(process.env.RDC_RENAME_MS) || 8000);
-  backupSoon();
+  backupLater();
   return true;
 });
 // exporty: <knižnica>/<scenár>/EXPORT, prezentácie: <knižnica>/CASTING (mimo knižnice = priečinok scenára / projektov)
@@ -1908,7 +1923,7 @@ app.whenReady().then(() => {
   if (syncOn()) setTimeout(() => getSync().now(), 3000);
   if (mirrorOn()) setTimeout(() => getMirror().now(), 2000);
   setTimeout(ncClientCheck, 4000);
-  setInterval(() => { if (syncOn()) getSync().now(); if (mirrorOn()) getMirror().now(); }, 60 * 1000);
+  setInterval(() => { if (syncOn()) getSync().now(); if (mirrorOn() && !mirAt && Date.now() - mirRun > 170 * 1000) mirrorGo(); }, 60 * 1000);
 });
 app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) newWindow(); });
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
@@ -2216,6 +2231,16 @@ function getMirror() {
   });
   return mirrorSrv;
 }
+// po uložení pri písaní: záloha (iCloud) až keď sa chvíľu nepíše, najneskôr po 4 minútach – inak iCloud stále nahráva celý scenár a spomaľuje počítač
+let mirT = null, mirAt = 0, mirRun = 0;
+const mirrorGo = () => { clearTimeout(mirT); mirAt = 0; mirRun = Date.now(); if (mirrorOn()) getMirror().now(); };
+const backupLater = () => {
+  if (syncOn()) getSync().soon(); if (!mirrorOn()) return;
+  if (!mirAt) mirAt = Date.now(); clearTimeout(mirT);
+  mirT = setTimeout(mirrorGo, process.env.RDC_MIRROR_MS ? Number(process.env.RDC_MIRROR_MS) : Math.max(1000, Math.min(45000, mirAt + 240000 - Date.now())));
+};
+app.on('browser-window-blur', () => { if (mirAt) { clearTimeout(mirT); mirT = setTimeout(mirrorGo, 4000); } });      // prepnutie do inej appky
+app.on('will-quit', () => { if (mirAt) mirrorGo(); });
 const backupSoon = () => { if (syncOn()) getSync().soon(); if (mirrorOn()) getMirror().soon(); };
 function getSync() {
   if (!syncSrv) syncSrv = require('./sync.js').createSync({
