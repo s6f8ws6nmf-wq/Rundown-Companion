@@ -165,16 +165,17 @@
   root.RDNames = api; if (typeof document === 'undefined') return;
 
   // ---------- písanie a bubliny ----------
+  // „Všetci“ = zatočená guľôčka vo farbách všetkých tímov (ako čakací kruh na Macu); bez tímov dúhová
+  const swirl = (cols) => {
+    const L = cols.length > 1 ? cols : ['#FF5F57', '#FFBD2E', '#34C759', '#0A84FF', '#AF52DE', '#FF2D87'], C = L.length < 5 ? [...L, ...L] : L, n = C.length, pt = (r, a) => `${(50 + r * Math.cos(a)).toFixed(1)} ${(50 + r * Math.sin(a)).toFixed(1)}`, A = (i) => i * 2 * Math.PI / n - 1.57, arm = (i) => `${pt(30, A(i) - 0.95)} ${pt(50, A(i))}`;
+    const seg = C.map((c, i) => `<path fill="${c}" stroke="${c}" d="M50 50Q${arm(i)}A50 50 0 0 1 ${pt(50, A(i + 1))}Q${pt(30, A(i + 1) - 0.95)} 50 50Z"/>`).join('');
+    return `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><radialGradient id="g" cx=".35" cy=".25" r=".75"><stop offset="0" stop-color="#fff" stop-opacity=".6"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".22"/></radialGradient></defs>${seg}<circle cx="50" cy="50" r="50" fill="url(#g)"/></svg>`).replace(/'/g, '%27')}") center/cover`;
+  };
+  api.swirl = swirl; api.ppId = ppId;
   api.ui = function (o) {      // o: {people(), photo(q), scene(el) → [id], on(), brands() → [názov], logo(názov) → dataURL|'', findLogo(názov), pickLogo(názov, tlačidlo), addBrand(názov, el)}
     let D = null, sig = '', pop = null, popKey = null, last = null, skip = '';
     let PP = new Map(), ppSig = '', TM = null, tmSig = '';
     // tímy: farebná guľôčka + názov
-    // „Všetci“ = zatočená guľôčka vo farbách všetkých tímov (ako čakací kruh na Macu); bez tímov dúhová
-    const swirl = (cols) => {
-      const L = cols.length > 1 ? cols : ['#FF5F57', '#FFBD2E', '#34C759', '#0A84FF', '#AF52DE', '#FF2D87'], C = L.length < 5 ? [...L, ...L] : L, n = C.length, pt = (r, a) => `${(50 + r * Math.cos(a)).toFixed(1)} ${(50 + r * Math.sin(a)).toFixed(1)}`, A = (i) => i * 2 * Math.PI / n - 1.57, arm = (i) => `${pt(30, A(i) - 0.95)} ${pt(50, A(i))}`;
-      const seg = C.map((c, i) => `<path fill="${c}" stroke="${c}" d="M50 50Q${arm(i)}A50 50 0 0 1 ${pt(50, A(i + 1))}Q${pt(30, A(i + 1) - 0.95)} 50 50Z"/>`).join('');
-      return `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><radialGradient id="g" cx=".35" cy=".25" r=".75"><stop offset="0" stop-color="#fff" stop-opacity=".6"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".22"/></radialGradient></defs>${seg}<circle cx="50" cy="50" r="50" fill="url(#g)"/></svg>`).replace(/'/g, '%27')}") center/cover`;
-    };
     const TL = () => { const l = o.teams(); return [...l, { id: 'vsetci', all: true, name: 'Všetci', color: swirl(l.map((t) => t.color)) }]; };
     const teams = () => { const l = TL(), s = l.map((t) => [t.id, t.name, t.color].join('|')).join('\n'); if (s !== tmSig || !TM) { tmSig = s; TM = buildTeams(l); tmCss.textContent = l.map((t) => `body:not(.who-off) .rt .who[data-p="${CSS.escape('tm:' + t.id)}"]{--tm:${t.color}}`).join('\n'); } return TM; };
     const tmCss = document.createElement('style'); document.head.append(tmCss);

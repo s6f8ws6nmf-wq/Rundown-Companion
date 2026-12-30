@@ -573,6 +573,8 @@
     addBrand: (n) => { if (!brandOf(n)) brandSet(n, ''); brandScan(); },
     people: () => (doc && doc.people) || [], photo: (q) => RD.photoOf(q), on: whoOn, scene: (el) => { const k = el.closest('.blk'); if (!k) return []; for (const d of doc.days) for (const b of d.blocks) if (b.id === k.dataset.id) return b.people || []; return []; } });
   document.body.classList.toggle('who-off', !whoOn());
+  // PDF: bubliny ako v appke; pomer strán loga z hlavičky PNG
+  RDPrint.setWho({ on: whoOn(), ratio: (id) => { const b = ((doc && doc.brands) || []).find((x) => x.logo && brandKey(x.name) === id), m = b && /^data:image\/png;base64,(.{32})/.exec(b.logo); if (!m) return 0; const t = atob(m[1]), n = (k) => t.charCodeAt(k) * 16777216 + t.charCodeAt(k + 1) * 65536 + t.charCodeAt(k + 2) * 256 + t.charCodeAt(k + 3); return n(16) / (n(20) || 1); } });
   // Už napísané scény: mená a PP sa zmenia na bubliny naraz (celý scenár alebo jedna scéna). only = iba spočítať. Uzamknuté dni sa nemenia.
   const whoText = (b) => b.text && !b.lock, whoIdle = () => new Promise((r) => requestIdleCallback(r, { timeout: 200 }));
   async function whoFind(only) {      // → [{b, d, html, n, pp}]
@@ -11106,7 +11108,7 @@ Vráť CELÝ návrh znova v rovnakom formáte – aj scény z predošlého návr
       h('div', { class: 'row' }, h('div', { class: 'lab' }, 'Lokácia'), sdLoc), h('datalist', { id: 'sdLocs' }, doc.lists.locations.map((l) => h('option', { value: l }))),
       h('label', { class: 'chk' }, sdHost, ' Moderátor v každej scéne (postavy označené ako MODERÁTOR)'));
     const whoCard = h('div', { class: 'card' }, h('h3', {}, 'Mená v texte scény'),
-      h('label', { class: 'chk' }, h('input', { type: 'checkbox', id: 'whoOn', checked: whoOn(), onchange: (e) => { localStorage.setItem('rd.who', e.target.checked ? '1' : '0'); document.body.classList.toggle('who-off', !e.target.checked); whoUi.hide(); renderMain(); } }), ' Meniť mená postáv na bubliny s fotkou'),
+      h('label', { class: 'chk' }, h('input', { type: 'checkbox', id: 'whoOn', checked: whoOn(), onchange: (e) => { localStorage.setItem('rd.who', e.target.checked ? '1' : '0'); RDPrint.setWho({ on: e.target.checked }); document.body.classList.toggle('who-off', !e.target.checked); whoUi.hide(); renderMain(); } }), ' Meniť mená postáv na bubliny s fotkou'),
       h('div', { class: 'btns', style: 'margin:8px 0' }, h('button', { onclick: () => { if (!whoOn()) { toast('Najprv zapnite bubliny.'); return; } whoSweep(); } }, ico('user', 'Nájsť mená v celom scenári'))),
       h('p', { class: 'note-s' }, 'Napíšete „s maťom“ a v texte bude bublina „Martinom Novákom“. Pri slovách ako šéf alebo kuchárka appka ponúkne konkrétne postavy podľa ich roly. Po vypnutí ostanú mená v scenári ako obyčajný text. Platí na tomto zariadení.'));
     const ncCard = h('div', { class: 'card' });
