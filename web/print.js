@@ -39,7 +39,7 @@
   .r{color:#B01C1C;font-weight:bold}
   .gfx{border-left:3pt solid #0E8A8A;background:#E3F3F3;border-radius:2px;padding:1mm 2mm;margin:1mm 0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   .gfx:before,.prestrih:before,.clif:before{content:"GFX";display:block;font-size:7.5pt;font-weight:bold;letter-spacing:.06em;color:#0E8A8A}
-  .prestrih{border-left:3pt solid #7C3AED;background:#F0E9FD;border-radius:2px;padding:1mm 2mm;margin:1mm 0;-webkit-print-color-adjust:exact;print-color-adjust:exact} .prestrih:before{content:var(--prestrih,"PRESTRIH");color:#7C3AED}
+  .prestrih{border-left:3pt solid #B4B8BF;background:#F3F4F6;border-radius:2px;padding:1mm 2mm;margin:1mm 0;-webkit-print-color-adjust:exact;print-color-adjust:exact} .prestrih:before{content:var(--prestrih,"PRESTRIH");color:#6B7280}
   .clif{background:#F57C00;color:#fff;font-weight:bold;border-radius:3px;padding:1mm 2mm;margin:1mm 0;break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact} .clif:before{content:"CLIFFHANGER";display:block;width:max-content;background:#fff;color:#D35400;border-radius:2px;font-size:7pt;padding:0 5px;margin-bottom:.5mm} .clif .r,.clif a{color:#fff}
   table{border-collapse:collapse;width:100%}
   td{vertical-align:top}

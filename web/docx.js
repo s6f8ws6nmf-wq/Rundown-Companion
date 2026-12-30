@@ -128,9 +128,9 @@
           if (tag === 'BR') { cur.push('<w:r><w:br/></w:r>'); continue; }
           const ins = tag === 'DIV' && Object.keys(RD.INS).find((c) => n.classList.contains(c));
           if (ins) {      // vložený blok: podfarbené odseky s pruhom vľavo
-            const [col, bg, tx] = { gfx: ['0E8A8A', 'E3F3F3', ''], prestrih: ['7C3AED', 'F0E9FD', ''], clif: ['F57C00', 'F57C00', 'FFFFFF'] }[ins];
+            const [col, bg, tx, lab] = { gfx: ['0E8A8A', 'E3F3F3', ''], prestrih: ['B4B8BF', 'F3F4F6', '', '6B7280'], clif: ['F57C00', 'F57C00', 'FFFFFF'] }[ins];
             if (cur.length) flush();
-            const from = out.length; cur.push(run(T(RD.INS[ins]), { b: true, sz: 15, color: tx || col })); flush(); walk(n, tx ? Object.assign({}, f, { color: tx, b: true }) : f); flush();
+            const from = out.length; cur.push(run(T(RD.INS[ins]), { b: true, sz: 15, color: tx || lab || col })); flush(); walk(n, tx ? Object.assign({}, f, { color: tx, b: true }) : f); flush();
             for (let i = from; i < out.length; i++) out[i] = out[i].replace(/<w:pPr>(<w:keepNext\/>)?/, (m, k) => `<w:pPr>${k || ''}<w:pBdr><w:left w:val="single" w:sz="18" w:space="6" w:color="${col}"/></w:pBdr><w:shd w:val="clear" w:color="auto" w:fill="${bg}"/>`);
             continue;
           }
