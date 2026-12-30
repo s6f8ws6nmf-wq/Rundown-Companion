@@ -10250,7 +10250,9 @@ Vráť CELÝ návrh znova v rovnakom formáte – aj scény z predošlého návr
     toast(done.length < fs.length ? `Uložené súbory: ${done.length} z ${fs.length} – ostatné sa nepodarilo vytvoriť.` : done.some((x) => x.lost) ? 'Uložené, ale predvolený priečinok sa nenašiel – súbory sú v priečinku dokumentu.' : `Export hotový – uložené súbory: ${done.length}.`);
     if (last && Host.exportShow) Host.exportShow({ file: last.r });
   }
-  const expBig = (m, run) => { const n = expNames(m); return n ? h('button', { class: 'pri exp-def', onclick: run }, h('b', {}, `Exportovať: ${n}`), h('small', {}, 'Predvolené formáty – zmeníte ich v Nastavenia › Export')) : null; };
+  // jeden predvolený formát, ktorý má v okne vlastné tlačidlo → zvýrazní sa ono, veľké „Exportovať“ by bolo to isté dvakrát
+  const EXP_TILE = { scen: ['pdf', 'docx'], dispo: ['pdf', 'xlsx'], log: ['pdf', 'avid', 'premiere', 'resolve', 'txt'] }, expDef = (m, f) => { const on = expOn(m); return on.length === 1 && on[0] === f; };
+  const expBig = (m, run) => { const n = expNames(m), on = expOn(m); return n && !(on.length === 1 && EXP_TILE[m].includes(on[0])) ? h('button', { class: 'pri exp-def', onclick: run }, h('b', {}, `Exportovať: ${n}`), h('small', {}, 'Predvolené formáty – zmeníte ich v Nastavenia › Export')) : null; };
   const setPaper = (v) => { prefs.paper = v; RDPrint.setPaper(v); RDDisp.setPaper(v); };
   // [názov pre AI, názov v appke, jazyk slovníka appky]
   const EXP_LANG = [['English', 'Angličtina', 'en'], ['Czech', 'Čeština', 'cs'], ['German', 'Nemčina', 'de'], ['Hungarian', 'Maďarčina', 'hu'], ['Polish', 'Poľština', 'pl'], ['French', 'Francúzština'], ['Spanish', 'Španielčina'], ['Italian', 'Taliančina'], ['Portuguese', 'Portugalčina'], ['Dutch', 'Holandčina'],
@@ -10320,7 +10322,7 @@ Vráť CELÝ návrh znova v rovnakom formáte – aj scény z predošlého návr
     const cmx = h('input', { type: 'checkbox' }), hasCm = (doc.comments || []).some((c) => !c.del);
     const cmChk = () => (hasCm ? h('label', { class: 'chk', style: 'display:flex;gap:8px;margin-top:8px' }, cmx, 'Pridať komentáre (PDF a Word)') : null);
     const opt = (o) => Object.assign({ logs: logs.checked, comments: cmx.checked }, o || {});
-    const big = (title, sub, fn) => h('button', { onclick: fn }, h('b', {}, title), h('small', {}, sub));
+    const big = (title, sub, fn, def) => h('button', { onclick: fn, class: def ? 'pri' : '' }, h('b', {}, title), h('small', {}, sub));
     const back = () => h('button', { class: 'lnk', style: 'margin-top:12px', onclick: step1 }, '‹ Späť – vybrať, čo exportujem');
     const done = (fn) => () => { closeDialog(); fn(); };
     function step1() {
@@ -10353,8 +10355,8 @@ Vráť CELÝ návrh znova v rovnakom formáte – aj scény z predošlého návr
         const o = () => opt(Object.assign({ noHid: !!(hc && hc.skip) }, daySel ? { day: daySel.value } : (scopeSel && scopeSel.value !== 'all' ? { days: doc.days.filter((d) => !d.unassigned && (scopeSel.value === 'done' ? d.done : !d.done)).map((d) => d.id) } : {})));
         body.append(h('div', { class: 'exp' },
           expBig('scen', done(() => { const q = o(); return expAll('scen', { pdf: () => exportPdf(q), docx: () => exportDocx(q), rundown: () => exportCopy('rundown'), txt: () => exportCopy('txt', q) }); })),
-          big('PDF', 'Na čítanie a zdieľanie – odkazy ostanú klikateľné', done(() => exportPdf(o()))),
-          big('Word (.docx) / Pages', 'Otvoríte v Pages alebo Worde a upravíte', done(() => exportDocx(o())))),
+          big('PDF', 'Na čítanie a zdieľanie – odkazy ostanú klikateľné', done(() => exportPdf(o())), expDef('scen', 'pdf')),
+          big('Word (.docx) / Pages', 'Otvoríte v Pages alebo Worde a upravíte', done(() => exportDocx(o())), expDef('scen', 'docx'))),
           h('label', { class: 'chk', style: 'display:flex;gap:8px;margin-top:12px' }, logs, 'Pridať logy a poznámky z výroby (z TC Loggera)'));
         body.append(endPick());
         { const c = cmChk(); if (c) body.append(c); }
@@ -10383,11 +10385,11 @@ Vráť CELÝ návrh znova v rovnakom formáte – aj scény z predošlého návr
         body.append(h('div', { class: 'share-mode', style: 'margin:0 0 12px' }, h('div', { class: 'note-s', style: 'margin-bottom:6px' }, 'Čo exportovať z logu'), fl),
           h('div', { class: 'exp' },
             expBig('log', done(() => expAll('log', { pdf: () => exportPdf({ logs: true, mod: 'log' }), avid: run('avid', 'Markery pre Avid'), premiere: run('premiere', 'Markery pre Premiere Pro'), resolve: run('resolve', 'Markery pre DaVinci Resolve'), txt: run('txt', 'Text logu') }))),
-            big('PDF – scenár s logmi', 'Scenár s tretím stĺpcom LOG Z VÝROBY', done(() => exportPdf({ logs: true, mod: 'log' }))),
-            big('Markery: Avid Media Composer (.txt)', 'Tools › Markers › Import Markers', mk('avid', 'Markery pre Avid')),
-            big('Markery: Adobe Premiere Pro (.xml)', 'Sekvencia so značkami (Final Cut XML)', mk('premiere', 'Markery pre Premiere Pro')),
-            big('Markery: DaVinci Resolve (.edl)', 'Importovať ako markery časovej osi', mk('resolve', 'Markery pre DaVinci Resolve')),
-            big('Poznámky – text (.txt)', 'Čitateľný zoznam zápisov s timecodmi', mk('txt', 'Text logu'))));
+            big('PDF – scenár s logmi', 'Scenár s tretím stĺpcom LOG Z VÝROBY', done(() => exportPdf({ logs: true, mod: 'log' })), expDef('log', 'pdf')),
+            big('Markery: Avid Media Composer (.txt)', 'Tools › Markers › Import Markers', mk('avid', 'Markery pre Avid'), expDef('log', 'avid')),
+            big('Markery: Adobe Premiere Pro (.xml)', 'Sekvencia so značkami (Final Cut XML)', mk('premiere', 'Markery pre Premiere Pro'), expDef('log', 'premiere')),
+            big('Markery: DaVinci Resolve (.edl)', 'Importovať ako markery časovej osi', mk('resolve', 'Markery pre DaVinci Resolve'), expDef('log', 'resolve')),
+            big('Poznámky – text (.txt)', 'Čitateľný zoznam zápisov s timecodmi', mk('txt', 'Text logu'), expDef('log', 'txt'))));
       } else if (what === 'dispo') {
         const lm = h('div', { class: 'seg' });
         const drawLm = () => { lm.innerHTML = ''; for (const [v, n] of [['with', 'S výpismi'], ['without', 'Bez výpisov'], ['only', 'Iba výpisy']]) lm.append(h('button', { class: dispoListsMode === v ? 'on' : '', onclick: () => { dispoListsMode = v; drawLm(); } }, n)); };
@@ -10396,8 +10398,8 @@ Vráť CELÝ návrh znova v rovnakom formáte – aj scény z predošlého návr
         body.append(h('div', { class: 'share-mode', style: 'margin:0 0 12px' }, h('div', { class: 'note-s', style: 'margin-bottom:6px' }, 'Výpisy postáv, PP a rekvizít'), lm),
           h('div', { class: 'exp' },
           expBig('dispo', done(() => { const q = lo(); return expAll('dispo', { pdf: () => exportDispoPdf(q), xlsx: () => exportDispoXlsx(q) }); })),
-          big('PDF', 'Dispozície na rozoslanie štábu', done(() => exportDispoPdf(lo()))),
-          big('Excel (.xlsx)', 'Tabuľka na ďalšie úpravy', done(() => exportDispoXlsx(lo()))),
+          big('PDF', 'Dispozície na rozoslanie štábu', done(() => exportDispoPdf(lo())), expDef('dispo', 'pdf')),
+          big('Excel (.xlsx)', 'Tabuľka na ďalšie úpravy', done(() => exportDispoXlsx(lo())), expDef('dispo', 'xlsx')),
           big('Poslať štábu e-mailom', 'Všetkým v štábe, ktorí majú v dispozíciách e-mail – PDF v prílohe (skrytá kópia)', done(() => mailCrew(lo()))),
           big('Online odkaz', 'Stále aktuálne PDF cez cloud', done(() => { go('dispo'); setTimeout(openOnline, 50); }))));
         { const c = cmChk(); if (c) body.append(c); }

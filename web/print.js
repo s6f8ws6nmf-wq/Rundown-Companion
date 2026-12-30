@@ -76,6 +76,7 @@
   .ppl .abs .ph{position:relative}
   .ppl .abs .ph:after{content:"";position:absolute;inset:8px 20px;background:linear-gradient(to top right,transparent 48%,#d22 49%,#d22 51%,transparent 52%),linear-gradient(to top left,transparent 48%,#d22 49%,#d22 51%,transparent 52%)}
   .pdesc{background:#F4F5F7;border:1px solid #dfe2e7;padding:4px 7px;column-count:2;column-gap:14px;font-size:8.2pt;line-height:1.22;orphans:3;widows:3}
+  .pdesc .p,.pminor>div,.sync .it{break-inside:avoid;page-break-inside:avoid}      /* jedna postava (popis, video, potrebujeme počuť) sa nerozdelí medzi stĺpce ani strany */
   .pdesc .p{margin-bottom:5px}
   .pdesc .p b.n{display:block;break-after:avoid}
   .pdesc .abs b.n,.pdesc .abs .d{text-decoration:line-through}
