@@ -1,3 +1,7 @@
+Verzia 1.8.22 (build 277)
+• Bubliny s menami a tímami aj v PDF
+• V knižnici je dátum aj čas poslednej úpravy
+
 Verzia 1.8.21 (build 276)
 • Pripomienky a ponuka dátumov sú okienka v rohu, dajú sa zbaliť a zavrieť
 

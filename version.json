@@ -1,10 +1,10 @@
 {
-  "version": "1.7.32",
-  "notes": "• Mená postáv v texte scény sa menia na bubliny s fotkou v správnom páde (vypnúť: Nastavenia › Scenár)\n• PP v texte ako bublina s logom\n• Opravená voľba výpisov v exporte dispozícií",
+  "version": "1.7.33",
+  "notes": "• Bubliny v texte aj pre tímy a „všetci“, spätne v celom scenári a v PDF\n• Export: iba výpisy\n• Fotky: vlastný orez\n• Poradie tímov ťahaním stĺpca\n• Opravené Pripnuté z inej knižnice",
   "ios": {
-    "version": "1.8.21",
-    "build": 276,
+    "version": "1.8.22",
+    "build": 277,
     "url": "https://github.com/s6f8ws6nmf-wq/Rundown-Companion/releases/latest/download/Rundown-Companion.ipa",
-    "notes": "• Pripomienky a ponuka dátumov sú okienka v rohu, dajú sa zbaliť a zavrieť"
+    "notes": "• Bubliny s menami a tímami aj v PDF\n• V knižnici je dátum aj čas poslednej úpravy"
   }
 }

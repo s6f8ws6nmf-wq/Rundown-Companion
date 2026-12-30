@@ -470,7 +470,7 @@
   const muteCss = (t) => t.replace(/#([0-9a-f]{6})\b/gi, (m, x) => '#' + dull(...[0, 2, 4].map((i) => parseInt(x.slice(i, i + 2), 16))).map((v) => v.toString(16).padStart(2, '0')).join('')).replace(/rgb\((\d+), ?(\d+), ?(\d+)\)/g, (m, a, b, c) => `rgb(${dull(+a, +b, +c).join(',')})`);
   const mute = (t) => t.replace(/<style>[\s\S]*?<\/style>|style="[^"]*"|fill="#[0-9a-f]{6}"/gi, muteCss);
   // BUBLINY v texte (mená s fotkou, tímy s guľôčkou, PP s logom) – rovnaké ako v appke; klasický dizajn a vypnuté bubliny = obyčajný text
-  let who = { on: true, ratio: null }; const setWho = (o) => { who = Object.assign(who, o); };      // ratio(názov PP) = pomer strán loga
+  let who = { on: true, ratio: null }; const setWho = (o) => { who = Object.assign(who, o); };      // ratio(id PP) = pomer strán loga; thumb(id postavy) = malá fotka 40 px, aby veľké fotky nespomaľovali PDF
   function whoCss(p, body, ds) {
     if (!who.on || ds === 'classic' || !root.RDNames) return ''; const ids = new Set([...body.matchAll(/<span class="who" data-p="([^"]+)"/g)].map((m) => m[1])); if (!ids.size) return '';
     const N = root.RDNames, sel = (id) => `.who[data-p="${id.replace(/["\\\]<>]/g, '')}"]`, T = ((p.teams && p.teams.list) || []).filter((t) => t.name), out = [`
@@ -483,7 +483,7 @@
     for (const id of ids) {
       if (id.startsWith('tm:')) { const t = T.find((x) => 'tm:' + x.id === id), c = id === 'tm:vsetci' ? N.swirl(p.teams && p.teams.on ? T.map((x) => x.color) : []) : t ? rgb(t.color) : ''; if (c) out.push(`${sel(id)}::before{background:${c}}`); }
       else if (id.startsWith('pp:')) { const b = (p.brands || []).find((x) => x.logo && N.ppId(x.name) === id); if (b) out.push(`${sel(id)} b::after{content:'';width:${Math.min(4.2, ((who.ratio && who.ratio(id)) || 2) * 1.05 + 0.2).toFixed(2)}em;background-image:url("${b.logo}")}`); }
-      else { const q = (p.people || []).find((x) => x.id === id); if (q) out.push(`${sel(id)}::before{background-image:url("${RD.photoOf(q)}")}`); }
+      else { const q = (p.people || []).find((x) => x.id === id); if (q) out.push(`${sel(id)}::before{background-image:url("${(who.thumb && who.thumb(id)) || RD.photoOf(q)}")}`); }
     }
     return out.join('\n');
   }

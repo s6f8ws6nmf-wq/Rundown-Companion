@@ -287,6 +287,7 @@
     }, true);
     document.addEventListener('click', (e) => { const s = e.target.closest && e.target.closest('.rt span.who'); if (s) { if (o.on()) edit(s); } else if (pop && !e.target.closest('.whopop, #fmt')) hide(); });
     addEventListener('scroll', (e) => { if (pop && !(e.target.closest && e.target.closest('.whopop'))) hide(); }, true);
-    return { lock: (el) => { lock(el); logosIn(el); teams(); }, refresh, hide, choose, sweep };
+    return { lock: (el) => { lock(el); logosIn(el); teams(); }, refresh, hide, choose, sweep, thumb: (id) => thumbs.get(id) || '',
+      ready: async () => { refresh(); const P = o.people().filter((q) => q.name), t = Date.now(); while (Date.now() - t < 3000 && P.some((q) => !thumbs.has(q.id))) await new Promise((r) => setTimeout(r, 30)); } };      // malé fotky pre PDF
   };
 })(typeof window !== 'undefined' ? window : globalThis);

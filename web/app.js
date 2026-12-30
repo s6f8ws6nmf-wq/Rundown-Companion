@@ -574,7 +574,7 @@
     people: () => (doc && doc.people) || [], photo: (q) => RD.photoOf(q), on: whoOn, scene: (el) => { const k = el.closest('.blk'); if (!k) return []; for (const d of doc.days) for (const b of d.blocks) if (b.id === k.dataset.id) return b.people || []; return []; } });
   document.body.classList.toggle('who-off', !whoOn());
   // PDF: bubliny ako v appke; pomer strán loga z hlavičky PNG
-  RDPrint.setWho({ on: whoOn(), ratio: (id) => { const b = ((doc && doc.brands) || []).find((x) => x.logo && brandKey(x.name) === id), m = b && /^data:image\/png;base64,(.{32})/.exec(b.logo); if (!m) return 0; const t = atob(m[1]), n = (k) => t.charCodeAt(k) * 16777216 + t.charCodeAt(k + 1) * 65536 + t.charCodeAt(k + 2) * 256 + t.charCodeAt(k + 3); return n(16) / (n(20) || 1); } });
+  RDPrint.setWho({ on: whoOn(), thumb: (id) => whoUi.thumb(id), ratio: (id) => { const b = ((doc && doc.brands) || []).find((x) => x.logo && brandKey(x.name) === id), m = b && /^data:image\/png;base64,(.{32})/.exec(b.logo); if (!m) return 0; const t = atob(m[1]), n = (k) => t.charCodeAt(k) * 16777216 + t.charCodeAt(k + 1) * 65536 + t.charCodeAt(k + 2) * 256 + t.charCodeAt(k + 3); return n(16) / (n(20) || 1); } });
   // Už napísané scény: mená a PP sa zmenia na bubliny naraz (celý scenár alebo jedna scéna). only = iba spočítať. Uzamknuté dni sa nemenia.
   const whoText = (b) => b.text && !b.lock, whoIdle = () => new Promise((r) => requestIdleCallback(r, { timeout: 200 }));
   async function whoFind(only) {      // → [{b, d, html, n, pp}]
@@ -10120,6 +10120,7 @@ Vráť CELÝ návrh znova v rovnakom formáte – aj scény z predošlého návr
   }
   // src = dokument, make(dokument) = HTML; ui = {set(text, 0–1), stop()} → parametre pre Host.renderPdf / exportPdf
   async function pdfPrep(src, make, maxMB, ui) {
+    if (whoOn()) await whoUi.ready();
     if (!Host.pdfJob) return { html: make(src) };
     const job = await Host.pdfJob(), stop = () => { if (ui.stop()) throw new Error('Zrušené.'); };
     ui.job = job; pdfUi.set(job, ui);

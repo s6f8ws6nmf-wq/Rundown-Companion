@@ -1,5 +1,17 @@
 # Zmeny (Mac a Windows)
 
+## 1.7.33
+- Bubliny v texte: tímy s farebnou guľôčkou a „všetci“ s guľôčkou vo farbách všetkých tímov. Fungujú aj mená malým písmenom a už napísaný text (scéna alebo celý scenár).
+- Červený text zafarbí aj bublinu, tučné písmo a ostatné formátovanie platí cez bubliny.
+- Bubliny sú aj v náhľade a exporte PDF (moderný a štandardný dizajn). Klasický dizajn a Word majú obyčajný text.
+- Export: „Iba výpisy“ – výber druhov výpisov, deň, PDF aj Word.
+- Fotky: vlastný orez ťahaním rámu.
+- Tímy: poradie sa mení ťahaním stĺpca v hlavičke aj v produkčnom stĺpci.
+- Bočný panel: pri dni je už len zámok, políčko na zaškrtnutie zmizlo.
+- Pripnuté: scenár z inej knižnice, ktorý je otvorený v inom okne, sa ukáže správne.
+- Knižnica: pri dokumente je dátum aj čas poslednej úpravy.
+- Apple TV: Nastavenia › Aktualizovať knižnice a čas poslednej aktualizácie na obrazovke Domov.
+
 ## 1.7.32
 - Mená v texte scény: napísané „Maťo“ alebo „s Renátou“ sa zmení na bublinu s fotkou a celým menom postavy v správnom páde. Pri slovách ako šéf, otec či čašníčka appka ponúkne konkrétnu postavu podľa rolí v Postavách.
 - Kliknutím na bublinu sa zmení postava, tvar mena alebo sa vráti obyčajný text. Označené slovo sa dá zmeniť na postavu alebo PP ikonou v lište.
