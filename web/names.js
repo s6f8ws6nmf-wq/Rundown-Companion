@@ -103,7 +103,7 @@
   }
   const sentence = (before) => /(^|[.!?…:;\n„"“(–-])[\s\u00a0]*$/.test(before);
   // TÍMY: názov v ktoromkoľvek páde (Tím A – tímu A, Modrý tím – s modrým tímom, Modrí – s Modrými aj „modrý tím“). V bubline ostane napísaný tvar.
-  const TIM = { tím: 'tím tímu tíme tímom tímy tímov tímoch tímami', team: 'team teamu teame teamom teamy teamov teamoch teamami', skupina: 'skupina skupiny skupine skupinu skupinou', družstvo: 'družstvo družstva družstvu družstve družstvom', partia: 'partia partie partii partiu partiou', štáb: 'štáb štábu štábe štábom' };
+  const TIM = { všetci: 'všetci všetkých všetkým všetkými', tím: 'tím tímu tíme tímom tímy tímov tímoch tímami', team: 'team teamu teame teamom teamy teamov teamoch teamami', skupina: 'skupina skupiny skupine skupinu skupinou', družstvo: 'družstvo družstva družstvu družstve družstvom', partia: 'partia partie partii partiu partiou', štáb: 'štáb štábu štábe štábom' };
   const adjM = (s) => ['ý', 'ého', 'ému', 'om', 'ým'].map((e) => s + e);
   function teamForms(w) {      // usporiadané tvary slova; rovnaký druh slova má rovnaké poradie (zmena tímu zachová pád)
     const l = low(w), s = l.slice(0, -1); if (TIM[l]) return TIM[l].split(' '); if (l.length < 2 || /\d/.test(l)) return [l];
@@ -114,6 +114,7 @@
   function buildTeams(list) {
     const m = new Map(), put = (t, words, sure) => { const e = { t, words, sure }; for (const f of new Set(words[words.length - 1])) { const l = m.get(f) || []; l.push(e); l.sort((x, y) => y.words.length - x.words.length); m.set(f, l); } };
     for (const t of list) { const W = String(t.name || '').split(/[^\p{L}\p{N}]+/u).filter(Boolean); if (!W.length || (W.length === 1 && W[0].length < 3)) continue; const F = W.map(teamForms); put(t, F, W.length > 1); if (W.length === 1 && /[íý]$/i.test(W[0])) for (const x of ['tím', 'team']) put(t, [adjM(low(W[0]).slice(0, -1)), TIM[x].split(' ')], true); }
+    if (m.has('všetci')) m.set('vsetci', m.get('všetci').filter((e) => e.t.all));      // aj bez mäkčeňa
     return m;
   }
   // → {t, len, soft} ; jednoslovný názov (Modrí, Kuchári) sa malým písmenom alebo na začiatku vety iba ponúkne; písmeno tímu (A, B) musí byť veľké
@@ -121,13 +122,13 @@
     const l = M && M.get(low(word)); if (!l || (word.length === 1 && word === low(word) && !/\d/.test(word))) return null;
     for (const e of l) {
       let at = before.length, ok = true; for (let i = e.words.length - 2; i >= 0 && ok; i--) { const m = /([\p{L}\p{N}]+)[\s\u00a0-]+$/u.exec(before.slice(0, at)); if (m && e.words[i].includes(low(m[1]))) at = m.index; else ok = false; }
-      if (ok) return { t: e.t, len: before.length - at, soft: !e.sure && (word[0] === low(word[0]) || start) };
+      if (ok) return { t: e.t, len: before.length - at, soft: e.t.all ? !/^v[šs]etci$/.test(low(word)) : !e.sure && (word[0] === low(word[0]) || start) };      // „všetkých hostí“ býva obyčajný text – iba ponuka
     }
     return null;
   }
-  const teamText = (t, typed) => (t.name === t.name.toUpperCase() ? typed.toUpperCase() : typed[0].toUpperCase() + typed.slice(1));
+  const teamText = (t, typed) => (t.all && low(typed) === 'vsetci' ? (typed === typed.toUpperCase() ? 'VŠETCI' : t.name) : t.name === t.name.toUpperCase() ? typed.toUpperCase() : typed[0].toUpperCase() + typed.slice(1));
   // názov tímu v páde (N, G, D, A, L, I)
-  const CI = { ý: [0, 1, 2, 0, 3, 4], á: [0, 1, 1, 2, 1, 3], í: [0, 1, 2, 1, 1, 3], tím: [0, 1, 1, 0, 2, 3], team: [0, 1, 1, 0, 2, 3], štáb: [0, 1, 1, 0, 2, 3], skupina: [0, 1, 2, 3, 2, 4], partia: [0, 1, 2, 3, 2, 4], družstvo: [0, 1, 2, 0, 3, 4], pl: [0, 1, 2, 1, 3, 4] };
+  const CI = { všetci: [0, 1, 2, 1, 1, 3], ý: [0, 1, 2, 0, 3, 4], á: [0, 1, 1, 2, 1, 3], í: [0, 1, 2, 1, 1, 3], tím: [0, 1, 1, 0, 2, 3], team: [0, 1, 1, 0, 2, 3], štáb: [0, 1, 1, 0, 2, 3], skupina: [0, 1, 2, 3, 2, 4], partia: [0, 1, 2, 3, 2, 4], družstvo: [0, 1, 2, 0, 3, 4], pl: [0, 1, 2, 1, 3, 4] };
   function teamIn(name, c) {
     const k = CASES.indexOf(c); return String(name).replace(/[\p{L}\p{N}]+/gu, (w) => {
       const l = low(w); if (l.length < 2 || /\d/.test(l)) return w; const F = teamForms(l), t = CI[l] || CI[/[ýáí]$/.test(l) ? l.slice(-1) : ''] || (/[iye]$/.test(l) ? CI.pl : null), g = /a$/.test(l) ? 'F' : 'M', v = t ? F[t[k]] : decl(l, g)[k][0];
@@ -168,10 +169,17 @@
     let D = null, sig = '', pop = null, popKey = null, last = null, skip = '';
     let PP = new Map(), ppSig = '', TM = null, tmSig = '';
     // tímy: farebná guľôčka + názov
-    const teams = () => { const l = o.teams(), s = l.map((t) => [t.id, t.name, t.color].join('|')).join('\n'); if (s !== tmSig || !TM) { tmSig = s; TM = buildTeams(l); tmCss.textContent = l.map((t) => `body:not(.who-off) .rt .who[data-p="${CSS.escape('tm:' + t.id)}"]{--tm:${t.color}}`).join('\n'); } return TM; };
+    // „Všetci“ = zatočená guľôčka vo farbách všetkých tímov (ako čakací kruh na Macu); bez tímov dúhová
+    const swirl = (cols) => {
+      const L = cols.length > 1 ? cols : ['#FF5F57', '#FFBD2E', '#34C759', '#0A84FF', '#AF52DE', '#FF2D87'], C = L.length < 5 ? [...L, ...L] : L, n = C.length, pt = (r, a) => `${(50 + r * Math.cos(a)).toFixed(1)} ${(50 + r * Math.sin(a)).toFixed(1)}`, A = (i) => i * 2 * Math.PI / n - 1.57, arm = (i) => `${pt(30, A(i) - 0.95)} ${pt(50, A(i))}`;
+      const seg = C.map((c, i) => `<path fill="${c}" stroke="${c}" d="M50 50Q${arm(i)}A50 50 0 0 1 ${pt(50, A(i + 1))}Q${pt(30, A(i + 1) - 0.95)} 50 50Z"/>`).join('');
+      return `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><radialGradient id="g" cx=".35" cy=".25" r=".75"><stop offset="0" stop-color="#fff" stop-opacity=".6"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".22"/></radialGradient></defs>${seg}<circle cx="50" cy="50" r="50" fill="url(#g)"/></svg>`).replace(/'/g, '%27')}") center/cover`;
+    };
+    const TL = () => { const l = o.teams(); return [...l, { id: 'vsetci', all: true, name: 'Všetci', color: swirl(l.map((t) => t.color)) }]; };
+    const teams = () => { const l = TL(), s = l.map((t) => [t.id, t.name, t.color].join('|')).join('\n'); if (s !== tmSig || !TM) { tmSig = s; TM = buildTeams(l); tmCss.textContent = l.map((t) => `body:not(.who-off) .rt .who[data-p="${CSS.escape('tm:' + t.id)}"]{--tm:${t.color}}`).join('\n'); } return TM; };
     const tmCss = document.createElement('style'); document.head.append(tmCss);
     const teamSpan = (t, text) => span('tm:' + t.id, text || t.name);
-    const teamBtn = (t, fn, on) => { const i = el$('i', 'whodot'), b = el$('button', on ? 'on' : '', i, t.name); i.style.background = t.color; b.type = 'button'; b.onclick = fn; return b; };
+    const teamBtn = (t, fn, on) => { const i = el$('i', 'whodot' + (t.all ? ' all' : '')), b = el$('button', on ? 'on' : '', i, t.name); i.style.background = t.color; b.type = 'button'; b.onclick = fn; return b; };
     const css = document.createElement('style'); document.head.append(css);
     const el$ = (t, c, ...k) => { const e = document.createElement(t); if (c) e.className = c; e.append(...k.filter((x) => x != null)); return e; };
     const thumbs = new Map(), ratio = new Map();
@@ -219,7 +227,7 @@
     // klik na bublinu: iná osoba v rovnakom páde, iný tvar, iba meno, obyčajný text
     function edit(s) {
       if (s.dataset.p.startsWith('tm:')) {
-        const el = s.closest('.rt'), L = o.teams(), cur = L.find((t) => 'tm:' + t.id === s.dataset.p), box = el$('div', ''), w = el$('div', 'whoteams'), act = el$('div', 'whoact'), txt = el$('button', '', 'Obyčajný text');
+        const el = s.closest('.rt'), L = TL(), cur = L.find((t) => 'tm:' + t.id === s.dataset.p), box = el$('div', ''), w = el$('div', 'whoteams'), act = el$('div', 'whoact'), txt = el$('button', '', 'Obyčajný text');
         for (const t of L) w.append(teamBtn(t, () => { if (t !== cur) { s.textContent = cur ? teamSwap(cur, t, s.textContent, s.previousSibling && s.previousSibling.nodeType === 3 ? (/([\p{L}]+)[\s\u00a0]+$/u.exec(s.previousSibling.data) || [])[1] : '') : t.name; s.dataset.p = 'tm:' + t.id; } hide(); fire(el); }, t === cur));
         txt.type = 'button'; txt.onclick = () => { s.replaceWith(document.createTextNode(s.textContent)); hide(); fire(el); }; act.append(txt); box.append(w, act); show(s, box, null); return;
       }
@@ -251,7 +259,7 @@
       const ins = (s) => { hide(); r.deleteContents(); r.insertNode(s); const e = document.createRange(); e.setStartAfter(s); e.collapse(true); sel.removeAllRanges(); sel.addRange(e); fire(el); };
       const box = el$('div', ''), L = el$('div', 'wholist'); for (const id of [...D.info.keys()].sort((p, q) => rank(p) - rank(q))) { const v = nameIn(D, id, C, true); L.append(person(id, v, '', () => ins(span(id, v, C)), first[0] === id)); }
       box.append(t ? el$('div', 'whohint', `Zmeniť „${t}“ na postavu`) : el$('div', 'whohint', 'Vložiť postavu'), L);
-      if (o.teams().length) { const w = el$('div', 'whoteams'); for (const x of o.teams()) w.append(teamBtn(x, () => ins(teamSpan(x, teamIn(x.name, C))))); box.append(w); }
+      if (TL().length) { const w = el$('div', 'whoteams'); for (const x of TL()) w.append(teamBtn(x, () => ins(teamSpan(x, teamIn(x.name, C))))); box.append(w); }
       if (t.length > 1) { const act = el$('div', 'whoact'), b = el$('button', '', `Urobiť z toho PP ${t.toUpperCase()}`); b.type = 'button'; b.onclick = () => { o.addBrand(t, el); ins(ppSpan(t)); }; act.append(b); box.append(act); }
       const all = el$('div', 'whoact'), b1 = el$('button', '', 'Mená v tejto scéne'), b2 = el$('button', '', 'V celom scenári'); b1.type = b2.type = 'button'; b1.onclick = () => { hide(); o.sweepAll(el); }; b2.onclick = () => { hide(); o.sweepAll(); }; all.append(b1, b2); box.append(all);
       show(t ? r : r.getClientRects().length ? r : el, box, null);
