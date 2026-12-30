@@ -357,7 +357,7 @@
           if (b.prod) right += para(run(T('Z VÝROBY'), { b: true, color: NAVY, sz: 16 }), { before: 80 }) + rich(b.prod, { sz: 16 });
           if (b.log && b.log.length) right += para(run('LOG', { b: true, color: NAVY, sz: 16 }), { before: 80 }) + b.log.map((e) => para(run(e.tc + '  ', { sz: 15, color: '333333' }) + (e.label ? run(e.label + ' ', { b: true, sz: 15 }) : '') + run(e.note || '', { sz: 15 }), { after: 10 })).join('');
         }
-        rows.push(row([cell(L, left, fill ? { fill } : {}), cell(R, right || para(''), { fill: GREY })], { brk: RD.htmlToText(b.text).length > 900 || photos.length > 4 }));
+        rows.push(row([cell(L, left, fill ? { fill } : {}), cell(R, right || para(''), { fill: GREY })]));
       }
       if (prevId) cmRow(prevId);
       cmRow(d.id);

@@ -96,7 +96,8 @@
   .dh .l{font-size:11pt;font-weight:bold} .dh td{position:relative} .dh .wxd{position:absolute;right:6px;top:1px;font-size:11pt} .dh.wx .l{padding-right:42mm}
   .dh .d{font-size:8.4pt;color:#C9D3E3;font-weight:bold}
   tr{break-inside:avoid}
-  tr.brk{break-inside:auto}      /* dlhá scéna sa smie rozdeliť, inak by pod predošlou ostalo prázdne miesto */
+  .gfx,.prestrih{break-inside:avoid}      /* scéna sa nedelí medzi strany; rozdelí sa iba tá, ktorá je dlhšia ako celá strana */
+  .blk .L{position:relative} .rds{position:absolute;left:0;width:2px;height:2px;overflow:hidden;font-size:1px;line-height:2px;color:transparent;text-decoration:none} .rds-s{top:0} .rds-e{bottom:0}
   .blk .L,.blk .R{orphans:3;widows:3}
   .blk .L{padding:2px 6px 3px;font-size:8.4pt;line-height:1.22}
   .blk .R{background:#F1F2F4;width:29%;padding:2px 6px 3px;font-size:8pt;color:#333;line-height:1.2}
@@ -181,7 +182,7 @@
   }
   // pevné texty exportu; pri exporte do iného jazyka ich preklad dodá appka v p.tl
   const LABELS = ['Trvanie', ...(root.RDWeather ? root.RDWeather.LABELS : []), 'prezentácia', 'DOPLŇUJÚCE INFORMÁCIE', 'POSTAVY', 'VEDĽAJŠIE POSTAVY', 'NEÚČINKUJE', 'NEBUDE ÚČINKOVAŤ', 'POZNÁMKA', 'POTREBUJEME POČUŤ', 'DELENIE ŠTÁBU', 'ZLÚČENIE ŠTÁBU', 'SYNCHRÓNY', 'KLAPKA', 'ZRUŠENÁ', 'REKVIZITY', 'PP', 'CIEĽ',
-    'Súbor', 'Dĺžka', 'SCÉNA', 'PRODUKCIA', 'LOG Z VÝROBY', 'NAKRÚTENÉ', 'Z VÝROBY', 'PREDTÁČANIE', 'DOTÁČANIE', 'PREDTOČENÉ', 'DOTOČIŤ', 'vložené', 'na začiatku', 'Spolu', 'vzdušnou čiarou', 'ŠTÁB', 'DEŇ', 'VÝROBA', 'VÝPISY PO DŇOCH', 'KAMERY', 'ZVUK', 'PRESTRIH', 'VÝPIS GRAFIKY', 'VÝPIS PRESTRIHOV', 'VÝPIS CLIFFHANGEROV', 'VÝPISY', '(scéna bez názvu)', '(bez mena)', 'STRANA', 'z',
+    'Súbor', 'Dĺžka', 'SCÉNA', 'POKRAČUJE NA ĎALŠEJ STRANE', 'POKRAČOVANIE', 'PRODUKCIA', 'LOG Z VÝROBY', 'NAKRÚTENÉ', 'Z VÝROBY', 'PREDTÁČANIE', 'DOTÁČANIE', 'PREDTOČENÉ', 'DOTOČIŤ', 'vložené', 'na začiatku', 'Spolu', 'vzdušnou čiarou', 'ŠTÁB', 'DEŇ', 'VÝROBA', 'VÝPISY PO DŇOCH', 'KAMERY', 'ZVUK', 'PRESTRIH', 'VÝPIS GRAFIKY', 'VÝPIS PRESTRIHOV', 'VÝPIS CLIFFHANGEROV', 'VÝPISY', '(scéna bez názvu)', '(bez mena)', 'STRANA', 'z',
     'nedeľa', 'pondelok', 'utorok', 'streda', 'štvrtok', 'piatok', 'sobota'];
   let curTL = {}; const T = (k) => curTL[k] || k;
   // texty zložené v modeli (dátum, ŠTÁB A, vložené: …) – preloží sa iba známe slovo
@@ -275,9 +276,6 @@
     const pp = RD.teamGroups(p, x).map((g) => (g.team ? `<div class="tmb" style="border-color:${g.team.color}"><b style="background:${g.team.color};color:${g.fg}">${esc(T(g.team.name || 'TÍM').toUpperCase())}</b><div class="chips">${g.list.map(one).join('')}</div></div>` : `<div class="chips">${g.list.map(one).join('')}</div>`));
     return (t.length ? `<div class="chips">${t.join('')}</div>` : '') + pp.join('');
   }
-  // scéna vyššia asi ako štvrtina strany → riadok sa smie rozdeliť medzi strany
-  const long = (b, photos, opts) => photos.length > 4 || (opts.logs && (b.log || []).length > 14) || Math.max(['text', 'note', 'props', 'pp'].reduce((a, k) => a + RD.htmlToText(b[k] || '').split('\n').reduce((n, l) => n + Math.max(1, Math.ceil(l.length / 105)), 0), photos.length ? 10 : 0),
-    RD.htmlToText(b.notes || '').split('\n').reduce((n, l) => n + Math.max(1, Math.ceil(l.length / 44)), 0) + (b.map && b.map.img ? 10 : 0)) > 16;
   function block(b, info, opts) {
     const N = opts.logs ? 3 : 2;
     if (b.type === 'split') {
@@ -345,7 +343,9 @@
     // Štandard: akcentová farba (štáb, playout, pás, poznámka) je iba box pod nadpisom, text ostáva na bielom
     const std = des === 'standard', cT = crewBg || (b.type === 'tmz' ? rgb(RD.tint(RD.blockColor('tmz'), 0.8)) : b.type === 'band' ? (b.twin && RD.BAND_KINDS[b.color] ? rgb(RD.tint(RD.bandColor(b), 0.85)) : '') : b.type === 'note' ? rgb(RD.tint(RD.blockColor('note'), 0.82)) : '');
     if (std && cT) L = L.replace('<div class="T">', `<div class="T tbox" style="background:${cT}">`);
-    return pre + `<tr class="blk${b.type === 'tmz' ? ' tmz' : b.type === 'band' ? ' bandx' : b.type === 'note' ? ' notex' : ''}${b.status === 'cut' ? ' cut' : ''}${opts.logs ? ' w3' : ''}${long(b, photos, opts) ? ' brk' : ''}"><td class="L"${std ? '' : crewBg ? ` style="background:${crewBg}"` : b.type === 'band' && RD.BAND_KINDS[b.color] ? ` style="background:${rgb(RD.tint(RD.bandColor(b), 0.9))}"` : ''}>${L}</td><td class="R">${R}</td>${opts.logs ? `<td class="G">${G}</td>` : ''}</tr>`;
+    // neviditeľné značky začiatku a konca scény → main.js podľa nich zistí, či scéna prešla na ďalšiu stranu, a dopíše „pokračuje“
+    const mk = (k) => (ed ? '' : `<a class="rds rds-${k}" href="https://rd.scn/?${k}=${encodeURIComponent(b.id)}&amp;t=${encodeURIComponent(RD.htmlToText(b.title || '').replace(/\s+/g, ' ').trim().slice(0, 60))}">&#8203;</a>`);
+    return pre + `<tr class="blk${b.type === 'tmz' ? ' tmz' : b.type === 'band' ? ' bandx' : b.type === 'note' ? ' notex' : ''}${b.status === 'cut' ? ' cut' : ''}${opts.logs ? ' w3' : ''}"><td class="L"${std ? '' : crewBg ? ` style="background:${crewBg}"` : b.type === 'band' && RD.BAND_KINDS[b.color] ? ` style="background:${rgb(RD.tint(RD.bandColor(b), 0.9))}"` : ''}>${mk('s')}${L}${mk('e')}</td><td class="R">${R}</td>${opts.logs ? `<td class="G">${G}</td>` : ''}</tr>`;
   }
 
   // komentáre z pripomienkovania – iba keď sú v exporte zapnuté
@@ -457,7 +457,7 @@
   .ppl:has(+.pdesc){display:none} .ppl tr{display:block} .ppl td{display:block;border:0;text-align:left} .ppl td:empty,.ppl .ph{display:none} .ppl .nm{background:none;color:#000;font-size:10pt} .ppl .nm small{display:inline;color:#000;font-size:9.5pt} .ppl .nm small:not(:empty):before{content:" – "}
   .r,.blk .goal,a,a.vlink{color:#000}
   .dh{text-align:center;margin-bottom:5mm} .dh td{text-align:center !important} .dh .l{font-size:13pt;text-decoration:underline;text-transform:uppercase} .dh .d{color:#000;font-weight:normal;font-size:9.5pt} .dh.wx .l{padding:0 42mm}
-  .day tr.blk{margin-bottom:5mm;break-inside:auto} .blk .L,.blk .R,.blk .G{font-size:10pt;line-height:1.2;orphans:2;widows:2}
+  .day tr.blk{margin-bottom:5mm} .blk .L,.blk .R,.blk .G{font-size:10pt;line-height:1.2;orphans:2;widows:2}
   .blk .T{font-size:10.5pt;margin-bottom:2mm;color:#000;text-decoration:underline;text-underline-offset:2px} .blk .T .tm{color:#000} .blk .T .no{display:inline-block;margin-left:-11mm;width:11mm;text-decoration:none}
   .tmzb,.tmzb.noteb,.tmzb.slateb,.tmzb.cutb{background:none !important;color:#000;padding:0;font-size:10pt} .tmzb:after{content:":"} .crewt{border:0;background:none !important;font-size:9pt} .crewt:before{content:"("} .crewt:after{content:")"}
   .blk .tx{margin:0 0 2mm} .sub{margin:0 0 1.5mm 12mm;color:#000;font-size:9.5pt} .sub>b:first-child{color:#000;font-size:9pt} .sub>b:first-child:after{content:":"}
@@ -500,7 +500,7 @@
       const L = lists(p, opts) + (opts.lite ? '' : ENDS.slice(4).filter((k) => ends[k]).map((k) => gfxPart(p, opts, k)).join(''));
       if (L) body += L.replace('<div class="lists', '<div class="lnew lists').replace('<h2 class="bar">', `<h2 class="bar"><a class="rdm" href="https://rd.day/?l=${encodeURIComponent(T('VÝPISY'))}">&#8203;</a>`);
     }
-    const out = `<!DOCTYPE html><html lang="sk"><head><meta charset="utf-8"><title>${esc(RD.fileBase(p))}</title><meta name="rd-print" content="${esc(JSON.stringify({ fit: { max: 2, save: 1, none: 0 }[paper], wide: paper === 'none' ? 1 : 0, lite: opts.lite ? 'LITE' : '', page: [T('STRANA'), T('z')] }))}"><style>:root{--prestrih:"${T('PRESTRIH')}"}@page{size:A4}${CSS}${LCSS}${blockCss()}${DCSS[opts.design || design] || ''}${PCSS[paper]}.lists.lnew{break-before:page !important;page-break-before:always !important;margin-top:0}${opts.comments ? '.hl{background:#FFD699}' : ''}${whoCss(p, body, opts.design || design)}</style></head><body${p.days.some((d) => d.blocks.some((b) => b.time)) ? '' : ' class="nt"'}>${body}</body></html>`;
+    const out = `<!DOCTYPE html><html lang="sk"><head><meta charset="utf-8"><title>${esc(RD.fileBase(p))}</title><meta name="rd-print" content="${esc(JSON.stringify({ fit: { max: 2, save: 1, none: 0 }[paper], wide: paper === 'none' ? 1 : 0, lite: opts.lite ? 'LITE' : '', page: [T('STRANA'), T('z')], cont: [T('POKRAČUJE NA ĎALŠEJ STRANE'), T('POKRAČOVANIE')] }))}"><style>:root{--prestrih:"${T('PRESTRIH')}"}@page{size:A4}${CSS}${LCSS}${blockCss()}${DCSS[opts.design || design] || ''}${PCSS[paper]}.lists.lnew{break-before:page !important;page-break-before:always !important;margin-top:0}${opts.comments ? '.hl{background:#FFD699}' : ''}${whoCss(p, body, opts.design || design)}</style></head><body${p.days.some((d) => d.blocks.some((b) => b.time)) ? '' : ' class="nt"'}>${body}</body></html>`;
     const c = RD.themeColor(p);       // chosen header colour replaces the navy (and its light tint)
     const done = c.toUpperCase() === '#3B4D6B' ? out : out.replace(/#3B4D6B/gi, c).replace(/#C9D3E3/gi, RD.tint(c, 0.72));
     return opts.lite ? mute(done) : done;
