@@ -56,13 +56,14 @@
   }
   // fotka v správe, ktorá ešte nie je stiahnutá alebo dokreslená
   function missing(row) {
+    if (!shots(row).length && row.querySelector('[data-icon="media-play"], [data-icon="msg-video"], video')) return null;      // video sa neprenáša
     var icon = row.querySelector('[data-icon*="media-download"], [data-icon*="image-download"]');
     if (icon) return icon;
     var imgs = shots(row);
     for (var i = 0; i < imgs.length; i++) if (!imgs[i].complete || !imgs[i].naturalWidth) return imgs[i];
     if (!imgs.length) {          // zatiaľ iba rozmazaný náhľad
       var prev = row.querySelectorAll('img[src^="data:image"]');
-      for (var j = 0; j < prev.length; j++) if (prev[j].clientWidth >= 150 && !quoteOf(prev[j], row)) return prev[j];
+      for (var j = 0; j < prev.length; j++) if (prev[j].clientWidth >= 150 && !quoteOf(prev[j], row) && !prev[j].closest('a[href], [data-testid*="link-preview"]')) return prev[j];
     }
     return null;
   }
@@ -102,6 +103,7 @@
         if (MORE.test((b.textContent || '').trim()) && !b.rdTried) { b.rdTried = 1; click(b); n++; }
       });
       var m = missing(row); if (!m) return;
+      m.rdWait = (m.rdWait || 0) + 1; if (m.rdWait > 8) return;          // asi 5 s na jednu fotku, potom sa ide ďalej
       n++;
       if (m.nodeName !== 'IMG' && !m.rdTried) { m.rdTried = 1; click(m); }
     });
@@ -140,26 +142,34 @@
   var HINT = /^(info o skupine|info o kontakte|údaje o profile|údaje o skupine|group info|contact info|profile details|click here for|kliknite|info o firme|business info)/i;
   function headName() {
     var h = document.querySelector('#main header'); if (!h) return '';
+    var t0 = h.querySelector('[data-testid="conversation-info-header-chat-title"]'); if (t0 && txt(t0).trim()) return txt(t0).trim();
     var a = h.querySelectorAll('span[dir="auto"]'), i, s;
     for (i = 0; i < a.length; i++) { s = txt(a[i]).trim(); if (s && !HINT.test(s)) return s; }
     a = h.querySelectorAll('[title]');
     for (i = 0; i < a.length; i++) { s = (a[i].getAttribute('title') || '').trim(); if (s && !HINT.test(s)) return s; }
     return '';
   }
-  // riadky zoznamu konverzácií vľavo; WhatsApp ich vykreslí iba toľko, koľko sa zmestí na obrazovku
+  // riadky zoznamu konverzácií vľavo; WhatsApp ich vykreslí iba toľko, koľko sa zmestí na obrazovku.
+  // WhatsApp tvar stránky mení, preto sa skúša viac spôsobov (od najpresnejšieho).
+  function pane() { return document.querySelector('#pane-side') || document.querySelector('#side [role="grid"], [role="grid"][aria-label*="chat" i], [role="grid"][aria-label*="čet" i], #side'); }
+  var TITLE = ['[data-testid="cell-frame-title"] [title]', '[data-testid="cell-frame-title"]', 'span[title][dir="auto"]', 'span[title]', '[role="gridcell"] span[dir="auto"]', 'span[dir="auto"]', '[title]'];
+  function titleOf(row) { for (var i = 0; i < TITLE.length; i++) { var e = row.querySelector(TITLE[i]); if (e) return e; } return null; }
+  function nameOf(e) { return String(e.getAttribute('title') || txt(e)).replace(/\s+/g, ' ').trim(); }
   function paneRows() {
-    var side = document.querySelector('#pane-side'); if (!side) return [];
-    var r = Array.prototype.slice.call(side.querySelectorAll('[role="listitem"], [role="row"]'));
-    r = r.filter(function (e) { return !r.some(function (o) { return o !== e && o.contains(e); }); });
-    var list = r.map(function (e) { return { row: e, el: e.querySelector('span[title][dir="auto"]') || e.querySelector('span[title]') || e.querySelector('[title]') }; }).filter(function (x) { return x.el; });
+    var side = pane(); if (!side) return [];
+    var pick = function (s) { var r = Array.prototype.slice.call(side.querySelectorAll(s)); return r.filter(function (e) { return !r.some(function (o) { return o !== e && o.contains(e); }); }); };
+    var r = pick('[role="listitem"], [role="row"]');
+    if (!r.length) r = pick('[data-testid="cell-frame-container"], [data-testid^="list-item"]');
+    var list = r.map(function (e) { return { row: e, el: titleOf(e) }; }).filter(function (x) { return x.el; });
     if (!list.length) list = Array.prototype.map.call(side.querySelectorAll('span[title]'), function (e) { return { row: e, el: e }; });
-    return list.map(function (x) { x.name = x.el.getAttribute('title').replace(/\s+/g, ' ').trim(); return x; }).filter(function (x) { return x.name; })
+    return list.map(function (x) { x.name = nameOf(x.el); return x; }).filter(function (x) { return x.name; })
       .sort(function (a, b) { return a.row.getBoundingClientRect().top - b.row.getBoundingClientRect().top; });
   }
   function paneBox() {
-    var n = document.querySelector('#pane-side'); if (!n) return null;
+    var n = pane(); if (!n) return null;
     if (n.scrollHeight > n.clientHeight + 4) return n;
-    for (var e = n.querySelector('span[title]'); e && e !== n; e = e.parentElement) if (e.scrollHeight > e.clientHeight + 20 && /(auto|scroll)/.test(getComputedStyle(e).overflowY)) return e;
+    var first = paneRows()[0];
+    for (var e = first && first.row; e && e !== n; e = e.parentElement) if (e.scrollHeight > e.clientHeight + 20 && /(auto|scroll)/.test(getComputedStyle(e).overflowY)) return e;
     return n;
   }
   function paneEnd(b) { return b.scrollTop + b.clientHeight >= b.scrollHeight - 4; }
@@ -240,8 +250,23 @@
       dataId: m ? m.querySelectorAll('div[data-id]').length : 0, pre: q('#main [data-pre-plain-text]'), text: q('#main span.selectable-text, #main [data-testid="selectable-text"]'),
       blob: q('#main img[src^="blob:"]'), visible: visible().length, taken: order.length, scroll: b ? Math.round(b.scrollTop) + '/' + b.scrollHeight + '/' + b.clientHeight : 'nie', lang: document.documentElement.lang || '', w: innerWidth, h: innerHeight });
   }
+  function shape() {
+    var out = {};
+    ['#pane-side', '#side', '#main'].forEach(function (s) {
+      var root = document.querySelector(s); if (!root) { out[s] = 'nie je'; return; }
+      var c = {};
+      Array.prototype.forEach.call(root.querySelectorAll('[role], [data-testid]'), function (e) {
+        var t = e.getAttribute('data-testid'), k = t === null ? 'role=' + e.getAttribute('role') : t;
+        if (!/^(role=)?[a-zA-Z][a-zA-Z-]{1,40}$/.test(k)) k = '?';          // nič s číslami – mohlo by v nich byť číslo telefónu
+        c[k] = (c[k] || 0) + 1;
+      });
+      out[s] = Object.keys(c).sort(function (a, b) { return c[b] - c[a]; }).slice(0, 30).map(function (k) { return k + '×' + c[k]; }).join(' ')
+        + ' | span[title]×' + root.querySelectorAll('span[title]').length + ' span[dir=auto]×' + root.querySelectorAll('span[dir="auto"]').length;
+    });
+    return JSON.stringify(out);
+  }
   window.rdwa = {
-    diag: diag, touched: function () { return touched; }, forget: function () { touched = false; }, paste: paste, composed: composed,
+    shape: shape, loggedIn: function () { return !!pane(); }, diag: diag, touched: function () { return touched; }, forget: function () { touched = false; }, paste: paste, composed: composed,
     scan: scan, open: open, chats: chats, up: up, down: down, pending: pending,
     title: function () { return chat; },
     oldest: function () { for (var i = 0; i < order.length; i++) if (by[order[i]].pre) return by[order[i]].pre; return ''; },

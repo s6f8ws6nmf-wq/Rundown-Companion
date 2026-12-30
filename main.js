@@ -888,6 +888,9 @@ function waWindow() {
   return waWin;
 }
 ipcMain.handle('rd:waOpen', () => { waWindow(); return true; });
+// pri čítaní sa stránka zmenší: na obrazovku sa zmestí viac správ a konverzácií, čítanie je kratšie
+const WA_ZOOM = 0.6;
+const waZoom = (wc, z) => { try { if (!wc.isDestroyed()) wc.setZoomFactor(z); } catch (_) {} };
 ipcMain.handle('rd:waForget', async () => { if (waWin && !waWin.isDestroyed()) waWin.close(); await session.fromPartition('persist:whatsapp').clearStorageData(); return true; });
 // názvy všetkých konverzácií (zoznam vľavo sa celý prejde); číta iba názvy
 ipcMain.handle('rd:waChats', async () => {
@@ -897,18 +900,22 @@ ipcMain.handle('rd:waChats', async () => {
   try {
     const code = fs.readFileSync(path.join(__dirname, 'web', 'wacollect.js'), 'utf8');
     const run = async (expr) => { if (w.isDestroyed()) throw new Error('Okno WhatsAppu ste zavreli.'); await wc.executeJavaScript(code); return wc.executeJavaScript(expr); };
-    let r = { names: [], end: false }, empty = 0;
+    let r = { names: [], end: false }, empty = 0, blind = 0;
+    const t0 = Date.now();
+    waZoom(wc, WA_ZOOM);
     await run('window.rdwa.chats(true)');
-    while (!r.end && empty < 180) {          // na prihlásenie sú tri minúty
-      await sleep(r.names.length ? 350 : 1000);
+    while (!r.end && empty < 180 && blind < 45) {          // na prihlásenie sú tri minúty; po prihlásení sa zoznam musí ukázať do 45 s
+      await sleep(r.names.length ? 300 : 1000);
       r = JSON.parse(await run('window.rdwa.chats()'));
-      if (!r.names.length) empty++;
+      if (!r.names.length) { empty++; if (await run('window.rdwa.loggedIn()')) blind++; }
       else w.setTitle(`WhatsApp – konverzácie: ${r.names.length}`);
     }
     w.setTitle('WhatsApp');
-    log.info('wa', `zoznam konverzácií: ${r.names.length}`);
-    return r.names.length ? { names: r.names } : { error: 'V okne WhatsAppu sa prihláste a skúste znova.' };
-  } catch (err) { log.warn('wa', err.message); return { error: err.message }; } finally { waBusy = false; }
+    log.info('wa', `zoznam konverzácií: ${r.names.length} za ${Math.round((Date.now() - t0) / 1000)} s`);
+    if (r.names.length) return { names: r.names };
+    log.warn('wa', 'zoznam sa neprečítal ' + await run('window.rdwa.diag()') + ' ' + await run('window.rdwa.shape()'));
+    return { error: blind ? 'Ste prihlásený, ale zoznam konverzácií sa nedá prečítať. Pošlite diagnostiku: Nastavenia › Pomoc › Diagnostika.' : 'V okne WhatsAppu sa prihláste a skúste znova.' };
+  } catch (err) { log.warn('wa', err.message); return { error: err.message }; } finally { waZoom(wc, 1); waBusy = false; }
 });
 // otvorí skupinu (alebo nechá otvorený chat), ide od konca hore, čaká na fotky a dlhé texty; vracia správy tak, ako sú na stránke
 ipcMain.handle('rd:waRead', async (e, { group, days }) => {
@@ -919,7 +926,10 @@ ipcMain.handle('rd:waRead', async (e, { group, days }) => {
     const code = fs.readFileSync(path.join(__dirname, 'web', 'wacollect.js'), 'utf8');
     const run = async (expr) => { if (w.isDestroyed()) throw new Error('Okno WhatsAppu ste zavreli.'); await wc.executeJavaScript(code); return wc.executeJavaScript(expr); };
     let opened = false;
+    const t0 = Date.now();
+    waZoom(wc, WA_ZOOM);
     for (let i = 0; i < 90 && !opened; i++) { opened = await run(`window.rdwa.open(${JSON.stringify(String(group || ''))})`); if (!opened) await sleep(1000); }
+    if (!opened) log.warn('wa', 'chat sa neotvoril ' + await run('window.rdwa.diag()') + ' ' + await run('window.rdwa.shape()'));
     if (!opened) return { error: group ? `Skupinu „${group}“ sa nepodarilo otvoriť. Prihláste sa v okne WhatsAppu, kliknite na skupinu a skúste znova.` : 'V okne WhatsAppu sa prihláste, otvorte chat a skúste znova.' };
     await sleep(1200); await run('window.rdwa.down()'); await sleep(800);
     let stuck = 0, waited = 0, count = 0;
@@ -933,17 +943,19 @@ ipcMain.handle('rd:waRead', async (e, { group, days }) => {
       count = await run('window.rdwa.scan()');
       w.setTitle(`WhatsApp – čítam… ${count} správ`);
       const oldest = olderThan(await run('window.rdwa.oldest()')).date;
-      if ((since && oldest && oldest < since) || stuck >= 20 || count > 5000) break;
+      if ((since && oldest && oldest < since) || stuck >= 12 || count > 5000 || (i >= 40 && !oldest)) break;      // bez dátumov sa nehľadá donekonečna
       stuck = (await run('window.rdwa.up()')) ? 0 : stuck + 1;
-      await sleep(stuck ? 1500 : 700);
+      await sleep(stuck ? 1500 : 450);
     }
     const chat = await run('window.rdwa.title()');
     const messages = JSON.parse(await run('window.rdwa.take(true)'));
     for (const m of messages) { m.img = +m.n ? await run(`window.rdwa.image(${JSON.stringify(m.id)})`) : ''; m.more = +m.more || 0; }
     w.setTitle('WhatsApp');
-    log.info('wa', `prečítané správy: ${messages.length}`);
+    const dated = messages.filter((m) => olderThan(m.pre).date), sample = dated.length ? dated[dated.length - 1].pre.split(']')[0].slice(0, 30) : '-';      // iba dátum a čas, bez mien
+    log.info('wa', `prečítané správy: ${messages.length} (s dátumom ${dated.length}), fotky chýbajú ${messages.filter((m) => m.miss === '1').length}, ${Math.round((Date.now() - t0) / 1000)} s, zápis „${sample}“`);
+    if (!messages.length || !dated.length) log.warn('wa', 'správy sa neprečítali správne ' + await run('window.rdwa.diag()') + ' ' + await run('window.rdwa.shape()'));
     return { chat, messages, since };
-  } catch (err) { log.warn('wa', err.message); return { error: err.message }; } finally { waBusy = false; }
+  } catch (err) { log.warn('wa', err.message); return { error: err.message }; } finally { waZoom(wc, 1); waBusy = false; }
 });
 // text do poľa na písanie v skupine; správu odošle až používateľ tlačidlom vo WhatsAppe
 ipcMain.handle('rd:waCompose', async (e, { group, text }) => {
