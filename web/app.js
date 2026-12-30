@@ -4536,14 +4536,29 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
   // tímy postáv: doc.teams {on, m, list [{id, name, color}]}, postava q.team; keď sú vypnuté, všade sa ignorujú
   const TEAM_COL = ['#E53935', '#1E88E5', '#43A047', '#FB8C00', '#8E24AA', '#00ACC1', '#FDD835', '#6D4C41'];
   const teamsOn = () => (doc.teams && doc.teams.on ? doc.teams.list : []);
-  function peopleEditor(obj, key, onChange) {
-    const chips = h('div', { class: 'chips' });
+  // poradie tímov platí pre celý scenár (panel scény, výpisy, PDF, Word); mení sa ťahaním pruhu tímu alebo šípkami v Postavách
+  const teamMove = (id, to) => { const L = doc.teams.list, i = L.findIndex((t) => t.id === id); if (i < 0 || to < 0 || to >= L.length || i === to) return; L.splice(to, 0, L.splice(i, 1)[0]); doc.teams.m = Date.now(); commit(doc); const y = $('main').scrollTop; renderMain(); $('main').scrollTop = y; };
+  let teamDragId = '';
+  function teamDrag(head, box, t) {
+    head.draggable = true;
+    head.addEventListener('dragstart', (e) => { e.stopPropagation(); teamDragId = t.id; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/x-rdteam', t.id); });
+    head.addEventListener('dragend', () => { teamDragId = ''; box.classList.remove('tover'); });
+    const over = (e) => { if (!teamDragId) return; e.preventDefault(); e.stopPropagation(); box.classList.toggle('tover', teamDragId !== t.id); };
+    box.addEventListener('dragenter', over); box.addEventListener('dragover', over);
+    box.addEventListener('dragleave', (e) => { if (!box.contains(e.relatedTarget)) box.classList.remove('tover'); });
+    box.addEventListener('drop', (e) => { if (!teamDragId) return; e.preventDefault(); e.stopPropagation(); const id = teamDragId; teamDragId = ''; box.classList.remove('tover'); teamMove(id, doc.teams.list.findIndex((x) => x.id === t.id)); });
+  }
+  // compact = panel scény, ktorá sa práve neupravuje: tímy bez postavy v scéne sú iba ako malé tlačidlo na pridanie
+  function peopleEditor(obj, key, onChange, compact) {
+    const chips = h('div', { class: 'chips' + (compact ? ' ppc' : '') });
     const order = () => obj[key].sort((x, y) => doc.people.findIndex((p) => p.id === x) - doc.people.findIndex((p) => p.id === y));
     const draw = () => {
       chips.innerHTML = '';
       const teams = teamsOn(), inTeam = (t) => doc.people.filter((q) => q.name && q.team === t.id);
       const groups = [...teams.map((t) => [t, inTeam(t)]).filter((x) => x[1].length), [null, doc.people.filter((q) => q.name && !teams.some((t) => t.id === q.team))]];
+      const none = compact ? groups.filter(([t, list]) => t && !list.some((q) => obj[key].includes(q.id))) : [];
       for (const [t, list] of groups) {
+        if (none.some((x) => x[0] === t)) continue;
         const row = t ? h('div', { class: 'teamrow', style: `--tc:${t.color};--tt:${RDPlan.textOn(t.color)}` }) : chips;
         if (t) {      // klik na tím = zapne / vypne všetkých jeho členov; každý sa dá zakliknúť aj zvlášť
           const ids = list.filter((q) => !q.absent).map((q) => q.id), n = ids.filter((id) => obj[key].includes(id)).length, full = ids.length > 0 && n === ids.length;
@@ -4551,6 +4566,7 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
             if (full) obj[key] = obj[key].filter((id) => !ids.includes(id)); else for (const id of ids) if (!obj[key].includes(id)) obj[key].push(id);
             order(); onChange(); draw();
           } }, t.name || 'TÍM', h('small', {}, `${n}/${ids.length}`)));
+          teamDrag(row.firstChild, row, t); row.firstChild.title += ' · ťahaním zmeníte poradie tímov';
           chips.append(row);
         }
       for (const q of list) {
@@ -4575,7 +4591,10 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
         const minor = r[0] === 'minor';
         const q = newPerson({ name: minor ? r[1] : r[1].toUpperCase(), role: r[2] || '', minor }); doc.people.push(q); obj[key].push(q.id); onChange(); draw();
       } }, '+'));
+      if (none.length) chips.append(h('div', { class: 'tnone' }, none.map(([t, list]) => h('span', { class: 'chip', role: 'button', style: `--tc:${t.color}`, title: 'Pridať celý tím do scény', onclick: () => { for (const q of list) if (!q.absent && !obj[key].includes(q.id)) obj[key].push(q.id); order(); onChange(); draw(); } }, '+ ' + (t.name || 'TÍM')))));
     };
+    chips.redraw = draw;
+    if (compact) chips.addEventListener('mousedown', (e) => e.stopPropagation());      // klik zapína postavu, neotvára úpravu scény
     draw();
     return chips;
   }
@@ -4657,14 +4676,15 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
     const R = h('div', { class: 'R' });
     // summary (visible when the block is not active)
     const sum = h('div', { class: 'sum' });
+    let pplEd = null;
     const drawSum = () => {
       sum.innerHTML = '';
       if (b.location) sum.append(h('div', { class: 'loc' }, b.location));
       const t = RD.techSummary(b); sum.append(h('div', { class: t ? 'tech' : 'muted' }, t || 'kamery, zvuk, postavy – kliknite'));
       // postavy scény; pri tímoch má každý tím vlastný pruh vo svojej farbe so všetkými svojimi postavami v scéne
       const inScene = (b.people || []).map((id) => doc.people.find((q) => q.id === id)).filter((q) => q && q.name);
-      for (const t of teamsOn()) { const L = inScene.filter((q) => q.team === t.id); if (L.length) sum.append(h('div', { class: 'tsum', style: `--tc:${t.color};--tt:${RDPlan.textOn(t.color)}` }, h('b', {}, t.name || 'TÍM'), h('span', {}, L.map((q) => q.name).join(', ')))); }
-      const pn = inScene.filter((q) => !teamOf(q)).map((q) => q.name); if (pn.length) sum.append(h('div', { class: 'ppl-s' }, pn.join(', ')));
+      if (teamsOn().length) sum.append(peopleEditor(b, 'people', () => { commit(b, { side: false }); if (pplEd) pplEd.redraw(); }, true));
+      const pn = teamsOn().length ? [] : inScene.map((q) => q.name); if (pn.length) sum.append(h('div', { class: 'ppl-s' }, pn.join(', ')));
       if (b.type === 'tmz' && b.tmz && b.tmz.source) sum.append(h('div', { class: 'links' }, 'Súbor: ', h('a', { href: b.tmz.source, onclick: openLink }, fileLabel(b.tmz.source))));
       if (b.goal) sum.append(h('div', { class: 'goal' }, 'CIEĽ: ' + b.goal));
       if (b.map && b.map.img) sum.append(h('img', { class: 'bmap', src: b.map.img, alt: b.map.addr || 'Mapa', title: (b.map.addr ? b.map.addr + ' – ' : '') + 'kliknutím mapu upravíte', onclick: (e) => { e.stopPropagation(); mapPicker(b.map, (m) => { if (m) b.map = m; else delete b.map; commit(b); rerender(d, b); }); } }));
@@ -4679,7 +4699,7 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
       ));
     ed.append(h('div', { class: 'row' }, h('div', { class: 'lab' }, 'Kamery'), chipEditor(b, 'cams', 'cameras', { label: 'kamery', onChange: () => { if (b.cams.length) b.camCount = 0; drawSum(); } })));
     ed.append(h('div', { class: 'row' }, h('div', { class: 'lab' }, 'Zvuk'), chipEditor(b, 'sound', 'sound', { label: 'zvuk', onChange: drawSum })));
-    ed.append(h('div', { class: 'row' }, h('div', { class: 'lab' }, 'Postavy v scéne'), peopleEditor(b, 'people', () => { commit(b, { side: false }); drawSum(); })));
+    ed.append(h('div', { class: 'row' }, h('div', { class: 'lab' }, 'Postavy v scéne'), pplEd = peopleEditor(b, 'people', () => { commit(b, { side: false }); drawSum(); })));
     if (b.type !== 'scene' && b.type !== 'tmz') { /* pás, poznámka: no crew split */ } else if (inside) {
       const row = h('div', { class: 'row' }, h('div', { class: 'lab' }, 'Štáb'));
       const chips = h('div', { class: 'chips' });
@@ -7069,6 +7089,7 @@ Odpovedz JSON: {"<id scény bez zátvoriek>": {"s": "súhrn", "p": ["bod", "bod"
       h('input', { type: 'color', value: t.color, title: 'Farba tímu', onchange: (e) => { t.color = e.target.value; save(true); } }),
       h('input', { value: t.name, placeholder: 'NÁZOV TÍMU', oninput: (e) => { t.name = e.target.value; save(false); }, onchange: () => renderMain() }),
       h('small', { class: 'note-s' }, `${doc.people.filter((q) => q.team === t.id).length} postáv`),
+      h('button', { class: 'ib', title: 'Posunúť tím vyššie', disabled: i === 0, onclick: () => teamMove(t.id, i - 1) }, ico('up')), h('button', { class: 'ib', title: 'Posunúť tím nižšie', disabled: i === T.list.length - 1, onclick: () => teamMove(t.id, i + 1) }, ico('down')),
       h('button', { class: 'ib', title: 'Zmazať tím (postavy ostanú)', onclick: () => { T.list.splice(i, 1); save(true); toast(`Tím „${t.name}“ zmazaný.`, { label: 'Vrátiť', fn: () => { T.list.splice(i, 0, t); save(true); } }); } }, ico('x'))))),
       h('div', { class: 'mbtns' }, h('button', { onclick: () => { add(); save(true); } }, ico('plus', 'Pridať tím'))));
     return card;

@@ -2,6 +2,11 @@
 (function (root) {
   'use strict';
   const DICT = {
+    "Posunúť tím vyššie": "Csapat feljebb",
+    "Posunúť tím nižšie": "Csapat lejjebb",
+    "Pridať celý tím do scény": "Az egész csapat hozzáadása a jelenethez",
+    "Vybrať celý tím · ťahaním zmeníte poradie tímov": "Egész csapat kiválasztása · húzással átrendezhető",
+    "Zrušiť celý tím · ťahaním zmeníte poradie tímov": "Egész csapat törlése · húzással átrendezhető",
     "Dobitý kredit ($)": "Feltöltött egyenleg ($)",
     "Zostáva ($)": "Hátralévő ($)",
     "Minuté cez túto appku": "Ezen az appon keresztül elköltve",

@@ -2,6 +2,11 @@
 (function (root) {
   'use strict';
   const DICT = {
+    "Posunúť tím vyššie": "Team nach oben",
+    "Posunúť tím nižšie": "Team nach unten",
+    "Pridať celý tím do scény": "Ganzes Team zur Szene hinzufügen",
+    "Vybrať celý tím · ťahaním zmeníte poradie tímov": "Ganzes Team auswählen · Ziehen ändert die Reihenfolge",
+    "Zrušiť celý tím · ťahaním zmeníte poradie tímov": "Ganzes Team abwählen · Ziehen ändert die Reihenfolge",
     "Dobitý kredit ($)": "Aufgeladenes Guthaben ($)",
     "Zostáva ($)": "Verbleibend ($)",
     "Minuté cez túto appku": "Über diese App verbraucht",
